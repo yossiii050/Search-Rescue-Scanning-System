@@ -5,7 +5,7 @@
 | Task | S1-12 (#13) |
 | Requirement | NFR-106: at least 30 FPS (target 60) during pan, zoom, and live updates at MVP capacity, measured on the reference C2 workstation with all MVP layers on |
 | Reference workstation | architecture §1.4: Intel Core i7-12700, AMD Radeon RX 6700 XT (12 GB), 32 GB RAM, Google Chrome (version recorded at each run) |
-| Status | **Method and tool done. The measurement on the reference workstation is pending** (section 4). Section 5 is a baseline from a cloud container with software rendering: it is **not** a result for NFR-106. |
+| Status | **Done. Every scenario reaches the 60 FPS target on the reference workstation** (section 4). Section 5 is a baseline from a cloud container with software rendering: it is **not** a result for NFR-106. |
 
 ## 1. What is measured
 
@@ -56,18 +56,18 @@ Options: `--url` (default `http://127.0.0.1:5173`), `--fixture`, `--duration-s` 
 
 ## 4. Results on the reference workstation
 
-**Pending.** The cloud environment of the agent has no access to the reference workstation, so this measurement has not been taken. The Product Owner (or a person with access to the workstation) runs section 3 once; the results go in this table.
+Measured by the Product Owner on 2026-11-25 on the reference workstation of architecture §1.4, with the script of section 3: three runs of 10 seconds per scenario, 50 participants, all Sprint 1 layers, Chrome 158 (Windows), GPU `AMD Radeon RX 6700 XT` (Direct3D 11), viewport 1920×1080, device pixel ratio 1, no page errors. Raw results: [run 1](results-reference-1.json), [run 2](results-reference-2.json), [run 3](results-reference-3.json). The table shows the median of the three runs; the average FPS also shows the lowest and highest run.
 
-| Scenario | Avg FPS | 1 % low FPS | Frame p95 (ms) | Main thread (ms/frame) | Verdict |
+| Scenario | Avg FPS (runs) | 1 % low FPS | Frame p95 (ms) | Main thread (ms/frame) | Verdict |
 |---|---|---|---|---|---|
-| `live-idle` | | | | | |
-| `pan` | | | | | |
-| `zoom` | | | | | |
-| `rotate-tilt` | | | | | |
+| `live-idle` | 142.9 (142.2 to 143.3) | 140.8 | 7.1 | 5.03 | target (at least 60) |
+| `pan` | 137.3 (131.6 to 142.3) | 71.4 | 7.2 | 6.97 | target (at least 60) |
+| `zoom` | 118.7 (114.8 to 119.6) | 71.4 | 13.9 | 7.82 | target (at least 60) |
+| `rotate-tilt` | 115.7 (112.7 to 120) | 71.4 | 14 | 7.9 | target (at least 60) |
 
-Chrome version: ____ · GPU string: ____ · Resolution and scale: ____ · Date: ____
+**Result: NFR-106 is met.** Every scenario is above the 60 FPS target, with no run below 112 FPS on average. The frame time is about 7 ms, so the display runs at about 144 Hz (the refresh rate was not recorded; this is read from the frame times). Over the 12 scenario runs, 3 frames were longer than 33 ms (one in each of three scenario runs, at most 42 ms); the 1 % low is 71.4 FPS in most scenarios, which is one missed display refresh and not a visible stutter. Run 2 of `live-idle` had a 1 % low of 72.5 FPS against 140.8 in the others, probably a short disturbance of the machine.
 
-If any scenario is below 30 FPS, add the findings and choose from the proposed fixes in section 6.
+What the numbers do not show: this is a 1080p window at pixel ratio 1; a high-density display, a larger window, or other layers (coverage, tracks, tasks of later sprints) will need a new measurement. The script time per frame is 5 to 7 ms, a third to half of the 16.7 ms budget of 60 FPS, so the headroom for more layers is real but not large.
 
 ## 5. Baseline in a cloud container (not a result for NFR-106)
 
@@ -82,9 +82,9 @@ Run on 2026-11-25 in the agent's Linux container: 4 CPU cores, **no GPU**; Chrom
 
 How to read it: the low frame rates in the three moving scenarios come mostly from software drawing of the terrain and tiles, which a real GPU does not do on the CPU. What does carry over to other hardware is the script time: **7.8 ms per frame with the camera still, and 17 to 30 ms per frame while the camera moves**. The frame budget at 60 FPS is 16.7 ms and at 30 FPS 33 ms, so the JavaScript cost alone is already a large share of the budget in the moving scenarios. That is an indication to check on the reference workstation, not a finding.
 
-## 6. Proposed fixes if a scenario is below target
+## 6. Proposed fixes (not needed now)
 
-These come from reading the render loop in `features/map-rendering/components/deck-layers.tsx`. None is applied by this task, and none is justified until section 4 shows a shortfall.
+Section 4 shows no shortfall, so AC 2 (findings and fixes when below target) does not apply and none of these is applied. They come from reading the render loop in `features/map-rendering/components/deck-layers.tsx`, and are the first candidates when later layers or a heavier display make the frame rate drop.
 
 1. **Terrain height per marker per frame.** While a marker glides, the loop asks the map for the terrain height of every marker on every frame (`queryTerrainElevation`, 50 calls). Cache the height per marker and refresh it only when the map settles (the loop already counts that event) or when the marker moved more than a few meters.
 2. **Layers rebuilt on every frame.** While markers glide, the participant layers are created again on every frame, with new data arrays and new accessor functions, so deck.gl re-evaluates their attributes. Keep stable data arrays and pass `updateTriggers` so only the changed attribute is recomputed.

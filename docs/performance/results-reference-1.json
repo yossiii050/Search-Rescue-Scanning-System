@@ -1,0 +1,80 @@
+{
+  "measuredAt": "2026-11-25T17:52:04.502Z",
+  "url": "http://localhost:5175",
+  "participants": 50,
+  "viewport": "1920x1080",
+  "scenarioSeconds": 10,
+  "environment": {
+    "browser": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+    "gpu": "ANGLE (AMD, AMD Radeon RX 6700 XT (0x000073DF) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "devicePixelRatio": 1,
+    "canvases": 2
+  },
+  "pageErrors": [],
+  "results": [
+    {
+      "scenario": "live-idle",
+      "description": "live playback only, camera still",
+      "frames": 1431,
+      "seconds": 10,
+      "fpsAverage": 142.9,
+      "fps1PercentLow": 140.8,
+      "frameMsP50": 6.9,
+      "frameMsP95": 7.1,
+      "frameMsMax": 34.8,
+      "framesOver33ms": 1,
+      "mainThreadMsPerFrame": 5.03,
+      "scriptMsPerFrame": 4.84,
+      "passRequired": true,
+      "passTarget": true
+    },
+    {
+      "scenario": "pan",
+      "description": "drag the map in circles (left button)",
+      "frames": 1423,
+      "seconds": 10,
+      "fpsAverage": 142.3,
+      "fps1PercentLow": 72.5,
+      "frameMsP50": 6.9,
+      "frameMsP95": 7.1,
+      "frameMsMax": 21,
+      "framesOver33ms": 0,
+      "mainThreadMsPerFrame": 6.03,
+      "scriptMsPerFrame": 5.65,
+      "passRequired": true,
+      "passTarget": true
+    },
+    {
+      "scenario": "zoom",
+      "description": "wheel in and out around the center",
+      "frames": 1151,
+      "seconds": 10,
+      "fpsAverage": 114.8,
+      "fps1PercentLow": 71.4,
+      "frameMsP50": 7,
+      "frameMsP95": 13.9,
+      "frameMsMax": 14.4,
+      "framesOver33ms": 0,
+      "mainThreadMsPerFrame": 8.12,
+      "scriptMsPerFrame": 7.53,
+      "passRequired": true,
+      "passTarget": true
+    },
+    {
+      "scenario": "rotate-tilt",
+      "description": "rotate and tilt (right button) while playback runs",
+      "frames": 1202,
+      "seconds": 10,
+      "fpsAverage": 120,
+      "fps1PercentLow": 71.4,
+      "frameMsP50": 7,
+      "frameMsP95": 13.9,
+      "frameMsMax": 14.1,
+      "framesOver33ms": 0,
+      "mainThreadMsPerFrame": 7.57,
+      "scriptMsPerFrame": 6.54,
+      "passRequired": true,
+      "passTarget": true
+    }
+  ]
+}
