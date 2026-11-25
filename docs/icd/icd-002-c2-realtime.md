@@ -2,20 +2,31 @@
  
 | Field | Value |
 |---|---|
-| Version | Draft v0.1 |
+| Version | Draft v0.2 |
 | Date | 2026-11-25 |
 | Provider | `realtime-gateway` (live messages); `telemetry`, `coverage`, `operations` (snapshots), through the edge gateway |
 | Consumer | C2 web app |
 | Spec | `contracts/asyncapi/c2-realtime.v1.yaml` (live messages); snapshot endpoints in the provider specs `contracts/openapi/telemetry.v1.yaml`, `contracts/openapi/coverage.v1.yaml`, `contracts/openapi/operations.v1.yaml`; shared schemas in `contracts/schemas/c2.schema.json` |
-| Related | ADR-0005, ADR-0008, ADR-0009; FR-308, FR-511, FR-512, FR-601–611, FR-702, FR-703, FR-704, FR-708; NFR-101, NFR-104, NFR-105, NFR-702 |
- 
+| Related | ADR-0005, ADR-0008, ADR-0009; ICD-003, ICD-004; FR-308, FR-511, FR-512, FR-601–611, FR-702, FR-703, FR-704, FR-708; NFR-101, NFR-104, NFR-105, NFR-702, NFR-801 |
+
+### Change Log
+
+| Version | Date | Change |
+|---|---|---|
+| 0.1 | 2026-11-25 | First draft. |
+| 0.2 | 2026-11-25 | Sprint 2 planning (all changes additive): merged messages carry `fromSeq` and the gateway flushes pending position batches before other messages of the same stream (§1, §3, §5.1); `subscribeIncident` returns `serverTime` and the client keeps a server-clock offset (§2.1, resolves OQ-014 part 1); client recovery policy (§1.1, resolves OQ-011); `MockFeed` rebases fixture times (§6, resolves OQ-014 part 2); operations-stream producer events defined in ICD-004. |
+
 The C2 keeps a live picture by loading a **snapshot** per stream and applying **live messages** in sequence. Live delivery is a speed channel; the snapshot is the recovery path (ADR-0005).
  
 ---
  
 ## 1. Streams and Sequencing
  
-Live data for an incident is divided into **streams**. Each stream has a contiguous sequence number per incident, assigned by the producing service.
+Live data for an incident is divided into **streams**. Each stream has a contiguous sequence number per incident, assigned by the producing service to each event it publishes (ICD-003 and ICD-004 `streamseq`), in the same transaction as the change. The snapshot's `asOfSeq` uses the same sequence.
+
+**Merged messages.** When the gateway merges several producer events into one live message (position batching, §5.1), the message carries `seq` = the highest merged sequence and `fromSeq` = the lowest. A message that carries exactly one event has no `fromSeq` (or `fromSeq` = `seq`).
+
+**Order within a stream.** Before forwarding any non-batched message of a stream (for example `participant.comm-status.v1`), the gateway first sends its pending position batch for that incident, so live messages leave the gateway in ascending sequence order.
  
 | Stream | Producer | Content | Introduced |
 |---|---|---|---|
@@ -26,8 +37,19 @@ Live data for an incident is divided into **streams**. Each stream has a contigu
 **Client algorithm (per stream):**
 1. Subscribe to the incident on the hub (section 2) and start buffering live messages.
 2. Load the stream snapshot (section 4); it returns `asOfSeq`.
-3. Apply buffered and subsequent messages with `seq > asOfSeq`, in order.
-4. If a message arrives with `seq > lastSeq + 1` (gap), or a `stream.resync-required` message arrives, repeat from step 2 for that stream.
+3. Apply buffered and subsequent messages with `seq > asOfSeq`, in order. A merged message whose `fromSeq` ≤ `asOfSeq` < `seq` is applied (its positions are newer or equal; positions are applied latest-by-`deviceTime`).
+4. Let `first` = `fromSeq` if present, otherwise `seq`. If `first > lastSeq + 1` (gap), or a `stream.resync-required` message arrives, repeat from step 2 for that stream. A message with `seq ≤ lastSeq` is a duplicate and is ignored.
+
+### 1.1 Client Recovery Policy
+
+Client behavior (not a wire contract), recorded so that every C2 implementation behaves the same (resolves OQ-011):
+
+1. **Resync limit.** After 3 consecutive resyncs of a stream that still end in a gap, the stream becomes `failed`. A failed snapshot load also makes the stream `failed`.
+2. **Retry.** A `failed` stream is retried automatically with exponential backoff: first retry after 1 s, doubling each attempt, capped at 30 s, with ±20% jitter. A successful snapshot load resets the backoff.
+3. **Hub connection.** A lost hub connection is re-established with the same backoff. After reconnection the client subscribes again and resyncs every stream (section 1 steps 1–3). Together with rule 2 this meets NFR-801 (reconnection within 30 s of the component's recovery).
+4. **Unavailable streams.** A stream the provider does not serve yet (for example `coverage` before the coverage sprint: the snapshot returns `503` with `reasonCode` `stream.unavailable`, and `subscribeIncident` returns sequence `0` for it) is `unavailable`; its messages are ignored and it is not retried until the next hub (re)subscription.
+5. **Unknown message types** advance the stream sequence and change nothing (section 6).
+6. **Health indication.** The C2 shows the operator a connection/stream-health indication whenever the hub is disconnected or any served stream is resyncing or `failed`, so a stale picture is never presented as live.
 ## 2. Hub
  
 | Item | Value |
@@ -40,7 +62,7 @@ Live data for an incident is divided into **streams**. Each stream has a contigu
  
 | Method | Arguments | Returns | Notes |
 |---|---|---|---|
-| `subscribeIncident` | `incidentId` | `{ streams: { telemetry: seq, coverage: seq, operations: seq } }` (current sequence per stream) | Adds the connection to the incident's C2 group. Rejected without `c2.view`. |
+| `subscribeIncident` | `incidentId` | `{ streams: { telemetry: seq, coverage: seq, operations: seq }, serverTime }` (current sequence per stream; `serverTime` in strict form) | Adds the connection to the incident's C2 group. Rejected without `c2.view`. `serverTime` added in v0.2 (additive). |
 | `unsubscribeIncident` | `incidentId` | — | |
  
 **Server → client method**
@@ -48,6 +70,14 @@ Live data for an incident is divided into **streams**. Each stream has a contigu
 | Method | Argument |
 |---|---|
 | `onMessage` | `LiveMessage` envelope (section 3) |
+
+### 2.1 Server Clock at the C2
+
+Displayed durations based on server times ("time since last update", FR-511 AC 5, FR-704, FR-308) use the server clock, not the C2 clock (resolves OQ-014 part 1):
+
+1. At each subscription, the client computes `offset = serverTime − (local time at the midpoint of the call)`.
+2. The client may refine the offset from the `time` of live messages: when a message's `time` is later than the current estimate of server time, the estimate moves forward to it (message `time` is a lower bound of server time on arrival).
+3. Durations are computed as `(local time + offset) − receivedAt` (or `lastDataReceivedAt`), and never shown as negative.
  
 ## 3. `LiveMessage` Envelope
 
@@ -58,7 +88,8 @@ Req. column rule (all tables of this ICD): a field that is not marked optional i
 | `type` | string | Yes | Message type with version, for example `participant.positions.v1`. |
 | `incidentId` | uuid | Yes | |
 | `stream` | string | Yes | `telemetry`, `coverage`, `operations`, or `control`. |
-| `seq` | int64 | Optional | Contiguous per (incident, stream). Absent for `control`, required for the other streams. |
+| `seq` | int64 | Optional | Contiguous per (incident, stream). Absent for `control`, required for the other streams. For a merged message: the highest merged sequence (section 1). |
+| `fromSeq` | int64 | Optional | Lowest producer sequence merged into this message (section 1). Only on merged messages; `fromSeq` ≤ `seq`. Added in v0.2. |
 | `time` | time | Yes | Server time the message was produced (strict form, README "Time"). |
 | `data` | object | Yes | Type-specific payload. |
 
@@ -91,7 +122,7 @@ Raw tracks (FR-611) are loaded on demand through a separate endpoint (planned, I
 ## 5. Message Types
 
 ### 5.1 `participant.positions.v1` (stream `telemetry`)
-Batched: the gateway sends at most one message per incident every 500 ms, containing the latest positions received in that window (supports NFR-101 and NFR-106). `data`: `{ items: ParticipantPosition[] }` (required, at least one item).
+Batched: the gateway sends at most one message per incident every 500 ms, containing the latest position per participation (by `deviceTime`) from the producer events received in that window (supports NFR-101 and NFR-106). The message carries `seq` and `fromSeq` of the merged events (section 1). A pending batch is flushed early when another message of the `telemetry` stream must be sent. `data`: `{ items: ParticipantPosition[] }` (required, at least one item).
 
 `ParticipantPosition`:
 
@@ -152,7 +183,7 @@ Display rule: the C2 animates between received positions and never extrapolates 
 
 ### 5.4 `participant.upserted.v1` (stream `operations`, minimal in v0.1)
 
-`data`: `ParticipantSummary`. Phone numbers, qualifications, and other participant details are loaded on selection through a details endpoint (planned), not broadcast (NFR-702).
+`data`: `ParticipantSummary`. Producer event: `sar.operations.participation-upserted.v1` (ICD-004 §2.3). Phone numbers, qualifications, and other participant details are loaded on selection through a details endpoint (planned), not broadcast (NFR-702).
 
 | Field | Type | Req. | Class | Description |
 |---|---|---|---|---|
@@ -167,7 +198,7 @@ Display rule: the C2 animates between received positions and never extrapolates 
 
 ### 5.5 `incident.updated.v1` (stream `operations`, minimal in v0.1)
 
-`data`: `IncidentSummary`.
+`data`: `IncidentSummary`. Producer event: `sar.operations.incident-updated.v1` (ICD-004 §2.2).
 
 | Field | Type | Req. | Class | Description |
 |---|---|---|---|---|
@@ -199,6 +230,7 @@ In Sprint 1 there is no backend. The C2 reads a recorded feed:
 - A fixture file (`MockFixture`, table below) containing a `snapshots` section (same shapes as section 4) and an ordered list of `LiveMessage` envelopes with relative time offsets.
 - A `LiveIncidentFeed` interface in the C2 has two implementations: `MockFeed` (plays the fixture on a timer, deterministic) and `HubFeed` (SignalR + snapshots, Sprint 2).
 - Fixtures are validated in CI against the schemas of this ICD, so swapping `MockFeed` for `HubFeed` requires no change in the rest of the C2.
+- **Time rebasing (v0.2, resolves OQ-014 part 2):** at playback start, `MockFeed` shifts every time value in the fixture (snapshots and messages) by `playbackStart − T0`, where `T0` is the `time` of the first message (or, for a fixture without messages, the latest time in its snapshots). Relative timing is preserved, playback stays deterministic, and `MockFeed` reports `serverTime` = local time (offset 0, section 2.1).
 
 `MockFixture`:
 
@@ -214,5 +246,5 @@ In Sprint 1 there is no backend. The C2 reads a recorded feed:
 ## 7. Open Points
 | # | Point | Resolution plan |
 |---|---|---|
-| ICD2-OP-1 | Position batching window (500 ms) versus smoothness and NFR-101 | Validate in Sprint 1 performance check and Sprint 2 latency test. |
+| ICD2-OP-1 | Position batching window (500 ms) versus smoothness and NFR-101 | Validate in Sprint 1 performance check and Sprint 2 latency test (S2-21). |
 | ICD2-OP-2 | Coverage geometry size per message at growth capacity (NFR-202) | Decide simplification and tiling strategy in the coverage sprint ADR. |
