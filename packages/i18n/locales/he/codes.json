@@ -1,0 +1,98 @@
+{
+  "altitudeReference": {
+    "msl": "מעל פני הים",
+    "ellipsoid": "אליפסואיד",
+    "unknown": "לא ידוע"
+  },
+  "commStatus": {
+    "ok": "תקין",
+    "no-comms": "אין קשר",
+    "lost-contact": "איבוד קשר",
+    "probably-battery-depleted": "סוללה ככל הנראה התרוקנה"
+  },
+  "depth": {
+    "thorough": "יסודי",
+    "shallow": "שטחי"
+  },
+  "flag": {
+    "clock-skew": "סטיית שעון",
+    "mock-location": "מיקום מדומה"
+  },
+  "mode": {
+    "exercise": "תרגיל",
+    "real": "אמיתי",
+    "scanning": "סריקה",
+    "safety": "מעקב בטיחות",
+    "stop": "עצירה"
+  },
+  "platform": {
+    "android": "Android",
+    "ios": "iOS",
+    "simulator": "סימולטור",
+    "web": "דפדפן"
+  },
+  "positionSource": {
+    "gnss": "GNSS",
+    "fused": "משולב",
+    "network": "רשת",
+    "simulated": "מדומה"
+  },
+  "precisionClass": {
+    "consumer-gnss": "GNSS צרכני",
+    "simulated": "מדומה"
+  },
+  "quality": {
+    "normal": "רגיל",
+    "low-accuracy": "דיוק נמוך"
+  },
+  "reasonCode": {
+    "stream": {
+      "gap-detected": "זוהתה פרצה ברצף, טוען מחדש"
+    }
+  },
+  "sourceType": {
+    "phone": "טלפון",
+    "simulator": "סימולטור"
+  },
+  "state": {
+    "open": "פתוח",
+    "scanning": "סורק"
+  },
+  "status": {
+    "received": "התקבל"
+  },
+  "stream": {
+    "control": "בקרה",
+    "coverage": "כיסוי",
+    "operations": "תפעול",
+    "telemetry": "טלמטריה"
+  },
+  "taskOutcome": {
+    "completed": "הושלמה",
+    "partially-completed": "הושלמה חלקית",
+    "not-completed": "לא הושלמה"
+  },
+  "trustLevel": {
+    "casual": "מזדמן",
+    "trained": "מיומן",
+    "tl-qualified": "מוסמך ראש צוות"
+  },
+  "type": {
+    "area": "שטח",
+    "circle": "עיגול",
+    "sector": "גזרה",
+    "sos": "מצוקה (SOS)",
+    "subject-found": "נמצא הנעדר",
+    "critical-finding": "ממצא קריטי",
+    "battery-critical": "סוללה קריטית",
+    "check-out": "יציאה מהאירוע",
+    "false-alarm-cancel": "ביטול התראת שווא",
+    "critical-broadcast": "הודעה קריטית",
+    "incident-disconnect": "ניתוק מהאירוע",
+    "participation-removed": "הוסרה השתתפות",
+    "purge-incident-data": "מחיקת נתוני אירוע",
+    "check-out-confirmed": "יציאה אושרה",
+    "priority-event-resolved": "אירוע עדיפות טופל",
+    "user-blocked": "משתמש נחסם"
+  }
+}

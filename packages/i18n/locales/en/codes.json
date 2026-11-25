@@ -1,0 +1,98 @@
+{
+  "altitudeReference": {
+    "msl": "Mean sea level",
+    "ellipsoid": "Ellipsoid",
+    "unknown": "Unknown"
+  },
+  "commStatus": {
+    "ok": "OK",
+    "no-comms": "No comms",
+    "lost-contact": "Lost contact",
+    "probably-battery-depleted": "Battery probably depleted"
+  },
+  "depth": {
+    "thorough": "Thorough",
+    "shallow": "Shallow"
+  },
+  "flag": {
+    "clock-skew": "Clock skew",
+    "mock-location": "Mock location"
+  },
+  "mode": {
+    "exercise": "Exercise",
+    "real": "Real",
+    "scanning": "Scanning",
+    "safety": "Safety tracking",
+    "stop": "Stop"
+  },
+  "platform": {
+    "android": "Android",
+    "ios": "iOS",
+    "simulator": "Simulator",
+    "web": "Browser"
+  },
+  "positionSource": {
+    "gnss": "GNSS",
+    "fused": "Fused",
+    "network": "Network",
+    "simulated": "Simulated"
+  },
+  "precisionClass": {
+    "consumer-gnss": "Consumer GNSS",
+    "simulated": "Simulated"
+  },
+  "quality": {
+    "normal": "Normal",
+    "low-accuracy": "Low accuracy"
+  },
+  "reasonCode": {
+    "stream": {
+      "gap-detected": "A gap in the sequence was detected, reloading"
+    }
+  },
+  "sourceType": {
+    "phone": "Phone",
+    "simulator": "Simulator"
+  },
+  "state": {
+    "open": "Open",
+    "scanning": "Scanning"
+  },
+  "status": {
+    "received": "Received"
+  },
+  "stream": {
+    "control": "Control",
+    "coverage": "Coverage",
+    "operations": "Operations",
+    "telemetry": "Telemetry"
+  },
+  "taskOutcome": {
+    "completed": "Completed",
+    "partially-completed": "Partially completed",
+    "not-completed": "Not completed"
+  },
+  "trustLevel": {
+    "casual": "Casual",
+    "trained": "Trained",
+    "tl-qualified": "Team Leader qualified"
+  },
+  "type": {
+    "area": "Area",
+    "circle": "Circle",
+    "sector": "Sector",
+    "sos": "SOS",
+    "subject-found": "Subject found",
+    "critical-finding": "Critical finding",
+    "battery-critical": "Battery critical",
+    "check-out": "Check-out",
+    "false-alarm-cancel": "False alarm cancelled",
+    "critical-broadcast": "Critical broadcast",
+    "incident-disconnect": "Incident disconnect",
+    "participation-removed": "Participation removed",
+    "purge-incident-data": "Purge incident data",
+    "check-out-confirmed": "Check-out confirmed",
+    "priority-event-resolved": "Priority event resolved",
+    "user-blocked": "User blocked"
+  }
+}
