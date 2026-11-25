@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="..\..\..\hosting\src\Sar.Hosting\Sar.Hosting.csproj" />
+    <EmbeddedResource Include="bundles.default.json" LogicalName="Sar.Authorization.bundles.default.json" />
+  </ItemGroup>
+</Project>

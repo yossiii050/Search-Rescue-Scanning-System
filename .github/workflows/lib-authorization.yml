@@ -1,0 +1,24 @@
+name: lib-authorization
+
+# Capability authorization library and development authentication (libs/authorization, S2-07). No image: it is a library.
+on:
+  pull_request:
+    paths:
+      - 'libs/authorization/**'
+      - 'libs/hosting/**'
+      - 'Directory.*.props'
+      - 'global.json'
+      - '.editorconfig'
+      - '.github/workflows/lib-authorization.yml'
+      - '.github/workflows/_dotnet-service.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  authorization:
+    uses: ./.github/workflows/_dotnet-service.yml
+    with:
+      path: libs/authorization
+      solution: Sar.Authorization.sln
+      dockerfile: ''

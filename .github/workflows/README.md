@@ -1,5 +1,14 @@
 # Workflows
 
+| Workflow                | Trigger                  | Purpose                                                                                                             |
+| ----------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| `ci.yml`                | every PR, push to `main` | Baseline: .NET build and test, Node format/lint/test/build, secret scan. Passes when there is nothing to build yet. |
+| `main-guard.yml`        | push to `main`           | Detects commits that reached `main` without a merged PR (see root README, "Protecting main").                       |
+| `_dotnet-service.yml`   | `workflow_call`          | Build, test, Docker image build for one .NET service.                                                               |
+| `_ts-package.yml`       | `workflow_call`          | Lint, type-check, test, build for one npm workspace.                                                                |
+| `service-hello.yml`     | PR, paths of the service | Reference service of the .NET template (S2-03): build, test, image (build context: repository root).                |
+| `lib-authorization.yml` | PR, paths of the library | Capability authorization and development authentication (`libs/authorization`): build and test, no image.           |
+| `lib-hosting.yml`       | PR, paths of the library | Shared hosting defaults (`libs/hosting`): build and test, no image.                                                 |
 | Workflow              | Trigger                  | Purpose                                                                                                             |
 | --------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------- |
 | `ci.yml`              | every PR, push to `main` | Baseline: .NET build and test, Node format/lint/test/build, secret scan. Passes when there is nothing to build yet. |
