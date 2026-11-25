@@ -537,7 +537,7 @@ Decisions not needed before Sprint 1. Each gets an ADR (or a recorded choice) wh
 | # | Decision | Needed by |
 |---|---|---|
 | DD-1 | Map tile and terrain data sources (hosted vs self-hosted PMTiles; DEM source) | Sprint 1 knowledge task (recorded here, ADR if self-hosting infrastructure is added) |
-| DD-2 | C2 supporting libraries: state management, component library, animation, test runner | Sprint 1 (conventions document) |
+| DD-2 | C2 supporting libraries: state management, component library, animation, test runner | Sprint 1 (conventions document). Proposed in `docs/conventions/c2-web.md` §12, pending Product Owner approval |
 | DD-3 | Coverage algorithm: incremental union strategy, simplification for transport, tiling at growth capacity | Coverage sprint |
 | DD-4 | `sar.operations.*` event set and field real-time hub (`/hubs/field`) | Before Sprint 2 implementation (ICD) |
 | DD-5 | Mobile map engine (for example MapLibre React Native) | Mobile sprint |
