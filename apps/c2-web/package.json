@@ -19,13 +19,15 @@
     "test": "vitest run",
     "prebuild": "npm run build:contracts",
     "build": "tsc --noEmit -p tsconfig.json && vite build",
-    "build:contracts": "npm run build -w @sar/contracts"
+    "build:contracts": "npm run build -w @sar/contracts && npm run build -w @sar/api-client"
   },
   "dependencies": {
     "@deck.gl/core": "9.4.2",
     "@deck.gl/layers": "9.4.2",
     "@deck.gl/mapbox": "9.4.2",
     "@mapbox/mapbox-gl-rtl-text": "0.3.0",
+    "@microsoft/signalr": "10.0.11",
+    "@sar/api-client": "0.0.0",
     "@sar/contracts": "0.0.0",
     "@sar/i18n": "0.0.0",
     "i18next": "27.2.9",

@@ -7,6 +7,15 @@
     "label": "EXERCISE",
     "hint": "Exercise incident: this is not a real operation"
   },
+  "health": {
+    "label": "Connection status",
+    "live": "Live",
+    "connecting": "Connecting…",
+    "reconnecting": "Reconnecting…",
+    "disconnected": "Disconnected",
+    "resyncing": "Resyncing…",
+    "failed": "Feed degraded"
+  },
   "home": {
     "title": "Incidents",
     "empty": "The incident list will appear here."

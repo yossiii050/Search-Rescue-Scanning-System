@@ -2,7 +2,9 @@ import type { AnyLiveMessage, MockFixture } from '@sar/contracts';
 import type { Clock } from '../../shared/lib/clock';
 import { formatStrictTime, rebaseFixture } from './rebase-fixture';
 import type {
+  FeedHealth,
   FeedInfo,
+  FeedStreamStatus,
   LiveIncidentFeed,
   MessageHandler,
   StreamName,
@@ -35,11 +37,17 @@ interface ActivePlayback {
 export class MockFeed implements LiveIncidentFeed {
   private fixturePromise: Promise<MockFixture> | undefined;
   private readonly handlers = new Set<MessageHandler>();
+  private readonly healthListeners = new Set<() => void>();
   private readonly played: AnyLiveMessage[] = [];
   private activePlayback: ActivePlayback | undefined;
   private cancelPlayback: (() => void) | undefined;
   private playing = false;
   private session = 0;
+  private healthSnapshot: FeedHealth = {
+    connection: 'connected',
+    streams: { telemetry: 'idle', operations: 'idle', coverage: 'unavailable' },
+    serverClockOffsetMs: 0,
+  };
 
   constructor(
     private readonly source: FixtureSource,
@@ -47,15 +55,30 @@ export class MockFeed implements LiveIncidentFeed {
   ) {}
 
   describe(): Promise<FeedInfo> {
-    return this.fixture().then((fixture) => {
-      const streams: StreamName[] = ['telemetry', 'operations'];
-      if (fixture.snapshots.coverage) streams.push('coverage');
-      return {
-        incidentId: fixture.incidentId,
-        streams,
-        serverTime: formatStrictTime(this.clock.now()),
-      };
-    });
+    return this.fixture().then(
+      (fixture) => {
+        const streams: StreamName[] = ['telemetry', 'operations'];
+        if (fixture.snapshots.coverage) streams.push('coverage');
+        this.updateStreamStatuses({
+          telemetry: 'loading',
+          operations: 'loading',
+          coverage: fixture.snapshots.coverage ? 'loading' : 'unavailable',
+        });
+        return {
+          incidentId: fixture.incidentId,
+          streams,
+          serverTime: formatStrictTime(this.clock.now()),
+        };
+      },
+      (error) => {
+        this.updateStreamStatuses({
+          telemetry: 'failed',
+          operations: 'failed',
+          coverage: 'unavailable',
+        });
+        throw error;
+      },
+    );
   }
 
   subscribe(handler: MessageHandler): Unsubscribe {
@@ -82,15 +105,50 @@ export class MockFeed implements LiveIncidentFeed {
   }
 
   async loadSnapshot(stream: StreamName): Promise<StreamSnapshot> {
-    const raw = await this.fixture();
-    const fixture = this.playing
-      ? this.ensurePlayback(raw).fixture
-      : rebaseFixture(raw, this.clock.now());
-    const result = this.snapshotOf(fixture, stream);
-    for (const message of this.played) {
-      if (message.stream === stream) this.deliver(message);
+    try {
+      const raw = await this.fixture();
+      const fixture = this.playing
+        ? this.ensurePlayback(raw).fixture
+        : rebaseFixture(raw, this.clock.now());
+      const result = this.snapshotOf(fixture, stream);
+      for (const message of this.played) {
+        if (message.stream === stream) this.deliver(message);
+      }
+      this.updateStreamStatuses({ [stream]: 'live' });
+      return result;
+    } catch (error) {
+      this.updateStreamStatuses({ [stream]: 'failed' });
+      throw error;
     }
-    return result;
+  }
+
+  getHealth(): FeedHealth {
+    return this.healthSnapshot;
+  }
+
+  subscribeHealth(listener: () => void): Unsubscribe {
+    this.healthListeners.add(listener);
+    return () => {
+      this.healthListeners.delete(listener);
+    };
+  }
+
+  private updateStreamStatuses(patch: Partial<Record<StreamName, FeedStreamStatus>>): void {
+    const prev = this.healthSnapshot.streams;
+    const next: Record<StreamName, FeedStreamStatus> = { ...prev, ...patch };
+    if (
+      prev.telemetry === next.telemetry &&
+      prev.operations === next.operations &&
+      prev.coverage === next.coverage
+    ) {
+      return;
+    }
+    this.healthSnapshot = {
+      connection: 'connected',
+      streams: next,
+      serverClockOffsetMs: 0,
+    };
+    for (const listener of [...this.healthListeners]) listener();
   }
 
   private ensurePlayback(raw: MockFixture): ActivePlayback {

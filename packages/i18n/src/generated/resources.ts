@@ -34,6 +34,15 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "label": "EXERCISE",
         "hint": "Exercise incident: this is not a real operation"
       },
+      "health": {
+        "label": "Connection status",
+        "live": "Live",
+        "connecting": "Connecting…",
+        "reconnecting": "Reconnecting…",
+        "disconnected": "Disconnected",
+        "resyncing": "Resyncing…",
+        "failed": "Feed degraded"
+      },
       "home": {
         "title": "Incidents",
         "empty": "The incident list will appear here."
@@ -238,6 +247,15 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       "banner": {
         "label": "תרגיל",
         "hint": "אירוע תרגיל: זו אינה פעולה אמיתית"
+      },
+      "health": {
+        "label": "מצב חיבור",
+        "live": "חי",
+        "connecting": "מתחבר…",
+        "reconnecting": "מתחבר מחדש…",
+        "disconnected": "מנותק",
+        "resyncing": "מסנכרן מחדש…",
+        "failed": "תקלה בהזנה"
       },
       "home": {
         "title": "אירועים",

@@ -8,5 +8,6 @@
   { "text": "--color-accent", "background": "--color-bg" },
   { "text": "--color-accent", "background": "--color-surface" },
   { "text": "--color-accent", "background": "--color-surface-raised" },
-  { "text": "--color-warning-text", "background": "--color-warning-bg" }
+  { "text": "--color-warning-text", "background": "--color-warning-bg" },
+  { "text": "--color-danger-text", "background": "--color-danger-bg" }
 ]
