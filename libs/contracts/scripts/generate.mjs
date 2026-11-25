@@ -343,7 +343,7 @@ for (const file of list('openapi', /\.v1\.ya?ml$/)) {
       methods += `    }\n\n`;
     }
   }
-  clientsCs += `${doc(`${spec.info.title}: generated client of contracts/openapi/${file}. Errors are thrown as <see cref="SarApiException"/>.`, '')}public sealed class ${clientName}(HttpClient http)\n{\n    private readonly HttpClient _http = http;\n\n${methods.replace(/\n\n$/, '\n')}}\n\n`;
+  clientsCs += `${doc(`${spec.info.title}: generated client of contracts/openapi/${file}. Errors are thrown as SarApiException.`, '')}public sealed class ${clientName}(HttpClient http)\n{\n    private readonly HttpClient _http = http;\n\n${methods.replace(/\n\n$/, '\n')}}\n\n`;
 }
 
 const outputs = { 'Models.g.cs': modelsCs, 'Clients.g.cs': clientsCs.replace(/\n\n$/, '\n') };

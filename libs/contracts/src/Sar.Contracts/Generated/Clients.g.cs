@@ -9,7 +9,7 @@ using System.Text.Json;
 namespace Sar.Contracts;
 
 /// <summary>
-/// Coverage API: generated client of contracts/openapi/coverage.v1.yaml. Errors are thrown as &lt;see cref="SarApiException"/&gt;.
+/// Coverage API: generated client of contracts/openapi/coverage.v1.yaml. Errors are thrown as SarApiException.
 /// </summary>
 public sealed class CoverageClient(HttpClient http)
 {
@@ -29,7 +29,7 @@ public sealed class CoverageClient(HttpClient http)
 }
 
 /// <summary>
-/// Operations API: generated client of contracts/openapi/operations.v1.yaml. Errors are thrown as &lt;see cref="SarApiException"/&gt;.
+/// Operations API: generated client of contracts/openapi/operations.v1.yaml. Errors are thrown as SarApiException.
 /// </summary>
 public sealed class OperationsClient(HttpClient http)
 {
@@ -88,7 +88,7 @@ public sealed class OperationsClient(HttpClient http)
 }
 
 /// <summary>
-/// Telemetry API: generated client of contracts/openapi/telemetry.v1.yaml. Errors are thrown as &lt;see cref="SarApiException"/&gt;.
+/// Telemetry API: generated client of contracts/openapi/telemetry.v1.yaml. Errors are thrown as SarApiException.
 /// </summary>
 public sealed class TelemetryClient(HttpClient http)
 {
