@@ -79,10 +79,10 @@ namespace Sar.Operations.Participation.Migrations
                 column: "incident_id");
 
             migrationBuilder.CreateIndex(
-                name: "IX_participations_request_id",
+                name: "IX_participations_incident_id_request_id",
                 schema: "participation",
                 table: "participations",
-                column: "request_id",
+                columns: new[] { "incident_id", "request_id" },
                 unique: true);
         }
 

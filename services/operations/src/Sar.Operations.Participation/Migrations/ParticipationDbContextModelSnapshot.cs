@@ -140,7 +140,7 @@ namespace Sar.Operations.Participation.Migrations
 
                     b.HasIndex("IncidentId");
 
-                    b.HasIndex("RequestId")
+                    b.HasIndex("IncidentId", "RequestId")
                         .IsUnique();
 
                     b.ToTable("participations", "participation");

@@ -41,7 +41,7 @@ internal sealed class ParticipationDbContext(DbContextOptions<ParticipationDbCon
                         (a, b) => JsonSerializer.Serialize(a, ContractJson.Options) == JsonSerializer.Serialize(b, ContractJson.Options),
                         v => JsonSerializer.Serialize(v, ContractJson.Options).GetHashCode(StringComparison.Ordinal),
                         v => JsonSerializer.Deserialize<List<CollectionWindow>>(JsonSerializer.Serialize(v, ContractJson.Options), ContractJson.Options)!));
-            e.HasIndex(x => x.RequestId).IsUnique();
+            e.HasIndex(x => new { x.IncidentId, x.RequestId }).IsUnique(); // the idempotency key is per incident
             e.HasIndex(x => x.IncidentId);
         });
         modelBuilder.AddOutbox();

@@ -121,7 +121,7 @@ internal static class OperationsEndpoints
         if (!info.IsSimulated || incident is null)
         {
             // Participations of real users change state through their own commands (planned, mobile sprint); not in Sprint 2.
-            return Problem(403, "capability.missing");
+            return Problem(403, DenyReasons.CapabilityMissing);
         }
 
         if (CapabilityGuard.Check(http, Capabilities.SimulationManage, IncidentScope.Of(incident.Mode)) is { } denied)

@@ -31,7 +31,7 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
         ArgumentNullException.ThrowIfNull(request);
 
         // A repeated request id returns the original result (ICD-004 section 1.3).
-        var existing = await db.Participations.AsNoTracking().SingleOrDefaultAsync(p => p.RequestId == request.RequestId, cancellationToken).ConfigureAwait(false);
+        var existing = await db.Participations.AsNoTracking().SingleOrDefaultAsync(p => p.IncidentId == incidentId && p.RequestId == request.RequestId, cancellationToken).ConfigureAwait(false);
         if (existing is not null)
         {
             return ParticipationResult.Ok(ToParticipation(existing));
@@ -83,7 +83,7 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
         catch (DbUpdateException error) when (error.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
             // A concurrent request with the same id won: return its result.
-            var winner = await db.Participations.AsNoTracking().SingleAsync(p => p.RequestId == request.RequestId, cancellationToken).ConfigureAwait(false);
+            var winner = await db.Participations.AsNoTracking().SingleAsync(p => p.IncidentId == incidentId && p.RequestId == request.RequestId, cancellationToken).ConfigureAwait(false);
             return ParticipationResult.Ok(ToParticipation(winner));
         }
 

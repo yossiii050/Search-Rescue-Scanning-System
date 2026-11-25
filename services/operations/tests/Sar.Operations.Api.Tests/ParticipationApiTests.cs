@@ -103,6 +103,8 @@ public sealed class ParticipationApiTests(InfrastructureFixture infra)
 
         var first = await CreateAsync(controller, incident, "Searcher 01", requestId);
         var second = await CreateAsync(controller, incident, "Another name", requestId);
+        using var replay = await controller.PostAsync(Url($"/v1/incidents/{incident:D}/simulated-participations"), Json($$"""{"displayName":"x","requestId":"{{requestId}}"}"""));
+        Assert.Equal(HttpStatusCode.OK, replay.StatusCode); // the first call answered 201; a replay returns the original with 200
 
         Assert.Equal(first.GetProperty("participationId").GetGuid(), second.GetProperty("participationId").GetGuid());
         Assert.Equal("Searcher 01", second.GetProperty("displayName").GetString());
@@ -257,6 +259,85 @@ public sealed class ParticipationApiTests(InfrastructureFixture infra)
 
         Assert.Equal(1, results.Count(r => r == HttpStatusCode.OK));
         Assert.Equal(5, results.Count(r => r == HttpStatusCode.Conflict));
+
+        // The losers rolled back their sequence numbers and events: incident, creation, and the one change, with no gap (ICD-004 section 3).
+        var events = await EventsAsync(factory);
+        Assert.Equal([2L, 3L], events.Select(e => e.GetProperty("streamseq").GetInt64()));
+        using var snapshot = await factory.ClientFor("viewer").GetAsync(Url($"/v1/c2/incidents/{incident:D}/operations-snapshot"));
+        Assert.Equal(3, JsonDocument.Parse(await snapshot.Content.ReadAsStringAsync()).RootElement.GetProperty("asOfSeq").GetInt64());
+    }
+
+    [Fact]
+    public async Task Concurrent_creations_with_the_same_request_id_make_one_participation_and_one_event()
+    {
+        await using var factory = await StartAsync(infra);
+        var incident = await OpenIncidentAsync(factory);
+        var requestId = Guid.NewGuid();
+
+        var ids = await Task.WhenAll(Enumerable.Range(0, 6).Select(async _ =>
+            (await CreateAsync(factory.ClientFor("controller"), incident, "Searcher", requestId)).GetProperty("participationId").GetGuid()));
+
+        Assert.Single(ids.Distinct());
+        Assert.Single(await EventsAsync(factory));
+    }
+
+    [Fact]
+    public async Task The_same_request_id_in_another_incident_creates_a_separate_participation()
+    {
+        await using var factory = await StartAsync(infra);
+        var a = await OpenIncidentAsync(factory);
+        var b = await OpenIncidentAsync(factory);
+        var requestId = Guid.NewGuid();
+
+        var first = await CreateAsync(factory.ClientFor("controller"), a, "Searcher", requestId);
+        var second = await CreateAsync(factory.ClientFor("controller"), b, "Searcher", requestId);
+
+        Assert.NotEqual(first.GetProperty("participationId").GetGuid(), second.GetProperty("participationId").GetGuid());
+        Assert.Equal(b, second.GetProperty("incidentId").GetGuid());
+    }
+
+    [Theory]
+    [InlineData("joined")]
+    [InlineData("paused")]
+    public async Task Checked_out_from_joined_or_paused_closes_nothing_new_and_sets_the_end(string from)
+    {
+        await using var factory = await StartAsync(infra);
+        var incident = await OpenIncidentAsync(factory);
+        using var controller = factory.ClientFor("controller");
+        var participation = (await CreateAsync(controller, incident)).GetProperty("participationId").GetGuid();
+        long version = 1;
+        if (from == "paused")
+        {
+            (await ChangeAsync(controller, participation, "scanning", version++)).Dispose();
+            (await ChangeAsync(controller, participation, "paused", version++)).Dispose();
+        }
+
+        (await ChangeAsync(controller, participation, "checked-out", version)).Dispose();
+        var last = (await EventsAsync(factory))[^1].GetProperty("data");
+
+        Assert.Equal("checked-out", last.GetProperty("state").GetString());
+        Assert.Equal(from == "paused" ? 1 : 0, last.GetProperty("collectionWindows").GetArrayLength());
+        Assert.True(last.TryGetProperty("endedAt", out _));
+    }
+
+    [Fact]
+    public async Task Leaving_scanning_for_joined_closes_the_window_and_scanning_again_opens_a_new_one()
+    {
+        await using var factory = await StartAsync(infra);
+        var incident = await OpenIncidentAsync(factory);
+        using var controller = factory.ClientFor("controller");
+        var participation = (await CreateAsync(controller, incident)).GetProperty("participationId").GetGuid();
+        long version = 1;
+        foreach (var target in new[] { "scanning", "joined", "scanning" })
+        {
+            (await ChangeAsync(controller, participation, target, version++)).Dispose();
+        }
+
+        var windows = (await EventsAsync(factory))[^1].GetProperty("data").GetProperty("collectionWindows");
+
+        Assert.Equal(2, windows.GetArrayLength());
+        Assert.True(windows[0].TryGetProperty("to", out _));
+        Assert.False(windows[1].TryGetProperty("to", out _));
     }
 
     [Fact]
@@ -322,7 +403,7 @@ public sealed class ParticipationApiTests(InfrastructureFixture infra)
     }
 
     [Fact]
-    public async Task Snapshot_lists_the_participants_with_the_sequence_of_their_last_change()
+    public async Task Snapshot_lists_the_participants_and_its_sequence_covers_every_change()
     {
         await using var factory = await StartAsync(infra);
         var incident = await OpenIncidentAsync(factory);

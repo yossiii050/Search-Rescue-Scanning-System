@@ -12,7 +12,7 @@ using Sar.Operations.Participation;
 namespace Sar.Operations.Participation.Migrations
 {
     [DbContext(typeof(ParticipationDbContext))]
-    [Migration("20261125194118_Initial")]
+    [Migration("20261125194911_Initial")]
     partial class Initial
     {
         /// <inheritdoc />
@@ -143,7 +143,7 @@ namespace Sar.Operations.Participation.Migrations
 
                     b.HasIndex("IncidentId");
 
-                    b.HasIndex("RequestId")
+                    b.HasIndex("IncidentId", "RequestId")
                         .IsUnique();
 
                     b.ToTable("participations", "participation");
