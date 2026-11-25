@@ -1,0 +1,11 @@
+{
+  "type": "urn:sar:reason:concurrency.version-conflict",
+  "status": 409,
+  "reasonCode": "concurrency.version-conflict",
+  "instance": "/v1/participations/7d3f9c1e-2a4b-4e6f-8a9b-0c1d2e3f4a02/state",
+  "data": {
+    "currentVersion": 3,
+    "changedAt": "2026-11-25T08:15:31.500Z",
+    "changedBy": "simulator"
+  }
+}

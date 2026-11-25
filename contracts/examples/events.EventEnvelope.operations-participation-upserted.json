@@ -1,0 +1,23 @@
+{
+  "id": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c11",
+  "type": "sar.operations.participation-upserted.v1",
+  "source": "operations",
+  "time": "2026-11-25T08:02:00.000Z",
+  "specversion": "1.0",
+  "incidentid": "0b8f4f0a-5f0e-4c2b-9d7e-1a2b3c4d5e01",
+  "streamseq": 2,
+  "data": {
+    "participationId": "7d3f9c1e-2a4b-4e6f-8a9b-0c1d2e3f4a02",
+    "displayName": "Searcher 01",
+    "state": "scanning",
+    "stateChangedAt": "2026-11-25T08:02:00.000Z",
+    "trustLevel": "trained",
+    "isSimulated": true,
+    "collectionWindows": [
+      {
+        "from": "2026-11-25T08:02:00.000Z"
+      }
+    ],
+    "version": 2
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "samplingIntervalSec": 2,
+  "uploadIntervalSec": 5,
+  "noCommsAfterSec": 15,
+  "lostContactAfterSec": 600,
+  "lowAccuracyThresholdM": 20,
+  "lowBatteryPct": 120,
+  "criticalBatteryPct": 10
+}

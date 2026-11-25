@@ -59,6 +59,8 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      - name: Generated .NET contract code is up to date
+        run: node libs/contracts/scripts/generate.mjs --check
       - name: Contracts - no breaking change against main
         if: github.event_name == 'pull_request'
         run: npm run breaking --workspace @sar/contract-checks -- origin/main

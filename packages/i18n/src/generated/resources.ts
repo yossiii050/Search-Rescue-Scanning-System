@@ -99,6 +99,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "low-accuracy": "Low accuracy"
       },
       "reasonCode": {
+        "concurrency": {
+          "version-conflict": "Changed by someone else in the meantime, reload and try again"
+        },
         "stream": {
           "gap-detected": "A gap in the sequence was detected, reloading"
         }
@@ -109,7 +112,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       },
       "state": {
         "open": "Open",
-        "scanning": "Scanning"
+        "scanning": "Scanning",
+        "joined": "Joined",
+        "checked-out": "Checked out"
       },
       "status": {
         "received": "Received"
@@ -119,6 +124,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "coverage": "Coverage",
         "operations": "Operations",
         "telemetry": "Telemetry"
+      },
+      "targetState": {
+        "scanning": "Scanning"
       },
       "taskOutcome": {
         "completed": "Completed",
@@ -296,6 +304,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "low-accuracy": "דיוק נמוך"
       },
       "reasonCode": {
+        "concurrency": {
+          "version-conflict": "הנתונים שונו בינתיים על ידי גורם אחר, יש לרענן ולנסות שוב"
+        },
         "stream": {
           "gap-detected": "זוהתה פרצה ברצף, טוען מחדש"
         }
@@ -306,7 +317,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       },
       "state": {
         "open": "פתוח",
-        "scanning": "סורק"
+        "scanning": "סורק",
+        "joined": "הצטרף",
+        "checked-out": "סיים ויצא"
       },
       "status": {
         "received": "התקבל"
@@ -316,6 +329,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "coverage": "כיסוי",
         "operations": "תפעול",
         "telemetry": "טלמטריה"
+      },
+      "targetState": {
+        "scanning": "סורק"
       },
       "taskOutcome": {
         "completed": "הושלמה",
