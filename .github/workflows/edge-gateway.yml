@@ -1,0 +1,25 @@
+name: edge-gateway
+
+# YARP edge gateway (S2-17). Path filters per ADR-0012 section 3.
+on:
+  pull_request:
+    paths:
+      - 'edge-gateway/**'
+      - 'libs/hosting/**'
+      - 'Directory.*.props'
+      - 'global.json'
+      - '.editorconfig'
+      - '.github/workflows/edge-gateway.yml'
+      - '.github/workflows/_dotnet-service.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  edge-gateway:
+    uses: ./.github/workflows/_dotnet-service.yml
+    with:
+      path: edge-gateway
+      solution: Sar.EdgeGateway.sln
+      dockerfile: Dockerfile
+      context: .
