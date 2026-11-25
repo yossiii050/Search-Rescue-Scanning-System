@@ -125,3 +125,15 @@ public sealed class SwitchableBus(IEventBus inner) : IEventBus
         return inner.PublishAsync(envelope, cancellationToken);
     }
 }
+
+/// <summary>A bus whose publish never completes until cancelled (a server that is down while the client reconnects).</summary>
+public sealed class HangingBus : IEventBus
+{
+    public Task EnsureStreamsAsync(IEnumerable<StreamDefinition> streams, CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+    public Task ConsumeAsync(EventConsumerOptions options, Func<EventEnvelope, CancellationToken, ValueTask> handler, CancellationToken cancellationToken) =>
+        Task.Delay(Timeout.Infinite, cancellationToken);
+
+    public Task PublishAsync(EventEnvelope envelope, CancellationToken cancellationToken = default) =>
+        Task.Delay(Timeout.Infinite, cancellationToken);
+}

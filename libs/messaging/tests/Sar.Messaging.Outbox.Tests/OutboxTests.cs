@@ -272,6 +272,64 @@ public sealed class OutboxTests(InfrastructureFixture infra)
     }
 
     [Fact]
+    public async Task Real_nats_client_against_an_unreachable_server_fails_fast_and_recovers_with_a_working_server()
+    {
+        var (db, working, scope, sink) = await SetupAsync();
+        await using var _ = sink;
+        await using var __ = working;
+        await using var unreachable = new NatsEventBus(
+            Microsoft.Extensions.Options.Options.Create(new MessagingOptions { Url = "nats://127.0.0.1:1" }),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<NatsEventBus>.Instance);
+        var e = scope.Event(1);
+        await using (var context = InfrastructureFixture.NewContext(db))
+        {
+            context.AddToOutbox(e);
+            await context.SaveChangesAsync(); // the commit does not depend on the bus
+        }
+
+        var started = Stopwatch.StartNew();
+        var down = await InfrastructureFixture.CreateRelay(db, unreachable, new OutboxRelayOptions { PublishTimeout = TimeSpan.FromSeconds(3) })
+            .RunOnceAsync(CancellationToken.None);
+
+        Assert.True(down.Failed);
+        Assert.True(started.Elapsed < TimeSpan.FromSeconds(15), $"the relay hung for {started.Elapsed}");
+        await using (var check = InfrastructureFixture.NewContext(db))
+        {
+            var row = await check.Set<OutboxMessage>().SingleAsync();
+            Assert.Null(row.SentAt);
+            Assert.Equal(1, row.Attempts);
+            Assert.False(string.IsNullOrEmpty(row.LastError));
+        }
+
+        var up = await InfrastructureFixture.CreateRelay(db, working).RunOnceAsync(CancellationToken.None);
+
+        Assert.Equal(1, up.Published);
+        Assert.Equal(e.Id, (await sink.NextAsync()).Id);
+    }
+
+    [Fact]
+    public async Task Hung_publish_is_cut_off_by_the_publish_timeout()
+    {
+        var (db, inner, scope, sink) = await SetupAsync();
+        await using var _ = sink;
+        await using var __ = inner;
+        await using (var context = InfrastructureFixture.NewContext(db))
+        {
+            context.AddToOutbox(scope.Event(1));
+            await context.SaveChangesAsync();
+        }
+
+        var started = Stopwatch.StartNew();
+        var result = await InfrastructureFixture.CreateRelay(db, new HangingBus(), new OutboxRelayOptions { PublishTimeout = TimeSpan.FromMilliseconds(300) })
+            .RunOnceAsync(CancellationToken.None);
+
+        Assert.True(result.Failed);
+        Assert.True(started.Elapsed < TimeSpan.FromSeconds(5));
+        await using var check = InfrastructureFixture.NewContext(db);
+        Assert.Equal(1, (await check.Set<OutboxMessage>().SingleAsync()).Attempts);
+    }
+
+    [Fact]
     public async Task Background_relay_publishes_without_being_driven_and_recovers_from_a_bus_outage()
     {
         var (db, inner, scope, sink) = await SetupAsync();

@@ -11,8 +11,13 @@ namespace Sar.Messaging.Outbox;
 /// Publishes the outbox of one <typeparamref name="TContext"/> through <see cref="IEventBus"/> (ADR-0003 rule 2).
 /// Events leave in ascending <see cref="OutboxMessage.Seq"/>; the first failure stops the batch, so order is kept
 /// and a retry starts at the failed event. A relay holds a row lock on its batch, so several replicas never publish
-/// the same event at the same time or out of order. Delivery is at-least-once: a crash between publish and "mark sent"
-/// publishes the event again, which JetStream drops by its id.
+/// the same event at the same time or out of order (replicas are serialized, not parallel). Delivery is at-least-once:
+/// a crash between publish and "mark sent" publishes the event again. JetStream drops the duplicate by its id only
+/// within the stream's duplicate window (2 minutes), so consumers must be idempotent (<see cref="IdempotentHandler"/>).
+/// Order is by <see cref="OutboxMessage.Seq"/>, which is insert order: events of one aggregate written by concurrent
+/// transactions could be committed in a different order; aggregate concurrency control (ADR-0015) prevents that.
+/// A row that can never be published (undeserializable payload, no stream for its subject) blocks the rows behind it
+/// and is retried with backoff forever; <c>attempts</c> and <c>last_error</c> show it. Parking such rows is an open point.
 /// </summary>
 public sealed partial class OutboxRelay<TContext>(
     IServiceScopeFactory scopes,
@@ -32,7 +37,8 @@ public sealed partial class OutboxRelay<TContext>(
             try
             {
                 var result = await RunOnceAsync(stoppingToken).ConfigureAwait(false);
-                backoff = result.Failed ? NextBackoff(backoff) : TimeSpan.Zero;
+                // Progress (some events published) resets the backoff even when a later event of the batch failed.
+                backoff = result.Failed && result.Published == 0 ? NextBackoff(backoff) : (result.Failed ? _options.InitialBackoff : TimeSpan.Zero);
                 var wait = result.Failed ? backoff : (result.Published == _options.BatchSize ? TimeSpan.Zero : _options.PollInterval);
                 if (wait > TimeSpan.Zero)
                 {
@@ -48,7 +54,14 @@ public sealed partial class OutboxRelay<TContext>(
                 // The database is unavailable or similar: keep trying, never crash the host.
                 LogRelayError(error);
                 backoff = NextBackoff(backoff);
-                await Task.Delay(backoff, time, stoppingToken).ConfigureAwait(false);
+                try
+                {
+                    await Task.Delay(backoff, time, stoppingToken).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+                {
+                    return;
+                }
             }
         }
     }
@@ -73,12 +86,18 @@ public sealed partial class OutboxRelay<TContext>(
             {
                 var envelope = JsonSerializer.Deserialize<EventEnvelope>(message.Payload, EventEnvelope.Json)
                     ?? throw new JsonException("Empty outbox payload.");
-                await bus.PublishAsync(envelope, cancellationToken).ConfigureAwait(false);
+                using var publishTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                publishTimeout.CancelAfter(_options.PublishTimeout);
+                await bus.PublishAsync(envelope, publishTimeout.Token).ConfigureAwait(false);
                 message.SentAt = time.GetUtcNow();
                 message.LastError = null;
                 published++;
             }
-            catch (Exception error) when (error is not OperationCanceledException)
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                break;
+            }
+            catch (Exception error)
             {
                 message.Attempts++;
                 message.LastError = error.Message.Length > 500 ? error.Message[..500] : error.Message;
@@ -88,8 +107,10 @@ public sealed partial class OutboxRelay<TContext>(
             }
         }
 
+        // What was published is marked even when the run is cancelled or a later event failed.
         await context.SaveChangesAsync(CancellationToken.None).ConfigureAwait(false);
         await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
         return new OutboxRunResult(published, failed);
     }
 
