@@ -1,9 +1,13 @@
+using Sar.Authorization;
 using Sar.Hosting;
 using Sar.Messaging;
+using Sar.Telemetry.Api;
 using Sar.Telemetry.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults("telemetry");
+builder.AddSarAuthorization();
+builder.Services.AddRequestDecompression(); // ICD-001: field upload endpoints accept gzip bodies (ADR-0004 rule 9)
 builder.Services.AddEventBus();
 builder.Services.AddTelemetryInfrastructure();
 
@@ -17,6 +21,10 @@ if (args.Contains("--migrate", StringComparer.Ordinal))
 }
 
 app.UseServiceDefaults();
+app.UseRequestDecompression();
+app.UseAuthentication();
+app.UseAuthorization();
+app.MapTelemetryEndpoints();
 await app.RunAsync();
 
 /// <summary>Entry point type, public so that endpoint tests can start the service.</summary>

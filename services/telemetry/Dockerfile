@@ -8,6 +8,8 @@ COPY global.json Directory.Build.props Directory.Packages.props .editorconfig ./
 COPY libs/hosting/src/ libs/hosting/src/
 COPY libs/messaging/src/ libs/messaging/src/
 COPY libs/contracts/src/ libs/contracts/src/
+COPY libs/authorization/src/ libs/authorization/src/
+COPY contracts/schemas/ contracts/schemas/
 COPY services/telemetry/src/ services/telemetry/src/
 RUN dotnet restore services/telemetry/src/Sar.Telemetry.Api/Sar.Telemetry.Api.csproj
 RUN dotnet publish services/telemetry/src/Sar.Telemetry.Api/Sar.Telemetry.Api.csproj \
