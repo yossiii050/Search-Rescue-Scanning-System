@@ -15,7 +15,7 @@ namespace Sar.Telemetry.Infrastructure;
 /// </summary>
 internal sealed class BatchIngestion(TelemetryDbContext db, IOptions<IngestionOptions> options, TimeProvider time) : IBatchIngestion
 {
-    public const string EventType = "sar.telemetry.reports-accepted.v1";
+    public const string EventType = TelemetryEvents.ReportsAcceptedType;
 
     public async Task<BatchResult> IngestAsync(
         LocationBatch batch,
@@ -69,14 +69,14 @@ internal sealed class BatchIngestion(TelemetryDbContext db, IOptions<IngestionOp
         CancellationToken cancellationToken)
     {
         var receivedAt = Truncate(time.GetUtcNow());
-        var skew = options.Value.ClockSkewThreshold;
+        var futureTolerance = options.Value.ClockSkewThreshold;
 
         // Screening: semantic rejection per report (ICD-001 section 2.5).
         var rejected = new List<RejectedReport>();
         var candidates = new List<LocationReport>();
         foreach (var report in batch.Reports)
         {
-            if (ReportScreening.Screen(report, participation, incident, receivedAt, skew) is { } reason)
+            if (ReportScreening.Screen(report, participation, incident, receivedAt, futureTolerance) is { } reason)
             {
                 rejected.Add(new RejectedReport { Seq = report.Seq, ReasonCode = reason });
             }
@@ -123,6 +123,17 @@ internal sealed class BatchIngestion(TelemetryDbContext db, IOptions<IngestionOp
         };
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+
+        // The state row is locked first (the status monitor updates it in the same lock order), then the stream sequence.
+        var state = await db.ParticipantStates
+            .FromSql($"SELECT * FROM participant_state WHERE participation_id = {participation.ParticipationId} FOR UPDATE")
+            .SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        if (state is null)
+        {
+            state = new ParticipantStateRow { ParticipationId = participation.ParticipationId, IncidentId = participation.IncidentId, CommStatus = CommStatus.Ok };
+            db.ParticipantStates.Add(state);
+        }
+
         db.Reports.AddRange(rows);
         db.Batches.Add(new BatchRow
         {
@@ -131,14 +142,74 @@ internal sealed class BatchIngestion(TelemetryDbContext db, IOptions<IngestionOp
             ReceivedAt = receivedAt,
             ResultJson = JsonSerializer.Serialize(result, ContractJson.Options),
         });
+
+        // Events in stream order: positions first, then the status they clear, then the source flag (ICD-002 section 1).
         if (rows.Count > 0)
         {
-            db.AddToOutbox(ReportsAcceptedEvent(batch, participation, rows, receivedAt), time);
+            var seq = await TelemetrySequence.NextAsync(db, participation.IncidentId, cancellationToken).ConfigureAwait(false);
+            db.AddToOutbox(ReportsAcceptedEvent(batch, participation, rows, receivedAt, seq), time);
+            ApplyLatestPosition(state, rows, batch);
+        }
+
+        if (accepted.Count + duplicates > 0)
+        {
+            // FR-511 AC 4: arrival of new data clears the status. Duplicates are data too: the device is alive.
+            state.LastDataReceivedAt = receivedAt;
+            if (!string.Equals(state.CommStatus, CommStatus.Ok, StringComparison.Ordinal))
+            {
+                var previous = state.CommStatus;
+                state.CommStatus = CommStatus.Ok;
+                var seq = await TelemetrySequence.NextAsync(db, participation.IncidentId, cancellationToken).ConfigureAwait(false);
+                db.AddToOutbox(TelemetryEvents.CommStatusChanged(participation.IncidentId, participation.ParticipationId, CommStatus.Ok, previous, receivedAt, seq, receivedAt), time);
+            }
+        }
+
+        // FR-507: a source whose clock differs from the server's by more than the threshold is flagged; its reports are still accepted.
+        var skew = ClockSkewRule.SkewSeconds(batch.SentAt, receivedAt);
+        var skewed = skew > options.Value.ClockSkewThresholdSec;
+        if (skewed && !state.ClockSkewActive)
+        {
+            state.ClockSkewActive = true;
+            state.ClockSkewSeconds = skew;
+            state.ClockSkewSourceId = batch.SourceId;
+            var seq = await TelemetrySequence.NextAsync(db, participation.IncidentId, cancellationToken).ConfigureAwait(false);
+            db.AddToOutbox(TelemetryEvents.SourceFlagged(participation.IncidentId, participation.ParticipationId, batch.SourceId, "clock-skew", true, skew, seq, receivedAt), time);
+        }
+        else if (!skewed && state.ClockSkewActive && string.Equals(state.ClockSkewSourceId, batch.SourceId, StringComparison.Ordinal))
+        {
+            state.ClockSkewActive = false;
+            state.ClockSkewSeconds = null;
+            var seq = await TelemetrySequence.NextAsync(db, participation.IncidentId, cancellationToken).ConfigureAwait(false);
+            db.AddToOutbox(TelemetryEvents.SourceFlagged(participation.IncidentId, participation.ParticipationId, batch.SourceId, "clock-skew", false, null, seq, receivedAt), time);
+            state.ClockSkewSourceId = null;
         }
 
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         return result;
+    }
+
+    /// <summary>The latest accepted position by device time (FR-506 AC 2: late reports do not move the participant back).</summary>
+    private static void ApplyLatestPosition(ParticipantStateRow state, List<ReportRow> rows, LocationBatch batch)
+    {
+        var latest = rows.MaxBy(r => r.DeviceTime)!;
+        if (state.PositionDeviceTime is { } current && latest.DeviceTime <= current)
+        {
+            return;
+        }
+
+        state.PositionSourceType = batch.SourceType;
+        state.PositionDeviceTime = latest.DeviceTime;
+        state.PositionReceivedAt = latest.ReceivedAt;
+        state.PositionLat = latest.Lat;
+        state.PositionLon = latest.Lon;
+        state.PositionAccuracyM = latest.HorizontalAccuracyM;
+        state.PositionAltitudeM = latest.AltitudeM;
+        state.PositionAltitudeReference = latest.AltitudeReference;
+        state.PositionSpeedMps = latest.SpeedMps;
+        state.PositionHeadingDeg = latest.HeadingDeg;
+        state.PositionBatteryPct = latest.BatteryPct;
+        state.PositionLowAccuracy = latest.LowAccuracy;
     }
 
     private static ReportRow ToRow(LocationReport r, LocationBatch batch, ParticipationReadModel participation, DateTimeOffset receivedAt, IncidentTelemetrySettings settings) => new()
@@ -167,13 +238,14 @@ internal sealed class BatchIngestion(TelemetryDbContext db, IOptions<IngestionOp
         LowAccuracy = r.HorizontalAccuracyM > settings.LowAccuracyThresholdM, // FR-512
     };
 
-    private static EventEnvelope ReportsAcceptedEvent(LocationBatch batch, ParticipationReadModel participation, List<ReportRow> rows, DateTimeOffset receivedAt) => new()
+    private static EventEnvelope ReportsAcceptedEvent(LocationBatch batch, ParticipationReadModel participation, List<ReportRow> rows, DateTimeOffset receivedAt, long seq) => new()
     {
         Id = Guid.NewGuid(),
         Type = EventType,
         Source = "telemetry",
         Time = receivedAt,
         IncidentId = participation.IncidentId,
+        StreamSeq = seq,
         Data = JsonSerializer.SerializeToElement(
             new ReportsAcceptedData
             {

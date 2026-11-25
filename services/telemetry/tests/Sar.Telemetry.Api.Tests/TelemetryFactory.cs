@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Sar.Testing;
 
 namespace Sar.Telemetry.Api.Tests;
@@ -13,9 +15,15 @@ public sealed class TelemetryFactory : WebApplicationFactory<Program>
 {
     private readonly Dictionary<string, string?> _settings;
 
-    private TelemetryFactory(Dictionary<string, string?> settings) => _settings = settings;
+    private readonly TimeProvider? _time;
 
-    public static TelemetryFactory Create(string connectionString, string natsUrl, Dictionary<string, string?>? extra = null)
+    private TelemetryFactory(Dictionary<string, string?> settings, TimeProvider? time)
+    {
+        _settings = settings;
+        _time = time;
+    }
+
+    public static TelemetryFactory Create(string connectionString, string natsUrl, Dictionary<string, string?>? extra = null, TimeProvider? time = null)
     {
         var settings = new Dictionary<string, string?>
         {
@@ -33,13 +41,13 @@ public sealed class TelemetryFactory : WebApplicationFactory<Program>
             settings[key] = value;
         }
 
-        return new TelemetryFactory(settings);
+        return new TelemetryFactory(settings, time);
     }
 
-    public static async Task<TelemetryFactory> CreateAsync(InfrastructureFixture infra, string? natsUrl = null)
+    public static async Task<TelemetryFactory> CreateAsync(InfrastructureFixture infra, string? natsUrl = null, Dictionary<string, string?>? extra = null, TimeProvider? time = null)
     {
         ArgumentNullException.ThrowIfNull(infra);
-        return Create(await infra.CreateDatabaseAsync(), natsUrl ?? infra.NatsUrl);
+        return Create(await infra.CreateDatabaseAsync(), natsUrl ?? infra.NatsUrl, extra, time);
     }
 
     public string ConnectionString => _settings["Sar:Telemetry:Database:ConnectionString"]!;
@@ -49,5 +57,9 @@ public sealed class TelemetryFactory : WebApplicationFactory<Program>
         ArgumentNullException.ThrowIfNull(builder);
         builder.UseEnvironment("Development");
         builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(_settings));
+        if (_time is not null)
+        {
+            builder.ConfigureServices(services => services.Replace(ServiceDescriptor.Singleton(_time)));
+        }
     }
 }

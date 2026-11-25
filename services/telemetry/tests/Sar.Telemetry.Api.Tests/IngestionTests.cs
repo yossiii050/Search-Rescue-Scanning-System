@@ -393,13 +393,14 @@ public sealed class IngestionTests(InfrastructureFixture infra)
         var (_, participation) = await TestEvents.SeedScanningAsync(factory);
         var t = TestEvents.Now() - TimeSpan.FromMinutes(2);
         var lenient = t.ToOffset(TimeSpan.FromHours(2)).ToString("yyyy-MM-dd'T'HH:mm:ss.fffffffzzz", System.Globalization.CultureInfo.InvariantCulture);
-        var body = $$"""{"batchId":"{{Guid.NewGuid()}}","participationId":"{{participation}}","sourceId":"sim-0001","sourceType":"simulator","precisionClass":"simulated","sentAt":"{{lenient}}","reports":[{"seq":0,"deviceTime":"{{lenient}}","lat":31.01,"lon":34.95,"horizontalAccuracyM":5}]}""";
+        var sentLenient = TestEvents.Now().ToOffset(TimeSpan.FromHours(-3)).ToString("yyyy-MM-dd'T'HH:mm:ss.fffffffzzz", System.Globalization.CultureInfo.InvariantCulture); // lenient too, and close to the server clock: no skew flag
+        var body = $$"""{"batchId":"{{Guid.NewGuid()}}","participationId":"{{participation}}","sourceId":"sim-0001","sourceType":"simulator","precisionClass":"simulated","sentAt":"{{sentLenient}}","reports":[{"seq":0,"deviceTime":"{{lenient}}","lat":31.01,"lon":34.95,"horizontalAccuracyM":5}]}""";
         using var client = Client(factory, "simulator");
 
         await ResultOf(await client.PostAsync(BatchesUrl, Json(body)));
 
         Assert.Equal(t, (await StoredAsync(factory, participation)).Single().DeviceTime);
-        var published = (await OutboxEventsAsync(factory)).Single().GetProperty("data").GetProperty("reports")[0].GetProperty("deviceTime").GetString();
+        var published = (await OutboxEventsAsync(factory)).Single(e => e.GetProperty("type").GetString() == "sar.telemetry.reports-accepted.v1").GetProperty("data").GetProperty("reports")[0].GetProperty("deviceTime").GetString();
         Assert.Equal(Iso(t), published);
     }
 

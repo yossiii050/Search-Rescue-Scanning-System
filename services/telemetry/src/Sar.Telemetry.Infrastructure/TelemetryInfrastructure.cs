@@ -37,6 +37,9 @@ public static class TelemetryInfrastructure
         services.AddScoped<ITelemetryReadModel, EfReadModel>();
         services.AddScoped<OperationsProjector>();
         services.AddScoped<IBatchIngestion, BatchIngestion>();
+        services.AddScoped<ITelemetrySnapshot, TelemetrySnapshotService>();
+        services.AddScoped<CommStatusEvaluator>();
+        services.AddHostedService<CommStatusMonitor>();
         services.AddOutboxRelay<TelemetryDbContext>();
         services.AddSingleton<DatabaseMigrator>();
         services.AddHostedService<MigrateOnStartupService>();

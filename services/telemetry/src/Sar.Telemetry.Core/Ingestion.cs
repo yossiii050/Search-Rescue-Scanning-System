@@ -108,3 +108,10 @@ public interface IBatchIngestion
     /// </summary>
     Task<BatchResult> IngestAsync(LocationBatch batch, ParticipationReadModel participation, IncidentReadModel? incident, IncidentTelemetrySettings settings, CancellationToken cancellationToken);
 }
+
+/// <summary>The C2 telemetry snapshot (ICD-002 section 4).</summary>
+public interface ITelemetrySnapshot
+{
+    /// <summary>Null when the incident is unknown to <c>telemetry</c>.</summary>
+    Task<TelemetrySnapshot?> GetAsync(Guid incidentId, CancellationToken cancellationToken);
+}

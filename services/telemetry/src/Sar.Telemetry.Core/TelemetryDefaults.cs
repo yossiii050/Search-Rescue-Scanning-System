@@ -67,6 +67,7 @@ public static class TelemetryCoreServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         services.AddValidatedOptions<TelemetryDefaultsOptions>(TelemetryDefaultsOptions.Section);
         services.AddValidatedOptions<IngestionOptions>(IngestionOptions.Section);
+        services.AddValidatedOptions<MonitoringOptions>(MonitoringOptions.Section);
         services.AddSingleton<IValidateOptions<TelemetryDefaultsOptions>, TelemetryDefaultsValidator>();
         return services;
     }
