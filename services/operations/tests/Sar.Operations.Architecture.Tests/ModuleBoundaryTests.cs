@@ -6,7 +6,7 @@ namespace Sar.Operations.Architecture.Tests;
 public sealed class ModuleBoundaryTests
 {
     private static readonly string[] AllowedForParticipation =
-        ["Sar.Operations.Incident.Contracts", "Sar.Operations.Kernel", "Sar.Contracts", "Sar.Hosting", "Sar.Messaging", "Sar.Messaging.Outbox", "Sar.Authorization"];
+        ["Sar.Operations.Incident.Contracts", "Sar.Operations.Participation.Contracts", "Sar.Operations.Kernel", "Sar.Contracts", "Sar.Hosting", "Sar.Messaging", "Sar.Messaging.Outbox", "Sar.Authorization"];
 
     private static string Src(string project) => Path.Combine(ModuleBoundaryRules.ServiceRoot(), "src", project);
 
@@ -66,7 +66,7 @@ public sealed class ModuleBoundaryTests
     [Fact]
     public void Incident_and_kernel_projects_do_not_reference_the_participation_module()
     {
-        foreach (var project in new[] { "Sar.Operations.Incident", "Sar.Operations.Incident.Contracts", "Sar.Operations.Kernel" })
+        foreach (var project in new[] { "Sar.Operations.Incident", "Sar.Operations.Incident.Contracts", "Sar.Operations.Kernel", "Sar.Operations.Participation.Contracts" })
         {
             var references = ModuleBoundaryRules.ProjectReferences(File.ReadAllText(Path.Combine(Src(project), $"{project}.csproj")));
 

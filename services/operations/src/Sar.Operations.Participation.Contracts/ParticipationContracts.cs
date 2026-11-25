@@ -1,0 +1,40 @@
+using Sar.Contracts;
+using ParticipationModel = Sar.Contracts.Participation;
+
+namespace Sar.Operations.Participation.Contracts;
+
+/// <summary>What the API needs to know about a participation to authorize a command on it.</summary>
+public sealed record ParticipationInfo(Guid ParticipationId, Guid IncidentId, bool IsSimulated);
+
+/// <summary>Outcome of a participation command: the participation, or a rejection with status and reason code (ICD-004 sections 1.3, 1.4).</summary>
+/// <param name="Participation">The created or changed participation.</param>
+/// <param name="Status">HTTP status to answer.</param>
+/// <param name="ReasonCode">Reason code of a rejection.</param>
+/// <param name="Conflict">Present for <c>concurrency.version-conflict</c> (ADR-0015 rule 3).</param>
+public sealed record ParticipationResult(ParticipationModel? Participation, int Status, string? ReasonCode, VersionConflictData? Conflict)
+{
+    public static ParticipationResult Ok(ParticipationModel participation, int status = 200) => new(participation, status, null, null);
+
+    public static ParticipationResult Rejected(int status, string reasonCode) => new(null, status, reasonCode, null);
+
+    public static ParticipationResult VersionConflict(VersionConflictData data) => new(null, 409, ParticipationReasonCodes.VersionConflict, data);
+}
+
+/// <summary>Use cases of the Participation module that the API exposes (simulated participations only in Sprint 2).</summary>
+public interface IParticipationService
+{
+    Task<ParticipationInfo?> FindAsync(Guid participationId, CancellationToken cancellationToken);
+
+    /// <summary>Creates a simulated participation (state <c>joined</c>, trust level <c>trained</c>); a repeated request id returns the original.</summary>
+    Task<ParticipationResult> CreateSimulatedAsync(Guid incidentId, CreateSimulatedParticipationRequest request, CancellationToken cancellationToken);
+
+    Task<ParticipationResult> ChangeStateAsync(Guid participationId, ChangeParticipationStateRequest request, string changedBy, CancellationToken cancellationToken);
+}
+
+/// <summary>Reason codes of the Participation module (ICD-004 sections 1.3, 1.4).</summary>
+public static class ParticipationReasonCodes
+{
+    public const string NotFound = "participation.not-found";
+    public const string TransitionNotAllowed = "participation.transition-not-allowed";
+    public const string VersionConflict = "concurrency.version-conflict";
+}
