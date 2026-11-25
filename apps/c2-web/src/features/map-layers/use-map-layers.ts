@@ -1,6 +1,14 @@
 import { useMemo } from 'react';
-import { useIncidentSelector, type IncidentState, type Participant } from '../incident-state';
-import type { LayerDescriptor } from './model/layer-descriptors';
+import {
+  selectIncident,
+  useIncidentSelector,
+  type IncidentState,
+  type Participant,
+} from '../incident-state';
+import { selectedParticipantId, useUiState } from '../../shared/ui-state/ui-state';
+import { referencePointsLayerOf, searchAreaLayerOf } from './model/area-layers';
+import type { LayerDescriptor, LayerId } from './model/layer-descriptors';
+import { LEGEND, type LegendEntry } from './model/legend';
 import { createParticipantsLayerBuilder } from './model/participants-layer';
 
 interface ParticipantsInput {
@@ -18,12 +26,54 @@ function createInputSelector() {
   };
 }
 
-/** The layers of the open incident, as engine-neutral descriptors. They keep their identity while their data does. */
+type Visibility = Readonly<Record<string, boolean>>;
+const selectVisibility = (state: { layerVisibility: Visibility }) => state.layerVisibility;
+
+const isVisible = (visibility: Visibility, entry: LegendEntry) =>
+  visibility[entry.layerId] ?? entry.defaultVisible;
+
+/** The layers of the open incident that are switched on, bottom first, as engine-neutral descriptors. They keep their identity while their data does. */
 export function useMapLayers(): readonly LayerDescriptor[] {
   const select = useMemo(() => createInputSelector(), []);
   const build = useMemo(() => createParticipantsLayerBuilder(), []);
   const input = useIncidentSelector(select);
+  const incident = useIncidentSelector(selectIncident);
+  const visibility = useUiState(selectVisibility);
+  const selectedId = useUiState((state) => selectedParticipantId(state.selection));
   // `build` keeps the previous markers to preserve their identity; for equal input it is idempotent.
-  const participantsLayer = build(input.ids, input.byId);
-  return useMemo(() => [participantsLayer], [participantsLayer]);
+  const participantsLayer = build(input.ids, input.byId, selectedId);
+  const searchAreaLayer = useMemo(
+    () => (incident ? searchAreaLayerOf(incident) : undefined),
+    [incident],
+  );
+  const referencePointsLayer = useMemo(
+    () => (incident ? referencePointsLayerOf(incident) : undefined),
+    [incident],
+  );
+
+  return useMemo(() => {
+    const byId: Record<LayerId, LayerDescriptor | undefined> = {
+      'search-area': searchAreaLayer,
+      'reference-points': referencePointsLayer,
+      participants: participantsLayer,
+    };
+    // The legend lists the layers bottom first: that is also the drawing order.
+    return LEGEND.flatMap((entry) => {
+      const layer = byId[entry.layerId];
+      return layer && isVisible(visibility, entry) ? [layer] : [];
+    });
+  }, [searchAreaLayer, referencePointsLayer, participantsLayer, visibility]);
+}
+
+export interface LayerLegendItem extends LegendEntry {
+  visible: boolean;
+}
+
+/** The legend: every layer with whether it is switched on now (FR-702 AC 2). */
+export function useLayerLegend(): readonly LayerLegendItem[] {
+  const visibility = useUiState(selectVisibility);
+  return useMemo(
+    () => LEGEND.map((entry) => ({ ...entry, visible: isVisible(visibility, entry) })),
+    [visibility],
+  );
 }

@@ -86,6 +86,34 @@ describe('markerOf', () => {
   });
 });
 
+describe('selection in the markers', () => {
+  test('only the selected participant is marked selected', () => {
+    const p1 = participant(P1, { pos: position(P1, 31.1), commStatus: 'ok' });
+    expect(markerOf(p1, P1)?.isSelected).toBe(true);
+    expect(markerOf(p1, P2)?.isSelected).toBe(false);
+    expect(markerOf(p1)?.isSelected).toBe(false);
+  });
+
+  test('selecting someone changes that marker and the one that was selected, and no other', () => {
+    const build = createParticipantsLayerBuilder();
+    const byId = {
+      [P1]: participant(P1, { pos: position(P1, 31.1), commStatus: 'ok' }),
+      [P2]: participant(P2, { pos: position(P2, 31.2), commStatus: 'ok' }),
+      [P3]: participant(P3, { pos: position(P3, 31.3), commStatus: 'ok' }),
+    };
+    const ids = [P1, P2, P3];
+    const none = build(ids, byId);
+    const first = build(ids, byId, P1);
+    expect(first.markers.map((m) => m.isSelected)).toEqual([true, false, false]);
+    expect(first.markers[1]).toBe(none.markers[1]);
+    expect(first.markers[2]).toBe(none.markers[2]);
+    const second = build(ids, byId, P2);
+    expect(second.markers.map((m) => m.isSelected)).toEqual([false, true, false]);
+    expect(second.markers[2]).toBe(first.markers[2]);
+    expect(build(ids, byId, P2)).toBe(second);
+  });
+});
+
 describe('createParticipantsLayerBuilder', () => {
   const state = () => {
     const p1 = participant(P1, { pos: position(P1, 31.1), commStatus: 'ok' });

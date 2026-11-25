@@ -1,7 +1,7 @@
 import type { MarkerShape } from '../../map-layers';
 
 const CELL = 64;
-const SHAPES: readonly MarkerShape[] = ['dot', 'ring', 'cross'];
+const SHAPES: readonly MarkerShape[] = ['dot', 'ring', 'cross', 'diamond'];
 
 export interface IconAtlas {
   /** The sprite sheet as a data URL, which is what the renderer loads. */
@@ -29,6 +29,15 @@ export function createIconAtlas(): IconAtlas {
     const cy = CELL / 2;
     mapping[shape] = { x: index * CELL, y: 0, width: CELL, height: CELL, mask: true };
     context.beginPath();
+    if (shape === 'diamond') {
+      context.moveTo(cx, cy - 26);
+      context.lineTo(cx + 26, cy);
+      context.lineTo(cx, cy + 26);
+      context.lineTo(cx - 26, cy);
+      context.closePath();
+      context.fill();
+      return;
+    }
     if (shape === 'dot') {
       context.arc(cx, cy, 20, 0, Math.PI * 2);
       context.fill();

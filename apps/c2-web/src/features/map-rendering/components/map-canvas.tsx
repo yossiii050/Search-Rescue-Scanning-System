@@ -24,6 +24,8 @@ export interface MapCanvasProps {
   layers?: readonly LayerDescriptor[];
   /** Time source of the animation; the system clock unless a test injects one. */
   clock?: Clock;
+  /** Called when a click picks a participant, or `undefined` when it hits bare map (conventions §2.2: leaves as a callback). */
+  onSelect?: (participationId: string | undefined) => void;
   /** Called when a camera movement ends. */
   onViewChange?: (view: MapViewState) => void;
 }
@@ -39,6 +41,7 @@ export function MapCanvas({
   initialView,
   layers = NO_LAYERS,
   clock = systemClock,
+  onSelect,
   onViewChange,
 }: MapCanvasProps) {
   const { t, i18n } = useTranslation();
@@ -121,7 +124,7 @@ export function MapCanvas({
           showZoom
           visualizePitch
         />
-        <DeckLayers layers={layers} clock={clock} />
+        <DeckLayers layers={layers} clock={clock} onSelect={onSelect} />
         <AttributionControl
           key={`attribution-${endSide}`}
           position={`bottom-${endSide}`}

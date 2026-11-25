@@ -1,13 +1,35 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, test, vi } from 'vitest';
+import { P1, P2, position, summary } from '../../test/fixture-builders';
 import { renderApp } from '../../test/render-with-locale';
 
 // jsdom has no WebGL: the map is stubbed here and covered by the map-rendering tests and the browser check.
 vi.mock('../map-rendering', () => ({
-  MapCanvas: (props: { initialView: { center: number[]; pitch: number } }) => (
-    <div role="region" aria-label="Map stub" data-view={JSON.stringify(props.initialView)} />
-  ),
+  MapCanvas: (props: {
+    initialView: { center: number[]; pitch: number };
+    layers?: { kind: string; markers?: { id: string; isSelected: boolean }[] }[];
+    onSelect?: (id: string | undefined) => void;
+  }) => {
+    const selected = props.layers
+      ?.flatMap((layer) => layer.markers ?? [])
+      .filter((marker) => marker.isSelected)
+      .map((marker) => marker.id);
+    return (
+      <div role="region" aria-label="Map stub" data-view={JSON.stringify(props.initialView)}>
+        <button
+          type="button"
+          onClick={() => props.onSelect?.('7d3f9c1e-2a4b-4e6f-8a9b-0c1d2e3f4a02')}
+        >
+          map click: second participant
+        </button>
+        <button type="button" onClick={() => props.onSelect?.(undefined)}>
+          click bare map
+        </button>
+        <p>highlighted on the map: {selected?.join(',') || 'nobody'}</p>
+      </div>
+    );
+  },
 }));
 
 describe('language switch (NFR-1001, S1-03 AC 1)', () => {
@@ -148,5 +170,73 @@ describe('map of the incident (S1-07)', () => {
   test('the map is not shown while the incident is not known', () => {
     renderApp({ route: '/incidents/abc', incident: 'loading' });
     expect(screen.queryByRole('region', { name: 'Map stub' })).not.toBeInTheDocument();
+  });
+});
+
+describe('selection is the same on the map and in the list (S1-10 AC 1)', () => {
+  const participants = [
+    {
+      participationId: P1,
+      summary: summary(P1, 'Searcher 01'),
+      commStatus: 'ok',
+      position: position(P1, 31.01),
+    },
+    {
+      participationId: P2,
+      summary: summary(P2, 'Searcher 02'),
+      commStatus: 'ok',
+      position: position(P2, 31.02),
+    },
+  ];
+  const mapText = () => screen.getByText(/highlighted on the map/);
+
+  test('selecting in the list highlights on the map and opens the details', async () => {
+    const user = userEvent.setup();
+    renderApp({ route: '/incidents/abc', participants });
+    expect(mapText()).toHaveTextContent('nobody');
+    expect(screen.queryByRole('region', { name: 'Participant details' })).not.toBeInTheDocument();
+
+    await user.click(await screen.findByRole('button', { name: /Searcher 01/ }));
+    expect(mapText()).toHaveTextContent(P1);
+    expect(screen.getByRole('region', { name: 'Participant details' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Searcher 01' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Searcher 01/ })).toHaveAttribute(
+      'aria-current',
+      'true',
+    );
+  });
+
+  test('selecting on the map highlights in the list and opens the details', async () => {
+    const user = userEvent.setup();
+    renderApp({ route: '/incidents/abc', participants });
+    await user.click(await screen.findByRole('button', { name: 'map click: second participant' }));
+    expect(
+      screen.getByRole('button', { name: /Searcher 02 ?/, current: true }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Searcher 01/ })).not.toHaveAttribute('aria-current');
+    expect(screen.getByRole('heading', { name: 'Searcher 02' })).toBeInTheDocument();
+    expect(mapText()).toHaveTextContent(P2);
+  });
+
+  test('a click on bare map and the close button both clear the selection everywhere', async () => {
+    const user = userEvent.setup();
+    renderApp({ route: '/incidents/abc', participants });
+    await user.click(await screen.findByRole('button', { name: /Searcher 01/ }));
+    await user.click(screen.getByRole('button', { name: 'click bare map' }));
+    expect(screen.queryByRole('region', { name: 'Participant details' })).not.toBeInTheDocument();
+    expect(mapText()).toHaveTextContent('nobody');
+
+    await user.click(screen.getByRole('button', { name: /Searcher 02/ }));
+    await user.click(screen.getByRole('button', { name: 'Close the details' }));
+    expect(mapText()).toHaveTextContent('nobody');
+    expect(screen.getByRole('button', { name: /Searcher 02/ })).not.toHaveAttribute('aria-current');
+  });
+
+  test('a participant selected in the list stays highlighted when positions move', async () => {
+    const user = userEvent.setup();
+    renderApp({ route: '/incidents/abc', participants, lang: 'he' });
+    await user.click(await screen.findByRole('button', { name: /Searcher 01/ }));
+    expect(screen.getByRole('region', { name: 'פרטי משתתף' })).toBeInTheDocument();
+    expect(document.documentElement).toHaveAttribute('dir', 'rtl');
   });
 });

@@ -7,6 +7,8 @@ import { createIncidentStore, IncidentStoreProvider } from './features/incident-
 import { createFeed } from './features/live-feed';
 import { systemClock } from './shared/lib/clock';
 import { readConfig } from './shared/lib/config';
+import { NowProvider } from './shared/lib/use-now';
+import { createUiStore, UiStateProvider } from './shared/ui-state/ui-state';
 import './shared/styles/global.css';
 
 const config = readConfig(); // fail at startup, with a clear message, when the configuration is invalid
@@ -19,6 +21,7 @@ const feed = createFeed({
   clock: systemClock,
 });
 const incidentStore = createIncidentStore(feed);
+const uiStore = createUiStore();
 incidentStore.start();
 
 const root = document.getElementById('root');
@@ -28,9 +31,13 @@ createRoot(root).render(
   <StrictMode>
     <I18nextProvider i18n={createI18n()}>
       <IncidentStoreProvider incidentStore={incidentStore}>
-        <BrowserRouter>
-          <AppRoutes />
-        </BrowserRouter>
+        <UiStateProvider uiStore={uiStore}>
+          <NowProvider>
+            <BrowserRouter>
+              <AppRoutes />
+            </BrowserRouter>
+          </NowProvider>
+        </UiStateProvider>
       </IncidentStoreProvider>
     </I18nextProvider>
   </StrictMode>,

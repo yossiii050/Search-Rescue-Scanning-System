@@ -52,6 +52,7 @@ const marker = (lon: number, lat: number): ParticipantMarker => ({
   shape: 'dot',
   colorToken: '--map-participant-ok',
   isSimulated: false,
+  isSelected: false,
   lowAccuracyM: undefined,
 });
 const layer = (...markers: ParticipantMarker[]): LayerDescriptor[] => [
@@ -74,7 +75,10 @@ describe('DeckLayers frame loop (S1-08 AC 1 and 2)', () => {
     render(<DeckLayers layers={layer(marker(35, 31))} clock={clock} />);
     expect(frames).toHaveLength(1);
     runFrame();
-    expect(overlay.setProps).toHaveBeenCalledTimes(1);
+    const drawCalls = overlay.setProps.mock.calls.filter(
+      ([props]) => 'layers' in (props as object),
+    );
+    expect(drawCalls).toHaveLength(1);
     expect(drawnLonOfLastFrame()).toBe(35);
   });
 
@@ -165,5 +169,93 @@ describe('DeckLayers on the terrain', () => {
     );
     unmount();
     expect(map.off).toHaveBeenCalledWith('idle', expect.any(Function));
+  });
+});
+
+describe('DeckLayers: layers that do not move', () => {
+  const searchArea: LayerDescriptor = {
+    kind: 'search-area',
+    id: 'search-area',
+    rings: [
+      [
+        [35, 31],
+        [35.01, 31],
+        [35, 31],
+      ],
+    ],
+    colorToken: '--map-search-area',
+  };
+  const lastLayer = (id: string) => {
+    const call = overlay.setProps.mock.calls.at(-1)?.[0] as { layers: { id: string }[] };
+    return call.layers.find((l) => l.id === id);
+  };
+
+  test('the search area is not rebuilt on every animation frame, only when the terrain settles', () => {
+    const clock = createManualClock();
+    const { rerender } = render(
+      <DeckLayers layers={[searchArea, ...layer(marker(35, 31))]} clock={clock} />,
+    );
+    runFrame();
+    const first = lastLayer('search-area-outline');
+    clock.advance(1000);
+    rerender(<DeckLayers layers={[searchArea, ...layer(marker(35.001, 31))]} clock={clock} />);
+    clock.advance(100);
+    runFrame();
+    expect(lastLayer('search-area-outline')).toBe(first); // a marker moved, the outline did not
+
+    const settled = map.on.mock.calls.find(([event]) => event === 'idle')?.[1] as () => void;
+    act(() => settled());
+    runFrame();
+    expect(lastLayer('search-area-outline')).not.toBe(first); // the terrain may have changed
+  });
+
+  test('only the area is drawn when no layer needs the marker sprite sheet', () => {
+    render(<DeckLayers layers={[searchArea]} clock={createManualClock()} />);
+    runFrame();
+    expect(lastLayer('search-area-outline')).toBeDefined();
+  });
+});
+
+describe('DeckLayers: picking a participant on the map (S1-10 AC 1)', () => {
+  const clickHandler = () =>
+    overlay.setProps.mock.calls
+      .map(([props]) => (props as { onClick?: (info: unknown) => void }).onClick)
+      .find(Boolean) as (info: unknown) => void;
+
+  test('a click on a marker reports the participant, a click on bare map reports none', () => {
+    const picked: (string | undefined)[] = [];
+    render(
+      <DeckLayers
+        layers={layer(marker(35, 31))}
+        clock={createManualClock()}
+        onSelect={(id) => picked.push(id)}
+      />,
+    );
+    clickHandler()({ layer: { id: 'participants-markers' }, object: { marker: { id: 'a' } } });
+    clickHandler()({});
+    expect(picked).toEqual(['a', undefined]);
+  });
+
+  test('uses the latest callback without installing a new click handler', () => {
+    const first: (string | undefined)[] = [];
+    const second: (string | undefined)[] = [];
+    const { rerender } = render(
+      <DeckLayers
+        layers={layer(marker(35, 31))}
+        clock={createManualClock()}
+        onSelect={(id) => first.push(id)}
+      />,
+    );
+    const handler = clickHandler();
+    rerender(
+      <DeckLayers
+        layers={layer(marker(35, 31))}
+        clock={createManualClock()}
+        onSelect={(id) => second.push(id)}
+      />,
+    );
+    handler({ layer: { id: 'participants-markers' }, object: { marker: { id: 'a' } } });
+    expect(first).toEqual([]);
+    expect(second).toEqual(['a']);
   });
 });
