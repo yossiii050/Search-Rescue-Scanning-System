@@ -1,6 +1,6 @@
 # @sar/c2-web
 
-C2 web application: React + TypeScript + Vite (ADR-0008). Rules: [docs/conventions/c2-web.md](../../docs/conventions/c2-web.md).
+C2 web application: React + TypeScript + Vite (ADR-0008). To run the Sprint 1 demo end to end, follow the [demo runbook](../../docs/runbooks/sprint-01-demo.md). Rules: [docs/conventions/c2-web.md](../../docs/conventions/c2-web.md).
 
 This is the app shell (S1-03): header, routing, runtime language switch (Hebrew and English, RTL and LTR), dark theme tokens, and the persistent EXERCISE banner of incident screens (FR-217), plus the live feed abstraction and the incident state (S1-05): a recorded `MockFeed` behind the `LiveIncidentFeed` interface, and a store built from snapshots and sequenced deltas. The base map with 3D terrain (S1-07) lives in `features/map-rendering`, the only module that imports the map engine.
 
