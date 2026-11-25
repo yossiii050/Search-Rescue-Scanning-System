@@ -5,5 +5,6 @@ coverage
 package-lock.json
 docs/
 
+packages/api-client/src/generated
 packages/contracts/src/generated
 packages/i18n/src/generated
