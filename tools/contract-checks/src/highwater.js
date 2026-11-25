@@ -22,41 +22,84 @@ export function checkHighWater(docs, rootDir = '') {
   const problems = [];
   const show = (file) =>
     rootDir && file.startsWith(rootDir) ? file.slice(rootDir.length + 1) : file;
+  const unresolved = new Set();
+
+  // Documents can be referenced by file path (relative $ref) or by their absolute $id URL.
+  const byId = new Map();
+  for (const [file, doc] of docs) {
+    if (isObject(doc) && typeof doc.$id === 'string') byId.set(doc.$id, file);
+  }
 
   const lookup = (ref, fromFile) => {
     const [filePart, pointer = ''] = ref.split('#');
-    const file = filePart ? resolve(dirname(fromFile), filePart) : fromFile;
+    let file = fromFile;
+    if (filePart) file = byId.get(filePart) ?? resolve(dirname(fromFile), filePart);
     let node = docs.get(file);
     for (const part of decodePointer(pointer)) {
       if (node === undefined || node === null) break;
       node = node[part];
     }
-    return node === undefined ? null : { node, file, key: `${file}#${pointer}` };
+    if (node === undefined || node === null) {
+      const key = `${file}: ${ref}`;
+      if (!unresolved.has(key)) {
+        unresolved.add(key);
+        problems.push(
+          `${show(fromFile)}: unresolved $ref ${ref} (high-water check cannot see its content)`,
+        );
+      }
+      return null;
+    }
+    return { node, file, key: `${file}#${pointer}` };
   };
 
-  // Highest class found strictly inside `schema` (-1 when it contains no classified property).
+  // Subschemas that are part of a schema's instance structure, in every applicator keyword.
+  const children = (schema, file) => {
+    const out = [];
+    if (typeof schema.$ref === 'string') {
+      const target = lookup(schema.$ref, file);
+      if (target) out.push({ node: target.node, file: target.file, key: target.key });
+    }
+    const push = (node) => {
+      if (isObject(node)) out.push({ node, file });
+    };
+    for (const word of ['allOf', 'oneOf', 'anyOf', 'prefixItems']) {
+      if (Array.isArray(schema[word])) schema[word].forEach(push);
+    }
+    for (const word of [
+      'items',
+      'additionalProperties',
+      'unevaluatedProperties',
+      'unevaluatedItems',
+      'contains',
+      'propertyNames',
+      'not',
+      'if',
+      'then',
+      'else',
+    ]) {
+      push(schema[word]);
+    }
+    for (const word of ['properties', 'patternProperties', 'dependentSchemas']) {
+      if (isObject(schema[word])) Object.values(schema[word]).forEach(push);
+    }
+    return out;
+  };
+
+  // Highest class found strictly inside `schema`: the declared class of every nested subschema,
+  // and whatever those contain (-1 when nothing is classified).
   const contained = (schema, file, seen) => {
     if (!isObject(schema)) return -1;
     let max = -1;
-    if (typeof schema.$ref === 'string') {
-      const target = lookup(schema.$ref, file);
-      if (target && !seen.has(target.key)) {
-        seen.add(target.key);
-        max = Math.max(max, contained(target.node, target.file, seen));
+    for (const child of children(schema, file)) {
+      if (child.key) {
+        if (seen.has(child.key)) continue;
+        seen.add(child.key);
       }
-    }
-    for (const word of ['allOf', 'oneOf', 'anyOf', 'prefixItems']) {
-      for (const sub of Array.isArray(schema[word]) ? schema[word] : []) {
-        max = Math.max(max, contained(sub, file, seen));
-      }
-    }
-    for (const word of ['items', 'additionalProperties', 'not', 'if', 'then', 'else']) {
-      max = Math.max(max, contained(schema[word], file, seen));
-    }
-    if (isObject(schema.properties)) {
-      for (const sub of Object.values(schema.properties)) {
-        max = Math.max(max, rank(sub?.['x-classification']), contained(sub, file, seen));
-      }
+      max = Math.max(
+        max,
+        rank(child.node['x-classification']),
+        contained(child.node, child.file, seen),
+      );
     }
     return max;
   };

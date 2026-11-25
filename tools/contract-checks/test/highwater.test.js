@@ -114,3 +114,65 @@ test('recursive references terminate', () => {
   });
   assert.deepEqual(checkHighWater(d), []);
 });
+
+const container = (extra) =>
+  docs({ '/c/a.json': { properties: { box: { 'x-classification': 'Internal', ...extra } } } });
+const personal = { type: 'string', 'x-classification': 'Personal' };
+
+test('classes on items, additionalProperties, branches and $ref targets count', () => {
+  const holes = {
+    items: { type: 'array', items: personal },
+    additionalProperties: { type: 'object', additionalProperties: personal },
+    oneOf: { oneOf: [{ type: 'string' }, personal] },
+    anyOf: { anyOf: [personal] },
+    allOf: { allOf: [personal] },
+    patternProperties: { type: 'object', patternProperties: { '^x': personal } },
+    dependentSchemas: { dependentSchemas: { a: { properties: { b: personal } } } },
+    contains: { type: 'array', contains: personal },
+    unevaluatedProperties: { type: 'object', unevaluatedProperties: personal },
+    propertyNames: { type: 'object', propertyNames: personal },
+    not: { not: personal },
+    thenBranch: { if: { type: 'string' }, then: personal },
+  };
+  for (const [name, extra] of Object.entries(holes)) {
+    const problems = checkHighWater(container(extra));
+    assert.equal(problems.length, 1, `${name} should be detected`);
+    assert.match(problems[0], /box is Internal but contains Personal/, name);
+  }
+});
+
+test('a $ref to a definition that is itself classified counts', () => {
+  const d = docs({
+    '/c/a.json': {
+      $defs: { P: personal },
+      properties: { box: { $ref: '#/$defs/P', 'x-classification': 'Internal' } },
+    },
+  });
+  assert.match(checkHighWater(d)[0], /box is Internal but contains Personal/);
+});
+
+test('an unresolved $ref is reported instead of being ignored', () => {
+  const d = docs({
+    '/c/a.json': {
+      properties: { box: { $ref: 'missing.json#/$defs/X', 'x-classification': 'Internal' } },
+    },
+  });
+  const problems = checkHighWater(d);
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /unresolved \$ref missing\.json#\/\$defs\/X/);
+});
+
+test('refs by absolute $id resolve', () => {
+  const d = docs({
+    '/c/common.json': {
+      $id: 'https://sar.local/c/common.json',
+      $defs: { G: { properties: { c: personal } } },
+    },
+    '/c/a.json': {
+      properties: {
+        box: { $ref: 'https://sar.local/c/common.json#/$defs/G', 'x-classification': 'Internal' },
+      },
+    },
+  });
+  assert.match(checkHighWater(d)[0], /box is Internal but contains Personal/);
+});

@@ -55,3 +55,27 @@ test('responses, live messages and events stay strict', () => {
     true,
   );
 });
+
+test('normalizeTime rejects invalid values instead of rolling them over', () => {
+  for (const bad of [
+    '2026-13-01T00:00:00Z',
+    '2026-02-30T00:00:00Z',
+    '2026-00-10T00:00:00Z',
+    '2026-11-25T24:00:00Z',
+    '2026-11-25T25:61:61Z',
+    '2026-11-25T08:60:00Z',
+    '2026-11-25T08:15:61Z',
+    '2026-11-25T08:15:30+99:99',
+    '2026-11-25T08:15:30+02:60',
+    '2025-02-29T00:00:00Z',
+  ]) {
+    assert.throws(() => normalizeTime(bad), /out of range/, bad);
+  }
+});
+
+test('normalizeTime handles leap days, early years and leap seconds', () => {
+  assert.equal(normalizeTime('2024-02-29T23:59:59.9999Z'), '2024-02-29T23:59:59.999Z');
+  assert.equal(normalizeTime('0050-01-01T00:00:00Z'), '0050-01-01T00:00:00.000Z');
+  assert.equal(normalizeTime('2016-12-31T23:59:60Z'), '2017-01-01T00:00:00.000Z');
+  assert.equal(normalizeTime('2026-03-01T00:30:00+01:00'), '2026-02-28T23:30:00.000Z');
+});

@@ -12,6 +12,8 @@ Examples live in `contracts/examples/` and are named `<schemaFile>.<Definition>.
 
 ## Scope and limits
 
+- **High-water mark:** a container's class must equal the highest class declared anywhere inside it (through `$ref` by path or `$id`, and all applicator keywords). An unresolved `$ref` fails the check.
+- **`normalizeTime`** is the reference for the input-time rule; it rejects out-of-range values instead of rolling them over.
 - **Classification** covers every entry of a `properties` map in JSON Schemas and in inline schemas of OpenAPI and AsyncAPI documents. OpenAPI parameters and response headers are not schema properties and are not checked.
 - **Linters:** Redocly runs with the `minimal` ruleset; the AsyncAPI CLI validates structure. The AsyncAPI CLI's usage metrics are switched off.
 - **Breaking changes** are detected structurally on the raw documents (`$ref`s are not resolved). Added keywords on an existing definition, removed or changed keys, `required` changes in either direction, removed files, and appended `allOf` / `security` / required parameters are flagged. Relaxations are flagged as well, because they are not additive. A new major version is a new file, which is never compared with the old one.
