@@ -29,7 +29,7 @@ internal sealed class BatchIngestion(TelemetryDbContext db, IOptions<IngestionOp
         ArgumentNullException.ThrowIfNull(settings);
 
         // A repeated batch id returns the original result (ICD-001 section 2.3 rule 4).
-        if (await FindStoredResultAsync(batch.BatchId, cancellationToken).ConfigureAwait(false) is { } original)
+        if (await FindStoredResultAsync(batch.BatchId, participation.ParticipationId, cancellationToken).ConfigureAwait(false) is { } original)
         {
             return original;
         }
@@ -42,15 +42,23 @@ internal sealed class BatchIngestion(TelemetryDbContext db, IOptions<IngestionOp
         {
             // A concurrent request stored the same batch id or the same (source, seq) first: look again; the second pass sees them.
             db.ChangeTracker.Clear();
-            return await FindStoredResultAsync(batch.BatchId, cancellationToken).ConfigureAwait(false)
+            return await FindStoredResultAsync(batch.BatchId, participation.ParticipationId, cancellationToken).ConfigureAwait(false)
                 ?? await IngestOnceAsync(batch, participation, incident, settings, cancellationToken).ConfigureAwait(false);
         }
     }
 
-    private async Task<BatchResult?> FindStoredResultAsync(Guid batchId, CancellationToken cancellationToken)
+    private async Task<BatchResult?> FindStoredResultAsync(Guid batchId, Guid participationId, CancellationToken cancellationToken)
     {
         var stored = await db.Batches.AsNoTracking().SingleOrDefaultAsync(b => b.BatchId == batchId, cancellationToken).ConfigureAwait(false);
-        return stored is null ? null : JsonSerializer.Deserialize<BatchResult>(stored.ResultJson, ContractJson.Options);
+        if (stored is null)
+        {
+            return null;
+        }
+
+        // Another participation's result is never returned: it would leak its counts and downlink, and the client would delete reports that were not stored.
+        return stored.ParticipationId == participationId
+            ? JsonSerializer.Deserialize<BatchResult>(stored.ResultJson, ContractJson.Options)
+            : throw new BatchIdConflictException(batchId);
     }
 
     private async Task<BatchResult> IngestOnceAsync(
@@ -61,14 +69,14 @@ internal sealed class BatchIngestion(TelemetryDbContext db, IOptions<IngestionOp
         CancellationToken cancellationToken)
     {
         var receivedAt = Truncate(time.GetUtcNow());
-        var skew = options.Value.ClockSkewThreshold;
+        var futureTolerance = options.Value.ClockSkewThreshold;
 
         // Screening: semantic rejection per report (ICD-001 section 2.5).
         var rejected = new List<RejectedReport>();
         var candidates = new List<LocationReport>();
         foreach (var report in batch.Reports)
         {
-            if (TelemetryScreen(report, participation, incident, receivedAt, skew) is { } reason)
+            if (ReportScreening.Screen(report, participation, incident, receivedAt, futureTolerance) is { } reason)
             {
                 rejected.Add(new RejectedReport { Seq = report.Seq, ReasonCode = reason });
             }
@@ -110,7 +118,7 @@ internal sealed class BatchIngestion(TelemetryDbContext db, IOptions<IngestionOp
             {
                 Messages = [], // the downlink queues of operations arrive with the alerts sprint (DD-4b)
                 Collection = new DownlinkCollection { Mode = ReportScreening.CollectionMode(participation) },
-                ConfigVersion = incident?.Version ?? 0,
+                ConfigVersion = incident?.Version ?? 0, // interim: the version of the incident settings; per-participation field settings come with the field app (ICD-001 section 4.1)
             },
         };
 
@@ -203,9 +211,6 @@ internal sealed class BatchIngestion(TelemetryDbContext db, IOptions<IngestionOp
         state.PositionBatteryPct = latest.BatteryPct;
         state.PositionLowAccuracy = latest.LowAccuracy;
     }
-
-    private static string? TelemetryScreen(LocationReport report, ParticipationReadModel participation, IncidentReadModel? incident, DateTimeOffset receivedAt, TimeSpan skew) =>
-        ReportScreening.Screen(report, participation, incident, receivedAt, skew);
 
     private static ReportRow ToRow(LocationReport r, LocationBatch batch, ParticipationReadModel participation, DateTimeOffset receivedAt, IncidentTelemetrySettings settings) => new()
     {

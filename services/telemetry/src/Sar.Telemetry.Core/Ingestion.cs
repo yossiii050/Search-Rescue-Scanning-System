@@ -13,6 +13,9 @@ public static class TelemetryReasonCodes
     /// <summary>Not in ICD-001 section 2.6 (its codes are examples): the read model does not know the participation (yet). See OQ-018.</summary>
     public const string ParticipationNotFound = "participation.not-found";
 
+    /// <summary>Not in ICD-001 section 2.6: the batch id was used before for another participation. See OQ-019.</summary>
+    public const string BatchIdConflict = "batch.id-conflict";
+
     public const string ReportOutsideCollectionWindow = "report.outside-collection-window";
     public const string ReportAfterParticipationEnd = "report.after-participation-end";
     public const string ReportAfterIncidentClose = "report.after-incident-close";
@@ -88,6 +91,12 @@ public static class ReportScreening
         ArgumentNullException.ThrowIfNull(participation);
         return string.Equals(participation.State, "scanning", StringComparison.Ordinal) ? "scanning" : "stop";
     }
+}
+
+/// <summary>The batch id was already used for another participation (a client bug or a probe): the stored result must not be returned.</summary>
+public sealed class BatchIdConflictException(Guid batchId) : Exception($"Batch {batchId} belongs to another participation.")
+{
+    public Guid BatchId { get; } = batchId;
 }
 
 /// <summary>Stores the reports of a batch and returns its result (implemented with the database and the outbox).</summary>

@@ -152,6 +152,97 @@ namespace Sar.Telemetry.Infrastructure.Migrations
                     b.ToTable("instance", (string)null);
                 });
 
+            modelBuilder.Entity("Sar.Telemetry.Infrastructure.ParticipantStateRow", b =>
+                {
+                    b.Property<Guid>("ParticipationId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("participation_id");
+
+                    b.Property<bool>("ClockSkewActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("clock_skew_active");
+
+                    b.Property<double?>("ClockSkewSeconds")
+                        .HasColumnType("double precision")
+                        .HasColumnName("clock_skew_seconds");
+
+                    b.Property<string>("ClockSkewSourceId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("clock_skew_source_id");
+
+                    b.Property<string>("CommStatus")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("comm_status");
+
+                    b.Property<Guid>("IncidentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("incident_id");
+
+                    b.Property<DateTimeOffset?>("LastDataReceivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_data_received_at");
+
+                    b.Property<double?>("PositionAccuracyM")
+                        .HasColumnType("double precision")
+                        .HasColumnName("position_accuracy_m");
+
+                    b.Property<double?>("PositionAltitudeM")
+                        .HasColumnType("double precision")
+                        .HasColumnName("position_altitude_m");
+
+                    b.Property<string>("PositionAltitudeReference")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("position_altitude_reference");
+
+                    b.Property<double?>("PositionBatteryPct")
+                        .HasColumnType("double precision")
+                        .HasColumnName("position_battery_pct");
+
+                    b.Property<DateTimeOffset?>("PositionDeviceTime")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("position_device_time");
+
+                    b.Property<double?>("PositionHeadingDeg")
+                        .HasColumnType("double precision")
+                        .HasColumnName("position_heading_deg");
+
+                    b.Property<double?>("PositionLat")
+                        .HasColumnType("double precision")
+                        .HasColumnName("position_lat");
+
+                    b.Property<double?>("PositionLon")
+                        .HasColumnType("double precision")
+                        .HasColumnName("position_lon");
+
+                    b.Property<bool>("PositionLowAccuracy")
+                        .HasColumnType("boolean")
+                        .HasColumnName("position_low_accuracy");
+
+                    b.Property<DateTimeOffset?>("PositionReceivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("position_received_at");
+
+                    b.Property<string>("PositionSourceType")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("position_source_type");
+
+                    b.Property<double?>("PositionSpeedMps")
+                        .HasColumnType("double precision")
+                        .HasColumnName("position_speed_mps");
+
+                    b.HasKey("ParticipationId");
+
+                    b.HasIndex("IncidentId");
+
+                    b.ToTable("participant_state", (string)null);
+                });
+
             modelBuilder.Entity("Sar.Telemetry.Infrastructure.ParticipationRow", b =>
                 {
                     b.Property<Guid>("Id")
@@ -327,6 +418,22 @@ namespace Sar.Telemetry.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("reports", (string)null);
+                });
+
+            modelBuilder.Entity("Sar.Telemetry.Infrastructure.TelemetrySequenceRow", b =>
+                {
+                    b.Property<Guid>("IncidentId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("incident_id");
+
+                    b.Property<long>("LastSeq")
+                        .HasColumnType("bigint")
+                        .HasColumnName("last_seq");
+
+                    b.HasKey("IncidentId");
+
+                    b.ToTable("telemetry_seq", (string)null);
                 });
 #pragma warning restore 612, 618
         }

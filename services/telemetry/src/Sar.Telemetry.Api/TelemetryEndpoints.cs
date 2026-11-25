@@ -84,8 +84,15 @@ internal static class TelemetryEndpoints
         }
 
         var settings = await readModel.GetSettingsAsync(participation.IncidentId, cancellationToken).ConfigureAwait(false);
-        var result = await ingestion.IngestAsync(batch, participation, incident, settings, cancellationToken).ConfigureAwait(false);
-        return Results.Json(result, ContractJson.Options);
+        try
+        {
+            var result = await ingestion.IngestAsync(batch, participation, incident, settings, cancellationToken).ConfigureAwait(false);
+            return Results.Json(result, ContractJson.Options);
+        }
+        catch (BatchIdConflictException)
+        {
+            return Problem(409, TelemetryReasonCodes.BatchIdConflict);
+        }
     }
 
     private static bool HoldsAnyUploadCapability(HttpContext http, ICapabilityEvaluator evaluator)
@@ -132,7 +139,23 @@ internal static class TelemetryEndpoints
 
         try
         {
-            var node = await JsonNode.ParseAsync(http.Request.Body, cancellationToken: cancellationToken).ConfigureAwait(false);
+            // The limit applies to the bytes the service actually reads, so a gzip body that expands (decompression happens before this
+            // read) cannot exceed it either.
+            using var buffer = new MemoryStream();
+            var chunk = new byte[16 * 1024];
+            int read;
+            while ((read = await http.Request.Body.ReadAsync(chunk, cancellationToken).ConfigureAwait(false)) > 0)
+            {
+                if (buffer.Length + read > MaxBodyBytes)
+                {
+                    return (null, Problem(413, TelemetryReasonCodes.BatchTooLarge));
+                }
+
+                buffer.Write(chunk, 0, read);
+            }
+
+            buffer.Position = 0;
+            var node = await JsonNode.ParseAsync(buffer, cancellationToken: cancellationToken).ConfigureAwait(false);
             return node is JsonObject ? (node, null) : (null, Problem(400, TelemetryReasonCodes.BatchSchemaInvalid));
         }
         catch (BadHttpRequestException error) when (error.StatusCode == StatusCodes.Status413PayloadTooLarge)

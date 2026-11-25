@@ -231,6 +231,91 @@ public sealed class IngestionTests(InfrastructureFixture infra)
         Assert.Single(await OutboxEventsAsync(factory));
     }
 
+    [Fact]
+    public async Task Batch_id_of_another_participation_is_a_conflict_and_leaks_nothing()
+    {
+        await using var factory = await TelemetryFactory.CreateAsync(infra);
+        var (_, first) = await TestEvents.SeedScanningAsync(factory);
+        var (_, second) = await TestEvents.SeedScanningAsync(factory);
+        var now = TestEvents.Now();
+        using var client = Client(factory, "simulator");
+        var batchId = Guid.NewGuid();
+        await ResultOf(await client.PostAsync(BatchesUrl, Json(Batch(first, [Report(0, now.AddMinutes(-1))], batchId, sourceId: "a"))));
+
+        using var clash = await client.PostAsync(BatchesUrl, Json(Batch(second, [Report(0, now.AddMinutes(-1))], batchId, sourceId: "b")));
+        var text = await clash.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.Conflict, clash.StatusCode);
+        Assert.Equal("batch.id-conflict", JsonDocument.Parse(text).RootElement.GetProperty("reasonCode").GetString());
+        Assert.DoesNotContain("acceptedCount", text, StringComparison.Ordinal);
+        Assert.Empty(await StoredAsync(factory, second));
+    }
+
+    [Fact]
+    public async Task Concurrent_uploads_of_the_same_batch_store_it_once_and_agree_on_the_result()
+    {
+        await using var factory = await TelemetryFactory.CreateAsync(infra);
+        var (_, participation) = await TestEvents.SeedScanningAsync(factory);
+        var now = TestEvents.Now();
+        var body = Batch(participation, [Report(0, now.AddMinutes(-2)), Report(1, now.AddMinutes(-1))], Guid.NewGuid());
+
+        var results = await Task.WhenAll(Enumerable.Range(0, 6).Select(async _ =>
+        {
+            using var client = Client(factory, "simulator");
+            using var response = await client.PostAsync(BatchesUrl, Json(body));
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            return await response.Content.ReadAsStringAsync();
+        }));
+
+        Assert.Single(results.Distinct());
+        Assert.Equal(2, (await StoredAsync(factory, participation)).Count);
+        Assert.Single(await OutboxEventsAsync(factory));
+    }
+
+    [Fact]
+    public async Task Concurrent_batches_with_overlapping_seqs_store_each_report_once()
+    {
+        await using var factory = await TelemetryFactory.CreateAsync(infra);
+        var (_, participation) = await TestEvents.SeedScanningAsync(factory);
+        var now = TestEvents.Now();
+
+        var results = await Task.WhenAll(Enumerable.Range(0, 6).Select(async i =>
+        {
+            using var client = Client(factory, "simulator");
+            using var response = await client.PostAsync(BatchesUrl, Json(Batch(participation, [.. Enumerable.Range(0, 8).Select(n => Report(n, now.AddMinutes(-3).AddSeconds(n)))], Guid.NewGuid())));
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            return JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.GetProperty("acceptedCount").GetInt32();
+        }));
+
+        Assert.Equal(8, results.Sum()); // every report was accepted by exactly one of the batches
+        Assert.Equal(Enumerable.Range(0, 8).Select(n => (long)n), (await StoredAsync(factory, participation)).Select(r => r.Seq));
+    }
+
+    [Fact]
+    public async Task Body_over_the_size_limit_is_413_also_when_it_is_gzip_compressed()
+    {
+        await using var factory = await TelemetryFactory.CreateAsync(infra);
+        var (_, participation) = await TestEvents.SeedScanningAsync(factory);
+        using var client = Client(factory, "simulator");
+        var huge = Batch(participation, [Report(0, TestEvents.Now().AddMinutes(-1), extra: ",\"padding\":\"" + new string('x', 3_000_000) + "\"")]);
+
+        using var plain = await client.PostAsync(BatchesUrl, Json(huge));
+        using var buffer = new MemoryStream();
+        await using (var gzip = new GZipStream(buffer, CompressionLevel.SmallestSize, leaveOpen: true))
+        {
+            await gzip.WriteAsync(Encoding.UTF8.GetBytes(huge));
+        }
+
+        using var content = new ByteArrayContent(buffer.ToArray());
+        content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/json");
+        content.Headers.ContentEncoding.Add("gzip");
+        using var compressed = await client.PostAsync(BatchesUrl, content);
+
+        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, plain.StatusCode);
+        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, compressed.StatusCode); // the decompressed size is bounded too
+        Assert.Empty(await StoredAsync(factory, participation));
+    }
+
     private static async Task<Guid> IncidentOf(TelemetryFactory factory, Guid participation)
     {
         await using var scope = factory.Services.CreateAsyncScope();
@@ -308,13 +393,14 @@ public sealed class IngestionTests(InfrastructureFixture infra)
         var (_, participation) = await TestEvents.SeedScanningAsync(factory);
         var t = TestEvents.Now() - TimeSpan.FromMinutes(2);
         var lenient = t.ToOffset(TimeSpan.FromHours(2)).ToString("yyyy-MM-dd'T'HH:mm:ss.fffffffzzz", System.Globalization.CultureInfo.InvariantCulture);
-        var body = $$"""{"batchId":"{{Guid.NewGuid()}}","participationId":"{{participation}}","sourceId":"sim-0001","sourceType":"simulator","precisionClass":"simulated","sentAt":"{{lenient}}","reports":[{"seq":0,"deviceTime":"{{lenient}}","lat":31.01,"lon":34.95,"horizontalAccuracyM":5}]}""";
+        var sentLenient = TestEvents.Now().ToOffset(TimeSpan.FromHours(-3)).ToString("yyyy-MM-dd'T'HH:mm:ss.fffffffzzz", System.Globalization.CultureInfo.InvariantCulture); // lenient too, and close to the server clock: no skew flag
+        var body = $$"""{"batchId":"{{Guid.NewGuid()}}","participationId":"{{participation}}","sourceId":"sim-0001","sourceType":"simulator","precisionClass":"simulated","sentAt":"{{sentLenient}}","reports":[{"seq":0,"deviceTime":"{{lenient}}","lat":31.01,"lon":34.95,"horizontalAccuracyM":5}]}""";
         using var client = Client(factory, "simulator");
 
         await ResultOf(await client.PostAsync(BatchesUrl, Json(body)));
 
         Assert.Equal(t, (await StoredAsync(factory, participation)).Single().DeviceTime);
-        var published = (await OutboxEventsAsync(factory)).Single().GetProperty("data").GetProperty("reports")[0].GetProperty("deviceTime").GetString();
+        var published = (await OutboxEventsAsync(factory)).Single(e => e.GetProperty("type").GetString() == "sar.telemetry.reports-accepted.v1").GetProperty("data").GetProperty("reports")[0].GetProperty("deviceTime").GetString();
         Assert.Equal(Iso(t), published);
     }
 
