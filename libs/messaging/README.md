@@ -31,3 +31,31 @@ Integration tests need a NATS server with JetStream. By default they start `nats
 nats-server -js -p 4223 -sd /tmp/nats &
 SAR_TEST_NATS_URL=nats://127.0.0.1:4223 dotnet test libs/messaging/Sar.Messaging.sln
 ```
+
+## Transactional outbox (`Sar.Messaging.Outbox`, S2-06)
+
+A service writes its state change and the event in **one database transaction**; a background relay publishes the event afterwards (ADR-0003 rule 2, NFR-803).
+
+```csharp
+// OnModelCreating of the service DbContext:
+modelBuilder.AddOutbox();                         // table "outbox"
+
+// In the handler, with the state change:
+db.Widgets.Add(widget);
+db.AddToOutbox(envelope);                         // same SaveChanges, same transaction
+await db.SaveChangesAsync();                      // commit succeeds even when NATS is down
+
+// Program.cs:
+builder.Services.AddEventBus().AddOutboxRelay<ServiceDbContext>();
+```
+
+| Behavior    | Detail                                                                                                                                                                                                                                                                                                                                          |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Rollback    | A rolled-back transaction leaves no outbox row, so nothing is published.                                                                                                                                                                                                                                                                        |
+| NATS down   | Commits succeed; the relay retries with exponential backoff (1 s doubling to 30 s, +-20% jitter) and publishes after NATS returns. Each failed attempt is counted in `attempts` / `last_error`.                                                                                                                                                 |
+| Order       | Events leave in ascending `seq`; the first failure stops the batch, so events of one aggregate are never reordered. The relay locks its batch (`FOR UPDATE`), so replicas never publish the same rows at once.                                                                                                                                  |
+| Crash       | A process killed after the commit loses nothing (the row is still unsent; the restarted relay publishes it). A crash after publish and before "mark sent" publishes again; JetStream drops the duplicate by event id only within the stream's duplicate window (2 minutes), so delivery is at-least-once and consumers use `IdempotentHandler`. |
+| Database    | PostgreSQL only (ADR-0006): the relay uses `SELECT ... FOR UPDATE`. A service keeps the outbox table in its own database, created by its EF Core migrations.                                                                                                                                                                                    |
+| Maintenance | Sent rows are kept; a cleanup job is not part of Sprint 2.                                                                                                                                                                                                                                                                                      |
+
+Tests (`Sar.Messaging.Outbox.Tests`) need PostgreSQL and NATS. They use Testcontainers by default (as in CI); set `SAR_TEST_POSTGRES` (admin connection string) and `SAR_TEST_NATS_URL` to use running servers. `Sar.Messaging.CrashProbe` is a helper process that commits events and kills itself (AC 3).
