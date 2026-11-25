@@ -2,7 +2,7 @@
 
 C2 web application: React + TypeScript + Vite (ADR-0008). Rules: [docs/conventions/c2-web.md](../../docs/conventions/c2-web.md).
 
-This is the app shell (S1-03): header, routing, runtime language switch (Hebrew and English, RTL and LTR), dark theme tokens, and the persistent EXERCISE banner of incident screens (FR-217), plus the live feed abstraction and the incident state (S1-05): a recorded `MockFeed` behind the `LiveIncidentFeed` interface, and a store built from snapshots and sequenced deltas. The map comes in the next tasks.
+This is the app shell (S1-03): header, routing, runtime language switch (Hebrew and English, RTL and LTR), dark theme tokens, and the persistent EXERCISE banner of incident screens (FR-217), plus the live feed abstraction and the incident state (S1-05): a recorded `MockFeed` behind the `LiveIncidentFeed` interface, and a store built from snapshots and sequenced deltas. The base map with 3D terrain (S1-07) lives in `features/map-rendering`, the only module that imports the map engine.
 
 ```bash
 npm run dev -w @sar/c2-web        # http://localhost:5173
@@ -17,6 +17,7 @@ npm run build -w @sar/c2-web      # type-check and production build
 src/main.tsx              composition root
 src/features/app-shell/   layout, routes, language switch, EXERCISE banner (public index: index.ts)
 src/features/live-feed/   LiveIncidentFeed, MockFeed (not exported), createFeed
+src/features/map-rendering/ MapCanvas: dark style, 3D terrain, interactions (the only map-engine importer)
 src/features/incident-state/  store: snapshots, sequenced deltas, gap detection, resync
 src/shared/               styles (design tokens), lib (config, clock)
 src/test/                 test setup, renderApp / renderWithLocale, rule tests
@@ -42,5 +43,7 @@ Other features (`map-layers`, `map-rendering`, `panels`, `alerts`, `commands`, `
 `VITE_` variables are public (see `.env.example`). Never put a secret in one.
 
 The app plays a recorded fixture until the real feed exists (Sprint 2): `VITE_FEED=mock` and `VITE_MOCK_FIXTURE_URL` (default `/fixtures/demo.json`). Put a fixture (the generator of task S1-06 produces one; any file that passes `sar-validate-fixture` works) in `apps/c2-web/public/fixtures/`; that folder is git-ignored. Without it the incident screens show that the incident cannot be shown.
+
+The map sources are configuration too (`VITE_MAP_*`, see `.env.example`; decision DD-1, `docs/research/map-sources.md`): hosted OpenFreeMap and Mapterhorn are for Sprint 1 and synthetic exercises only (OQ-012). The dev server needs network access to those hosts.
 
 `typecheck`, `lint`, `test`, and `build` first build `@sar/contracts` (its generated types and validators are used from `dist`).

@@ -21,7 +21,7 @@ export const languages: readonly LanguageInfo[] = [
   }
 ];
 
-export const namespaces: readonly string[] = ["app-shell","codes","common"];
+export const namespaces: readonly string[] = ["app-shell","codes","common","map-rendering"];
 
 export const resources: Record<string, Record<string, Record<string, unknown>>> = {
   "en": {
@@ -40,12 +40,11 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       },
       "incident": {
         "title": "Incident {{id}}",
-        "map": "3D map area",
-        "mapHint": "The map is built in the next tasks.",
         "panels": "Panels",
         "backToList": "Back to incidents",
         "loading": "Loading the incident…",
-        "unavailable": "The incident cannot be shown: its data is not available."
+        "unavailable": "The incident cannot be shown: its data is not available.",
+        "mapLoading": "Loading the map…"
       },
       "notFound": {
         "title": "Page not found",
@@ -152,6 +151,28 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
     },
     "common": {
       "appName": "SAR Coverage C2"
+    },
+    "map-rendering": {
+      "title": "Map",
+      "help": "Arrow keys pan the map. Plus and minus zoom. Shift with the arrow keys rotates and tilts.",
+      "controls": {
+        "zoomIn": "Zoom in",
+        "zoomOut": "Zoom out",
+        "resetBearing": "Reset rotation and tilt",
+        "toggleAttribution": "Toggle map attribution"
+      },
+      "attribution": {
+        "terrain": "Terrain: Copernicus WorldDEM-30 © DLR/Airbus, EU/ESA; ASTER GDEM © METI/NASA"
+      },
+      "notices": {
+        "summary": "Map data notices",
+        "osm": "Base map data: © OpenStreetMap contributors (ODbL), schema © OpenMapTiles (CC BY 4.0), served by OpenFreeMap.",
+        "terrain": "Terrain: Mapterhorn, produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. Over Israel at the highest zoom levels: ASTER GDEM, © METI and NASA.",
+        "disclaimer": "The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30."
+      },
+      "error": {
+        "unavailable": "The map cannot be displayed on this device. The participant list and the rest of the screen still work."
+      }
     }
   },
   "he": {
@@ -170,12 +191,11 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       },
       "incident": {
         "title": "אירוע {{id}}",
-        "map": "אזור המפה התלת-ממדית",
-        "mapHint": "המפה תיבנה במשימות הבאות.",
         "panels": "פאנלים",
         "backToList": "חזרה לאירועים",
         "loading": "טוען את האירוע…",
-        "unavailable": "לא ניתן להציג את האירוע: הנתונים שלו אינם זמינים."
+        "unavailable": "לא ניתן להציג את האירוע: הנתונים שלו אינם זמינים.",
+        "mapLoading": "טוען את המפה…"
       },
       "notFound": {
         "title": "הדף לא נמצא",
@@ -282,6 +302,28 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
     },
     "common": {
       "appName": "מרכז שליטה: כיסוי חיפוש"
+    },
+    "map-rendering": {
+      "title": "מפה",
+      "help": "מקשי החיצים מזיזים את המפה. פלוס ומינוס מקרבים ומרחיקים. Shift עם החיצים מסובב ומטה.",
+      "controls": {
+        "zoomIn": "התקרבות",
+        "zoomOut": "התרחקות",
+        "resetBearing": "איפוס סיבוב והטיה",
+        "toggleAttribution": "הצגת מקורות המפה"
+      },
+      "attribution": {
+        "terrain": "Terrain: Copernicus WorldDEM-30 © DLR/Airbus, EU/ESA; ASTER GDEM © METI/NASA"
+      },
+      "notices": {
+        "summary": "הודעות על נתוני המפה",
+        "osm": "נתוני מפת הבסיס: © תורמי OpenStreetMap (ODbL), סכמה © OpenMapTiles (CC BY 4.0), באמצעות OpenFreeMap.",
+        "terrain": "Terrain: Mapterhorn, produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. Over Israel at the highest zoom levels: ASTER GDEM, © METI and NASA.",
+        "disclaimer": "הארגונים האחראים על תוכנית קופרניקוס מכוח החוק או בהאצלה אינם נושאים בכל אחריות לכל שימוש ב-Copernicus WorldDEM-30."
+      },
+      "error": {
+        "unavailable": "לא ניתן להציג את המפה במכשיר זה. רשימת המשתתפים ושאר המסך ממשיכים לעבוד."
+      }
     }
   }
 };

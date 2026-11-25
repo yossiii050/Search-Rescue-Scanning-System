@@ -13,12 +13,11 @@
   },
   "incident": {
     "title": "Incident {{id}}",
-    "map": "3D map area",
-    "mapHint": "The map is built in the next tasks.",
     "panels": "Panels",
     "backToList": "Back to incidents",
     "loading": "Loading the incident…",
-    "unavailable": "The incident cannot be shown: its data is not available."
+    "unavailable": "The incident cannot be shown: its data is not available.",
+    "mapLoading": "Loading the map…"
   },
   "notFound": {
     "title": "Page not found",

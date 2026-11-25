@@ -13,6 +13,22 @@
   --color-focus: #7dd3fc;
   --color-warning-bg: #ffb020;
   --color-warning-text: #1a1200;
+
+  /* Map palette (read by map-rendering through shared/styles/token-color) */
+  --map-land: #151f2b;
+  --map-landcover: #1b2a2f;
+  --map-urban: #1d2733;
+  --map-water: #0b1929;
+  --map-waterway: #1d3c5c;
+  --map-road-path: #5c7085;
+  --map-road-minor: #495b6e;
+  --map-road-major: #6e849c;
+  --map-road-motorway: #8aa5bf;
+  --map-label: #dce7f3;
+  --map-label-halo: #0b1117;
+  --map-hillshade-shadow: #04070b;
+  --map-hillshade-highlight: #85a6c7;
+  --map-hillshade-accent: #0d141c;
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
