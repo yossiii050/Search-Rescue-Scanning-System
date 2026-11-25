@@ -20,7 +20,16 @@ internal static class TelemetryEndpoints
         endpoints.MapPost("/v1/telemetry/batches", UploadBatchAsync)
             .DeclareCapability(Capabilities.ScanOperate)
             .DeclareCapability(Capabilities.SimulationManage);
+
+        // GET telemetry snapshot (ICD-002 section 4).
+        endpoints.MapGet("/v1/c2/incidents/{incidentId:guid}/telemetry-snapshot", GetSnapshotAsync).RequireCapability(Capabilities.C2View);
         return endpoints;
+    }
+
+    private static async Task<IResult> GetSnapshotAsync(Guid incidentId, ITelemetrySnapshot snapshots, CancellationToken cancellationToken)
+    {
+        var snapshot = await snapshots.GetAsync(incidentId, cancellationToken).ConfigureAwait(false);
+        return snapshot is null ? Problem(404, "incident.not-found") : Results.Json(snapshot, ContractJson.Options);
     }
 
     private static async Task<IResult> UploadBatchAsync(

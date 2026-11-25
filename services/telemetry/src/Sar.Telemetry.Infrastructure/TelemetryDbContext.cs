@@ -72,6 +72,10 @@ internal sealed class TelemetryDbContext(DbContextOptions<TelemetryDbContext> op
 
     public DbSet<BatchRow> Batches => Set<BatchRow>();
 
+    public DbSet<ParticipantStateRow> ParticipantStates => Set<ParticipantStateRow>();
+
+    public DbSet<TelemetrySequenceRow> Sequences => Set<TelemetrySequenceRow>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
@@ -160,6 +164,38 @@ internal sealed class TelemetryDbContext(DbContextOptions<TelemetryDbContext> op
             e.Property(x => x.ParticipationId).HasColumnName("participation_id");
             e.Property(x => x.ReceivedAt).HasColumnName("received_at");
             e.Property(x => x.ResultJson).HasColumnName("result").HasColumnType("jsonb");
+        });
+        modelBuilder.Entity<ParticipantStateRow>(e =>
+        {
+            e.ToTable("participant_state");
+            e.HasKey(x => x.ParticipationId);
+            e.Property(x => x.ParticipationId).HasColumnName("participation_id");
+            e.Property(x => x.IncidentId).HasColumnName("incident_id");
+            e.Property(x => x.LastDataReceivedAt).HasColumnName("last_data_received_at");
+            e.Property(x => x.CommStatus).HasColumnName("comm_status").HasMaxLength(64);
+            e.Property(x => x.ClockSkewActive).HasColumnName("clock_skew_active");
+            e.Property(x => x.ClockSkewSeconds).HasColumnName("clock_skew_seconds");
+            e.Property(x => x.ClockSkewSourceId).HasColumnName("clock_skew_source_id").HasMaxLength(64);
+            e.Property(x => x.PositionSourceType).HasColumnName("position_source_type").HasMaxLength(64);
+            e.Property(x => x.PositionDeviceTime).HasColumnName("position_device_time");
+            e.Property(x => x.PositionReceivedAt).HasColumnName("position_received_at");
+            e.Property(x => x.PositionLat).HasColumnName("position_lat");
+            e.Property(x => x.PositionLon).HasColumnName("position_lon");
+            e.Property(x => x.PositionAccuracyM).HasColumnName("position_accuracy_m");
+            e.Property(x => x.PositionAltitudeM).HasColumnName("position_altitude_m");
+            e.Property(x => x.PositionAltitudeReference).HasColumnName("position_altitude_reference").HasMaxLength(64);
+            e.Property(x => x.PositionSpeedMps).HasColumnName("position_speed_mps");
+            e.Property(x => x.PositionHeadingDeg).HasColumnName("position_heading_deg");
+            e.Property(x => x.PositionBatteryPct).HasColumnName("position_battery_pct");
+            e.Property(x => x.PositionLowAccuracy).HasColumnName("position_low_accuracy");
+            e.HasIndex(x => x.IncidentId);
+        });
+        modelBuilder.Entity<TelemetrySequenceRow>(e =>
+        {
+            e.ToTable("telemetry_seq");
+            e.HasKey(x => x.IncidentId);
+            e.Property(x => x.IncidentId).HasColumnName("incident_id");
+            e.Property(x => x.LastSeq).HasColumnName("last_seq");
         });
         modelBuilder.AddOutbox();
     }
