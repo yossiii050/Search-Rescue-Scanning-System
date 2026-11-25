@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Sar.Messaging;
+using EventEnvelope = Sar.Messaging.EventEnvelope;
 
 namespace Sar.Telemetry.Infrastructure;
 

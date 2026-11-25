@@ -1,0 +1,43 @@
+# telemetry
+
+Field ingress of location reports and the C2 telemetry snapshot (architecture §6.1). **Sprint 2:** S2-10 (this skeleton and the participation read model), S2-11 (batch ingestion), S2-12 (communication status and the telemetry stream).
+
+## S2-10: participation read model
+
+`telemetry` never calls `operations` (ADR-0002 rule 2). It keeps a local read model built from the events of the `OPERATIONS` stream:
+
+| Event                                                     | Read model                                                                                                            | Used for                                                                                   |
+| --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `sar.operations.incident-updated.v1` (ICD-004 §2.2)       | `incidents`: mode, state, `IncidentTelemetrySettings` (T1, T2, upload interval, low-accuracy threshold, ...), closure | Per-incident settings (NFR-402); an incident without an event yet gets the defaults        |
+| `sar.operations.participation-upserted.v1` (ICD-004 §2.3) | `participations`: incident, owner, simulated flag, state, collection windows, end time, version                       | The collection-window rule of ICD-001 §2.3 rule 3, FR-515, FR-516 (`CollectionWindowRule`) |
+
+- **Idempotent and order-proof:** the events are self-contained, so the event with the highest `version` per aggregate wins; older or equal versions are ignored. The event id is recorded in `processed_events` in the same transaction, so a redelivery changes nothing. An event whose data cannot be read is logged and acknowledged (it can never succeed).
+- **Rebuildable:** the consumer is durable and its name contains the identity of this database (`instance` table). After a restart it resumes after its last acknowledged event; a new, empty database gets a new consumer that replays the whole stream (retention 30 days, ICD-004 §2.1). Old consumers of replaced databases are not cleaned up automatically yet.
+- **NATS down (NFR-803):** the service starts and serves; the consumer and the stream bootstrap retry with backoff. Readiness (`/health/ready`) checks the database only.
+
+## Structure
+
+| Project                        | Role                                                                                                             |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| `Sar.Telemetry.Api`            | Composition root (`Program.cs`), endpoints (S2-11 and later), `--migrate` run mode                               |
+| `Sar.Telemetry.Core`           | Domain and application logic without EF Core or NATS: read model types, `CollectionWindowRule`, NFR-402 defaults |
+| `Sar.Telemetry.Infrastructure` | EF Core `TelemetryDbContext`, migrations, projector, consumer, readiness check                                   |
+
+## Configuration
+
+| Key (environment variable `Sar__...`)     | Required | Default | Description                                                                                                                                                                                                                                         |
+| ----------------------------------------- | -------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Sar:Telemetry:Database:ConnectionString` | Yes      |         | PostgreSQL connection string of the `telemetry` database                                                                                                                                                                                            |
+| `Sar:Telemetry:Database:MigrateOnStartup` | No       | `false` | Apply migrations at startup (development, tests). Deployments run `--migrate`                                                                                                                                                                       |
+| `Sar:Messaging:Url`                       | Yes      |         | NATS URL                                                                                                                                                                                                                                            |
+| `Sar:Telemetry:Defaults:*`                | No       | NFR-402 | Settings of an incident whose event has not arrived: `SamplingIntervalSec` 2, `UploadIntervalSec` 5, `NoCommsUploadMultiple` 3 (T1 = 15 s), `LostContactAfterSec` 600 (T2), `LowAccuracyThresholdM` 20, `LowBatteryPct` 20, `CriticalBatteryPct` 10 |
+
+## Migrations and tests
+
+```bash
+dotnet ef migrations add <Name> --project src/Sar.Telemetry.Infrastructure --context TelemetryDbContext --output-dir Migrations
+dotnet run --project src/Sar.Telemetry.Api -- --migrate     # apply, then exit
+dotnet test services/telemetry/Sar.Telemetry.sln
+```
+
+Integration tests need PostgreSQL and NATS: Testcontainers by default (as in CI), or `SAR_TEST_POSTGRES` (admin connection string) and `SAR_TEST_NATS_URL` for running servers.

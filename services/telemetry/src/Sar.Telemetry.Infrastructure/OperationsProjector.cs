@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Sar.Contracts;
 using Sar.Messaging;
 using Sar.Telemetry.Core;
+using EventEnvelope = Sar.Messaging.EventEnvelope;
 
 namespace Sar.Telemetry.Infrastructure;
 
