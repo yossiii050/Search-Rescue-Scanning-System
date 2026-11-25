@@ -219,11 +219,11 @@
         },
         "fromTime": {
           "$ref": "common.schema.json#/$defs/Time",
-          "x-classification": "Personal"
+          "x-classification": "Internal"
         },
         "toTime": {
           "$ref": "common.schema.json#/$defs/Time",
-          "x-classification": "Personal"
+          "x-classification": "Internal"
         },
         "elevation": {
           "type": "object",
@@ -373,6 +373,7 @@
         "state",
         "primaryReferencePoint",
         "searchArea",
+        "searchAreaShape",
         "version"
       ],
       "properties": {
@@ -382,7 +383,7 @@
         },
         "name": {
           "type": "string",
-          "x-classification": "Internal",
+          "x-classification": "Personal",
           "minLength": 1,
           "maxLength": 200
         },
@@ -401,16 +402,21 @@
         },
         "primaryReferencePoint": {
           "$ref": "#/$defs/LatLon",
-          "x-classification": "Internal"
+          "x-classification": "Personal"
         },
         "searchArea": {
           "$ref": "common.schema.json#/$defs/GeoJsonGeometry",
-          "x-classification": "Internal"
+          "x-classification": "Personal",
+          "description": "GeoJSON geometry for rendering. For a circle the server emits a Polygon approximation with 64 vertices; coverage percentages are computed against the exact shape."
         },
         "version": {
           "type": "integer",
           "x-classification": "Internal",
           "minimum": 0
+        },
+        "searchAreaShape": {
+          "$ref": "#/$defs/SearchAreaShape",
+          "x-classification": "Internal"
         }
       }
     },
@@ -420,13 +426,13 @@
       "properties": {
         "lat": {
           "type": "number",
-          "x-classification": "Internal",
+          "x-classification": "Personal",
           "minimum": -90,
           "maximum": 90
         },
         "lon": {
           "type": "number",
-          "x-classification": "Internal",
+          "x-classification": "Personal",
           "minimum": -180,
           "maximum": 180
         }
@@ -501,7 +507,7 @@
             },
             "data": {
               "$ref": "#/$defs/CommStatusData",
-              "x-classification": "Personal"
+              "x-classification": "Internal"
             },
             "seq": {
               "type": "integer",
@@ -633,7 +639,7 @@
             },
             "data": {
               "$ref": "#/$defs/ResyncData",
-              "x-classification": "Personal"
+              "x-classification": "Internal"
             },
             "seq": {
               "not": {},
@@ -698,37 +704,6 @@
         }
       }
     },
-    "ParticipantTelemetryState": {
-      "description": "Telemetry snapshot item: a participant position plus its communication status.",
-      "allOf": [
-        {
-          "$ref": "#/$defs/ParticipantPosition"
-        },
-        {
-          "type": "object",
-          "required": ["commStatus", "lastDataReceivedAt"],
-          "properties": {
-            "commStatus": {
-              "$ref": "common.schema.json#/$defs/Code",
-              "x-classification": "Internal"
-            },
-            "lastDataReceivedAt": {
-              "$ref": "common.schema.json#/$defs/Time",
-              "x-classification": "Internal"
-            },
-            "sourceFlags": {
-              "type": "array",
-              "items": {
-                "$ref": "common.schema.json#/$defs/Code",
-                "x-classification": "Internal"
-              },
-              "x-classification": "Internal",
-              "description": "Optional: `clock-skew` (FR-507), `mock-location`."
-            }
-          }
-        }
-      ]
-    },
     "TelemetrySnapshot": {
       "type": "object",
       "required": ["asOfSeq", "participants"],
@@ -741,7 +716,7 @@
         "participants": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/ParticipantTelemetryState"
+            "$ref": "#/$defs/TelemetrySnapshotItem"
           },
           "x-classification": "Personal"
         }
@@ -780,7 +755,7 @@
         },
         "incident": {
           "$ref": "#/$defs/IncidentSummary",
-          "x-classification": "Internal"
+          "x-classification": "Personal"
         },
         "participants": {
           "type": "array",
@@ -848,6 +823,74 @@
         },
         "operations": {
           "$ref": "#/$defs/OperationsSnapshot",
+          "x-classification": "Personal"
+        }
+      }
+    },
+    "SearchAreaShape": {
+      "description": "Exact search-area shape (FR-207). The circle is centered on `primaryReferencePoint`. `type` is an open catalog (`circle`; future `polygon`, `sector`).",
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": {
+          "$ref": "common.schema.json#/$defs/Code",
+          "x-classification": "Internal"
+        },
+        "radiusM": {
+          "type": "number",
+          "x-classification": "Internal",
+          "exclusiveMinimum": 0,
+          "description": "Required when `type` is `circle`."
+        }
+      },
+      "if": {
+        "type": "object",
+        "required": ["type"],
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "circle",
+            "x-classification": "Internal"
+          }
+        }
+      },
+      "then": {
+        "required": ["radiusM"],
+        "properties": {
+          "radiusM": {
+            "type": "number",
+            "x-classification": "Internal"
+          }
+        }
+      }
+    },
+    "TelemetrySnapshotItem": {
+      "description": "Telemetry snapshot item. `position` is omitted until a first position has been accepted (mirrors the live split of participant.positions and participant.comm-status).",
+      "type": "object",
+      "required": ["participationId", "commStatus"],
+      "properties": {
+        "participationId": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "x-classification": "Internal"
+        },
+        "commStatus": {
+          "$ref": "common.schema.json#/$defs/Code",
+          "x-classification": "Internal"
+        },
+        "lastDataReceivedAt": {
+          "$ref": "common.schema.json#/$defs/Time",
+          "x-classification": "Internal"
+        },
+        "sourceFlags": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/Code"
+          },
+          "x-classification": "Internal",
+          "description": "Optional: `clock-skew` (FR-507), `mock-location`."
+        },
+        "position": {
+          "$ref": "#/$defs/ParticipantPosition",
           "x-classification": "Personal"
         }
       }

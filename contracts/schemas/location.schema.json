@@ -36,8 +36,8 @@
           "description": "Per-source sequence number, never reused."
         },
         "deviceTime": {
-          "$ref": "common.schema.json#/$defs/Time",
-          "x-classification": "Personal",
+          "$ref": "common.schema.json#/$defs/TimeInput",
+          "x-classification": "Internal",
           "description": "Time the position was sampled, device clock."
         },
         "lat": {
@@ -146,7 +146,7 @@
           "x-classification": "Internal"
         },
         "sentAt": {
-          "$ref": "common.schema.json#/$defs/Time",
+          "$ref": "common.schema.json#/$defs/TimeInput",
           "x-classification": "Internal"
         },
         "reports": {
@@ -214,7 +214,7 @@
         },
         "downlink": {
           "$ref": "downlink.schema.json#/$defs/Downlink",
-          "x-classification": "Internal"
+          "x-classification": "Personal"
         }
       }
     },
@@ -252,79 +252,28 @@
         "altitudeM": ["altitudeReference"]
       }
     },
-    "PriorityPayload": {
-      "description": "Type-specific payload (ICD-001 section 3.2). `text` is Sensitive because subject-found text is (FR-809).",
-      "type": "object",
-      "properties": {
-        "text": {
-          "type": "string",
-          "x-classification": "Sensitive",
-          "maxLength": 2000
-        },
-        "taskOutcome": {
-          "$ref": "common.schema.json#/$defs/Code",
-          "x-classification": "Internal",
-          "description": "`completed`, `partially-completed`, `not-completed`, or absent."
-        },
-        "reason": {
-          "type": "string",
-          "x-classification": "Personal",
-          "maxLength": 2000
-        },
-        "cancelsEventId": {
-          "$ref": "common.schema.json#/$defs/Uuid",
-          "x-classification": "Internal",
-          "description": "Required for `false-alarm-cancel` (ICD-001 section 3.2). Validated at runtime, because event types are an open catalog."
-        }
-      }
-    },
     "PriorityEvent": {
-      "description": "POST /v1/telemetry/priority-events body (ICD-001 section 3.1).",
-      "type": "object",
-      "required": ["eventId", "participationId", "sourceId", "sourceType", "type", "deviceTime"],
-      "properties": {
-        "eventId": {
-          "$ref": "common.schema.json#/$defs/Uuid",
-          "x-classification": "Internal"
+      "description": "POST /v1/telemetry/priority-events body (ICD-001 section 3). One variant per event type, discriminated by `type`; a new type is an additive new variant.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/PriorityEventSos"
         },
-        "participationId": {
-          "$ref": "common.schema.json#/$defs/Uuid",
-          "x-classification": "Internal"
+        {
+          "$ref": "#/$defs/PriorityEventSubjectFound"
         },
-        "sourceId": {
-          "type": "string",
-          "x-classification": "Internal",
-          "minLength": 1,
-          "maxLength": 64
+        {
+          "$ref": "#/$defs/PriorityEventCriticalFinding"
         },
-        "sourceType": {
-          "$ref": "common.schema.json#/$defs/Code",
-          "x-classification": "Internal"
+        {
+          "$ref": "#/$defs/PriorityEventBatteryCritical"
         },
-        "type": {
-          "$ref": "common.schema.json#/$defs/Code",
-          "x-classification": "Internal",
-          "description": "`sos`, `subject-found`, `critical-finding`, `battery-critical`, `check-out`, `false-alarm-cancel`."
+        {
+          "$ref": "#/$defs/PriorityEventCheckOut"
         },
-        "deviceTime": {
-          "$ref": "common.schema.json#/$defs/Time",
-          "x-classification": "Internal"
-        },
-        "position": {
-          "$ref": "#/$defs/PriorityPosition",
-          "x-classification": "Personal"
-        },
-        "batteryPct": {
-          "type": "number",
-          "x-classification": "Internal",
-          "minimum": 0,
-          "maximum": 100
-        },
-        "payload": {
-          "$ref": "#/$defs/PriorityPayload",
-          "x-classification": "Sensitive"
+        {
+          "$ref": "#/$defs/PriorityEventFalseAlarmCancel"
         }
-      }
+      ]
     },
     "PriorityEventResult": {
       "description": "202 response of POST /v1/telemetry/priority-events: delivered (FR-508 AC 3).",
@@ -345,6 +294,236 @@
           "description": "`received`."
         }
       }
+    },
+    "PriorityEventCommon": {
+      "description": "Fields shared by every priority event type (ICD-001 section 3.1).",
+      "type": "object",
+      "required": ["eventId", "participationId", "sourceId", "sourceType", "deviceTime"],
+      "properties": {
+        "eventId": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "x-classification": "Internal"
+        },
+        "participationId": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "x-classification": "Internal"
+        },
+        "sourceId": {
+          "type": "string",
+          "x-classification": "Internal",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "sourceType": {
+          "$ref": "common.schema.json#/$defs/Code",
+          "x-classification": "Internal"
+        },
+        "deviceTime": {
+          "$ref": "common.schema.json#/$defs/TimeInput",
+          "x-classification": "Internal",
+          "description": "Time of the user action or trigger."
+        },
+        "position": {
+          "$ref": "#/$defs/PriorityPosition",
+          "x-classification": "Personal"
+        },
+        "batteryPct": {
+          "type": "number",
+          "x-classification": "Internal",
+          "minimum": 0,
+          "maximum": 100
+        }
+      }
+    },
+    "SosPayload": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "x-classification": "Personal",
+          "maxLength": 2000
+        }
+      }
+    },
+    "CriticalFindingPayload": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "x-classification": "Personal",
+          "maxLength": 2000
+        }
+      }
+    },
+    "SubjectFoundPayload": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "x-classification": "Sensitive",
+          "maxLength": 2000,
+          "description": "Distributed only per FR-809."
+        }
+      }
+    },
+    "CheckOutPayload": {
+      "type": "object",
+      "properties": {
+        "taskOutcome": {
+          "$ref": "common.schema.json#/$defs/Code",
+          "x-classification": "Internal",
+          "description": "`completed`, `partially-completed`, `not-completed`, or absent."
+        },
+        "reason": {
+          "type": "string",
+          "x-classification": "Personal",
+          "maxLength": 2000
+        }
+      }
+    },
+    "FalseAlarmCancelPayload": {
+      "type": "object",
+      "required": ["cancelsEventId"],
+      "properties": {
+        "cancelsEventId": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "x-classification": "Internal"
+        }
+      }
+    },
+    "PriorityEventSos": {
+      "description": "Priority event `sos`.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/PriorityEventCommon"
+        },
+        {
+          "type": "object",
+          "required": ["type"],
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "sos",
+              "x-classification": "Internal"
+            },
+            "payload": {
+              "$ref": "#/$defs/SosPayload",
+              "x-classification": "Personal"
+            }
+          }
+        }
+      ]
+    },
+    "PriorityEventSubjectFound": {
+      "description": "Priority event `subject-found`.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/PriorityEventCommon"
+        },
+        {
+          "type": "object",
+          "required": ["type"],
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "subject-found",
+              "x-classification": "Internal"
+            },
+            "payload": {
+              "$ref": "#/$defs/SubjectFoundPayload",
+              "x-classification": "Sensitive"
+            }
+          }
+        }
+      ]
+    },
+    "PriorityEventCriticalFinding": {
+      "description": "Priority event `critical-finding`.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/PriorityEventCommon"
+        },
+        {
+          "type": "object",
+          "required": ["type"],
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "critical-finding",
+              "x-classification": "Internal"
+            },
+            "payload": {
+              "$ref": "#/$defs/CriticalFindingPayload",
+              "x-classification": "Personal"
+            }
+          }
+        }
+      ]
+    },
+    "PriorityEventBatteryCritical": {
+      "description": "Priority event `battery-critical`.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/PriorityEventCommon"
+        },
+        {
+          "type": "object",
+          "required": ["type"],
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "battery-critical",
+              "x-classification": "Internal"
+            }
+          }
+        }
+      ]
+    },
+    "PriorityEventCheckOut": {
+      "description": "Priority event `check-out`.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/PriorityEventCommon"
+        },
+        {
+          "type": "object",
+          "required": ["type"],
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "check-out",
+              "x-classification": "Internal"
+            },
+            "payload": {
+              "$ref": "#/$defs/CheckOutPayload",
+              "x-classification": "Personal"
+            }
+          }
+        }
+      ]
+    },
+    "PriorityEventFalseAlarmCancel": {
+      "description": "Priority event `false-alarm-cancel`.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/PriorityEventCommon"
+        },
+        {
+          "type": "object",
+          "required": ["type", "payload"],
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "false-alarm-cancel",
+              "x-classification": "Internal"
+            },
+            "payload": {
+              "$ref": "#/$defs/FalseAlarmCancelPayload",
+              "x-classification": "Internal"
+            }
+          }
+        }
+      ]
     }
   }
 }

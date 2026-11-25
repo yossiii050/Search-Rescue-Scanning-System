@@ -13,7 +13,7 @@
       "type": "string",
       "format": "date-time",
       "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
-      "description": "RFC 3339 UTC with milliseconds (NFR-1003)."
+      "description": "RFC 3339 UTC with exactly three fractional digits and `Z`; used for everything the server emits (NFR-1003)."
     },
     "Code": {
       "type": "string",
@@ -230,6 +230,11 @@
           "$ref": "#/$defs/GeoJsonMultiPolygon"
         }
       ]
+    },
+    "TimeInput": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Client-to-server time: any RFC 3339 date-time, any fractional precision, any offset. The server normalizes to UTC and truncates to milliseconds (see `Time`)."
     }
   }
 }

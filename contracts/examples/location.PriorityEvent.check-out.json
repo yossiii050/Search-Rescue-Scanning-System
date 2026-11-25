@@ -3,8 +3,8 @@
   "participationId": "7d3f9c1e-2a4b-4e6f-8a9b-0c1d2e3f4a02",
   "sourceId": "phone-a1b2c3",
   "sourceType": "phone",
+  "deviceTime": "2026-11-25T08:20:00.000Z",
   "type": "check-out",
-  "deviceTime": "2026-11-25T09:20:00.000Z",
   "payload": {
     "taskOutcome": "completed"
   }

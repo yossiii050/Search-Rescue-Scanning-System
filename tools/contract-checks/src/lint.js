@@ -1,5 +1,5 @@
 // `npm run lint --workspace @sar/contract-checks`
-// 1. x-classification on every property (all specs and schemas)
+// 1. x-classification on every property (all specs and schemas), and the high-water-mark rule
 // 2. every JSON Schema compiles; every example validates (or fails, if named *.invalid.json)
 // 3. Redocly lint for OpenAPI, AsyncAPI CLI validate for AsyncAPI
 
@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { parse } from 'yaml';
 import { checkClassification } from './classification.js';
+import { checkHighWater } from './highwater.js';
 import {
   checkExamples,
   compileAll,
@@ -24,16 +25,15 @@ const schemas = listFiles('schemas', /\.json$/);
 
 const problems = [];
 
-for (const file of [...openapi, ...asyncapi]) {
-  problems.push(
-    ...checkClassification(parse(readFileSync(file, 'utf8')), relative(repoRoot, file)),
-  );
+const docs = new Map();
+for (const file of [...openapi, ...asyncapi, ...schemas]) {
+  const text = readFileSync(file, 'utf8');
+  docs.set(file, file.endsWith('.json') ? JSON.parse(text) : parse(text));
 }
-for (const file of schemas) {
-  problems.push(
-    ...checkClassification(JSON.parse(readFileSync(file, 'utf8')), relative(repoRoot, file)),
-  );
+for (const [file, doc] of docs) {
+  problems.push(...checkClassification(doc, relative(repoRoot, file)));
 }
+problems.push(...checkHighWater(docs, repoRoot));
 
 const registry = createAjv();
 try {

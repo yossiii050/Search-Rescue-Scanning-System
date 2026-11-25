@@ -71,6 +71,10 @@
             "lowAccuracy": {
               "type": "boolean",
               "x-classification": "Internal"
+            },
+            "deviceTime": {
+              "$ref": "common.schema.json#/$defs/Time",
+              "x-classification": "Internal"
             }
           }
         }
@@ -178,8 +182,13 @@
             "receivedAt": {
               "$ref": "common.schema.json#/$defs/Time",
               "x-classification": "Internal"
+            },
+            "deviceTime": {
+              "$ref": "common.schema.json#/$defs/Time",
+              "x-classification": "Internal"
             }
-          }
+          },
+          "description": "Times are normalized by the server: strict `Time`."
         }
       ]
     },

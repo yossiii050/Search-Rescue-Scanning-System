@@ -104,3 +104,51 @@ test('contract rules from the ICDs hold', () => {
     'unknown catalog values pass the schema',
   );
 });
+
+// Product Owner resolutions of OQ-003 to OQ-005 (docs/open-questions.md).
+const schemaDefs = (name) =>
+  JSON.parse(readFileSync(join(contractsRoot, 'schemas', `${name}.schema.json`), 'utf8')).$defs;
+const cls = (def, prop) => def.properties[prop]['x-classification'];
+
+test('classification of payload text depends on the event type (OQ-003)', () => {
+  const location = schemaDefs('location');
+  assert.equal(cls(location.SosPayload, 'text'), 'Personal');
+  assert.equal(cls(location.CriticalFindingPayload, 'text'), 'Personal');
+  assert.equal(cls(location.SubjectFoundPayload, 'text'), 'Sensitive');
+  assert.equal(cls(schemaDefs('downlink').CriticalBroadcastPayload, 'text'), 'Personal');
+  assert.equal(location.PriorityEvent.oneOf.length, 6);
+  assert.equal(schemaDefs('downlink').DownlinkMessage.oneOf.length, 7);
+});
+
+test('time fields are Internal everywhere and identifiers are Internal (OQ-003)', () => {
+  const location = schemaDefs('location');
+  const c2 = schemaDefs('c2');
+  assert.equal(cls(location.LocationReport, 'deviceTime'), 'Internal');
+  assert.equal(cls(location.PriorityEventCommon, 'deviceTime'), 'Internal');
+  assert.equal(cls(c2.ParticipantPosition, 'deviceTime'), 'Internal');
+  assert.equal(cls(c2.CoverageItem, 'fromTime'), 'Internal');
+  assert.equal(cls(c2.CoverageItem, 'toTime'), 'Internal');
+  assert.equal(cls(c2.CoverageItem, 'itemId'), 'Internal');
+  assert.equal(cls(location.LocationBatch, 'batchId'), 'Internal');
+  assert.equal(cls(location.LocationBatch, 'sourceId'), 'Internal');
+});
+
+test('IncidentSummary classes and the required search-area shape (OQ-003, OQ-004)', () => {
+  const c2 = schemaDefs('c2');
+  const incident = c2.IncidentSummary;
+  for (const p of ['name', 'primaryReferencePoint', 'searchArea']) {
+    assert.equal(cls(incident, p), 'Personal', p);
+  }
+  for (const p of ['incidentId', 'mode', 'state', 'subStatus', 'searchAreaShape', 'version']) {
+    assert.equal(cls(incident, p), 'Internal', p);
+  }
+  assert.ok(incident.required.includes('searchAreaShape'));
+  assert.deepEqual(c2.SearchAreaShape.required, ['type']);
+});
+
+test('a telemetry snapshot item may omit the position and flat items are gone (OQ-005)', () => {
+  const c2 = schemaDefs('c2');
+  assert.deepEqual(c2.TelemetrySnapshotItem.required, ['participationId', 'commStatus']);
+  assert.equal(c2.ParticipantTelemetryState, undefined);
+  assert.equal(cls(c2.TelemetrySnapshotItem, 'position'), 'Personal');
+});

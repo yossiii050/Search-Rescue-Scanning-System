@@ -5,38 +5,30 @@
   "description": "Server-to-field messages and field settings (ICD-001 section 4, ADR-0005).",
   "$defs": {
     "DownlinkMessage": {
-      "description": "One C2-to-field message in a per-participation queue.",
-      "type": "object",
-      "required": ["recipientSeq", "messageId", "type", "createdAt", "requiresAck"],
-      "properties": {
-        "recipientSeq": {
-          "type": "integer",
-          "x-classification": "Internal",
-          "minimum": 0,
-          "description": "Per-participation sequence, contiguous."
+      "description": "One C2-to-field message in a per-participation queue, discriminated by `type` (ICD-001 section 4.2). Default payload class is Internal; free text of a critical broadcast is Personal.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/DownlinkCriticalBroadcast"
         },
-        "messageId": {
-          "$ref": "common.schema.json#/$defs/Uuid",
-          "x-classification": "Internal"
+        {
+          "$ref": "#/$defs/DownlinkIncidentDisconnect"
         },
-        "type": {
-          "$ref": "common.schema.json#/$defs/Code",
-          "x-classification": "Internal"
+        {
+          "$ref": "#/$defs/DownlinkParticipationRemoved"
         },
-        "createdAt": {
-          "$ref": "common.schema.json#/$defs/Time",
-          "x-classification": "Internal"
+        {
+          "$ref": "#/$defs/DownlinkUserBlocked"
         },
-        "requiresAck": {
-          "type": "boolean",
-          "x-classification": "Internal"
+        {
+          "$ref": "#/$defs/DownlinkPurgeIncidentData"
         },
-        "payload": {
-          "type": "object",
-          "x-classification": "Internal",
-          "description": "Type-specific; codes and data only (NFR-1002)."
+        {
+          "$ref": "#/$defs/DownlinkCheckOutConfirmed"
+        },
+        {
+          "$ref": "#/$defs/DownlinkPriorityEventResolved"
         }
-      }
+      ]
     },
     "DownlinkCollection": {
       "type": "object",
@@ -92,7 +84,7 @@
           "items": {
             "$ref": "#/$defs/DownlinkMessage"
           },
-          "x-classification": "Internal"
+          "x-classification": "Personal"
         },
         "collection": {
           "$ref": "#/$defs/DownlinkCollection",
@@ -131,6 +123,210 @@
           "x-classification": "Internal"
         }
       }
+    },
+    "DownlinkMessageCommon": {
+      "type": "object",
+      "required": ["recipientSeq", "messageId", "createdAt", "requiresAck"],
+      "properties": {
+        "recipientSeq": {
+          "type": "integer",
+          "minimum": 0,
+          "x-classification": "Internal",
+          "description": "Per-participation sequence, contiguous."
+        },
+        "messageId": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "x-classification": "Internal"
+        },
+        "createdAt": {
+          "$ref": "common.schema.json#/$defs/Time",
+          "x-classification": "Internal"
+        },
+        "requiresAck": {
+          "type": "boolean",
+          "x-classification": "Internal"
+        }
+      }
+    },
+    "CriticalBroadcastPayload": {
+      "type": "object",
+      "required": ["text"],
+      "properties": {
+        "text": {
+          "type": "string",
+          "x-classification": "Personal",
+          "minLength": 1,
+          "maxLength": 2000,
+          "description": "Free text entered by the commander."
+        }
+      }
+    },
+    "DownlinkCriticalBroadcast": {
+      "description": "Downlink message `critical-broadcast`.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/DownlinkMessageCommon"
+        },
+        {
+          "type": "object",
+          "required": ["type", "payload"],
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "critical-broadcast",
+              "x-classification": "Internal"
+            },
+            "payload": {
+              "$ref": "#/$defs/CriticalBroadcastPayload",
+              "x-classification": "Personal"
+            }
+          }
+        }
+      ]
+    },
+    "DownlinkIncidentDisconnect": {
+      "description": "Downlink message `incident-disconnect`.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/DownlinkMessageCommon"
+        },
+        {
+          "type": "object",
+          "required": ["type"],
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "incident-disconnect",
+              "x-classification": "Internal"
+            },
+            "payload": {
+              "type": "object",
+              "x-classification": "Internal",
+              "description": "Type-specific; codes and data only (NFR-1002)."
+            }
+          }
+        }
+      ]
+    },
+    "DownlinkParticipationRemoved": {
+      "description": "Downlink message `participation-removed`.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/DownlinkMessageCommon"
+        },
+        {
+          "type": "object",
+          "required": ["type"],
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "participation-removed",
+              "x-classification": "Internal"
+            },
+            "payload": {
+              "type": "object",
+              "x-classification": "Internal",
+              "description": "Type-specific; codes and data only (NFR-1002)."
+            }
+          }
+        }
+      ]
+    },
+    "DownlinkUserBlocked": {
+      "description": "Downlink message `user-blocked`.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/DownlinkMessageCommon"
+        },
+        {
+          "type": "object",
+          "required": ["type"],
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "user-blocked",
+              "x-classification": "Internal"
+            },
+            "payload": {
+              "type": "object",
+              "x-classification": "Internal",
+              "description": "Type-specific; codes and data only (NFR-1002)."
+            }
+          }
+        }
+      ]
+    },
+    "DownlinkPurgeIncidentData": {
+      "description": "Downlink message `purge-incident-data`.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/DownlinkMessageCommon"
+        },
+        {
+          "type": "object",
+          "required": ["type"],
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "purge-incident-data",
+              "x-classification": "Internal"
+            },
+            "payload": {
+              "type": "object",
+              "x-classification": "Internal",
+              "description": "Type-specific; codes and data only (NFR-1002)."
+            }
+          }
+        }
+      ]
+    },
+    "DownlinkCheckOutConfirmed": {
+      "description": "Downlink message `check-out-confirmed`.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/DownlinkMessageCommon"
+        },
+        {
+          "type": "object",
+          "required": ["type"],
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "check-out-confirmed",
+              "x-classification": "Internal"
+            },
+            "payload": {
+              "type": "object",
+              "x-classification": "Internal",
+              "description": "Type-specific; codes and data only (NFR-1002)."
+            }
+          }
+        }
+      ]
+    },
+    "DownlinkPriorityEventResolved": {
+      "description": "Downlink message `priority-event-resolved`.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/DownlinkMessageCommon"
+        },
+        {
+          "type": "object",
+          "required": ["type"],
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "priority-event-resolved",
+              "x-classification": "Internal"
+            },
+            "payload": {
+              "type": "object",
+              "x-classification": "Internal",
+              "description": "Type-specific; codes and data only (NFR-1002)."
+            }
+          }
+        }
+      ]
     }
   }
 }
