@@ -1,0 +1,25 @@
+name: hello
+
+# Reference service of the .NET service template (S2-03). Path filters per ADR-0012 section 3.
+on:
+  pull_request:
+    paths:
+      - 'services/hello/**'
+      - 'libs/hosting/**'
+      - 'Directory.*.props'
+      - 'global.json'
+      - '.editorconfig'
+      - '.github/workflows/service-hello.yml'
+      - '.github/workflows/_dotnet-service.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  hello:
+    uses: ./.github/workflows/_dotnet-service.yml
+    with:
+      path: services/hello
+      solution: Sar.Hello.sln
+      dockerfile: Dockerfile
+      context: .

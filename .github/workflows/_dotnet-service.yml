@@ -16,6 +16,11 @@ on:
         required: false
         type: string
         default: Dockerfile
+      context:
+        description: Docker build context, relative to the repository root; empty means the service folder. Services that use shared libraries need the repository root ("."); see docs/conventions/dotnet.md
+        required: false
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -41,4 +46,4 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -f ${{ inputs.path }}/${{ inputs.dockerfile }} -t sar-image:ci ${{ inputs.path }}
+      - run: docker build -f ${{ inputs.path }}/${{ inputs.dockerfile }} -t sar-image:ci ${{ inputs.context != '' && inputs.context || inputs.path }}

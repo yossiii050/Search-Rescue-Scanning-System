@@ -26,6 +26,10 @@ dotnet_naming_symbols.private_fields.applicable_accessibilities = private
 dotnet_naming_style.underscore_camel.required_prefix = _
 dotnet_naming_style.underscore_camel.capitalization = camel_case
 
+# Test method names state behavior with underscores (docs/conventions/dotnet.md section 10 rule 8).
+[**/tests/**/*.cs]
+dotnet_diagnostic.CA1707.severity = none
+
 [*.md]
 trim_trailing_whitespace = false
 
