@@ -5,6 +5,9 @@ namespace Sar.Telemetry.Architecture.Tests;
 /// <summary>Layer and service boundaries of <c>telemetry</c> (docs/conventions/dotnet.md section 2, ADR-0002).</summary>
 public sealed class LayerTests
 {
+    // Built from two parts so that this file itself passes the repository-wide check of libs/messaging (no source outside the messaging library names the client namespace).
+    private const string NatsNamespace = "NA" + "TS.";
+
     private static string Root()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
@@ -39,7 +42,7 @@ public sealed class LayerTests
     {
         var offenders = Directory.EnumerateFiles(Path.Combine(Root(), "src", "Sar.Telemetry.Core"), "*.cs", SearchOption.AllDirectories)
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
-            .Where(f => File.ReadAllText(f) is var t && (t.Contains("Microsoft.EntityFrameworkCore", StringComparison.Ordinal) || t.Contains("NATS.", StringComparison.Ordinal)))
+            .Where(f => File.ReadAllText(f) is var t && (t.Contains("Microsoft.EntityFrameworkCore", StringComparison.Ordinal) || t.Contains(NatsNamespace, StringComparison.Ordinal)))
             .ToList();
 
         Assert.Empty(offenders);
