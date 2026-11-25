@@ -68,7 +68,7 @@ Every task = **GitHub issue → branch → PR with tests → Product Owner appro
 - Do not implement beyond the issue's scope.
 - Never merge a PR yourself, force-push, delete branches, or bypass hooks (`--no-verify`) without explicit approval.
 - **Never push to `main`; open a PR and stop.** Branch protection is unavailable on this plan, so `.githooks/pre-push` blocks it; run `scripts/setup.sh` once to enable it.
-- Every PR, from any agent, is reviewed against the issue by the `reviewer` (read-only review, see [CLAUDE.md](CLAUDE.md)) before the Product Owner merges.
+- Every PR, from any agent, gets a read-only review against the issue (acceptance criteria, SRS, ICD, ADRs), done by the Claude Code `reviewer` subagent, before the Product Owner merges.
 
 ### Starting and finishing a task
 
