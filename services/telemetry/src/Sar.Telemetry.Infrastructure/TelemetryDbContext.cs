@@ -68,6 +68,10 @@ internal sealed class TelemetryDbContext(DbContextOptions<TelemetryDbContext> op
 
     public DbSet<InstanceRow> Instance => Set<InstanceRow>();
 
+    public DbSet<ReportRow> Reports => Set<ReportRow>();
+
+    public DbSet<BatchRow> Batches => Set<BatchRow>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
@@ -117,6 +121,45 @@ internal sealed class TelemetryDbContext(DbContextOptions<TelemetryDbContext> op
             e.HasKey(x => x.Id);
             e.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
             e.Property(x => x.InstanceId).HasColumnName("instance_id");
+        });
+        modelBuilder.Entity<ReportRow>(e =>
+        {
+            e.ToTable("reports");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").ValueGeneratedOnAdd();
+            e.Property(x => x.ParticipationId).HasColumnName("participation_id");
+            e.Property(x => x.IncidentId).HasColumnName("incident_id");
+            e.Property(x => x.BatchId).HasColumnName("batch_id");
+            e.Property(x => x.SourceId).HasColumnName("source_id").HasMaxLength(64);
+            e.Property(x => x.SourceType).HasColumnName("source_type").HasMaxLength(64);
+            e.Property(x => x.PrecisionClass).HasColumnName("precision_class").HasMaxLength(64);
+            e.Property(x => x.Seq).HasColumnName("seq");
+            e.Property(x => x.DeviceTime).HasColumnName("device_time");
+            e.Property(x => x.ReceivedAt).HasColumnName("received_at");
+            e.Property(x => x.Lat).HasColumnName("lat");
+            e.Property(x => x.Lon).HasColumnName("lon");
+            e.Property(x => x.HorizontalAccuracyM).HasColumnName("horizontal_accuracy_m");
+            e.Property(x => x.AltitudeM).HasColumnName("altitude_m");
+            e.Property(x => x.AltitudeReference).HasColumnName("altitude_reference").HasMaxLength(64);
+            e.Property(x => x.VerticalAccuracyM).HasColumnName("vertical_accuracy_m");
+            e.Property(x => x.SpeedMps).HasColumnName("speed_mps");
+            e.Property(x => x.HeadingDeg).HasColumnName("heading_deg");
+            e.Property(x => x.BatteryPct).HasColumnName("battery_pct");
+            e.Property(x => x.IsCharging).HasColumnName("is_charging");
+            e.Property(x => x.PositionSource).HasColumnName("position_source").HasMaxLength(64);
+            e.Property(x => x.IsMockLocation).HasColumnName("is_mock_location");
+            e.Property(x => x.LowAccuracy).HasColumnName("low_accuracy");
+            e.HasIndex(x => new { x.SourceId, x.Seq }).IsUnique(); // FR-506: a report delivered twice is stored once
+            e.HasIndex(x => new { x.ParticipationId, x.DeviceTime });
+        });
+        modelBuilder.Entity<BatchRow>(e =>
+        {
+            e.ToTable("batches");
+            e.HasKey(x => x.BatchId);
+            e.Property(x => x.BatchId).HasColumnName("batch_id");
+            e.Property(x => x.ParticipationId).HasColumnName("participation_id");
+            e.Property(x => x.ReceivedAt).HasColumnName("received_at");
+            e.Property(x => x.ResultJson).HasColumnName("result").HasColumnType("jsonb");
         });
         modelBuilder.AddOutbox();
     }

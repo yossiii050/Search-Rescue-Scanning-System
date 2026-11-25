@@ -6,6 +6,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Sar.Hosting;
 using Sar.Messaging;
+using Sar.Messaging.Outbox;
 using Sar.Telemetry.Core;
 
 namespace Sar.Telemetry.Infrastructure;
@@ -35,6 +36,8 @@ public static class TelemetryInfrastructure
             options.UseNpgsql(sp.GetRequiredService<IOptions<TelemetryDatabaseOptions>>().Value.ConnectionString));
         services.AddScoped<ITelemetryReadModel, EfReadModel>();
         services.AddScoped<OperationsProjector>();
+        services.AddScoped<IBatchIngestion, BatchIngestion>();
+        services.AddOutboxRelay<TelemetryDbContext>();
         services.AddSingleton<DatabaseMigrator>();
         services.AddHostedService<MigrateOnStartupService>();
         services.AddHostedService<StreamBootstrap>();
