@@ -1,9 +1,17 @@
-import { readConfig, type IncidentMode } from '../../shared/lib/config';
+import { selectIncident, selectIncidentLoadFailed, useIncidentSelector } from '../incident-state';
 
 /**
- * Mode of the incident that is open. Until the incident state exists (S1-05) the mode comes from
- * configuration; S1-05 replaces this with a selector of the incident store.
+ * What the app knows about the mode of the incident that is open (FR-217, OQ-010):
+ * - `exercise` and `real` come from the incident in the incident state, never from configuration;
+ * - `loading` and `unavailable` are neutral: no banner is guessed while the mode is unknown.
  */
-export function useIncidentMode(): IncidentMode {
-  return readConfig().incidentMode;
+export type IncidentModeStatus = 'exercise' | 'real' | 'loading' | 'unavailable';
+
+export function useIncidentMode(incidentId: string): IncidentModeStatus {
+  const incident = useIncidentSelector(selectIncident);
+  const failed = useIncidentSelector(selectIncidentLoadFailed);
+  if (failed) return 'unavailable';
+  if (!incident) return 'loading';
+  if (incident.incidentId !== incidentId) return 'unavailable';
+  return incident.mode === 'exercise' || incident.mode === 'real' ? incident.mode : 'unavailable';
 }

@@ -43,7 +43,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "map": "3D map area",
         "mapHint": "The map is built in the next tasks.",
         "panels": "Panels",
-        "backToList": "Back to incidents"
+        "backToList": "Back to incidents",
+        "loading": "Loading the incident…",
+        "unavailable": "The incident cannot be shown: its data is not available."
       },
       "notFound": {
         "title": "Page not found",
@@ -171,7 +173,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "map": "אזור המפה התלת-ממדית",
         "mapHint": "המפה תיבנה במשימות הבאות.",
         "panels": "פאנלים",
-        "backToList": "חזרה לאירועים"
+        "backToList": "חזרה לאירועים",
+        "loading": "טוען את האירוע…",
+        "unavailable": "לא ניתן להציג את האירוע: הנתונים שלו אינם זמינים."
       },
       "notFound": {
         "title": "הדף לא נמצא",

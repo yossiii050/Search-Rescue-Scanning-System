@@ -3,17 +3,31 @@ import { I18nextProvider } from 'react-i18next';
 import { MemoryRouter } from 'react-router';
 import type { ReactElement } from 'react';
 import { AppRoutes, createI18n } from '../features/app-shell';
+import { IncidentStoreProvider } from '../features/incident-state';
+import { createStaticIncidentStore, type StaticIncident } from './static-incident-store';
 
-/** Render the app routes at `route` with the given language (conventions §9 rule 3). */
-export function renderApp(options: { lang?: string; route?: string } = {}) {
+/**
+ * Render the app routes at `route` with the given language (conventions §9 rule 3). The open incident
+ * is `abc`, an exercise by default; `incident` selects another mode or a state without a known mode.
+ */
+export function renderApp(
+  options: { lang?: string; route?: string; incident?: StaticIncident; incidentId?: string } = {},
+) {
   const i18n = createI18n({ stored: options.lang ?? 'en', preferred: [] });
   return {
     i18n,
     ...render(
       <I18nextProvider i18n={i18n}>
-        <MemoryRouter initialEntries={[options.route ?? '/']}>
-          <AppRoutes />
-        </MemoryRouter>
+        <IncidentStoreProvider
+          incidentStore={createStaticIncidentStore(
+            options.incident ?? 'exercise',
+            options.incidentId ?? 'abc',
+          )}
+        >
+          <MemoryRouter initialEntries={[options.route ?? '/']}>
+            <AppRoutes />
+          </MemoryRouter>
+        </IncidentStoreProvider>
       </I18nextProvider>,
     ),
   };

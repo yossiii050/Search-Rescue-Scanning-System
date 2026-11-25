@@ -30,3 +30,6 @@ Thumbs.db
 
 # Claude Code local files
 .claude/settings.local.json
+
+# Demo fixtures served by the C2 dev server (generated, not committed)
+apps/c2-web/public/fixtures/

@@ -2,7 +2,7 @@
 
 C2 web application: React + TypeScript + Vite (ADR-0008). Rules: [docs/conventions/c2-web.md](../../docs/conventions/c2-web.md).
 
-This is the app shell (S1-03): header, routing, runtime language switch (Hebrew and English, RTL and LTR), dark theme tokens, and the persistent EXERCISE banner of incident screens (FR-217). The map and the feed come in the next tasks.
+This is the app shell (S1-03): header, routing, runtime language switch (Hebrew and English, RTL and LTR), dark theme tokens, and the persistent EXERCISE banner of incident screens (FR-217), plus the live feed abstraction and the incident state (S1-05): a recorded `MockFeed` behind the `LiveIncidentFeed` interface, and a store built from snapshots and sequenced deltas. The map comes in the next tasks.
 
 ```bash
 npm run dev -w @sar/c2-web        # http://localhost:5173
@@ -16,11 +16,13 @@ npm run build -w @sar/c2-web      # type-check and production build
 ```
 src/main.tsx              composition root
 src/features/app-shell/   layout, routes, language switch, EXERCISE banner (public index: index.ts)
-src/shared/               styles (design tokens), lib (config)
+src/features/live-feed/   LiveIncidentFeed, MockFeed (not exported), createFeed
+src/features/incident-state/  store: snapshots, sequenced deltas, gap detection, resync
+src/shared/               styles (design tokens), lib (config, clock)
 src/test/                 test setup, renderApp / renderWithLocale, rule tests
 ```
 
-Other features (`live-feed`, `incident-state`, `map-layers`, `map-rendering`, `panels`, `alerts`, `commands`, `event-log`) are added by their tasks with the same layout.
+Other features (`map-layers`, `map-rendering`, `panels`, `alerts`, `commands`, `event-log`) are added by their tasks with the same layout.
 
 ## Checks (what CI runs)
 
@@ -38,3 +40,7 @@ Other features (`live-feed`, `incident-state`, `map-layers`, `map-rendering`, `p
 ## Configuration
 
 `VITE_` variables are public (see `.env.example`). Never put a secret in one.
+
+The app plays a recorded fixture until the real feed exists (Sprint 2): `VITE_FEED=mock` and `VITE_MOCK_FIXTURE_URL` (default `/fixtures/demo.json`). Put a fixture (see `tools/fixture-gen`, or any file that passes `sar-validate-fixture`) in `apps/c2-web/public/fixtures/`; that folder is git-ignored. Without it the incident screens show that the incident cannot be shown.
+
+`typecheck`, `lint`, `test`, and `build` first build `@sar/contracts` (its generated types and validators are used from `dist`).

@@ -1,0 +1,153 @@
+import type {
+  AnyLiveMessage,
+  CoverageSnapshot,
+  OperationsSnapshot,
+  TelemetrySnapshot,
+} from '@sar/contracts';
+import type { CoverageState, IncidentData, Participant } from './types';
+
+type Participants = Readonly<Record<string, Participant>>;
+
+/** The telemetry-owned fields of a participant. */
+const TELEMETRY_FIELDS = ['commStatus', 'lastDataReceivedAt', 'sourceFlags', 'position'] as const;
+
+function withParticipants(data: IncidentData, participants: Participants): IncidentData {
+  const ids = Object.keys(participants);
+  const sameIds =
+    ids.length === data.participantIds.length && ids.every((id) => id in data.participants);
+  return { ...data, participants, participantIds: sameIds ? data.participantIds : ids };
+}
+
+function isEmpty(participant: Participant): boolean {
+  return Object.keys(participant).length === 1; // only participationId
+}
+
+/** Change one participant; an unchanged one keeps its identity. */
+function updateParticipant(
+  data: IncidentData,
+  participationId: string,
+  change: (current: Participant) => Participant,
+): IncidentData {
+  const current = data.participants[participationId] ?? { participationId };
+  const next = change(current);
+  if (next === current) return data;
+  return withParticipants(data, { ...data.participants, [participationId]: next });
+}
+
+function without<T extends object>(value: T, keys: readonly (keyof T)[]): T {
+  const copy = { ...value };
+  for (const key of keys) delete copy[key];
+  return copy;
+}
+
+/** Replace what the telemetry snapshot owns; participants absent from it lose their telemetry fields. */
+export function applyTelemetrySnapshot(
+  data: IncidentData,
+  snapshot: TelemetrySnapshot,
+): IncidentData {
+  const items = new Map(snapshot.participants.map((item) => [item.participationId, item]));
+  const next: Record<string, Participant> = {};
+  for (const [id, participant] of Object.entries(data.participants)) {
+    if (!items.has(id)) {
+      const rest = without(participant, TELEMETRY_FIELDS);
+      if (!isEmpty(rest)) next[id] = rest;
+    }
+  }
+  for (const item of snapshot.participants) {
+    const base = without(
+      data.participants[item.participationId] ?? { participationId: item.participationId },
+      TELEMETRY_FIELDS,
+    );
+    next[item.participationId] = {
+      ...base,
+      commStatus: item.commStatus,
+      ...(item.lastDataReceivedAt === undefined
+        ? {}
+        : { lastDataReceivedAt: item.lastDataReceivedAt }),
+      ...(item.sourceFlags === undefined ? {} : { sourceFlags: item.sourceFlags }),
+      ...(item.position === undefined ? {} : { position: item.position }),
+    };
+  }
+  return withParticipants(data, next);
+}
+
+/** Replace what the operations snapshot owns: the incident and the participant summaries. */
+export function applyOperationsSnapshot(
+  data: IncidentData,
+  snapshot: OperationsSnapshot,
+): IncidentData {
+  const summaries = new Map(
+    snapshot.participants.map((summary) => [summary.participationId, summary]),
+  );
+  const next: Record<string, Participant> = {};
+  for (const [id, participant] of Object.entries(data.participants)) {
+    if (!summaries.has(id)) {
+      const rest = without(participant, ['summary']);
+      if (!isEmpty(rest)) next[id] = rest;
+    }
+  }
+  for (const summary of snapshot.participants) {
+    next[summary.participationId] = {
+      ...(data.participants[summary.participationId] ?? {
+        participationId: summary.participationId,
+      }),
+      summary,
+    };
+  }
+  return { ...withParticipants(data, next), incident: snapshot.incident };
+}
+
+export function applyCoverageSnapshot(
+  data: IncidentData,
+  snapshot: CoverageSnapshot,
+): IncidentData {
+  return {
+    ...data,
+    coverage: {
+      items: Object.fromEntries(snapshot.items.map((item) => [item.itemId, item])),
+      stats: snapshot.stats,
+    },
+  };
+}
+
+/**
+ * Apply one sequenced live message. Sequencing (order, duplicates, gaps) is decided by the caller;
+ * this only changes the data. A type this client does not know changes nothing (ICD-002 section 6:
+ * real clients ignore unknown types), and the message is not an error.
+ */
+export function applyMessage(data: IncidentData, message: AnyLiveMessage): IncidentData {
+  switch (message.type) {
+    case 'participant.positions.v1':
+      return message.data.items.reduce(
+        (acc, position) =>
+          updateParticipant(acc, position.participationId, (p) => ({ ...p, position })),
+        data,
+      );
+    case 'participant.comm-status.v1': {
+      const { participationId, commStatus, lastDataReceivedAt, sourceFlags } = message.data;
+      return updateParticipant(data, participationId, (p) => ({
+        ...without(p, ['sourceFlags']),
+        commStatus,
+        lastDataReceivedAt,
+        ...(sourceFlags === undefined ? {} : { sourceFlags }),
+      }));
+    }
+    case 'participant.upserted.v1':
+      return updateParticipant(data, message.data.participationId, (p) => ({
+        ...p,
+        summary: message.data,
+      }));
+    case 'incident.updated.v1':
+      return { ...data, incident: message.data };
+    case 'coverage.updated.v1': {
+      const items = { ...data.coverage?.items };
+      for (const id of message.data.removedItemIds) delete items[id];
+      for (const item of message.data.upserted) items[item.itemId] = item;
+      const coverage: CoverageState = { items, stats: message.data.stats };
+      return { ...data, coverage };
+    }
+    default:
+      // `stream.resync-required.v1` is handled by the sequencing logic; anything else is unknown.
+      return data;
+  }
+}
