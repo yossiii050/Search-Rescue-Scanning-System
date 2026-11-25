@@ -115,8 +115,11 @@ paths:
             $ref: ../schemas/common.schema.json#/$defs/Uuid
         - name: afterSeq
           in: query
-          required: true
-          description: Last acknowledged contiguous `recipientSeq`.
+          required: false
+          description: |
+            Last acknowledged contiguous `recipientSeq`. When absent, the server uses the last
+            `throughSeq` acknowledged for that participation (covers reinstalls and devices that
+            lost local state).
           schema:
             type: integer
             minimum: 0

@@ -1,0 +1,74 @@
+openapi: 3.1.0
+info:
+  title: Coverage API
+  version: 1.0.0
+  summary: Coverage snapshot for the C2.
+  description: |
+    Provider-owned contract of `coverage` (ICD-002 section 4). For now it contains only the C2
+    snapshot endpoint; further endpoints are added by the sprints that build the service (additive
+    changes within v1). The response schema is shared with the live feed (`c2.schema.json`).
+    Errors are RFC 9457 Problem Details with a machine-readable `reasonCode` (ADR-0004).
+servers:
+  - url: /
+    description: Through the edge gateway
+tags:
+  - name: C2
+    description: Snapshot for the C2 live feed (ICD-002)
+security:
+  - bearerAuth: []
+paths:
+  /v1/c2/incidents/{incidentId}/coverage-snapshot:
+    get:
+      tags: [C2]
+      operationId: getCoverageSnapshot
+      summary: Coverage stream snapshot for the C2
+      description: |
+        Coverage items (swept areas) and coverage statistics of the incident, always an estimate (FR-605, FR-608, FR-610). The snapshot carries `asOfSeq`, the stream sequence it is current as of; the C2 applies
+        live messages of the stream with `seq > asOfSeq` (ICD-002 sections 1 and 4).
+        Requires `c2.view` (FR-701) and visibility of the incident (FR-119).
+      parameters:
+        - name: incidentId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+      responses:
+        '200':
+          description: Snapshot.
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/c2.schema.json#/$defs/CoverageSnapshot
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: |
+        Access token (ADR-0007). Before the identity sprint a development-only scheme is used in
+        local environments.
+  responses:
+    Unauthorized:
+      description: 'Refresh the token and retry. `reasonCode`: `auth.token-invalid`.'
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Problem
+    Forbidden:
+      description: 'Missing `c2.view` or no access to the incident. `reasonCode`, for example `capability.missing`.'
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Problem
+    NotFound:
+      description: Unknown incident. `reasonCode`, for example `incident.not-found`.
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Problem

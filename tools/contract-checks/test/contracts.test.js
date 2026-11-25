@@ -152,3 +152,30 @@ test('a telemetry snapshot item may omit the position and flat items are gone (O
   assert.equal(c2.ParticipantTelemetryState, undefined);
   assert.equal(cls(c2.TelemetrySnapshotItem, 'position'), 'Personal');
 });
+
+test('provider specs expose the snapshot endpoints and afterSeq is optional (OQ-001, OQ-006)', () => {
+  const spec = (name) =>
+    parse(readFileSync(join(contractsRoot, 'openapi', `${name}.v1.yaml`), 'utf8'));
+  for (const [name, stream, schema] of [
+    ['coverage', 'coverage', 'CoverageSnapshot'],
+    ['operations', 'operations', 'OperationsSnapshot'],
+    ['telemetry', 'telemetry', 'TelemetrySnapshot'],
+  ]) {
+    const path = `/v1/c2/incidents/{incidentId}/${stream}-snapshot`;
+    const op = spec(name).paths[path]?.get;
+    assert.ok(op, `${name}.v1.yaml must define GET ${path}`);
+    assert.equal(
+      op.responses['200'].content['application/json'].schema.$ref,
+      `../schemas/c2.schema.json#/$defs/${schema}`,
+    );
+  }
+  assert.deepEqual(Object.keys(spec('coverage').paths), [
+    '/v1/c2/incidents/{incidentId}/coverage-snapshot',
+  ]);
+  assert.deepEqual(Object.keys(spec('operations').paths), [
+    '/v1/c2/incidents/{incidentId}/operations-snapshot',
+  ]);
+  const pull = spec('telemetry').paths['/v1/telemetry/downlink'].get.parameters;
+  assert.equal(pull.find((p) => p.name === 'afterSeq').required, false);
+  assert.equal(pull.find((p) => p.name === 'participationId').required, true);
+});
