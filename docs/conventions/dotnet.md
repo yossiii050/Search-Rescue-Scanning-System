@@ -80,7 +80,7 @@ Rules:
 
 ## 4. Configuration and Options
 
-1. **Options pattern.** Each component binds one options class from its own section (`Sar:Telemetry:...`), registered with `ValidateDataAnnotations()` and `ValidateOnStart()`. Missing or invalid required configuration fails startup with a message naming the key (S2-03 AC 3).
+1. **Options pattern.** Each component binds one options class from its own section (`Sar:Telemetry:...`), registered with `AddValidatedOptions<T>(section)` from `libs/hosting`, which validates data annotations (top-level properties) and `ValidateOnStart()` with a message that names the full key. Missing or invalid required configuration fails startup with a message naming the key (S2-03 AC 3).
 2. **Sources and precedence.** `appsettings.json` (defaults, no secrets) < `appsettings.{Environment}.json` < environment variables (`Sar__Section__Key`). Secrets and connection strings come from environment variables or secret stores only; `.env` files are git-ignored (CLAUDE.md).
 3. **Development-only features** (development authentication handler, seeding, automatic migration) are enabled by configuration and refuse to start outside the `Development` environment (architecture §10, S2-07 AC 3).
 4. **Defaults of NFR-402** (T1, T2, intervals, thresholds) are configuration with documented defaults, never constants in code.
