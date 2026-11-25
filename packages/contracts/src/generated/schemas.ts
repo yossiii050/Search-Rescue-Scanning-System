@@ -1242,6 +1242,12 @@ export const schemas: object[] = [
           "data": {
             "type": "object",
             "x-classification": "Personal"
+          },
+          "fromSeq": {
+            "type": "integer",
+            "x-classification": "Internal",
+            "minimum": 0,
+            "description": "Lowest producer sequence merged into this message (ICD-002 section 1). Only on merged messages; `fromSeq` <= `seq`. Added in v0.2."
           }
         }
       },
@@ -1944,6 +1950,11 @@ export const schemas: object[] = [
           "streams": {
             "$ref": "#/$defs/StreamSequences",
             "x-classification": "Internal"
+          },
+          "serverTime": {
+            "$ref": "common.schema.json#/$defs/Time",
+            "x-classification": "Internal",
+            "description": "Server time at the call (ICD-002 section 2.1). Always sent by v0.2 servers; optional in the schema only because adding a required property is a breaking change (OQ-017)."
           }
         }
       },
@@ -2441,6 +2452,340 @@ export const schemas: object[] = [
               "$ref": "common.schema.json#/$defs/Uuid"
             },
             "x-classification": "Internal"
+          }
+        }
+      }
+    }
+  },
+  {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://sar.local/contracts/schemas/operations.schema.json",
+    "title": "Operations API and bus events (ICD-004)",
+    "$defs": {
+      "OpenIncidentRequest": {
+        "description": "Body of `POST /v1/incidents` (ICD-004 section 1.2).",
+        "type": "object",
+        "required": [
+          "name",
+          "primaryReferencePoint"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "x-classification": "Personal",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Incident name."
+          },
+          "primaryReferencePoint": {
+            "$ref": "c2.schema.json#/$defs/LatLon",
+            "x-classification": "Personal",
+            "description": "Location of the primary reference point (type, time, and source are completed later, FR-201 AC 3)."
+          },
+          "mode": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Internal",
+            "description": "`exercise` or `real`. When absent, the deployment default mode is used."
+          }
+        }
+      },
+      "CreateSimulatedParticipationRequest": {
+        "description": "Body of `POST /v1/incidents/{incidentId}/simulated-participations` (ICD-004 section 1.3).",
+        "type": "object",
+        "required": [
+          "displayName",
+          "requestId"
+        ],
+        "properties": {
+          "displayName": {
+            "type": "string",
+            "x-classification": "Personal",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "Shown in the C2 participant list."
+          },
+          "requestId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal",
+            "description": "Client-generated idempotency key; a repeated `requestId` returns the original result."
+          }
+        }
+      },
+      "ChangeParticipationStateRequest": {
+        "description": "Body of `POST /v1/participations/{participationId}/state` (ICD-004 section 1.4).",
+        "type": "object",
+        "required": [
+          "targetState",
+          "expectedVersion"
+        ],
+        "properties": {
+          "targetState": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Internal",
+            "description": "Sprint 2 subset: `joined`, `scanning`, `paused`, `checked-out`."
+          },
+          "expectedVersion": {
+            "type": "integer",
+            "x-classification": "Internal",
+            "minimum": 1,
+            "description": "Optimistic concurrency (ADR-0015 rule 2)."
+          }
+        }
+      },
+      "Participation": {
+        "description": "Participation as returned by the operations API (ICD-004 section 1.5).",
+        "type": "object",
+        "required": [
+          "participationId",
+          "incidentId",
+          "displayName",
+          "state",
+          "trustLevel",
+          "isSimulated",
+          "version"
+        ],
+        "properties": {
+          "participationId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal"
+          },
+          "incidentId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal"
+          },
+          "displayName": {
+            "type": "string",
+            "x-classification": "Personal",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "state": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Internal",
+            "description": "FR-307 codes: `pending-approval`, `awaiting-team`, `joined`, `scanning`, `paused`, `checked-out`, `removed`, `rejected`."
+          },
+          "trustLevel": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Internal",
+            "description": "`casual`, `trained`, `tl-qualified`."
+          },
+          "isSimulated": {
+            "type": "boolean",
+            "x-classification": "Internal"
+          },
+          "version": {
+            "type": "integer",
+            "x-classification": "Internal",
+            "minimum": 1,
+            "description": "Aggregate version (ADR-0015)."
+          }
+        }
+      },
+      "VersionConflictData": {
+        "description": "`data` member of the Problem Details of a `409 concurrency.version-conflict` (ICD-004 section 1.4, ADR-0015 rule 3).",
+        "type": "object",
+        "required": [
+          "currentVersion",
+          "changedAt"
+        ],
+        "properties": {
+          "currentVersion": {
+            "type": "integer",
+            "x-classification": "Internal",
+            "minimum": 1
+          },
+          "changedAt": {
+            "$ref": "common.schema.json#/$defs/Time",
+            "x-classification": "Internal",
+            "description": "Server time of the latest change."
+          },
+          "changedBy": {
+            "type": "string",
+            "x-classification": "Internal",
+            "minLength": 1,
+            "description": "Who made the latest change. Absent when the change was made by a simulated source or the system. Type recorded in OQ-017."
+          }
+        }
+      },
+      "IncidentTelemetrySettings": {
+        "description": "Per-incident telemetry settings (ICD-004 section 2.2; NFR-402, FR-504). Cross-field rules (`noCommsAfterSec` > `uploadIntervalSec`, `lostContactAfterSec` > `noCommsAfterSec`) are checked by the producer at runtime.",
+        "type": "object",
+        "required": [
+          "samplingIntervalSec",
+          "uploadIntervalSec",
+          "noCommsAfterSec",
+          "lostContactAfterSec",
+          "lowAccuracyThresholdM",
+          "lowBatteryPct",
+          "criticalBatteryPct"
+        ],
+        "properties": {
+          "samplingIntervalSec": {
+            "type": "number",
+            "x-classification": "Internal",
+            "exclusiveMinimum": 0,
+            "description": "FR-504."
+          },
+          "uploadIntervalSec": {
+            "type": "number",
+            "x-classification": "Internal",
+            "exclusiveMinimum": 0,
+            "description": "FR-504."
+          },
+          "noCommsAfterSec": {
+            "type": "number",
+            "x-classification": "Internal",
+            "exclusiveMinimum": 0,
+            "description": "T1 (FR-511). Default 3 x `uploadIntervalSec`; greater than `uploadIntervalSec`."
+          },
+          "lostContactAfterSec": {
+            "type": "number",
+            "x-classification": "Internal",
+            "exclusiveMinimum": 0,
+            "description": "T2 (FR-511). Default 600; greater than T1."
+          },
+          "lowAccuracyThresholdM": {
+            "type": "number",
+            "x-classification": "Internal",
+            "exclusiveMinimum": 0,
+            "description": "FR-512. Default 20."
+          },
+          "lowBatteryPct": {
+            "type": "number",
+            "x-classification": "Internal",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "FR-510. Default 20."
+          },
+          "criticalBatteryPct": {
+            "type": "number",
+            "x-classification": "Internal",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "FR-510. Default 10."
+          }
+        }
+      },
+      "IncidentUpdatedData": {
+        "description": "`data` of `sar.operations.incident-updated.v1` (ICD-004 section 2.2). Self-contained: the full current state of the incident with its version.",
+        "type": "object",
+        "required": [
+          "incident",
+          "openedAt",
+          "settings"
+        ],
+        "properties": {
+          "incident": {
+            "$ref": "c2.schema.json#/$defs/IncidentSummary",
+            "x-classification": "Personal"
+          },
+          "openedAt": {
+            "$ref": "common.schema.json#/$defs/Time",
+            "x-classification": "Internal"
+          },
+          "closedAt": {
+            "$ref": "common.schema.json#/$defs/Time",
+            "x-classification": "Internal",
+            "description": "Present once the incident is closed (FR-214; not produced in Sprint 2)."
+          },
+          "settings": {
+            "$ref": "#/$defs/IncidentTelemetrySettings",
+            "x-classification": "Internal"
+          }
+        }
+      },
+      "CollectionWindow": {
+        "description": "A period in which location collection was allowed (FR-515). An open window has no `to`.",
+        "type": "object",
+        "required": [
+          "from"
+        ],
+        "properties": {
+          "from": {
+            "$ref": "common.schema.json#/$defs/Time",
+            "x-classification": "Internal"
+          },
+          "to": {
+            "$ref": "common.schema.json#/$defs/Time",
+            "x-classification": "Internal"
+          }
+        }
+      },
+      "ParticipationUpsertedData": {
+        "description": "`data` of `sar.operations.participation-upserted.v1` (ICD-004 section 2.3). Self-contained: the full current state of the participation with its version.",
+        "type": "object",
+        "required": [
+          "participationId",
+          "displayName",
+          "state",
+          "stateChangedAt",
+          "trustLevel",
+          "isSimulated",
+          "collectionWindows",
+          "version"
+        ],
+        "properties": {
+          "participationId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal"
+          },
+          "userId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal",
+            "description": "Owner of the participation. Absent for simulated participations."
+          },
+          "displayName": {
+            "type": "string",
+            "x-classification": "Personal",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "state": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Internal",
+            "description": "FR-307 codes."
+          },
+          "stateChangedAt": {
+            "$ref": "common.schema.json#/$defs/Time",
+            "x-classification": "Internal",
+            "description": "Server time of the latest state change."
+          },
+          "trustLevel": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Internal"
+          },
+          "teamId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal",
+            "description": "Not produced in Sprint 2."
+          },
+          "taskId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal",
+            "description": "Not produced in Sprint 2."
+          },
+          "isSimulated": {
+            "type": "boolean",
+            "x-classification": "Internal"
+          },
+          "collectionWindows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/CollectionWindow"
+            },
+            "x-classification": "Internal",
+            "description": "All periods, in ascending order, in which location collection was allowed (FR-515). Empty when collection was never allowed."
+          },
+          "endedAt": {
+            "$ref": "common.schema.json#/$defs/Time",
+            "x-classification": "Internal",
+            "description": "Time of check-out, removal, or block (FR-516). Reports with `deviceTime` after it are rejected."
+          },
+          "version": {
+            "type": "integer",
+            "x-classification": "Internal",
+            "minimum": 1,
+            "description": "ADR-0015."
           }
         }
       }

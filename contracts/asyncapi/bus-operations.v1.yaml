@@ -1,0 +1,113 @@
+asyncapi: 3.0.0
+info:
+  title: Bus Events, Operations
+  version: 1.0.0
+  description: |
+    NATS JetStream events of `operations` (ADR-0003), written from ICD-004 (Sprint 2 subset, DD-4a).
+
+    Envelope and delivery rules as in `bus-telemetry.v1.yaml` (ICD-003 section 1): CloudEvents
+    attribute model, `Nats-Msg-Id` equal to the event `id`, transactional outbox, at-least-once
+    delivery, consumers idempotent by `id`. `source` is `operations`; `incidentid` is always present;
+    `streamseq` carries the operations live-stream sequence assigned in the same transaction
+    (ICD-004 section 3).
+
+    Stream: `OPERATIONS` (`sar.operations.>`, limits-based, default max age 30 days so a consumer can
+    rebuild its read model of every open MVP incident). Subject pattern:
+    `sar.operations.<event-name>.<incidentId>`.
+
+    Self-contained events: each event carries the full current state of its aggregate with `version`.
+    A consumer keeps the event with the highest `version` per aggregate and ignores older ones.
+  contact:
+    name: Product Owner
+defaultContentType: application/json
+servers:
+  nats:
+    host: nats
+    protocol: nats
+    description: NATS server with JetStream enabled.
+channels:
+  incidentUpdated:
+    address: 'sar.operations.incident-updated.{incidentId}'
+    parameters:
+      incidentId:
+        description: Incident identifier.
+    messages:
+      incidentUpdated:
+        $ref: '#/components/messages/IncidentUpdated'
+  participationUpserted:
+    address: 'sar.operations.participation-upserted.{incidentId}'
+    parameters:
+      incidentId:
+        description: Incident identifier.
+    messages:
+      participationUpserted:
+        $ref: '#/components/messages/ParticipationUpserted'
+operations:
+  publishIncidentUpdated:
+    action: send
+    channel:
+      $ref: '#/channels/incidentUpdated'
+    summary: 'Published on every change to an incident (in Sprint 2, creation only)'
+    description: 'Producer: `operations`. Consumers: `telemetry` (settings, closure), `realtime-gateway` (forwarded as `incident.updated.v1`, ICD-002 section 5.5).'
+    messages:
+      - $ref: '#/channels/incidentUpdated/messages/incidentUpdated'
+  publishParticipationUpserted:
+    action: send
+    channel:
+      $ref: '#/channels/participationUpserted'
+    summary: Published on every change to a participation
+    description: 'Producer: `operations`. Consumers: `telemetry` (participation-to-incident mapping and collection windows, ICD-001 section 2.3 rule 3), `realtime-gateway` (forwarded as `participant.upserted.v1`, ICD-002 section 5.4).'
+    messages:
+      - $ref: '#/channels/participationUpserted/messages/participationUpserted'
+components:
+  messages:
+    IncidentUpdated:
+      name: sar.operations.incident-updated.v1
+      headers:
+        $ref: '#/components/schemas/NatsHeaders'
+      payload:
+        $ref: '#/components/schemas/IncidentUpdatedEvent'
+    ParticipationUpserted:
+      name: sar.operations.participation-upserted.v1
+      headers:
+        $ref: '#/components/schemas/NatsHeaders'
+      payload:
+        $ref: '#/components/schemas/ParticipationUpsertedEvent'
+  schemas:
+    NatsHeaders:
+      type: object
+      required: [Nats-Msg-Id]
+      properties:
+        Nats-Msg-Id:
+          type: string
+          format: uuid
+          x-classification: Internal
+          description: Equal to the event `id`; used by JetStream for de-duplication.
+    IncidentUpdatedEvent:
+      allOf:
+        - $ref: ../schemas/events.schema.json#/$defs/EventEnvelope
+        - type: object
+          properties:
+            type:
+              const: sar.operations.incident-updated.v1
+              x-classification: Internal
+            source:
+              const: operations
+              x-classification: Internal
+            data:
+              $ref: ../schemas/operations.schema.json#/$defs/IncidentUpdatedData
+              x-classification: Personal
+    ParticipationUpsertedEvent:
+      allOf:
+        - $ref: ../schemas/events.schema.json#/$defs/EventEnvelope
+        - type: object
+          properties:
+            type:
+              const: sar.operations.participation-upserted.v1
+              x-classification: Internal
+            source:
+              const: operations
+              x-classification: Internal
+            data:
+              $ref: ../schemas/operations.schema.json#/$defs/ParticipationUpsertedData
+              x-classification: Personal

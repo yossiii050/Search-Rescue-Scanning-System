@@ -4,9 +4,11 @@ info:
   version: 1.0.0
   summary: Operations snapshot for the C2.
   description: |
-    Provider-owned contract of `operations` (ICD-002 section 4). For now it contains only the C2
-    snapshot endpoint; further endpoints are added by the sprints that build the service (additive
-    changes within v1). The response schema is shared with the live feed (`c2.schema.json`).
+    Provider-owned contract of `operations` (ICD-002 section 4, ICD-004). It contains the C2
+    snapshot endpoint and the minimal Sprint 2 API: open an incident, create a simulated
+    participation, change a participation state. Further endpoints are added by later sprints
+    (additive changes within v1). The response schema of the snapshot is shared with the live feed
+    (`c2.schema.json`).
     Errors are RFC 9457 Problem Details with a machine-readable `reasonCode` (ADR-0004).
 servers:
   - url: /
@@ -14,6 +16,10 @@ servers:
 tags:
   - name: C2
     description: Snapshot for the C2 live feed (ICD-002)
+  - name: Incidents
+    description: Incident commands (ICD-004)
+  - name: Participations
+    description: Participation commands (ICD-004)
 security:
   - bearerAuth: []
 paths:
@@ -45,6 +51,166 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+  /v1/incidents:
+    post:
+      tags: [Incidents]
+      operationId: openIncident
+      summary: Open an incident
+      description: |
+        Creates the incident in state `open` with the default search area (circle around the primary
+        reference point, configured default radius; FR-201 AC 1, FR-207 AC 1). The incident and its
+        `incident-updated` event are committed in one transaction (ADR-0003). Requires
+        `incidents.create`. Version 1 allows only mode `exercise` (FR-202 AC 1).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/operations.schema.json#/$defs/OpenIncidentRequest
+      responses:
+        '201':
+          description: Incident created.
+          headers:
+            Location:
+              description: '`/v1/incidents/{incidentId}`'
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/c2.schema.json#/$defs/IncidentSummary
+        '400':
+          description: 'Missing name or reference point, or malformed body (FR-201 AC 2). `reasonCode`: `request.schema-invalid`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          description: 'The requested mode is not allowed by deployment configuration (FR-202 AC 1). `reasonCode`: `incident.mode-not-allowed`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+  /v1/incidents/{incidentId}/simulated-participations:
+    post:
+      tags: [Participations]
+      operationId: createSimulatedParticipation
+      summary: Create a simulated participation
+      description: |
+        Creates a participation in state `joined`, trust level `trained`, `isSimulated = true`,
+        version 1 (FR-513 AC 3, AC 5; ADR-0011 section 4). Requires `simulation.manage` with
+        Exercise scope. A repeated `requestId` returns the original result.
+      parameters:
+        - name: incidentId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/operations.schema.json#/$defs/CreateSimulatedParticipationRequest
+      responses:
+        '201':
+          description: Participation created.
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/operations.schema.json#/$defs/Participation
+        '400':
+          description: 'Malformed body. `reasonCode`: `request.schema-invalid`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: 'Unknown incident. `reasonCode`: `incident.not-found`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '422':
+          description: 'Not an Exercise incident (`incident.not-exercise`, FR-513 AC 1) or not open (`incident.not-open`).'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+  /v1/participations/{participationId}/state:
+    post:
+      tags: [Participations]
+      operationId: changeParticipationState
+      summary: Change the state of a participation
+      description: |
+        Allowed transitions (FR-307 AC 1 subset): `joined` and `scanning` in both directions,
+        `scanning` and `paused` in both directions, any non-terminal state to `checked-out`;
+        `checked-out` is terminal. Requires `simulation.manage` with Exercise scope for simulated
+        participations; `scan.operate` on an owned participation is planned for the mobile sprint.
+      parameters:
+        - name: participationId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/operations.schema.json#/$defs/ChangeParticipationStateRequest
+      responses:
+        '200':
+          description: State changed.
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/operations.schema.json#/$defs/Participation
+        '400':
+          description: 'Malformed body. `reasonCode`: `request.schema-invalid`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: 'Unknown participation. `reasonCode`: `participation.not-found`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '409':
+          description: |
+            `expectedVersion` differs from the current version. `reasonCode`:
+            `concurrency.version-conflict`. The Problem `data` member carries `VersionConflictData`
+            (`currentVersion`, `changedAt`, `changedBy`; ADR-0015 rule 3).
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - $ref: ../schemas/common.schema.json#/$defs/Problem
+                  - type: object
+                    properties:
+                      data:
+                        $ref: ../schemas/operations.schema.json#/$defs/VersionConflictData
+                        x-classification: Internal
+        '422':
+          description: 'Transition not allowed (FR-307 AC 2). `reasonCode`: `participation.transition-not-allowed`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
 components:
   securitySchemes:
     bearerAuth:

@@ -1,0 +1,14 @@
+{
+  "participationId": "7d3f9c1e-2a4b-4e6f-8a9b-0c1d2e3f4a02",
+  "displayName": "Searcher 01",
+  "state": "scanning",
+  "stateChangedAt": "2026-11-25T08:02:00.000Z",
+  "trustLevel": "trained",
+  "isSimulated": true,
+  "collectionWindows": [
+    {
+      "to": "2026-11-25T08:10:00.000Z"
+    }
+  ],
+  "version": 2
+}
