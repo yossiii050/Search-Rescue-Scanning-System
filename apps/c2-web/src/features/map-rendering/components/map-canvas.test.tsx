@@ -24,7 +24,9 @@ vi.mock('react-map-gl/maplibre', () => ({
     engine.attribution = props;
     return null;
   },
+  useControl: () => ({ setProps: vi.fn() }),
 }));
+vi.mock('@deck.gl/mapbox', () => ({ MapboxOverlay: class {} }));
 vi.mock('maplibre-gl', () => ({
   getRTLTextPluginStatus: () => 'unavailable',
   setRTLTextPlugin: vi.fn(() => Promise.resolve()),

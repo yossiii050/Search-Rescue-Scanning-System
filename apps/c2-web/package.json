@@ -22,6 +22,9 @@
     "build:contracts": "npm run build -w @sar/contracts"
   },
   "dependencies": {
+    "@deck.gl/core": "9.4.2",
+    "@deck.gl/layers": "9.4.2",
+    "@deck.gl/mapbox": "9.4.2",
     "@mapbox/mapbox-gl-rtl-text": "0.3.0",
     "@sar/contracts": "0.0.0",
     "@sar/i18n": "0.0.0",

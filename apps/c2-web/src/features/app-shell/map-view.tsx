@@ -2,6 +2,7 @@ import { lazy, Suspense, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { readConfig } from '../../shared/lib/config';
 import { selectIncident, useIncidentSelector } from '../incident-state';
+import { useMapLayers } from '../map-layers';
 import { initialViewFor } from './incident-view';
 import styles from './screens.module.css';
 
@@ -18,6 +19,7 @@ export function MapView() {
   const { t } = useTranslation();
   const incident = useIncidentSelector(selectIncident);
   const sources = useMemo(() => readConfig().map, []);
+  const layers = useMapLayers();
   // The camera is the user's after the first view: later incident updates must not move it.
   const [initialView] = useState(() => (incident ? initialViewFor(incident) : undefined));
   if (!initialView) return null;
@@ -29,7 +31,7 @@ export function MapView() {
         </p>
       }
     >
-      <MapCanvas sources={sources} initialView={initialView} />
+      <MapCanvas sources={sources} initialView={initialView} layers={layers} />
     </Suspense>
   );
 }
