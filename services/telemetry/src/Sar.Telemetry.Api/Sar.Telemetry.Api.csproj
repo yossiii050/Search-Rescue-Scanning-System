@@ -1,8 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <ItemGroup>
+    <PackageReference Include="JsonSchema.Net" />
     <ProjectReference Include="..\Sar.Telemetry.Core\Sar.Telemetry.Core.csproj" />
     <ProjectReference Include="..\Sar.Telemetry.Infrastructure\Sar.Telemetry.Infrastructure.csproj" />
     <ProjectReference Include="..\..\..\..\libs\hosting\src\Sar.Hosting\Sar.Hosting.csproj" />
+    <ProjectReference Include="..\..\..\..\libs\authorization\src\Sar.Authorization\Sar.Authorization.csproj" />
     <ProjectReference Include="..\..\..\..\libs\messaging\src\Sar.Messaging\Sar.Messaging.csproj" />
+    <!-- The request schemas of the contract, validated at runtime (batch.schema-invalid): embedded from contracts/schemas. -->
+    <EmbeddedResource Include="..\..\..\..\contracts\schemas\*.schema.json" LogicalName="contracts/%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

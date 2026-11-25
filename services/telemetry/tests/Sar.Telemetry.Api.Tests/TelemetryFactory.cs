@@ -22,6 +22,11 @@ public sealed class TelemetryFactory : WebApplicationFactory<Program>
             ["Sar:Telemetry:Database:ConnectionString"] = connectionString,
             ["Sar:Telemetry:Database:MigrateOnStartup"] = "true",
             ["Sar:Messaging:Url"] = natsUrl,
+            ["Sar:Authorization:Development:Enabled"] = "true",
+            ["Sar:Authorization:Development:Principals:simulator:0"] = "exercise-controller",
+            [$"Sar:Authorization:Development:Principals:{TestEvents.OwnerId}:0"] = "trained",
+            [$"Sar:Authorization:Development:Principals:{TestEvents.StrangerId}:0"] = "trained",
+            ["Sar:Authorization:Development:Principals:viewer:0"] = "c2-operator",
         };
         foreach (var (key, value) in extra ?? [])
         {

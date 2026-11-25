@@ -74,6 +74,31 @@ namespace Sar.Telemetry.Infrastructure.Migrations
                     b.ToTable("outbox", (string)null);
                 });
 
+            modelBuilder.Entity("Sar.Telemetry.Infrastructure.BatchRow", b =>
+                {
+                    b.Property<Guid>("BatchId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("batch_id");
+
+                    b.Property<Guid>("ParticipationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("participation_id");
+
+                    b.Property<DateTimeOffset>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("received_at");
+
+                    b.Property<string>("ResultJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("result");
+
+                    b.HasKey("BatchId");
+
+                    b.ToTable("batches", (string)null);
+                });
+
             modelBuilder.Entity("Sar.Telemetry.Infrastructure.IncidentRow", b =>
                 {
                     b.Property<Guid>("Id")
@@ -103,6 +128,7 @@ namespace Sar.Telemetry.Infrastructure.Migrations
                         .HasColumnName("state");
 
                     b.Property<long>("Version")
+                        .IsConcurrencyToken()
                         .HasColumnType("bigint")
                         .HasColumnName("version");
 
@@ -161,6 +187,7 @@ namespace Sar.Telemetry.Infrastructure.Migrations
                         .HasColumnName("user_id");
 
                     b.Property<long>("Version")
+                        .IsConcurrencyToken()
                         .HasColumnType("bigint")
                         .HasColumnName("version");
 
@@ -185,6 +212,121 @@ namespace Sar.Telemetry.Infrastructure.Migrations
                     b.HasKey("EventId");
 
                     b.ToTable("processed_events", (string)null);
+                });
+
+            modelBuilder.Entity("Sar.Telemetry.Infrastructure.ReportRow", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<double?>("AltitudeM")
+                        .HasColumnType("double precision")
+                        .HasColumnName("altitude_m");
+
+                    b.Property<string>("AltitudeReference")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("altitude_reference");
+
+                    b.Property<Guid>("BatchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("batch_id");
+
+                    b.Property<double?>("BatteryPct")
+                        .HasColumnType("double precision")
+                        .HasColumnName("battery_pct");
+
+                    b.Property<DateTimeOffset>("DeviceTime")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("device_time");
+
+                    b.Property<double?>("HeadingDeg")
+                        .HasColumnType("double precision")
+                        .HasColumnName("heading_deg");
+
+                    b.Property<double>("HorizontalAccuracyM")
+                        .HasColumnType("double precision")
+                        .HasColumnName("horizontal_accuracy_m");
+
+                    b.Property<Guid>("IncidentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("incident_id");
+
+                    b.Property<bool?>("IsCharging")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_charging");
+
+                    b.Property<bool?>("IsMockLocation")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_mock_location");
+
+                    b.Property<double>("Lat")
+                        .HasColumnType("double precision")
+                        .HasColumnName("lat");
+
+                    b.Property<double>("Lon")
+                        .HasColumnType("double precision")
+                        .HasColumnName("lon");
+
+                    b.Property<bool>("LowAccuracy")
+                        .HasColumnType("boolean")
+                        .HasColumnName("low_accuracy");
+
+                    b.Property<Guid>("ParticipationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("participation_id");
+
+                    b.Property<string>("PositionSource")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("position_source");
+
+                    b.Property<string>("PrecisionClass")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("precision_class");
+
+                    b.Property<DateTimeOffset>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("received_at");
+
+                    b.Property<long>("Seq")
+                        .HasColumnType("bigint")
+                        .HasColumnName("seq");
+
+                    b.Property<string>("SourceId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("source_id");
+
+                    b.Property<string>("SourceType")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("source_type");
+
+                    b.Property<double?>("SpeedMps")
+                        .HasColumnType("double precision")
+                        .HasColumnName("speed_mps");
+
+                    b.Property<double?>("VerticalAccuracyM")
+                        .HasColumnType("double precision")
+                        .HasColumnName("vertical_accuracy_m");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ParticipationId", "DeviceTime");
+
+                    b.HasIndex("SourceId", "Seq")
+                        .IsUnique();
+
+                    b.ToTable("reports", (string)null);
                 });
 #pragma warning restore 612, 618
         }
