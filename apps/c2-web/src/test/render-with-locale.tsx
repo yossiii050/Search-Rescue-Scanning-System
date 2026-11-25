@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router';
 import type { ReactElement } from 'react';
 import { AppRoutes, createI18n } from '../features/app-shell';
 import { IncidentStoreProvider } from '../features/incident-state';
+import { createUiStore, UiStateProvider } from '../shared/ui-state/ui-state';
 import { createStaticIncidentStore, type StaticIncident } from './static-incident-store';
 
 /**
@@ -24,9 +25,11 @@ export function renderApp(
             options.incidentId ?? 'abc',
           )}
         >
-          <MemoryRouter initialEntries={[options.route ?? '/']}>
-            <AppRoutes />
-          </MemoryRouter>
+          <UiStateProvider uiStore={createUiStore()}>
+            <MemoryRouter initialEntries={[options.route ?? '/']}>
+              <AppRoutes />
+            </MemoryRouter>
+          </UiStateProvider>
         </IncidentStoreProvider>
       </I18nextProvider>,
     ),

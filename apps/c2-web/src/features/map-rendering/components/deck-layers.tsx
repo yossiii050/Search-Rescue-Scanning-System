@@ -1,10 +1,15 @@
 import { MapboxOverlay } from '@deck.gl/mapbox';
 import { useEffect, useMemo, useRef } from 'react';
 import { useControl, useMap } from 'react-map-gl/maplibre';
+import type { Layer } from '@deck.gl/core';
 import type { Clock } from '../../../shared/lib/clock';
 import { readTokenRgba } from '../../../shared/styles/token-color';
 import type { LayerDescriptor, ParticipantMarker } from '../../map-layers';
-import { buildParticipantLayers } from '../model/deck-layers';
+import {
+  buildParticipantLayers,
+  buildReferencePointLayers,
+  buildSearchAreaLayers,
+} from '../model/deck-layers';
 import { createIconAtlas, type IconAtlas } from '../model/icon-atlas';
 import { createPositionAnimator } from '../model/position-animator';
 
@@ -28,36 +33,67 @@ export function DeckLayers({
   const atlas = useRef<IconAtlas | undefined>(undefined);
   const frame = useRef<number | undefined>(undefined);
   const latest = useRef(layers);
+  const terrain = useRef(0); // counts the times the map settled: the terrain may have changed
+  const stillLayers = useRef(
+    new Map<string, { descriptor: LayerDescriptor; terrain: number; layers: Layer[] }>(),
+  );
 
   useEffect(() => {
     latest.current = layers;
     const markers: ParticipantMarker[] = layers.flatMap((layer) =>
       layer.kind === 'participants' ? layer.markers : [],
     );
+    // Switching the participants layer off and on starts the markers where they are, without a glide.
     animator.update(markers, clock.now());
 
     const draw = () => {
       frame.current = undefined;
       const { positions, animating } = animator.positionsAt(clock.now());
-      const hasParticipants = latest.current.some((layer) => layer.kind === 'participants');
-      if (hasParticipants) atlas.current ??= createIconAtlas();
+      const needsAtlas = latest.current.some(
+        (layer) => layer.kind === 'participants' || layer.kind === 'reference-points',
+      );
+      const iconAtlas = needsAtlas ? (atlas.current ??= createIconAtlas()) : undefined;
+      const elevation = (lon: number, lat: number) => map?.queryTerrainElevation([lon, lat]) ?? 0;
+      const area = { color: readTokenRgba, elevation };
+      // Layers that do not move are built again only when their descriptor changes or the terrain
+      // settles, so deck.gl does not rebuild them on every animation frame.
+      const still = (layer: LayerDescriptor, build: () => Layer[]): Layer[] => {
+        const cached = stillLayers.current.get(layer.id);
+        if (cached && cached.descriptor === layer && cached.terrain === terrain.current) {
+          return cached.layers;
+        }
+        const layers = build();
+        stillLayers.current.set(layer.id, { descriptor: layer, terrain: terrain.current, layers });
+        return layers;
+      };
       overlay.setProps({
-        layers: latest.current.flatMap((layer) =>
-          layer.kind === 'participants'
-            ? buildParticipantLayers({
-                descriptor: layer,
-                positions,
-                color: readTokenRgba,
-                atlas: atlas.current as IconAtlas,
-                elevation: (lon, lat) => map?.queryTerrainElevation([lon, lat]) ?? 0,
-              })
-            : [],
-        ),
+        layers: latest.current.flatMap((layer) => {
+          switch (layer.kind) {
+            case 'search-area':
+              return still(layer, () => buildSearchAreaLayers(layer, area));
+            case 'reference-points':
+              return iconAtlas
+                ? still(layer, () =>
+                    buildReferencePointLayers(layer, { ...area, atlas: iconAtlas }),
+                  )
+                : [];
+            case 'participants':
+              return iconAtlas
+                ? buildParticipantLayers({
+                    descriptor: layer,
+                    positions,
+                    ...area,
+                    atlas: iconAtlas,
+                  })
+                : [];
+          }
+        }),
       });
       if (animating) frame.current = requestAnimationFrame(draw);
     };
     // Terrain tiles arrive after the markers: when the map settles, draw again at the right heights.
     const redraw = () => {
+      terrain.current += 1;
       if (frame.current === undefined) frame.current = requestAnimationFrame(draw);
     };
     map?.on('idle', redraw);

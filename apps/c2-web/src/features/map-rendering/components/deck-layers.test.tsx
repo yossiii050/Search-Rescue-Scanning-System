@@ -167,3 +167,47 @@ describe('DeckLayers on the terrain', () => {
     expect(map.off).toHaveBeenCalledWith('idle', expect.any(Function));
   });
 });
+
+describe('DeckLayers: layers that do not move', () => {
+  const searchArea: LayerDescriptor = {
+    kind: 'search-area',
+    id: 'search-area',
+    rings: [
+      [
+        [35, 31],
+        [35.01, 31],
+        [35, 31],
+      ],
+    ],
+    colorToken: '--map-search-area',
+  };
+  const lastLayer = (id: string) => {
+    const call = overlay.setProps.mock.calls.at(-1)?.[0] as { layers: { id: string }[] };
+    return call.layers.find((l) => l.id === id);
+  };
+
+  test('the search area is not rebuilt on every animation frame, only when the terrain settles', () => {
+    const clock = createManualClock();
+    const { rerender } = render(
+      <DeckLayers layers={[searchArea, ...layer(marker(35, 31))]} clock={clock} />,
+    );
+    runFrame();
+    const first = lastLayer('search-area-outline');
+    clock.advance(1000);
+    rerender(<DeckLayers layers={[searchArea, ...layer(marker(35.001, 31))]} clock={clock} />);
+    clock.advance(100);
+    runFrame();
+    expect(lastLayer('search-area-outline')).toBe(first); // a marker moved, the outline did not
+
+    const settled = map.on.mock.calls.find(([event]) => event === 'idle')?.[1] as () => void;
+    act(() => settled());
+    runFrame();
+    expect(lastLayer('search-area-outline')).not.toBe(first); // the terrain may have changed
+  });
+
+  test('only the area is drawn when no layer needs the marker sprite sheet', () => {
+    render(<DeckLayers layers={[searchArea]} clock={createManualClock()} />);
+    runFrame();
+    expect(lastLayer('search-area-outline')).toBeDefined();
+  });
+});

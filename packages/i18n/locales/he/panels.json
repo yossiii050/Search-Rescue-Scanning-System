@@ -1,0 +1,19 @@
+{
+  "legend": {
+    "title": "שכבות מפה",
+    "layers": {
+      "searchArea": "אזור חיפוש",
+      "referencePoints": "נקודות ייחוס",
+      "participants": "משתתפים"
+    },
+    "symbols": {
+      "ok": "תקשורת תקינה",
+      "noComms": "אין תקשורת",
+      "lostContact": "איבד קשר",
+      "simulated": "משתתף מדומה",
+      "lowAccuracy": "דיוק מיקום נמוך",
+      "searchArea": "גבול אזור החיפוש",
+      "referencePoint": "נקודת ייחוס ראשית"
+    }
+  }
+}

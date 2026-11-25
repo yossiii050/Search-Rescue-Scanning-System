@@ -21,7 +21,7 @@ export const languages: readonly LanguageInfo[] = [
   }
 ];
 
-export const namespaces: readonly string[] = ["app-shell","codes","common","map-rendering"];
+export const namespaces: readonly string[] = ["app-shell","codes","common","map-rendering","panels"];
 
 export const resources: Record<string, Record<string, Record<string, unknown>>> = {
   "en": {
@@ -173,6 +173,25 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       "error": {
         "unavailable": "The map cannot be displayed on this device. The participant list and the rest of the screen still work."
       }
+    },
+    "panels": {
+      "legend": {
+        "title": "Map layers",
+        "layers": {
+          "searchArea": "Search area",
+          "referencePoints": "Reference points",
+          "participants": "Participants"
+        },
+        "symbols": {
+          "ok": "Communicating normally",
+          "noComms": "No comms",
+          "lostContact": "Lost contact",
+          "simulated": "Simulated participant",
+          "lowAccuracy": "Low position accuracy",
+          "searchArea": "Search area boundary",
+          "referencePoint": "Primary reference point"
+        }
+      }
     }
   },
   "he": {
@@ -323,6 +342,25 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       },
       "error": {
         "unavailable": "לא ניתן להציג את המפה במכשיר זה. רשימת המשתתפים ושאר המסך ממשיכים לעבוד."
+      }
+    },
+    "panels": {
+      "legend": {
+        "title": "שכבות מפה",
+        "layers": {
+          "searchArea": "אזור חיפוש",
+          "referencePoints": "נקודות ייחוס",
+          "participants": "משתתפים"
+        },
+        "symbols": {
+          "ok": "תקשורת תקינה",
+          "noComms": "אין תקשורת",
+          "lostContact": "איבד קשר",
+          "simulated": "משתתף מדומה",
+          "lowAccuracy": "דיוק מיקום נמוך",
+          "searchArea": "גבול אזור החיפוש",
+          "referencePoint": "נקודת ייחוס ראשית"
+        }
       }
     }
   }

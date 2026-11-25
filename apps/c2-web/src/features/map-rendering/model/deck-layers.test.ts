@@ -1,6 +1,10 @@
 import { describe, expect, test } from 'vitest';
 import type { ParticipantMarker, ParticipantsLayerDescriptor } from '../../map-layers';
-import { buildParticipantLayers } from './deck-layers';
+import {
+  buildParticipantLayers,
+  buildReferencePointLayers,
+  buildSearchAreaLayers,
+} from './deck-layers';
 
 const atlas = {
   url: 'data:image/png;base64,AAAA',
@@ -8,6 +12,7 @@ const atlas = {
     dot: { x: 0, y: 0, width: 64, height: 64, mask: true as const },
     ring: { x: 64, y: 0, width: 64, height: 64, mask: true as const },
     cross: { x: 128, y: 0, width: 64, height: 64, mask: true as const },
+    diamond: { x: 192, y: 0, width: 64, height: 64, mask: true as const },
   },
 };
 const color = (token: string): [number, number, number, number] => [token.length, 2, 3, 255];
@@ -105,5 +110,110 @@ describe('buildParticipantLayers', () => {
       'participants-simulated',
       'participants-markers',
     ]);
+  });
+});
+
+describe('area layers', () => {
+  const area = { color, elevation };
+
+  test('the search area outline follows the terrain: every vertex is lifted to the height under it', () => {
+    const [outline] = buildSearchAreaLayers(
+      {
+        kind: 'search-area',
+        id: 'search-area',
+        rings: [
+          [
+            [35, 31],
+            [35.001, 31.2],
+            [35, 31],
+          ],
+        ],
+        colorToken: '--map-search-area',
+      },
+      area,
+    );
+    const props = outline?.props as unknown as {
+      data: { path: number[][] }[];
+      getColor: number[];
+      widthUnits: string;
+    };
+    expect(props.data).toHaveLength(1);
+    const heights = props.data[0]?.path.map((p) => p[2] ?? Number.NaN) ?? [];
+    expect(heights[0]).toBe(0);
+    expect(heights[1]).toBeCloseTo(200, 6);
+    expect(heights[2]).toBe(0);
+    expect(props.getColor).toEqual(color('--map-search-area'));
+    expect(props.widthUnits).toBe('pixels');
+  });
+
+  test('a multi-ring area gives one path per ring', () => {
+    const [outline] = buildSearchAreaLayers(
+      {
+        kind: 'search-area',
+        id: 'search-area',
+        rings: [
+          [
+            [35, 31],
+            [35.1, 31],
+            [35, 31],
+          ],
+          [
+            [35.01, 31],
+            [35.02, 31],
+            [35.01, 31],
+          ],
+        ],
+        colorToken: '--map-search-area',
+      },
+      area,
+    );
+    expect((outline?.props as unknown as { data: unknown[] }).data).toHaveLength(2);
+  });
+
+  test('the height is worked out when the layer is built, so the data changes when the terrain loads', () => {
+    const descriptor = {
+      kind: 'reference-points' as const,
+      id: 'reference-points' as const,
+      points: [
+        {
+          id: 'primary',
+          position: [35, 31.5] as const,
+          shape: 'diamond' as const,
+          colorToken: '--map-reference-point',
+        },
+      ],
+    };
+    const before = buildReferencePointLayers(descriptor, { ...area, atlas, elevation: () => 0 })[0]
+      ?.props.data;
+    const after = buildReferencePointLayers(descriptor, { ...area, atlas, elevation: () => 706 })[0]
+      ?.props.data;
+    expect(before).not.toBe(after);
+    expect((after as { position: number[] }[])[0]?.position[2]).toBe(706);
+  });
+
+  test('the primary reference point is a diamond on the terrain', () => {
+    const [layer] = buildReferencePointLayers(
+      {
+        kind: 'reference-points',
+        id: 'reference-points',
+        points: [
+          {
+            id: 'primary',
+            position: [35, 31.5],
+            shape: 'diamond',
+            colorToken: '--map-reference-point',
+          },
+        ],
+      },
+      { ...area, atlas },
+    );
+    const props = layer?.props as unknown as {
+      data: { position: number[] }[];
+      getIcon: (d: unknown) => string;
+      getPosition: (d: unknown) => number[];
+    };
+    expect(props.getIcon(props.data[0])).toBe('diamond');
+    expect(props.getPosition(props.data[0])).toEqual([35, 31.5, 500]);
+    expect(layer?.id).toBe('reference-points-markers');
   });
 });
