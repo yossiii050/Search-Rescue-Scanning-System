@@ -5,7 +5,7 @@ TypeScript types and runtime validators **generated** from `contracts/schemas` (
 ```bash
 npm run generate -w @sar/contracts       # regenerate src/generated after a schema change
 npm test -w @sar/contracts               # drift check, build, tests
-npx sar-validate-fixture fixture.json    # validate mock fixtures (exit 1 if invalid)
+npx sar-validate-fixture fixture.json    # validate mock fixtures (exit 1 if invalid); needs `npm run build -w @sar/contracts` first
 ```
 
 ## What it provides

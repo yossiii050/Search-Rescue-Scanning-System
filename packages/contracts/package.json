@@ -7,9 +7,10 @@
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "bin": {
-    "sar-validate-fixture": "dist/cli.js"
+    "sar-validate-fixture": "scripts/sar-validate-fixture.mjs"
   },
   "files": [
+    "scripts/sar-validate-fixture.mjs",
     "dist"
   ],
   "scripts": {
