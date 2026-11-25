@@ -101,6 +101,9 @@ Features cannot import each other freely, so wiring has one named owner:
 2. `incident-state` receives a `LiveIncidentFeed` instance when its store is created. `MockFeed` and `HubFeed` are not exported from the `live-feed` index at all, so no other module can import them, and no module outside `live-feed` knows which one runs (S1-05 AC 3). A unit test asserts the export surface of the index.
 3. `MockFeed` plays a fixture deterministically: time comes from an injected clock, never from `Date.now()` or `setTimeout` called directly in feature code.
 4. Every message that enters the app is typed by `@sar/contracts` (`AnyLiveMessage`). Fixtures are validated by `sar-validate-fixture` in CI.
+5. **The interface (S1-05).** `LiveIncidentFeed` has three methods: `describe()` (the incident id and the streams the feed serves), `subscribe(handler)` (start live messages; the consumer buffers them while a snapshot loads), and `loadSnapshot(stream)` (the recovery path of ICD-002 section 1). Messages and snapshots are the generated contract types.
+6. **Sequencing lives in `incident-state`** (`createIncidentStore(feed)`), per stream: buffer while the snapshot loads, apply `seq > asOfSeq` in order, ignore duplicates, reload the snapshot on a gap or on `stream.resync-required.v1`. Bounds and defaults beyond ICD-002 are recorded in OQ-011. Components read through `useIncidentSelector` with a selector that returns a primitive or a stable reference.
+7. **The mode of the open incident** (`exercise`, `real`) comes from the incident store, not from configuration. While it is unknown the incident screens show a neutral notice and never a banner (FR-217, OQ-010).
 
 ---
 

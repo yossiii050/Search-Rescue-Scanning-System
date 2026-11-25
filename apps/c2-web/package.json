@@ -6,23 +6,30 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "pretypecheck": "npm run build:contracts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
+    "prelint": "npm run build:contracts",
     "lint": "npm run lint:ts && npm run lint:css && npm run lint:arch && npm run lint:unused && npm run lint:contrast",
     "lint:ts": "eslint .",
     "lint:css": "stylelint \"src/**/*.css\"",
     "lint:arch": "depcruise src --config .dependency-cruiser.cjs",
     "lint:unused": "knip",
     "lint:contrast": "node scripts/check-contrast.ts",
+    "pretest": "npm run build:contracts",
     "test": "vitest run",
-    "build": "tsc --noEmit -p tsconfig.json && vite build"
+    "prebuild": "npm run build:contracts",
+    "build": "tsc --noEmit -p tsconfig.json && vite build",
+    "build:contracts": "npm run build -w @sar/contracts"
   },
   "dependencies": {
+    "@sar/contracts": "0.0.0",
     "@sar/i18n": "0.0.0",
     "i18next": "27.2.9",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-i18next": "18.0.3",
-    "react-router": "8.5.3"
+    "react-router": "8.5.3",
+    "zustand": "5.1.0"
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",

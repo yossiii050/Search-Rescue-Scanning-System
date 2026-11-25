@@ -1,23 +1,27 @@
 /** Runtime configuration from `VITE_` variables (public values, never secrets). */
 
-export type IncidentMode = 'exercise' | 'real';
-
 export interface AppConfig {
   /**
-   * Mode shown on incident screens until the incident state provides it (S1-05, open question OQ-010).
-   * It must be set explicitly: guessing would either show EXERCISE on a real incident or hide it.
+   * Where live incident data comes from. Only the recorded feed exists until Sprint 2 (the real one).
+   * The kind is the only thing `main.tsx` needs to create the feed (conventions §3 rule 1).
    */
-  incidentMode: IncidentMode;
+  feed: { kind: 'mock'; fixtureUrl: string };
 }
 
-export function readConfig(
-  env: Record<string, string | boolean | undefined> = import.meta.env,
-): AppConfig {
-  const mode = env.VITE_INCIDENT_MODE;
-  if (mode !== 'exercise' && mode !== 'real') {
+type Env = Record<string, string | boolean | undefined>;
+
+export function readConfig(env: Env = import.meta.env): AppConfig {
+  const kind = env.VITE_FEED;
+  if (kind !== 'mock') {
     throw new Error(
-      `VITE_INCIDENT_MODE must be "exercise" or "real" (see .env.example), got ${JSON.stringify(mode)}`,
+      `VITE_FEED must be "mock" (the real feed arrives in Sprint 2, see .env.example), got ${JSON.stringify(kind)}`,
     );
   }
-  return { incidentMode: mode };
+  const fixtureUrl = env.VITE_MOCK_FIXTURE_URL;
+  if (typeof fixtureUrl !== 'string' || fixtureUrl === '') {
+    throw new Error(
+      `VITE_MOCK_FIXTURE_URL must be the URL of a mock fixture (see .env.example), got ${JSON.stringify(fixtureUrl)}`,
+    );
+  }
+  return { feed: { kind, fixtureUrl } };
 }

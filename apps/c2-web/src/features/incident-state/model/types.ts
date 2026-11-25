@@ -1,0 +1,42 @@
+import type {
+  CoverageItem,
+  CoverageStats,
+  IncidentSummary,
+  ParticipantPosition,
+  ParticipantSummary,
+} from '@sar/contracts';
+
+/**
+ * A participant as the C2 knows it, assembled from two streams: `operations` owns the summary,
+ * `telemetry` owns the rest (conventions §4 rule 1). Every field after `participationId` can be
+ * absent: a participant without a `position` is listed but not drawn (ICD-002 section 4.1).
+ */
+export interface Participant {
+  participationId: string;
+  summary?: ParticipantSummary;
+  commStatus?: string;
+  lastDataReceivedAt?: string;
+  sourceFlags?: readonly string[];
+  position?: ParticipantPosition;
+}
+
+export interface CoverageState {
+  items: Readonly<Record<string, CoverageItem>>;
+  stats: CoverageStats;
+}
+
+/** Everything the snapshots and deltas describe (no sequencing information). */
+export interface IncidentData {
+  incident: IncidentSummary | undefined;
+  participants: Readonly<Record<string, Participant>>;
+  /** Ids in first-seen order; the array is replaced only when the set of participants changes. */
+  participantIds: readonly string[];
+  coverage: CoverageState | undefined;
+}
+
+export const EMPTY_INCIDENT_DATA: IncidentData = {
+  incident: undefined,
+  participants: {},
+  participantIds: [],
+  coverage: undefined,
+};
