@@ -4,3 +4,5 @@ build
 coverage
 package-lock.json
 docs/
+
+packages/contracts/src/generated
