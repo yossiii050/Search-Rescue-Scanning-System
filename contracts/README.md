@@ -8,6 +8,7 @@ Rules:
 - Within a major version only additive, optional changes are allowed. Breaking changes need a new version and an ADR.
 - Open catalogs are string codes (kebab-case), never closed enums (NFR-1103).
 - Contracts carry codes and data, never display text (NFR-1002).
+- Classification follows the rules in `docs/icd/README.md`, including the high-water mark. Request times use `TimeInput` (lenient), everything the server emits uses `Time` (strict).
 
 | Schema file                    | Content                                                           | ICD        |
 | ------------------------------ | ----------------------------------------------------------------- | ---------- |

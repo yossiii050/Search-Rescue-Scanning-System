@@ -7,7 +7,7 @@ Each ICD describes one interface in prose. The machine-readable specifications i
 | ICD | Interface | Provider → Consumer | Spec | Status |
 |---|---|---|---|---|
 | [ICD-001](icd-001-location-telemetry.md) | Location telemetry: routine batches, priority events, downlink | Location sources (mobile, simulator, future) → `telemetry` | `contracts/openapi/telemetry.v1.yaml` | Draft v0.1 |
-| [ICD-002](icd-002-c2-realtime.md) | C2 real-time feed: snapshots and live messages | `realtime-gateway` (+ snapshot endpoints) → C2 web | `contracts/asyncapi/c2-realtime.v1.yaml` | Draft v0.1 |
+| [ICD-002](icd-002-c2-realtime.md) | C2 real-time feed: snapshots and live messages | `realtime-gateway` (+ snapshot endpoints) → C2 web | `contracts/asyncapi/c2-realtime.v1.yaml`; snapshots: `contracts/openapi/telemetry.v1.yaml`, `contracts/openapi/coverage.v1.yaml`, `contracts/openapi/operations.v1.yaml` | Draft v0.1 |
 | [ICD-003](icd-003-telemetry-and-coverage-events.md) | Bus events: telemetry and coverage | `telemetry`, `coverage` → `coverage`, `realtime-gateway`, `operations` | `contracts/asyncapi/bus-telemetry.v1.yaml` | Draft v0.1 |
  
 Planned: field real-time and field incident APIs (mobile ↔ `operations`), `operations` C2 command API, identity API, operations bus events, simulator control API.
@@ -20,15 +20,25 @@ Planned: field real-time and field incident APIs (mobile ↔ `operations`), `ope
 | Encoding | JSON (UTF-8). Request bodies to field upload endpoints may be gzip-compressed (`Content-Encoding: gzip`). |
 | Property names | `camelCase`. |
 | Identifiers | UUID strings unless stated otherwise. |
-| Time | RFC 3339 UTC with milliseconds, for example `2026-11-25T08:15:30.125Z` (NFR-1003). |
+| Time | Lenient on input, strict on output (NFR-1003). Client-to-server request fields accept any RFC 3339 date-time (any fractional precision, any offset); the server normalizes to UTC and truncates to milliseconds. Everything the server emits (responses, live messages, events, fixtures) is UTC with exactly three fractional digits and `Z`, for example `2026-11-25T08:15:30.125Z`. In specs: `TimeInput` and `Time`. |
 | Coordinates | WGS 84 decimal degrees. Geometry as GeoJSON (RFC 7946), `[longitude, latitude]` order. Point fields outside GeoJSON use explicit `lat` and `lon`. |
 | Units | Meters, seconds, meters per second, degrees, percent (0–100). |
 | Catalog values | Lower-case kebab-case string codes from open catalogs (NFR-1103); unknown values are rejected at runtime, not by schema enums. |
 | Versioning | Major version in path (`/v1/`) and in event types (`.v1`). Within a version only additive, optional changes (ADR-0004). |
 | Errors | RFC 9457 Problem Details with `type`, `status`, and a machine-readable `reasonCode`; never display text (NFR-1002). |
 | Authentication | `Authorization: Bearer <access token>` (ADR-0007). Before the identity sprint, a development-only scheme is used in local environments. |
-| Data classification | Every field is classified (NFR-701): **Pub** = Public, **Int** = Internal, **Pers** = Personal, **Sens** = Sensitive. In specs: `x-classification`. |
+| Data classification | Every field is classified (NFR-701): Public, Internal, Personal, Sensitive. In specs, `x-classification` uses the full words (ADR-0004 rule 4 is authoritative). The shorthand **Pub**, **Int**, **Pers**, **Sens** is used only in the tables of ICD prose. See Classification rules below. |
  
+## Classification Rules
+
+Applied across all contracts and checked by `tools/contract-checks` in CI.
+
+1. **Identifiers** (UUIDs, `sourceId`, `itemId`, `batchId`, `eventId`, `messageId`, sequence numbers) are Internal.
+2. **High-water mark.** An object or array property is classified at the highest class of any property it contains, recursively. A record with coordinates is therefore Personal, and snapshot and fixture containers are Personal. The check follows `$ref`, `allOf`, `oneOf`, `anyOf`, and `items`.
+3. **Time fields are Internal everywhere.** A containing record is Personal when it also holds coordinates.
+4. **Incident data.** `IncidentSummary.name`, `primaryReferencePoint`, and `searchArea` are Personal, because incident names often contain the subject's name and the location is linked to the subject (for example near the subject's home). The other `IncidentSummary` fields are Internal.
+5. **Type-specific payloads** have one schema per type (`oneOf` discriminated by `type`), so each type carries its own class. Priority events: `sos` and `critical-finding` text Personal, `subject-found` text Sensitive. Downlink: payloads are Internal by default; the free text of a `critical-broadcast` is Personal.
+
 ## Terms
  
 | Term | Meaning in the contracts |

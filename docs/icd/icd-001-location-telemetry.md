@@ -19,7 +19,7 @@ This contract **is** the scanner interface (ADR-0011). Every location source use
 |---|---|---|---|
 | `POST` | `/v1/telemetry/batches` | Upload a batch of routine location reports | Routine |
 | `POST` | `/v1/telemetry/priority-events` | Send one priority event | Priority |
-| `GET` | `/v1/telemetry/downlink?participationId={id}&afterSeq={n}` | Pull pending C2-to-field messages | Priority (server → field) |
+| `GET` | `/v1/telemetry/downlink?participationId={id}[&afterSeq={n}]` | Pull pending C2-to-field messages (`afterSeq` is optional, see 4.3) | Priority (server → field) |
 | `POST` | `/v1/telemetry/downlink/ack` | Acknowledge processed downlink messages | Priority (server → field) |
  
 The source of truth for downlink queues is `operations` (ADR-0005). `telemetry` serves a replicated copy so that all field location and delivery traffic goes through one ingress.
@@ -48,7 +48,7 @@ Batch header fields apply to every report in the batch. **Rule:** a batch contai
 | Field | Type | Req. | Class | Description |
 |---|---|---|---|---|
 | `seq` | int64 ≥ 0 | Yes | Int | Per-source sequence number (see README). |
-| `deviceTime` | time | Yes | Pers | Time the position was sampled, device clock. |
+| `deviceTime` | time | Yes | Int | Time the position was sampled, device clock. Time fields are Internal everywhere; the record is Personal because of its coordinates. |
 | `lat` | number (−90..90) | Yes | Pers | Latitude, WGS 84. |
 | `lon` | number (−180..180) | Yes | Pers | Longitude, WGS 84. |
 | `horizontalAccuracyM` | number > 0 | Yes | Int | Reported horizontal accuracy (radius, meters). Stored as reported (NFR-401). |
@@ -72,6 +72,7 @@ All optional fields may be omitted; a report without them is accepted (FR-502 AC
 5. **Ordering:** reports are stored with both `deviceTime` and server `receivedAt` (FR-502 AC 3). Downstream processing orders by `deviceTime` (FR-506 AC 2).
 6. **Clock skew (FR-507):** `receivedAt − sentAt` beyond the configured threshold flags the source. Reports are still accepted.
 7. **Acknowledge after persist (NFR-802):** the `200` response is sent only after accepted reports and their outbox event are committed.
+8. **Time input and normalization (NFR-1003):** time fields of requests (`sentAt`, `deviceTime`) accept any RFC 3339 date-time, with any fractional precision and any offset (for example `2026-11-25T10:15:30.1234567+02:00`). The server normalizes them to UTC and truncates to milliseconds before storing, so stored values, responses, events, and live messages always use the strict form `2026-11-25T08:15:30.123Z`. Rules 3 to 6 apply to the normalized values. The reference rule is `normalizeTime` in `tools/contract-checks`.
 ### 2.4 Response `200`: `BatchResult`
  
 | Field | Type | Description |
@@ -122,7 +123,7 @@ All optional fields may be omitted; a report without them is accepted (FR-502 AC
 | `deviceTime` | time | Yes | Int | Time of the user action or trigger. |
 | `position` | object | No | Pers | `lat`, `lon`, `horizontalAccuracyM`, optional `altitudeM`, `altitudeReference`. Omitted only if no fix is available. |
 | `batteryPct` | number | No | Int | |
-| `payload` | object | No | — | Type-specific, see 3.2. |
+| `payload` | object | No | by type | Type-specific, see 3.2. |
  
 ### 3.2 Type-Specific Payload
  
@@ -132,9 +133,11 @@ All optional fields may be omitted; a report without them is accepted (FR-502 AC
 | `subject-found` | `text?` (Sens) | Distributed only per FR-809. |
 | `critical-finding` | `text?` (Pers) | |
 | `battery-critical` | — | Sent once per crossing (FR-510 AC 2). |
-| `check-out` | `taskOutcome?` (`completed`, `partially-completed`, `not-completed`, or absent), `reason?` | Client uploads buffered routine reports before sending (FR-317 AC 3). |
+| `check-out` | `taskOutcome?` (`completed`, `partially-completed`, `not-completed`, or absent), `reason?` (Pers) | Client uploads buffered routine reports before sending (FR-317 AC 3). |
 | `false-alarm-cancel` | `cancelsEventId` (uuid) | FR-807. |
  
+In `contracts/schemas/location.schema.json` each type has its own payload schema and `PriorityEvent` is a `oneOf` discriminated by `type`; the wire format is unchanged. The class of `payload` follows the type: `sos` and `critical-finding` Pers, `subject-found` Sens, `check-out` Pers, `false-alarm-cancel` Int. `false-alarm-cancel` requires `payload.cancelsEventId`. A new event type is an additive new variant.
+
 ### 3.3 Response `202 Accepted`
  
 | Field | Type | Description |
@@ -169,7 +172,7 @@ Errors follow section 2.6. A priority event is retried until it receives `202` o
 | `type` | string (catalog) | `critical-broadcast`, `incident-disconnect`, `participation-removed`, `user-blocked`, `purge-incident-data`, `check-out-confirmed`, `priority-event-resolved`. |
 | `createdAt` | time | |
 | `requiresAck` | boolean | True for user-visible critical messages (FR-811 AC 2). |
-| `payload` | object | Type-specific; codes and data only (NFR-1002). |
+| `payload` | object | Type-specific, discriminated by `type` (`oneOf` in the schema); codes and data only (NFR-1002). Default class Int; the free text of a `critical-broadcast` (`payload.text`, required) is Pers. |
  
 **Client rules:**
 1. Process messages in `recipientSeq` order. A gap triggers a pull with the last contiguous sequence.
@@ -177,7 +180,7 @@ Errors follow section 2.6. A priority event is retried until it receives `202` o
 3. On (re)connection and on app start, the client pulls the downlink before loading other incident data (FR-509 AC 2).
 ### 4.3 Pull and Acknowledge
  
-- `GET /v1/telemetry/downlink?participationId=&afterSeq=` → `200` with a `Downlink` object.
+- `GET /v1/telemetry/downlink?participationId=[&afterSeq=]` → `200` with a `Downlink` object. `afterSeq` is optional: when absent, the server uses the last `throughSeq` acknowledged for that participation (covers reinstalls and devices that lost local state).
 - `POST /v1/telemetry/downlink/ack` with `{ participationId, throughSeq, userAcknowledgedMessageIds?[] }` → `204`.
   - `throughSeq`: delivery acknowledgement (all messages up to this sequence were processed).
   - `userAcknowledgedMessageIds`: messages the user explicitly acknowledged (FR-811 AC 2). C2 sees pending / delivered / acknowledged per recipient (FR-509 AC 3).
