@@ -10,6 +10,9 @@ import { prepareEngine } from '../model/engine-setup';
 import styles from './map-canvas.module.css';
 import { MapNotices } from './map-notices';
 
+// Before any map is created: loading this module (a lazy chunk) is the earliest and only moment needed.
+prepareEngine();
+
 export interface MapCanvasProps {
   sources: MapConfig;
   /** Camera when the map is first shown; the user moves it from there. */
@@ -30,7 +33,6 @@ export function MapCanvas({ sources, initialView, onViewChange }: MapCanvasProps
   // The engine places controls by physical side (and only when they mount, hence the keys below): keep
   // them on the inline-end side, opposite the notices.
   const endSide = i18n.dir(language) === 'rtl' ? 'left' : 'right';
-  prepareEngine();
 
   const style = useMemo(
     () => buildMapStyle({ sources, language, color: readTokenColor }),

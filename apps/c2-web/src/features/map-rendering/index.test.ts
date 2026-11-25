@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest';
 
 const SRC = resolve(process.cwd(), 'src');
 const MAP_LIBRARIES =
-  /['"](maplibre-gl|react-map-gl|deck\.gl|@deck\.gl\/|@luma\.gl\/|@math\.gl\/|pmtiles)/;
+  /['"](maplibre-gl|react-map-gl|deck\.gl|@deck\.gl\/|@luma\.gl\/|@math\.gl\/|@vis\.gl\/|@loaders\.gl\/|pmtiles)/;
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {

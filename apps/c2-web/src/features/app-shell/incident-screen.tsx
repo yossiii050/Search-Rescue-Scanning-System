@@ -11,7 +11,7 @@ export function IncidentScreen() {
       <h1 className={styles.title}>{t('app-shell:incident.title', { id: incidentId })}</h1>
       <div className={styles.workspace}>
         <div className={styles.map}>
-          <MapView />
+          <MapView key={incidentId} />
         </div>
         <aside className={styles.panels} aria-label={t('app-shell:incident.panels')}>
           <Link to="/">{t('app-shell:incident.backToList')}</Link>

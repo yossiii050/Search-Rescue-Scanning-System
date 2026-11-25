@@ -16,6 +16,9 @@ export function prepareEngine(): void {
   prepared = true;
   setWorkerUrl(workerUrl);
   if (getRTLTextPluginStatus() === 'unavailable') {
-    void setRTLTextPlugin(rtlPluginUrl, true);
+    setRTLTextPlugin(rtlPluginUrl, true).catch((error: unknown) => {
+      // Hebrew labels would render reversed without it: make the failure visible instead of silent.
+      console.error('The RTL text plugin of the map failed to load', error);
+    });
   }
 }
