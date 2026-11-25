@@ -77,6 +77,34 @@ public sealed partial class NatsEventBus : IEventBus, IAsyncDisposable
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(handler);
 
+        // The consumer heals itself: when NATS is down, the stream does not exist yet, or the connection drops,
+        // it waits and starts again (NFR-801, NFR-803). Unacknowledged events are redelivered by JetStream.
+        var backoff = TimeSpan.Zero;
+        while (!cancellationToken.IsCancellationRequested)
+        {
+            try
+            {
+                await ConsumeOnceAsync(options, handler, () => backoff = TimeSpan.Zero, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception error)
+            {
+                backoff = backoff == TimeSpan.Zero ? TimeSpan.FromSeconds(1) : TimeSpan.FromTicks(Math.Min(backoff.Ticks * 2, TimeSpan.FromSeconds(30).Ticks));
+                LogConsumerFailed(error, options.Durable, backoff);
+                await Task.Delay(backoff, cancellationToken).ConfigureAwait(false);
+            }
+        }
+    }
+
+    private async Task ConsumeOnceAsync(
+        EventConsumerOptions options,
+        Func<EventEnvelope, CancellationToken, ValueTask> handler,
+        Action started,
+        CancellationToken cancellationToken)
+    {
         var consumer = await _js.CreateOrUpdateConsumerAsync(
             options.Stream,
             new ConsumerConfig(options.Durable)
@@ -88,27 +116,23 @@ public sealed partial class NatsEventBus : IEventBus, IAsyncDisposable
                 MaxDeliver = options.MaxDeliver,
             },
             cancellationToken).ConfigureAwait(false);
+        started();
 
         await foreach (var message in consumer.ConsumeAsync<byte[]>(cancellationToken: cancellationToken).ConfigureAwait(false))
         {
-            EventEnvelope envelope;
-            try
+            if (!TryParse(message.Data, out var envelope))
             {
-                envelope = JsonSerializer.Deserialize<EventEnvelope>(message.Data ?? [], EventEnvelope.Json)
-                    ?? throw new JsonException("Empty event body.");
-            }
-            catch (JsonException error)
-            {
-                // A malformed event can never succeed: acknowledge it so it does not block the consumer.
-                LogMalformed(error, options.Durable, message.Subject);
-                await message.AckTerminateAsync(cancellationToken: cancellationToken).ConfigureAwait(false);
+                // A malformed event can never succeed: terminate it so it is not redelivered and does not block the consumer.
+                LogMalformed(options.Durable, message.Subject);
+                await BestEffortAsync(async () => await message.AckTerminateAsync(cancellationToken: cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
                 continue;
             }
 
+            bool handled;
             try
             {
                 await handler(envelope, cancellationToken).ConfigureAwait(false);
-                await message.AckAsync(cancellationToken: cancellationToken).ConfigureAwait(false);
+                handled = true;
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -117,15 +141,71 @@ public sealed partial class NatsEventBus : IEventBus, IAsyncDisposable
             catch (Exception error)
             {
                 LogHandlerFailed(error, options.Durable, envelope.Type, envelope.Id);
-                await message.NakAsync(delay: options.RetryDelay, cancellationToken: cancellationToken).ConfigureAwait(false);
+                handled = false;
             }
+
+            // Ack and nak are best effort: if they fail (connection blip), JetStream redelivers after AckWait.
+            await BestEffortAsync(
+                async () =>
+                {
+                    if (handled)
+                    {
+                        await message.AckAsync(cancellationToken: cancellationToken).ConfigureAwait(false);
+                    }
+                    else
+                    {
+                        await message.NakAsync(delay: options.RetryDelay, cancellationToken: cancellationToken).ConfigureAwait(false);
+                    }
+                },
+                cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private static bool TryParse(byte[]? data, out EventEnvelope envelope)
+    {
+        try
+        {
+            envelope = JsonSerializer.Deserialize<EventEnvelope>(data ?? [], EventEnvelope.Json) ?? throw new JsonException("Empty event body.");
+            if (string.IsNullOrWhiteSpace(envelope.Type) || string.IsNullOrWhiteSpace(envelope.Source))
+            {
+                throw new JsonException("Event type and source are required.");
+            }
+
+            return true;
+        }
+        catch (Exception error) when (error is JsonException or FormatException or ArgumentException)
+        {
+            envelope = null!;
+            return false;
+        }
+    }
+
+    private async Task BestEffortAsync(Func<Task> action, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await action().ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception error)
+        {
+            LogAckFailed(error);
         }
     }
 
     public ValueTask DisposeAsync() => _connection.DisposeAsync();
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "Consumer {Durable} dropped a malformed event on {Subject}")]
-    private partial void LogMalformed(Exception error, string durable, string subject);
+    [LoggerMessage(Level = LogLevel.Error, Message = "Consumer {Durable} terminated a malformed event on {Subject}")]
+    private partial void LogMalformed(string durable, string subject);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Consumer {Durable} stopped; restarting in {Backoff}")]
+    private partial void LogConsumerFailed(Exception error, string durable, TimeSpan backoff);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Acknowledging an event failed; JetStream will redeliver it")]
+    private partial void LogAckFailed(Exception error);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Consumer {Durable} failed on {EventType} {EventId}; it will be redelivered")]
     private partial void LogHandlerFailed(Exception error, string durable, string eventType, Guid eventId);

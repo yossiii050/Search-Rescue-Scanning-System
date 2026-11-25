@@ -36,17 +36,19 @@ public sealed class ArchitectureTests
     public void No_source_file_outside_the_messaging_library_uses_the_nats_namespaces()
     {
         var offenders = Files("*.cs")
-            .Where(f => File.ReadAllText(f).Contains("using NATS.", StringComparison.Ordinal))
+            .Where(f => File.ReadAllText(f).Contains("NATS.", StringComparison.Ordinal))
             .ToList();
 
         Assert.Empty(offenders);
     }
 
     [Fact]
-    public void Nats_package_central_version_is_declared_only_in_directory_packages()
+    public void No_props_file_adds_the_nats_package_to_every_project()
     {
-        var text = File.ReadAllText(Path.Combine(RepositoryRoot(), "Directory.Packages.props"));
+        var offenders = Files("Directory.Build.*")
+            .Where(f => File.ReadAllText(f).Contains("NATS.", StringComparison.Ordinal))
+            .ToList();
 
-        Assert.Contains("NATS.Net", text, StringComparison.Ordinal);
+        Assert.Empty(offenders);
     }
 }

@@ -186,6 +186,42 @@ public sealed class EventBusTests(NatsFixture nats)
         Assert.Equal(1, effects);
     }
 
+    [Theory]
+    [InlineData("not json at all")]
+    [InlineData("{\"id\":\"3f2c0f0e-1b7a-4c53-9d57-0a3b9b1c0001\",\"type\":\"sar.X.ping.v1\",\"source\":\"tests\",\"time\":\"garbage\",\"incidentid\":\"3f2c0f0e-1b7a-4c53-9d57-0a3b9b1c0002\",\"data\":{}}")]
+    [InlineData("{\"type\":\"sar.X.ping.v1\"}")]
+    public async Task Malformed_event_is_terminated_and_the_next_event_is_still_delivered(string badBody)
+    {
+        await using var bus = nats.CreateBus();
+        var scope = Scope.New();
+        await bus.EnsureStreamsAsync([scope.Stream]);
+        await using var collector = new Collector(bus, scope.Consumer());
+        await using var raw = new NATS.Client.Core.NatsConnection(new NATS.Client.Core.NatsOpts { Url = nats.Url });
+        var js = new NATS.Client.JetStream.NatsJSContext(raw);
+        _ = await js.PublishAsync($"sar.{scope.Domain}.ping.{Guid.NewGuid():D}", System.Text.Encoding.UTF8.GetBytes(badBody));
+        var good = scope.Event();
+
+        await bus.PublishAsync(good);
+
+        Assert.Equal(good.Id, (await collector.NextAsync()).Id);
+        Assert.True(await collector.NothingMoreAsync(TimeSpan.FromSeconds(1)), "the malformed event was delivered or redelivered");
+    }
+
+    [Fact]
+    public async Task Consumer_started_before_its_stream_exists_waits_and_then_delivers()
+    {
+        await using var bus = nats.CreateBus();
+        var scope = Scope.New();
+        await using var collector = new Collector(bus, scope.Consumer());
+        await Task.Delay(500);
+
+        await bus.EnsureStreamsAsync([scope.Stream]);
+        var e = scope.Event();
+        await bus.PublishAsync(e);
+
+        Assert.Equal(e.Id, (await collector.NextAsync()).Id);
+    }
+
     [Fact]
     public async Task Publishing_to_an_unreachable_server_throws_so_the_outbox_can_retry()
     {
