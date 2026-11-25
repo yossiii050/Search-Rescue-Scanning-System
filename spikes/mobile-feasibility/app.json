@@ -1,0 +1,55 @@
+{
+  "expo": {
+    "name": "SAR Spike",
+    "slug": "sar-mobile-feasibility-spike",
+    "scheme": "sar-spike-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.sar.mobilefeasibilityspike",
+      "infoPlist": {
+        "UIBackgroundModes": ["location"],
+        "NSLocationWhenInUseUsageDescription": "Records location samples during the S1-13 feasibility spike.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "Records background location samples while the screen is off during the S1-13 feasibility spike.",
+        "NSLocalNetworkUsageDescription": "Connects to the Expo Metro development server on your local Wi-Fi network to receive JS updates without rebuilding.",
+        "NSBonjourServices": ["_expo._tcp"]
+      }
+    },
+    "android": {
+      "package": "com.sar.mobilefeasibilityspike",
+      "adaptiveIcon": {
+        "backgroundColor": "#0B1220",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_BACKGROUND_LOCATION",
+        "FOREGROUND_SERVICE",
+        "FOREGROUND_SERVICE_LOCATION",
+        "POST_NOTIFICATIONS",
+        "WAKE_LOCK"
+      ]
+    },
+    "plugins": [
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "Records background location samples while the screen is off during the S1-13 feasibility spike.",
+          "locationWhenInUsePermission": "Records location samples during the S1-13 feasibility spike.",
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true
+        }
+      ],
+      "expo-sqlite",
+      "expo-sharing"
+    ]
+  }
+}

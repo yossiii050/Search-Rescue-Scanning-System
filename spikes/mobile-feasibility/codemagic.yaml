@@ -1,0 +1,122 @@
+# Codemagic CI configuration for S1-13: Mobile Feasibility Spike (throwaway)
+#
+# IMPORTANT (Codemagic requirement):
+# Codemagic only reads `codemagic.yaml` from the repository root (`/codemagic.yaml`).
+# This file is kept inside `spikes/mobile-feasibility/` to stay within the spike scope.
+# Before triggering a build in Codemagic, copy this file to `/codemagic.yaml` on your
+# build branch (see `spikes/mobile-feasibility/RUNBOOK.md` and `docs/open-questions.md` OQ-014).
+#
+# Notes:
+# - Uses `mac_mini_m2` for both workflows because Codemagic's free personal plan includes
+#   500 macOS M2 minutes/month and does not include free Linux minutes (CON-2, CON-5).
+# - Builds are manual-only (no `triggering:` block) per ADR-0012 section 4.
+# - EAS Build is NOT used (CON-6: free Apple ID cannot sign via EAS Build).
+# - iOS output is an UNSIGNED Debug development-client IPA for sideloading via Windows.
+# - Android output is a Debug development-client APK (Gradle default debug keystore).
+
+workflows:
+  spike-ios-unsigned-dev:
+    name: S1-13 Spike - iOS Unsigned Dev Client (IPA)
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    working_directory: spikes/mobile-feasibility
+    environment:
+      node: 22
+      xcode: latest
+      cocoapods: default
+      vars:
+        XCODE_WORKSPACE: 'SARSpike.xcworkspace'
+        XCODE_SCHEME: 'SARSpike'
+        APP_PRODUCT_NAME: 'SARSpike.app'
+        IPA_NAME: 'SARSpike-dev-unsigned.ipa'
+    scripts:
+      - name: Install npm dependencies
+        script: |
+          npm ci
+      - name: Run typecheck and unit tests
+        script: |
+          npm run typecheck
+          npm test
+      - name: Generate native iOS project (Expo Prebuild)
+        script: |
+          npx expo prebuild --platform ios --clean --no-install
+      - name: Install CocoaPods dependencies
+        script: |
+          cd ios
+          pod install
+      - name: Build unsigned iOS Development Client (.app for iphoneos)
+        script: |
+          set -euo pipefail
+          mkdir -p build
+          xcodebuild \
+            -workspace "ios/$XCODE_WORKSPACE" \
+            -scheme "$XCODE_SCHEME" \
+            -configuration Debug \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath "build/ios-derived" \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            AD_HOC_CODE_SIGNING_ALLOWED=NO \
+            build | tee /tmp/xcodebuild_spike_ios.log
+      - name: Package unsigned .ipa
+        script: |
+          set -euo pipefail
+          APP_PATH="build/ios-derived/Build/Products/Debug-iphoneos/$APP_PRODUCT_NAME"
+          if [ ! -d "$APP_PATH" ]; then
+            echo "ERROR: Expected app bundle not found at $APP_PATH" >&2
+            ls -la "build/ios-derived/Build/Products/Debug-iphoneos" || true
+            exit 1
+          fi
+          rm -rf build/ipa
+          mkdir -p build/ipa/Payload
+          cp -R "$APP_PATH" build/ipa/Payload/
+          (cd build/ipa && zip -r -y "../$IPA_NAME" Payload)
+          ls -lh "build/$IPA_NAME"
+    artifacts:
+      - spikes/mobile-feasibility/build/*.ipa
+      - /tmp/xcodebuild_spike_ios.log
+
+  spike-android-dev-apk:
+    name: S1-13 Spike - Android Dev Client (APK)
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    working_directory: spikes/mobile-feasibility
+    environment:
+      node: 22
+      java: 17
+    scripts:
+      - name: Install npm dependencies
+        script: |
+          npm ci
+      - name: Run typecheck and unit tests
+        script: |
+          npm run typecheck
+          npm test
+      - name: Generate native Android project (Expo Prebuild)
+        script: |
+          npx expo prebuild --platform android --clean --no-install
+      - name: Configure Android SDK location
+        script: |
+          set -euo pipefail
+          SDK_DIR="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          if [ -z "$SDK_DIR" ]; then
+            echo "ERROR: Neither ANDROID_SDK_ROOT nor ANDROID_HOME is set." >&2
+            exit 1
+          fi
+          echo "sdk.dir=$SDK_DIR" > android/local.properties
+      - name: Build Android Debug Development Client APK
+        script: |
+          set -euo pipefail
+          cd android
+          ./gradlew assembleDebug
+      - name: Copy APK to build output directory
+        script: |
+          set -euo pipefail
+          mkdir -p build
+          cp android/app/build/outputs/apk/debug/app-debug.apk build/SARSpike-dev.apk
+          ls -lh build/SARSpike-dev.apk
+    artifacts:
+      - spikes/mobile-feasibility/build/*.apk
+      - spikes/mobile-feasibility/android/app/build/outputs/apk/debug/*.apk
