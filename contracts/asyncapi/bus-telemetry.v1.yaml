@@ -1,0 +1,241 @@
+asyncapi: 3.0.0
+info:
+  title: Bus Events, Telemetry and Coverage
+  version: 1.0.0
+  description: |
+    NATS JetStream events of `telemetry` and `coverage` (ADR-0003), written from ICD-003.
+
+    Envelope: CloudEvents attribute model (`id`, `type`, `source`, `time`, `specversion`, `incidentid`,
+    optional `streamseq`, `data`). `id` is also sent as the `Nats-Msg-Id` header for JetStream
+    de-duplication. Events are written to a transactional outbox and published by a relay;
+    delivery is at-least-once and every consumer is idempotent by `id`.
+
+    Streams: `TELEMETRY` (`sar.telemetry.>`, limits-based, default 7 days) and `COVERAGE`
+    (`sar.coverage.>`, limits-based, default 24 hours). Subject pattern:
+    `sar.<domain>.<event-name>.<incidentId>`.
+
+    Operations use action `send` for what each producing service publishes; consumers are listed
+    in each operation. Planned `sar.operations.*` events (participation windows and others) are
+    specified in a later contract (ICD-003 section 4).
+  contact:
+    name: Product Owner
+defaultContentType: application/json
+servers:
+  nats:
+    host: nats
+    protocol: nats
+    description: NATS server with JetStream enabled.
+channels:
+  reportsAccepted:
+    address: 'sar.telemetry.reports-accepted.{incidentId}'
+    parameters:
+      incidentId:
+        description: Incident identifier.
+    messages:
+      reportsAccepted:
+        $ref: '#/components/messages/ReportsAccepted'
+  commStatusChanged:
+    address: 'sar.telemetry.comm-status-changed.{incidentId}'
+    parameters:
+      incidentId:
+        description: Incident identifier.
+    messages:
+      commStatusChanged:
+        $ref: '#/components/messages/CommStatusChanged'
+  sourceFlagged:
+    address: 'sar.telemetry.source-flagged.{incidentId}'
+    parameters:
+      incidentId:
+        description: Incident identifier.
+    messages:
+      sourceFlagged:
+        $ref: '#/components/messages/SourceFlagged'
+  priorityEventReceived:
+    address: 'sar.telemetry.priority-event-received.{incidentId}'
+    parameters:
+      incidentId:
+        description: Incident identifier.
+    messages:
+      priorityEventReceived:
+        $ref: '#/components/messages/PriorityEventReceived'
+  downlinkAcknowledged:
+    address: 'sar.telemetry.downlink-acknowledged.{incidentId}'
+    parameters:
+      incidentId:
+        description: Incident identifier.
+    messages:
+      downlinkAcknowledged:
+        $ref: '#/components/messages/DownlinkAcknowledged'
+  coverageUpdated:
+    address: 'sar.coverage.updated.{incidentId}'
+    parameters:
+      incidentId:
+        description: Incident identifier.
+    messages:
+      coverageUpdated:
+        $ref: '#/components/messages/CoverageUpdated'
+operations:
+  publishReportsAccepted:
+    action: send
+    channel:
+      $ref: '#/channels/reportsAccepted'
+    summary: Published after a batch is persisted (NFR-802)
+    description: |
+      Producer: `telemetry`. Consumers: `coverage`, `realtime-gateway`. Contains accepted reports only
+      (duplicates excluded). Outlier and speed filtering is done by `coverage`, not by `telemetry`.
+    messages:
+      - $ref: '#/channels/reportsAccepted/messages/reportsAccepted'
+  publishCommStatusChanged:
+    action: send
+    channel:
+      $ref: '#/channels/commStatusChanged'
+    summary: Communication status of a participation changed (FR-511)
+    description: 'Producer: `telemetry`. Consumers: `realtime-gateway`, `operations` (alerts, FR-805).'
+    messages:
+      - $ref: '#/channels/commStatusChanged/messages/commStatusChanged'
+  publishSourceFlagged:
+    action: send
+    channel:
+      $ref: '#/channels/sourceFlagged'
+    summary: A source flag was raised or cleared (FR-507)
+    description: 'Producer: `telemetry`. Consumers: `realtime-gateway`, `operations`.'
+    messages:
+      - $ref: '#/channels/sourceFlagged/messages/sourceFlagged'
+  publishPriorityEventReceived:
+    action: send
+    channel:
+      $ref: '#/channels/priorityEventReceived'
+    summary: A priority event was stored (FR-508)
+    description: 'Producer: `telemetry`. Consumer: `operations` (alerts, check-out, cancellation; FR-806 to FR-810, FR-317).'
+    messages:
+      - $ref: '#/channels/priorityEventReceived/messages/priorityEventReceived'
+  publishDownlinkAcknowledged:
+    action: send
+    channel:
+      $ref: '#/channels/downlinkAcknowledged'
+    summary: A device acknowledged downlink messages (FR-509 AC 3)
+    description: 'Producer: `telemetry`. Consumer: `operations` (delivery status per recipient).'
+    messages:
+      - $ref: '#/channels/downlinkAcknowledged/messages/downlinkAcknowledged'
+  publishCoverageUpdated:
+    action: send
+    channel:
+      $ref: '#/channels/coverageUpdated'
+    summary: Coverage items changed (FR-601 to FR-609)
+    description: 'Producer: `coverage`. Consumer: `realtime-gateway` (forwarded as `coverage.updated.v1`, ICD-002).'
+    messages:
+      - $ref: '#/channels/coverageUpdated/messages/coverageUpdated'
+components:
+  messages:
+    ReportsAccepted:
+      name: sar.telemetry.reports-accepted.v1
+      headers:
+        $ref: '#/components/schemas/NatsHeaders'
+      payload:
+        $ref: '#/components/schemas/ReportsAcceptedEvent'
+    CommStatusChanged:
+      name: sar.telemetry.comm-status-changed.v1
+      headers:
+        $ref: '#/components/schemas/NatsHeaders'
+      payload:
+        $ref: '#/components/schemas/CommStatusChangedEvent'
+    SourceFlagged:
+      name: sar.telemetry.source-flagged.v1
+      headers:
+        $ref: '#/components/schemas/NatsHeaders'
+      payload:
+        $ref: '#/components/schemas/SourceFlaggedEvent'
+    PriorityEventReceived:
+      name: sar.telemetry.priority-event-received.v1
+      headers:
+        $ref: '#/components/schemas/NatsHeaders'
+      payload:
+        $ref: '#/components/schemas/PriorityEventReceivedEvent'
+    DownlinkAcknowledged:
+      name: sar.telemetry.downlink-acknowledged.v1
+      headers:
+        $ref: '#/components/schemas/NatsHeaders'
+      payload:
+        $ref: '#/components/schemas/DownlinkAcknowledgedEvent'
+    CoverageUpdated:
+      name: sar.coverage.updated.v1
+      headers:
+        $ref: '#/components/schemas/NatsHeaders'
+      payload:
+        $ref: '#/components/schemas/CoverageUpdatedEvent'
+  schemas:
+    NatsHeaders:
+      type: object
+      required: [Nats-Msg-Id]
+      properties:
+        Nats-Msg-Id:
+          type: string
+          format: uuid
+          x-classification: Internal
+          description: Equal to the event `id`; used by JetStream for de-duplication.
+    ReportsAcceptedEvent:
+      allOf:
+        - $ref: ../schemas/events.schema.json#/$defs/EventEnvelope
+        - type: object
+          properties:
+            type:
+              const: sar.telemetry.reports-accepted.v1
+              x-classification: Internal
+            data:
+              $ref: ../schemas/events.schema.json#/$defs/ReportsAcceptedData
+              x-classification: Personal
+    CommStatusChangedEvent:
+      allOf:
+        - $ref: ../schemas/events.schema.json#/$defs/EventEnvelope
+        - type: object
+          properties:
+            type:
+              const: sar.telemetry.comm-status-changed.v1
+              x-classification: Internal
+            data:
+              $ref: ../schemas/events.schema.json#/$defs/CommStatusChangedData
+              x-classification: Internal
+    SourceFlaggedEvent:
+      allOf:
+        - $ref: ../schemas/events.schema.json#/$defs/EventEnvelope
+        - type: object
+          properties:
+            type:
+              const: sar.telemetry.source-flagged.v1
+              x-classification: Internal
+            data:
+              $ref: ../schemas/events.schema.json#/$defs/SourceFlaggedData
+              x-classification: Internal
+    PriorityEventReceivedEvent:
+      allOf:
+        - $ref: ../schemas/events.schema.json#/$defs/EventEnvelope
+        - type: object
+          properties:
+            type:
+              const: sar.telemetry.priority-event-received.v1
+              x-classification: Internal
+            data:
+              $ref: ../schemas/events.schema.json#/$defs/PriorityEventReceivedData
+              x-classification: Sensitive
+    DownlinkAcknowledgedEvent:
+      allOf:
+        - $ref: ../schemas/events.schema.json#/$defs/EventEnvelope
+        - type: object
+          properties:
+            type:
+              const: sar.telemetry.downlink-acknowledged.v1
+              x-classification: Internal
+            data:
+              $ref: ../schemas/events.schema.json#/$defs/DownlinkAcknowledgedData
+              x-classification: Internal
+    CoverageUpdatedEvent:
+      allOf:
+        - $ref: ../schemas/events.schema.json#/$defs/EventEnvelope
+        - type: object
+          properties:
+            type:
+              const: sar.coverage.updated.v1
+              x-classification: Internal
+            data:
+              $ref: ../schemas/c2.schema.json#/$defs/CoverageUpdatedData
+              x-classification: Personal

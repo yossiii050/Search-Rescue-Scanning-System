@@ -1,0 +1,25 @@
+{
+  "messages": [
+    {
+      "recipientSeq": 7,
+      "messageId": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c06",
+      "type": "critical-broadcast",
+      "createdAt": "2026-11-25T08:30:00.000Z",
+      "requiresAck": true,
+      "payload": {
+        "text": "Stop the search and return to the staging area."
+      }
+    }
+  ],
+  "collection": {
+    "mode": "scanning"
+  },
+  "configVersion": 2,
+  "config": {
+    "samplingIntervalSec": 5,
+    "uploadIntervalSec": 30,
+    "lowAccuracyThresholdM": 30,
+    "lowBatteryPct": 20,
+    "criticalBatteryPct": 10
+  }
+}

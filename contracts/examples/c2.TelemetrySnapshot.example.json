@@ -1,0 +1,27 @@
+{
+  "asOfSeq": 119,
+  "participants": [
+    {
+      "participationId": "7d3f9c1e-2a4b-4e6f-8a9b-0c1d2e3f4a02",
+      "commStatus": "ok",
+      "lastDataReceivedAt": "2026-11-25T08:15:31.480Z",
+      "position": {
+        "participationId": "7d3f9c1e-2a4b-4e6f-8a9b-0c1d2e3f4a02",
+        "lat": 31.0107,
+        "lon": 34.9506,
+        "horizontalAccuracyM": 6.5,
+        "deviceTime": "2026-11-25T08:15:30.125Z",
+        "receivedAt": "2026-11-25T08:15:31.480Z",
+        "speedMps": 1.2,
+        "headingDeg": 85,
+        "batteryPct": 74,
+        "lowAccuracy": false,
+        "sourceType": "phone"
+      }
+    },
+    {
+      "participationId": "7d3f9c1e-2a4b-4e6f-8a9b-0c1d2e3f4a03",
+      "commStatus": "no-comms"
+    }
+  ]
+}

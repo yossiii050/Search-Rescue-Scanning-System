@@ -1,0 +1,152 @@
+asyncapi: 3.0.0
+info:
+  title: C2 Real-Time Feed
+  version: 1.0.0
+  description: |
+    Live feed from `realtime-gateway` to the C2 web app over SignalR (ADR-0005), written from ICD-002.
+    Live delivery is a speed channel; the snapshot endpoints (`/v1/c2/incidents/{incidentId}/*-snapshot`)
+    are the recovery path. Per stream (`telemetry`, `coverage`, `operations`) the client:
+    1. subscribes to the incident and buffers live messages,
+    2. loads the stream snapshot (returns `asOfSeq`),
+    3. applies messages with `seq > asOfSeq` in order,
+    4. repeats from step 2 on a sequence gap or a `stream.resync-required.v1` message.
+
+    Batching: at most one `participant.positions.v1` message per incident every 500 ms (ICD-002 section 5.1).
+    The C2 never extrapolates beyond the last received position (FR-703 AC 2).
+
+    SignalR mapping: `subscribeIncident` and `unsubscribeIncident` are hub methods invoked by the client;
+    `onMessage` is the hub method the server invokes on the client with a `LiveMessage` envelope.
+    Message `type` values carry the major version (`.v1`). Clients ignore unknown message types.
+  contact:
+    name: Product Owner
+defaultContentType: application/json
+servers:
+  edge:
+    host: edge-gateway
+    protocol: wss
+    pathname: /hubs/c2
+    description: SignalR (WebSocket transport) through the edge gateway.
+    security:
+      - type: http
+        scheme: bearer
+channels:
+  c2Hub:
+    address: /hubs/c2
+    title: C2 hub
+    description: Authorization requires `c2.view` (FR-701); incident visibility per FR-119.
+    messages:
+      subscribeIncident:
+        $ref: '#/components/messages/SubscribeIncident'
+      unsubscribeIncident:
+        $ref: '#/components/messages/UnsubscribeIncident'
+      positions:
+        $ref: '#/components/messages/Positions'
+      commStatus:
+        $ref: '#/components/messages/CommStatus'
+      coverageUpdated:
+        $ref: '#/components/messages/CoverageUpdated'
+      participantUpserted:
+        $ref: '#/components/messages/ParticipantUpserted'
+      incidentUpdated:
+        $ref: '#/components/messages/IncidentUpdated'
+      resyncRequired:
+        $ref: '#/components/messages/ResyncRequired'
+  c2HubSubscribeReply:
+    address: /hubs/c2#subscribeIncident/return
+    title: Return value of subscribeIncident
+    messages:
+      subscribeIncidentResult:
+        $ref: '#/components/messages/SubscribeIncidentResult'
+operations:
+  subscribeIncident:
+    action: receive
+    channel:
+      $ref: '#/channels/c2Hub'
+    summary: Client subscribes to an incident
+    description: Adds the connection to the incident's C2 group. Rejected without `c2.view`.
+    messages:
+      - $ref: '#/channels/c2Hub/messages/subscribeIncident'
+    reply:
+      channel:
+        $ref: '#/channels/c2HubSubscribeReply'
+      messages:
+        - $ref: '#/channels/c2HubSubscribeReply/messages/subscribeIncidentResult'
+  unsubscribeIncident:
+    action: receive
+    channel:
+      $ref: '#/channels/c2Hub'
+    summary: Client leaves an incident
+    messages:
+      - $ref: '#/channels/c2Hub/messages/unsubscribeIncident'
+  onMessage:
+    action: send
+    channel:
+      $ref: '#/channels/c2Hub'
+    summary: Server pushes a live message to the client
+    description: Hub method `onMessage(LiveMessage)`. Per-recipient filtering is applied before sending (FR-1005, NFR-702).
+    messages:
+      - $ref: '#/channels/c2Hub/messages/positions'
+      - $ref: '#/channels/c2Hub/messages/commStatus'
+      - $ref: '#/channels/c2Hub/messages/coverageUpdated'
+      - $ref: '#/channels/c2Hub/messages/participantUpserted'
+      - $ref: '#/channels/c2Hub/messages/incidentUpdated'
+      - $ref: '#/channels/c2Hub/messages/resyncRequired'
+components:
+  messages:
+    SubscribeIncident:
+      name: subscribeIncident
+      title: subscribeIncident(incidentId)
+      payload:
+        type: object
+        required: [incidentId]
+        properties:
+          incidentId:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+            x-classification: Internal
+    UnsubscribeIncident:
+      name: unsubscribeIncident
+      title: unsubscribeIncident(incidentId)
+      payload:
+        type: object
+        required: [incidentId]
+        properties:
+          incidentId:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+            x-classification: Internal
+    SubscribeIncidentResult:
+      name: subscribeIncidentResult
+      title: Current sequence per stream
+      payload:
+        $ref: ../schemas/c2.schema.json#/$defs/SubscribeIncidentResult
+    Positions:
+      name: participant.positions.v1
+      title: Participant positions (stream telemetry)
+      summary: Latest accepted positions, batched at most every 500 ms.
+      payload:
+        $ref: ../schemas/c2.schema.json#/$defs/LiveMessagePositions
+    CommStatus:
+      name: participant.comm-status.v1
+      title: Participant communication status (stream telemetry)
+      payload:
+        $ref: ../schemas/c2.schema.json#/$defs/LiveMessageCommStatus
+    CoverageUpdated:
+      name: coverage.updated.v1
+      title: Coverage changes and statistics (stream coverage)
+      summary: Upserted items, removed item IDs after back-fill, and current statistics (FR-607).
+      payload:
+        $ref: ../schemas/c2.schema.json#/$defs/LiveMessageCoverageUpdated
+    ParticipantUpserted:
+      name: participant.upserted.v1
+      title: Participant summary (stream operations)
+      payload:
+        $ref: ../schemas/c2.schema.json#/$defs/LiveMessageParticipantUpserted
+    IncidentUpdated:
+      name: incident.updated.v1
+      title: Incident summary (stream operations)
+      payload:
+        $ref: ../schemas/c2.schema.json#/$defs/LiveMessageIncidentUpdated
+    ResyncRequired:
+      name: stream.resync-required.v1
+      title: Reload the stream snapshot (stream control, no seq)
+      payload:
+        $ref: ../schemas/c2.schema.json#/$defs/LiveMessageResyncRequired

@@ -1,0 +1,14 @@
+{
+  "batchId": "3c9a1b7e-6d2f-4a8c-9e10-5b6c7d8e9f04",
+  "acceptedCount": 1,
+  "duplicateCount": 0,
+  "rejected": [],
+  "serverTime": "2026-11-25T10:15:41.000+02:00",
+  "downlink": {
+    "messages": [],
+    "collection": {
+      "mode": "scanning"
+    },
+    "configVersion": 1
+  }
+}

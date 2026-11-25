@@ -1,0 +1,259 @@
+openapi: 3.1.0
+info:
+  title: Telemetry API
+  version: 1.0.0
+  summary: Field ingress of the scanner interface and the C2 telemetry snapshot.
+  description: |
+    Canonical scanner interface (ADR-0011): every location source (phone, simulator, future hardware)
+    uses these endpoints unchanged. Written from ICD-001 (endpoints, batches, priority events, downlink)
+    and ICD-002 section 4 (telemetry snapshot). Schemas are shared JSON Schemas in `contracts/schemas/`.
+
+    Rules (ADR-0004): JSON, UTF-8; request bodies of field uploads may be gzip-compressed
+    (`Content-Encoding: gzip`); errors are RFC 9457 Problem Details with a machine-readable
+    `reasonCode` and no display text; the API is browser-callable (bearer token, CORS at the edge).
+servers:
+  - url: /
+    description: Through the edge gateway
+tags:
+  - name: Routine
+    description: Batched location reports (ADR-0014 routine class)
+  - name: Priority
+    description: Immediate events and the durable downlink (ADR-0014 priority class, ADR-0005)
+  - name: C2
+    description: Snapshot for the C2 live feed (ICD-002)
+security:
+  - bearerAuth: []
+paths:
+  /v1/telemetry/batches:
+    post:
+      tags: [Routine]
+      operationId: uploadLocationBatch
+      summary: Upload a batch of routine location reports
+      description: |
+        A batch holds reports of exactly one participation and one source (ICD-001 section 2.1).
+        A schema-invalid batch is rejected as a whole (400). A schema-valid report that breaks a
+        semantic rule is rejected individually and listed in `rejected`
+        (`report.outside-collection-window`, `report.after-participation-end`,
+        `report.after-incident-close`, `report.invalid-coordinates`, `report.future-time`).
+        The 200 response is sent only after accepted reports and their outbox event are committed
+        (NFR-802). A repeated `batchId` returns the original result. On 200 the client deletes every
+        report of the batch from its buffer and processes `downlink` first (FR-1012).
+      parameters:
+        - $ref: '#/components/parameters/ContentEncoding'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/location.schema.json#/$defs/LocationBatch
+      responses:
+        '200':
+          description: Batch processed.
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/location.schema.json#/$defs/BatchResult
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/telemetry/priority-events:
+    post:
+      tags: [Priority]
+      operationId: sendPriorityEvent
+      summary: Send one priority event
+      description: |
+        SOS, Subject found, Critical finding, Battery critical, Check-out, false-alarm cancel.
+        `eventId` is the idempotency key; a repeated `eventId` returns the original response.
+        202 means delivered (FR-508 AC 3); domain results arrive later through the downlink.
+        The client retries until 202 or a non-retryable 4xx (NFR-303).
+      parameters:
+        - $ref: '#/components/parameters/ContentEncoding'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/location.schema.json#/$defs/PriorityEvent
+      responses:
+        '202':
+          description: Stored durably.
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/location.schema.json#/$defs/PriorityEventResult
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/telemetry/downlink:
+    get:
+      tags: [Priority]
+      operationId: pullDownlink
+      summary: Pull pending C2-to-field messages
+      description: |
+        Explicit pull on (re)connection and on app start, performed before loading any other
+        incident data (FR-509 AC 2). Messages are ordered by `recipientSeq`; a gap triggers a pull
+        with the last contiguous sequence.
+      parameters:
+        - name: participationId
+          in: query
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+        - name: afterSeq
+          in: query
+          required: false
+          description: |
+            Last acknowledged contiguous `recipientSeq`. When absent, the server uses the last
+            `throughSeq` acknowledged for that participation (covers reinstalls and devices that
+            lost local state).
+          schema:
+            type: integer
+            minimum: 0
+      responses:
+        '200':
+          description: Pending messages, collection mode, and settings.
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/downlink.schema.json#/$defs/Downlink
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/telemetry/downlink/ack:
+    post:
+      tags: [Priority]
+      operationId: acknowledgeDownlink
+      summary: Acknowledge processed downlink messages
+      description: |
+        `throughSeq` is the delivery acknowledgement. `userAcknowledgedMessageIds` lists messages the
+        user explicitly acknowledged (FR-811 AC 2). C2 sees pending, delivered, and acknowledged
+        per recipient (FR-509 AC 3).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/downlink.schema.json#/$defs/DownlinkAck
+      responses:
+        '204':
+          description: Acknowledgement recorded.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/c2/incidents/{incidentId}/telemetry-snapshot:
+    get:
+      tags: [C2]
+      operationId: getTelemetrySnapshot
+      summary: Telemetry stream snapshot for the C2
+      description: |
+        Latest position and communication status of every participation of the incident, with the
+        stream sequence it is current as of (`asOfSeq`). The C2 applies live messages with
+        `seq > asOfSeq` (ICD-002 sections 1 and 4). Requires `c2.view` (FR-701).
+      parameters:
+        - name: incidentId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+      responses:
+        '200':
+          description: Snapshot.
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/c2.schema.json#/$defs/TelemetrySnapshot
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: |
+        Access token (ADR-0007). Before the identity sprint a development-only scheme is used in
+        local environments.
+  parameters:
+    ContentEncoding:
+      name: Content-Encoding
+      in: header
+      required: false
+      description: Request bodies of field uploads may be gzip-compressed (ADR-0004 rule 9).
+      schema:
+        type: string
+        const: gzip
+  responses:
+    BadRequest:
+      description: |
+        Do not retry unchanged. `reasonCode` examples: `batch.schema-invalid`,
+        `batch.mixed-participation`, `batch.too-large`.
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Problem
+    Unauthorized:
+      description: 'Refresh the token and retry. `reasonCode`: `auth.token-invalid`.'
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Problem
+    Forbidden:
+      description: |
+        Stop collection for that participation and process the downlink pull (it may contain a
+        purge). `reasonCode` examples: `participation.not-owned`, `participation.ended`,
+        `user.blocked`, `incident.access-revoked`.
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Problem
+    NotFound:
+      description: Unknown incident. `reasonCode`, for example `incident.not-found`.
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Problem
+    PayloadTooLarge:
+      description: 'Split the batch. `reasonCode`: `batch.too-large`.'
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Problem
+    TooManyRequests:
+      description: 'Retry after the `Retry-After` interval. `reasonCode`: `rate.limited`.'
+      headers:
+        Retry-After:
+          description: Seconds to wait.
+          schema:
+            type: integer
+            minimum: 0
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Problem
