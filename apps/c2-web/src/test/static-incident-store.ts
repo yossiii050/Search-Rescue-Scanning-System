@@ -1,6 +1,6 @@
 import type { IncidentSummary } from '@sar/contracts';
 import { createStore } from 'zustand/vanilla';
-import type { IncidentState, IncidentStore } from '../features/incident-state';
+import type { IncidentState, IncidentStore, Participant } from '../features/incident-state';
 
 export type StaticIncident = 'exercise' | 'real' | 'unknown-mode' | 'loading' | 'failed';
 
@@ -24,6 +24,7 @@ export function incidentSummary(incidentId: string, mode: string): IncidentSumma
 export function createStaticIncidentStore(
   incident: StaticIncident,
   incidentId: string,
+  participants: readonly Participant[] = [],
 ): IncidentStore {
   const idle = { status: 'idle', lastSeq: undefined } as const;
   const state: IncidentState = {
@@ -31,8 +32,8 @@ export function createStaticIncidentStore(
       incident === 'loading' || incident === 'failed'
         ? undefined
         : incidentSummary(incidentId, incident === 'unknown-mode' ? 'rehearsal' : incident),
-    participants: {},
-    participantIds: [],
+    participants: Object.fromEntries(participants.map((p) => [p.participationId, p])),
+    participantIds: participants.map((p) => p.participationId),
     coverage: undefined,
     streams: {
       telemetry: idle,

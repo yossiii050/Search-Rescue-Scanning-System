@@ -24,7 +24,10 @@ export const MARKER_STYLES: Readonly<Record<string, MarkerStyle>> = {
 };
 const UNKNOWN_STYLE: MarkerStyle = { shape: 'dot', colorToken: '--map-participant-unknown' };
 
-export function markerOf(participant: Participant): ParticipantMarker | undefined {
+export function markerOf(
+  participant: Participant,
+  selectedId?: string,
+): ParticipantMarker | undefined {
   const { position } = participant;
   if (!position) return undefined; // listed in the participant list, not drawn (ICD-002 section 4.1)
   const style =
@@ -35,6 +38,7 @@ export function markerOf(participant: Participant): ParticipantMarker | undefine
     shape: style.shape,
     colorToken: style.colorToken,
     isSimulated: participant.summary?.isSimulated ?? false,
+    isSelected: participant.participationId === selectedId,
     // The server decides what is low accuracy: its threshold is configurable per incident (FR-512, NFR-402).
     lowAccuracyM: position.lowAccuracy ? position.horizontalAccuracyM : undefined,
   };
@@ -47,6 +51,7 @@ const sameMarker = (a: ParticipantMarker, b: ParticipantMarker) =>
   a.shape === b.shape &&
   a.colorToken === b.colorToken &&
   a.isSimulated === b.isSimulated &&
+  a.isSelected === b.isSelected &&
   a.lowAccuracyM === b.lowAccuracyM;
 
 /**
@@ -57,21 +62,30 @@ const sameMarker = (a: ParticipantMarker, b: ParticipantMarker) =>
 export function createParticipantsLayerBuilder() {
   let lastIds: readonly string[] | undefined;
   let lastParticipants: Readonly<Record<string, Participant>> | undefined;
+  let lastSelected: string | undefined;
   let last: ParticipantsLayerDescriptor = { kind: 'participants', id: 'participants', markers: [] };
   const previous = new Map<string, ParticipantMarker>();
 
   return (
     participantIds: readonly string[],
     participants: Readonly<Record<string, Participant>>,
+    selectedId?: string,
   ): ParticipantsLayerDescriptor => {
-    if (participantIds === lastIds && participants === lastParticipants) return last;
+    if (
+      participantIds === lastIds &&
+      participants === lastParticipants &&
+      selectedId === lastSelected
+    ) {
+      return last;
+    }
     lastIds = participantIds;
     lastParticipants = participants;
+    lastSelected = selectedId;
     const markers: ParticipantMarker[] = [];
     let changed = false;
     for (const id of participantIds) {
       const participant = participants[id];
-      const fresh = participant ? markerOf(participant) : undefined;
+      const fresh = participant ? markerOf(participant, selectedId) : undefined;
       if (!fresh) continue;
       const before = previous.get(id);
       const marker = before && sameMarker(before, fresh) ? before : fresh;

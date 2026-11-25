@@ -6,7 +6,7 @@
 export type CancelTimer = () => void;
 
 export interface Clock {
-  /** Milliseconds on a monotonic-enough scale; only differences are meaningful. */
+  /** Milliseconds since the Unix epoch, comparable with server times (a test clock starts wherever the test says). */
   now(): number;
   /** Run `callback` once after `ms` milliseconds. The returned function cancels it. */
   setTimeout(callback: () => void, ms: number): CancelTimer;
