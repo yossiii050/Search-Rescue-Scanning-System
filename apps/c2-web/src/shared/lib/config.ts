@@ -10,30 +10,42 @@ export interface MapConfig {
   glyphsUrl: string;
 }
 
+type FeedAppConfig =
+  | { kind: 'mock'; fixtureUrl: string }
+  | { kind: 'live'; apiBaseUrl: string; hubUrl: string; incidentId?: string };
+
 export interface AppConfig {
   /**
-   * Where live incident data comes from. Only the recorded feed exists until Sprint 2 (the real one).
-   * The kind is the only thing `main.tsx` needs to create the feed (conventions §3 rule 1).
+   * Where live incident data comes from (`mock` by default, or `live` for the SignalR + snapshot feed).
+   * The choice is made once, in `main.tsx` (conventions §3 rule 1).
    */
-  feed: { kind: 'mock'; fixtureUrl: string };
+  feed: FeedAppConfig;
   map: MapConfig;
 }
 
 type Env = Record<string, string | boolean | undefined>;
 
 export function readConfig(env: Env = import.meta.env): AppConfig {
-  const kind = env.VITE_FEED;
-  if (kind !== 'mock') {
+  const rawKind = env.VITE_FEED;
+  const kind = rawKind === undefined || rawKind === '' ? 'mock' : rawKind;
+  if (kind !== 'mock' && kind !== 'live') {
     throw new Error(
-      `VITE_FEED must be "mock" (the real feed arrives in Sprint 2, see .env.example), got ${JSON.stringify(kind)}`,
+      `VITE_FEED must be "mock" or "live" (default "mock", see .env.example), got ${JSON.stringify(rawKind)}`,
     );
   }
-  const fixtureUrl = env.VITE_MOCK_FIXTURE_URL;
-  if (typeof fixtureUrl !== 'string' || fixtureUrl === '') {
-    throw new Error(
-      `VITE_MOCK_FIXTURE_URL must be the URL of a mock fixture (see .env.example), got ${JSON.stringify(fixtureUrl)}`,
-    );
-  }
+
+  const feed: FeedAppConfig =
+    kind === 'mock'
+      ? { kind: 'mock', fixtureUrl: readMockFixtureUrl(env) }
+      : {
+          kind: 'live',
+          apiBaseUrl: requiredUrl(env, 'VITE_API_BASE_URL'),
+          hubUrl: requiredUrl(env, 'VITE_HUB_URL'),
+          ...(typeof env.VITE_INCIDENT_ID === 'string' && env.VITE_INCIDENT_ID !== ''
+            ? { incidentId: env.VITE_INCIDENT_ID }
+            : {}),
+        };
+
   const glyphsUrl = requiredUrl(env, 'VITE_MAP_GLYPHS');
   if (!glyphsUrl.includes('{fontstack}') || !glyphsUrl.includes('{range}')) {
     throw new Error(
@@ -41,13 +53,23 @@ export function readConfig(env: Env = import.meta.env): AppConfig {
     );
   }
   return {
-    feed: { kind, fixtureUrl },
+    feed,
     map: {
       vectorTileJsonUrl: requiredUrl(env, 'VITE_MAP_VECTOR_TILEJSON'),
       terrainTileJsonUrl: requiredUrl(env, 'VITE_MAP_TERRAIN_TILEJSON'),
       glyphsUrl,
     },
   };
+}
+
+function readMockFixtureUrl(env: Env): string {
+  const fixtureUrl = env.VITE_MOCK_FIXTURE_URL;
+  if (typeof fixtureUrl !== 'string' || fixtureUrl === '') {
+    throw new Error(
+      `VITE_MOCK_FIXTURE_URL must be the URL of a mock fixture (see .env.example), got ${JSON.stringify(fixtureUrl)}`,
+    );
+  }
+  return fixtureUrl;
 }
 
 function requiredUrl(env: Env, name: string): string {

@@ -8,7 +8,7 @@ export interface ManualClock extends Clock {
 }
 
 /** A clock that only moves when a test says so (conventions §9 rule 4). */
-export function createManualClock(start = 0): ManualClock {
+export function createManualClock(start = 0, random: () => number = () => 0.5): ManualClock {
   let current = start;
   let nextId = 0;
   const timers = new Map<number, { at: number; callback: () => void }>();
@@ -24,6 +24,7 @@ export function createManualClock(start = 0): ManualClock {
 
   return {
     now: () => current,
+    random,
     setTimeout(callback, ms): CancelTimer {
       const id = nextId++;
       timers.set(id, { at: current + Math.max(0, ms), callback });

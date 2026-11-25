@@ -13,6 +13,8 @@
   --color-focus: #7dd3fc;
   --color-warning-bg: #ffb020;
   --color-warning-text: #1a1200;
+  --color-danger-bg: #b91c1c;
+  --color-danger-text: #fef2f2;
 
   /* Map palette (read by map-rendering through shared/styles/token-color) */
   --map-land: #151f2b;

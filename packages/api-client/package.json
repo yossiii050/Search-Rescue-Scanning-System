@@ -1,0 +1,30 @@
+{
+  "name": "@sar/api-client",
+  "private": true,
+  "version": "0.0.0",
+  "description": "TypeScript HTTP API clients generated from contracts/openapi/*.v1.yaml (ADR-0004, ADR-0008).",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "generate": "node scripts/generate.mjs",
+    "generate:check": "node scripts/generate.mjs --check",
+    "pretypecheck": "npm run build -w @sar/contracts",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "prebuild": "npm run build -w @sar/contracts",
+    "build": "tsc -p tsconfig.json",
+    "pretest": "npm run build -w @sar/contracts",
+    "test": "npm run generate:check && npm run build && node --test \"dist/test/*.test.js\""
+  },
+  "dependencies": {
+    "@sar/contracts": "0.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.6",
+    "typescript": "5.9.3",
+    "yaml": "2.9.1"
+  }
+}

@@ -18,6 +18,20 @@ export type StreamSnapshot =
 export type MessageHandler = (message: AnyLiveMessage) => void;
 export type Unsubscribe = () => void;
 
+/** Connection state of the live transport (ICD-002 section 1.1). */
+export type HubConnectionStatus = 'disconnected' | 'connecting' | 'connected' | 'reconnecting';
+
+/** Health status of one stream as observed by the feed (ICD-002 section 1.1). */
+export type FeedStreamStatus = 'idle' | 'loading' | 'live' | 'resyncing' | 'failed' | 'unavailable';
+
+/** Connection health, per-stream status, and server clock offset exposed by a feed. */
+export interface FeedHealth {
+  connection: HubConnectionStatus;
+  streams: Readonly<Record<StreamName, FeedStreamStatus>>;
+  /** Estimated `serverTime - localTime` in milliseconds (ICD-002 section 2.1). Zero for recorded playback. */
+  serverClockOffsetMs: number;
+}
+
 export interface FeedInfo {
   incidentId: string;
   streams: readonly StreamName[];
@@ -40,4 +54,8 @@ export interface LiveIncidentFeed {
   describe(): Promise<FeedInfo>;
   subscribe(handler: MessageHandler): Unsubscribe;
   loadSnapshot(stream: StreamName): Promise<StreamSnapshot>;
+  /** Current connection/stream health and server clock offset (ICD-002 sections 1.1 and 2.1). */
+  getHealth?(): FeedHealth;
+  /** Subscribe to updates of `getHealth()`. */
+  subscribeHealth?(listener: () => void): Unsubscribe;
 }

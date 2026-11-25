@@ -2,10 +2,10 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { I18nextProvider } from 'react-i18next';
 import { BrowserRouter } from 'react-router';
-import { AppRoutes, createI18n } from './features/app-shell';
+import { AppRoutes, createI18n, FeedHealthProvider } from './features/app-shell';
 import { createIncidentStore, IncidentStoreProvider } from './features/incident-state';
 import { createFeed } from './features/live-feed';
-import { systemClock } from './shared/lib/clock';
+import { systemClock, type Clock } from './shared/lib/clock';
 import { readConfig } from './shared/lib/config';
 import { NowProvider } from './shared/lib/use-now';
 import { createUiStore, UiStateProvider } from './shared/ui-state/ui-state';
@@ -13,13 +13,35 @@ import './shared/styles/global.css';
 
 const config = readConfig(); // fail at startup, with a clear message, when the configuration is invalid
 
+function incidentIdFromLocation(fallback: string | undefined): string {
+  const match = /^\/incidents\/([^/]+)/.exec(window.location.pathname);
+  return match?.[1] ? decodeURIComponent(match[1]) : (fallback ?? '');
+}
+
 // Composition root (conventions §2 rule 8): the feed is created once, from configuration; the
 // incident state receives it as a `LiveIncidentFeed` and knows nothing else about it.
-const feed = createFeed({
-  kind: config.feed.kind,
-  fixture: config.feed.fixtureUrl,
-  clock: systemClock,
-});
+const feed =
+  config.feed.kind === 'mock'
+    ? createFeed({
+        kind: 'mock',
+        fixture: config.feed.fixtureUrl,
+        clock: systemClock,
+      })
+    : createFeed({
+        kind: 'live',
+        incidentId: incidentIdFromLocation(config.feed.incidentId),
+        apiBaseUrl: config.feed.apiBaseUrl,
+        hubUrl: config.feed.hubUrl,
+        clock: systemClock,
+      });
+
+// Server-time clock for displayed elapsed durations ("time since last update", ICD-002 §2.1, D3).
+const serverClock: Clock = {
+  now: () => systemClock.now() + (feed.getHealth?.().serverClockOffsetMs ?? 0),
+  setTimeout: systemClock.setTimeout,
+  ...(systemClock.random ? { random: systemClock.random } : {}),
+};
+
 const incidentStore = createIncidentStore(feed);
 const uiStore = createUiStore();
 incidentStore.start();
@@ -30,15 +52,17 @@ if (!root) throw new Error('Missing #root element');
 createRoot(root).render(
   <StrictMode>
     <I18nextProvider i18n={createI18n()}>
-      <IncidentStoreProvider incidentStore={incidentStore}>
-        <UiStateProvider uiStore={uiStore}>
-          <NowProvider>
-            <BrowserRouter>
-              <AppRoutes />
-            </BrowserRouter>
-          </NowProvider>
-        </UiStateProvider>
-      </IncidentStoreProvider>
+      <FeedHealthProvider feed={feed}>
+        <IncidentStoreProvider incidentStore={incidentStore}>
+          <UiStateProvider uiStore={uiStore}>
+            <NowProvider clock={serverClock}>
+              <BrowserRouter>
+                <AppRoutes />
+              </BrowserRouter>
+            </NowProvider>
+          </UiStateProvider>
+        </IncidentStoreProvider>
+      </FeedHealthProvider>
     </I18nextProvider>
   </StrictMode>,
 );

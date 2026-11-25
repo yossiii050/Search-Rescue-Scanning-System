@@ -477,3 +477,21 @@ describe('parseFixture', () => {
     }
   });
 });
+
+describe('MockFeed health and server clock offset (ICD-002 §6, D3)', () => {
+  test('keeps serverClockOffsetMs at 0 and updates stream health as snapshots load', async () => {
+    const feed = new MockFeed(sample(), createManualClock(5_000));
+    expect(feed.getHealth().serverClockOffsetMs).toBe(0);
+    expect(feed.getHealth().connection).toBe('connected');
+
+    await feed.describe();
+    await feed.loadSnapshot('telemetry');
+    await feed.loadSnapshot('operations');
+
+    expect(feed.getHealth()).toEqual({
+      connection: 'connected',
+      streams: { telemetry: 'live', operations: 'live', coverage: 'unavailable' },
+      serverClockOffsetMs: 0,
+    });
+  });
+});
