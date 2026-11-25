@@ -34,7 +34,7 @@ An issue number and a PR number or branch (default: the current branch against `
 8. **Tests (ADR-0012 §8):** unit tests present and meaningful; integration tests where storage or the bus is touched; no skipped or weakened tests; CI green.
 9. **Security and privacy:** no secrets; sensitive fields not leaked; input validated at boundaries.
 10. **Docs:** READMEs, ADRs, and architecture updated where behavior or structure changed; localization resources for new codes (ADR-0017).
-11. **Quality:** readability, naming, error handling, conventions in `CLAUDE.md`.
+11. **Quality:** readability, naming, error handling, conventions in `AGENTS.md`.
 
 ## Output
 

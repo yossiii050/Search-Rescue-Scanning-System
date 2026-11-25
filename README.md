@@ -79,4 +79,4 @@ If the repository becomes public or moves to a paid plan, enable branch protecti
 
 ## Claude Code
 
-Project instructions are in [CLAUDE.md](CLAUDE.md). Subagents (`reviewer`, `qa`) are in `.claude/agents/`; skills (`/start-task`, `/new-adr`) are in `.claude/skills/`.
+Agent-neutral project rules are in [AGENTS.md](AGENTS.md); Claude Code specifics are in [CLAUDE.md](CLAUDE.md), which imports it. Subagents (`reviewer`, `qa`) are in `.claude/agents/`; skills (`/start-task`, `/new-adr`) are in `.claude/skills/`.

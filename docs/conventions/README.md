@@ -1,6 +1,6 @@
 # Conventions
 
-Per-area coding conventions. General conventions are in `CLAUDE.md`.
+Per-area coding conventions. General conventions are in `AGENTS.md`.
 
 | Document | Area | Status |
 |---|---|---|
