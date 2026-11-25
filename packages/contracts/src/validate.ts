@@ -143,7 +143,8 @@ export function validateFixture(data: unknown): ValidationResult<MockFixture> {
     }
   }
   // Anything the focused checks do not cover (missing top-level fields, wrong version, ...).
-  const covered = (path: string) => path.startsWith('/snapshots/') || /^\/messages\/\d+/.test(path);
+  const covered = (path: string) =>
+    path.startsWith('/snapshots/') || /^\/messages\/\d+\/message(\/|$)/.test(path);
   for (const issue of shape.issues) {
     if (!covered(issue.path) && issue.message !== 'must match exactly one schema in oneOf')
       issues.push(issue);

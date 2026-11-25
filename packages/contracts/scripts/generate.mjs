@@ -41,6 +41,17 @@ function strip(node) {
   if (node.not && typeof node.not === 'object' && Object.keys(node.not).length === 0) return false;
   if (typeof node.$ref === 'string') return { $ref: node.$ref.replace(REF_FILE, '#') };
   const out = {};
+  // An open object (no declared properties) is `Record<string, unknown>`, not the looser `{}`.
+  if (
+    node.type === 'object' &&
+    !node.properties &&
+    !node.allOf &&
+    !node.oneOf &&
+    !node.anyOf &&
+    !node.additionalProperties
+  ) {
+    out.tsType = 'Record<string, unknown>';
+  }
   for (const [key, value] of Object.entries(node)) {
     if (key === 'x-classification') continue;
     if (DATA_KEYS.has(key)) out[key] = value;

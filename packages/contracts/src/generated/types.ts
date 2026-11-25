@@ -95,7 +95,7 @@ export type DownlinkIncidentDisconnect = DownlinkMessageCommon & {
   /**
    * Type-specific; codes and data only (NFR-1002).
    */
-  payload?: {};
+  payload?: Record<string, unknown>;
 };
 /**
  * Downlink message `participation-removed`.
@@ -108,7 +108,7 @@ export type DownlinkParticipationRemoved = DownlinkMessageCommon & {
   /**
    * Type-specific; codes and data only (NFR-1002).
    */
-  payload?: {};
+  payload?: Record<string, unknown>;
 };
 /**
  * Downlink message `user-blocked`.
@@ -121,7 +121,7 @@ export type DownlinkUserBlocked = DownlinkMessageCommon & {
   /**
    * Type-specific; codes and data only (NFR-1002).
    */
-  payload?: {};
+  payload?: Record<string, unknown>;
 };
 /**
  * Downlink message `purge-incident-data`.
@@ -134,7 +134,7 @@ export type DownlinkPurgeIncidentData = DownlinkMessageCommon & {
   /**
    * Type-specific; codes and data only (NFR-1002).
    */
-  payload?: {};
+  payload?: Record<string, unknown>;
 };
 /**
  * Downlink message `check-out-confirmed`.
@@ -147,7 +147,7 @@ export type DownlinkCheckOutConfirmed = DownlinkMessageCommon & {
   /**
    * Type-specific; codes and data only (NFR-1002).
    */
-  payload?: {};
+  payload?: Record<string, unknown>;
 };
 /**
  * Downlink message `priority-event-resolved`.
@@ -160,7 +160,7 @@ export type DownlinkPriorityEventResolved = DownlinkMessageCommon & {
   /**
    * Type-specific; codes and data only (NFR-1002).
    */
-  payload?: {};
+  payload?: Record<string, unknown>;
 };
 /**
  * POST /v1/telemetry/priority-events body (ICD-001 section 3). One variant per event type, discriminated by `type`; a new type is an additive new variant.
@@ -355,7 +355,7 @@ export interface Problem {
   /**
    * Reason-specific data, for example what changed, by whom, and when for a 409 (ADR-0015).
    */
-  data?: {};
+  data?: Record<string, unknown>;
 }
 /**
  * GeoJSON Point (RFC 7946), WGS 84, [lon, lat].
@@ -662,7 +662,7 @@ export interface LiveMessage {
   stream: Code;
   seq?: number;
   time: Time;
-  data: {};
+  data: Record<string, unknown>;
 }
 /**
  * Latest accepted position of one participation (ICD-002 section 5.1).
@@ -731,7 +731,7 @@ export interface CoverageItem {
   /**
    * Reserved (FR-615).
    */
-  elevation?: {};
+  elevation?: Record<string, unknown>;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -936,7 +936,7 @@ export interface EventEnvelope {
   incidentid: Uuid;
   streamseq?: number;
   dataschema?: string;
-  data: {};
+  data: Record<string, unknown>;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema

@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { fixturePath } from './helpers.js';
 
-const cli = new URL('../cli.js', import.meta.url).pathname;
+const cli = fileURLToPath(new URL('../cli.js', import.meta.url));
 const run = (...files: string[]) =>
   spawnSync(process.execPath, [cli, ...files], { encoding: 'utf8' });
 
