@@ -42,14 +42,18 @@ public static class AuthorizationServiceExtensions
         services.AddOptions<DevelopmentAuthenticationOptions>().BindConfiguration(DevelopmentAuthenticationOptions.Section).ValidateOnStart();
         services.AddSingleton<IValidateOptions<DevelopmentAuthenticationOptions>, DevelopmentAuthenticationValidator>();
 
-        // The authentication services are always registered, so a service that calls UseAuthentication() starts with or
-        // without the development scheme. The real handler (Keycloak, Sprint 4) is added by the service.
-        var authentication = services.AddAuthentication();
-        if (builder.Configuration.GetSection(DevelopmentAuthenticationOptions.Section).GetValue<bool>("Enabled"))
+        // The scheme is always registered; the handler authenticates only when Sar:Authorization:Development:Enabled is true and the
+        // environment is Development, and the default scheme follows the setting when the options are first read. Nothing reads the
+        // configuration at registration time, so test hosts and late configuration sources behave like the real one.
+        services.AddAuthentication()
+            .AddScheme<AuthenticationSchemeOptions, DevelopmentAuthenticationHandler>(DevelopmentAuthenticationHandler.SchemeName, _ => { });
+        services.AddOptions<AuthenticationOptions>().Configure<IOptions<DevelopmentAuthenticationOptions>>((authentication, development) =>
         {
-            authentication.AddScheme<AuthenticationSchemeOptions, DevelopmentAuthenticationHandler>(DevelopmentAuthenticationHandler.SchemeName, _ => { });
-            services.Configure<AuthenticationOptions>(o => o.DefaultScheme = DevelopmentAuthenticationHandler.SchemeName);
-        }
+            if (development.Value.Enabled)
+            {
+                authentication.DefaultScheme = DevelopmentAuthenticationHandler.SchemeName;
+            }
+        });
 
         services.AddAuthorization();
         return builder;

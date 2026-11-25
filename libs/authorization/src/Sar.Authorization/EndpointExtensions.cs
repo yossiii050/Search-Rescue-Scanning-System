@@ -37,24 +37,71 @@ public static class EndpointExtensions
         builder.Add(endpoint => endpoint.FilterFactories.Add((_, next) => async invocation =>
         {
             var http = invocation.HttpContext;
-            var evaluator = http.RequestServices.GetRequiredService<ICapabilityEvaluator>();
             var resolved = scope is null ? IncidentScope.None : await scope(http).ConfigureAwait(false);
-            var decision = evaluator.Evaluate(http.User, capability, resolved);
-            if (decision.Granted)
-            {
-                return await next(invocation).ConfigureAwait(false);
-            }
-
-            var logger = SecurityLog.Create(http.RequestServices.GetRequiredService<ILoggerFactory>());
-            SecurityLog.Denied(logger, SubjectOf(http), capability, decision.Reason!);
-            var status = decision.Reason == DenyReasons.Unauthenticated ? StatusCodes.Status401Unauthorized : StatusCodes.Status403Forbidden;
-            var problem = new ProblemDetails { Status = status };
-            problem.Extensions["reasonCode"] = decision.Reason;
-            return Results.Problem(problem);
+            return CapabilityGuard.Check(http, capability, resolved) ?? await next(invocation).ConfigureAwait(false);
         }));
         return builder;
     }
 
-    internal static string SubjectOf(HttpContext http) =>
+    /// <summary>
+    /// Declares the capability of an endpoint that checks it itself with <see cref="CapabilityGuard"/> (because the scope comes from
+    /// the request body, which is not bound when an endpoint filter resolves the scope). The route-table test still sees the capability.
+    /// </summary>
+    public static TBuilder DeclareCapability<TBuilder>(this TBuilder builder, string capability)
+        where TBuilder : IEndpointConventionBuilder
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        ArgumentException.ThrowIfNullOrWhiteSpace(capability);
+        builder.WithMetadata(new CapabilityRequirement(capability));
+        return builder;
+    }
+}
+
+/// <summary>Imperative capability check for handlers that need the parsed request to know the scope.</summary>
+public static class CapabilityGuard
+{
+    /// <summary>Null when the caller holds the capability in the scope; otherwise the Problem Details result (401 or 403) and a security event.</summary>
+    public static IResult? Check(HttpContext http, string capability, IncidentScope scope)
+    {
+        ArgumentNullException.ThrowIfNull(http);
+        var decision = http.RequestServices.GetRequiredService<ICapabilityEvaluator>().Evaluate(http.User, capability, scope);
+        if (decision.Granted)
+        {
+            return null;
+        }
+
+        var logger = SecurityLog.Create(http.RequestServices.GetRequiredService<ILoggerFactory>());
+        SecurityLog.Denied(logger, SubjectOf(http), capability, decision.Reason!);
+        var status = decision.Reason == DenyReasons.Unauthenticated ? StatusCodes.Status401Unauthorized : StatusCodes.Status403Forbidden;
+        var problem = new ProblemDetails { Status = status };
+        problem.Extensions["reasonCode"] = decision.Reason;
+        return Results.Problem(problem);
+    }
+
+    /// <summary>
+    /// Early check for a handler that learns the scope only after parsing the body: null when the caller holds the capability in at
+    /// least one scope (an unrestricted grant or an Exercise-only grant); otherwise the 401 or 403 result and a security event. The
+    /// scoped check (<see cref="Check"/>) follows once the scope is known, so an unauthorized caller never has its body parsed.
+    /// </summary>
+    public static IResult? CheckHeldInAnyScope(HttpContext http, string capability)
+    {
+        ArgumentNullException.ThrowIfNull(http);
+        var evaluator = http.RequestServices.GetRequiredService<ICapabilityEvaluator>();
+        var unrestricted = evaluator.Evaluate(http.User, capability, IncidentScope.None);
+        if (unrestricted.Granted || evaluator.Evaluate(http.User, capability, IncidentScope.Of("exercise")).Granted)
+        {
+            return null;
+        }
+
+        var logger = SecurityLog.Create(http.RequestServices.GetRequiredService<ILoggerFactory>());
+        var reason = unrestricted.Reason!;
+        SecurityLog.Denied(logger, SubjectOf(http), capability, reason);
+        var status = reason == DenyReasons.Unauthenticated ? StatusCodes.Status401Unauthorized : StatusCodes.Status403Forbidden;
+        var problem = new ProblemDetails { Status = status };
+        problem.Extensions["reasonCode"] = reason == DenyReasons.ScopeNotSatisfied ? DenyReasons.CapabilityMissing : reason;
+        return Results.Problem(problem);
+    }
+
+    private static string SubjectOf(HttpContext http) =>
         http.User.Identity?.IsAuthenticated == true ? http.User.Identity.Name ?? "unknown" : "anonymous";
 }

@@ -78,21 +78,29 @@ public sealed class InfrastructureFixture : IAsyncLifetime
     public static ProbeDbContext NewContext(string connectionString) =>
         new(new DbContextOptionsBuilder<ProbeDbContext>().UseNpgsql(connectionString).Options);
 
+    public static SchemaDbContext NewSchemaContext(string connectionString) =>
+        new(new DbContextOptionsBuilder<SchemaDbContext>().UseNpgsql(connectionString).Options);
+
     public NatsEventBus CreateBus() =>
         new(Microsoft.Extensions.Options.Options.Create(new MessagingOptions { Url = NatsUrl }), NullLogger<NatsEventBus>.Instance);
 
     /// <summary>Relay over <paramref name="bus"/> and the database, driven by the tests (<c>RunOnceAsync</c>).</summary>
-    public static OutboxRelay<ProbeDbContext> CreateRelay(string connectionString, IEventBus bus, OutboxRelayOptions? options = null)
+    public static OutboxRelay<ProbeDbContext> CreateRelay(string connectionString, IEventBus bus, OutboxRelayOptions? options = null) =>
+        CreateRelay<ProbeDbContext>(connectionString, bus, null, options);
+
+    public static OutboxRelay<TContext> CreateRelay<TContext>(string connectionString, IEventBus bus, Func<string, TContext>? unused, OutboxRelayOptions? options = null)
+        where TContext : DbContext
     {
+        _ = unused;
         var services = new ServiceCollection();
-        services.AddDbContext<ProbeDbContext>(o => o.UseNpgsql(connectionString));
+        services.AddDbContext<TContext>(o => o.UseNpgsql(connectionString));
         var provider = services.BuildServiceProvider();
-        return new OutboxRelay<ProbeDbContext>(
+        return new OutboxRelay<TContext>(
             provider.GetRequiredService<IServiceScopeFactory>(),
             bus,
             Microsoft.Extensions.Options.Options.Create(options ?? new OutboxRelayOptions()),
             TimeProvider.System,
-            NullLogger<OutboxRelay<ProbeDbContext>>.Instance);
+            NullLogger<OutboxRelay<TContext>>.Instance);
     }
 }
 
@@ -136,4 +144,15 @@ public sealed class HangingBus : IEventBus
 
     public Task PublishAsync(EventEnvelope envelope, CancellationToken cancellationToken = default) =>
         Task.Delay(Timeout.Infinite, cancellationToken);
+}
+
+/// <summary>A context whose tables, including the outbox, live in a schema other than <c>public</c>.</summary>
+public sealed class SchemaDbContext(DbContextOptions<SchemaDbContext> options) : DbContext(options)
+{
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        ArgumentNullException.ThrowIfNull(modelBuilder);
+        modelBuilder.HasDefaultSchema("svc");
+        modelBuilder.AddOutbox();
+    }
 }
