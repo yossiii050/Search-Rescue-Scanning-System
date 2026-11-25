@@ -1,0 +1,19 @@
+{
+  "legend": {
+    "title": "Map layers",
+    "layers": {
+      "searchArea": "Search area",
+      "referencePoints": "Reference points",
+      "participants": "Participants"
+    },
+    "symbols": {
+      "ok": "Communicating normally",
+      "noComms": "No comms",
+      "lostContact": "Lost contact",
+      "simulated": "Simulated participant",
+      "lowAccuracy": "Low position accuracy",
+      "searchArea": "Search area boundary",
+      "referencePoint": "Primary reference point"
+    }
+  }
+}

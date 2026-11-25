@@ -1,0 +1,107 @@
+.legend {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.title {
+  padding: 0;
+  font-size: var(--font-size-3);
+  font-weight: 600;
+}
+
+.layers,
+.symbols {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.layers > li {
+  margin-block-start: var(--space-3);
+}
+
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 600;
+}
+
+.symbols {
+  margin-block-start: var(--space-2);
+  margin-inline-start: var(--space-6);
+}
+
+.symbols li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-1);
+}
+
+.swatch {
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+
+.participantOk {
+  border-radius: 50%;
+  background: var(--map-participant-ok);
+}
+
+.participantNoComms {
+  border: 3px solid var(--map-participant-no-comms);
+  border-radius: 50%;
+}
+
+.participantLostContact {
+  border: 3px solid var(--map-participant-lost-contact);
+  border-radius: 50%;
+}
+
+.participantLostContact::before,
+.participantLostContact::after {
+  content: '';
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 15%;
+  inline-size: 70%;
+  block-size: 2px;
+  background: var(--map-participant-lost-contact);
+}
+
+.participantLostContact::before {
+  transform: translateY(-50%) rotate(45deg);
+}
+
+.participantLostContact::after {
+  transform: translateY(-50%) rotate(-45deg);
+}
+
+.participantSimulated {
+  border: 2px solid var(--map-participant-simulated);
+  border-radius: 50%;
+}
+
+.participantLowAccuracy {
+  border: 1px solid var(--map-accuracy);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--map-accuracy) 25%, transparent);
+}
+
+.searchArea {
+  border: 3px solid var(--map-search-area);
+  border-radius: 50%;
+}
+
+.referencePoint {
+  inline-size: 0.75rem;
+  block-size: 0.75rem;
+  background: var(--map-reference-point);
+  transform: rotate(45deg);
+}

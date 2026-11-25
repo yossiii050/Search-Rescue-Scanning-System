@@ -5,7 +5,11 @@
  */
 
 /** How a marker is drawn. The shape carries the meaning too, so it never depends on color alone (NFR-904). */
-export type MarkerShape = 'dot' | 'ring' | 'cross';
+export type MarkerShape = 'dot' | 'ring' | 'cross' | 'diamond';
+
+/** Layer ids, in drawing order from the bottom (FR-702). They are also the keys of the layer visibility. */
+export const LAYER_IDS = ['search-area', 'reference-points', 'participants'] as const;
+export type LayerId = (typeof LAYER_IDS)[number];
 
 export interface ParticipantMarker {
   /** participationId */
@@ -17,7 +21,7 @@ export interface ParticipantMarker {
   colorToken: string;
   /** Simulated participants get a second outline (FR-308 AC 3). */
   isSimulated: boolean;
-  /** Horizontal accuracy in metres, present only when it is worse than the low-accuracy threshold (FR-512). */
+  /** Reported horizontal accuracy in metres, present only when the server flags it as low (FR-512). */
   lowAccuracyM: number | undefined;
 }
 
@@ -27,5 +31,30 @@ export interface ParticipantsLayerDescriptor {
   markers: readonly ParticipantMarker[];
 }
 
-/** Grows with each layer (search area and reference points in S1-09, coverage later). */
-export type LayerDescriptor = ParticipantsLayerDescriptor;
+interface ReferencePointMarker {
+  id: string;
+  position: readonly [lon: number, lat: number];
+  shape: MarkerShape;
+  colorToken: string;
+}
+
+/** Reference points (FR-702); only the primary reference point of the incident exists in Sprint 1. */
+export interface ReferencePointsLayerDescriptor {
+  kind: 'reference-points';
+  id: 'reference-points';
+  points: readonly ReferencePointMarker[];
+}
+
+/** The search area as closed rings of `[lon, lat]` (the outline of the geometry the server sends, ICD-002 section 5.5). */
+export interface SearchAreaLayerDescriptor {
+  kind: 'search-area';
+  id: 'search-area';
+  rings: readonly (readonly (readonly [lon: number, lat: number])[])[];
+  colorToken: string;
+}
+
+/** Grows with each layer (tasks, coverage, gaps later). */
+export type LayerDescriptor =
+  | SearchAreaLayerDescriptor
+  | ReferencePointsLayerDescriptor
+  | ParticipantsLayerDescriptor;

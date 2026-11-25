@@ -4,7 +4,11 @@ import { useControl, useMap } from 'react-map-gl/maplibre';
 import type { Clock } from '../../../shared/lib/clock';
 import { readTokenRgba } from '../../../shared/styles/token-color';
 import type { LayerDescriptor, ParticipantMarker } from '../../map-layers';
-import { buildParticipantLayers } from '../model/deck-layers';
+import {
+  buildParticipantLayers,
+  buildReferencePointLayers,
+  buildSearchAreaLayers,
+} from '../model/deck-layers';
 import { createIconAtlas, type IconAtlas } from '../model/icon-atlas';
 import { createPositionAnimator } from '../model/position-animator';
 
@@ -39,20 +43,23 @@ export function DeckLayers({
     const draw = () => {
       frame.current = undefined;
       const { positions, animating } = animator.positionsAt(clock.now());
-      const hasParticipants = latest.current.some((layer) => layer.kind === 'participants');
-      if (hasParticipants) atlas.current ??= createIconAtlas();
+      const needsAtlas = latest.current.some(
+        (layer) => layer.kind === 'participants' || layer.kind === 'reference-points',
+      );
+      if (needsAtlas) atlas.current ??= createIconAtlas();
+      const elevation = (lon: number, lat: number) => map?.queryTerrainElevation([lon, lat]) ?? 0;
+      const area = { color: readTokenRgba, atlas: atlas.current as IconAtlas, elevation };
       overlay.setProps({
-        layers: latest.current.flatMap((layer) =>
-          layer.kind === 'participants'
-            ? buildParticipantLayers({
-                descriptor: layer,
-                positions,
-                color: readTokenRgba,
-                atlas: atlas.current as IconAtlas,
-                elevation: (lon, lat) => map?.queryTerrainElevation([lon, lat]) ?? 0,
-              })
-            : [],
-        ),
+        layers: latest.current.flatMap((layer) => {
+          switch (layer.kind) {
+            case 'search-area':
+              return buildSearchAreaLayers(layer, area);
+            case 'reference-points':
+              return buildReferencePointLayers(layer, area);
+            case 'participants':
+              return buildParticipantLayers({ descriptor: layer, positions, ...area });
+          }
+        }),
       });
       if (animating) frame.current = requestAnimationFrame(draw);
     };
