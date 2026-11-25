@@ -1,0 +1,60 @@
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Sar.Hosting;
+
+namespace Sar.Authorization;
+
+/// <summary>Marks an endpoint as guarded by a capability. Tests enumerate the route table through it (every endpoint declares one).</summary>
+/// <param name="Capability">The capability name, for example <c>incidents.create</c>.</param>
+public sealed record CapabilityRequirement(string Capability);
+
+public static class EndpointExtensions
+{
+    /// <summary>
+    /// Requires <paramref name="capability"/> on a minimal-API endpoint (ADR-0013 rule 1). Unauthenticated: <c>401</c>;
+    /// authenticated without the capability or outside its scope: <c>403</c> with Problem Details
+    /// (<c>capability.missing</c> or <c>capability.scope-not-satisfied</c>), and a security event is logged (NFR-605).
+    /// </summary>
+    /// <param name="builder">The endpoint.</param>
+    /// <param name="capability">Capability name (see <see cref="Capabilities"/>).</param>
+    /// <param name="scope">
+    /// Resolves what the action is about, for scope qualifiers (<c>E</c>): usually the mode of the incident in the route or body.
+    /// Without it the scope is unknown and an Exercise-only grant does not apply.
+    /// </param>
+    public static TBuilder RequireCapability<TBuilder>(
+        this TBuilder builder,
+        string capability,
+        Func<HttpContext, ValueTask<IncidentScope>>? scope = null)
+        where TBuilder : IEndpointConventionBuilder
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        ArgumentException.ThrowIfNullOrWhiteSpace(capability);
+
+        builder.WithMetadata(new CapabilityRequirement(capability));
+        builder.Add(endpoint => endpoint.FilterFactories.Add((_, next) => async invocation =>
+        {
+            var http = invocation.HttpContext;
+            var evaluator = http.RequestServices.GetRequiredService<ICapabilityEvaluator>();
+            var resolved = scope is null ? IncidentScope.None : await scope(http).ConfigureAwait(false);
+            var decision = evaluator.Evaluate(http.User, capability, resolved);
+            if (decision.Granted)
+            {
+                return await next(invocation).ConfigureAwait(false);
+            }
+
+            var logger = SecurityLog.Create(http.RequestServices.GetRequiredService<ILoggerFactory>());
+            SecurityLog.Denied(logger, SubjectOf(http), capability, decision.Reason!);
+            var status = decision.Reason == DenyReasons.Unauthenticated ? StatusCodes.Status401Unauthorized : StatusCodes.Status403Forbidden;
+            var problem = new ProblemDetails { Status = status };
+            problem.Extensions["reasonCode"] = decision.Reason;
+            return Results.Problem(problem);
+        }));
+        return builder;
+    }
+
+    internal static string SubjectOf(HttpContext http) =>
+        http.User.Identity?.IsAuthenticated == true ? http.User.Identity.Name ?? "unknown" : "anonymous";
+}

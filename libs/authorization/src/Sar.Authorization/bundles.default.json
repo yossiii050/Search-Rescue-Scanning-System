@@ -1,0 +1,22 @@
+{
+  "Bundles": {
+    "incident-commander": [
+      { "Capability": "incidents.create" },
+      { "Capability": "c2.view" },
+      { "Capability": "participants.view" }
+    ],
+    "c2-operator": [
+      { "Capability": "incidents.create" },
+      { "Capability": "c2.view" },
+      { "Capability": "participants.view" }
+    ],
+    "exercise-controller": [
+      { "Capability": "incidents.create", "Scope": "exercise" },
+      { "Capability": "c2.view" },
+      { "Capability": "participants.view" },
+      { "Capability": "simulation.manage", "Scope": "exercise" }
+    ],
+    "trained": [{ "Capability": "scan.operate" }],
+    "casual": [{ "Capability": "scan.operate" }]
+  }
+}
