@@ -134,7 +134,11 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
-          $ref: '#/components/responses/NotFound'
+          description: 'Unknown incident. `reasonCode`: `incident.not-found`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
         '422':
           description: 'Not an Exercise incident (`incident.not-exercise`, FR-513 AC 1) or not open (`incident.not-open`).'
           content:
