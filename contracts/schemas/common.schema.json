@@ -1,0 +1,235 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sar.local/contracts/schemas/common.schema.json",
+  "title": "Common definitions",
+  "description": "Shared primitives for all contracts (docs/icd/README.md, common conventions).",
+  "$defs": {
+    "Uuid": {
+      "type": "string",
+      "format": "uuid",
+      "description": "UUID string."
+    },
+    "Time": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+      "description": "RFC 3339 UTC with milliseconds (NFR-1003)."
+    },
+    "Code": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "Open-catalog value: lower-case kebab-case code, validated against the active catalog at runtime (NFR-1103)."
+    },
+    "ReasonCode": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)+$",
+      "description": "Machine-readable reason, for example `batch.schema-invalid`. Never display text (NFR-1002)."
+    },
+    "Problem": {
+      "description": "RFC 9457 Problem Details with a machine-readable reasonCode and no display text (ADR-0004 rule 7).",
+      "type": "object",
+      "required": ["type", "status", "reasonCode"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "x-classification": "Public",
+          "format": "uri-reference"
+        },
+        "status": {
+          "type": "integer",
+          "x-classification": "Public",
+          "minimum": 100,
+          "maximum": 599
+        },
+        "reasonCode": {
+          "$ref": "common.schema.json#/$defs/ReasonCode",
+          "x-classification": "Public"
+        },
+        "instance": {
+          "type": "string",
+          "x-classification": "Internal",
+          "format": "uri-reference"
+        },
+        "data": {
+          "type": "object",
+          "x-classification": "Internal",
+          "description": "Reason-specific data, for example what changed, by whom, and when for a 409 (ADR-0015)."
+        }
+      }
+    },
+    "Position": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 3,
+      "items": {
+        "type": "number"
+      },
+      "description": "GeoJSON position [lon, lat] or [lon, lat, altitude]."
+    },
+    "GeoJsonPoint": {
+      "description": "GeoJSON Point (RFC 7946), WGS 84, [lon, lat].",
+      "type": "object",
+      "required": ["type", "coordinates"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "Point",
+          "x-classification": "Public"
+        },
+        "coordinates": {
+          "$ref": "#/$defs/Position",
+          "x-classification": "Personal"
+        }
+      }
+    },
+    "GeoJsonMultiPoint": {
+      "description": "GeoJSON MultiPoint (RFC 7946), WGS 84, [lon, lat].",
+      "type": "object",
+      "required": ["type", "coordinates"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "MultiPoint",
+          "x-classification": "Public"
+        },
+        "coordinates": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Position"
+          },
+          "x-classification": "Personal"
+        }
+      }
+    },
+    "GeoJsonLineString": {
+      "description": "GeoJSON LineString (RFC 7946), WGS 84, [lon, lat].",
+      "type": "object",
+      "required": ["type", "coordinates"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "LineString",
+          "x-classification": "Public"
+        },
+        "coordinates": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "$ref": "#/$defs/Position"
+          },
+          "x-classification": "Personal"
+        }
+      }
+    },
+    "GeoJsonMultiLineString": {
+      "description": "GeoJSON MultiLineString (RFC 7946), WGS 84, [lon, lat].",
+      "type": "object",
+      "required": ["type", "coordinates"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "MultiLineString",
+          "x-classification": "Public"
+        },
+        "coordinates": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "items": {
+              "$ref": "#/$defs/Position"
+            }
+          },
+          "x-classification": "Personal"
+        }
+      }
+    },
+    "GeoJsonPolygon": {
+      "description": "GeoJSON Polygon (RFC 7946), WGS 84, [lon, lat].",
+      "type": "object",
+      "required": ["type", "coordinates"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "Polygon",
+          "x-classification": "Public"
+        },
+        "coordinates": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "array",
+            "minItems": 4,
+            "items": {
+              "$ref": "#/$defs/Position"
+            }
+          },
+          "x-classification": "Personal"
+        }
+      }
+    },
+    "GeoJsonMultiPolygon": {
+      "description": "GeoJSON MultiPolygon (RFC 7946), WGS 84, [lon, lat].",
+      "type": "object",
+      "required": ["type", "coordinates"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "MultiPolygon",
+          "x-classification": "Public"
+        },
+        "coordinates": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "array",
+              "minItems": 4,
+              "items": {
+                "$ref": "#/$defs/Position"
+              }
+            }
+          },
+          "x-classification": "Personal"
+        }
+      }
+    },
+    "GeoJsonGeometry": {
+      "description": "Any GeoJSON geometry (task geometry is open-ended, FR-402).",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/GeoJsonPoint"
+        },
+        {
+          "$ref": "#/$defs/GeoJsonMultiPoint"
+        },
+        {
+          "$ref": "#/$defs/GeoJsonLineString"
+        },
+        {
+          "$ref": "#/$defs/GeoJsonMultiLineString"
+        },
+        {
+          "$ref": "#/$defs/GeoJsonPolygon"
+        },
+        {
+          "$ref": "#/$defs/GeoJsonMultiPolygon"
+        }
+      ]
+    },
+    "GeoJsonAreaGeometry": {
+      "description": "Polygon or MultiPolygon (coverage items, search areas).",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/GeoJsonPolygon"
+        },
+        {
+          "$ref": "#/$defs/GeoJsonMultiPolygon"
+        }
+      ]
+    }
+  }
+}

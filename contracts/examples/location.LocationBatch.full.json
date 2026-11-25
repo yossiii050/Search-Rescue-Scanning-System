@@ -1,0 +1,38 @@
+{
+  "batchId": "3c9a1b7e-6d2f-4a8c-9e10-5b6c7d8e9f04",
+  "participationId": "7d3f9c1e-2a4b-4e6f-8a9b-0c1d2e3f4a02",
+  "sourceId": "phone-a1b2c3",
+  "sourceType": "phone",
+  "precisionClass": "consumer-gnss",
+  "clientInfo": {
+    "appVersion": "0.1.0",
+    "platform": "android",
+    "osVersion": "15"
+  },
+  "sentAt": "2026-11-25T08:16:00.000Z",
+  "reports": [
+    {
+      "seq": 41,
+      "deviceTime": "2026-11-25T08:15:30.125Z",
+      "lat": 31.0107,
+      "lon": 34.9506,
+      "horizontalAccuracyM": 6.5,
+      "altitudeM": 512.4,
+      "altitudeReference": "msl",
+      "verticalAccuracyM": 9,
+      "speedMps": 1.1,
+      "headingDeg": 90,
+      "batteryPct": 74,
+      "isCharging": false,
+      "positionSource": "gnss",
+      "isMockLocation": false
+    },
+    {
+      "seq": 42,
+      "deviceTime": "2026-11-25T08:15:35.125Z",
+      "lat": 31.0107,
+      "lon": 34.95065,
+      "horizontalAccuracyM": 6.5
+    }
+  ]
+}

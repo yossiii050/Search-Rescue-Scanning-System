@@ -1,0 +1,851 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sar.local/contracts/schemas/c2.schema.json",
+  "title": "C2 real-time feed",
+  "description": "Live messages, snapshots, and the Sprint 1 mock fixture (ICD-002, ADR-0005).",
+  "$defs": {
+    "LiveMessage": {
+      "description": "Envelope of every live message (ICD-002 section 3). `seq` is absent for the control stream.",
+      "type": "object",
+      "required": ["type", "incidentId", "stream", "time", "data"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "x-classification": "Public",
+          "pattern": "^[a-z][a-z0-9.-]*\\.v[0-9]+$",
+          "description": "For example `participant.positions.v1`."
+        },
+        "incidentId": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "x-classification": "Internal"
+        },
+        "stream": {
+          "$ref": "common.schema.json#/$defs/Code",
+          "x-classification": "Internal",
+          "description": "`telemetry`, `coverage`, `operations`, or `control`."
+        },
+        "seq": {
+          "type": "integer",
+          "x-classification": "Internal",
+          "minimum": 0
+        },
+        "time": {
+          "$ref": "common.schema.json#/$defs/Time",
+          "x-classification": "Internal"
+        },
+        "data": {
+          "type": "object",
+          "x-classification": "Personal"
+        }
+      }
+    },
+    "ParticipantPosition": {
+      "description": "Latest accepted position of one participation (ICD-002 section 5.1).",
+      "type": "object",
+      "required": [
+        "participationId",
+        "lat",
+        "lon",
+        "horizontalAccuracyM",
+        "deviceTime",
+        "receivedAt",
+        "lowAccuracy",
+        "sourceType"
+      ],
+      "properties": {
+        "participationId": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "x-classification": "Internal"
+        },
+        "lat": {
+          "type": "number",
+          "x-classification": "Personal",
+          "minimum": -90,
+          "maximum": 90
+        },
+        "lon": {
+          "type": "number",
+          "x-classification": "Personal",
+          "minimum": -180,
+          "maximum": 180
+        },
+        "altitudeM": {
+          "type": "number",
+          "x-classification": "Personal"
+        },
+        "altitudeReference": {
+          "$ref": "common.schema.json#/$defs/Code",
+          "x-classification": "Internal"
+        },
+        "horizontalAccuracyM": {
+          "type": "number",
+          "x-classification": "Internal",
+          "exclusiveMinimum": 0
+        },
+        "deviceTime": {
+          "$ref": "common.schema.json#/$defs/Time",
+          "x-classification": "Internal"
+        },
+        "receivedAt": {
+          "$ref": "common.schema.json#/$defs/Time",
+          "x-classification": "Internal"
+        },
+        "speedMps": {
+          "type": "number",
+          "x-classification": "Internal",
+          "minimum": 0
+        },
+        "headingDeg": {
+          "type": "number",
+          "x-classification": "Internal",
+          "minimum": 0,
+          "maximum": 360
+        },
+        "batteryPct": {
+          "type": "number",
+          "x-classification": "Internal",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "lowAccuracy": {
+          "type": "boolean",
+          "x-classification": "Internal"
+        },
+        "sourceType": {
+          "$ref": "common.schema.json#/$defs/Code",
+          "x-classification": "Internal"
+        }
+      },
+      "dependentRequired": {
+        "altitudeM": ["altitudeReference"]
+      }
+    },
+    "PositionsData": {
+      "type": "object",
+      "required": ["items"],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ParticipantPosition"
+          },
+          "x-classification": "Personal",
+          "minItems": 1
+        }
+      }
+    },
+    "CommStatusData": {
+      "description": "Communication status of one participation (ICD-002 section 5.2).",
+      "type": "object",
+      "required": ["participationId", "commStatus", "lastDataReceivedAt"],
+      "properties": {
+        "participationId": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "x-classification": "Internal"
+        },
+        "commStatus": {
+          "$ref": "common.schema.json#/$defs/Code",
+          "x-classification": "Internal",
+          "description": "`ok`, `no-comms`, `lost-contact`, `probably-battery-depleted` (FR-511)."
+        },
+        "lastDataReceivedAt": {
+          "$ref": "common.schema.json#/$defs/Time",
+          "x-classification": "Internal"
+        },
+        "sourceFlags": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Internal"
+          },
+          "x-classification": "Internal",
+          "description": "Optional: `clock-skew` (FR-507), `mock-location`."
+        }
+      }
+    },
+    "CoverageItem": {
+      "description": "One swept-area item (ICD-002 section 5.3, ADR-0016).",
+      "type": "object",
+      "required": [
+        "itemId",
+        "participationId",
+        "sourceType",
+        "type",
+        "depth",
+        "quality",
+        "geometry",
+        "fromTime",
+        "toTime"
+      ],
+      "properties": {
+        "itemId": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "x-classification": "Internal"
+        },
+        "participationId": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "x-classification": "Internal"
+        },
+        "teamId": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "x-classification": "Internal"
+        },
+        "taskId": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "x-classification": "Internal"
+        },
+        "sourceType": {
+          "$ref": "common.schema.json#/$defs/Code",
+          "x-classification": "Internal"
+        },
+        "type": {
+          "$ref": "common.schema.json#/$defs/Code",
+          "x-classification": "Internal",
+          "description": "`area`; future `line`."
+        },
+        "depth": {
+          "$ref": "common.schema.json#/$defs/Code",
+          "x-classification": "Internal",
+          "description": "`thorough`; future `shallow`."
+        },
+        "quality": {
+          "$ref": "common.schema.json#/$defs/Code",
+          "x-classification": "Internal",
+          "description": "`normal` or `low-accuracy`."
+        },
+        "geometry": {
+          "$ref": "common.schema.json#/$defs/GeoJsonAreaGeometry",
+          "x-classification": "Personal"
+        },
+        "fromTime": {
+          "$ref": "common.schema.json#/$defs/Time",
+          "x-classification": "Personal"
+        },
+        "toTime": {
+          "$ref": "common.schema.json#/$defs/Time",
+          "x-classification": "Personal"
+        },
+        "elevation": {
+          "type": "object",
+          "x-classification": "Personal",
+          "description": "Reserved (FR-615)."
+        }
+      }
+    },
+    "CoveragePart": {
+      "type": "object",
+      "required": ["coveredPct", "lowAccuracySharePct"],
+      "properties": {
+        "coveredPct": {
+          "type": "number",
+          "x-classification": "Internal",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "lowAccuracySharePct": {
+          "type": "number",
+          "x-classification": "Internal",
+          "minimum": 0,
+          "maximum": 100
+        }
+      }
+    },
+    "CoverageStats": {
+      "description": "Coverage statistics; always an estimate (FR-605, FR-608, FR-610).",
+      "type": "object",
+      "required": ["searchArea", "tasks", "isEstimate"],
+      "properties": {
+        "searchArea": {
+          "$ref": "#/$defs/CoveragePart",
+          "x-classification": "Internal"
+        },
+        "tasks": {
+          "type": "array",
+          "items": {
+            "allOf": [
+              {
+                "$ref": "#/$defs/CoveragePart"
+              },
+              {
+                "type": "object",
+                "required": ["taskId"],
+                "properties": {
+                  "taskId": {
+                    "$ref": "common.schema.json#/$defs/Uuid",
+                    "x-classification": "Internal"
+                  }
+                }
+              }
+            ]
+          },
+          "x-classification": "Internal"
+        },
+        "isEstimate": {
+          "type": "boolean",
+          "x-classification": "Internal",
+          "const": true
+        }
+      }
+    },
+    "CoverageUpdatedData": {
+      "type": "object",
+      "required": ["upserted", "removedItemIds", "stats"],
+      "properties": {
+        "upserted": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CoverageItem"
+          },
+          "x-classification": "Personal"
+        },
+        "removedItemIds": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/Uuid"
+          },
+          "x-classification": "Internal"
+        },
+        "stats": {
+          "$ref": "#/$defs/CoverageStats",
+          "x-classification": "Internal"
+        }
+      }
+    },
+    "ParticipantSummary": {
+      "description": "Participant row for lists (ICD-002 section 5.4). Phone numbers and qualifications are not broadcast (NFR-702).",
+      "type": "object",
+      "required": [
+        "participationId",
+        "displayName",
+        "state",
+        "trustLevel",
+        "isSimulated",
+        "version"
+      ],
+      "properties": {
+        "participationId": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "x-classification": "Internal"
+        },
+        "displayName": {
+          "type": "string",
+          "x-classification": "Personal",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "state": {
+          "$ref": "common.schema.json#/$defs/Code",
+          "x-classification": "Internal",
+          "description": "Participation state code (FR-307)."
+        },
+        "trustLevel": {
+          "$ref": "common.schema.json#/$defs/Code",
+          "x-classification": "Internal",
+          "description": "`casual`, `trained`, `tl-qualified`."
+        },
+        "teamId": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "x-classification": "Internal"
+        },
+        "isSimulated": {
+          "type": "boolean",
+          "x-classification": "Internal"
+        },
+        "taskId": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "x-classification": "Internal"
+        },
+        "version": {
+          "type": "integer",
+          "x-classification": "Internal",
+          "minimum": 0,
+          "description": "Aggregate version for optimistic concurrency (ADR-0015)."
+        }
+      }
+    },
+    "IncidentSummary": {
+      "description": "Incident header (ICD-002 section 5.5).",
+      "type": "object",
+      "required": [
+        "incidentId",
+        "name",
+        "mode",
+        "state",
+        "primaryReferencePoint",
+        "searchArea",
+        "version"
+      ],
+      "properties": {
+        "incidentId": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "x-classification": "Internal"
+        },
+        "name": {
+          "type": "string",
+          "x-classification": "Internal",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "mode": {
+          "$ref": "common.schema.json#/$defs/Code",
+          "x-classification": "Internal",
+          "description": "`exercise` or `real`."
+        },
+        "state": {
+          "$ref": "common.schema.json#/$defs/Code",
+          "x-classification": "Internal"
+        },
+        "subStatus": {
+          "$ref": "common.schema.json#/$defs/Code",
+          "x-classification": "Internal"
+        },
+        "primaryReferencePoint": {
+          "$ref": "#/$defs/LatLon",
+          "x-classification": "Internal"
+        },
+        "searchArea": {
+          "$ref": "common.schema.json#/$defs/GeoJsonGeometry",
+          "x-classification": "Internal"
+        },
+        "version": {
+          "type": "integer",
+          "x-classification": "Internal",
+          "minimum": 0
+        }
+      }
+    },
+    "LatLon": {
+      "type": "object",
+      "required": ["lat", "lon"],
+      "properties": {
+        "lat": {
+          "type": "number",
+          "x-classification": "Internal",
+          "minimum": -90,
+          "maximum": 90
+        },
+        "lon": {
+          "type": "number",
+          "x-classification": "Internal",
+          "minimum": -180,
+          "maximum": 180
+        }
+      }
+    },
+    "ResyncData": {
+      "type": "object",
+      "required": ["stream", "reasonCode"],
+      "properties": {
+        "stream": {
+          "$ref": "common.schema.json#/$defs/Code",
+          "x-classification": "Internal"
+        },
+        "reasonCode": {
+          "$ref": "common.schema.json#/$defs/ReasonCode",
+          "x-classification": "Internal"
+        }
+      }
+    },
+    "LiveMessagePositions": {
+      "description": "`participant.positions.v1` on stream `telemetry`.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/LiveMessage"
+        },
+        {
+          "type": "object",
+          "required": ["type", "stream", "data", "seq"],
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "participant.positions.v1",
+              "x-classification": "Public"
+            },
+            "stream": {
+              "type": "string",
+              "const": "telemetry",
+              "x-classification": "Public"
+            },
+            "data": {
+              "$ref": "#/$defs/PositionsData",
+              "x-classification": "Personal"
+            },
+            "seq": {
+              "type": "integer",
+              "x-classification": "Internal",
+              "minimum": 0
+            }
+          }
+        }
+      ]
+    },
+    "LiveMessageCommStatus": {
+      "description": "`participant.comm-status.v1` on stream `telemetry`.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/LiveMessage"
+        },
+        {
+          "type": "object",
+          "required": ["type", "stream", "data", "seq"],
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "participant.comm-status.v1",
+              "x-classification": "Public"
+            },
+            "stream": {
+              "type": "string",
+              "const": "telemetry",
+              "x-classification": "Public"
+            },
+            "data": {
+              "$ref": "#/$defs/CommStatusData",
+              "x-classification": "Personal"
+            },
+            "seq": {
+              "type": "integer",
+              "x-classification": "Internal",
+              "minimum": 0
+            }
+          }
+        }
+      ]
+    },
+    "LiveMessageCoverageUpdated": {
+      "description": "`coverage.updated.v1` on stream `coverage`.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/LiveMessage"
+        },
+        {
+          "type": "object",
+          "required": ["type", "stream", "data", "seq"],
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "coverage.updated.v1",
+              "x-classification": "Public"
+            },
+            "stream": {
+              "type": "string",
+              "const": "coverage",
+              "x-classification": "Public"
+            },
+            "data": {
+              "$ref": "#/$defs/CoverageUpdatedData",
+              "x-classification": "Personal"
+            },
+            "seq": {
+              "type": "integer",
+              "x-classification": "Internal",
+              "minimum": 0
+            }
+          }
+        }
+      ]
+    },
+    "LiveMessageParticipantUpserted": {
+      "description": "`participant.upserted.v1` on stream `operations`.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/LiveMessage"
+        },
+        {
+          "type": "object",
+          "required": ["type", "stream", "data", "seq"],
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "participant.upserted.v1",
+              "x-classification": "Public"
+            },
+            "stream": {
+              "type": "string",
+              "const": "operations",
+              "x-classification": "Public"
+            },
+            "data": {
+              "$ref": "#/$defs/ParticipantSummary",
+              "x-classification": "Personal"
+            },
+            "seq": {
+              "type": "integer",
+              "x-classification": "Internal",
+              "minimum": 0
+            }
+          }
+        }
+      ]
+    },
+    "LiveMessageIncidentUpdated": {
+      "description": "`incident.updated.v1` on stream `operations`.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/LiveMessage"
+        },
+        {
+          "type": "object",
+          "required": ["type", "stream", "data", "seq"],
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "incident.updated.v1",
+              "x-classification": "Public"
+            },
+            "stream": {
+              "type": "string",
+              "const": "operations",
+              "x-classification": "Public"
+            },
+            "data": {
+              "$ref": "#/$defs/IncidentSummary",
+              "x-classification": "Personal"
+            },
+            "seq": {
+              "type": "integer",
+              "x-classification": "Internal",
+              "minimum": 0
+            }
+          }
+        }
+      ]
+    },
+    "LiveMessageResyncRequired": {
+      "description": "`stream.resync-required.v1` on stream `control`.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/LiveMessage"
+        },
+        {
+          "type": "object",
+          "required": ["type", "stream", "data"],
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "stream.resync-required.v1",
+              "x-classification": "Public"
+            },
+            "stream": {
+              "type": "string",
+              "const": "control",
+              "x-classification": "Public"
+            },
+            "data": {
+              "$ref": "#/$defs/ResyncData",
+              "x-classification": "Personal"
+            }
+          }
+        }
+      ]
+    },
+    "AnyLiveMessage": {
+      "description": "Known Sprint 1 message types. Real clients ignore unknown types (additive evolution); fixtures contain only these.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/LiveMessagePositions"
+        },
+        {
+          "$ref": "#/$defs/LiveMessageCommStatus"
+        },
+        {
+          "$ref": "#/$defs/LiveMessageCoverageUpdated"
+        },
+        {
+          "$ref": "#/$defs/LiveMessageParticipantUpserted"
+        },
+        {
+          "$ref": "#/$defs/LiveMessageIncidentUpdated"
+        },
+        {
+          "$ref": "#/$defs/LiveMessageResyncRequired"
+        }
+      ]
+    },
+    "SubscribeIncidentResult": {
+      "type": "object",
+      "required": ["streams"],
+      "properties": {
+        "streams": {
+          "$ref": "#/$defs/StreamSequences",
+          "x-classification": "Internal"
+        }
+      }
+    },
+    "StreamSequences": {
+      "type": "object",
+      "required": ["telemetry", "coverage", "operations"],
+      "properties": {
+        "telemetry": {
+          "type": "integer",
+          "x-classification": "Internal",
+          "minimum": 0
+        },
+        "coverage": {
+          "type": "integer",
+          "x-classification": "Internal",
+          "minimum": 0
+        },
+        "operations": {
+          "type": "integer",
+          "x-classification": "Internal",
+          "minimum": 0
+        }
+      }
+    },
+    "ParticipantTelemetryState": {
+      "description": "Telemetry snapshot item: a participant position plus its communication status.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/ParticipantPosition"
+        },
+        {
+          "type": "object",
+          "required": ["commStatus", "lastDataReceivedAt"],
+          "properties": {
+            "commStatus": {
+              "$ref": "common.schema.json#/$defs/Code",
+              "x-classification": "Internal"
+            },
+            "lastDataReceivedAt": {
+              "$ref": "common.schema.json#/$defs/Time",
+              "x-classification": "Internal"
+            },
+            "sourceFlags": {
+              "type": "array",
+              "items": {
+                "$ref": "common.schema.json#/$defs/Code",
+                "x-classification": "Internal"
+              },
+              "x-classification": "Internal",
+              "description": "Optional: `clock-skew` (FR-507), `mock-location`."
+            }
+          }
+        }
+      ]
+    },
+    "TelemetrySnapshot": {
+      "type": "object",
+      "required": ["asOfSeq", "participants"],
+      "properties": {
+        "asOfSeq": {
+          "type": "integer",
+          "x-classification": "Internal",
+          "minimum": 0
+        },
+        "participants": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ParticipantTelemetryState"
+          },
+          "x-classification": "Personal"
+        }
+      }
+    },
+    "CoverageSnapshot": {
+      "type": "object",
+      "required": ["asOfSeq", "items", "stats"],
+      "properties": {
+        "asOfSeq": {
+          "type": "integer",
+          "x-classification": "Internal",
+          "minimum": 0
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CoverageItem"
+          },
+          "x-classification": "Personal"
+        },
+        "stats": {
+          "$ref": "#/$defs/CoverageStats",
+          "x-classification": "Internal"
+        }
+      }
+    },
+    "OperationsSnapshot": {
+      "type": "object",
+      "required": ["asOfSeq", "incident", "participants"],
+      "properties": {
+        "asOfSeq": {
+          "type": "integer",
+          "x-classification": "Internal",
+          "minimum": 0
+        },
+        "incident": {
+          "$ref": "#/$defs/IncidentSummary",
+          "x-classification": "Internal"
+        },
+        "participants": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ParticipantSummary"
+          },
+          "x-classification": "Personal"
+        }
+      }
+    },
+    "FixtureMessage": {
+      "type": "object",
+      "required": ["offsetMs", "message"],
+      "properties": {
+        "offsetMs": {
+          "type": "integer",
+          "x-classification": "Internal",
+          "minimum": 0,
+          "description": "Milliseconds from playback start."
+        },
+        "message": {
+          "$ref": "#/$defs/AnyLiveMessage",
+          "x-classification": "Personal"
+        }
+      }
+    },
+    "MockFixture": {
+      "description": "Sprint 1 recorded feed (ICD-002 section 6): snapshots plus timed live messages in play order.",
+      "type": "object",
+      "required": ["fixtureVersion", "incidentId", "snapshots", "messages"],
+      "properties": {
+        "fixtureVersion": {
+          "type": "string",
+          "x-classification": "Internal",
+          "const": "1"
+        },
+        "incidentId": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "x-classification": "Internal"
+        },
+        "snapshots": {
+          "$ref": "#/$defs/FixtureSnapshots",
+          "x-classification": "Personal"
+        },
+        "messages": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FixtureMessage"
+          },
+          "x-classification": "Personal"
+        }
+      }
+    },
+    "FixtureSnapshots": {
+      "type": "object",
+      "required": ["telemetry", "operations"],
+      "properties": {
+        "telemetry": {
+          "$ref": "#/$defs/TelemetrySnapshot",
+          "x-classification": "Personal"
+        },
+        "coverage": {
+          "$ref": "#/$defs/CoverageSnapshot",
+          "x-classification": "Personal"
+        },
+        "operations": {
+          "$ref": "#/$defs/OperationsSnapshot",
+          "x-classification": "Personal"
+        }
+      }
+    }
+  }
+}

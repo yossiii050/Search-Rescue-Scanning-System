@@ -1,0 +1,349 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sar.local/contracts/schemas/location.schema.json",
+  "title": "Location telemetry",
+  "description": "Canonical scanner interface: routine batches and priority events (ICD-001, ADR-0011).",
+  "$defs": {
+    "ClientInfo": {
+      "type": "object",
+      "properties": {
+        "appVersion": {
+          "type": "string",
+          "x-classification": "Internal",
+          "maxLength": 64
+        },
+        "platform": {
+          "$ref": "common.schema.json#/$defs/Code",
+          "x-classification": "Internal",
+          "description": "`android`, `ios`, `simulator`, `web`."
+        },
+        "osVersion": {
+          "type": "string",
+          "x-classification": "Internal",
+          "maxLength": 64
+        }
+      }
+    },
+    "LocationReport": {
+      "description": "One position sample (ICD-001 section 2.2). Optional fields may be omitted (FR-502 AC 2).",
+      "type": "object",
+      "required": ["seq", "deviceTime", "lat", "lon", "horizontalAccuracyM"],
+      "properties": {
+        "seq": {
+          "type": "integer",
+          "x-classification": "Internal",
+          "minimum": 0,
+          "description": "Per-source sequence number, never reused."
+        },
+        "deviceTime": {
+          "$ref": "common.schema.json#/$defs/Time",
+          "x-classification": "Personal",
+          "description": "Time the position was sampled, device clock."
+        },
+        "lat": {
+          "type": "number",
+          "x-classification": "Personal",
+          "minimum": -90,
+          "maximum": 90
+        },
+        "lon": {
+          "type": "number",
+          "x-classification": "Personal",
+          "minimum": -180,
+          "maximum": 180
+        },
+        "horizontalAccuracyM": {
+          "type": "number",
+          "x-classification": "Internal",
+          "exclusiveMinimum": 0
+        },
+        "altitudeM": {
+          "type": "number",
+          "x-classification": "Personal"
+        },
+        "altitudeReference": {
+          "$ref": "common.schema.json#/$defs/Code",
+          "x-classification": "Internal",
+          "description": "`ellipsoid`, `msl`, `unknown`."
+        },
+        "verticalAccuracyM": {
+          "type": "number",
+          "x-classification": "Internal",
+          "exclusiveMinimum": 0
+        },
+        "speedMps": {
+          "type": "number",
+          "x-classification": "Internal",
+          "minimum": 0
+        },
+        "headingDeg": {
+          "type": "number",
+          "x-classification": "Internal",
+          "minimum": 0,
+          "maximum": 360
+        },
+        "batteryPct": {
+          "type": "number",
+          "x-classification": "Internal",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "isCharging": {
+          "type": "boolean",
+          "x-classification": "Internal"
+        },
+        "positionSource": {
+          "$ref": "common.schema.json#/$defs/Code",
+          "x-classification": "Internal",
+          "description": "`gnss`, `fused`, `network`, `simulated`."
+        },
+        "isMockLocation": {
+          "type": "boolean",
+          "x-classification": "Internal"
+        }
+      },
+      "dependentRequired": {
+        "altitudeM": ["altitudeReference"]
+      }
+    },
+    "LocationBatch": {
+      "description": "POST /v1/telemetry/batches body. One participation and one source per batch (ICD-001 section 2.1).",
+      "type": "object",
+      "required": [
+        "batchId",
+        "participationId",
+        "sourceId",
+        "sourceType",
+        "precisionClass",
+        "sentAt",
+        "reports"
+      ],
+      "properties": {
+        "batchId": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "x-classification": "Internal"
+        },
+        "participationId": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "x-classification": "Internal"
+        },
+        "sourceId": {
+          "type": "string",
+          "x-classification": "Internal",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "sourceType": {
+          "$ref": "common.schema.json#/$defs/Code",
+          "x-classification": "Internal"
+        },
+        "precisionClass": {
+          "$ref": "common.schema.json#/$defs/Code",
+          "x-classification": "Internal"
+        },
+        "clientInfo": {
+          "$ref": "#/$defs/ClientInfo",
+          "x-classification": "Internal"
+        },
+        "sentAt": {
+          "$ref": "common.schema.json#/$defs/Time",
+          "x-classification": "Internal"
+        },
+        "reports": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LocationReport"
+          },
+          "x-classification": "Personal",
+          "minItems": 1,
+          "maxItems": 500
+        }
+      }
+    },
+    "RejectedReport": {
+      "type": "object",
+      "required": ["seq", "reasonCode"],
+      "properties": {
+        "seq": {
+          "type": "integer",
+          "x-classification": "Internal",
+          "minimum": 0
+        },
+        "reasonCode": {
+          "$ref": "common.schema.json#/$defs/ReasonCode",
+          "x-classification": "Internal"
+        }
+      }
+    },
+    "BatchResult": {
+      "description": "200 response of POST /v1/telemetry/batches.",
+      "type": "object",
+      "required": [
+        "batchId",
+        "acceptedCount",
+        "duplicateCount",
+        "rejected",
+        "serverTime",
+        "downlink"
+      ],
+      "properties": {
+        "batchId": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "x-classification": "Internal"
+        },
+        "acceptedCount": {
+          "type": "integer",
+          "x-classification": "Internal",
+          "minimum": 0
+        },
+        "duplicateCount": {
+          "type": "integer",
+          "x-classification": "Internal",
+          "minimum": 0
+        },
+        "rejected": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RejectedReport"
+          },
+          "x-classification": "Internal"
+        },
+        "serverTime": {
+          "$ref": "common.schema.json#/$defs/Time",
+          "x-classification": "Internal"
+        },
+        "downlink": {
+          "$ref": "downlink.schema.json#/$defs/Downlink",
+          "x-classification": "Internal"
+        }
+      }
+    },
+    "PriorityPosition": {
+      "type": "object",
+      "required": ["lat", "lon", "horizontalAccuracyM"],
+      "properties": {
+        "lat": {
+          "type": "number",
+          "x-classification": "Personal",
+          "minimum": -90,
+          "maximum": 90
+        },
+        "lon": {
+          "type": "number",
+          "x-classification": "Personal",
+          "minimum": -180,
+          "maximum": 180
+        },
+        "horizontalAccuracyM": {
+          "type": "number",
+          "x-classification": "Internal",
+          "exclusiveMinimum": 0
+        },
+        "altitudeM": {
+          "type": "number",
+          "x-classification": "Personal"
+        },
+        "altitudeReference": {
+          "$ref": "common.schema.json#/$defs/Code",
+          "x-classification": "Internal"
+        }
+      },
+      "dependentRequired": {
+        "altitudeM": ["altitudeReference"]
+      }
+    },
+    "PriorityPayload": {
+      "description": "Type-specific payload (ICD-001 section 3.2). `text` is Sensitive because subject-found text is (FR-809).",
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "x-classification": "Sensitive",
+          "maxLength": 2000
+        },
+        "taskOutcome": {
+          "$ref": "common.schema.json#/$defs/Code",
+          "x-classification": "Internal",
+          "description": "`completed`, `partially-completed`, `not-completed`, or absent."
+        },
+        "reason": {
+          "type": "string",
+          "x-classification": "Personal",
+          "maxLength": 2000
+        },
+        "cancelsEventId": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "x-classification": "Internal"
+        }
+      }
+    },
+    "PriorityEvent": {
+      "description": "POST /v1/telemetry/priority-events body (ICD-001 section 3.1).",
+      "type": "object",
+      "required": ["eventId", "participationId", "sourceId", "sourceType", "type", "deviceTime"],
+      "properties": {
+        "eventId": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "x-classification": "Internal"
+        },
+        "participationId": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "x-classification": "Internal"
+        },
+        "sourceId": {
+          "type": "string",
+          "x-classification": "Internal",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "sourceType": {
+          "$ref": "common.schema.json#/$defs/Code",
+          "x-classification": "Internal"
+        },
+        "type": {
+          "$ref": "common.schema.json#/$defs/Code",
+          "x-classification": "Internal",
+          "description": "`sos`, `subject-found`, `critical-finding`, `battery-critical`, `check-out`, `false-alarm-cancel`."
+        },
+        "deviceTime": {
+          "$ref": "common.schema.json#/$defs/Time",
+          "x-classification": "Internal"
+        },
+        "position": {
+          "$ref": "#/$defs/PriorityPosition",
+          "x-classification": "Personal"
+        },
+        "batteryPct": {
+          "type": "number",
+          "x-classification": "Internal",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "payload": {
+          "$ref": "#/$defs/PriorityPayload",
+          "x-classification": "Sensitive"
+        }
+      }
+    },
+    "PriorityEventResult": {
+      "description": "202 response of POST /v1/telemetry/priority-events: delivered (FR-508 AC 3).",
+      "type": "object",
+      "required": ["eventId", "receivedAt", "status"],
+      "properties": {
+        "eventId": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "x-classification": "Internal"
+        },
+        "receivedAt": {
+          "$ref": "common.schema.json#/$defs/Time",
+          "x-classification": "Internal"
+        },
+        "status": {
+          "$ref": "common.schema.json#/$defs/Code",
+          "x-classification": "Internal",
+          "description": "`received`."
+        }
+      }
+    }
+  }
+}

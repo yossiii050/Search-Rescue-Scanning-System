@@ -1,0 +1,17 @@
+{
+  "batchId": "3c9a1b7e-6d2f-4a8c-9e10-5b6c7d8e9f04",
+  "participationId": "7d3f9c1e-2a4b-4e6f-8a9b-0c1d2e3f4a02",
+  "sourceId": "sim-0001",
+  "sourceType": "simulator",
+  "precisionClass": "simulated",
+  "sentAt": "2026-11-25T08:15:40.000Z",
+  "reports": [
+    {
+      "seq": 0,
+      "deviceTime": "2026-11-25T08:15:30.125Z",
+      "lat": 31.0107,
+      "lon": 34.9506,
+      "horizontalAccuracyM": 6.5
+    }
+  ]
+}

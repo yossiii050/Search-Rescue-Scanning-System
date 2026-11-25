@@ -1,0 +1,136 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sar.local/contracts/schemas/downlink.schema.json",
+  "title": "Downlink",
+  "description": "Server-to-field messages and field settings (ICD-001 section 4, ADR-0005).",
+  "$defs": {
+    "DownlinkMessage": {
+      "description": "One C2-to-field message in a per-participation queue.",
+      "type": "object",
+      "required": ["recipientSeq", "messageId", "type", "createdAt", "requiresAck"],
+      "properties": {
+        "recipientSeq": {
+          "type": "integer",
+          "x-classification": "Internal",
+          "minimum": 0,
+          "description": "Per-participation sequence, contiguous."
+        },
+        "messageId": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "x-classification": "Internal"
+        },
+        "type": {
+          "$ref": "common.schema.json#/$defs/Code",
+          "x-classification": "Internal"
+        },
+        "createdAt": {
+          "$ref": "common.schema.json#/$defs/Time",
+          "x-classification": "Internal"
+        },
+        "requiresAck": {
+          "type": "boolean",
+          "x-classification": "Internal"
+        },
+        "payload": {
+          "type": "object",
+          "x-classification": "Internal",
+          "description": "Type-specific; codes and data only (NFR-1002)."
+        }
+      }
+    },
+    "DownlinkCollection": {
+      "type": "object",
+      "required": ["mode"],
+      "properties": {
+        "mode": {
+          "$ref": "common.schema.json#/$defs/Code",
+          "x-classification": "Internal",
+          "description": "`scanning`, `safety`, or `stop` (FR-515)."
+        }
+      }
+    },
+    "DownlinkConfig": {
+      "description": "Field settings, sent only when configVersion changed (FR-504 AC 1, NFR-402).",
+      "type": "object",
+      "properties": {
+        "samplingIntervalSec": {
+          "type": "number",
+          "x-classification": "Internal",
+          "exclusiveMinimum": 0
+        },
+        "uploadIntervalSec": {
+          "type": "number",
+          "x-classification": "Internal",
+          "exclusiveMinimum": 0
+        },
+        "lowAccuracyThresholdM": {
+          "type": "number",
+          "x-classification": "Internal",
+          "exclusiveMinimum": 0
+        },
+        "lowBatteryPct": {
+          "type": "number",
+          "x-classification": "Internal",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "criticalBatteryPct": {
+          "type": "number",
+          "x-classification": "Internal",
+          "minimum": 0,
+          "maximum": 100
+        }
+      }
+    },
+    "Downlink": {
+      "description": "Pending messages, collection mode, and settings (batch responses and pull responses).",
+      "type": "object",
+      "required": ["messages", "collection", "configVersion"],
+      "properties": {
+        "messages": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DownlinkMessage"
+          },
+          "x-classification": "Internal"
+        },
+        "collection": {
+          "$ref": "#/$defs/DownlinkCollection",
+          "x-classification": "Internal"
+        },
+        "configVersion": {
+          "type": "integer",
+          "x-classification": "Internal",
+          "minimum": 0
+        },
+        "config": {
+          "$ref": "#/$defs/DownlinkConfig",
+          "x-classification": "Internal"
+        }
+      }
+    },
+    "DownlinkAck": {
+      "description": "POST /v1/telemetry/downlink/ack body.",
+      "type": "object",
+      "required": ["participationId", "throughSeq"],
+      "properties": {
+        "participationId": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "x-classification": "Internal"
+        },
+        "throughSeq": {
+          "type": "integer",
+          "x-classification": "Internal",
+          "minimum": 0
+        },
+        "userAcknowledgedMessageIds": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/Uuid"
+          },
+          "x-classification": "Internal"
+        }
+      }
+    }
+  }
+}

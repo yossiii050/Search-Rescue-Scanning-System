@@ -1,0 +1,23 @@
+{
+  "incidentId": "0b8f4f0a-5f0e-4c2b-9d7e-1a2b3c4d5e01",
+  "name": "Exercise Negev 1",
+  "mode": "exercise",
+  "state": "open",
+  "primaryReferencePoint": {
+    "lat": 31.01,
+    "lon": 34.95
+  },
+  "searchArea": {
+    "type": "Polygon",
+    "coordinates": [
+      [
+        [34.9501, 31.0102],
+        [34.9511, 31.0102],
+        [34.9511, 31.0112],
+        [34.9501, 31.0112],
+        [34.9501, 31.0102]
+      ]
+    ]
+  },
+  "version": 1
+}

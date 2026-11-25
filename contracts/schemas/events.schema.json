@@ -1,0 +1,209 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sar.local/contracts/schemas/events.schema.json",
+  "title": "Bus events",
+  "description": "NATS JetStream events of telemetry and coverage (ICD-003, ADR-0003).",
+  "$defs": {
+    "EventEnvelope": {
+      "description": "CloudEvents attribute model (ADR-0004 rule 2, ICD-003 section 1).",
+      "type": "object",
+      "required": ["id", "type", "source", "time", "specversion", "incidentid", "data"],
+      "properties": {
+        "id": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "x-classification": "Internal",
+          "description": "Also the Nats-Msg-Id header."
+        },
+        "type": {
+          "type": "string",
+          "x-classification": "Internal",
+          "pattern": "^sar\\.[a-z-]+\\.[a-z-]+\\.v[0-9]+$",
+          "description": "For example `sar.telemetry.reports-accepted.v1`."
+        },
+        "source": {
+          "type": "string",
+          "x-classification": "Internal",
+          "minLength": 1
+        },
+        "time": {
+          "$ref": "common.schema.json#/$defs/Time",
+          "x-classification": "Internal"
+        },
+        "specversion": {
+          "type": "string",
+          "x-classification": "Internal",
+          "const": "1.0"
+        },
+        "incidentid": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "x-classification": "Internal"
+        },
+        "streamseq": {
+          "type": "integer",
+          "x-classification": "Internal",
+          "minimum": 0
+        },
+        "dataschema": {
+          "type": "string",
+          "x-classification": "Internal",
+          "format": "uri-reference"
+        },
+        "data": {
+          "type": "object",
+          "x-classification": "Personal"
+        }
+      }
+    },
+    "AcceptedReport": {
+      "description": "Accepted LocationReport plus server fields (ICD-003 section 3.1).",
+      "allOf": [
+        {
+          "$ref": "location.schema.json#/$defs/LocationReport"
+        },
+        {
+          "type": "object",
+          "required": ["receivedAt", "lowAccuracy"],
+          "properties": {
+            "receivedAt": {
+              "$ref": "common.schema.json#/$defs/Time",
+              "x-classification": "Internal"
+            },
+            "lowAccuracy": {
+              "type": "boolean",
+              "x-classification": "Internal"
+            }
+          }
+        }
+      ]
+    },
+    "ReportsAcceptedData": {
+      "type": "object",
+      "required": ["participationId", "sourceId", "sourceType", "precisionClass", "reports"],
+      "properties": {
+        "participationId": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "x-classification": "Internal"
+        },
+        "sourceId": {
+          "type": "string",
+          "x-classification": "Internal",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "sourceType": {
+          "$ref": "common.schema.json#/$defs/Code",
+          "x-classification": "Internal"
+        },
+        "precisionClass": {
+          "$ref": "common.schema.json#/$defs/Code",
+          "x-classification": "Internal"
+        },
+        "reports": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AcceptedReport"
+          },
+          "x-classification": "Personal",
+          "minItems": 1
+        }
+      }
+    },
+    "CommStatusChangedData": {
+      "type": "object",
+      "required": ["participationId", "commStatus", "previousCommStatus", "lastDataReceivedAt"],
+      "properties": {
+        "participationId": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "x-classification": "Internal"
+        },
+        "commStatus": {
+          "$ref": "common.schema.json#/$defs/Code",
+          "x-classification": "Internal"
+        },
+        "previousCommStatus": {
+          "$ref": "common.schema.json#/$defs/Code",
+          "x-classification": "Internal"
+        },
+        "lastDataReceivedAt": {
+          "$ref": "common.schema.json#/$defs/Time",
+          "x-classification": "Internal"
+        }
+      }
+    },
+    "SourceFlaggedData": {
+      "type": "object",
+      "required": ["participationId", "sourceId", "flag", "active"],
+      "properties": {
+        "participationId": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "x-classification": "Internal"
+        },
+        "sourceId": {
+          "type": "string",
+          "x-classification": "Internal",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "flag": {
+          "$ref": "common.schema.json#/$defs/Code",
+          "x-classification": "Internal",
+          "description": "`clock-skew` or `mock-location`."
+        },
+        "active": {
+          "type": "boolean",
+          "x-classification": "Internal"
+        },
+        "details": {
+          "type": "object",
+          "properties": {
+            "skewSeconds": {
+              "type": "number",
+              "x-classification": "Internal"
+            }
+          },
+          "x-classification": "Internal"
+        }
+      }
+    },
+    "PriorityEventReceivedData": {
+      "description": "The full PriorityEvent plus receivedAt (ICD-003 section 3.4).",
+      "allOf": [
+        {
+          "$ref": "location.schema.json#/$defs/PriorityEvent"
+        },
+        {
+          "type": "object",
+          "required": ["receivedAt"],
+          "properties": {
+            "receivedAt": {
+              "$ref": "common.schema.json#/$defs/Time",
+              "x-classification": "Internal"
+            }
+          }
+        }
+      ]
+    },
+    "DownlinkAcknowledgedData": {
+      "type": "object",
+      "required": ["participationId", "throughSeq"],
+      "properties": {
+        "participationId": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "x-classification": "Internal"
+        },
+        "throughSeq": {
+          "type": "integer",
+          "x-classification": "Internal",
+          "minimum": 0
+        },
+        "userAcknowledgedMessageIds": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/Uuid"
+          },
+          "x-classification": "Internal"
+        }
+      }
+    }
+  }
+}
