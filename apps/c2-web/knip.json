@@ -2,5 +2,5 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "entry": ["scripts/*.ts"],
   "project": ["src/**/*.{ts,tsx}", "scripts/*.ts"],
-  "ignoreDependencies": ["@mapbox/mapbox-gl-rtl-text", "rtl-text-plugin"]
+  "ignoreDependencies": ["@mapbox/mapbox-gl-rtl-text"]
 }

@@ -29,6 +29,12 @@
   --map-hillshade-shadow: #04070b;
   --map-hillshade-highlight: #85a6c7;
   --map-hillshade-accent: #0d141c;
+  --map-participant-ok: #4cc2ff;
+  --map-participant-no-comms: #ffb020;
+  --map-participant-lost-contact: #ff5a5f;
+  --map-participant-unknown: #a3b3c3;
+  --map-participant-simulated: #c4b5fd;
+  --map-accuracy: #7dd3fc;
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
