@@ -48,6 +48,29 @@ describe('CameraFocusController', () => {
     expect(engine.easeTo).toHaveBeenCalledTimes(2);
   });
 
+  test('an area is framed north-up and looking straight down, so it fits the view', () => {
+    render(
+      <CameraFocusController
+        focus={{ requestId: 1, kind: 'bounds', bounds: [34.9, 30.97, 35.0, 31.05] }}
+      />,
+    );
+    const call = engine.easeTo.mock.calls[0]?.[0] as {
+      zoom: number;
+      bearing: number;
+      pitch: number;
+    };
+    expect(call).toMatchObject({ bearing: 0, pitch: 0 });
+    // 0.1° of longitude at this zoom is narrower than the 900 px container
+    expect((0.1 / 360) * 512 * 2 ** call.zoom).toBeLessThan(900);
+  });
+
+  test('a participant keeps the bearing and tilt of the user', () => {
+    render(<CameraFocusController focus={point(1)} />);
+    const call = engine.easeTo.mock.calls[0]?.[0] as Record<string, unknown>;
+    expect(call).not.toHaveProperty('bearing');
+    expect(call).not.toHaveProperty('pitch');
+  });
+
   test('moves without animation when the user prefers reduced motion', () => {
     window.matchMedia = vi
       .fn()

@@ -14,13 +14,19 @@ export function CameraFocusController({ focus }: { focus: CameraFocus | undefine
   useEffect(() => {
     if (!map || !focus) return;
     const container = map.getContainer();
-    const { center, zoom } = cameraFor(
+    const { center, zoom, bearing, pitch } = cameraFor(
       focus,
       { width: container.clientWidth, height: container.clientHeight },
       { zoom: map.getZoom() },
     );
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    map.easeTo({ center, zoom, duration: reduced ? 0 : FLY_MS });
+    map.easeTo({
+      center,
+      zoom,
+      ...(bearing === undefined ? {} : { bearing }),
+      ...(pitch === undefined ? {} : { pitch }),
+      duration: reduced ? 0 : FLY_MS,
+    });
     // Only a new request moves the camera, not a re-render with the same one.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map, requestId]);

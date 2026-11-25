@@ -22,6 +22,18 @@ describe('cameraFor (FR-711 AC 1)', () => {
     expect(center).toEqual([34.95, 31.01]);
   });
 
+  test('an area is shown north-up and top-down; a participant leaves bearing and tilt alone', () => {
+    expect(cameraFor(bounds(34.9, 30.97, 35.0, 31.05), viewport, { zoom: 5 })).toMatchObject({
+      bearing: 0,
+      pitch: 0,
+    });
+    const point = cameraFor({ requestId: 1, kind: 'point', position: [34.95, 31.01] }, viewport, {
+      zoom: 5,
+    });
+    expect(point.bearing).toBeUndefined();
+    expect(point.pitch).toBeUndefined();
+  });
+
   test('a participant is framed at the participant zoom, or closer if the view already is', () => {
     const focus: CameraFocus = { requestId: 1, kind: 'point', position: [34.95, 31.01] };
     expect(cameraFor(focus, viewport, { zoom: 11 }).zoom).toBe(POINT_ZOOM);

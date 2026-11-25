@@ -34,15 +34,17 @@ const latOfMercatorY = (y: number) => (Math.atan(Math.sinh(Math.PI * (1 - 2 * y)
 const clampZoom = (zoom: number) => Math.min(Math.max(zoom, MIN_ZOOM), MAX_ZOOM);
 
 /**
- * The camera center and zoom that frame a focus request in a viewport of the given size. Bearing
- * and tilt stay as the user set them. A point keeps the current zoom if it is already closer than
- * the participant view; an area gets the zoom at which its whole extent fits with a margin.
+ * The camera that frames a focus request in a viewport of the given size. A point keeps the
+ * bearing and tilt the user set, and the current zoom if it is already closer than the participant
+ * view. An area is shown north-up and looking straight down: with a tilt or a rotation its extent
+ * would not fit the view by this arithmetic (perspective enlarges the near edge, rotation moves
+ * the corners out), so the camera turns to that view and the whole extent fits with a margin.
  */
 export function cameraFor(
   focus: CameraFocus,
   viewport: Viewport,
   current: Pick<MapViewState, 'zoom'>,
-): { center: [lon: number, lat: number]; zoom: number } {
+): { center: [lon: number, lat: number]; zoom: number; bearing?: number; pitch?: number } {
   if (focus.kind === 'point') {
     return {
       center: [focus.position[0], focus.position[1]],
@@ -60,6 +62,7 @@ export function cameraFor(
     fractionX > 0 ? viewport.width / (TILE_PX * fractionX) : Infinity,
     fractionY > 0 ? viewport.height / (TILE_PX * fractionY) : Infinity,
   );
-  if (!Number.isFinite(fit) || fit <= 0) return { center, zoom: POINT_ZOOM };
-  return { center, zoom: clampZoom(Math.log2(fit / AREA_MARGIN)) };
+  const zoom =
+    !Number.isFinite(fit) || fit <= 0 ? POINT_ZOOM : clampZoom(Math.log2(fit / AREA_MARGIN));
+  return { center, zoom, bearing: 0, pitch: 0 };
 }
