@@ -3,6 +3,7 @@ import type {
   CoverageSnapshot,
   OperationsSnapshot,
   TelemetrySnapshot,
+  Time,
 } from '@sar/contracts';
 
 /** Streams that carry a contiguous sequence per incident (ICD-002 section 1). */
@@ -20,6 +21,8 @@ export type Unsubscribe = () => void;
 export interface FeedInfo {
   incidentId: string;
   streams: readonly StreamName[];
+  /** Server time at subscription, in strict UTC milliseconds (ICD-002 sections 2.1 and 6). */
+  serverTime?: Time;
 }
 
 /**
