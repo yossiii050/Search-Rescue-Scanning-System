@@ -22,25 +22,41 @@ internal sealed partial class OperationsProjector(TelemetryDbContext db, TimePro
     {
         ArgumentNullException.ThrowIfNull(envelope);
 
+        // Only reading the payload can make an event permanently unusable; a failure while applying it (the database) is retried by redelivery.
+        switch (envelope.Type)
+        {
+            case IncidentUpdated:
+                if (TryRead<IncidentUpdatedData>(envelope) is { } incident)
+                {
+                    await ApplyAsync(envelope, incident, cancellationToken).ConfigureAwait(false);
+                }
+
+                break;
+            case ParticipationUpserted:
+                if (TryRead<ParticipationUpsertedData>(envelope) is { } participation)
+                {
+                    await ApplyAsync(envelope, participation, cancellationToken).ConfigureAwait(false);
+                }
+
+                break;
+            default:
+                LogUnknown(envelope.Type, envelope.Id); // an event type of a later version: nothing to do
+                break;
+        }
+    }
+
+    private T? TryRead<T>(EventEnvelope envelope)
+        where T : class
+    {
         try
         {
-            switch (envelope.Type)
-            {
-                case IncidentUpdated:
-                    await ApplyAsync(envelope, JsonSerializer.Deserialize<IncidentUpdatedData>(envelope.Data.GetRawText(), ContractJson.Options), cancellationToken).ConfigureAwait(false);
-                    break;
-                case ParticipationUpserted:
-                    await ApplyAsync(envelope, JsonSerializer.Deserialize<ParticipationUpsertedData>(envelope.Data.GetRawText(), ContractJson.Options), cancellationToken).ConfigureAwait(false);
-                    break;
-                default:
-                    LogUnknown(envelope.Type, envelope.Id); // an event type of a later version: nothing to do
-                    break;
-            }
+            return JsonSerializer.Deserialize<T>(envelope.Data.GetRawText(), ContractJson.Options);
         }
         catch (JsonException error)
         {
             // A payload that cannot be read can never be applied: skip (acknowledge) it instead of redelivering it forever.
             LogUnreadable(error, envelope.Type, envelope.Id);
+            return null;
         }
     }
 
