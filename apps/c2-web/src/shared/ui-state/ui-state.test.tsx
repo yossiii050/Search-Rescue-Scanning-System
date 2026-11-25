@@ -11,6 +11,17 @@ import {
 } from './ui-state';
 
 describe('UI state store', () => {
+  test('a focus request is new every time, also for the same target (FR-711)', () => {
+    const { store, actions } = createUiStore();
+    expect(store.getState().cameraRequest).toBeUndefined();
+    actions.focus('search-area');
+    expect(store.getState().cameraRequest).toEqual({ target: 'search-area', id: 1 });
+    actions.focus('search-area');
+    expect(store.getState().cameraRequest).toEqual({ target: 'search-area', id: 2 });
+    actions.focus(participantTarget('p'));
+    expect(store.getState().cameraRequest).toEqual({ target: 'participant:p', id: 3 });
+  });
+
   test('starts empty: layers use their own default until the user changes them', () => {
     expect(createUiStore().store.getState().layerVisibility).toEqual({});
   });

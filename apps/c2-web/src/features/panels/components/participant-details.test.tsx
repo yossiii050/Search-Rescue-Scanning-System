@@ -141,3 +141,24 @@ describe('layout in both directions (S1-10 AC 3, NFR-1001)', () => {
     expect(css).toMatch(/prefers-reduced-motion/);
   });
 });
+
+describe('participant focus action (FR-711, S1-11)', () => {
+  test('asks the map to frame the selected participant', async () => {
+    const { uiStore } = open(full);
+    await userEvent.click(screen.getByRole('button', { name: 'Focus on participant' }));
+    expect(uiStore.store.getState().cameraRequest).toEqual({
+      target: participantTarget(P1),
+      id: 1,
+    });
+  });
+
+  test('is unavailable for a participant that has no position yet', () => {
+    open(bare);
+    expect(screen.getByRole('button', { name: 'Focus on participant' })).toBeDisabled();
+  });
+
+  test('is labelled in Hebrew', () => {
+    open(full, 'he');
+    expect(screen.getByRole('button', { name: 'מקד על המשתתף' })).toBeEnabled();
+  });
+});

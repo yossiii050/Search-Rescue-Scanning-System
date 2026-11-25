@@ -213,7 +213,11 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "simulated": "Simulated participant",
         "flags": "Notes on the data",
         "noValue": "Not reported",
-        "noData": "No data yet"
+        "noData": "No data yet",
+        "focus": "Focus on participant"
+      },
+      "focus": {
+        "searchArea": "Focus on the search area"
       }
     }
   },
@@ -406,7 +410,11 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "simulated": "משתתף מדומה",
         "flags": "הערות על הנתונים",
         "noValue": "לא דווח",
-        "noData": "אין עדיין נתונים"
+        "noData": "אין עדיין נתונים",
+        "focus": "מקד על המשתתף"
+      },
+      "focus": {
+        "searchArea": "מקד על אזור החיפוש"
       }
     }
   }

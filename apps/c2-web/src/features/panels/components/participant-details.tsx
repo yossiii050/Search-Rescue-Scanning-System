@@ -2,7 +2,12 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { codeLabel } from '../../../shared/lib/code-label';
 import { formatCoordinates, formatMetres, formatPercent } from '../../../shared/lib/format';
-import { selectedParticipantId, useUiActions, useUiState } from '../../../shared/ui-state/ui-state';
+import {
+  participantTarget,
+  selectedParticipantId,
+  useUiActions,
+  useUiState,
+} from '../../../shared/ui-state/ui-state';
 import { selectParticipant, useIncidentSelector } from '../../incident-state';
 import { lastUpdateMs } from '../model/last-update';
 import styles from './participant-details.module.css';
@@ -17,7 +22,7 @@ export function ParticipantDetails() {
   const selectedId = useUiState((state) => selectedParticipantId(state.selection));
   const select = useMemo(() => selectParticipant(selectedId ?? ''), [selectedId]);
   const participant = useIncidentSelector(select);
-  const { select: setSelection } = useUiActions();
+  const { select: setSelection, focus } = useUiActions();
   const { t, i18n } = useTranslation();
   if (!selectedId || !participant) return null;
 
@@ -96,6 +101,16 @@ export function ParticipantDetails() {
           </>
         ) : null}
       </dl>
+      <button
+        type="button"
+        className={styles.action}
+        disabled={!position}
+        onClick={() => {
+          focus(participantTarget(selectedId));
+        }}
+      >
+        {t('panels:details.focus')}
+      </button>
     </section>
   );
 }
