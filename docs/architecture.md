@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Document | architecture.md |
-| Version | 0.9.1 (draft for Product Owner review) |
+| Version | 0.9.2 (draft for Product Owner review) |
 | Status | Draft. All referenced ADRs (0001–0017) accepted 2026-11-25 |
 | Date | 2026-11-25 |
 | Product Owner | Yossi |
@@ -15,6 +15,7 @@
 |---|---|---|
 | 0.9 | 2026-11-25 | First complete draft. |
 | 0.9.1 | 2026-11-25 | Reference C2 workstation specification recorded (§1.4). Reference Android model kept open by Product Owner decision. Related-document versions updated. DD-8 linked to SRS OQ-S7. |
+| 0.9.2 | 2026-11-25 | Sprint 2 planning: DD-4 split into DD-4a (resolved by ICD-004) and DD-4b (deferred); development-only authentication recorded in §10 until the identity sprint; `edge-gateway` introduced minimally in Sprint 2 (§6.7); backlog references updated. |
  
 ---
  
@@ -248,7 +249,7 @@ The incremental algorithm (union strategy, simplification for transport) is a de
 **Satisfies:** FR-1006, FR-1007, FR-1001 (sensitive tier), FR-209 AC 2 (no sensitive values in the log).
  
 ### 6.7 `edge-gateway`
-YARP-based single entry point: TLS (NFR-601), routing, CORS for browser clients (ADR-0004), edge rate limiting (NFR-604), request size limits.
+YARP-based single entry point: TLS (NFR-601), routing, CORS for browser clients (ADR-0004), edge rate limiting (NFR-604), request size limits. Introduced in Sprint 2 with routing and CORS only; TLS and rate limiting are added before any non-local deployment.
  
 ### 6.8 Keycloak (infrastructure)
 Authentication only: OIDC flows, password hashing, brute-force protection, sessions, login events (ADR-0007). **Satisfies (with `identity`):** FR-102, FR-113 (session revocation), FR-117, FR-118; NFR-602, NFR-603, NFR-604, NFR-605.
@@ -445,6 +446,7 @@ All incident data is retained after closure; no deletion function in MVP (FR-101
 | Concern | Mechanism | SRS |
 |---|---|---|
 | Authentication | Keycloak OIDC: Authorization Code + PKCE (C2, mobile), client credentials (simulator, services) | FR-102 |
+| Authentication before the identity sprint (temporary) | Development-only authentication handler in the shared authorization library: maps a configured development principal and the simulator client to configured capabilities. Capability checks in services are the real ones (ADR-0013); only the handler is replaced when Keycloak arrives (Sprint 4). Services refuse to start with this handler outside the `Development` environment. ADR-0007 is unchanged. | FR-105 AC 3 |
 | Authorization | Capabilities evaluated server-side in every service from event-fed read models; scope qualifiers (Exercise-only, own team) | FR-105–112, Appendix A |
 | Propagation of permission changes | Events + short token lifetime (5 min) | FR-108, FR-113, NFR-104 |
 | Transport | TLS at the edge; TLS between services in deployed environments | NFR-601 |
@@ -539,7 +541,8 @@ Decisions not needed before Sprint 1. Each gets an ADR (or a recorded choice) wh
 | DD-1 | Map tile and terrain data sources (hosted vs self-hosted PMTiles; DEM source) | Sprint 1 knowledge task (recorded here, ADR if self-hosting infrastructure is added). **Decided 2026-11-25 (Product Owner):** Sprint 1 and exercises use OpenFreeMap hosted vector tiles with a project-owned dark style and Mapterhorn hosted terrain tiles; self-hosted Israel PMTiles (with its own ADR) is required before any real incident, commercial operation, or offline use. Details and rationale in `docs/research/map-sources.md`; conditions in OQ-012 |
 | DD-2 | C2 supporting libraries: state management, component library, animation, test runner | Sprint 1 (conventions document). Proposed in `docs/conventions/c2-web.md` §12, pending Product Owner approval |
 | DD-3 | Coverage algorithm: incremental union strategy, simplification for transport, tiling at growth capacity | Coverage sprint |
-| DD-4 | `sar.operations.*` event set and field real-time hub (`/hubs/field`) | Before Sprint 2 implementation (ICD) |
+| DD-4a | `sar.operations.*` events and minimal `operations` API needed by Sprint 2 | **Resolved** 2026-11-25: ICD-004 (OQ-016) |
+| DD-4b | Field real-time hub (`/hubs/field`), remaining `sar.operations.*` events (alerts, downlink, teams, tasks, closure) | Before the sprint that introduces them (ICD-004 revisions) |
 | DD-5 | Mobile map engine (for example MapLibre React Native) | Mobile sprint |
 | DD-6 | Mobile background-location implementation (expo-location vs custom native module) | Result of the iPhone/Android spike |
 | DD-7 | iOS build path if the spike fails (Mac + paid account, CON-5/CON-6 revision) | Before the mobile sprint |
@@ -601,5 +604,5 @@ Decisions not needed before Sprint 1. Each gets an ADR (or a recorded choice) wh
 ## 17. Related Documents
 - ADR index: `docs/adr/README.md`
 - ICD index: `docs/icd/README.md`
-- Backlog: `docs/backlog/epics.md`, `docs/backlog/sprint-01.md`
+- Backlog: `docs/backlog/epics.md`, `docs/backlog/sprint-01.md`, `docs/backlog/sprint-02.md`
  
