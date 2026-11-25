@@ -1,7 +1,14 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { renderApp } from '../../test/render-with-locale';
+
+// jsdom has no WebGL: the map is stubbed here and covered by the map-rendering tests and the browser check.
+vi.mock('../map-rendering', () => ({
+  MapCanvas: (props: { initialView: { center: number[]; pitch: number } }) => (
+    <div role="region" aria-label="Map stub" data-view={JSON.stringify(props.initialView)} />
+  ),
+}));
 
 describe('language switch (NFR-1001, S1-03 AC 1)', () => {
   test('flips language and layout direction at runtime, without reload', async () => {
@@ -126,5 +133,20 @@ describe('shell basics', () => {
   test('an unknown route shows the not-found screen', () => {
     renderApp({ route: '/nope' });
     expect(screen.getByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
+  });
+});
+
+describe('map of the incident (S1-07)', () => {
+  test('the incident screen shows the map, first centered on the reference point of the incident', async () => {
+    renderApp({ route: '/incidents/abc' });
+    const map = await screen.findByRole('region', { name: 'Map stub' });
+    const view = JSON.parse(map.getAttribute('data-view') ?? '{}');
+    expect(view.center).toEqual([34.95, 31.01]);
+    expect(view.pitch).toBeGreaterThan(0);
+  });
+
+  test('the map is not shown while the incident is not known', () => {
+    renderApp({ route: '/incidents/abc', incident: 'loading' });
+    expect(screen.queryByRole('region', { name: 'Map stub' })).not.toBeInTheDocument();
   });
 });

@@ -1,0 +1,23 @@
+{
+  "title": "מפה",
+  "help": "מקשי החיצים מזיזים את המפה. פלוס ומינוס מקרבים ומרחיקים. Shift עם החיצים מסובב ומטה.",
+  "controls": {
+    "zoomIn": "התקרבות",
+    "zoomOut": "התרחקות",
+    "resetBearing": "איפוס סיבוב והטיה",
+    "toggleAttribution": "הצגת מקורות המפה"
+  },
+  "attribution": {
+    "osm": "© OpenStreetMap contributors, © OpenMapTiles",
+    "terrain": "Terrain: © Mapterhorn, produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. ASTER GDEM: METI and NASA"
+  },
+  "notices": {
+    "summary": "הודעות על נתוני המפה",
+    "osm": "נתוני מפת הבסיס: © תורמי OpenStreetMap (ODbL), סכמה © OpenMapTiles (CC BY 4.0), באמצעות OpenFreeMap.",
+    "terrain": "Terrain: Mapterhorn, produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. Over Israel at the highest zoom levels: ASTER GDEM, © METI and NASA.",
+    "disclaimer": "הארגונים האחראים על תוכנית קופרניקוס מכוח החוק או בהאצלה אינם נושאים בכל אחריות לכל שימוש ב-Copernicus WorldDEM-30."
+  },
+  "error": {
+    "unavailable": "לא ניתן להציג את המפה במכשיר זה. רשימת המשתתפים ושאר המסך ממשיכים לעבוד."
+  }
+}
