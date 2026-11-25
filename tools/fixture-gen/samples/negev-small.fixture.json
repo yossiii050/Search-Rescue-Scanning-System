@@ -1,0 +1,2052 @@
+{
+  "fixtureVersion": "1",
+  "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+  "snapshots": {
+    "telemetry": {
+      "asOfSeq": 1,
+      "participants": [
+        {
+          "participationId": "8d7370be-9778-4c8a-bf7b-719a2affd19a",
+          "commStatus": "ok",
+          "lastDataReceivedAt": "2026-11-25T07:59:57.256Z",
+          "position": {
+            "participationId": "8d7370be-9778-4c8a-bf7b-719a2affd19a",
+            "lat": 31.010498,
+            "lon": 34.953521,
+            "horizontalAccuracyM": 9.4,
+            "deviceTime": "2026-11-25T07:59:56.573Z",
+            "receivedAt": "2026-11-25T07:59:57.256Z",
+            "speedMps": 1.15,
+            "headingDeg": 341.1,
+            "batteryPct": 91.1,
+            "lowAccuracy": false,
+            "sourceType": "simulator"
+          }
+        },
+        {
+          "participationId": "02e49678-d0f9-4060-a6db-c9bf47bfaf0f",
+          "commStatus": "ok",
+          "lastDataReceivedAt": "2026-11-25T07:59:58.109Z",
+          "position": {
+            "participationId": "02e49678-d0f9-4060-a6db-c9bf47bfaf0f",
+            "lat": 31.009554,
+            "lon": 34.946721,
+            "horizontalAccuracyM": 5.2,
+            "deviceTime": "2026-11-25T07:59:57.869Z",
+            "receivedAt": "2026-11-25T07:59:58.109Z",
+            "speedMps": 1.08,
+            "headingDeg": 275.2,
+            "batteryPct": 93.2,
+            "lowAccuracy": false,
+            "sourceType": "simulator"
+          }
+        },
+        {
+          "participationId": "edfe83fd-29d4-4e8c-a8de-6ef7cfe68117",
+          "commStatus": "ok",
+          "lastDataReceivedAt": "2026-11-25T07:59:56.980Z",
+          "position": {
+            "participationId": "edfe83fd-29d4-4e8c-a8de-6ef7cfe68117",
+            "lat": 31.009959,
+            "lon": 34.947077,
+            "horizontalAccuracyM": 8.9,
+            "deviceTime": "2026-11-25T07:59:56.596Z",
+            "receivedAt": "2026-11-25T07:59:56.980Z",
+            "speedMps": 1.37,
+            "headingDeg": 141,
+            "batteryPct": 72.9,
+            "lowAccuracy": false,
+            "sourceType": "simulator"
+          }
+        },
+        {
+          "participationId": "5fa4e963-c378-4fc7-9ed1-183b73e52c56",
+          "commStatus": "ok"
+        }
+      ]
+    },
+    "operations": {
+      "asOfSeq": 1,
+      "incident": {
+        "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+        "name": "Exercise Negev 1",
+        "mode": "exercise",
+        "state": "open",
+        "primaryReferencePoint": {
+          "lat": 31.01,
+          "lon": 34.95
+        },
+        "searchArea": {
+          "type": "Polygon",
+          "coordinates": [
+            [
+              [34.955246, 31.01],
+              [34.955221, 31.010441],
+              [34.955146, 31.010877],
+              [34.955021, 31.011305],
+              [34.954847, 31.011721],
+              [34.954627, 31.01212],
+              [34.954362, 31.012498],
+              [34.954056, 31.012853],
+              [34.95371, 31.01318],
+              [34.953328, 31.013476],
+              [34.952915, 31.013739],
+              [34.952473, 31.013966],
+              [34.952008, 31.014154],
+              [34.951523, 31.014303],
+              [34.951024, 31.01441],
+              [34.950514, 31.014475],
+              [34.95, 31.014497],
+              [34.949486, 31.014475],
+              [34.948976, 31.01441],
+              [34.948477, 31.014303],
+              [34.947992, 31.014154],
+              [34.947527, 31.013966],
+              [34.947085, 31.013739],
+              [34.946672, 31.013476],
+              [34.94629, 31.01318],
+              [34.945944, 31.012853],
+              [34.945638, 31.012498],
+              [34.945373, 31.01212],
+              [34.945153, 31.011721],
+              [34.944979, 31.011305],
+              [34.944854, 31.010877],
+              [34.944779, 31.010441],
+              [34.944754, 31.01],
+              [34.944779, 31.009559],
+              [34.944854, 31.009123],
+              [34.94498, 31.008695],
+              [34.945153, 31.008279],
+              [34.945373, 31.00788],
+              [34.945638, 31.007502],
+              [34.945945, 31.007147],
+              [34.94629, 31.00682],
+              [34.946672, 31.006524],
+              [34.947085, 31.006261],
+              [34.947527, 31.006034],
+              [34.947992, 31.005846],
+              [34.948477, 31.005697],
+              [34.948977, 31.00559],
+              [34.949486, 31.005525],
+              [34.95, 31.005503],
+              [34.950514, 31.005525],
+              [34.951023, 31.00559],
+              [34.951523, 31.005697],
+              [34.952008, 31.005846],
+              [34.952473, 31.006034],
+              [34.952915, 31.006261],
+              [34.953328, 31.006524],
+              [34.95371, 31.00682],
+              [34.954055, 31.007147],
+              [34.954362, 31.007502],
+              [34.954627, 31.00788],
+              [34.954847, 31.008279],
+              [34.95502, 31.008695],
+              [34.955146, 31.009123],
+              [34.955221, 31.009559],
+              [34.955246, 31.01]
+            ]
+          ]
+        },
+        "searchAreaShape": {
+          "type": "circle",
+          "radiusM": 500
+        },
+        "version": 1
+      },
+      "participants": [
+        {
+          "participationId": "8d7370be-9778-4c8a-bf7b-719a2affd19a",
+          "displayName": "Sim-01",
+          "state": "scanning",
+          "trustLevel": "trained",
+          "isSimulated": true,
+          "version": 1
+        },
+        {
+          "participationId": "02e49678-d0f9-4060-a6db-c9bf47bfaf0f",
+          "displayName": "Sim-02",
+          "state": "scanning",
+          "trustLevel": "trained",
+          "isSimulated": true,
+          "version": 1
+        },
+        {
+          "participationId": "edfe83fd-29d4-4e8c-a8de-6ef7cfe68117",
+          "displayName": "Sim-03",
+          "state": "scanning",
+          "trustLevel": "trained",
+          "isSimulated": true,
+          "version": 1
+        },
+        {
+          "participationId": "5fa4e963-c378-4fc7-9ed1-183b73e52c56",
+          "displayName": "Sim-04",
+          "state": "scanning",
+          "trustLevel": "trained",
+          "isSimulated": true,
+          "version": 1
+        }
+      ]
+    }
+  },
+  "messages": [
+    {
+      "offsetMs": 2000,
+      "message": {
+        "type": "participant.positions.v1",
+        "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+        "stream": "telemetry",
+        "seq": 2,
+        "time": "2026-11-25T08:00:02.000Z",
+        "data": {
+          "items": [
+            {
+              "participationId": "8d7370be-9778-4c8a-bf7b-719a2affd19a",
+              "lat": 31.010554,
+              "lon": 34.953526,
+              "horizontalAccuracyM": 10.4,
+              "deviceTime": "2026-11-25T08:00:01.573Z",
+              "receivedAt": "2026-11-25T08:00:01.802Z",
+              "speedMps": 1.25,
+              "headingDeg": 4.4,
+              "batteryPct": 91.1,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            },
+            {
+              "participationId": "edfe83fd-29d4-4e8c-a8de-6ef7cfe68117",
+              "lat": 31.009904,
+              "lon": 34.947104,
+              "horizontalAccuracyM": 8.4,
+              "deviceTime": "2026-11-25T08:00:01.596Z",
+              "receivedAt": "2026-11-25T08:00:01.802Z",
+              "speedMps": 1.33,
+              "headingDeg": 157.2,
+              "batteryPct": 72.9,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "offsetMs": 3500,
+      "message": {
+        "type": "participant.positions.v1",
+        "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+        "stream": "telemetry",
+        "seq": 3,
+        "time": "2026-11-25T08:00:03.500Z",
+        "data": {
+          "items": [
+            {
+              "participationId": "02e49678-d0f9-4060-a6db-c9bf47bfaf0f",
+              "lat": 31.009574,
+              "lon": 34.946667,
+              "horizontalAccuracyM": 8.5,
+              "deviceTime": "2026-11-25T08:00:02.869Z",
+              "receivedAt": "2026-11-25T08:00:03.287Z",
+              "speedMps": 1.12,
+              "headingDeg": 293.4,
+              "batteryPct": 93.2,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "offsetMs": 7000,
+      "message": {
+        "type": "participant.positions.v1",
+        "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+        "stream": "telemetry",
+        "seq": 4,
+        "time": "2026-11-25T08:00:07.000Z",
+        "data": {
+          "items": [
+            {
+              "participationId": "edfe83fd-29d4-4e8c-a8de-6ef7cfe68117",
+              "lat": 31.009851,
+              "lon": 34.947134,
+              "horizontalAccuracyM": 7.4,
+              "deviceTime": "2026-11-25T08:00:06.596Z",
+              "receivedAt": "2026-11-25T08:00:06.888Z",
+              "speedMps": 1.31,
+              "headingDeg": 154.1,
+              "batteryPct": 72.9,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "offsetMs": 7500,
+      "message": {
+        "type": "participant.positions.v1",
+        "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+        "stream": "telemetry",
+        "seq": 5,
+        "time": "2026-11-25T08:00:07.500Z",
+        "data": {
+          "items": [
+            {
+              "participationId": "8d7370be-9778-4c8a-bf7b-719a2affd19a",
+              "lat": 31.010603,
+              "lon": 34.95355,
+              "horizontalAccuracyM": 10.3,
+              "deviceTime": "2026-11-25T08:00:06.573Z",
+              "receivedAt": "2026-11-25T08:00:07.156Z",
+              "speedMps": 1.18,
+              "headingDeg": 22.8,
+              "batteryPct": 91.1,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "offsetMs": 9000,
+      "message": {
+        "type": "participant.positions.v1",
+        "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+        "stream": "telemetry",
+        "seq": 6,
+        "time": "2026-11-25T08:00:09.000Z",
+        "data": {
+          "items": [
+            {
+              "participationId": "02e49678-d0f9-4060-a6db-c9bf47bfaf0f",
+              "lat": 31.009606,
+              "lon": 34.946623,
+              "horizontalAccuracyM": 5.3,
+              "deviceTime": "2026-11-25T08:00:07.869Z",
+              "receivedAt": "2026-11-25T08:00:08.560Z",
+              "speedMps": 1.1,
+              "headingDeg": 310.3,
+              "batteryPct": 93.2,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "offsetMs": 12000,
+      "message": {
+        "type": "participant.positions.v1",
+        "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+        "stream": "telemetry",
+        "seq": 7,
+        "time": "2026-11-25T08:00:12.000Z",
+        "data": {
+          "items": [
+            {
+              "participationId": "edfe83fd-29d4-4e8c-a8de-6ef7cfe68117",
+              "lat": 31.009787,
+              "lon": 34.947151,
+              "horizontalAccuracyM": 11.7,
+              "deviceTime": "2026-11-25T08:00:11.596Z",
+              "receivedAt": "2026-11-25T08:00:11.871Z",
+              "speedMps": 1.46,
+              "headingDeg": 167.2,
+              "batteryPct": 72.9,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "offsetMs": 12500,
+      "message": {
+        "type": "participant.positions.v1",
+        "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+        "stream": "telemetry",
+        "seq": 8,
+        "time": "2026-11-25T08:00:12.500Z",
+        "data": {
+          "items": [
+            {
+              "participationId": "8d7370be-9778-4c8a-bf7b-719a2affd19a",
+              "lat": 31.010655,
+              "lon": 34.95355,
+              "horizontalAccuracyM": 8.2,
+              "deviceTime": "2026-11-25T08:00:11.573Z",
+              "receivedAt": "2026-11-25T08:00:12.125Z",
+              "speedMps": 1.16,
+              "headingDeg": 0,
+              "batteryPct": 91.1,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "offsetMs": 13000,
+      "message": {
+        "type": "participant.positions.v1",
+        "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+        "stream": "telemetry",
+        "seq": 9,
+        "time": "2026-11-25T08:00:13.000Z",
+        "data": {
+          "items": [
+            {
+              "participationId": "5fa4e963-c378-4fc7-9ed1-183b73e52c56",
+              "lat": 31.013275,
+              "lon": 34.951115,
+              "horizontalAccuracyM": 11.3,
+              "deviceTime": "2026-11-25T08:00:12.418Z",
+              "receivedAt": "2026-11-25T08:00:12.976Z",
+              "speedMps": 1.1,
+              "headingDeg": 164.5,
+              "batteryPct": 83.9,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "offsetMs": 13500,
+      "message": {
+        "type": "participant.positions.v1",
+        "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+        "stream": "telemetry",
+        "seq": 10,
+        "time": "2026-11-25T08:00:13.500Z",
+        "data": {
+          "items": [
+            {
+              "participationId": "02e49678-d0f9-4060-a6db-c9bf47bfaf0f",
+              "lat": 31.009619,
+              "lon": 34.946572,
+              "horizontalAccuracyM": 11.1,
+              "deviceTime": "2026-11-25T08:00:12.869Z",
+              "receivedAt": "2026-11-25T08:00:13.123Z",
+              "speedMps": 1.01,
+              "headingDeg": 286.6,
+              "batteryPct": 93.2,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "offsetMs": 17000,
+      "message": {
+        "type": "participant.positions.v1",
+        "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+        "stream": "telemetry",
+        "seq": 11,
+        "time": "2026-11-25T08:00:17.000Z",
+        "data": {
+          "items": [
+            {
+              "participationId": "8d7370be-9778-4c8a-bf7b-719a2affd19a",
+              "lat": 31.010712,
+              "lon": 34.953563,
+              "horizontalAccuracyM": 7.6,
+              "deviceTime": "2026-11-25T08:00:16.573Z",
+              "receivedAt": "2026-11-25T08:00:16.938Z",
+              "speedMps": 1.29,
+              "headingDeg": 11.1,
+              "batteryPct": 91.1,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "offsetMs": 17500,
+      "message": {
+        "type": "participant.positions.v1",
+        "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+        "stream": "telemetry",
+        "seq": 12,
+        "time": "2026-11-25T08:00:17.500Z",
+        "data": {
+          "items": [
+            {
+              "participationId": "edfe83fd-29d4-4e8c-a8de-6ef7cfe68117",
+              "lat": 31.009723,
+              "lon": 34.947159,
+              "horizontalAccuracyM": 5.7,
+              "deviceTime": "2026-11-25T08:00:16.596Z",
+              "receivedAt": "2026-11-25T08:00:17.394Z",
+              "speedMps": 1.43,
+              "headingDeg": 173.9,
+              "batteryPct": 72.9,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "offsetMs": 18500,
+      "message": {
+        "type": "participant.positions.v1",
+        "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+        "stream": "telemetry",
+        "seq": 13,
+        "time": "2026-11-25T08:00:18.500Z",
+        "data": {
+          "items": [
+            {
+              "participationId": "02e49678-d0f9-4060-a6db-c9bf47bfaf0f",
+              "lat": 31.009639,
+              "lon": 34.946523,
+              "horizontalAccuracyM": 38.1,
+              "deviceTime": "2026-11-25T08:00:17.869Z",
+              "receivedAt": "2026-11-25T08:00:18.311Z",
+              "speedMps": 1.03,
+              "headingDeg": 295.5,
+              "batteryPct": 93.2,
+              "lowAccuracy": true,
+              "sourceType": "simulator"
+            },
+            {
+              "participationId": "5fa4e963-c378-4fc7-9ed1-183b73e52c56",
+              "lat": 31.013239,
+              "lon": 34.951146,
+              "horizontalAccuracyM": 5.9,
+              "deviceTime": "2026-11-25T08:00:17.418Z",
+              "receivedAt": "2026-11-25T08:00:18.267Z",
+              "speedMps": 1,
+              "headingDeg": 143.6,
+              "batteryPct": 83.9,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "offsetMs": 22500,
+      "message": {
+        "type": "participant.positions.v1",
+        "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+        "stream": "telemetry",
+        "seq": 14,
+        "time": "2026-11-25T08:00:22.500Z",
+        "data": {
+          "items": [
+            {
+              "participationId": "8d7370be-9778-4c8a-bf7b-719a2affd19a",
+              "lat": 31.010771,
+              "lon": 34.953547,
+              "horizontalAccuracyM": 9.6,
+              "deviceTime": "2026-11-25T08:00:21.573Z",
+              "receivedAt": "2026-11-25T08:00:22.340Z",
+              "speedMps": 1.35,
+              "headingDeg": 346.9,
+              "batteryPct": 91.1,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            },
+            {
+              "participationId": "edfe83fd-29d4-4e8c-a8de-6ef7cfe68117",
+              "lat": 31.009663,
+              "lon": 34.947149,
+              "horizontalAccuracyM": 10.9,
+              "deviceTime": "2026-11-25T08:00:21.596Z",
+              "receivedAt": "2026-11-25T08:00:22.427Z",
+              "speedMps": 1.35,
+              "headingDeg": 188.1,
+              "batteryPct": 72.9,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "offsetMs": 23500,
+      "message": {
+        "type": "participant.positions.v1",
+        "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+        "stream": "telemetry",
+        "seq": 15,
+        "time": "2026-11-25T08:00:23.500Z",
+        "data": {
+          "items": [
+            {
+              "participationId": "02e49678-d0f9-4060-a6db-c9bf47bfaf0f",
+              "lat": 31.009669,
+              "lon": 34.946486,
+              "horizontalAccuracyM": 11.8,
+              "deviceTime": "2026-11-25T08:00:22.869Z",
+              "receivedAt": "2026-11-25T08:00:23.023Z",
+              "speedMps": 0.97,
+              "headingDeg": 313.4,
+              "batteryPct": 93.2,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            },
+            {
+              "participationId": "5fa4e963-c378-4fc7-9ed1-183b73e52c56",
+              "lat": 31.013215,
+              "lon": 34.951183,
+              "horizontalAccuracyM": 11.1,
+              "deviceTime": "2026-11-25T08:00:22.418Z",
+              "receivedAt": "2026-11-25T08:00:23.100Z",
+              "speedMps": 0.88,
+              "headingDeg": 127.1,
+              "batteryPct": 83.9,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "offsetMs": 27000,
+      "message": {
+        "type": "participant.positions.v1",
+        "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+        "stream": "telemetry",
+        "seq": 16,
+        "time": "2026-11-25T08:00:27.000Z",
+        "data": {
+          "items": [
+            {
+              "participationId": "edfe83fd-29d4-4e8c-a8de-6ef7cfe68117",
+              "lat": 31.00961,
+              "lon": 34.947121,
+              "horizontalAccuracyM": 11.3,
+              "deviceTime": "2026-11-25T08:00:26.596Z",
+              "receivedAt": "2026-11-25T08:00:26.771Z",
+              "speedMps": 1.29,
+              "headingDeg": 204.4,
+              "batteryPct": 72.9,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "offsetMs": 27500,
+      "message": {
+        "type": "participant.positions.v1",
+        "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+        "stream": "telemetry",
+        "seq": 17,
+        "time": "2026-11-25T08:00:27.500Z",
+        "data": {
+          "items": [
+            {
+              "participationId": "8d7370be-9778-4c8a-bf7b-719a2affd19a",
+              "lat": 31.01083,
+              "lon": 34.953521,
+              "horizontalAccuracyM": 5.9,
+              "deviceTime": "2026-11-25T08:00:26.573Z",
+              "receivedAt": "2026-11-25T08:00:27.154Z",
+              "speedMps": 1.4,
+              "headingDeg": 339.3,
+              "batteryPct": 91.1,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "offsetMs": 28500,
+      "message": {
+        "type": "participant.positions.v1",
+        "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+        "stream": "telemetry",
+        "seq": 18,
+        "time": "2026-11-25T08:00:28.500Z",
+        "data": {
+          "items": [
+            {
+              "participationId": "02e49678-d0f9-4060-a6db-c9bf47bfaf0f",
+              "lat": 31.009695,
+              "lon": 34.946451,
+              "horizontalAccuracyM": 11.5,
+              "deviceTime": "2026-11-25T08:00:27.869Z",
+              "receivedAt": "2026-11-25T08:00:28.390Z",
+              "speedMps": 0.88,
+              "headingDeg": 310.9,
+              "batteryPct": 93.1,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            },
+            {
+              "participationId": "5fa4e963-c378-4fc7-9ed1-183b73e52c56",
+              "lat": 31.013189,
+              "lon": 34.951217,
+              "horizontalAccuracyM": 9.9,
+              "deviceTime": "2026-11-25T08:00:27.418Z",
+              "receivedAt": "2026-11-25T08:00:28.066Z",
+              "speedMps": 0.87,
+              "headingDeg": 131.7,
+              "batteryPct": 83.9,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "offsetMs": 32500,
+      "message": {
+        "type": "participant.positions.v1",
+        "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+        "stream": "telemetry",
+        "seq": 19,
+        "time": "2026-11-25T08:00:32.500Z",
+        "data": {
+          "items": [
+            {
+              "participationId": "8d7370be-9778-4c8a-bf7b-719a2affd19a",
+              "lat": 31.010892,
+              "lon": 34.953499,
+              "horizontalAccuracyM": 6.4,
+              "deviceTime": "2026-11-25T08:00:31.573Z",
+              "receivedAt": "2026-11-25T08:00:32.172Z",
+              "speedMps": 1.44,
+              "headingDeg": 343.1,
+              "batteryPct": 91,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            },
+            {
+              "participationId": "edfe83fd-29d4-4e8c-a8de-6ef7cfe68117",
+              "lat": 31.009566,
+              "lon": 34.94708,
+              "horizontalAccuracyM": 10.7,
+              "deviceTime": "2026-11-25T08:00:31.596Z",
+              "receivedAt": "2026-11-25T08:00:32.165Z",
+              "speedMps": 1.25,
+              "headingDeg": 218.6,
+              "batteryPct": 72.9,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "offsetMs": 33000,
+      "message": {
+        "type": "participant.positions.v1",
+        "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+        "stream": "telemetry",
+        "seq": 20,
+        "time": "2026-11-25T08:00:33.000Z",
+        "data": {
+          "items": [
+            {
+              "participationId": "5fa4e963-c378-4fc7-9ed1-183b73e52c56",
+              "lat": 31.013156,
+              "lon": 34.951251,
+              "horizontalAccuracyM": 5.8,
+              "deviceTime": "2026-11-25T08:00:32.418Z",
+              "receivedAt": "2026-11-25T08:00:32.724Z",
+              "speedMps": 0.98,
+              "headingDeg": 138.6,
+              "batteryPct": 83.8,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "offsetMs": 37000,
+      "message": {
+        "type": "participant.positions.v1",
+        "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+        "stream": "telemetry",
+        "seq": 21,
+        "time": "2026-11-25T08:00:37.000Z",
+        "data": {
+          "items": [
+            {
+              "participationId": "8d7370be-9778-4c8a-bf7b-719a2affd19a",
+              "lat": 31.010958,
+              "lon": 34.953489,
+              "horizontalAccuracyM": 8.8,
+              "deviceTime": "2026-11-25T08:00:36.573Z",
+              "receivedAt": "2026-11-25T08:00:36.861Z",
+              "speedMps": 1.48,
+              "headingDeg": 352.6,
+              "batteryPct": 91,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "offsetMs": 37500,
+      "message": {
+        "type": "participant.positions.v1",
+        "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+        "stream": "telemetry",
+        "seq": 22,
+        "time": "2026-11-25T08:00:37.500Z",
+        "data": {
+          "items": [
+            {
+              "participationId": "edfe83fd-29d4-4e8c-a8de-6ef7cfe68117",
+              "lat": 31.009521,
+              "lon": 34.947047,
+              "horizontalAccuracyM": 10.6,
+              "deviceTime": "2026-11-25T08:00:36.596Z",
+              "receivedAt": "2026-11-25T08:00:37.270Z",
+              "speedMps": 1.18,
+              "headingDeg": 212.2,
+              "batteryPct": 72.8,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "offsetMs": 38500,
+      "message": {
+        "type": "participant.positions.v1",
+        "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+        "stream": "telemetry",
+        "seq": 23,
+        "time": "2026-11-25T08:00:38.500Z",
+        "data": {
+          "items": [
+            {
+              "participationId": "5fa4e963-c378-4fc7-9ed1-183b73e52c56",
+              "lat": 31.013119,
+              "lon": 34.951274,
+              "horizontalAccuracyM": 5.5,
+              "deviceTime": "2026-11-25T08:00:37.418Z",
+              "receivedAt": "2026-11-25T08:00:38.177Z",
+              "speedMps": 0.93,
+              "headingDeg": 152,
+              "batteryPct": 83.8,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "offsetMs": 42500,
+      "message": {
+        "type": "participant.positions.v1",
+        "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+        "stream": "telemetry",
+        "seq": 24,
+        "time": "2026-11-25T08:00:42.500Z",
+        "data": {
+          "items": [
+            {
+              "participationId": "8d7370be-9778-4c8a-bf7b-719a2affd19a",
+              "lat": 31.011019,
+              "lon": 34.953467,
+              "horizontalAccuracyM": 5.9,
+              "deviceTime": "2026-11-25T08:00:41.573Z",
+              "receivedAt": "2026-11-25T08:00:42.355Z",
+              "speedMps": 1.42,
+              "headingDeg": 342.8,
+              "batteryPct": 91,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            },
+            {
+              "participationId": "edfe83fd-29d4-4e8c-a8de-6ef7cfe68117",
+              "lat": 31.009474,
+              "lon": 34.94704,
+              "horizontalAccuracyM": 6.9,
+              "deviceTime": "2026-11-25T08:00:41.596Z",
+              "receivedAt": "2026-11-25T08:00:42.113Z",
+              "speedMps": 1.05,
+              "headingDeg": 187.3,
+              "batteryPct": 72.8,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "offsetMs": 43390,
+      "message": {
+        "type": "participant.comm-status.v1",
+        "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+        "stream": "telemetry",
+        "seq": 25,
+        "time": "2026-11-25T08:00:43.390Z",
+        "data": {
+          "participationId": "02e49678-d0f9-4060-a6db-c9bf47bfaf0f",
+          "commStatus": "no-comms",
+          "lastDataReceivedAt": "2026-11-25T08:00:28.390Z"
+        }
+      }
+    },
+    {
+      "offsetMs": 43500,
+      "message": {
+        "type": "participant.positions.v1",
+        "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+        "stream": "telemetry",
+        "seq": 26,
+        "time": "2026-11-25T08:00:43.500Z",
+        "data": {
+          "items": [
+            {
+              "participationId": "5fa4e963-c378-4fc7-9ed1-183b73e52c56",
+              "lat": 31.013076,
+              "lon": 34.951302,
+              "horizontalAccuracyM": 5.1,
+              "deviceTime": "2026-11-25T08:00:42.418Z",
+              "receivedAt": "2026-11-25T08:00:43.207Z",
+              "speedMps": 1.1,
+              "headingDeg": 150.8,
+              "batteryPct": 83.8,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "offsetMs": 47000,
+      "message": {
+        "type": "participant.positions.v1",
+        "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+        "stream": "telemetry",
+        "seq": 27,
+        "time": "2026-11-25T08:00:47.000Z",
+        "data": {
+          "items": [
+            {
+              "participationId": "8d7370be-9778-4c8a-bf7b-719a2affd19a",
+              "lat": 31.011077,
+              "lon": 34.953468,
+              "horizontalAccuracyM": 17.9,
+              "deviceTime": "2026-11-25T08:00:46.573Z",
+              "receivedAt": "2026-11-25T08:00:46.910Z",
+              "speedMps": 1.29,
+              "headingDeg": 0.8,
+              "batteryPct": 91,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            },
+            {
+              "participationId": "edfe83fd-29d4-4e8c-a8de-6ef7cfe68117",
+              "lat": 31.009423,
+              "lon": 34.947034,
+              "horizontalAccuracyM": 11,
+              "deviceTime": "2026-11-25T08:00:46.596Z",
+              "receivedAt": "2026-11-25T08:00:46.756Z",
+              "speedMps": 1.14,
+              "headingDeg": 185.8,
+              "batteryPct": 72.8,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "offsetMs": 48500,
+      "message": {
+        "type": "participant.positions.v1",
+        "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+        "stream": "telemetry",
+        "seq": 28,
+        "time": "2026-11-25T08:00:48.500Z",
+        "data": {
+          "items": [
+            {
+              "participationId": "5fa4e963-c378-4fc7-9ed1-183b73e52c56",
+              "lat": 31.013031,
+              "lon": 34.951315,
+              "horizontalAccuracyM": 11.8,
+              "deviceTime": "2026-11-25T08:00:47.418Z",
+              "receivedAt": "2026-11-25T08:00:48.127Z",
+              "speedMps": 1.03,
+              "headingDeg": 166.1,
+              "batteryPct": 83.8,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "offsetMs": 52000,
+      "message": {
+        "type": "participant.positions.v1",
+        "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+        "stream": "telemetry",
+        "seq": 29,
+        "time": "2026-11-25T08:00:52.000Z",
+        "data": {
+          "items": [
+            {
+              "participationId": "8d7370be-9778-4c8a-bf7b-719a2affd19a",
+              "lat": 31.011128,
+              "lon": 34.953453,
+              "horizontalAccuracyM": 9.1,
+              "deviceTime": "2026-11-25T08:00:51.573Z",
+              "receivedAt": "2026-11-25T08:00:51.765Z",
+              "speedMps": 1.17,
+              "headingDeg": 345.9,
+              "batteryPct": 91,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            },
+            {
+              "participationId": "edfe83fd-29d4-4e8c-a8de-6ef7cfe68117",
+              "lat": 31.009372,
+              "lon": 34.94703,
+              "horizontalAccuracyM": 5.6,
+              "deviceTime": "2026-11-25T08:00:51.596Z",
+              "receivedAt": "2026-11-25T08:00:51.995Z",
+              "speedMps": 1.14,
+              "headingDeg": 183.8,
+              "batteryPct": 72.8,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "offsetMs": 53000,
+      "message": {
+        "type": "participant.positions.v1",
+        "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+        "stream": "telemetry",
+        "seq": 30,
+        "time": "2026-11-25T08:00:53.000Z",
+        "data": {
+          "items": [
+            {
+              "participationId": "5fa4e963-c378-4fc7-9ed1-183b73e52c56",
+              "lat": 31.012989,
+              "lon": 34.951337,
+              "horizontalAccuracyM": 11.6,
+              "deviceTime": "2026-11-25T08:00:52.418Z",
+              "receivedAt": "2026-11-25T08:00:52.727Z",
+              "speedMps": 1.02,
+              "headingDeg": 155.8,
+              "batteryPct": 83.8,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "offsetMs": 57000,
+      "message": {
+        "type": "participant.positions.v1",
+        "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+        "stream": "telemetry",
+        "seq": 31,
+        "time": "2026-11-25T08:00:57.000Z",
+        "data": {
+          "items": [
+            {
+              "participationId": "edfe83fd-29d4-4e8c-a8de-6ef7cfe68117",
+              "lat": 31.009318,
+              "lon": 34.947043,
+              "horizontalAccuracyM": 10.2,
+              "deviceTime": "2026-11-25T08:00:56.596Z",
+              "receivedAt": "2026-11-25T08:00:56.806Z",
+              "speedMps": 1.23,
+              "headingDeg": 168.3,
+              "batteryPct": 72.8,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "offsetMs": 57500,
+      "message": {
+        "type": "participant.positions.v1",
+        "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+        "stream": "telemetry",
+        "seq": 32,
+        "time": "2026-11-25T08:00:57.500Z",
+        "data": {
+          "items": [
+            {
+              "participationId": "8d7370be-9778-4c8a-bf7b-719a2affd19a",
+              "lat": 31.01117,
+              "lon": 34.953413,
+              "horizontalAccuracyM": 10,
+              "deviceTime": "2026-11-25T08:00:56.573Z",
+              "receivedAt": "2026-11-25T08:00:57.364Z",
+              "speedMps": 1.21,
+              "headingDeg": 320.8,
+              "batteryPct": 91,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "offsetMs": 58000,
+      "message": {
+        "type": "participant.positions.v1",
+        "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+        "stream": "telemetry",
+        "seq": 33,
+        "time": "2026-11-25T08:00:58.000Z",
+        "data": {
+          "items": [
+            {
+              "participationId": "5fa4e963-c378-4fc7-9ed1-183b73e52c56",
+              "lat": 31.012948,
+              "lon": 34.951361,
+              "horizontalAccuracyM": 36.8,
+              "deviceTime": "2026-11-25T08:00:57.418Z",
+              "receivedAt": "2026-11-25T08:00:57.635Z",
+              "speedMps": 1.02,
+              "headingDeg": 153.4,
+              "batteryPct": 83.8,
+              "lowAccuracy": true,
+              "sourceType": "simulator"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "offsetMs": 62000,
+      "message": {
+        "type": "participant.positions.v1",
+        "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+        "stream": "telemetry",
+        "seq": 34,
+        "time": "2026-11-25T08:01:02.000Z",
+        "data": {
+          "items": [
+            {
+              "participationId": "8d7370be-9778-4c8a-bf7b-719a2affd19a",
+              "lat": 31.011213,
+              "lon": 34.953375,
+              "horizontalAccuracyM": 6.7,
+              "deviceTime": "2026-11-25T08:01:01.573Z",
+              "receivedAt": "2026-11-25T08:01:01.849Z",
+              "speedMps": 1.2,
+              "headingDeg": 322.9,
+              "batteryPct": 91,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            },
+            {
+              "participationId": "edfe83fd-29d4-4e8c-a8de-6ef7cfe68117",
+              "lat": 31.00926,
+              "lon": 34.947046,
+              "horizontalAccuracyM": 9.9,
+              "deviceTime": "2026-11-25T08:01:01.596Z",
+              "receivedAt": "2026-11-25T08:01:01.779Z",
+              "speedMps": 1.29,
+              "headingDeg": 177.5,
+              "batteryPct": 72.8,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "offsetMs": 63000,
+      "message": {
+        "type": "participant.positions.v1",
+        "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+        "stream": "telemetry",
+        "seq": 35,
+        "time": "2026-11-25T08:01:03.000Z",
+        "data": {
+          "items": [
+            {
+              "participationId": "5fa4e963-c378-4fc7-9ed1-183b73e52c56",
+              "lat": 31.012901,
+              "lon": 34.951382,
+              "horizontalAccuracyM": 8.1,
+              "deviceTime": "2026-11-25T08:01:02.418Z",
+              "receivedAt": "2026-11-25T08:01:02.749Z",
+              "speedMps": 1.12,
+              "headingDeg": 159,
+              "batteryPct": 83.8,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "offsetMs": 67000,
+      "message": {
+        "type": "participant.positions.v1",
+        "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+        "stream": "telemetry",
+        "seq": 36,
+        "time": "2026-11-25T08:01:07.000Z",
+        "data": {
+          "items": [
+            {
+              "participationId": "8d7370be-9778-4c8a-bf7b-719a2affd19a",
+              "lat": 31.011256,
+              "lon": 34.953349,
+              "horizontalAccuracyM": 6,
+              "deviceTime": "2026-11-25T08:01:06.573Z",
+              "receivedAt": "2026-11-25T08:01:06.882Z",
+              "speedMps": 1.08,
+              "headingDeg": 332.6,
+              "batteryPct": 91,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "offsetMs": 67500,
+      "message": {
+        "type": "participant.positions.v1",
+        "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+        "stream": "telemetry",
+        "seq": 37,
+        "time": "2026-11-25T08:01:07.500Z",
+        "data": {
+          "items": [
+            {
+              "participationId": "edfe83fd-29d4-4e8c-a8de-6ef7cfe68117",
+              "lat": 31.009207,
+              "lon": 34.947027,
+              "horizontalAccuracyM": 8.1,
+              "deviceTime": "2026-11-25T08:01:06.596Z",
+              "receivedAt": "2026-11-25T08:01:07.147Z",
+              "speedMps": 1.23,
+              "headingDeg": 197.1,
+              "batteryPct": 72.8,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "offsetMs": 68000,
+      "message": {
+        "type": "participant.positions.v1",
+        "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+        "stream": "telemetry",
+        "seq": 38,
+        "time": "2026-11-25T08:01:08.000Z",
+        "data": {
+          "items": [
+            {
+              "participationId": "5fa4e963-c378-4fc7-9ed1-183b73e52c56",
+              "lat": 31.012861,
+              "lon": 34.951426,
+              "horizontalAccuracyM": 6.5,
+              "deviceTime": "2026-11-25T08:01:07.418Z",
+              "receivedAt": "2026-11-25T08:01:07.712Z",
+              "speedMps": 1.22,
+              "headingDeg": 136.7,
+              "batteryPct": 83.8,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "offsetMs": 72000,
+      "message": {
+        "type": "participant.positions.v1",
+        "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+        "stream": "telemetry",
+        "seq": 39,
+        "time": "2026-11-25T08:01:12.000Z",
+        "data": {
+          "items": [
+            {
+              "participationId": "8d7370be-9778-4c8a-bf7b-719a2affd19a",
+              "lat": 31.011298,
+              "lon": 34.953328,
+              "horizontalAccuracyM": 7.3,
+              "deviceTime": "2026-11-25T08:01:11.573Z",
+              "receivedAt": "2026-11-25T08:01:11.846Z",
+              "speedMps": 1.02,
+              "headingDeg": 336.8,
+              "batteryPct": 91,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "offsetMs": 72500,
+      "message": {
+        "type": "participant.positions.v1",
+        "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+        "stream": "telemetry",
+        "seq": 40,
+        "time": "2026-11-25T08:01:12.500Z",
+        "data": {
+          "items": [
+            {
+              "participationId": "edfe83fd-29d4-4e8c-a8de-6ef7cfe68117",
+              "lat": 31.009146,
+              "lon": 34.947013,
+              "horizontalAccuracyM": 6,
+              "deviceTime": "2026-11-25T08:01:11.596Z",
+              "receivedAt": "2026-11-25T08:01:12.150Z",
+              "speedMps": 1.38,
+              "headingDeg": 191.1,
+              "batteryPct": 72.8,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "offsetMs": 73000,
+      "message": {
+        "type": "participant.positions.v1",
+        "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+        "stream": "telemetry",
+        "seq": 41,
+        "time": "2026-11-25T08:01:13.000Z",
+        "data": {
+          "items": [
+            {
+              "participationId": "5fa4e963-c378-4fc7-9ed1-183b73e52c56",
+              "lat": 31.012826,
+              "lon": 34.951468,
+              "horizontalAccuracyM": 7.3,
+              "deviceTime": "2026-11-25T08:01:12.418Z",
+              "receivedAt": "2026-11-25T08:01:12.753Z",
+              "speedMps": 1.12,
+              "headingDeg": 134.2,
+              "batteryPct": 83.8,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "offsetMs": 77000,
+      "message": {
+        "type": "participant.positions.v1",
+        "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+        "stream": "telemetry",
+        "seq": 42,
+        "time": "2026-11-25T08:01:17.000Z",
+        "data": {
+          "items": [
+            {
+              "participationId": "edfe83fd-29d4-4e8c-a8de-6ef7cfe68117",
+              "lat": 31.009084,
+              "lon": 34.947003,
+              "horizontalAccuracyM": 7.2,
+              "deviceTime": "2026-11-25T08:01:16.596Z",
+              "receivedAt": "2026-11-25T08:01:16.868Z",
+              "speedMps": 1.39,
+              "headingDeg": 187.9,
+              "batteryPct": 72.8,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "offsetMs": 77500,
+      "message": {
+        "type": "participant.positions.v1",
+        "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+        "stream": "telemetry",
+        "seq": 43,
+        "time": "2026-11-25T08:01:17.500Z",
+        "data": {
+          "items": [
+            {
+              "participationId": "8d7370be-9778-4c8a-bf7b-719a2affd19a",
+              "lat": 31.01134,
+              "lon": 34.953329,
+              "horizontalAccuracyM": 5.8,
+              "deviceTime": "2026-11-25T08:01:16.573Z",
+              "receivedAt": "2026-11-25T08:01:17.050Z",
+              "speedMps": 0.93,
+              "headingDeg": 1.2,
+              "batteryPct": 91,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "offsetMs": 78000,
+      "message": {
+        "type": "participant.positions.v1",
+        "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+        "stream": "telemetry",
+        "seq": 44,
+        "time": "2026-11-25T08:01:18.000Z",
+        "data": {
+          "items": [
+            {
+              "participationId": "5fa4e963-c378-4fc7-9ed1-183b73e52c56",
+              "lat": 31.012805,
+              "lon": 34.951521,
+              "horizontalAccuracyM": 9.3,
+              "deviceTime": "2026-11-25T08:01:17.418Z",
+              "receivedAt": "2026-11-25T08:01:17.795Z",
+              "speedMps": 1.11,
+              "headingDeg": 114.8,
+              "batteryPct": 83.8,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "offsetMs": 82500,
+      "message": {
+        "type": "participant.positions.v1",
+        "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+        "stream": "telemetry",
+        "seq": 45,
+        "time": "2026-11-25T08:01:22.500Z",
+        "data": {
+          "items": [
+            {
+              "participationId": "8d7370be-9778-4c8a-bf7b-719a2affd19a",
+              "lat": 31.01138,
+              "lon": 34.953324,
+              "horizontalAccuracyM": 9.8,
+              "deviceTime": "2026-11-25T08:01:21.573Z",
+              "receivedAt": "2026-11-25T08:01:22.021Z",
+              "speedMps": 0.89,
+              "headingDeg": 353.9,
+              "batteryPct": 91,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            },
+            {
+              "participationId": "edfe83fd-29d4-4e8c-a8de-6ef7cfe68117",
+              "lat": 31.009023,
+              "lon": 34.946969,
+              "horizontalAccuracyM": 11.2,
+              "deviceTime": "2026-11-25T08:01:21.596Z",
+              "receivedAt": "2026-11-25T08:01:22.432Z",
+              "speedMps": 1.5,
+              "headingDeg": 205.5,
+              "batteryPct": 72.8,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "offsetMs": 83000,
+      "message": {
+        "type": "participant.positions.v1",
+        "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+        "stream": "telemetry",
+        "seq": 46,
+        "time": "2026-11-25T08:01:23.000Z",
+        "data": {
+          "items": [
+            {
+              "participationId": "5fa4e963-c378-4fc7-9ed1-183b73e52c56",
+              "lat": 31.012771,
+              "lon": 34.951561,
+              "horizontalAccuracyM": 6.7,
+              "deviceTime": "2026-11-25T08:01:22.418Z",
+              "receivedAt": "2026-11-25T08:01:22.848Z",
+              "speedMps": 1.07,
+              "headingDeg": 134.8,
+              "batteryPct": 83.8,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "offsetMs": 87500,
+      "message": {
+        "type": "participant.positions.v1",
+        "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+        "stream": "telemetry",
+        "seq": 47,
+        "time": "2026-11-25T08:01:27.500Z",
+        "data": {
+          "items": [
+            {
+              "participationId": "8d7370be-9778-4c8a-bf7b-719a2affd19a",
+              "lat": 31.011424,
+              "lon": 34.953317,
+              "horizontalAccuracyM": 10.5,
+              "deviceTime": "2026-11-25T08:01:26.573Z",
+              "receivedAt": "2026-11-25T08:01:27.251Z",
+              "speedMps": 0.99,
+              "headingDeg": 352.2,
+              "batteryPct": 91,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            },
+            {
+              "participationId": "edfe83fd-29d4-4e8c-a8de-6ef7cfe68117",
+              "lat": 31.008967,
+              "lon": 34.946933,
+              "horizontalAccuracyM": 29.4,
+              "deviceTime": "2026-11-25T08:01:26.596Z",
+              "receivedAt": "2026-11-25T08:01:27.247Z",
+              "speedMps": 1.42,
+              "headingDeg": 208.9,
+              "batteryPct": 72.8,
+              "lowAccuracy": true,
+              "sourceType": "simulator"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "offsetMs": 88500,
+      "message": {
+        "type": "participant.positions.v1",
+        "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+        "stream": "telemetry",
+        "seq": 48,
+        "time": "2026-11-25T08:01:28.500Z",
+        "data": {
+          "items": [
+            {
+              "participationId": "5fa4e963-c378-4fc7-9ed1-183b73e52c56",
+              "lat": 31.012735,
+              "lon": 34.951608,
+              "horizontalAccuracyM": 11.5,
+              "deviceTime": "2026-11-25T08:01:27.418Z",
+              "receivedAt": "2026-11-25T08:01:28.145Z",
+              "speedMps": 1.2,
+              "headingDeg": 131.8,
+              "batteryPct": 83.8,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "offsetMs": 92500,
+      "message": {
+        "type": "participant.positions.v1",
+        "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+        "stream": "telemetry",
+        "seq": 49,
+        "time": "2026-11-25T08:01:32.500Z",
+        "data": {
+          "items": [
+            {
+              "participationId": "8d7370be-9778-4c8a-bf7b-719a2affd19a",
+              "lat": 31.011473,
+              "lon": 34.953311,
+              "horizontalAccuracyM": 6.1,
+              "deviceTime": "2026-11-25T08:01:31.573Z",
+              "receivedAt": "2026-11-25T08:01:32.148Z",
+              "speedMps": 1.1,
+              "headingDeg": 354,
+              "batteryPct": 91,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            },
+            {
+              "participationId": "edfe83fd-29d4-4e8c-a8de-6ef7cfe68117",
+              "lat": 31.008919,
+              "lon": 34.946892,
+              "horizontalAccuracyM": 11.9,
+              "deviceTime": "2026-11-25T08:01:31.596Z",
+              "receivedAt": "2026-11-25T08:01:32.284Z",
+              "speedMps": 1.32,
+              "headingDeg": 216.2,
+              "batteryPct": 72.8,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "offsetMs": 93500,
+      "message": {
+        "type": "participant.positions.v1",
+        "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+        "stream": "telemetry",
+        "seq": 50,
+        "time": "2026-11-25T08:01:33.500Z",
+        "data": {
+          "items": [
+            {
+              "participationId": "5fa4e963-c378-4fc7-9ed1-183b73e52c56",
+              "lat": 31.012703,
+              "lon": 34.951657,
+              "horizontalAccuracyM": 12.7,
+              "deviceTime": "2026-11-25T08:01:32.418Z",
+              "receivedAt": "2026-11-25T08:01:33.251Z",
+              "speedMps": 1.17,
+              "headingDeg": 127.3,
+              "batteryPct": 83.7,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "offsetMs": 97000,
+      "message": {
+        "type": "participant.positions.v1",
+        "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+        "stream": "telemetry",
+        "seq": 51,
+        "time": "2026-11-25T08:01:37.000Z",
+        "data": {
+          "items": [
+            {
+              "participationId": "edfe83fd-29d4-4e8c-a8de-6ef7cfe68117",
+              "lat": 31.008866,
+              "lon": 34.946879,
+              "horizontalAccuracyM": 10.8,
+              "deviceTime": "2026-11-25T08:01:36.596Z",
+              "receivedAt": "2026-11-25T08:01:36.857Z",
+              "speedMps": 1.2,
+              "headingDeg": 191.9,
+              "batteryPct": 72.8,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "offsetMs": 97500,
+      "message": {
+        "type": "participant.positions.v1",
+        "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+        "stream": "telemetry",
+        "seq": 52,
+        "time": "2026-11-25T08:01:37.500Z",
+        "data": {
+          "items": [
+            {
+              "participationId": "8d7370be-9778-4c8a-bf7b-719a2affd19a",
+              "lat": 31.011518,
+              "lon": 34.953307,
+              "horizontalAccuracyM": 14.4,
+              "deviceTime": "2026-11-25T08:01:36.573Z",
+              "receivedAt": "2026-11-25T08:01:37.238Z",
+              "speedMps": 1,
+              "headingDeg": 355.6,
+              "batteryPct": 90.9,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "offsetMs": 98500,
+      "message": {
+        "type": "participant.positions.v1",
+        "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+        "stream": "telemetry",
+        "seq": 53,
+        "time": "2026-11-25T08:01:38.500Z",
+        "data": {
+          "items": [
+            {
+              "participationId": "5fa4e963-c378-4fc7-9ed1-183b73e52c56",
+              "lat": 31.012655,
+              "lon": 34.951692,
+              "horizontalAccuracyM": 10.1,
+              "deviceTime": "2026-11-25T08:01:37.418Z",
+              "receivedAt": "2026-11-25T08:01:38.132Z",
+              "speedMps": 1.26,
+              "headingDeg": 148,
+              "batteryPct": 83.7,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "offsetMs": 102500,
+      "message": {
+        "type": "participant.positions.v1",
+        "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+        "stream": "telemetry",
+        "seq": 54,
+        "time": "2026-11-25T08:01:42.500Z",
+        "data": {
+          "items": [
+            {
+              "participationId": "8d7370be-9778-4c8a-bf7b-719a2affd19a",
+              "lat": 31.011561,
+              "lon": 34.953285,
+              "horizontalAccuracyM": 7.8,
+              "deviceTime": "2026-11-25T08:01:41.573Z",
+              "receivedAt": "2026-11-25T08:01:42.113Z",
+              "speedMps": 1.04,
+              "headingDeg": 336.3,
+              "batteryPct": 90.9,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            },
+            {
+              "participationId": "edfe83fd-29d4-4e8c-a8de-6ef7cfe68117",
+              "lat": 31.008811,
+              "lon": 34.946871,
+              "horizontalAccuracyM": 9,
+              "deviceTime": "2026-11-25T08:01:41.596Z",
+              "receivedAt": "2026-11-25T08:01:42.388Z",
+              "speedMps": 1.23,
+              "headingDeg": 187.1,
+              "batteryPct": 72.7,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "offsetMs": 103500,
+      "message": {
+        "type": "participant.positions.v1",
+        "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+        "stream": "telemetry",
+        "seq": 55,
+        "time": "2026-11-25T08:01:43.500Z",
+        "data": {
+          "items": [
+            {
+              "participationId": "5fa4e963-c378-4fc7-9ed1-183b73e52c56",
+              "lat": 31.012615,
+              "lon": 34.951738,
+              "horizontalAccuracyM": 9.6,
+              "deviceTime": "2026-11-25T08:01:42.418Z",
+              "receivedAt": "2026-11-25T08:01:43.117Z",
+              "speedMps": 1.25,
+              "headingDeg": 135.4,
+              "batteryPct": 83.7,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "offsetMs": 107000,
+      "message": {
+        "type": "participant.positions.v1",
+        "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+        "stream": "telemetry",
+        "seq": 56,
+        "time": "2026-11-25T08:01:47.000Z",
+        "data": {
+          "items": [
+            {
+              "participationId": "8d7370be-9778-4c8a-bf7b-719a2affd19a",
+              "lat": 31.011615,
+              "lon": 34.953277,
+              "horizontalAccuracyM": 10.3,
+              "deviceTime": "2026-11-25T08:01:46.573Z",
+              "receivedAt": "2026-11-25T08:01:46.853Z",
+              "speedMps": 1.21,
+              "headingDeg": 352.8,
+              "batteryPct": 90.9,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            },
+            {
+              "participationId": "edfe83fd-29d4-4e8c-a8de-6ef7cfe68117",
+              "lat": 31.008756,
+              "lon": 34.946862,
+              "horizontalAccuracyM": 9.6,
+              "deviceTime": "2026-11-25T08:01:46.596Z",
+              "receivedAt": "2026-11-25T08:01:46.881Z",
+              "speedMps": 1.24,
+              "headingDeg": 188,
+              "batteryPct": 72.7,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "offsetMs": 108500,
+      "message": {
+        "type": "participant.positions.v1",
+        "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+        "stream": "telemetry",
+        "seq": 57,
+        "time": "2026-11-25T08:01:48.500Z",
+        "data": {
+          "items": [
+            {
+              "participationId": "5fa4e963-c378-4fc7-9ed1-183b73e52c56",
+              "lat": 31.012585,
+              "lon": 34.951795,
+              "horizontalAccuracyM": 9.4,
+              "deviceTime": "2026-11-25T08:01:47.418Z",
+              "receivedAt": "2026-11-25T08:01:48.097Z",
+              "speedMps": 1.27,
+              "headingDeg": 121.6,
+              "batteryPct": 83.7,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "offsetMs": 112000,
+      "message": {
+        "type": "participant.positions.v1",
+        "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+        "stream": "telemetry",
+        "seq": 58,
+        "time": "2026-11-25T08:01:52.000Z",
+        "data": {
+          "items": [
+            {
+              "participationId": "edfe83fd-29d4-4e8c-a8de-6ef7cfe68117",
+              "lat": 31.008707,
+              "lon": 34.946829,
+              "horizontalAccuracyM": 8.5,
+              "deviceTime": "2026-11-25T08:01:51.596Z",
+              "receivedAt": "2026-11-25T08:01:51.763Z",
+              "speedMps": 1.26,
+              "headingDeg": 210,
+              "batteryPct": 72.7,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "offsetMs": 112500,
+      "message": {
+        "type": "participant.positions.v1",
+        "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+        "stream": "telemetry",
+        "seq": 59,
+        "time": "2026-11-25T08:01:52.500Z",
+        "data": {
+          "items": [
+            {
+              "participationId": "8d7370be-9778-4c8a-bf7b-719a2affd19a",
+              "lat": 31.011665,
+              "lon": 34.95328,
+              "horizontalAccuracyM": 8.5,
+              "deviceTime": "2026-11-25T08:01:51.573Z",
+              "receivedAt": "2026-11-25T08:01:52.270Z",
+              "speedMps": 1.11,
+              "headingDeg": 2.9,
+              "batteryPct": 90.9,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "offsetMs": 113500,
+      "message": {
+        "type": "participant.positions.v1",
+        "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+        "stream": "telemetry",
+        "seq": 60,
+        "time": "2026-11-25T08:01:53.500Z",
+        "data": {
+          "items": [
+            {
+              "participationId": "5fa4e963-c378-4fc7-9ed1-183b73e52c56",
+              "lat": 31.012539,
+              "lon": 34.951835,
+              "horizontalAccuracyM": 10.1,
+              "deviceTime": "2026-11-25T08:01:52.418Z",
+              "receivedAt": "2026-11-25T08:01:53.136Z",
+              "speedMps": 1.28,
+              "headingDeg": 143.3,
+              "batteryPct": 83.7,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "offsetMs": 117000,
+      "message": {
+        "type": "participant.positions.v1",
+        "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+        "stream": "telemetry",
+        "seq": 61,
+        "time": "2026-11-25T08:01:57.000Z",
+        "data": {
+          "items": [
+            {
+              "participationId": "edfe83fd-29d4-4e8c-a8de-6ef7cfe68117",
+              "lat": 31.008656,
+              "lon": 34.94681,
+              "horizontalAccuracyM": 6.9,
+              "deviceTime": "2026-11-25T08:01:56.596Z",
+              "receivedAt": "2026-11-25T08:01:56.983Z",
+              "speedMps": 1.19,
+              "headingDeg": 197.7,
+              "batteryPct": 72.7,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "offsetMs": 117500,
+      "message": {
+        "type": "participant.positions.v1",
+        "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+        "stream": "telemetry",
+        "seq": 62,
+        "time": "2026-11-25T08:01:57.500Z",
+        "data": {
+          "items": [
+            {
+              "participationId": "8d7370be-9778-4c8a-bf7b-719a2affd19a",
+              "lat": 31.011714,
+              "lon": 34.953305,
+              "horizontalAccuracyM": 11.6,
+              "deviceTime": "2026-11-25T08:01:56.573Z",
+              "receivedAt": "2026-11-25T08:01:57.175Z",
+              "speedMps": 1.19,
+              "headingDeg": 23.6,
+              "batteryPct": 90.9,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "offsetMs": 118500,
+      "message": {
+        "type": "participant.positions.v1",
+        "incidentId": "0be60102-3573-4c5a-9e83-27bab89c351b",
+        "stream": "telemetry",
+        "seq": 63,
+        "time": "2026-11-25T08:01:58.500Z",
+        "data": {
+          "items": [
+            {
+              "participationId": "5fa4e963-c378-4fc7-9ed1-183b73e52c56",
+              "lat": 31.012493,
+              "lon": 34.951879,
+              "horizontalAccuracyM": 7.1,
+              "deviceTime": "2026-11-25T08:01:57.418Z",
+              "receivedAt": "2026-11-25T08:01:58.259Z",
+              "speedMps": 1.32,
+              "headingDeg": 140.7,
+              "batteryPct": 83.7,
+              "lowAccuracy": false,
+              "sourceType": "simulator"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
