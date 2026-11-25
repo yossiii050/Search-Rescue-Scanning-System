@@ -13,6 +13,11 @@ public sealed class HubFilterTests
     {
         [RequireCapability(Capabilities.C2View)]
         public static string Guarded() => "ok";
+
+        public static string Unmarked() => "ok";
+
+        [Microsoft.AspNetCore.Authorization.AllowAnonymous]
+        public static string Open() => "ok";
     }
 
     private sealed class FakeCallerContext(ClaimsPrincipal? user) : HubCallerContext
@@ -42,8 +47,8 @@ public sealed class HubFilterTests
         return (new CapabilityHubFilter(new CapabilityEvaluator(Options.Create(options)), loggers), logs);
     }
 
-    private static HubInvocationContext Invocation(ClaimsPrincipal? user) =>
-        new(new FakeCallerContext(user), new ServiceCollection().BuildServiceProvider(), new TestHub(), typeof(TestHub).GetMethod(nameof(TestHub.Guarded))!, []);
+    private static HubInvocationContext Invocation(ClaimsPrincipal? user, string method = nameof(TestHub.Guarded)) =>
+        new(new FakeCallerContext(user), new ServiceCollection().BuildServiceProvider(), new TestHub(), typeof(TestHub).GetMethod(method)!, []);
 
     private static ClaimsPrincipal User(string? bundle) =>
         new(new ClaimsIdentity(bundle is null ? [new Claim(ClaimTypes.Name, "u")] : [new Claim(ClaimTypes.Name, "u"), new Claim(SarClaimTypes.Bundle, bundle)], "test"));
@@ -84,6 +89,41 @@ public sealed class HubFilterTests
 
         var error = await Assert.ThrowsAsync<HubException>(async () =>
             await filter.InvokeMethodAsync(Invocation(user: null), _ => ValueTask.FromResult<object?>(null)));
+
+        Assert.Equal(DenyReasons.Unauthenticated, error.Message);
+    }
+
+    [Fact]
+    public async Task Hub_method_without_a_capability_attribute_needs_an_authenticated_caller()
+    {
+        var (filter, logs) = Filter();
+
+        var denied = await Assert.ThrowsAsync<HubException>(async () =>
+            await filter.InvokeMethodAsync(Invocation(user: null, nameof(TestHub.Unmarked)), _ => ValueTask.FromResult<object?>(null)));
+        var allowed = await filter.InvokeMethodAsync(Invocation(User(bundle: null), nameof(TestHub.Unmarked)), _ => ValueTask.FromResult<object?>("ok"));
+
+        Assert.Equal(DenyReasons.Unauthenticated, denied.Message);
+        Assert.Equal("ok", allowed);
+        Assert.Contains(logs.Entries, e => e.Category == SecurityLog.Category && e.EventId == 5001);
+    }
+
+    [Fact]
+    public async Task Hub_method_marked_allow_anonymous_is_open_to_anonymous_callers()
+    {
+        var (filter, _) = Filter();
+
+        var result = await filter.InvokeMethodAsync(Invocation(user: null, nameof(TestHub.Open)), _ => ValueTask.FromResult<object?>("open"));
+
+        Assert.Equal("open", result);
+    }
+
+    [Fact]
+    public async Task Anonymous_connection_is_refused()
+    {
+        var (filter, _) = Filter();
+        var context = new HubLifetimeContext(new FakeCallerContext(user: null), new ServiceCollection().BuildServiceProvider(), new TestHub());
+
+        var error = await Assert.ThrowsAsync<HubException>(() => filter.OnConnectedAsync(context, _ => Task.CompletedTask));
 
         Assert.Equal(DenyReasons.Unauthenticated, error.Message);
     }

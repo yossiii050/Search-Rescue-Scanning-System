@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Options;
 
 namespace Sar.Authorization.Tests;
@@ -47,5 +48,25 @@ public sealed class DevelopmentAuthenticationTests
 
         await app.StartAsync();
         await app.StopAsync();
+    }
+
+    [Fact]
+    public async Task Handler_does_not_authenticate_when_it_is_not_enabled_even_if_the_scheme_is_registered()
+    {
+        // Defense in depth: the scheme is registered from configuration at build time; the handler re-checks at request time.
+        await using var app = TestApp.Create("Production", configuration: TestApp.Config(developmentEnabled: false));
+        await app.StartAsync();
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, "/c2");
+            request.Headers.Add(DevelopmentAuthenticationHandler.Header, "ic");
+            using var response = await app.GetTestServer().CreateClient().SendAsync(request);
+
+            Assert.Equal(System.Net.HttpStatusCode.Unauthorized, response.StatusCode);
+        }
+        finally
+        {
+            await app.StopAsync();
+        }
     }
 }

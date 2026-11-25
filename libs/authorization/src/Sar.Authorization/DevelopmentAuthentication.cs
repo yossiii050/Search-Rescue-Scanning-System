@@ -40,7 +40,8 @@ public sealed class DevelopmentAuthenticationHandler(
     IOptionsMonitor<AuthenticationSchemeOptions> schemeOptions,
     ILoggerFactory logger,
     UrlEncoder encoder,
-    IOptions<DevelopmentAuthenticationOptions> development)
+    IOptions<DevelopmentAuthenticationOptions> development,
+    IHostEnvironment environment)
     : AuthenticationHandler<AuthenticationSchemeOptions>(schemeOptions, logger, encoder)
 {
     public const string SchemeName = "SarDevelopment";
@@ -48,6 +49,12 @@ public sealed class DevelopmentAuthenticationHandler(
 
     protected override Task<AuthenticateResult> HandleAuthenticateAsync()
     {
+        // Defense in depth: the startup validation already refuses this combination.
+        if (!development.Value.Enabled || !environment.IsDevelopment())
+        {
+            return Task.FromResult(AuthenticateResult.NoResult());
+        }
+
         var name = Request.Headers[Header].FirstOrDefault();
         if (string.IsNullOrEmpty(name) && Request.Headers.Authorization.FirstOrDefault() is { } auth && auth.StartsWith("Bearer dev:", StringComparison.Ordinal))
         {

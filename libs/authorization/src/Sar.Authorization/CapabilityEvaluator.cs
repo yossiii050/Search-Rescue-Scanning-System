@@ -11,7 +11,7 @@ public static class SarClaimTypes
 
 /// <summary>Outcome of an authorization check.</summary>
 /// <param name="Granted">True when the principal holds the capability in this scope.</param>
-/// <param name="Reason">Reason code when denied: <c>auth.unauthenticated</c>, <c>capability.missing</c>, or <c>capability.scope-not-satisfied</c>.</param>
+/// <param name="Reason">Reason code when denied: <c>auth.token-invalid</c>, <c>capability.missing</c>, or <c>capability.scope-not-satisfied</c>.</param>
 public readonly record struct AuthorizationDecision(bool Granted, string? Reason)
 {
     public static AuthorizationDecision Allow { get; } = new(true, null);

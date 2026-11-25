@@ -144,10 +144,9 @@ public sealed class EndpointTests
     }
 
     [Fact]
-    public async Task Every_guarded_endpoint_declares_its_capability_in_the_route_table()
+    public async Task Every_guarded_endpoint_declares_its_capability_in_the_route_tableAsync()
     {
         await using var app = TestApp.Create("Development");
-        await Task.CompletedTask;
         var endpoints = ((IEndpointRouteBuilder)app).DataSources.SelectMany(d => d.Endpoints).OfType<Microsoft.AspNetCore.Routing.RouteEndpoint>().ToList();
 
         var c2 = endpoints.Single(e => e.RoutePattern.RawText == "/c2");
