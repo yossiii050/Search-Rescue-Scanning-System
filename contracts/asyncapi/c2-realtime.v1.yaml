@@ -12,6 +12,9 @@ info:
     4. repeats from step 2 on a sequence gap or a `stream.resync-required.v1` message.
 
     Batching: at most one `participant.positions.v1` message per incident every 500 ms (ICD-002 section 5.1).
+    A merged message carries `seq` (highest merged producer sequence) and `fromSeq` (lowest); the gateway
+    flushes a pending position batch before forwarding any other message of the same stream (ICD-002 v0.2).
+    `subscribeIncident` also returns `serverTime` for the client's server-clock offset (ICD-002 section 2.1).
     The C2 never extrapolates beyond the last received position (FR-703 AC 2).
 
     SignalR mapping: `subscribeIncident` and `unsubscribeIncident` are hub methods invoked by the client;

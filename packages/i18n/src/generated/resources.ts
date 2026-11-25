@@ -109,7 +109,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       },
       "state": {
         "open": "Open",
-        "scanning": "Scanning"
+        "scanning": "Scanning",
+        "joined": "Joined",
+        "checked-out": "Checked out"
       },
       "status": {
         "received": "Received"
@@ -119,6 +121,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "coverage": "Coverage",
         "operations": "Operations",
         "telemetry": "Telemetry"
+      },
+      "targetState": {
+        "scanning": "Scanning"
       },
       "taskOutcome": {
         "completed": "Completed",
@@ -306,7 +311,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       },
       "state": {
         "open": "פתוח",
-        "scanning": "סורק"
+        "scanning": "סורק",
+        "joined": "הצטרף",
+        "checked-out": "סיים ויצא"
       },
       "status": {
         "received": "התקבל"
@@ -316,6 +323,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "coverage": "כיסוי",
         "operations": "תפעול",
         "telemetry": "טלמטריה"
+      },
+      "targetState": {
+        "scanning": "סורק"
       },
       "taskOutcome": {
         "completed": "הושלמה",

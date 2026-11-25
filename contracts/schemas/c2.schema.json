@@ -36,6 +36,12 @@
         "data": {
           "type": "object",
           "x-classification": "Personal"
+        },
+        "fromSeq": {
+          "type": "integer",
+          "x-classification": "Internal",
+          "minimum": 0,
+          "description": "Lowest producer sequence merged into this message (ICD-002 section 1). Only on merged messages; `fromSeq` <= `seq`. Added in v0.2."
         }
       }
     },
@@ -680,6 +686,11 @@
         "streams": {
           "$ref": "#/$defs/StreamSequences",
           "x-classification": "Internal"
+        },
+        "serverTime": {
+          "$ref": "common.schema.json#/$defs/Time",
+          "x-classification": "Internal",
+          "description": "Server time at the call (ICD-002 section 2.1). Always sent by v0.2 servers; optional in the schema only because adding a required property is a breaking change (OQ-017)."
         }
       }
     },

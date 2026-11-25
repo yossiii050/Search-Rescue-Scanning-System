@@ -663,6 +663,10 @@ export interface LiveMessage {
   seq?: number;
   time: Time;
   data: Record<string, unknown>;
+  /**
+   * Lowest producer sequence merged into this message (ICD-002 section 1). Only on merged messages; `fromSeq` <= `seq`. Added in v0.2.
+   */
+  fromSeq?: number;
 }
 /**
  * Latest accepted position of one participation (ICD-002 section 5.1).
@@ -834,6 +838,7 @@ export interface ResyncData {
  */
 export interface SubscribeIncidentResult {
   streams: StreamSequences;
+  serverTime?: Time;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -983,4 +988,160 @@ export interface DownlinkAcknowledgedData {
   participationId: Uuid;
   throughSeq: number;
   userAcknowledgedMessageIds?: Uuid[];
+}
+/**
+ * Body of `POST /v1/incidents` (ICD-004 section 1.2).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "OpenIncidentRequest".
+ */
+export interface OpenIncidentRequest {
+  /**
+   * Incident name.
+   */
+  name: string;
+  primaryReferencePoint: LatLon;
+  mode?: Code;
+}
+/**
+ * Body of `POST /v1/incidents/{incidentId}/simulated-participations` (ICD-004 section 1.3).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "CreateSimulatedParticipationRequest".
+ */
+export interface CreateSimulatedParticipationRequest {
+  /**
+   * Shown in the C2 participant list.
+   */
+  displayName: string;
+  requestId: Uuid;
+}
+/**
+ * Body of `POST /v1/participations/{participationId}/state` (ICD-004 section 1.4).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "ChangeParticipationStateRequest".
+ */
+export interface ChangeParticipationStateRequest {
+  targetState: Code;
+  /**
+   * Optimistic concurrency (ADR-0015 rule 2).
+   */
+  expectedVersion: number;
+}
+/**
+ * Participation as returned by the operations API (ICD-004 section 1.5).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "Participation".
+ */
+export interface Participation {
+  participationId: Uuid;
+  incidentId: Uuid;
+  displayName: string;
+  state: Code;
+  trustLevel: Code;
+  isSimulated: boolean;
+  /**
+   * Aggregate version (ADR-0015).
+   */
+  version: number;
+}
+/**
+ * `data` member of the Problem Details of a `409 concurrency.version-conflict` (ICD-004 section 1.4, ADR-0015 rule 3).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "VersionConflictData".
+ */
+export interface VersionConflictData {
+  currentVersion: number;
+  changedAt: Time;
+  /**
+   * Who made the latest change. Absent when the change was made by a simulated source or the system. Type recorded in OQ-017.
+   */
+  changedBy?: string;
+}
+/**
+ * Per-incident telemetry settings (ICD-004 section 2.2; NFR-402, FR-504). Cross-field rules (`noCommsAfterSec` > `uploadIntervalSec`, `lostContactAfterSec` > `noCommsAfterSec`) are checked by the producer at runtime.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "IncidentTelemetrySettings".
+ */
+export interface IncidentTelemetrySettings {
+  /**
+   * FR-504.
+   */
+  samplingIntervalSec: number;
+  /**
+   * FR-504.
+   */
+  uploadIntervalSec: number;
+  /**
+   * T1 (FR-511). Default 3 x `uploadIntervalSec`; greater than `uploadIntervalSec`.
+   */
+  noCommsAfterSec: number;
+  /**
+   * T2 (FR-511). Default 600; greater than T1.
+   */
+  lostContactAfterSec: number;
+  /**
+   * FR-512. Default 20.
+   */
+  lowAccuracyThresholdM: number;
+  /**
+   * FR-510. Default 20.
+   */
+  lowBatteryPct: number;
+  /**
+   * FR-510. Default 10.
+   */
+  criticalBatteryPct: number;
+}
+/**
+ * `data` of `sar.operations.incident-updated.v1` (ICD-004 section 2.2). Self-contained: the full current state of the incident with its version.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "IncidentUpdatedData".
+ */
+export interface IncidentUpdatedData {
+  incident: IncidentSummary;
+  openedAt: Time;
+  closedAt?: Time;
+  settings: IncidentTelemetrySettings;
+}
+/**
+ * A period in which location collection was allowed (FR-515). An open window has no `to`.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "CollectionWindow".
+ */
+export interface CollectionWindow {
+  from: Time;
+  to?: Time;
+}
+/**
+ * `data` of `sar.operations.participation-upserted.v1` (ICD-004 section 2.3). Self-contained: the full current state of the participation with its version.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "ParticipationUpsertedData".
+ */
+export interface ParticipationUpsertedData {
+  participationId: Uuid;
+  userId?: Uuid;
+  displayName: string;
+  state: Code;
+  stateChangedAt: Time;
+  trustLevel: Code;
+  teamId?: Uuid;
+  taskId?: Uuid;
+  isSimulated: boolean;
+  /**
+   * All periods, in ascending order, in which location collection was allowed (FR-515). Empty when collection was never allowed.
+   */
+  collectionWindows: CollectionWindow[];
+  endedAt?: Time;
+  /**
+   * ADR-0015.
+   */
+  version: number;
 }

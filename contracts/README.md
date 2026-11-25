@@ -10,12 +10,13 @@ Rules:
 - Contracts carry codes and data, never display text (NFR-1002).
 - Classification follows the rules in `docs/icd/README.md`, including the high-water mark. Request times use `TimeInput` (lenient), everything the server emits uses `Time` (strict).
 
-| Schema file                    | Content                                                           | ICD        |
-| ------------------------------ | ----------------------------------------------------------------- | ---------- |
-| `schemas/common.schema.json`   | `Uuid`, `Time`, `Code`, `Problem`, GeoJSON geometries             | ICD README |
-| `schemas/location.schema.json` | `LocationBatch`, `LocationReport`, `BatchResult`, `PriorityEvent` | ICD-001    |
-| `schemas/downlink.schema.json` | `Downlink`, `DownlinkMessage`, `DownlinkConfig`, `DownlinkAck`    | ICD-001    |
-| `schemas/c2.schema.json`       | Live messages, snapshots, `MockFixture`                           | ICD-002    |
-| `schemas/events.schema.json`   | Bus event envelope and payloads                                   | ICD-003    |
+| Schema file                      | Content                                                           | ICD        |
+| -------------------------------- | ----------------------------------------------------------------- | ---------- |
+| `schemas/common.schema.json`     | `Uuid`, `Time`, `Code`, `Problem`, GeoJSON geometries             | ICD README |
+| `schemas/location.schema.json`   | `LocationBatch`, `LocationReport`, `BatchResult`, `PriorityEvent` | ICD-001    |
+| `schemas/downlink.schema.json`   | `Downlink`, `DownlinkMessage`, `DownlinkConfig`, `DownlinkAck`    | ICD-001    |
+| `schemas/c2.schema.json`         | Live messages, snapshots, `MockFixture`                           | ICD-002    |
+| `schemas/events.schema.json`     | Bus event envelope and payloads                                   | ICD-003    |
+| `schemas/operations.schema.json` | `operations` API requests and responses, bus event payloads       | ICD-004    |
 
 Checks (`tools/contract-checks`, run in CI): `npm run lint -w @sar/contract-checks` and `npm run breaking -w @sar/contract-checks`. Examples are named `<schemaFile>.<Definition>.<label>.json`; a file named `*.invalid.json` must fail validation.
