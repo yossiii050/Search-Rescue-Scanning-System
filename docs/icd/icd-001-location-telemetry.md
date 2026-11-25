@@ -6,7 +6,7 @@
 | Date | 2026-11-25 |
 | Provider | `telemetry` service (field ingress), through the edge gateway |
 | Consumers | Every location source: mobile app, simulator, future hardware via `source-gateway` (ADR-0011) |
-| Spec | `contracts/openapi/telemetry.v1.yaml` (to be written from this document) |
+| Spec | `contracts/openapi/telemetry.v1.yaml` |
 | Related | ADR-0004, ADR-0005, ADR-0011, ADR-0014; FR-501–516, FR-1008, FR-1012; NFR-301–305, NFR-401–403, NFR-701, NFR-802 |
  
 This contract **is** the scanner interface (ADR-0011). Every location source uses it unchanged, and `telemetry` processes reports identically regardless of source type (FR-501).

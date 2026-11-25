@@ -47,6 +47,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
@@ -56,6 +58,9 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      - name: Contracts - no breaking change against main
+        if: github.event_name == 'pull_request'
+        run: npm run breaking --workspace @sar/contract-checks -- origin/main
 
   secret-scan:
     name: Secret scan

@@ -4,7 +4,7 @@ Each ICD describes one interface in prose. The machine-readable specifications i
  
 ## Index
  
-| ICD | Interface | Provider → Consumer | Spec (planned) | Status |
+| ICD | Interface | Provider → Consumer | Spec | Status |
 |---|---|---|---|---|
 | [ICD-001](icd-001-location-telemetry.md) | Location telemetry: routine batches, priority events, downlink | Location sources (mobile, simulator, future) → `telemetry` | `contracts/openapi/telemetry.v1.yaml` | Draft v0.1 |
 | [ICD-002](icd-002-c2-realtime.md) | C2 real-time feed: snapshots and live messages | `realtime-gateway` (+ snapshot endpoints) → C2 web | `contracts/asyncapi/c2-realtime.v1.yaml` | Draft v0.1 |
