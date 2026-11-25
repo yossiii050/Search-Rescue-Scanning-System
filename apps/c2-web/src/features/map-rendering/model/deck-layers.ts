@@ -27,6 +27,7 @@ interface Drawn {
 
 const MARKER_SIZE_PX = 22;
 const SIMULATED_RING_RADIUS_PX = 14;
+const SELECTED_RING_RADIUS_PX = 20;
 
 const withAlpha = ([r, g, b]: Rgba, alpha: number): Rgba => [r, g, b, alpha];
 
@@ -86,8 +87,21 @@ export function buildParticipantLayers({
       getLineWidth: 2,
       lineWidthUnits: 'pixels',
     }),
+    new ScatterplotLayer<Drawn>({
+      id: 'participants-selected',
+      data: drawn.filter((d) => d.marker.isSelected),
+      getPosition,
+      getRadius: SELECTED_RING_RADIUS_PX,
+      radiusUnits: 'pixels',
+      filled: false,
+      stroked: true,
+      getLineColor: color('--map-selected'),
+      getLineWidth: 3,
+      lineWidthUnits: 'pixels',
+    }),
     new IconLayer<Drawn>({
       id: 'participants-markers',
+      pickable: true,
       data: drawn,
       getPosition,
       getIcon: (d) => d.marker.shape,

@@ -24,6 +24,7 @@ const marker = (id: string, extra: Partial<ParticipantMarker> = {}): Participant
   shape: 'dot',
   colorToken: '--map-participant-ok',
   isSimulated: false,
+  isSelected: false,
   lowAccuracyM: undefined,
   ...extra,
 });
@@ -36,9 +37,15 @@ const build = (markers: ParticipantMarker[], positions: Map<string, [number, num
   return buildParticipantLayers({ descriptor, positions, color, atlas, elevation });
 };
 
+const buildById = (markers: ParticipantMarker[], positions: Map<string, [number, number]>) =>
+  Object.fromEntries(build(markers, positions).map((layer) => [layer.id, layer]));
+
 describe('buildParticipantLayers', () => {
   test('draws every marker at its animated position, not at the received one', () => {
-    const [, , markers] = build([marker('a')], new Map([['a', [35.0005, 31.0002]]]));
+    const { 'participants-markers': markers } = buildById(
+      [marker('a')],
+      new Map([['a', [35.0005, 31.0002]]]),
+    );
     const data = markers?.props.data as { position: [number, number] }[];
     expect(data).toHaveLength(1);
     expect(data[0]?.position[0]).toBe(35.0005);
@@ -46,18 +53,24 @@ describe('buildParticipantLayers', () => {
   });
 
   test('markers stand on the terrain surface, not at sea level', () => {
-    const [, , markers] = build([marker('a')], new Map([['a', [35, 31.25]]]));
+    const { 'participants-markers': markers } = buildById(
+      [marker('a')],
+      new Map([['a', [35, 31.25]]]),
+    );
     const data = markers?.props.data as { position: number[] }[];
     expect(data[0]?.position[2]).toBe(250);
   });
 
   test('a marker without a drawn position is skipped', () => {
-    const [, , markers] = build([marker('a'), marker('b')], new Map([['a', [35, 31]]]));
+    const { 'participants-markers': markers } = buildById(
+      [marker('a'), marker('b')],
+      new Map([['a', [35, 31]]]),
+    );
     expect((markers?.props.data as unknown[]).length).toBe(1);
   });
 
   test('marker shape and color come from the descriptor: shape via the atlas, color via the token', () => {
-    const [, , markers] = build(
+    const { 'participants-markers': markers } = buildById(
       [marker('a', { shape: 'cross', colorToken: '--map-participant-lost-contact' })],
       new Map([['a', [35, 31]]]),
     );
@@ -74,7 +87,7 @@ describe('buildParticipantLayers', () => {
   });
 
   test('the accuracy circle is drawn only for low accuracy, in metres', () => {
-    const [accuracy] = build(
+    const { 'participants-accuracy': accuracy } = buildById(
       [marker('a'), marker('b', { lowAccuracyM: 35 })],
       new Map([
         ['a', [35, 31]],
@@ -92,7 +105,7 @@ describe('buildParticipantLayers', () => {
   });
 
   test('simulated participants get an extra outline', () => {
-    const [, simulated] = build(
+    const { 'participants-simulated': simulated } = buildById(
       [marker('a'), marker('b', { isSimulated: true })],
       new Map([
         ['a', [35, 31]],
@@ -103,11 +116,27 @@ describe('buildParticipantLayers', () => {
     expect(props.data.map((d) => d.marker.id)).toEqual(['b']);
   });
 
+  test('the selected participant gets a highlight ring and the markers can be picked', () => {
+    const layers = buildById(
+      [marker('a'), marker('b', { isSelected: true })],
+      new Map([
+        ['a', [35, 31]],
+        ['b', [35.1, 31]],
+      ]),
+    );
+    const ring = layers['participants-selected']?.props as unknown as {
+      data: { marker: ParticipantMarker }[];
+    };
+    expect(ring.data.map((d) => d.marker.id)).toEqual(['b']);
+    expect(layers['participants-markers']?.props.pickable).toBe(true);
+  });
+
   test('layer ids are stable so the engine updates them instead of recreating them', () => {
     const ids = build([marker('a')], new Map([['a', [35, 31]]])).map((layer) => layer.id);
     expect(ids).toEqual([
       'participants-accuracy',
       'participants-simulated',
+      'participants-selected',
       'participants-markers',
     ]);
   });

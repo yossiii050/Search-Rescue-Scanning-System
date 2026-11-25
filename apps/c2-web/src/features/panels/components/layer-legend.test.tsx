@@ -31,7 +31,7 @@ describe.each([
     lang: 'he',
     title: 'שכבות מפה',
     layers: ['אזור חיפוש', 'נקודות ייחוס', 'משתתפים'],
-    lost: 'איבד קשר',
+    lost: 'איבוד קשר',
   },
 ])('layer legend in $lang', ({ lang, title, layers, lost }) => {
   test('has one named checkbox per layer, all on by default', () => {

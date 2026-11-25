@@ -7,6 +7,7 @@ import { createIncidentStore, IncidentStoreProvider } from './features/incident-
 import { createFeed } from './features/live-feed';
 import { systemClock } from './shared/lib/clock';
 import { readConfig } from './shared/lib/config';
+import { NowProvider } from './shared/lib/use-now';
 import { createUiStore, UiStateProvider } from './shared/ui-state/ui-state';
 import './shared/styles/global.css';
 
@@ -31,9 +32,11 @@ createRoot(root).render(
     <I18nextProvider i18n={createI18n()}>
       <IncidentStoreProvider incidentStore={incidentStore}>
         <UiStateProvider uiStore={uiStore}>
-          <BrowserRouter>
-            <AppRoutes />
-          </BrowserRouter>
+          <NowProvider>
+            <BrowserRouter>
+              <AppRoutes />
+            </BrowserRouter>
+          </NowProvider>
         </UiStateProvider>
       </IncidentStoreProvider>
     </I18nextProvider>

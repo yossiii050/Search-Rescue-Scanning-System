@@ -5,7 +5,7 @@ import {
   type IncidentState,
   type Participant,
 } from '../incident-state';
-import { useUiState } from '../../shared/ui-state/ui-state';
+import { selectedParticipantId, useUiState } from '../../shared/ui-state/ui-state';
 import { referencePointsLayerOf, searchAreaLayerOf } from './model/area-layers';
 import type { LayerDescriptor, LayerId } from './model/layer-descriptors';
 import { LEGEND, type LegendEntry } from './model/legend';
@@ -39,8 +39,9 @@ export function useMapLayers(): readonly LayerDescriptor[] {
   const input = useIncidentSelector(select);
   const incident = useIncidentSelector(selectIncident);
   const visibility = useUiState(selectVisibility);
+  const selectedId = useUiState((state) => selectedParticipantId(state.selection));
   // `build` keeps the previous markers to preserve their identity; for equal input it is idempotent.
-  const participantsLayer = build(input.ids, input.byId);
+  const participantsLayer = build(input.ids, input.byId, selectedId);
   const searchAreaLayer = useMemo(
     () => (incident ? searchAreaLayerOf(incident) : undefined),
     [incident],

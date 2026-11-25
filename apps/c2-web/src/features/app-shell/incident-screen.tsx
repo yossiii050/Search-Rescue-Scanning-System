@@ -1,6 +1,6 @@
 import { Link, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { LayerLegend } from '../panels';
+import { LayerLegend, ParticipantDetails, ParticipantList } from '../panels';
 import { MapView } from './map-view';
 import styles from './screens.module.css';
 
@@ -15,6 +15,8 @@ export function IncidentScreen() {
           <MapView key={incidentId} />
         </div>
         <aside className={styles.panels} aria-label={t('app-shell:incident.panels')}>
+          <ParticipantDetails />
+          <ParticipantList />
           <LayerLegend />
           <Link to="/">{t('app-shell:incident.backToList')}</Link>
         </aside>
