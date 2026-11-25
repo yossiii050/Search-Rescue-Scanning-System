@@ -17,7 +17,7 @@ export function ShellLayout() {
         </Link>
         <LanguageSwitch />
       </header>
-      <main id="content">
+      <main id="content" tabIndex={-1}>
         <Outlet />
       </main>
     </>

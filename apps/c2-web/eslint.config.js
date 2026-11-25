@@ -40,19 +40,29 @@ const DIRECT_TIME = [
   { property: 'toLocaleDateString', message: 'Use the helpers in shared/lib/format.' },
   { property: 'toLocaleTimeString', message: 'Use the helpers in shared/lib/format.' },
 ];
-const NO_HTTP = [
-  {
-    object: 'window',
-    property: 'fetch',
-    message: 'HTTP lives in @sar/api-client and features/live-feed.',
-  },
-  {
-    object: 'globalThis',
-    property: 'fetch',
-    message: 'HTTP lives in @sar/api-client and features/live-feed.',
-  },
+// The same APIs reached through window or globalThis are restricted too.
+const GLOBAL_APIS = [
+  'fetch',
+  'WebSocket',
+  'XMLHttpRequest',
+  'EventSource',
+  'setTimeout',
+  'setInterval',
 ];
+const NO_HTTP = ['window', 'globalThis'].flatMap((object) =>
+  GLOBAL_APIS.map((property) => ({
+    object,
+    property,
+    message:
+      'HTTP and sockets live in @sar/api-client and features/live-feed; time in shared/lib/clock.',
+  })),
+);
+const TRANSPORT_APIS = ['fetch', 'WebSocket', 'EventSource'];
 const SYNTAX = [
+  {
+    selector: "MemberExpression[object.name='Intl']",
+    message: 'Use the helpers in shared/lib/format (conventions §6 rule 9).',
+  },
   {
     selector: "NewExpression[callee.name='Date'][arguments.length=0]",
     message: 'Use the injected clock (shared/lib/clock).',
@@ -152,7 +162,11 @@ export default tseslint.config(
         'error',
         ...GLOBALS.filter((g) => !['fetch', 'WebSocket', 'EventSource'].includes(g.name)),
       ],
-      'no-restricted-properties': ['error', ...DIRECT_TIME],
+      'no-restricted-properties': [
+        'error',
+        ...DIRECT_TIME,
+        ...NO_HTTP.filter((p) => !TRANSPORT_APIS.includes(p.property)),
+      ],
     },
   },
   {
@@ -168,7 +182,10 @@ export default tseslint.config(
   },
   {
     files: ['src/shared/lib/format.ts'],
-    rules: { 'no-restricted-properties': ['error', ...NO_HTTP, DIRECT_TIME[0], DIRECT_TIME[1]] },
+    rules: {
+      'no-restricted-properties': ['error', ...NO_HTTP, DIRECT_TIME[0], DIRECT_TIME[1]],
+      'no-restricted-syntax': ['error', ...SYNTAX.filter((s) => !s.selector.includes('Intl'))],
+    },
   },
   // Tests: Testing Library rules, and the data they need.
   {
@@ -189,10 +206,7 @@ export default tseslint.config(
           message: 'Query by role or accessible name (conventions §9 rule 3).',
         },
       ],
-      'no-restricted-globals': [
-        'error',
-        ...GLOBALS.filter((g) => !['setTimeout'].includes(g.name)),
-      ],
+      'no-restricted-globals': ['error', ...GLOBALS],
     },
   },
   // Vitest has no automatic cleanup without globals: the setup file does it.

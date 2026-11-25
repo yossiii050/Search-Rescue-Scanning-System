@@ -91,6 +91,27 @@ describe('EXERCISE banner (FR-217, S1-03 AC 2)', () => {
   });
 });
 
+describe('incident sub-routes and document title', () => {
+  test('an unknown sub-route of an incident still belongs to the incident: banner, not-found screen', () => {
+    renderApp({ route: '/incidents/abc/nowhere' });
+    expect(screen.getByRole('note')).toHaveTextContent('EXERCISE');
+    expect(screen.getByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
+  });
+
+  test('the document title follows the language', async () => {
+    const user = userEvent.setup();
+    renderApp({ lang: 'en' });
+    expect(document.title).toBe('SAR Coverage C2');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Language' }), 'he');
+    expect(document.title).toBe('מרכז שליטה: כיסוי חיפוש');
+  });
+
+  test('the skip link target can receive focus', () => {
+    renderApp({ route: '/' });
+    expect(screen.getByRole('main')).toHaveAttribute('tabindex', '-1');
+  });
+});
+
 describe('shell basics', () => {
   test('has a skip link, a main landmark, and a link back to the list', () => {
     renderApp({ route: '/incidents/abc' });

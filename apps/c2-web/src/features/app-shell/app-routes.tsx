@@ -16,6 +16,7 @@ export function AppRoutes() {
         <Route index element={<HomeScreen />} />
         <Route path="incidents/:incidentId" element={<IncidentLayout />}>
           <Route index element={<IncidentScreen />} />
+          <Route path="*" element={<NotFoundScreen />} />
         </Route>
         <Route path="*" element={<NotFoundScreen />} />
       </Route>

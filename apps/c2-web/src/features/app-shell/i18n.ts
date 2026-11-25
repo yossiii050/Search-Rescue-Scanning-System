@@ -49,8 +49,10 @@ export function createI18n(options: I18nOptions = {}): i18n {
     interpolation: { escapeValue: false },
   });
   applyDocumentLanguage(language);
+  document.title = instance.t('common:appName');
   instance.on('languageChanged', (next) => {
     applyDocumentLanguage(next);
+    document.title = instance.t('common:appName');
     storeLanguage(next);
   });
   return instance;
