@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <ProjectReference Include="..\Sar.Hello.Application\Sar.Hello.Application.csproj" />
+    <ProjectReference Include="..\..\..\..\libs\hosting\src\Sar.Hosting\Sar.Hosting.csproj" />
+  </ItemGroup>
+</Project>

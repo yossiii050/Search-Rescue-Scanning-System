@@ -1,0 +1,23 @@
+name: lib-hosting
+
+# Shared hosting defaults (libs/hosting, S2-03). No image: it is a library.
+on:
+  pull_request:
+    paths:
+      - 'libs/hosting/**'
+      - 'Directory.*.props'
+      - 'global.json'
+      - '.editorconfig'
+      - '.github/workflows/lib-hosting.yml'
+      - '.github/workflows/_dotnet-service.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  hosting:
+    uses: ./.github/workflows/_dotnet-service.yml
+    with:
+      path: libs/hosting
+      solution: Sar.Hosting.sln
+      dockerfile: ''
