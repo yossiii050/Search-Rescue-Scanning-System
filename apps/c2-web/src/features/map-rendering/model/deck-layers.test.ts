@@ -114,7 +114,7 @@ describe('buildParticipantLayers', () => {
 });
 
 describe('area layers', () => {
-  const area = { color, atlas, elevation };
+  const area = { color, elevation };
 
   test('the search area outline follows the terrain: every vertex is lifted to the height under it', () => {
     const [outline] = buildSearchAreaLayers(
@@ -183,10 +183,10 @@ describe('area layers', () => {
         },
       ],
     };
-    const before = buildReferencePointLayers(descriptor, { ...area, elevation: () => 0 })[0]?.props
-      .data;
-    const after = buildReferencePointLayers(descriptor, { ...area, elevation: () => 706 })[0]?.props
-      .data;
+    const before = buildReferencePointLayers(descriptor, { ...area, atlas, elevation: () => 0 })[0]
+      ?.props.data;
+    const after = buildReferencePointLayers(descriptor, { ...area, atlas, elevation: () => 706 })[0]
+      ?.props.data;
     expect(before).not.toBe(after);
     expect((after as { position: number[] }[])[0]?.position[2]).toBe(706);
   });
@@ -205,7 +205,7 @@ describe('area layers', () => {
           },
         ],
       },
-      area,
+      { ...area, atlas },
     );
     const props = layer?.props as unknown as {
       data: { position: number[] }[];

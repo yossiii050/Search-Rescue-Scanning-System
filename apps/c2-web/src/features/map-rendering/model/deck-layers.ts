@@ -103,9 +103,13 @@ export function buildParticipantLayers({
 export interface AreaLayerInput {
   /** Resolves a design token name to numeric RGBA (conventions §5 rule 8). */
   color: (token: string) => Rgba;
-  atlas: IconAtlas;
   /** Height of the terrain at a position, as in `DeckLayerInput`. */
   elevation: (lon: number, lat: number) => number;
+}
+
+/** What a layer made of icons also needs. */
+export interface IconLayerInput extends AreaLayerInput {
+  atlas: IconAtlas;
 }
 
 const SEARCH_AREA_LINE_PX = 3;
@@ -137,7 +141,7 @@ export function buildSearchAreaLayers(
 
 export function buildReferencePointLayers(
   descriptor: ReferencePointsLayerDescriptor,
-  { color, atlas, elevation }: AreaLayerInput,
+  { color, atlas, elevation }: IconLayerInput,
 ): Layer[] {
   // Positions are worked out now, into new data: deck.gl evaluates accessors only when the data
   // changes, so a height read lazily would stay the one of the first frame (before the terrain loaded).

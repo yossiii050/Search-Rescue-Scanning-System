@@ -4,6 +4,8 @@ import { describe, expect, test } from 'vitest';
 import { createStaticIncidentStore } from '../../test/static-incident-store';
 import { createUiStore, UiStateProvider, type UiStore } from '../../shared/ui-state/ui-state';
 import { IncidentStoreProvider } from '../incident-state';
+import { LAYER_IDS } from './model/layer-descriptors';
+import { LEGEND } from './model/legend';
 import { useLayerLegend, useMapLayers } from './use-map-layers';
 
 function setup(incident: 'exercise' | 'loading' = 'exercise') {
@@ -46,6 +48,12 @@ describe('useMapLayers (S1-09 AC 1)', () => {
     const { wrapper } = setup('loading');
     const { result } = renderHook(() => useMapLayers().map((l) => l.id), { wrapper });
     expect(result.current).toEqual(['participants']);
+  });
+});
+
+describe('legend model', () => {
+  test('has exactly one entry per layer id, in the drawing order', () => {
+    expect(LEGEND.map((entry) => entry.layerId)).toEqual([...LAYER_IDS]);
   });
 });
 

@@ -7,7 +7,7 @@ import {
 } from '../incident-state';
 import { useUiState } from '../../shared/ui-state/ui-state';
 import { referencePointsLayerOf, searchAreaLayerOf } from './model/area-layers';
-import { LAYER_IDS, type LayerDescriptor, type LayerId } from './model/layer-descriptors';
+import type { LayerDescriptor, LayerId } from './model/layer-descriptors';
 import { LEGEND, type LegendEntry } from './model/legend';
 import { createParticipantsLayerBuilder } from './model/participants-layer';
 
@@ -56,10 +56,10 @@ export function useMapLayers(): readonly LayerDescriptor[] {
       'reference-points': referencePointsLayer,
       participants: participantsLayer,
     };
-    return LAYER_IDS.flatMap((id) => {
-      const entry = LEGEND.find((e) => e.layerId === id);
-      const layer = byId[id];
-      return entry && layer && isVisible(visibility, entry) ? [layer] : [];
+    // The legend lists the layers bottom first: that is also the drawing order.
+    return LEGEND.flatMap((entry) => {
+      const layer = byId[entry.layerId];
+      return layer && isVisible(visibility, entry) ? [layer] : [];
     });
   }, [searchAreaLayer, referencePointsLayer, participantsLayer, visibility]);
 }
