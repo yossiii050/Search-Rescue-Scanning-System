@@ -45,6 +45,16 @@ npm run build
 dotnet build && dotnet test   # once .NET solutions exist
 ```
 
+## Codespaces and devcontainers
+
+Open the repository in GitHub Codespaces (Code → Codespaces → Create) or in VS Code with the Dev Containers extension. `.devcontainer/devcontainer.json` provides:
+
+- .NET 10 SDK, Node.js LTS, GitHub CLI, Claude Code
+- Docker-in-Docker, so `docker compose -f deploy/compose/compose.yaml --profile infra up -d` works inside the container
+- `scripts/setup.sh` on creation: git hooks enabled (pushes to `main` are blocked) and `npm ci` done
+
+Forwarded ports: 5173 (C2 web app, Vite), 5432 (PostgreSQL), 4222 and 8222 (NATS), 18888 (Aspire Dashboard), 4317 (OTLP). Run `claude` in the terminal and sign in once per Codespace. The container is not built or tested by CI; if a feature fails to install, rebuild with Codespaces: Full Rebuild Container.
+
 ## Workflow
 
 Every change: **GitHub issue → branch → pull request with tests → Product Owner approves the merge.**
