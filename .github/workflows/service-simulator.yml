@@ -1,0 +1,25 @@
+name: simulator
+
+# Simulator solution (S2-13 core; control API and Dockerfile added in S2-14). Path filters per ADR-0012 section 3.
+on:
+  pull_request:
+    paths:
+      - 'simulator/**'
+      - 'libs/contracts/**'
+      - 'contracts/**'
+      - 'Directory.*.props'
+      - 'global.json'
+      - '.editorconfig'
+      - '.github/workflows/service-simulator.yml'
+      - '.github/workflows/_dotnet-service.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  simulator:
+    uses: ./.github/workflows/_dotnet-service.yml
+    with:
+      path: simulator
+      solution: Sar.Simulator.sln
+      dockerfile: ''
