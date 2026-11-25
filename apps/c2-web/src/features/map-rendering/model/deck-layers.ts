@@ -11,11 +11,13 @@ export interface DeckLayerInput {
   /** Resolves a design token name to numeric RGBA (conventions §5 rule 8). */
   color: (token: string) => Rgba;
   atlas: IconAtlas;
+  /** Height of the terrain at a position, in metres as drawn (exaggeration included); 0 where it is not known yet. */
+  elevation: (lon: number, lat: number) => number;
 }
 
 interface Drawn {
   marker: ParticipantMarker;
-  position: [number, number];
+  position: [number, number, number];
 }
 
 const MARKER_SIZE_PX = 22;
@@ -33,10 +35,23 @@ export function buildParticipantLayers({
   positions,
   color,
   atlas,
+  elevation,
 }: DeckLayerInput): Layer[] {
   const drawn: Drawn[] = descriptor.markers.flatMap((marker) => {
     const position = positions.get(marker.id);
-    return position ? [{ marker, position: [position[0], position[1]] as [number, number] }] : [];
+    // The marker is put on the terrain surface; at height 0 it would sink into the relief in a tilted view.
+    return position
+      ? [
+          {
+            marker,
+            position: [position[0], position[1], elevation(position[0], position[1])] as [
+              number,
+              number,
+              number,
+            ],
+          },
+        ]
+      : [];
   });
   const getPosition = (d: Drawn) => d.position;
 

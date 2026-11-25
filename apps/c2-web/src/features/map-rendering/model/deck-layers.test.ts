@@ -11,6 +11,8 @@ const atlas = {
   },
 };
 const color = (token: string): [number, number, number, number] => [token.length, 2, 3, 255];
+// A hill: the terrain rises with the latitude, so a wrong height shows in the result.
+const elevation = (_lon: number, lat: number) => (lat - 31) * 1000;
 const marker = (id: string, extra: Partial<ParticipantMarker> = {}): ParticipantMarker => ({
   id,
   position: [35, 31],
@@ -26,7 +28,7 @@ const build = (markers: ParticipantMarker[], positions: Map<string, [number, num
     id: 'participants',
     markers,
   };
-  return buildParticipantLayers({ descriptor, positions, color, atlas });
+  return buildParticipantLayers({ descriptor, positions, color, atlas, elevation });
 };
 
 describe('buildParticipantLayers', () => {
@@ -34,7 +36,14 @@ describe('buildParticipantLayers', () => {
     const [, , markers] = build([marker('a')], new Map([['a', [35.0005, 31.0002]]]));
     const data = markers?.props.data as { position: [number, number] }[];
     expect(data).toHaveLength(1);
-    expect(data[0]?.position).toEqual([35.0005, 31.0002]);
+    expect(data[0]?.position[0]).toBe(35.0005);
+    expect(data[0]?.position[1]).toBe(31.0002);
+  });
+
+  test('markers stand on the terrain surface, not at sea level', () => {
+    const [, , markers] = build([marker('a')], new Map([['a', [35, 31.25]]]));
+    const data = markers?.props.data as { position: number[] }[];
+    expect(data[0]?.position[2]).toBe(250);
   });
 
   test('a marker without a drawn position is skipped', () => {

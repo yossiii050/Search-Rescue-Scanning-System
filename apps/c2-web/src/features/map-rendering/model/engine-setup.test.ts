@@ -2,18 +2,15 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 const engine = vi.hoisted(() => ({
   status: 'unavailable',
-  setWorkerUrl: vi.fn(),
   setRTLTextPlugin: vi.fn((): Promise<void> => Promise.resolve()),
 }));
 vi.mock('maplibre-gl', () => ({
   getRTLTextPluginStatus: () => engine.status,
-  setWorkerUrl: engine.setWorkerUrl,
   setRTLTextPlugin: engine.setRTLTextPlugin,
 }));
 
 beforeEach(() => {
   vi.resetModules();
-  engine.setWorkerUrl.mockClear();
   engine.setRTLTextPlugin.mockClear();
   engine.status = 'unavailable';
 });
@@ -23,14 +20,12 @@ async function load() {
 }
 
 describe('prepareEngine', () => {
-  test('gives the engine its worker and the RTL text plugin, once', async () => {
+  test('registers the RTL text plugin, once', async () => {
     const prepareEngine = await load();
     prepareEngine();
     prepareEngine();
-    expect(engine.setWorkerUrl).toHaveBeenCalledTimes(1);
-    expect(engine.setWorkerUrl).toHaveBeenCalledWith(expect.any(String));
     expect(engine.setRTLTextPlugin).toHaveBeenCalledTimes(1);
-    expect(engine.setRTLTextPlugin).toHaveBeenCalledWith(expect.any(String), true);
+    expect(engine.setRTLTextPlugin).toHaveBeenCalledWith('/rtl-text-plugin.js', true);
   });
 
   test('does not register the plugin again when it is already there', async () => {

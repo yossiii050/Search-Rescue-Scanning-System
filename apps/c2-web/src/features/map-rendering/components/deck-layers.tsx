@@ -1,6 +1,6 @@
 import { MapboxOverlay } from '@deck.gl/mapbox';
 import { useEffect, useMemo, useRef } from 'react';
-import { useControl } from 'react-map-gl/maplibre';
+import { useControl, useMap } from 'react-map-gl/maplibre';
 import type { Clock } from '../../../shared/lib/clock';
 import { readTokenRgba } from '../../../shared/styles/token-color';
 import type { LayerDescriptor, ParticipantMarker } from '../../map-layers';
@@ -23,6 +23,7 @@ export function DeckLayers({
   const overlay = useControl<MapboxOverlay>(
     () => new MapboxOverlay({ interleaved: false, layers: [] }),
   );
+  const map = useMap().current?.getMap();
   const animator = useMemo(() => createPositionAnimator(), []);
   const atlas = useRef<IconAtlas | undefined>(undefined);
   const frame = useRef<number | undefined>(undefined);
@@ -48,19 +49,29 @@ export function DeckLayers({
                 positions,
                 color: readTokenRgba,
                 atlas: atlas.current as IconAtlas,
+                elevation: (lon, lat) => map?.queryTerrainElevation([lon, lat]) ?? 0,
               })
             : [],
         ),
       });
       if (animating) frame.current = requestAnimationFrame(draw);
     };
+    // Terrain tiles arrive after the markers: when the map settles, draw again at the right heights.
+    const redraw = () => {
+      if (frame.current === undefined) frame.current = requestAnimationFrame(draw);
+    };
+    map?.on('idle', redraw);
     // The update shows within the next frame: the animation was registered synchronously above.
     if (frame.current === undefined) frame.current = requestAnimationFrame(draw);
-  }, [layers, animator, clock, overlay]);
+    return () => {
+      map?.off('idle', redraw);
+    };
+  }, [layers, animator, clock, overlay, map]);
 
   useEffect(
     () => () => {
       if (frame.current !== undefined) cancelAnimationFrame(frame.current);
+      frame.current = undefined; // a remount (Strict Mode) must be able to schedule again
     },
     [],
   );
