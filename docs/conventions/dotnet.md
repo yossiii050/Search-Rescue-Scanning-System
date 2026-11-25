@@ -8,7 +8,7 @@
 | Applies to      | Every .NET project: `services/*`, `simulator`, `edge-gateway`, `libs/*`                                                                                                                      |
 | Binding sources | ADR-0001, ADR-0002, ADR-0003, ADR-0004, ADR-0006, ADR-0011, ADR-0012, ADR-0013, ADR-0015, ADR-0017; architecture §6, §10, §11; SRS NFR-701, NFR-801 to NFR-803, NFR-1002, NFR-1003, NFR-1101 |
 
-This document turns the backend decisions into rules a developer or an AI agent can follow and a tool can check. References look like "§4 rule 2". Section 11 lists every rule that can be automated with the check that enforces it and the task that introduces it; rules no tool can check are tagged `review`. Section 12 lists the choices that need your approval. Where this document names a tool, its behavior is confirmed by the first task that uses it (the same approach as the C2 conventions spike in S1-03); if a tool does not cover a rule, the rule stays and the check changes or becomes `review`.
+This document turns the backend decisions into rules a developer or an AI agent can follow and a tool can check. References look like "§4 rule 2". Section 11 lists the rules that can be automated with the check that enforces it and the task that introduces it, and the rules that only review can check (`review`). A check marked **proposed** is not part of the current sprint scope: it is a suggested addition to the named task and needs your approval (section 13, NET-OP-4); until then it is not claimed to exist. Section 12 lists the choices that need your approval. Where this document names a tool, its behavior is confirmed by the first task that uses it (the same approach as the C2 conventions spike in S1-03); if a tool does not cover a rule, the rule stays and the check changes or becomes `review`.
 
 ---
 
@@ -57,7 +57,7 @@ Rules:
 
 1. **Names.** Assemblies and root namespaces are `Sar.<Service>.<Layer>`, `Sar.<Lib>`. One type per file; file name equals the type name.
 2. **Dependency direction.** `Api` depends on `Application` and `Infrastructure`; `Infrastructure` depends on `Application`; `Application` depends on `Domain`; `Domain` depends on nothing but the BCL. No other direction.
-3. **Modules inside `operations`.** Each module (Incident, Participation, ...) has its own `Domain`, `Application`, and `Infrastructure` projects (`Sar.Operations.Incident.Domain`, ...) and a small public contract project (`Sar.Operations.Incident.Contracts`) with the interfaces other modules may use. A module references another module's `Contracts` project only. Each module has its own `DbContext` and its own PostgreSQL schema (ADR-0002 rule 3). The Sprint 2 modules are Incident and Participation.
+3. **Modules inside `operations`.** Each module (Incident, Participation, ...) has its own `Domain`, `Application`, and `Infrastructure` projects (`Sar.Operations.Incident.Domain`, ...) and a small public contract project (`Sar.Operations.Incident.Contracts`). A module references another module's `Contracts` project only. Proposal (ADR-0002 rule 3 only requires separate projects with public interfaces and no table access across modules): each module has its own `DbContext` and its own PostgreSQL schema, and a small `Contracts` project holds the interfaces other modules may use (NET-OP-2). The Sprint 2 modules are Incident and Participation.
 4. **Tests per project.** Every production project has a matching test project; test projects reference only their project under test (and test helpers from `libs/testing`).
 5. **Central packages.** All package versions live in `Directory.Packages.props`; project files carry no versions. Common properties live in `Directory.Build.props`.
 6. **One solution per service**, built by the reusable `_dotnet-service.yml` workflow (build, test, Docker image).
@@ -93,7 +93,7 @@ Rules:
 1. **One `DbContext` per service**, one per module in `operations`. Contexts are internal to `Infrastructure`.
 2. **Naming.** Snake case for tables and columns (`UseSnakeCaseNamingConvention` or equivalent); one PostgreSQL schema per module in `operations`.
 3. **Time and units.** `timestamptz` in UTC mapped to `DateTimeOffset`; metric units; WGS 84 geometries (ADR-0006 §3).
-4. **Migrations per service.** Migrations live in `Sar.<Name>.Infrastructure/Migrations`, are generated with `dotnet ef`, are committed, and are never edited after merge (a fix is a new migration). They are applied on deployment by a `--migrate` run mode of the service (an init step in Compose); in the `Development` environment they may also be applied at startup (ADR-0006 §7).
+4. **Migrations per service.** Migrations live in `Sar.<Name>.Infrastructure/Migrations`, are generated with `dotnet ef`, are committed, and are never edited after merge (a fix is a new migration). ADR-0006 §7 requires that they are applied on deployment. Proposal: a `--migrate` run mode of the service does it (an init step in Compose), and in the `Development` environment they may also be applied at startup (NET-OP-3).
 5. **Optimistic concurrency.** Aggregates have an integer `Version` column incremented on each change and checked in the `WHERE` clause (ADR-0015); EF Core concurrency tokens are used where they fit.
 6. **Outbox.** The outbox table is part of the service's `DbContext` and is written in the same transaction as the state change (ADR-0003 rule 2, `libs/messaging`).
 7. **Persist before acknowledge.** A handler returns success to its caller only after `SaveChanges` committed (NFR-802).
@@ -106,8 +106,8 @@ Rules:
 
 1. **RFC 9457 Problem Details** for every non-success response, with the `application/problem+json` content type and the `Problem` schema of `contracts/schemas/common.schema.json`: `type`, `status`, `reasonCode`, optional `instance`, optional `data`.
 2. **Reason codes** are lower-case kebab-case, dot-separated (`incident.mode-not-allowed`, `concurrency.version-conflict`), listed in the ICD of the endpoint, and defined once per service as constants in `Application`. Display text never appears in a response (ADR-0004 rule 7, NFR-1002); the clients translate the code (ADR-0017).
-3. **Mapping.** Domain and application failures are returned as typed results and mapped to status codes in one place (an exception handler and an `IResult` helper in `libs/hosting`). Unexpected exceptions become `500` with reason code `internal.unexpected` and no internal detail; the details go to the log.
-4. **Status codes.** `400` schema or syntax error, `401`, `403` missing capability, `404`, `409` version conflict, `422` business rule rejection, `503` dependency or stream unavailable.
+3. **Mapping.** Domain and application failures are returned as typed results and mapped to status codes in one place (an exception handler and an `IResult` helper in `libs/hosting`). Unexpected exceptions become `500` with no internal detail; the details go to the log. Proposal: reason code `internal.unexpected`, to be listed in the ICD of the first endpoint that returns it.
+4. **Status codes** (as used in ICD-004 and ICD-002): `400` schema or syntax error, `401`, `403` missing capability, `404`, `409` version conflict (ADR-0015), `422` business rule rejection, `503` stream or dependency unavailable. Each endpoint lists its codes in its ICD.
 5. **Version conflicts** return `409` with `data` containing `currentVersion`, `changedAt`, and `changedBy` (ADR-0015 rule 3).
 6. **No sensitive data in errors** (NFR-702, NFR-605): no tokens, credentials, or personal data in `data` or in the log message.
 
@@ -142,7 +142,7 @@ Rules:
 4. **Generated code** lives under a `Generated/` folder with a header comment, is committed, and is never edited. CI regenerates and fails if the result differs (`generate:check`, as for `@sar/contracts`).
 5. **Behavior that the generator cannot express** (lenient time input and strict output, OQ-007; `x-classification` metadata) lives in hand-written partial classes or converters next to the generated code, with tests.
 6. **Round trip.** Every valid example in `contracts/examples/` deserializes and serializes back to an equivalent document; every `.invalid.json` fails validation (S2-04 AC 2).
-7. The generator tool is chosen and confirmed at the start of S2-04 (section 12).
+7. The generator tool is chosen and confirmed at the start of S2-04 (section 12). A short generator spike is a suggested addition to S2-04, not part of its current scope (NET-OP-1).
 
 ---
 
@@ -162,36 +162,42 @@ Rules:
 
 ## 11. Rules That Can Be Automated
 
-"Introduced by" is the task that adds the check; "now" means it exists today. A `review` row has no tool and is covered by the reviewer subagent and the PR review.
+"Introduced by" is the task that adds the check; "now" means it exists today. **Proposed** means the check is a suggested addition to that task's scope and needs your approval (NET-OP-4); it is not claimed to exist. A `review` row has no tool and is covered by the reviewer subagent and the PR review.
 
-| #   | Rule                                                                                                             | Check                                                                                           | Introduced by                                         |
-| --- | ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| D1  | Target `net10.0`, nullable enabled, warnings as errors, latest recommended analyzers (§1)                        | `Directory.Build.props` (`TreatWarningsAsErrors`, `AnalysisLevel`)                              | now                                                   |
-| D2  | File-scoped namespaces, using placement, naming of private fields (`.editorconfig`)                              | `EnforceCodeStyleInBuild` with `.editorconfig` severities; `dotnet format --verify-no-changes`  | now (build); S2-03 (format step in CI)                |
-| D3  | Central package versions (§2 rule 5)                                                                             | `ManagePackageVersionsCentrally`; restore fails on a version in a project file                  | now                                                   |
-| D4  | No `DateTime.Now`, `DateTime.UtcNow`, `DateTimeOffset.UtcNow`, `Random.Shared` outside the composition root (§7) | `Microsoft.CodeAnalysis.BannedApiAnalyzers` with `BannedSymbols.txt` in `Directory.Build.props` | S2-03                                                 |
-| D5  | Layer dependencies and no service-to-service project reference (§2 rules 2 and 7)                                | architecture test per service                                                                   | S2-03 (reference service), S2-08 (first real service) |
-| D6  | Module boundaries inside `operations`; Participation never accesses Incident tables (§2 rule 3)                  | architecture test; integration test on table access                                             | S2-08                                                 |
-| D7  | No direct NATS client use outside `libs/messaging`                                                               | architecture test                                                                               | S2-05                                                 |
-| D8  | Capability checked on every endpoint; no role names in code (§3 rule 4)                                          | architecture test over the endpoint route table; text test for role names                       | S2-07                                                 |
-| D9  | No `DbContext` or EF Core types outside `Infrastructure`                                                         | architecture test                                                                               | S2-08                                                 |
-| D10 | Configuration validated at startup (§4 rule 1)                                                                   | integration test: missing required key fails startup with a clear error                         | S2-03                                                 |
-| D11 | Generated .NET contract code is up to date (§9 rule 4)                                                           | CI step `generate:check` for `libs/contracts`                                                   | S2-04                                                 |
-| D12 | Examples round-trip; invalid examples fail (§9 rule 6)                                                           | test in `libs/contracts` over `contracts/examples/`                                             | S2-04                                                 |
-| D13 | Responses and events validate against the specs (§10 rule 6)                                                     | contract test per service                                                                       | each service task                                     |
-| D14 | Every service builds, tests, and builds its Docker image                                                         | reusable workflow `_dotnet-service.yml`                                                         | now (workflow); S2-03 (first service)                 |
-| D15 | No known-vulnerable package                                                                                      | `dotnet list package --vulnerable --include-transitive` in CI                                   | S2-03                                                 |
-| D16 | Formatting of non-C# files                                                                                       | Prettier `format:check`                                                                         | now                                                   |
-| D17 | No secrets committed                                                                                             | secret scan in CI                                                                               | now                                                   |
-| D18 | Migrations are committed and match the model                                                                     | CI step that fails when `dotnet ef migrations has-pending-model-changes` reports a change       | S2-08                                                 |
-| R1  | Endpoints thin, logic in Application (§3 rule 1)                                                                 | `review`                                                                                        | always                                                |
-| R2  | Reason codes defined as constants, listed in the ICD (§6 rule 2)                                                 | `review`; contract test covers the ones in the spec                                             | always                                                |
-| R3  | No personal data in logs and error data (§6 rule 6, §8 rule 3)                                                   | `review`                                                                                        | always                                                |
-| R4  | Structured log templates, level guidance (§8 rule 2)                                                             | `review` (analyzer CA2254 covers templates)                                                     | always                                                |
-| R5  | Persist-before-ack and outbox use in handlers (§5 rules 6 and 7)                                                 | `review`, plus the integration tests of S2-06 and S2-11                                         | always                                                |
-| R6  | Queries are read-only projections (§5 rule 9)                                                                    | `review`                                                                                        | always                                                |
-
----
+| # | Rule | Check | Introduced by |
+|---|---|---|---|
+| D1 | Target `net10.0`, nullable enabled, warnings as errors, latest recommended analyzers (§1) | `Directory.Build.props` (`TreatWarningsAsErrors`, `AnalysisLevel`) | now |
+| D2 | File-scoped namespaces, using placement, naming of private fields (`.editorconfig`) | `EnforceCodeStyleInBuild` with `.editorconfig` severities (build fails on a violation) | now |
+| D3 | Central package versions (§2 rule 5) | `ManagePackageVersionsCentrally`; restore fails on a version in a project file | now |
+| D4 | Formatting of C# files is exact | `dotnet format --verify-no-changes` as a CI step | proposed addition to S2-03 |
+| D5 | No `DateTime.Now`, `DateTime.UtcNow`, `DateTimeOffset.UtcNow`, `Random.Shared` (§7 rule 1) | `Microsoft.CodeAnalysis.BannedApiAnalyzers` with a shared `BannedSymbols.txt`, error severity. The analyzer applies per project, so the composition root (`Program.cs` of `Api`) opts out with a documented `#pragma warning disable RS0030` and nowhere else; the simulator takes its clock and randomness from injected ports | proposed addition to S2-03 |
+| D6 | Layer dependencies, no service-to-service project reference, a test project for every production project (§2 rules 2, 4, 7) | architecture test per service (NetArchTest.Rules plus a project-reference check) | S2-08 (architecture tests from its first commit, ADR-0002); proposed for the reference service of S2-03 |
+| D7 | Module boundaries inside `operations`; Participation never accesses Incident tables (§2 rule 3) | architecture test | S2-08 (AC 4) |
+| D8 | No direct NATS client use outside `libs/messaging` | architecture test | S2-05 (AC 3) |
+| D9 | No role names in code | architecture test | S2-07 (AC 2) |
+| D10 | A capability on every endpoint, except health (§3 rule 4) | architecture test over the endpoint route table | proposed addition to S2-07 |
+| D11 | No `DbContext` or EF Core types outside `Infrastructure` | architecture test | proposed addition to S2-08 |
+| D12 | Configuration validated at startup (§4 rule 1) | integration test: missing required key fails startup with a clear error | S2-03 (AC 3) |
+| D13 | `/health/live` and `/health/ready` exist and behave (§8 rule 7) | integration test in the reference service and in `telemetry` (ready while NATS is down) | proposed addition to S2-03; S2-10 AC 3 covers `telemetry` |
+| D14 | Generated .NET contract code is up to date (§9 rule 4) | CI step `generate:check` for `libs/contracts` | S2-04 (AC 1) |
+| D15 | Examples round-trip; invalid examples fail (§9 rule 6) | test in `libs/contracts` over `contracts/examples/` | S2-04 (AC 2) |
+| D16 | Responses and events validate against the specs, including the `/v1` route prefix and the reason-code pattern of `common.schema.json` (§3 rule 2, §6 rule 2, §10 rule 6) | contract test per service | each service task (for example S2-08 AC 3, S2-09 AC 4) |
+| D17 | Every service builds, tests, and builds its Docker image | reusable workflow `_dotnet-service.yml` | S2-03 (AC 1) |
+| D18 | Cancellation tokens are passed on (§3 rule 7) | analyzer CA2016 at warning severity (an error through warnings as errors) | proposed addition to S2-03 (`.editorconfig`) |
+| D19 | No known-vulnerable package | `dotnet list package --vulnerable --include-transitive` in CI | proposed addition to S2-03 |
+| D20 | Migrations are committed and match the model | CI step that fails when `dotnet ef migrations has-pending-model-changes` reports a change | proposed addition to S2-08 |
+| D21 | Snake-case table and column names (§5 rule 2) | integration test over the generated model | proposed addition to S2-08 |
+| D22 | Formatting of non-C# files | Prettier `format:check` | now |
+| D23 | No secrets committed | secret scan in CI | now |
+| R1 | Endpoints thin, logic in Application (§3 rule 1) | `review` | always |
+| R2 | Reason codes defined as constants and listed in the ICD (§6 rule 2) | `review`; D16 covers the ones in the spec | always |
+| R3 | No personal data in logs and error data (§6 rule 6, §8 rule 3) | `review` | always |
+| R4 | Structured log templates, level guidance (§8 rule 2) | `review` (analyzer CA2254 reports non-constant templates when enabled) | always |
+| R5 | Persist-before-ack and outbox use in handlers (§5 rules 6 and 7) | `review`, plus the integration tests of S2-06 and S2-11 | always |
+| R6 | Queries are read-only projections (§5 rule 9) | `review` | always |
+| R7 | One type per file, file name equals type name (§2 rule 1) | `review` (no analyzer chosen) | always |
+| R8 | Time rule beyond banned APIs: timers and delays use `TimeProvider` (§7 rule 4) | `review`; D5 covers the clock reads | always |
+| R9 | Integration tests carry the `Integration` trait (§10 rule 3) | `review` | always |
 
 ## 12. Decisions Needing Approval
 
@@ -219,6 +225,7 @@ Decisions that change contracts or module boundaries need their own ADR. None of
 
 | #        | Point                                                                                                              | Resolution plan                                                                                 |
 | -------- | ------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
-| NET-OP-1 | Exact generator and its limits for our schemas                                                                     | Spike at the start of S2-04 (section 12); the result updates §9 and this table.                 |
-| NET-OP-2 | Whether each `operations` module needs a separate `Contracts` project or one shared `Operations.Contracts` project | Decide in S2-08 when the first two modules (Incident, Participation) exist; update §2 rule 3.   |
-| NET-OP-3 | How migrations are applied in deployed environments (init container versus a job)                                  | Decide with the Kubernetes work (ADR-0012 consequences); Compose uses the `--migrate` run mode. |
+| NET-OP-1 | Exact generator and its limits for our schemas | A short spike at the start of S2-04 is a suggested addition to that task (section 12); the result updates §9 and the table in section 12. |
+| NET-OP-2 | One `DbContext` and one PostgreSQL schema per `operations` module, and a `Contracts` project per module versus one shared `Operations.Contracts` project (proposals beyond ADR-0002 rule 3) | Decide in S2-08 when the first two modules (Incident, Participation) exist; update §2 rule 3. |
+| NET-OP-3 | How migrations are applied: the `--migrate` run mode and automatic migration in `Development` are proposals compatible with ADR-0006 §7; deployed environments (init container versus a job) are open | Decide with the Kubernetes work (ADR-0012 consequences); Compose uses the `--migrate` run mode. |
+| NET-OP-4 | Checks marked **proposed** in section 11 (`dotnet format` and vulnerable-package steps, banned APIs, `CancellationToken` analyzer, health tests, architecture tests in the reference service, route-table capability check, `DbContext` placement, migration drift check, naming test) are not in the scope of S2-03, S2-07, or S2-08 today | Product Owner decides per row: add to the named task, defer, or drop. Rows not approved are removed from section 11 before this document is marked approved. |
