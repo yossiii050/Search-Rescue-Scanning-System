@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <!-- Public interfaces of other modules only: the Incident module's implementation and tables are off limits (ADR-0002 rule 3). -->
+    <ProjectReference Include="..\Sar.Operations.Incident.Contracts\Sar.Operations.Incident.Contracts.csproj" />
+    <ProjectReference Include="..\Sar.Operations.Kernel\Sar.Operations.Kernel.csproj" />
+  </ItemGroup>
+</Project>
