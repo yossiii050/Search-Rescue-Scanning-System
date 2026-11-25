@@ -28,10 +28,10 @@ internal static class OperationsEndpoints
 
     private static async Task<IResult> OpenIncidentAsync(HttpContext http, IIncidentService incidents, CancellationToken cancellationToken)
     {
-        if (CapabilityGuard.Check(http, Capabilities.IncidentsCreate, IncidentScope.None) is { } unauthenticated
-            && http.User.Identity?.IsAuthenticated != true)
+        // 401 or 403 before the body is read; the scoped check follows once the requested mode is known.
+        if (CapabilityGuard.CheckHeldInAnyScope(http, Capabilities.IncidentsCreate) is { } early)
         {
-            return unauthenticated;
+            return early;
         }
 
         OpenIncidentRequest? request;

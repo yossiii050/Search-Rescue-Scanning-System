@@ -12,7 +12,7 @@ Incident and participation operations (architecture §6.2). **Sprint 2 scope (S2
 | `Sar.Operations.Incident`           | Incident module: own DbContext, schema `incident`, own outbox and migrations (internal)              |
 | `Sar.Operations.Participation`      | Participation module (S2-09): own DbContext and schema `participation`                               |
 
-A module references another module's `Contracts` project only. The architecture tests (`Sar.Operations.Architecture.Tests`) fail if Participation references the Incident implementation, names its types or tables, or maps a table of its schema. Each module has its own outbox table and relay; ordering across modules comes from the stream sequence (`streamseq`), taken in the same transaction as the change (ICD-004 §3).
+A module references another module's `Contracts` project only. The architecture tests (`Sar.Operations.Architecture.Tests`) fail if Participation references the Incident implementation, names its types or tables, or maps a table of its schema. Each module has its own outbox table and relay, so the bus does not guarantee the publish order between modules; consumers order by the stream sequence (`streamseq`, taken in the same transaction as the change, ICD-004 §3), detect gaps and resync (ICD-002 §1), and are idempotent by event id. A request is answered `401`, then `403` (capability held in no scope), then `400` (body), then the scoped capability check; a non-JSON content type is answered `400 request.schema-invalid`.
 
 ## API
 

@@ -78,6 +78,32 @@ public sealed class IncidentApiTests(InfrastructureFixture infra)
         Assert.Equal("capability.missing", await ReasonOf(casual));
     }
 
+    [Fact]
+    public async Task Legitimate_requests_write_no_security_event_but_a_denial_writes_exactly_one()
+    {
+        await using var factory = await OperationsFactory.CreateAsync(infra);
+
+        using var allowed = await factory.ClientFor("controller").PostAsync(new Uri("/v1/incidents", UriKind.Relative), Json(Valid("exercise")));
+        Assert.Equal(HttpStatusCode.Created, allowed.StatusCode);
+        Assert.DoesNotContain(factory.Logged, e => e.Category == "Sar.Security");
+
+        using var denied = await factory.ClientFor("casual").PostAsync(new Uri("/v1/incidents", UriKind.Relative), Json(Valid("exercise")));
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+        Assert.Single(factory.Logged, e => e.Category == "Sar.Security" && e.EventId == 5001);
+    }
+
+    [Fact]
+    public async Task Caller_without_the_capability_gets_403_even_with_a_malformed_body_and_the_body_is_not_parsed()
+    {
+        await using var factory = await OperationsFactory.CreateAsync(infra);
+        using var client = factory.ClientFor("casual");
+
+        using var response = await client.PostAsync(new Uri("/v1/incidents", UriKind.Relative), Json("not json"));
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Equal("capability.missing", await ReasonOf(response));
+    }
+
     [Theory]
     [InlineData("ic", null)]
     [InlineData("controller", null)]

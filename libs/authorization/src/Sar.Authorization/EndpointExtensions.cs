@@ -78,6 +78,30 @@ public static class CapabilityGuard
         return Results.Problem(problem);
     }
 
+    /// <summary>
+    /// Early check for a handler that learns the scope only after parsing the body: null when the caller holds the capability in at
+    /// least one scope (an unrestricted grant or an Exercise-only grant); otherwise the 401 or 403 result and a security event. The
+    /// scoped check (<see cref="Check"/>) follows once the scope is known, so an unauthorized caller never has its body parsed.
+    /// </summary>
+    public static IResult? CheckHeldInAnyScope(HttpContext http, string capability)
+    {
+        ArgumentNullException.ThrowIfNull(http);
+        var evaluator = http.RequestServices.GetRequiredService<ICapabilityEvaluator>();
+        var unrestricted = evaluator.Evaluate(http.User, capability, IncidentScope.None);
+        if (unrestricted.Granted || evaluator.Evaluate(http.User, capability, IncidentScope.Of("exercise")).Granted)
+        {
+            return null;
+        }
+
+        var logger = SecurityLog.Create(http.RequestServices.GetRequiredService<ILoggerFactory>());
+        var reason = unrestricted.Reason!;
+        SecurityLog.Denied(logger, SubjectOf(http), capability, reason);
+        var status = reason == DenyReasons.Unauthenticated ? StatusCodes.Status401Unauthorized : StatusCodes.Status403Forbidden;
+        var problem = new ProblemDetails { Status = status };
+        problem.Extensions["reasonCode"] = reason == DenyReasons.ScopeNotSatisfied ? DenyReasons.CapabilityMissing : reason;
+        return Results.Problem(problem);
+    }
+
     private static string SubjectOf(HttpContext http) =>
         http.User.Identity?.IsAuthenticated == true ? http.User.Identity.Name ?? "unknown" : "anonymous";
 }
