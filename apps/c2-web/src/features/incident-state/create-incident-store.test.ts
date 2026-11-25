@@ -460,7 +460,7 @@ describe('the store cannot tell the feed implementation (S1-05 AC 3)', () => {
   ];
 
   test('the recorded feed and a hand-written feed give the same state for the same data', async () => {
-    const clock = createManualClock();
+    const clock = createManualClock(Date.parse(messages[0]!.message.time));
     const mock = createIncidentStore(
       createFeed({ kind: 'mock', fixture: baseFixture(messages), clock }),
     );
@@ -473,6 +473,23 @@ describe('the store cannot tell the feed implementation (S1-05 AC 3)', () => {
 
     expect(mock.store.getState()).toEqual(state());
     expect(mock.store.getState().participants[P2]?.position?.lat).toBe(31.2);
+  });
+
+  test('an old fixture played through the store reports current rebased update times (S2-18 AC 1)', async () => {
+    const playbackStart = Date.parse('2026-12-10T09:00:00.000Z'); // 15 days after the builder fixture
+    const clock = createManualClock(playbackStart);
+    const incidentStore = createIncidentStore(
+      createFeed({ kind: 'mock', fixture: baseFixture(messages), clock }),
+    );
+    incidentStore.start();
+    await flush();
+    clock.advance(1000);
+
+    const p1ReceivedAt = incidentStore.store.getState().participants[P1]?.position?.receivedAt;
+    const p3LastData = incidentStore.store.getState().participants[P3]?.lastDataReceivedAt;
+    expect(p1ReceivedAt).toBe('2026-12-10T09:00:00.000Z');
+    expect(p3LastData).toBe('2026-12-10T09:00:00.000Z');
+    expect(clock.now() - Date.parse(p1ReceivedAt!)).toBe(1000);
   });
 
   test('playing a fixture is deterministic: two runs end in equal states, however time is stepped', async () => {

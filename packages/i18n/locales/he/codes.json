@@ -46,6 +46,9 @@
     "low-accuracy": "דיוק נמוך"
   },
   "reasonCode": {
+    "concurrency": {
+      "version-conflict": "הנתונים שונו בינתיים על ידי גורם אחר, יש לרענן ולנסות שוב"
+    },
     "stream": {
       "gap-detected": "זוהתה פרצה ברצף, טוען מחדש"
     }
@@ -56,7 +59,9 @@
   },
   "state": {
     "open": "פתוח",
-    "scanning": "סורק"
+    "scanning": "סורק",
+    "joined": "הצטרף",
+    "checked-out": "סיים ויצא"
   },
   "status": {
     "received": "התקבל"
@@ -66,6 +71,9 @@
     "coverage": "כיסוי",
     "operations": "תפעול",
     "telemetry": "טלמטריה"
+  },
+  "targetState": {
+    "scanning": "סורק"
   },
   "taskOutcome": {
     "completed": "הושלמה",

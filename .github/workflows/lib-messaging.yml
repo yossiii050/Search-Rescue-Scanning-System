@@ -1,0 +1,24 @@
+name: lib-messaging
+
+# Event bus over NATS JetStream (libs/messaging, S2-05). Integration tests start NATS with Testcontainers.
+on:
+  pull_request:
+    paths:
+      - 'libs/messaging/**'
+      - 'libs/hosting/**'
+      - 'Directory.*.props'
+      - 'global.json'
+      - '.editorconfig'
+      - '.github/workflows/lib-messaging.yml'
+      - '.github/workflows/_dotnet-service.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  messaging:
+    uses: ./.github/workflows/_dotnet-service.yml
+    with:
+      path: libs/messaging
+      solution: Sar.Messaging.sln
+      dockerfile: ''
