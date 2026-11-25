@@ -10,12 +10,24 @@ export interface UiState {
   layerVisibility: Readonly<Record<string, boolean>>;
   /** The selected target, for example `participant:<id>`; none when nothing is selected (conventions §4). */
   selection: string | undefined;
+  /**
+   * The last request to move the camera: a target (`participant:<id>` or `search-area`) and a
+   * counter, so asking for the same target again is a new request. Nothing until the first one.
+   */
+  cameraRequest: CameraRequest | undefined;
+}
+
+interface CameraRequest {
+  readonly target: string;
+  readonly id: number;
 }
 
 export interface UiActions {
   setLayerVisible(layerId: string, visible: boolean): void;
   /** Select a target, or clear the selection with `undefined`. */
   select(target: string | undefined): void;
+  /** Ask the map to frame a target (FR-711). The map decides how; a repeat request frames it again. */
+  focus(target: string): void;
 }
 
 export interface UiStore {
@@ -24,7 +36,11 @@ export interface UiStore {
 }
 
 export function createUiStore(): UiStore {
-  const store = createStore<UiState>(() => ({ layerVisibility: {}, selection: undefined }));
+  const store = createStore<UiState>(() => ({
+    layerVisibility: {},
+    selection: undefined,
+    cameraRequest: undefined,
+  }));
   return {
     store,
     actions: {
@@ -39,6 +55,12 @@ export function createUiStore(): UiStore {
         store.setState((state) =>
           state.selection === target ? state : { ...state, selection: target },
         );
+      },
+      focus(target) {
+        store.setState((state) => ({
+          ...state,
+          cameraRequest: { target, id: (state.cameraRequest?.id ?? 0) + 1 },
+        }));
       },
     },
   };
@@ -65,6 +87,9 @@ export function useUiState<T>(selector: (state: UiState) => T): T {
 export function useUiActions(): UiActions {
   return useUiStore().actions;
 }
+
+/** The camera target of the whole search area. */
+export const SEARCH_AREA_TARGET = 'search-area';
 
 const PARTICIPANT_PREFIX = 'participant:';
 

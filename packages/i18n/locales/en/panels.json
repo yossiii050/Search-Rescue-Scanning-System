@@ -37,6 +37,10 @@
     "simulated": "Simulated participant",
     "flags": "Notes on the data",
     "noValue": "Not reported",
-    "noData": "No data yet"
+    "noData": "No data yet",
+    "focus": "Focus on participant"
+  },
+  "focus": {
+    "searchArea": "Focus on the search area"
   }
 }

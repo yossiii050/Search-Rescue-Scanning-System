@@ -27,3 +27,13 @@ export function useIncidentSelector<T>(selector: (state: IncidentState) => T): T
   if (!store) throw new Error('useIncidentSelector needs an IncidentStoreProvider');
   return useSyncExternalStore(store.subscribe, () => selector(store.getState()));
 }
+
+/**
+ * A function that reads the current state once, without subscribing: for an action that needs the
+ * state at one moment (a focus request) and must not re-render on every later update.
+ */
+export function useIncidentStateReader(): () => IncidentState {
+  const store = useContext(IncidentStoreContext);
+  if (!store) throw new Error('useIncidentStateReader needs an IncidentStoreProvider');
+  return store.getState;
+}
