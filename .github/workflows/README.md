@@ -7,6 +7,7 @@
 | `_dotnet-service.yml` | `workflow_call`          | Build, test, Docker image build for one .NET service.                                                               |
 | `_ts-package.yml`     | `workflow_call`          | Lint, type-check, test, build for one npm workspace.                                                                |
 | `service-hello.yml`   | PR, paths of the service | Reference service of the .NET template (S2-03): build, test, image (build context: repository root).                |
+| `lib-messaging.yml`   | PR, paths of the library | Event bus (`libs/messaging`): build and test (NATS in Testcontainers), no image.                                    |
 | `lib-hosting.yml`     | PR, paths of the library | Shared hosting defaults (`libs/hosting`): build and test, no image.                                                 |
 
 ## Adding a per-service workflow (ADR-0012 §3)
