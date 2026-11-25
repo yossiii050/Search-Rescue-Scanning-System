@@ -1,0 +1,12 @@
+/**
+ * The participant a click on the map selects: the id of the marker under the pointer, or `undefined`
+ * (clear the selection) when the click hit anything else, such as bare map.
+ */
+export function pickedParticipantId(info: {
+  layer?: { id: string } | null;
+  object?: unknown;
+}): string | undefined {
+  if (info.layer?.id !== 'participants-markers') return undefined;
+  const marker = (info.object as { marker?: { id?: unknown } } | undefined)?.marker;
+  return typeof marker?.id === 'string' ? marker.id : undefined;
+}

@@ -3,11 +3,16 @@ import { useTranslation } from 'react-i18next';
 import { AttributionControl, Map, NavigationControl } from 'react-map-gl/maplibre';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type { MapConfig } from '../../../shared/lib/config';
+import { systemClock, type Clock } from '../../../shared/lib/clock';
 import { readTokenColor } from '../../../shared/styles/token-color';
+import type { LayerDescriptor } from '../../map-layers';
 import { buildMapStyle } from '../model/map-style';
+import type { CameraFocus } from '../model/camera-focus';
 import { MAX_PITCH_DEG, type MapViewState } from '../model/map-view';
 import { prepareEngine } from '../model/engine-setup';
 import styles from './map-canvas.module.css';
+import { CameraFocusController } from './camera-focus';
+import { DeckLayers } from './deck-layers';
 import { MapNotices } from './map-notices';
 
 // Before any map is created: loading this module (a lazy chunk) is the earliest and only moment needed.
@@ -17,15 +22,33 @@ export interface MapCanvasProps {
   sources: MapConfig;
   /** Camera when the map is first shown; the user moves it from there. */
   initialView: MapViewState;
+  /** Layers drawn over the base map, as engine-neutral descriptors. */
+  layers?: readonly LayerDescriptor[];
+  /** Time source of the animation; the system clock unless a test injects one. */
+  clock?: Clock;
+  /** Called when a click picks a participant, or `undefined` when it hits bare map (conventions §2.2: leaves as a callback). */
+  onSelect?: (participationId: string | undefined) => void;
+  /** Frames a participant or an area when it changes to a new request (FR-711). */
+  focus?: CameraFocus | undefined;
   /** Called when a camera movement ends. */
   onViewChange?: (view: MapViewState) => void;
 }
+
+const NO_LAYERS: readonly LayerDescriptor[] = [];
 
 /**
  * The base map: dark style, 3D terrain, and every interaction of FR-701 with mouse, touch, and
  * keyboard. The only component that knows the map engine (ADR-0009); nothing of the engine leaves it.
  */
-export function MapCanvas({ sources, initialView, onViewChange }: MapCanvasProps) {
+export function MapCanvas({
+  sources,
+  initialView,
+  layers = NO_LAYERS,
+  clock = systemClock,
+  onSelect,
+  focus,
+  onViewChange,
+}: MapCanvasProps) {
   const { t, i18n } = useTranslation();
   const hintId = useId();
   const [failed, setFailed] = useState(false);
@@ -106,6 +129,8 @@ export function MapCanvas({ sources, initialView, onViewChange }: MapCanvasProps
           showZoom
           visualizePitch
         />
+        <CameraFocusController focus={focus} />
+        <DeckLayers layers={layers} clock={clock} onSelect={onSelect} />
         <AttributionControl
           key={`attribution-${endSide}`}
           position={`bottom-${endSide}`}

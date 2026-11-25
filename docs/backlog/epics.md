@@ -45,7 +45,7 @@ Follows the planned order in the project instructions: map with mock data → te
 |---|---|---|
 | 0 (closing) | Repository skeleton with green CI; contracts for ICD-001–003 committed | E0 |
 | 1 | **3D C2 map with simulated searchers from a recorded feed**; iPhone/Android feasibility spike result | E1, E0 |
-| 2 | **Same map, live:** simulator → `telemetry` → `realtime-gateway` → C2; communication status | E2, E3, E4, E7 (minimal exercise incident) |
+| 2 | **Same map, live:** simulator → `telemetry` → `realtime-gateway` → C2; communication status; restart without data loss (see `sprint-02.md`) | E0 (.NET foundation), E2, E3, E4, E7 (minimal exercise incident and simulated participations, ICD-004) |
 | 3 | **Coverage:** swept areas, coverage %, gaps, raw tracks, back-fill after a simulated outage | E5 |
 | 4 | **Login and roles:** Keycloak, `identity`, capability enforcement, administration screens | E6 |
 | 5 | **Incident management:** open/close incident, subjects with vault, reference points, search area, event log | E7, E11 |
@@ -75,7 +75,7 @@ Write `telemetry.v1.yaml` (OpenAPI 3.1), `c2-realtime.v1.yaml` and `bus-telemetr
 **S0-04: Docker Compose `infra` profile.** Owner: `deploy/compose`.
 PostgreSQL + PostGIS, NATS with JetStream, standalone Aspire Dashboard; documented commands.
 - AC: 1. `docker compose --profile infra up` starts all three healthy. 2. PostGIS extension available. 3. JetStream enabled. 4. Dashboard reachable locally.
-- Dependencies: S0-01. (Not needed by Sprint 1; may slip to Sprint 2.)
+- Dependencies: S0-01. (Not needed by Sprint 1; may slip to Sprint 2.) Status: the `infra` profile exists in `deploy/compose/compose.yaml`; its acceptance criteria are re-verified in Sprint 2 task S2-20.
 **S0-05: Architecture and backlog review.** Owner: Product Owner.
 Review `architecture.md` v0.9, ICDs v0.1, and this backlog; approve or request changes.
 - AC: Product Owner approval recorded.

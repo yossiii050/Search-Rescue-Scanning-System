@@ -22,11 +22,14 @@
     "build:contracts": "npm run build -w @sar/contracts"
   },
   "dependencies": {
+    "@deck.gl/core": "9.4.2",
+    "@deck.gl/layers": "9.4.2",
+    "@deck.gl/mapbox": "9.4.2",
     "@mapbox/mapbox-gl-rtl-text": "0.3.0",
     "@sar/contracts": "0.0.0",
     "@sar/i18n": "0.0.0",
     "i18next": "27.2.9",
-    "maplibre-gl": "6.19.0",
+    "maplibre-gl": "5.24.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-i18next": "18.0.3",
@@ -56,6 +59,7 @@
     "globals": "17.14.0",
     "jsdom": "31.0.1",
     "knip": "6.48.0",
+    "playwright-core": "^1.63.0",
     "stylelint": "18.1.0",
     "stylelint-config-standard": "41.1.0",
     "stylelint-use-logical-spec": "6.0.1",
