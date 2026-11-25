@@ -1,0 +1,501 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>S1-01 Map Sources Spike — OpenFreeMap Dark + Mapterhorn 3D Terrain (Israel)</title>
+    <link rel="icon" href="data:," />
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/maplibre-gl@5.5.0/dist/maplibre-gl.css"
+      crossorigin="anonymous"
+    />
+    <script
+      src="https://unpkg.com/maplibre-gl@5.5.0/dist/maplibre-gl.js"
+      crossorigin="anonymous"
+    ></script>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #0b1117;
+        --surface: rgba(18, 26, 34, 0.88);
+        --surface-raised: rgba(26, 36, 48, 0.94);
+        --border: #2f3d4c;
+        --text: #e8eef4;
+        --text-muted: #a3b3c3;
+        --accent: #4cc2ff;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        background: var(--bg);
+        color: var(--text);
+        font-family:
+          system-ui,
+          -apple-system,
+          'Segoe UI',
+          Roboto,
+          'Noto Sans Hebrew',
+          sans-serif;
+        overflow: hidden;
+      }
+
+      #map {
+        width: 100%;
+        height: 100%;
+      }
+
+      .hud {
+        position: fixed;
+        top: 14px;
+        left: 14px;
+        z-index: 10;
+        width: 310px;
+        padding: 12px 14px;
+        background: rgba(11, 17, 23, 0.9);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+        font-size: 12.5px;
+        line-height: 1.45;
+      }
+
+      .hud-badge {
+        display: inline-block;
+        padding: 2px 6px;
+        margin-bottom: 6px;
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: #1a1200;
+        background: #ffb020;
+        border-radius: 3px;
+      }
+
+      .hud h1 {
+        margin: 0 0 4px;
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--text);
+      }
+
+      .hud-sources {
+        margin: 0 0 10px;
+        font-size: 11.5px;
+        color: var(--text-muted);
+      }
+
+      .hud-section {
+        margin-top: 8px;
+        padding-top: 8px;
+        border-top: 1px solid var(--border);
+      }
+
+      .hud-label {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 4px;
+        font-size: 11.5px;
+        color: var(--text-muted);
+      }
+
+      .hud-label strong {
+        color: var(--text);
+        font-weight: 600;
+      }
+
+      .preset-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+      }
+
+      .preset-btn {
+        padding: 6px 8px;
+        font-size: 11.5px;
+        font-weight: 500;
+        color: var(--text);
+        background: var(--surface-raised);
+        border: 1px solid var(--border);
+        border-radius: 5px;
+        cursor: pointer;
+        text-align: left;
+      }
+
+      .preset-btn:hover,
+      .preset-btn.active {
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+
+      input[type='range'] {
+        width: 100%;
+        accent-color: var(--accent);
+        margin: 2px 0 6px;
+      }
+
+      .toggle-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-top: 4px;
+      }
+
+      .toggle-row label {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        cursor: pointer;
+        color: var(--text);
+      }
+
+      .readout {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 11px;
+        color: var(--text-muted);
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 2px 8px;
+      }
+
+      .status-ok {
+        color: #5eead4;
+      }
+
+      .status-err {
+        color: #fca5a5;
+      }
+
+      .maplibregl-ctrl-attrib {
+        background: rgba(11, 17, 23, 0.85) !important;
+        color: #c6d4e1 !important;
+        font-size: 11px !important;
+      }
+
+      .maplibregl-ctrl-attrib a {
+        color: #7dd3fc !important;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="map" role="region" aria-label="3D Terrain Map of Israel"></div>
+
+    <aside class="hud" aria-label="Spike controls">
+      <div class="hud-badge">Throwaway Spike · S1-01</div>
+      <h1>Dark Base Map + 3D Terrain</h1>
+      <p class="hud-sources">
+        Vector: OpenFreeMap (OSM / OpenMapTiles)<br />
+        Terrain DEM: Mapterhorn (GLO-30 + isr10)
+      </p>
+
+      <div class="hud-section">
+        <div class="hud-label"><span>Camera Presets (Israel)</span></div>
+        <div class="preset-grid" id="presets"></div>
+      </div>
+
+      <div class="hud-section">
+        <div class="hud-label">
+          <span>Terrain exaggeration</span>
+          <strong id="exag-value">1.4x</strong>
+        </div>
+        <input id="exag-slider" type="range" min="0.5" max="2.5" step="0.1" value="1.4" />
+
+        <div class="hud-label">
+          <span>Hillshade intensity</span>
+          <strong id="hillshade-value">0.75</strong>
+        </div>
+        <input id="hillshade-slider" type="range" min="0" max="1" step="0.05" value="0.75" />
+
+        <div class="toggle-row">
+          <label><input id="terrain-toggle" type="checkbox" checked /> 3D Terrain enabled</label>
+          <span id="status-text" class="status-ok">Loading...</span>
+        </div>
+      </div>
+
+      <div class="hud-section">
+        <div class="readout" id="readout">
+          <span>Lon: 35.3400</span>
+          <span>Lat: 31.4300</span>
+          <span>Zoom: 11.80</span>
+          <span>Pitch: 64° · Brg: -58°</span>
+        </div>
+      </div>
+    </aside>
+
+    <script>
+      // Throwaway S1-01 spike: demonstrates the proposed OpenFreeMap vector base map
+      // (dark operational styling) combined with Mapterhorn 3D terrain and hillshading.
+      // Never reuse spike code in apps/c2-web (see spikes/README.md and ADR-0009).
+
+      const CONFIG = {
+        baseStyleUrl: 'https://tiles.openfreemap.org/styles/dark',
+        terrainTileJsonUrl: 'https://tiles.mapterhorn.com/tilejson.json',
+        rtlTextPluginUrl:
+          'https://unpkg.com/@mapbox/mapbox-gl-rtl-text@0.3.0/dist/mapbox-gl-rtl-text.js',
+        extraAttribution:
+          'Terrain: <a href="https://mapterhorn.com/attribution" target="_blank" rel="noreferrer">© Mapterhorn</a> (produced using Copernicus WorldDEM-30 © DLR/Airbus, EU/ESA; ASTER GDEM METI/NASA)',
+      };
+
+      const PRESETS = [
+        {
+          id: 'judean',
+          name: 'Judean Desert',
+          center: [35.34, 31.43],
+          zoom: 11.8,
+          pitch: 64,
+          bearing: -58,
+        },
+        {
+          id: 'ramon',
+          name: 'Makhtesh Ramon',
+          center: [34.82, 30.6],
+          zoom: 12.0,
+          pitch: 65,
+          bearing: -25,
+        },
+        {
+          id: 'jerusalem',
+          name: 'Jerusalem Hills',
+          center: [35.12, 31.77],
+          zoom: 12.1,
+          pitch: 62,
+          bearing: 45,
+        },
+        {
+          id: 'hermon',
+          name: 'Mt. Hermon',
+          center: [35.8, 33.3],
+          zoom: 11.6,
+          pitch: 64,
+          bearing: 30,
+        },
+      ];
+
+      function buildOperationalDarkStyle(baseStyle) {
+        const style = structuredClone(baseStyle);
+
+        // Tune dark surfaces so hillshade shadows and ridge highlights sculpt relief clearly
+        // while preserving a low-glare dark operational background.
+        for (const layer of style.layers) {
+          if (layer.id === 'background') {
+            layer.paint = { ...layer.paint, 'background-color': '#151f2b' };
+          } else if (layer.id === 'water') {
+            layer.paint = { ...layer.paint, 'fill-color': '#0b1929' };
+          } else if (layer.id === 'waterway') {
+            layer.paint = { ...layer.paint, 'line-color': '#1d3c5c' };
+          } else if (layer.id === 'landuse_park' || layer.id === 'landcover_wood') {
+            const nextPaint = { ...layer.paint, 'fill-opacity': 0.25 };
+            delete nextPaint['fill-pattern'];
+            layer.paint = nextPaint;
+          } else if (layer.id === 'highway_path') {
+            layer.paint = { ...layer.paint, 'line-color': '#5c7085', 'line-opacity': 0.75 };
+          } else if (layer.id === 'highway_minor') {
+            layer.paint = { ...layer.paint, 'line-color': '#495b6e' };
+          } else if (layer.id === 'highway_major_inner') {
+            layer.paint = { ...layer.paint, 'line-color': '#6e849c' };
+          } else if (layer.id === 'highway_motorway_inner') {
+            layer.paint = { ...layer.paint, 'line-color': '#8aa5bf' };
+          } else if (layer.id.startsWith('place_') && layer.type === 'symbol') {
+            if (layer.layout && layer.layout['icon-image']) {
+              const nextLayout = { ...layer.layout };
+              delete nextLayout['icon-image'];
+              layer.layout = nextLayout;
+            }
+            layer.paint = {
+              ...layer.paint,
+              'text-color': '#dce7f3',
+              'text-halo-color': '#0b1117',
+              'text-halo-width': 1.6,
+            };
+          }
+        }
+
+        // Separate raster-dem sources for 3D terrain mesh and hillshading (MapLibre recommendation).
+        style.sources['terrain-dem'] = {
+          type: 'raster-dem',
+          url: CONFIG.terrainTileJsonUrl,
+          tileSize: 512,
+        };
+        style.sources['hillshade-dem'] = {
+          type: 'raster-dem',
+          url: CONFIG.terrainTileJsonUrl,
+          tileSize: 512,
+        };
+
+        const hillshadeLayer = {
+          id: 'terrain-hillshade',
+          type: 'hillshade',
+          source: 'hillshade-dem',
+          paint: {
+            'hillshade-method': 'standard',
+            'hillshade-illumination-direction': 315,
+            'hillshade-exaggeration': 0.75,
+            'hillshade-shadow-color': '#04070b',
+            'hillshade-highlight-color': '#85a6c7',
+            'hillshade-accent-color': '#213144',
+          },
+        };
+
+        const insertBeforeIndex = style.layers.findIndex((l) => l.id === 'waterway');
+        if (insertBeforeIndex >= 0) {
+          style.layers.splice(insertBeforeIndex, 0, hillshadeLayer);
+        } else {
+          style.layers.push(hillshadeLayer);
+        }
+
+        style.terrain = {
+          source: 'terrain-dem',
+          exaggeration: 1.4,
+        };
+
+        style.sky = {
+          'sky-color': '#0b1117',
+          'sky-horizon-blend': 0.5,
+          'horizon-color': '#1d2d3f',
+          'horizon-fog-blend': 0.65,
+          'fog-color': '#111c28',
+          'fog-ground-blend': 0.75,
+        };
+
+        return style;
+      }
+
+      async function main() {
+        const statusEl = document.getElementById('status-text');
+        const readoutEl = document.getElementById('readout');
+        const exagSlider = document.getElementById('exag-slider');
+        const exagValue = document.getElementById('exag-value');
+        const hillshadeSlider = document.getElementById('hillshade-slider');
+        const hillshadeValue = document.getElementById('hillshade-value');
+        const terrainToggle = document.getElementById('terrain-toggle');
+        const presetsContainer = document.getElementById('presets');
+
+        // Enable Hebrew / Arabic right-to-left label shaping.
+        maplibregl.setRTLTextPlugin(CONFIG.rtlTextPluginUrl, true);
+
+        const response = await fetch(CONFIG.baseStyleUrl);
+        if (!response.ok) {
+          throw new Error(`Failed to fetch base style: HTTP ${response.status}`);
+        }
+        const baseStyle = await response.json();
+        const style = buildOperationalDarkStyle(baseStyle);
+
+        const initial = PRESETS[0];
+        const map = new maplibregl.Map({
+          container: 'map',
+          style,
+          center: initial.center,
+          zoom: initial.zoom,
+          pitch: initial.pitch,
+          bearing: initial.bearing,
+          maxPitch: 75,
+          attributionControl: false,
+        });
+
+        map.addControl(
+          new maplibregl.AttributionControl({
+            compact: false,
+            customAttribution: CONFIG.extraAttribution,
+          }),
+          'bottom-right',
+        );
+        map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
+        map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
+
+        let errorCount = 0;
+        window.__spikeState = { loaded: false, idle: false, errors: [] };
+
+        map.on('error', (event) => {
+          errorCount += 1;
+          const msg = event?.error?.message || String(event?.error || 'Unknown map error');
+          window.__spikeState.errors.push(msg);
+          statusEl.textContent = `Errors: ${errorCount}`;
+          statusEl.className = 'status-err';
+        });
+
+        map.on('load', () => {
+          window.__spikeState.loaded = true;
+          if (errorCount === 0) {
+            statusEl.textContent = 'Loaded';
+            statusEl.className = 'status-ok';
+          }
+        });
+
+        map.on('idle', () => {
+          window.__spikeState.idle = true;
+        });
+
+        function updateReadout() {
+          const c = map.getCenter();
+          readoutEl.innerHTML = [
+            `<span>Lon: ${c.lng.toFixed(4)}</span>`,
+            `<span>Lat: ${c.lat.toFixed(4)}</span>`,
+            `<span>Zoom: ${map.getZoom().toFixed(2)}</span>`,
+            `<span>Pitch: ${Math.round(map.getPitch())}° · Brg: ${Math.round(map.getBearing())}°</span>`,
+          ].join('');
+        }
+
+        map.on('move', updateReadout);
+        updateReadout();
+
+        // Populate camera presets.
+        const buttons = [];
+        for (const preset of PRESETS) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `preset-btn${preset.id === initial.id ? ' active' : ''}`;
+          btn.textContent = preset.name;
+          btn.addEventListener('click', () => {
+            for (const b of buttons) b.classList.remove('active');
+            btn.classList.add('active');
+            map.flyTo({
+              center: preset.center,
+              zoom: preset.zoom,
+              pitch: preset.pitch,
+              bearing: preset.bearing,
+              duration: 1200,
+            });
+          });
+          buttons.push(btn);
+          presetsContainer.appendChild(btn);
+        }
+
+        function applyTerrain() {
+          const enabled = terrainToggle.checked;
+          const exag = Number(exagSlider.value);
+          exagValue.textContent = `${exag.toFixed(1)}x`;
+          map.setTerrain(enabled ? { source: 'terrain-dem', exaggeration: exag } : null);
+        }
+
+        exagSlider.addEventListener('input', applyTerrain);
+        terrainToggle.addEventListener('change', applyTerrain);
+
+        hillshadeSlider.addEventListener('input', () => {
+          const val = Number(hillshadeSlider.value);
+          hillshadeValue.textContent = val.toFixed(2);
+          if (map.getLayer('terrain-hillshade')) {
+            map.setPaintProperty('terrain-hillshade', 'hillshade-exaggeration', val);
+          }
+        });
+
+        window.__spikeMap = map;
+      }
+
+      main().catch((err) => {
+        const statusEl = document.getElementById('status-text');
+        statusEl.textContent = `Init failed: ${err.message}`;
+        statusEl.className = 'status-err';
+        console.error(err);
+      });
+    </script>
+  </body>
+</html>
