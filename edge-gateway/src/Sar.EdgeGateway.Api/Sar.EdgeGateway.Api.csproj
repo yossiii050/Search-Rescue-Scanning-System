@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <PackageReference Include="Yarp.ReverseProxy" />
+    <ProjectReference Include="..\..\..\libs\hosting\src\Sar.Hosting\Sar.Hosting.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Sar.EdgeGateway.Api.Tests" />
+  </ItemGroup>
+</Project>
