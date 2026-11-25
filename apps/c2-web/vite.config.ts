@@ -21,6 +21,7 @@ function rtlTextPluginAsset(): Plugin {
   return {
     name: 'sar-rtl-text-plugin',
     configureServer(server) {
+      // Served at the root: if a Vite `base` is ever set, this path and `engine-setup.ts` (BASE_URL) must agree.
       server.middlewares.use(`/${RTL_TEXT_PLUGIN_FILE}`, (_request, response) => {
         response.setHeader('Content-Type', 'text/javascript');
         response.end(script);

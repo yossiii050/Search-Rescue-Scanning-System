@@ -24,9 +24,6 @@ export const MARKER_STYLES: Readonly<Record<string, MarkerStyle>> = {
 };
 const UNKNOWN_STYLE: MarkerStyle = { shape: 'dot', colorToken: '--map-participant-unknown' };
 
-/** Accuracy worse than this is drawn as an accuracy circle (NFR-402 default low-accuracy threshold, FR-512). */
-export const LOW_ACCURACY_THRESHOLD_M = 20;
-
 export function markerOf(participant: Participant): ParticipantMarker | undefined {
   const { position } = participant;
   if (!position) return undefined; // listed in the participant list, not drawn (ICD-002 section 4.1)
@@ -38,10 +35,8 @@ export function markerOf(participant: Participant): ParticipantMarker | undefine
     shape: style.shape,
     colorToken: style.colorToken,
     isSimulated: participant.summary?.isSimulated ?? false,
-    lowAccuracyM:
-      position.lowAccuracy || position.horizontalAccuracyM > LOW_ACCURACY_THRESHOLD_M
-        ? position.horizontalAccuracyM
-        : undefined,
+    // The server decides what is low accuracy: its threshold is configurable per incident (FR-512, NFR-402).
+    lowAccuracyM: position.lowAccuracy ? position.horizontalAccuracyM : undefined,
   };
 }
 
@@ -84,8 +79,9 @@ export function createParticipantsLayerBuilder() {
       previous.set(id, marker);
       markers.push(marker);
     }
+    const present = new Set(markers.map((m) => m.id));
     for (const id of [...previous.keys()]) {
-      if (!markers.some((m) => m.id === id)) {
+      if (!present.has(id)) {
         previous.delete(id);
         changed = true;
       }

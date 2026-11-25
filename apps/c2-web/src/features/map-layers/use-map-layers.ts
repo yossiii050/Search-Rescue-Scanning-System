@@ -23,6 +23,7 @@ export function useMapLayers(): readonly LayerDescriptor[] {
   const select = useMemo(() => createInputSelector(), []);
   const build = useMemo(() => createParticipantsLayerBuilder(), []);
   const input = useIncidentSelector(select);
+  // `build` keeps the previous markers to preserve their identity; for equal input it is idempotent.
   const participantsLayer = build(input.ids, input.byId);
   return useMemo(() => [participantsLayer], [participantsLayer]);
 }

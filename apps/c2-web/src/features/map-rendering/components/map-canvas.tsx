@@ -28,12 +28,12 @@ export interface MapCanvasProps {
   onViewChange?: (view: MapViewState) => void;
 }
 
+const NO_LAYERS: readonly LayerDescriptor[] = [];
+
 /**
  * The base map: dark style, 3D terrain, and every interaction of FR-701 with mouse, touch, and
  * keyboard. The only component that knows the map engine (ADR-0009); nothing of the engine leaves it.
  */
-const NO_LAYERS: readonly LayerDescriptor[] = [];
-
 export function MapCanvas({
   sources,
   initialView,

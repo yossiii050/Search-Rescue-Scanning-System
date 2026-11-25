@@ -2,12 +2,7 @@ import type { ParticipantPosition } from '@sar/contracts';
 import { describe, expect, test } from 'vitest';
 import { P1, P2, P3, position, summary } from '../../../test/fixture-builders';
 import type { Participant } from '../../incident-state';
-import {
-  LOW_ACCURACY_THRESHOLD_M,
-  MARKER_STYLES,
-  createParticipantsLayerBuilder,
-  markerOf,
-} from './participants-layer';
+import { MARKER_STYLES, createParticipantsLayerBuilder, markerOf } from './participants-layer';
 
 const participant = (
   id: string,
@@ -76,21 +71,18 @@ describe('markerOf', () => {
     expect(real?.isSimulated).toBe(false);
   });
 
-  test('low accuracy is indicated with the reported accuracy, good accuracy is not (FR-512)', () => {
-    const good = markerOf(
-      participant(P1, { pos: { ...position(P1, 31), horizontalAccuracyM: 8 } }),
-    );
-    expect(good?.lowAccuracyM).toBeUndefined();
+  test('low accuracy is indicated with the reported accuracy exactly when the server says so (FR-512, ICD-002 section 5.1)', () => {
     const flagged = markerOf(
       participant(P1, { pos: { ...position(P1, 31), horizontalAccuracyM: 12, lowAccuracy: true } }),
     );
     expect(flagged?.lowAccuracyM).toBe(12);
-    const beyond = markerOf(
+    // The threshold is configurable per incident: the client does not apply its own.
+    const strict = markerOf(
       participant(P1, {
-        pos: { ...position(P1, 31), horizontalAccuracyM: LOW_ACCURACY_THRESHOLD_M + 5 },
+        pos: { ...position(P1, 31), horizontalAccuracyM: 45, lowAccuracy: false },
       }),
     );
-    expect(beyond?.lowAccuracyM).toBe(LOW_ACCURACY_THRESHOLD_M + 5);
+    expect(strict?.lowAccuracyM).toBeUndefined();
   });
 });
 

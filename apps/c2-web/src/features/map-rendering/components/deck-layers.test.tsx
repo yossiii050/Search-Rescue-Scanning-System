@@ -114,6 +114,7 @@ describe('DeckLayers frame loop (S1-08 AC 1 and 2)', () => {
         <DeckLayers layers={layer(marker(35, 31))} clock={clock} />
       </StrictMode>,
     );
+    expect(frames).toHaveLength(1); // one loop, not a leaked one and a new one
     runFrame();
     expect(overlay.setProps).toHaveBeenCalled();
   });
