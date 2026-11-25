@@ -1,8 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { codeLabel } from '../../../shared/lib/code-label';
 import { selectParticipant, useIncidentSelector } from '../../incident-state';
-import { useMemo } from 'react';
 import { lastUpdateMs } from '../model/last-update';
 import styles from './participant-list.module.css';
 import { TimeSince } from './time-since';

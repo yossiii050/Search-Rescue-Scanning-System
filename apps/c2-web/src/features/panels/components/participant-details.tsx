@@ -31,11 +31,7 @@ export function ParticipantDetails() {
     .map((flag) => codeLabel(t, 'flag', flag))
     .join(', ');
   return (
-    <section
-      className={styles.panel}
-      aria-label={t('panels:details.region')}
-      // The panel opens on selection: keyboard users reach it right after the list.
-    >
+    <section className={styles.panel} aria-label={t('panels:details.region')}>
       <div className={styles.header}>
         <h2 className={styles.title}>
           <bdi>{summary?.displayName ?? selectedId}</bdi>
@@ -48,7 +44,7 @@ export function ParticipantDetails() {
             setSelection(undefined);
           }}
         >
-          ×
+          <span aria-hidden="true">×</span>
         </button>
       </div>
       <dl className={styles.fields}>

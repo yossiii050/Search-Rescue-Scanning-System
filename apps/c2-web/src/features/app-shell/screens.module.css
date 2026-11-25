@@ -23,7 +23,11 @@
   grid-template-columns: 1fr 22rem;
   grid-template-rows: minmax(0, 1fr);
   gap: var(--space-4);
-  /* The map and the panels share one height that fits the window; the panels scroll inside it. */
+
+  /*
+   * The map and the panels share one height that fits the window; the panels scroll inside it.
+   * 10rem leaves room for the exercise banner and the incident title, 32rem is the least useful height.
+   */
   block-size: max(32rem, calc(100vb - var(--size-header) - 10rem));
 }
 
@@ -37,7 +41,7 @@
 
 .panels {
   min-block-size: 0;
-  overflow-y: auto;
+  overflow-block: auto;
   padding: var(--space-4);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-2);
