@@ -38,3 +38,14 @@ test('global.json pins a .NET 10 SDK', () => {
   const g = JSON.parse(readFileSync(path('global.json'), 'utf8'));
   assert.match(g.sdk.version, /^10\./);
 });
+
+test('pre-push hook exists and blocks main', () => {
+  const hook = readFileSync(path('.githooks', 'pre-push'), 'utf8');
+  assert.match(hook, /refs\/heads\/main/);
+});
+
+test('setup scripts enable the versioned hooks', () => {
+  for (const f of ['setup.sh', 'setup.ps1']) {
+    assert.match(readFileSync(path('scripts', f), 'utf8'), /core\.hooksPath \.githooks/);
+  }
+});
