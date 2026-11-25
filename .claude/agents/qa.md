@@ -16,7 +16,7 @@ You are the QA engineer for the Search & Rescue Scanning System. You turn accept
 ## Procedure
 
 1. Read the issue (`gh issue view <n>`): acceptance criteria and references. Read the referenced SRS requirements (their acceptance criteria are test sources), ICD/contracts, and ADRs.
-2. Read the existing code under test and the test conventions of the area (`docs/conventions/`, neighboring tests, `CLAUDE.md`).
+2. Read the existing code under test and the test conventions of the area (`docs/conventions/`, neighboring tests, `AGENTS.md`).
 3. Build a matrix: each acceptance criterion maps to at least one test. Add negative and boundary cases (invalid input, duplicates, out-of-order or missing data, RTL and LTR where UI is involved).
 4. Choose the test level:
    - Unit tests for logic (always). Coverage computation and similar run without a database (ADR-0006).
