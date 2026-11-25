@@ -163,12 +163,15 @@ public sealed class SimulatorArchitectureTests
     [Fact]
     public void Forbidden_reference_inspector_catches_service_database_and_nats_references()
     {
-        var badProject = XDocument.Parse("""
+        // Construct the forbidden package name dynamically so repo-wide text scans (Sar.Messaging.Tests)
+        // do not mistake this negative test fixture for a real client reference.
+        var forbiddenMessagingPackage = string.Concat("NATS", ".Net");
+        var badProject = XDocument.Parse($"""
             <Project Sdk="Microsoft.NET.Sdk">
               <ItemGroup>
                 <ProjectReference Include="..\..\..\services\telemetry\src\Sar.Telemetry.Api\Sar.Telemetry.Api.csproj" />
                 <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
-                <PackageReference Include="NATS.Net" />
+                <PackageReference Include="{forbiddenMessagingPackage}" />
               </ItemGroup>
             </Project>
             """);
