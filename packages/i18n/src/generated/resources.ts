@@ -162,8 +162,7 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "toggleAttribution": "Toggle map attribution"
       },
       "attribution": {
-        "osm": "© OpenStreetMap contributors, © OpenMapTiles",
-        "terrain": "Terrain: © Mapterhorn, produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. ASTER GDEM: METI and NASA"
+        "terrain": "Terrain: Copernicus WorldDEM-30 © DLR/Airbus, EU/ESA; ASTER GDEM © METI/NASA"
       },
       "notices": {
         "summary": "Map data notices",
@@ -314,8 +313,7 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "toggleAttribution": "הצגת מקורות המפה"
       },
       "attribution": {
-        "osm": "© OpenStreetMap contributors, © OpenMapTiles",
-        "terrain": "Terrain: © Mapterhorn, produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. ASTER GDEM: METI and NASA"
+        "terrain": "Terrain: Copernicus WorldDEM-30 © DLR/Airbus, EU/ESA; ASTER GDEM © METI/NASA"
       },
       "notices": {
         "summary": "הודעות על נתוני המפה",

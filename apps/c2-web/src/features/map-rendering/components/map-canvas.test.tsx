@@ -28,6 +28,7 @@ vi.mock('react-map-gl/maplibre', () => ({
 vi.mock('maplibre-gl', () => ({
   getRTLTextPluginStatus: () => 'unavailable',
   setRTLTextPlugin: vi.fn(() => Promise.resolve()),
+  setWorkerUrl: vi.fn(),
 }));
 vi.mock('maplibre-gl/dist/maplibre-gl.css', () => ({}));
 
@@ -134,6 +135,13 @@ describe.each([
     expect(canvas.getAttribute('aria-describedby')).toBe(help.id);
   });
 
+  test('the controls are on the inline-end side, opposite the notices, in both directions', () => {
+    renderMap(lang);
+    const side = lang === 'he' ? 'left' : 'right';
+    expect(engine.navigation.position).toBe(`top-${side}`);
+    expect(engine.attribution.position).toBe(`bottom-${side}`);
+  });
+
   test('there is no second landmark named like the engine canvas, which is the named map region', () => {
     renderMap(lang);
     expect(screen.queryByRole('region')).not.toBeInTheDocument();
@@ -175,13 +183,15 @@ describe('MapCanvas: credits and legal notices (OQ-012)', () => {
   test('the Copernicus credit is in the map attribution and the verbatim article 6 notice is in the disclosure', async () => {
     const user = userEvent.setup();
     renderMap('en');
-    const credits = (engine.attribution.customAttribution as string[]).join(' ');
-    expect(credits).toContain(
-      'produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved',
-    );
-    expect(credits).toContain('OpenStreetMap contributors');
+    expect(engine.attribution.customAttribution).toContain('Copernicus WorldDEM-30');
+    expect(engine.attribution).toMatchObject({ compact: true });
 
     await user.click(screen.getByText('Map data notices'));
+    expect(
+      screen.getByText(
+        /produced using Copernicus WorldDEM-30 © DLR e\.V\. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved/,
+      ),
+    ).toBeInTheDocument();
     expect(
       screen.getByText(
         'The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30.',

@@ -6,13 +6,13 @@ import styles from './map-canvas.module.css';
  * its licence (Article 6) requires (OQ-012). A disclosure, so it works with the keyboard and screen readers.
  */
 export function MapNotices() {
-  const { t } = useTranslation('map-rendering');
+  const { t } = useTranslation();
   return (
     <details className={styles.notices}>
-      <summary>{t('notices.summary')}</summary>
-      <p>{t('notices.osm')}</p>
-      <p>{t('notices.terrain')}</p>
-      <p>{t('notices.disclaimer')}</p>
+      <summary>{t('map-rendering:notices.summary')}</summary>
+      <p>{t('map-rendering:notices.osm')}</p>
+      <p>{t('map-rendering:notices.terrain')}</p>
+      <p>{t('map-rendering:notices.disclaimer')}</p>
     </details>
   );
 }

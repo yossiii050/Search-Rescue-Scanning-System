@@ -6,7 +6,7 @@ import type { MapConfig } from '../../../shared/lib/config';
 import { readTokenColor } from '../../../shared/styles/token-color';
 import { buildMapStyle } from '../model/map-style';
 import { MAX_PITCH_DEG, type MapViewState } from '../model/map-view';
-import { ensureRtlTextPlugin } from '../model/rtl-text-plugin';
+import { prepareEngine } from '../model/engine-setup';
 import styles from './map-canvas.module.css';
 import { MapNotices } from './map-notices';
 
@@ -23,11 +23,14 @@ export interface MapCanvasProps {
  * keyboard. The only component that knows the map engine (ADR-0009); nothing of the engine leaves it.
  */
 export function MapCanvas({ sources, initialView, onViewChange }: MapCanvasProps) {
-  const { t, i18n } = useTranslation('map-rendering');
+  const { t, i18n } = useTranslation();
   const hintId = useId();
   const [failed, setFailed] = useState(false);
   const language = i18n.resolvedLanguage ?? i18n.language;
-  ensureRtlTextPlugin();
+  // The engine places controls by physical side (and only when they mount, hence the keys below): keep
+  // them on the inline-end side, opposite the notices.
+  const endSide = i18n.dir(language) === 'rtl' ? 'left' : 'right';
+  prepareEngine();
 
   const style = useMemo(
     () => buildMapStyle({ sources, language, color: readTokenColor }),
@@ -35,11 +38,11 @@ export function MapCanvas({ sources, initialView, onViewChange }: MapCanvasProps
   );
   const locale = useMemo(
     () => ({
-      'Map.Title': t('title'),
-      'NavigationControl.ZoomIn': t('controls.zoomIn'),
-      'NavigationControl.ZoomOut': t('controls.zoomOut'),
-      'NavigationControl.ResetBearing': t('controls.resetBearing'),
-      'AttributionControl.ToggleAttribution': t('controls.toggleAttribution'),
+      'Map.Title': t('map-rendering:title'),
+      'NavigationControl.ZoomIn': t('map-rendering:controls.zoomIn'),
+      'NavigationControl.ZoomOut': t('map-rendering:controls.zoomOut'),
+      'NavigationControl.ResetBearing': t('map-rendering:controls.resetBearing'),
+      'AttributionControl.ToggleAttribution': t('map-rendering:controls.toggleAttribution'),
     }),
     [t],
   );
@@ -47,7 +50,7 @@ export function MapCanvas({ sources, initialView, onViewChange }: MapCanvasProps
   if (failed) {
     return (
       <p className={styles.unavailable} role="alert">
-        {t('error.unavailable')}
+        {t('map-rendering:error.unavailable')}
       </p>
     );
   }
@@ -55,7 +58,7 @@ export function MapCanvas({ sources, initialView, onViewChange }: MapCanvasProps
   return (
     <div className={styles.root}>
       <span id={hintId} className={styles.hint}>
-        {t('help')}
+        {t('map-rendering:help')}
       </span>
       <Map
         initialViewState={{
@@ -94,10 +97,18 @@ export function MapCanvas({ sources, initialView, onViewChange }: MapCanvasProps
           if (/webgl/i.test(event.error.message)) setFailed(true);
         }}
       >
-        <NavigationControl position="top-right" showCompass showZoom visualizePitch />
+        <NavigationControl
+          key={`navigation-${endSide}`}
+          position={`top-${endSide}`}
+          showCompass
+          showZoom
+          visualizePitch
+        />
         <AttributionControl
-          position="bottom-right"
-          customAttribution={[t('attribution.osm'), t('attribution.terrain')]}
+          key={`attribution-${endSide}`}
+          position={`bottom-${endSide}`}
+          compact
+          customAttribution={t('map-rendering:attribution.terrain')}
         />
       </Map>
       <MapNotices />

@@ -117,7 +117,7 @@ export function buildMapStyle({ sources, language, color }: MapStyleInput): Styl
           'hillshade-shadow-color': color('--map-hillshade-shadow'),
           'hillshade-highlight-color': color('--map-hillshade-highlight'),
           'hillshade-accent-color': color('--map-hillshade-accent'),
-          'hillshade-exaggeration': 0.75,
+          'hillshade-exaggeration': 1,
         },
       },
       {

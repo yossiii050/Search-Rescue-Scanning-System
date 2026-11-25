@@ -19,7 +19,7 @@
 
 .notices {
   position: absolute;
-  inset-block-end: var(--space-2);
+  inset-block-start: var(--space-2);
   inset-inline-start: var(--space-2);
   max-inline-size: min(34rem, calc(100% - var(--space-4)));
   padding-block: var(--space-2);
