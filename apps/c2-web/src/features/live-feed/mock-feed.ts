@@ -1,5 +1,6 @@
 import type { AnyLiveMessage, MockFixture } from '@sar/contracts';
 import type { Clock } from '../../shared/lib/clock';
+import { formatStrictTime, rebaseFixture } from './rebase-fixture';
 import type {
   FeedInfo,
   LiveIncidentFeed,
@@ -12,21 +13,33 @@ import type {
 /** Where the fixture comes from: already parsed, or a URL to fetch once. */
 export type FixtureSource = MockFixture | string;
 
+interface ActivePlayback {
+  start: number;
+  fixture: MockFixture;
+}
+
 /**
  * Plays a recorded fixture (ICD-002 section 6). Time comes only from the injected clock: message `i`
  * is delivered `offsetMs` after `subscribe`, in fixture order, so a given fixture and clock always
  * produce the same sequence. Nothing is delivered before `subscribe`.
  *
- * Snapshots are the fixture snapshots. Because a real server would include everything produced so
- * far in a later snapshot, `loadSnapshot` also re-delivers the messages of that stream that were
- * already played; the consumer drops those at or below `asOfSeq` and applies the rest in order.
+ * At playback start, every time value in the fixture (snapshots and messages) is shifted by
+ * `playbackStart - T0` (ICD-002 section 6), preserving relative timing and reporting
+ * `serverTime` = local time (offset 0, section 2.1).
+ *
+ * Snapshots are the rebased fixture snapshots. Because a real server would include everything
+ * produced so far in a later snapshot, `loadSnapshot` also re-delivers the messages of that stream
+ * that were already played; the consumer drops those at or below `asOfSeq` and applies the rest in
+ * order.
  */
 export class MockFeed implements LiveIncidentFeed {
   private fixturePromise: Promise<MockFixture> | undefined;
   private readonly handlers = new Set<MessageHandler>();
   private readonly played: AnyLiveMessage[] = [];
+  private activePlayback: ActivePlayback | undefined;
   private cancelPlayback: (() => void) | undefined;
   private playing = false;
+  private session = 0;
 
   constructor(
     private readonly source: FixtureSource,
@@ -37,7 +50,11 @@ export class MockFeed implements LiveIncidentFeed {
     return this.fixture().then((fixture) => {
       const streams: StreamName[] = ['telemetry', 'operations'];
       if (fixture.snapshots.coverage) streams.push('coverage');
-      return { incidentId: fixture.incidentId, streams };
+      return {
+        incidentId: fixture.incidentId,
+        streams,
+        serverTime: formatStrictTime(this.clock.now()),
+      };
     });
   }
 
@@ -45,13 +62,16 @@ export class MockFeed implements LiveIncidentFeed {
     this.handlers.add(handler);
     if (!this.playing) {
       this.playing = true;
+      const session = ++this.session;
       void this.fixture().then(
         (fixture) => {
-          if (this.playing) this.play(fixture);
+          if (this.playing && session === this.session) {
+            this.play(this.ensurePlayback(fixture));
+          }
         },
         () => {
           // The consumer sees the same failure when it loads a snapshot.
-          this.playing = false;
+          if (session === this.session) this.playing = false;
         },
       );
     }
@@ -62,12 +82,23 @@ export class MockFeed implements LiveIncidentFeed {
   }
 
   async loadSnapshot(stream: StreamName): Promise<StreamSnapshot> {
-    const fixture = await this.fixture();
+    const raw = await this.fixture();
+    const fixture = this.playing
+      ? this.ensurePlayback(raw).fixture
+      : rebaseFixture(raw, this.clock.now());
     const result = this.snapshotOf(fixture, stream);
     for (const message of this.played) {
       if (message.stream === stream) this.deliver(message);
     }
     return result;
+  }
+
+  private ensurePlayback(raw: MockFixture): ActivePlayback {
+    if (!this.activePlayback) {
+      const start = this.clock.now();
+      this.activePlayback = { start, fixture: rebaseFixture(raw, start) };
+    }
+    return this.activePlayback;
   }
 
   private snapshotOf(fixture: MockFixture, stream: StreamName): StreamSnapshot {
@@ -91,8 +122,8 @@ export class MockFeed implements LiveIncidentFeed {
   }
 
   /** One timer at a time: the next message is scheduled when the previous one has been delivered. */
-  private play(fixture: MockFixture): void {
-    const start = this.clock.now();
+  private play(playback: ActivePlayback): void {
+    const { fixture, start } = playback;
     let index = 0;
     const scheduleNext = () => {
       const entry = fixture.messages[index];
@@ -110,6 +141,8 @@ export class MockFeed implements LiveIncidentFeed {
 
   private stop(): void {
     this.playing = false;
+    this.session += 1;
+    this.activePlayback = undefined;
     this.played.length = 0; // a later subscribe plays the fixture again from its start
     this.cancelPlayback?.();
     this.cancelPlayback = undefined;
