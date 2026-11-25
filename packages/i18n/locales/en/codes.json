@@ -46,6 +46,9 @@
     "low-accuracy": "Low accuracy"
   },
   "reasonCode": {
+    "concurrency": {
+      "version-conflict": "Changed by someone else in the meantime, reload and try again"
+    },
     "stream": {
       "gap-detected": "A gap in the sequence was detected, reloading"
     }

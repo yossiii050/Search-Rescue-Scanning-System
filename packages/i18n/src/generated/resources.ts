@@ -99,6 +99,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "low-accuracy": "Low accuracy"
       },
       "reasonCode": {
+        "concurrency": {
+          "version-conflict": "Changed by someone else in the meantime, reload and try again"
+        },
         "stream": {
           "gap-detected": "A gap in the sequence was detected, reloading"
         }
@@ -301,6 +304,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "low-accuracy": "דיוק נמוך"
       },
       "reasonCode": {
+        "concurrency": {
+          "version-conflict": "הנתונים שונו בינתיים על ידי גורם אחר, יש לרענן ולנסות שוב"
+        },
         "stream": {
           "gap-detected": "זוהתה פרצה ברצף, טוען מחדש"
         }

@@ -46,6 +46,9 @@
     "low-accuracy": "דיוק נמוך"
   },
   "reasonCode": {
+    "concurrency": {
+      "version-conflict": "הנתונים שונו בינתיים על ידי גורם אחר, יש לרענן ולנסות שוב"
+    },
     "stream": {
       "gap-detected": "זוהתה פרצה ברצף, טוען מחדש"
     }
