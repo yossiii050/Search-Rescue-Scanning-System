@@ -1,0 +1,43 @@
+name: Main guard
+
+# Server-side branch protection is unavailable (private repository, GitHub Free).
+# This detective control fails when a commit reaches main without a merged pull request.
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  require-pr:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Every pushed commit belongs to a merged PR
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          zero=0000000000000000000000000000000000000000
+          if [ "$BEFORE" = "$zero" ]; then
+            commits=$(git rev-list -n 1 "$AFTER")
+          else
+            commits=$(git rev-list "$BEFORE..$AFTER")
+          fi
+          failed=0
+          for sha in $commits; do
+            merged=$(gh api "repos/$REPO/commits/$sha/pulls" --jq '[.[] | select(.merged_at != null)] | length')
+            if [ "$merged" -eq 0 ]; then
+              echo "::error::Commit $sha reached main without a merged pull request."
+              failed=1
+            fi
+          done
+          exit $failed

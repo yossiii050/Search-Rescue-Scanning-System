@@ -1,6 +1,6 @@
 # Architecture Decision Records
 
-Format: Context, Options, Decision, Consequences, Status. One file per decision: `NNNN-title.md`. Numbers are never reused. A changed decision gets a new ADR that supersedes the old one.
+Format: Context, Options, Decision, Consequences, Status. One file per decision: `NNNN-title.md`. Numbers are never reused. A changed decision gets a new ADR that supersedes the old one. New ADRs start from [template.md](template.md) (or the `/new-adr` skill).
 
 ## Accepted
 

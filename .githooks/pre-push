@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Blocks any push that updates or deletes refs/heads/main.
+# Server-side branch protection is unavailable (private repository on GitHub Free),
+# so this versioned hook is the client-side guard. Enable it with scripts/setup.sh.
+# Changes reach main only through a reviewed pull request merged on GitHub.
+
+zero=0000000000000000000000000000000000000000
+blocked=0
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+  if [ "$remote_ref" = "refs/heads/main" ]; then
+    blocked=1
+  fi
+done
+
+if [ "$blocked" -eq 1 ]; then
+  echo "" >&2
+  echo "BLOCKED: direct pushes to main are not allowed." >&2
+  echo "Push a feature branch and open a pull request instead:" >&2
+  echo "  git push -u origin <your-branch>" >&2
+  echo "main changes only through a PR with green CI, approved by the Product Owner." >&2
+  echo "" >&2
+  exit 1
+fi
+
+exit 0

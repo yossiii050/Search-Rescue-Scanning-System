@@ -1,0 +1,32 @@
+# .NET
+bin/
+obj/
+*.user
+*.suo
+TestResults/
+.vs/
+
+# Node
+node_modules/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+.expo/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*.pfx
+*.pem
+
+# IDE and OS
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db
+
+# Claude Code local files
+.claude/settings.local.json
