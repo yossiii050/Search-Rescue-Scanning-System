@@ -50,16 +50,18 @@ public sealed class ModuleBoundaryTests
     {
         var participation = typeof(Sar.Operations.Participation.ParticipationModule).Assembly;
         var violations = new List<string>();
+        var contexts = ModuleBoundaryRules.DbContextTypes(participation).ToList();
+        Assert.NotEmpty(contexts); // since S2-09 the module has its own context, so this check is no longer vacuous
 
-        foreach (var type in ModuleBoundaryRules.DbContextTypes(participation))
+        foreach (var type in contexts)
         {
             var builder = (DbContextOptionsBuilder)Activator.CreateInstance(typeof(DbContextOptionsBuilder<>).MakeGenericType(type))!;
             builder.UseNpgsql("Host=none");
             using var context = (DbContext)Activator.CreateInstance(type, builder.Options)!;
             violations.AddRange(ModuleBoundaryRules.ModelViolations(context, "incident"));
+            Assert.All(context.Model.GetEntityTypes(), e => Assert.Equal("participation", e.GetSchema()));
         }
 
-        // Empty until S2-09 adds the Participation context; the rule itself is proven by Rule_flags_a_model_... below.
         Assert.Empty(violations);
     }
 

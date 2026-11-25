@@ -67,9 +67,9 @@ internal static class OperationsEndpoints
         Sar.Operations.Incident.Contracts.IIncidentDirectory incidents,
         CancellationToken cancellationToken)
     {
-        if (http.User.Identity?.IsAuthenticated != true)
+        if (CapabilityGuard.CheckHeldInAnyScope(http, Capabilities.SimulationManage) is { } early)
         {
-            return CapabilityGuard.Check(http, Capabilities.SimulationManage, IncidentScope.None)!;
+            return early;
         }
 
         var request = await ReadAsync<CreateSimulatedParticipationRequest>(http, cancellationToken).ConfigureAwait(false);
@@ -100,9 +100,9 @@ internal static class OperationsEndpoints
         Sar.Operations.Incident.Contracts.IIncidentDirectory incidents,
         CancellationToken cancellationToken)
     {
-        if (http.User.Identity?.IsAuthenticated != true)
+        if (CapabilityGuard.CheckHeldInAnyScope(http, Capabilities.SimulationManage) is { } early)
         {
-            return CapabilityGuard.Check(http, Capabilities.SimulationManage, IncidentScope.None)!;
+            return early;
         }
 
         var request = await ReadAsync<ChangeParticipationStateRequest>(http, cancellationToken).ConfigureAwait(false);
