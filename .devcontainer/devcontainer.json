@@ -1,0 +1,37 @@
+{
+  "name": "Search & Rescue Scanning System",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
+  "features": {
+    "ghcr.io/devcontainers/features/dotnet:2": { "version": "10.0" },
+    "ghcr.io/devcontainers/features/node:1": { "version": "lts" },
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {},
+    "ghcr.io/devcontainers/features/github-cli:1": {},
+    "ghcr.io/anthropics/devcontainer-features/claude-code:1": {}
+  },
+  "postCreateCommand": "bash scripts/setup.sh",
+  "forwardPorts": [5173, 5432, 4222, 8222, 18888, 4317],
+  "portsAttributes": {
+    "5173": { "label": "C2 web app (Vite)", "onAutoForward": "notify" },
+    "5432": { "label": "PostgreSQL + PostGIS", "onAutoForward": "silent" },
+    "4222": { "label": "NATS client", "onAutoForward": "silent" },
+    "8222": { "label": "NATS monitoring", "onAutoForward": "silent" },
+    "18888": { "label": "Aspire Dashboard", "onAutoForward": "notify" },
+    "4317": { "label": "OTLP gRPC", "onAutoForward": "silent" }
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-dotnettools.csdevkit",
+        "esbenp.prettier-vscode",
+        "dbaeumer.vscode-eslint",
+        "editorconfig.editorconfig",
+        "anthropic.claude-code"
+      ],
+      "settings": {
+        "editor.formatOnSave": true,
+        "editor.defaultFormatter": "esbenp.prettier-vscode",
+        "[csharp]": { "editor.defaultFormatter": "ms-dotnettools.csharp" }
+      }
+    }
+  }
+}
