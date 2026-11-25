@@ -1,6 +1,6 @@
 # operations
 
-Incident and participation operations (architecture §6.2). **Sprint 2 scope (S2-08, S2-09):** open an Exercise incident, serve the operations snapshot, create simulated participations and change their state, and publish `sar.operations.incident-updated.v1` and `sar.operations.participation-upserted.v1` (ICD-004, ICD-002 §4).
+Incident and participation operations (architecture §6.2). **Sprint 2 scope (S2-08, S2-09):** (participations: only simulated ones; participations of real users arrive with the mobile sprint) open an Exercise incident, serve the operations snapshot, create simulated participations and change their state, and publish `sar.operations.incident-updated.v1` and `sar.operations.participation-upserted.v1` (ICD-004, ICD-002 §4).
 
 ## Structure (ADR-0002 rule 3)
 
@@ -16,10 +16,12 @@ A module references another module's `Contracts` project only. The architecture 
 
 ## API
 
-| Method and path                                 | Capability                                            | Notes                                                                                                                  |
-| ----------------------------------------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `POST /v1/incidents`                            | `incidents.create` (scope `E` for the requested mode) | `400 request.schema-invalid`, `422 incident.mode-not-allowed`; `201` with the `IncidentSummary` and `Location`         |
-| `GET /v1/c2/incidents/{id}/operations-snapshot` | `c2.view`                                             | `asOfSeq` is read before the state: the state can only be newer, and live messages are applied idempotently by version |
+| Method and path                                    | Capability                                                   | Notes                                                                                                                                                                                                                                                                                                                                                                                      |
+| -------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `POST /v1/incidents`                               | `incidents.create` (scope `E` for the requested mode)        | `400 request.schema-invalid`, `422 incident.mode-not-allowed`; `201` with the `IncidentSummary` and `Location`                                                                                                                                                                                                                                                                             |
+| `POST /v1/incidents/{id}/simulated-participations` | `simulation.manage` (scope `E`: the incident's mode)         | `201` (a repeated `requestId` returns the original with `200`); `404 incident.not-found`, `422 incident.not-exercise`, `422 incident.not-open`                                                                                                                                                                                                                                             |
+| `POST /v1/participations/{id}/state`               | `simulation.manage` (scope `E`) for simulated participations | Transitions: `joined`<->`scanning`, `scanning`<->`paused`, any non-terminal -> `checked-out` (FR-307); `404 participation.not-found`, `409 concurrency.version-conflict` (with `currentVersion`, `changedAt`, `changedBy`), `422 participation.transition-not-allowed`. Entering `scanning` opens a collection window and leaving it closes it (FR-515); check-out sets `endedAt` (FR-516) |
+| `GET /v1/c2/incidents/{id}/operations-snapshot`    | `c2.view`                                                    | `asOfSeq` is read before the state: the state can only be newer, and live messages are applied idempotently by version                                                                                                                                                                                                                                                                     |
 
 ## Configuration
 

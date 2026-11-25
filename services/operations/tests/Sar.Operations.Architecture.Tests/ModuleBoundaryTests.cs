@@ -6,7 +6,7 @@ namespace Sar.Operations.Architecture.Tests;
 public sealed class ModuleBoundaryTests
 {
     private static readonly string[] AllowedForParticipation =
-        ["Sar.Operations.Incident.Contracts", "Sar.Operations.Kernel", "Sar.Contracts", "Sar.Hosting", "Sar.Messaging", "Sar.Messaging.Outbox", "Sar.Authorization"];
+        ["Sar.Operations.Incident.Contracts", "Sar.Operations.Participation.Contracts", "Sar.Operations.Kernel", "Sar.Contracts", "Sar.Hosting", "Sar.Messaging", "Sar.Messaging.Outbox", "Sar.Authorization"];
 
     private static string Src(string project) => Path.Combine(ModuleBoundaryRules.ServiceRoot(), "src", project);
 
@@ -50,23 +50,25 @@ public sealed class ModuleBoundaryTests
     {
         var participation = typeof(Sar.Operations.Participation.ParticipationModule).Assembly;
         var violations = new List<string>();
+        var contexts = ModuleBoundaryRules.DbContextTypes(participation).ToList();
+        Assert.NotEmpty(contexts); // since S2-09 the module has its own context, so this check is no longer vacuous
 
-        foreach (var type in ModuleBoundaryRules.DbContextTypes(participation))
+        foreach (var type in contexts)
         {
             var builder = (DbContextOptionsBuilder)Activator.CreateInstance(typeof(DbContextOptionsBuilder<>).MakeGenericType(type))!;
             builder.UseNpgsql("Host=none");
             using var context = (DbContext)Activator.CreateInstance(type, builder.Options)!;
             violations.AddRange(ModuleBoundaryRules.ModelViolations(context, "incident"));
+            Assert.All(context.Model.GetEntityTypes(), e => Assert.Equal("participation", e.GetSchema()));
         }
 
-        // Empty until S2-09 adds the Participation context; the rule itself is proven by Rule_flags_a_model_... below.
         Assert.Empty(violations);
     }
 
     [Fact]
     public void Incident_and_kernel_projects_do_not_reference_the_participation_module()
     {
-        foreach (var project in new[] { "Sar.Operations.Incident", "Sar.Operations.Incident.Contracts", "Sar.Operations.Kernel" })
+        foreach (var project in new[] { "Sar.Operations.Incident", "Sar.Operations.Incident.Contracts", "Sar.Operations.Kernel", "Sar.Operations.Participation.Contracts" })
         {
             var references = ModuleBoundaryRules.ProjectReferences(File.ReadAllText(Path.Combine(Src(project), $"{project}.csproj")));
 
