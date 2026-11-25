@@ -1,0 +1,26 @@
+name: telemetry
+
+# telemetry service (S2-10). Integration tests start PostgreSQL and NATS with Testcontainers.
+on:
+  pull_request:
+    paths:
+      - 'services/telemetry/**'
+      - 'libs/**'
+      - 'contracts/**'
+      - 'Directory.*.props'
+      - 'global.json'
+      - '.editorconfig'
+      - '.github/workflows/service-telemetry.yml'
+      - '.github/workflows/_dotnet-service.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  telemetry:
+    uses: ./.github/workflows/_dotnet-service.yml
+    with:
+      path: services/telemetry
+      solution: Sar.Telemetry.sln
+      dockerfile: Dockerfile
+      context: .

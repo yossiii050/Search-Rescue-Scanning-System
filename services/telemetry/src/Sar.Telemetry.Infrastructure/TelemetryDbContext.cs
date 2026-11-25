@@ -1,0 +1,130 @@
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
+using Microsoft.EntityFrameworkCore.Design;
+using Sar.Contracts;
+using Sar.Messaging.Outbox;
+
+namespace Sar.Telemetry.Infrastructure;
+
+internal sealed class IncidentRow
+{
+    public Guid Id { get; set; }
+
+    public string Mode { get; set; } = string.Empty;
+
+    public string State { get; set; } = string.Empty;
+
+    public IncidentTelemetrySettings Settings { get; set; } = null!;
+
+    public DateTimeOffset? ClosedAt { get; set; }
+
+    public long Version { get; set; }
+}
+
+internal sealed class ParticipationRow
+{
+    public Guid Id { get; set; }
+
+    public Guid IncidentId { get; set; }
+
+    public bool IsSimulated { get; set; }
+
+    public Guid? UserId { get; set; }
+
+    public string State { get; set; } = string.Empty;
+
+    public List<CollectionWindow> CollectionWindows { get; set; } = [];
+
+    public DateTimeOffset? EndedAt { get; set; }
+
+    public long Version { get; set; }
+}
+
+/// <summary>Event ids already applied (idempotency by event id, ADR-0003 rule 3).</summary>
+internal sealed class ProcessedEventRow
+{
+    public Guid EventId { get; set; }
+
+    public DateTimeOffset ProcessedAt { get; set; }
+}
+
+/// <summary>Identity of this database. The consumer name contains it, so a new (empty) database replays the whole stream.</summary>
+internal sealed class InstanceRow
+{
+    public int Id { get; set; }
+
+    public Guid InstanceId { get; set; }
+}
+
+/// <summary>The <c>telemetry</c> database: read model of <c>operations</c> events today; reports and the outbox arrive with S2-11.</summary>
+internal sealed class TelemetryDbContext(DbContextOptions<TelemetryDbContext> options) : DbContext(options)
+{
+    public DbSet<IncidentRow> Incidents => Set<IncidentRow>();
+
+    public DbSet<ParticipationRow> Participations => Set<ParticipationRow>();
+
+    public DbSet<ProcessedEventRow> ProcessedEvents => Set<ProcessedEventRow>();
+
+    public DbSet<InstanceRow> Instance => Set<InstanceRow>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        ArgumentNullException.ThrowIfNull(modelBuilder);
+        modelBuilder.Entity<IncidentRow>(e =>
+        {
+            e.ToTable("incidents");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.Mode).HasColumnName("mode").HasMaxLength(64);
+            e.Property(x => x.State).HasColumnName("state").HasMaxLength(64);
+            e.Property(x => x.ClosedAt).HasColumnName("closed_at");
+            e.Property(x => x.Version).HasColumnName("version").IsConcurrencyToken(); // a stale writer cannot overwrite a newer version
+            e.Property(x => x.Settings).HasColumnName("settings").HasColumnType("jsonb").HasConversion(
+                v => JsonSerializer.Serialize(v, ContractJson.Options),
+                v => JsonSerializer.Deserialize<IncidentTelemetrySettings>(v, ContractJson.Options)!);
+        });
+        modelBuilder.Entity<ParticipationRow>(e =>
+        {
+            e.ToTable("participations");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.IncidentId).HasColumnName("incident_id");
+            e.Property(x => x.IsSimulated).HasColumnName("is_simulated");
+            e.Property(x => x.UserId).HasColumnName("user_id");
+            e.Property(x => x.State).HasColumnName("state").HasMaxLength(64);
+            e.Property(x => x.EndedAt).HasColumnName("ended_at");
+            e.Property(x => x.Version).HasColumnName("version").IsConcurrencyToken(); // a stale writer cannot overwrite a newer version
+            e.Property(x => x.CollectionWindows).HasColumnName("collection_windows").HasColumnType("jsonb").HasConversion(
+                v => JsonSerializer.Serialize(v, ContractJson.Options),
+                v => JsonSerializer.Deserialize<List<CollectionWindow>>(v, ContractJson.Options)!,
+                new ValueComparer<List<CollectionWindow>>(
+                    (a, b) => JsonSerializer.Serialize(a, ContractJson.Options) == JsonSerializer.Serialize(b, ContractJson.Options),
+                    v => JsonSerializer.Serialize(v, ContractJson.Options).GetHashCode(StringComparison.Ordinal),
+                    v => JsonSerializer.Deserialize<List<CollectionWindow>>(JsonSerializer.Serialize(v, ContractJson.Options), ContractJson.Options)!));
+            e.HasIndex(x => x.IncidentId);
+        });
+        modelBuilder.Entity<ProcessedEventRow>(e =>
+        {
+            e.ToTable("processed_events");
+            e.HasKey(x => x.EventId);
+            e.Property(x => x.EventId).HasColumnName("event_id");
+            e.Property(x => x.ProcessedAt).HasColumnName("processed_at");
+        });
+        modelBuilder.Entity<InstanceRow>(e =>
+        {
+            e.ToTable("instance");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
+            e.Property(x => x.InstanceId).HasColumnName("instance_id");
+        });
+        modelBuilder.AddOutbox();
+    }
+}
+
+/// <summary>Used by <c>dotnet ef</c> only.</summary>
+internal sealed class TelemetryDesignTimeFactory : IDesignTimeDbContextFactory<TelemetryDbContext>
+{
+    public TelemetryDbContext CreateDbContext(string[] args) =>
+        new(new DbContextOptionsBuilder<TelemetryDbContext>().UseNpgsql("Host=localhost;Database=design").Options);
+}

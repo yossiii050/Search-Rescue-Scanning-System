@@ -14,6 +14,9 @@ public sealed record EventConsumerOptions(string Stream, string Durable, IReadOn
 
     /// <summary>Delay before a failed event is redelivered.</summary>
     public TimeSpan RetryDelay { get; init; } = TimeSpan.FromSeconds(2);
+
+    /// <summary>The server deletes the consumer after this long without a client (null: never). A consumer that is recreated starts from the beginning of the stream.</summary>
+    public TimeSpan? InactiveThreshold { get; init; }
 }
 
 /// <summary>
