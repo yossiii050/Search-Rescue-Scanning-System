@@ -1,14 +1,15 @@
 # Workflows
 
-| Workflow              | Trigger                  | Purpose                                                                                                             |
-| --------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------- |
-| `ci.yml`              | every PR, push to `main` | Baseline: .NET build and test, Node format/lint/test/build, secret scan. Passes when there is nothing to build yet. |
-| `main-guard.yml`      | push to `main`           | Detects commits that reached `main` without a merged PR (see root README, "Protecting main").                       |
-| `_dotnet-service.yml` | `workflow_call`          | Build, test, Docker image build for one .NET service.                                                               |
-| `_ts-package.yml`     | `workflow_call`          | Lint, type-check, test, build for one npm workspace.                                                                |
-| `service-hello.yml`   | PR, paths of the service | Reference service of the .NET template (S2-03): build, test, image (build context: repository root).                |
-| `lib-contracts.yml`   | PR, paths of the library | Generated .NET contract code (`libs/contracts`): build and test, no image.                                          |
-| `lib-hosting.yml`     | PR, paths of the library | Shared hosting defaults (`libs/hosting`): build and test, no image.                                                 |
+| Workflow                | Trigger                  | Purpose                                                                                                             |
+| ----------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| `ci.yml`                | every PR, push to `main` | Baseline: .NET build and test, Node format/lint/test/build, secret scan. Passes when there is nothing to build yet. |
+| `main-guard.yml`        | push to `main`           | Detects commits that reached `main` without a merged PR (see root README, "Protecting main").                       |
+| `_dotnet-service.yml`   | `workflow_call`          | Build, test, Docker image build for one .NET service.                                                               |
+| `_ts-package.yml`       | `workflow_call`          | Lint, type-check, test, build for one npm workspace.                                                                |
+| `service-hello.yml`     | PR, paths of the service | Reference service of the .NET template (S2-03): build, test, image (build context: repository root).                |
+| `lib-contracts.yml`     | PR, paths of the library | Generated .NET contract code (`libs/contracts`): build and test, no image.                                          |
+| `lib-hosting.yml`       | PR, paths of the library | Shared hosting defaults (`libs/hosting`): build and test, no image.                                                 |
+| `service-simulator.yml` | PR, paths of `simulator` | Simulator (`simulator`): build and test, no image until S2-14.                                                      |
 
 ## Adding a per-service workflow (ADR-0012 §3)
 
