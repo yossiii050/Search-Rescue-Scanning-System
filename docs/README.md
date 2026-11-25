@@ -11,3 +11,4 @@
 | [backlog/](backlog/epics.md) | Epics, roadmap, sprint plans |
 | [conventions/](conventions/README.md) | Coding conventions per area |
 | [research/](research/) | Research conclusions |
+| [performance/](performance/c2-rendering.md) | Performance measurements (C2 rendering, NFR-106) |
