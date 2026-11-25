@@ -1,0 +1,12 @@
+[
+  { "text": "--color-text", "background": "--color-bg" },
+  { "text": "--color-text", "background": "--color-surface" },
+  { "text": "--color-text", "background": "--color-surface-raised" },
+  { "text": "--color-text-muted", "background": "--color-bg" },
+  { "text": "--color-text-muted", "background": "--color-surface" },
+  { "text": "--color-text-muted", "background": "--color-surface-raised" },
+  { "text": "--color-accent", "background": "--color-bg" },
+  { "text": "--color-accent", "background": "--color-surface" },
+  { "text": "--color-accent", "background": "--color-surface-raised" },
+  { "text": "--color-warning-text", "background": "--color-warning-bg" }
+]

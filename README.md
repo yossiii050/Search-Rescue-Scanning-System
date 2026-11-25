@@ -35,6 +35,8 @@ docker compose -f deploy/compose/compose.yaml --profile infra up -d
 
 `setup` enables the versioned git hooks and installs Node dependencies. The `infra` profile starts PostgreSQL + PostGIS, NATS with JetStream, and the Aspire Dashboard at http://localhost:18888 (details in [deploy/compose](deploy/compose/README.md)). Run the service you are working on from your IDE.
 
+Run the C2 web app (shell only for now): `npm run dev -w @sar/c2-web` (http://localhost:5173). See [apps/c2-web](apps/c2-web/README.md).
+
 Everyday commands:
 
 ```bash

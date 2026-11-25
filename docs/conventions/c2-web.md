@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Document | docs/conventions/c2-web.md |
-| Version | Draft v0.2 (for Product Owner approval; backlog S1-02) |
+| Version | v0.3 (approved with PR #23; spike results of S1-03 added) |
 | Date | 2026-11-25 |
 | Applies to | `apps/c2-web`. For `apps/mobile` (ADR-0010) only the structure, state-separation, i18n and testing rules apply; the CSS and map rules are web-only. |
 | Binding sources | ADR-0008, ADR-0009, ADR-0017, ADR-0004, ADR-0012; architecture §7.1; SRS NFR-106, NFR-107, NFR-904, NFR-1001 to NFR-1003 |
@@ -203,7 +203,15 @@ Rules:
 
 ## 11. Rules That Can Be Automated
 
-"Introduced by" is the task that adds the check. S1-03 starts with a short spike that confirms the plugins and options named here. A `review` row has no tool and is covered by the reviewer subagent and PR review.
+"Introduced by" is the task that adds the check. A `review` row has no tool and is covered by the reviewer subagent and PR review.
+
+**Spike results (S1-03).** Every row marked S1-03 is implemented in `apps/c2-web` and has a test that proves it catches what it claims (`src/test/lint-rules.test.ts`, `stylelint-rules.test.ts`, `architecture-rules.test.ts`, 81 cases). What the spike found:
+
+- **A14** works with `eslint-plugin-i18next` (`mode: jsx-only`, `jsx-attributes.include: aria-label, title, placeholder, alt`); the fallback with `no-restricted-syntax` was not needed.
+- **A15** works with `stylelint-use-logical-spec` v6 on Stylelint 18. It also rewrites viewport units (`vh` becomes `vb`) and physical radii and borders, so the separate `property-disallowed-list` was dropped. The value rules for `text-align`, `float`, and `clear` stay. The known gaps (physical keywords in `background-position`, `transform-origin`, `translateX`) are pinned by a test and remain review-only.
+- **A1 to A8** work with dependency-cruiser. Type-only and dynamic imports are counted. The config has no `tsConfig` option because the hoisted TypeScript of the repository is 4.9.5 (pulled in by the AsyncAPI CLI) and cannot read the app's tsconfig; imports in the app are relative or package imports, so path mappings are not needed. Workspace packages (`@sar/*`) are treated as leaves.
+- **Versions.** ESLint is 9 (not 10) because `eslint-plugin-react` and `eslint-plugin-jsx-a11y` do not support ESLint 10 yet; `eslint-plugin-unicorn` is 65 for the same reason. Vite 8 and Vitest 5 are used together (one Vite version; `@vitejs/plugin-react` 6).
+- **A23 to A25** are in `packages/i18n`: resources are generated from `locales/<language>/` (a new language is a new folder, no code), with a drift check.
 
 | # | Rule | Check | Introduced by |
 |---|---|---|---|
@@ -223,14 +231,14 @@ Rules:
 | A14 | No display text in code (§6 rule 1) | `eslint-plugin-i18next` `no-literal-string` (JSX text and the attributes `aria-label`, `title`, `placeholder`, `alt`) or, if the spike shows it unusable, `no-restricted-syntax` selectors for those attributes plus `react/jsx-no-literals` for JSX text. **Known gap:** strings outside JSX (toasts, hook arguments, `document.title`, map labels) are `review` | S1-03 |
 | A15 | Logical CSS only (§6 rule 6) | Stylelint with a maintained logical-properties plugin (candidates `stylelint-use-logical-spec`, `stylelint-plugin-logical-css`; chosen in the spike) plus `property-disallowed-list` for `left`, `right`, `margin-left`, `padding-right`, `border-left-*`, `border-top-left-radius` and the other physical longhands, and `declaration-property-value-disallowed-list` for `text-align`, `float`, `clear` with `left` or `right`. **Known gap:** physical keywords in `background-position`, `transform-origin`, `object-position`, and `translateX` are `review` | S1-03 |
 | A16 | Colors only in tokens; `z-index` only from tokens (§7 rules 1, 5) | Stylelint `color-no-hex`, `color-named: never`, `function-disallowed-list` (`rgb`, `rgba`, `hsl`, `hsla`, `hwb`, `lab`, `lch`, `oklab`, `oklch`, `color`) and `property-disallowed-list: z-index` outside `shared/styles`; `no-restricted-syntax` for color-like literals in TS outside the token helper | S1-03 |
-| A17 | CSS Modules, no inline layout styles (§7 rule 3) | ESLint `no-restricted-syntax` on the `style` JSX attribute (also on custom components), with an override for `shared/ui` and for objects that contain only CSS variables | S1-03 |
+| A17 | CSS Modules, no inline layout styles (§7 rule 3) | ESLint `no-restricted-syntax` on the `style` JSX attribute (also on custom components), with an override for `shared/ui` and for objects that contain only CSS variables (the ban is total until `shared/ui` exists; the override is added with it) | S1-03 |
 | A18 | `dangerouslySetInnerHTML` forbidden (§10 rule 2) | ESLint `react/no-danger` | S1-03 |
 | A19 | No direct time or randomness in feature code and tests (§3 rule 3, §9 rule 4) | ESLint `no-restricted-properties` / `no-restricted-syntax` for `Date.now`, `new Date()` without arguments, `setTimeout`, `setInterval`, `Math.random`, outside `shared/lib/clock` | S1-03 |
 | A20 | Formatting through helpers (§6 rule 9) | ESLint `no-restricted-properties` for `toLocaleString`, `toLocaleDateString`, `toLocaleTimeString`, and a restriction on `Intl.*` outside `shared/lib/format` | S1-03 |
 | A21 | Map tile and terrain URLs are configuration (§5 rule 7) | ESLint `no-restricted-syntax` for string literals matching `^https?://` outside `shared/lib/config` and tests | S1-07 |
 | A22 | Tests query by role, not by test id (§9 rule 3) | `eslint-plugin-testing-library` (`prefer-screen-queries`) plus a restriction on `getByTestId` with a documented exception list | S1-03 |
 | A23 | All supported languages have the same keys; no unused or missing keys (§6 rule 4) | script in `packages/i18n` comparing resources and extracting keys from source | S1-03 |
-| A24 | Every code in the contract schemas and examples has a translation in every language (§6 rule 3) | script in `packages/i18n` reading `contracts/` | S1-03, extended with each contract change |
+| A24 | Every code in the contract schemas and examples has a translation in every language (§6 rule 3) | script in `packages/i18n` reading `contracts/`: property names that reference `Code` or `ReasonCode`, and kebab-case `const` discriminators, looked up as values in the valid examples; keys are `codes:<property>.<value>` | S1-03, extended with each contract change |
 | A25 | A new language needs only resource files (§6 rule 2) | test that registers a dummy language resource set | S1-03 |
 | A26 | Contrast of token pairs used for text is at least 4.5:1 (§7 rule 2) | script over the tokens file | S1-03 (NFR-904 AC 4) |
 | A27 | Fixtures validate against the contracts (§3 rule 4, §9 rule 7) | `sar-validate-fixture` over fixture files as an explicit CI step | S1-06 |
@@ -271,5 +279,5 @@ All recommended libraries are open source under permissive licences (MIT, BSD, o
 |---|---|---|
 | C2C-OP-1 | UI state lives in `shared/ui-state`, a store outside the module list of architecture §7.1 | Product Owner decision with this document (open question OQ-009). Alternative: a `ui-state` feature added to the architecture. |
 | C2C-OP-2 | Architecture §7.1 draws `map-rendering --> commands` and does not draw `alerts --> commands` or `event-log --> commands`. This document routes map commands through callbacks wired in `app-shell` (section 2.2) and allows `commands` for `alerts` and `event-log` | Product Owner decision with this document (OQ-009). If the diagram is right, section 2.1 changes; the diagram is not edited silently. |
-| C2C-OP-3 | Exact plugins and options for A14, A15, A16 (see "Known gap") | Confirmed in the S1-03 spike; this document is updated with the result. |
+| C2C-OP-3 | Exact plugins and options for A14, A15, A16 (see "Known gap") | Resolved in S1-03: see the spike results in section 11. |
 | C2C-OP-4 | Timing of `@sar/api-client` (needed once the first REST screen or HubFeed snapshot loading exists) | Sprint 2 task; until then `live-feed` has no HTTP code. |
