@@ -12,6 +12,7 @@
 | `lib-contracts.yml`     | PR, paths of the library | Generated .NET contract code (`libs/contracts`): build and test, no image.                                          |
 | `lib-hosting.yml`       | PR, paths of the library | Shared hosting defaults (`libs/hosting`): build and test, no image.                                                 |
 | `lib-messaging.yml`     | PR, paths of the library | Event bus (`libs/messaging`): build and test (NATS in Testcontainers), no image.                                    |
+| `service-operations.yml` | PR, paths of the service and `libs/**` | `operations` service: build, test (PostgreSQL and NATS in Testcontainers), image (context: repository root). |
 
 ## Adding a per-service workflow (ADR-0012 §3)
 

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -73,10 +74,14 @@ public sealed partial class OutboxRelay<TContext>(
         var context = scope.ServiceProvider.GetRequiredService<TContext>();
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
 
+        // Schema-qualified: a service with several DbContexts (one per module) keeps one outbox per schema.
+        var table = context.Model.FindEntityType(typeof(OutboxMessage))!.GetSchemaQualifiedTableName()!;
+#pragma warning disable EF1002 // the table name comes from the EF model (a constant of the service), never from user input
         var batch = await context.Set<OutboxMessage>()
-            .FromSqlRaw($"SELECT * FROM {OutboxExtensions.TableName} WHERE sent_at IS NULL ORDER BY seq LIMIT {{0}} FOR UPDATE", _options.BatchSize)
+            .FromSqlRaw($"SELECT * FROM \"{table.Replace(".", "\".\"", StringComparison.Ordinal)}\" WHERE sent_at IS NULL ORDER BY seq LIMIT {{0}} FOR UPDATE", _options.BatchSize)
             .OrderBy(m => m.Seq)
             .ToListAsync(cancellationToken).ConfigureAwait(false);
+#pragma warning restore EF1002
 
         var published = 0;
         var failed = false;

@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text.Json;
 using System.Threading.Channels;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Sar.Messaging.CrashProbe;
 
 namespace Sar.Messaging.Outbox.Tests;
@@ -305,6 +306,31 @@ public sealed class OutboxTests(InfrastructureFixture infra)
 
         Assert.Equal(1, up.Published);
         Assert.Equal(e.Id, (await sink.NextAsync()).Id);
+    }
+
+    [Fact]
+    public async Task Relay_works_with_an_outbox_table_in_a_non_default_schema()
+    {
+        var db = await infra.CreateDatabaseAsync();
+        await using var bus = infra.CreateBus();
+        var scope = Scope.New();
+        await bus.EnsureStreamsAsync([scope.Stream]);
+        await using var sink = new Sink(bus, scope.Consumer());
+        await using (var context = InfrastructureFixture.NewSchemaContext(db))
+        {
+            // The database already holds the probe tables, so EnsureCreated would do nothing: create the schema and its tables explicitly.
+            await context.Database.ExecuteSqlRawAsync("CREATE SCHEMA IF NOT EXISTS svc");
+            await context.GetService<Microsoft.EntityFrameworkCore.Storage.IRelationalDatabaseCreator>().CreateTablesAsync();
+            context.AddToOutbox(scope.Event(1));
+            await context.SaveChangesAsync();
+        }
+
+        var result = await InfrastructureFixture.CreateRelay<SchemaDbContext>(db, bus, c => InfrastructureFixture.NewSchemaContext(c)).RunOnceAsync(CancellationToken.None);
+
+        Assert.Equal(1, result.Published);
+        Assert.NotNull(await sink.NextAsync());
+        await using var check = InfrastructureFixture.NewSchemaContext(db);
+        Assert.NotNull((await check.Set<OutboxMessage>().SingleAsync()).SentAt);
     }
 
     [Fact]

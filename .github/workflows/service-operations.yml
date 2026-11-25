@@ -1,0 +1,26 @@
+name: operations
+
+# operations service (S2-08). Integration tests start PostgreSQL and NATS with Testcontainers.
+on:
+  pull_request:
+    paths:
+      - 'services/operations/**'
+      - 'libs/**'
+      - 'contracts/**'
+      - 'Directory.*.props'
+      - 'global.json'
+      - '.editorconfig'
+      - '.github/workflows/service-operations.yml'
+      - '.github/workflows/_dotnet-service.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  operations:
+    uses: ./.github/workflows/_dotnet-service.yml
+    with:
+      path: services/operations
+      solution: Sar.Operations.sln
+      dockerfile: Dockerfile
+      context: .
