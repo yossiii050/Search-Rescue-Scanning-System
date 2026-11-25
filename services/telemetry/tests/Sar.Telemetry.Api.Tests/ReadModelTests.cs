@@ -296,6 +296,98 @@ public sealed class ReadModelTests(InfrastructureFixture infra)
     }
 
     [Fact]
+    public async Task Concurrent_projection_of_two_events_of_one_aggregate_never_lets_the_older_overwrite_the_newer()
+    {
+        await using var factory = await TelemetryFactory.CreateAsync(infra);
+        _ = factory.Server;
+        var incident = Guid.NewGuid();
+
+        for (var round = 0; round < 15; round++)
+        {
+            var participation = Guid.NewGuid();
+            await ProjectAsync(factory, ParticipationEvent(incident, participation, 1, "joined", []));
+            var v2 = ParticipationEvent(incident, participation, 2, "scanning", [new CollectionWindow { From = T0 }]);
+            var v3 = ParticipationEvent(incident, participation, 3, "paused", [new CollectionWindow { From = T0, To = T0.AddSeconds(5) }]);
+
+            // Two consumers (two instances on one database, or a redelivery overlapping a running handler) project the events at the same time.
+            await Task.WhenAll(ProjectWithRedeliveryAsync(factory, v3), ProjectWithRedeliveryAsync(factory, v2));
+
+            var model = await ParticipationAtAsync(factory, participation, 3);
+            Assert.Equal("paused", model.State);
+            Assert.Equal(3, model.Version);
+        }
+    }
+
+    private static async Task ProjectAsync(TelemetryFactory factory, EventEnvelope envelope)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<OperationsProjector>().ProjectAsync(envelope, CancellationToken.None);
+    }
+
+    /// <summary>A failed projection (a lost concurrency race) is redelivered by the bus; the test redelivers it the same way.</summary>
+    private static async Task ProjectWithRedeliveryAsync(TelemetryFactory factory, EventEnvelope envelope)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                await ProjectAsync(factory, envelope);
+                return;
+            }
+            catch (Microsoft.EntityFrameworkCore.DbUpdateException) when (attempt < 5)
+            {
+                // redelivery
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Event_of_an_unknown_type_is_ignored_without_failing()
+    {
+        await using var factory = await TelemetryFactory.CreateAsync(infra);
+        _ = factory.Server;
+        var unknown = ParticipationEvent(Guid.NewGuid(), Guid.NewGuid(), 1, "joined", []) with { Type = "sar.operations.something-new.v1" };
+
+        await ProjectAsync(factory, unknown); // does not throw
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        Assert.Equal(0, scope.ServiceProvider.GetRequiredService<TelemetryDbContext>().ProcessedEvents.Count(e => e.EventId == unknown.Id));
+    }
+
+    [Fact]
+    public async Task Consumer_starts_working_when_nats_becomes_reachable_after_the_service_started()
+    {
+        var port = FreePort();
+        await using var factory = await TelemetryFactory.CreateAsync(infra, natsUrl: $"nats://127.0.0.1:{port}");
+        _ = factory.Server; // NATS is unreachable: the service starts anyway (NFR-803)
+        await using var bus = NewBus();
+        await bus.EnsureStreamsAsync([StreamDefinition.Operations]);
+        var participation = Guid.NewGuid();
+        await bus.PublishAsync(ParticipationEvent(Guid.NewGuid(), participation, 1, "joined", []));
+        await Task.Delay(500);
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            Assert.Null(await scope.ServiceProvider.GetRequiredService<ITelemetryReadModel>().FindParticipationAsync(participation, CancellationToken.None));
+        }
+
+        // NATS "returns": a forwarder starts listening on the address the service has been trying.
+        var target = new Uri(infra.NatsUrl);
+        await using var forwarder = TcpForwarder.Start(port, target.Host, target.Port);
+
+        var model = await ParticipationAtAsync(factory, participation, 1);
+        Assert.Equal("joined", model.State);
+    }
+
+    private static int FreePort()
+    {
+        var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((System.Net.IPEndPoint)listener.LocalEndpoint).Port;
+        listener.Stop();
+        return port;
+    }
+
+    [Fact]
     public async Task Missing_database_configuration_fails_startup_naming_the_key()
     {
         await using var factory = TelemetryFactory.Create(string.Empty, infra.NatsUrl);

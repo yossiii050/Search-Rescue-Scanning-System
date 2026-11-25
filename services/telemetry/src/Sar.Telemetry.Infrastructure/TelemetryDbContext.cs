@@ -83,7 +83,7 @@ internal sealed class TelemetryDbContext(DbContextOptions<TelemetryDbContext> op
             e.Property(x => x.Mode).HasColumnName("mode").HasMaxLength(64);
             e.Property(x => x.State).HasColumnName("state").HasMaxLength(64);
             e.Property(x => x.ClosedAt).HasColumnName("closed_at");
-            e.Property(x => x.Version).HasColumnName("version");
+            e.Property(x => x.Version).HasColumnName("version").IsConcurrencyToken(); // a stale writer cannot overwrite a newer version
             e.Property(x => x.Settings).HasColumnName("settings").HasColumnType("jsonb").HasConversion(
                 v => JsonSerializer.Serialize(v, ContractJson.Options),
                 v => JsonSerializer.Deserialize<IncidentTelemetrySettings>(v, ContractJson.Options)!);
@@ -98,7 +98,7 @@ internal sealed class TelemetryDbContext(DbContextOptions<TelemetryDbContext> op
             e.Property(x => x.UserId).HasColumnName("user_id");
             e.Property(x => x.State).HasColumnName("state").HasMaxLength(64);
             e.Property(x => x.EndedAt).HasColumnName("ended_at");
-            e.Property(x => x.Version).HasColumnName("version");
+            e.Property(x => x.Version).HasColumnName("version").IsConcurrencyToken(); // a stale writer cannot overwrite a newer version
             e.Property(x => x.CollectionWindows).HasColumnName("collection_windows").HasColumnType("jsonb").HasConversion(
                 v => JsonSerializer.Serialize(v, ContractJson.Options),
                 v => JsonSerializer.Deserialize<List<CollectionWindow>>(v, ContractJson.Options)!,

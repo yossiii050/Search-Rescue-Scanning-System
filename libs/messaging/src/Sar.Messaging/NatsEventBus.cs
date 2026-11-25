@@ -114,6 +114,7 @@ public sealed partial class NatsEventBus : IEventBus, IAsyncDisposable
                 FilterSubjects = [.. options.FilterSubjects],
                 AckWait = options.AckWait,
                 MaxDeliver = options.MaxDeliver,
+                InactiveThreshold = options.InactiveThreshold ?? TimeSpan.Zero,
             },
             cancellationToken).ConfigureAwait(false);
         started();
