@@ -103,6 +103,51 @@ test('adding a constraint or closing additionalProperties is breaking', () => {
   report(next).additionalProperties = false;
   const problems = diffContracts(base(), next);
   assert.equal(problems.length, 2);
-  assert.ok(problems.some((p) => p.includes('maxLength: constraint added')));
-  assert.ok(problems.some((p) => p.includes('closed to extra properties')));
+  assert.ok(problems.some((p) => p.includes('maxLength: keyword added')));
+  assert.ok(problems.some((p) => p.includes('additionalProperties: keyword added')));
+});
+
+test('keywords added to an existing definition are breaking (reviewer probes)', () => {
+  const probes = {
+    required: (r) => (r.properties.note.required = ['x']),
+    enum: (r) => (r.properties.note.enum = ['a']),
+    allOfAppend: (r) => (r.allOf = [{ required: ['z'] }]),
+    unevaluatedProperties: (r) => (r.unevaluatedProperties = false),
+    multipleOf: (r) => (r.properties.id.multipleOf = 2),
+    dependentRequired: (r) => (r.dependentRequired = { id: ['note'] }),
+    not: (r) => (r.not = { required: ['id'] }),
+  };
+  for (const [name, mutate] of Object.entries(probes)) {
+    const next = clone(base());
+    mutate(report(next));
+    assert.ok(diffContracts(base(), next).length > 0, `${name} should be flagged`);
+  }
+});
+
+test('appending to allOf, security, or required parameters is breaking', () => {
+  const old = clone(base());
+  report(old).allOf = [{ type: 'object' }];
+  old.paths['/v1/a'].post.parameters = [{ name: 'a', in: 'query', required: false }];
+  old.paths['/v1/a'].post.security = [{ bearerAuth: [] }];
+  const next = clone(old);
+  report(next).allOf.push({ required: ['id'] });
+  next.paths['/v1/a'].post.parameters.push({ name: 'b', in: 'query', required: true });
+  next.paths['/v1/a'].post.security.push({ apiKey: [] });
+  const problems = diffContracts(old, next);
+  assert.ok(problems.some((p) => p.includes('appended to allOf')));
+  assert.ok(problems.some((p) => p.includes('new required parameter')));
+  assert.ok(problems.some((p) => p.includes('security requirement added')));
+});
+
+test('an optional parameter, a new path, a new response, and oneOf alternatives are additive', () => {
+  const old = clone(base());
+  old.paths['/v1/a'].post.parameters = [{ name: 'a', in: 'query', required: false }];
+  report(old).properties.id.oneOf = [{ type: 'string' }];
+  const next = clone(old);
+  next.paths['/v1/a'].post.parameters.push({ name: 'b', in: 'query', required: false });
+  report(next).properties.id.oneOf.push({ type: 'integer' });
+  next.components.responses = { Problem: { description: 'p' } };
+  next['x-extension'] = true;
+  next.paths['/v1/a'].post.operationId = 'doIt';
+  assert.deepEqual(diffContracts(old, next), []);
 });

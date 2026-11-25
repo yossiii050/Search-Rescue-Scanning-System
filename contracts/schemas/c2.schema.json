@@ -634,6 +634,11 @@
             "data": {
               "$ref": "#/$defs/ResyncData",
               "x-classification": "Personal"
+            },
+            "seq": {
+              "not": {},
+              "x-classification": "Internal",
+              "description": "Absent for the control stream (ICD-002 section 3)."
             }
           }
         }

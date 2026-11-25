@@ -1,11 +1,15 @@
 // Breaking-change check against the previous version on main (ADR-0004 rule 3, NFR-1102).
 // Within a major version only additive, optional changes are allowed. This is a conservative
-// structural comparison of the raw documents ($refs are not resolved):
-//   - any removed key, removed array item, removed `enum` value, changed scalar
+// structural comparison of the raw documents ($refs are not resolved). Breaking:
+//   - a removed key, array item, `enum` value or `type`, or a changed scalar
 //   - `required` changed in any direction
-//   - a constraint keyword added (minimum, maxLength, pattern, ...) or `additionalProperties: false`
-// Documentation keys (description, summary, title, examples, ...) and `info` are ignored.
-// It cannot see a new required query parameter inside an added array item; review those by hand.
+//   - a keyword ADDED to an existing schema or object (required, enum, allOf, not, pattern,
+//     maxLength, unevaluatedProperties, ...), except documentation keys and `x-` extensions
+//   - an item appended to `allOf` or `security`, or a required parameter appended to `parameters`
+//   - a contract file that exists on the base but is gone (deleted or renamed)
+// Allowed: new entries in name maps (properties, $defs, paths, responses, components, channels,
+// messages, ...), new `oneOf`/`anyOf` alternatives, documentation changes, and `info` changes.
+// Relaxations (removing a constraint or a `required` entry) are flagged too: they are not additive.
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
@@ -13,6 +17,7 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 
+// Documentation and harmless metadata: changes and additions are ignored.
 const IGNORED_KEYS = new Set([
   'description',
   'summary',
@@ -24,30 +29,20 @@ const IGNORED_KEYS = new Set([
   'termsOfService',
   'contact',
   'license',
-]);
-
-const CONSTRAINT_KEYS = new Set([
-  'minimum',
-  'maximum',
-  'exclusiveMinimum',
-  'exclusiveMaximum',
-  'minLength',
-  'maxLength',
-  'pattern',
-  'minItems',
-  'maxItems',
-  'uniqueItems',
-  'minProperties',
-  'maxProperties',
-  'const',
-  'format',
+  'deprecated',
+  'operationId',
+  '$comment',
 ]);
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const seg = (k) => String(k).replace(/~/g, '~0').replace(/\//g, '~1');
 const lastSegment = (path) => path.slice(path.lastIndexOf('/') + 1);
 const parentPath = (path) => path.slice(0, path.lastIndexOf('/'));
-// Keys inside these maps are user-chosen names, so documentation keys are real names there.
-const isNameMap = (path) => /\/(properties|\$defs|definitions)$/.test(path);
+// Keys inside these maps are user-chosen names: new entries are additive, and documentation
+// keys are real names there.
+const NAME_MAPS =
+  /\/(properties|\$defs|definitions|paths|responses|content|components|schemas|parameters|securitySchemes|channels|operations|messages|servers)$/;
+const isNameMap = (path) => NAME_MAPS.test(path);
 
 /** @returns {string[]} breaking changes found when going from `oldDoc` to `newDoc` */
 export function diffContracts(oldDoc, newDoc) {
@@ -78,6 +73,20 @@ function walk(o, n, path, out) {
     o.forEach((v, i) => {
       if (i < n.length) walk(v, n[i], `${path}/${i}`, out);
     });
+    if (!inNameMap) {
+      n.slice(o.length).forEach((item, i) => {
+        const where = `${path}/${o.length + i}`;
+        if (key === 'allOf') out.push(`${where}: constraint appended to allOf`);
+        if (key === 'security') out.push(`${where}: security requirement added`);
+        if (
+          key === 'parameters' &&
+          isObject(item) &&
+          (item.required === true || item.in === 'path')
+        ) {
+          out.push(`${where}: new required parameter`);
+        }
+      });
+    }
     return;
   }
 
@@ -91,17 +100,17 @@ function walk(o, n, path, out) {
     for (const [k, v] of Object.entries(o)) {
       if (!names && IGNORED_KEYS.has(k)) continue;
       if (!(k in n)) {
-        out.push(`${path}/${k}: removed`);
+        out.push(`${path}/${seg(k)}: removed`);
         continue;
       }
-      walk(v, n[k], `${path}/${k}`, out);
+      walk(v, n[k], `${path}/${seg(k)}`, out);
     }
     if (!names) {
       for (const k of Object.keys(n)) {
-        if (!(k in o) && CONSTRAINT_KEYS.has(k)) out.push(`${path}/${k}: constraint added`);
-      }
-      if (n.additionalProperties === false && o.additionalProperties !== false) {
-        out.push(`${path}/additionalProperties: closed to extra properties`);
+        if (k in o || IGNORED_KEYS.has(k) || k.startsWith('x-')) continue;
+        // Adding oneOf / anyOf alternatives or other optional structure is allowed only as a new
+        // entry in a name map; a new keyword on an existing object tightens or changes it.
+        out.push(`${path}/${seg(k)}: keyword added to an existing definition`);
       }
     }
     return;
@@ -144,6 +153,17 @@ function baseVersion(base, file) {
   }
 }
 
+// Contract files that exist on the base ref. A deleted or renamed file is a breaking change.
+function baseContractFiles(base) {
+  const listing = execFileSync('git', ['ls-tree', '-r', '--name-only', base, '--', 'contracts'], {
+    cwd: repoRoot,
+    encoding: 'utf8',
+  });
+  return listing
+    .split('\n')
+    .filter((f) => /^contracts\/(openapi|asyncapi|schemas)\/[^/]+\.(ya?ml|json)$/.test(f));
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const base = process.argv[2] ?? 'origin/main';
   try {
@@ -173,6 +193,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       failed = true;
       console.log(`BREAKING ${rel}`);
       for (const p of problems) console.log(`  - ${p}`);
+    }
+  }
+  for (const rel of baseContractFiles(base)) {
+    if (!existsSync(join(repoRoot, rel))) {
+      failed = true;
+      console.log(`REMOVED  ${rel}`);
     }
   }
   if (failed) {

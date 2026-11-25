@@ -79,3 +79,8 @@ test('examples and enums are data, not schemas', () => {
   };
   assert.deepEqual(checkClassification(doc), []);
 });
+
+test('a definition named like a data keyword is still checked', () => {
+  const doc = { $defs: { example: { type: 'object', properties: { a: { type: 'string' } } } } };
+  assert.equal(checkClassification(doc).length, 1);
+});

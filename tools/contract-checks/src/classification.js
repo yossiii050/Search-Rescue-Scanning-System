@@ -19,8 +19,10 @@ export function checkClassification(doc, label = 'document') {
     }
     if (!isObject(node)) return;
 
+    // Keys of these maps are user-chosen names, so a definition may be called `example` or `enum`.
+    const namedEntries = /\/(\$defs|definitions|schemas|messages|responses|parameters)$/.test(path);
     for (const [key, value] of Object.entries(node)) {
-      if (DATA_KEYS.has(key)) continue;
+      if (!namedEntries && DATA_KEYS.has(key)) continue;
       if (key === 'properties' && isObject(value)) {
         for (const [name, schema] of Object.entries(value)) {
           const where = `${path}/properties/${name}`;

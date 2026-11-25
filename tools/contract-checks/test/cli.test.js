@@ -1,7 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -138,4 +146,12 @@ test('breaking CLI also compares YAML specs', () => {
   const result = run('HEAD');
   assert.equal(result.status, 1);
   assert.match(result.stdout, /paths.*a: removed/);
+});
+
+test('breaking CLI exits 1 when a contract file is deleted or renamed', () => {
+  const { schema, run } = sandbox();
+  renameSync(schema, join(dirname(schema), 'renamed.schema.json'));
+  const result = run('HEAD');
+  assert.equal(result.status, 1, result.stdout + result.stderr);
+  assert.match(result.stdout, /REMOVED\s+contracts\/schemas\/x\.schema\.json/);
 });

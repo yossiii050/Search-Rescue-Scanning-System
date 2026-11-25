@@ -273,7 +273,8 @@
         },
         "cancelsEventId": {
           "$ref": "common.schema.json#/$defs/Uuid",
-          "x-classification": "Internal"
+          "x-classification": "Internal",
+          "description": "Required for `false-alarm-cancel` (ICD-001 section 3.2). Validated at runtime, because event types are an open catalog."
         }
       }
     },
