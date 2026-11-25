@@ -41,6 +41,6 @@ Other features (`map-layers`, `map-rendering`, `panels`, `alerts`, `commands`, `
 
 `VITE_` variables are public (see `.env.example`). Never put a secret in one.
 
-The app plays a recorded fixture until the real feed exists (Sprint 2): `VITE_FEED=mock` and `VITE_MOCK_FIXTURE_URL` (default `/fixtures/demo.json`). Put a fixture (see `tools/fixture-gen`, or any file that passes `sar-validate-fixture`) in `apps/c2-web/public/fixtures/`; that folder is git-ignored. Without it the incident screens show that the incident cannot be shown.
+The app plays a recorded fixture until the real feed exists (Sprint 2): `VITE_FEED=mock` and `VITE_MOCK_FIXTURE_URL` (default `/fixtures/demo.json`). Put a fixture (the generator of task S1-06 produces one; any file that passes `sar-validate-fixture` works) in `apps/c2-web/public/fixtures/`; that folder is git-ignored. Without it the incident screens show that the incident cannot be shown.
 
 `typecheck`, `lint`, `test`, and `build` first build `@sar/contracts` (its generated types and validators are used from `dist`).

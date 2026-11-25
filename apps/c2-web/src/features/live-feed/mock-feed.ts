@@ -51,6 +51,7 @@ export class MockFeed implements LiveIncidentFeed {
         },
         () => {
           // The consumer sees the same failure when it loads a snapshot.
+          this.playing = false;
         },
       );
     }
@@ -109,6 +110,7 @@ export class MockFeed implements LiveIncidentFeed {
 
   private stop(): void {
     this.playing = false;
+    this.played.length = 0; // a later subscribe plays the fixture again from its start
     this.cancelPlayback?.();
     this.cancelPlayback = undefined;
   }
