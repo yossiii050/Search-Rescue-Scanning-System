@@ -1,0 +1,41 @@
+# Dependencies
+node_modules/
+
+# Expo
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+
+# Generated native folders (produced by expo prebuild, never committed)
+/ios
+/android
+
+# Build outputs
+/build
+*.ipa
+*.apk
+*.aab
+*.xcarchive
+
+# Signing and secrets
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.pem
+.env
+.env.*
+
+# Native / Metro / debug
+.kotlin/
+*.orig.*
+.metro-health-check*
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+
+# OS / TypeScript
+.DS_Store
+*.tsbuildinfo
