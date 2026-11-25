@@ -4,7 +4,8 @@
 // 3. Redocly lint for OpenAPI, AsyncAPI CLI validate for AsyncAPI
 
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { parse } from 'yaml';
 import { checkClassification } from './classification.js';
@@ -42,9 +43,20 @@ try {
   problems.push(`schema compilation failed: ${error.message}`);
 }
 
+// The AsyncAPI CLI sends usage metrics unless its config file disables them.
+const metricsConfig = join(mkdtempSync(join(tmpdir(), 'sar-asyncapi-')), 'analytics.json');
+writeFileSync(
+  metricsConfig,
+  JSON.stringify({ analyticsEnabled: 'false', infoMessageShown: 'true', userID: 'ci' }),
+);
+
 const bin = (name) => join(repoRoot, 'node_modules', '.bin', name);
 const run = (name, args) => {
-  const result = spawnSync(bin(name), args, { cwd: repoRoot, stdio: 'inherit' });
+  const result = spawnSync(bin(name), args, {
+    cwd: repoRoot,
+    stdio: 'inherit',
+    env: { ...process.env, ASYNCAPI_METRICS_CONFIG_PATH: metricsConfig },
+  });
   if (result.status !== 0) problems.push(`${name} ${args.join(' ')} failed`);
 };
 
