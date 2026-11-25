@@ -15,5 +15,28 @@
       "searchArea": "Search area boundary",
       "referencePoint": "Primary reference point"
     }
+  },
+  "participants": {
+    "title": "Participants",
+    "empty": "No participants yet.",
+    "simulated": "Simulated",
+    "noPosition": "No position yet",
+    "noData": "No data yet"
+  },
+  "details": {
+    "region": "Participant details",
+    "close": "Close the details",
+    "state": "State",
+    "communication": "Communication",
+    "trustLevel": "Trust level",
+    "battery": "Battery",
+    "accuracy": "Position accuracy",
+    "lowAccuracy": "Low accuracy",
+    "position": "Position",
+    "lastUpdate": "Last update",
+    "simulated": "Simulated participant",
+    "flags": "Notes on the data",
+    "noValue": "Not reported",
+    "noData": "No data yet"
   }
 }

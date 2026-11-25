@@ -3,7 +3,8 @@ import { I18nextProvider } from 'react-i18next';
 import { MemoryRouter } from 'react-router';
 import type { ReactElement } from 'react';
 import { AppRoutes, createI18n } from '../features/app-shell';
-import { IncidentStoreProvider } from '../features/incident-state';
+import { IncidentStoreProvider, type Participant } from '../features/incident-state';
+import { NowProvider } from '../shared/lib/use-now';
 import { createUiStore, UiStateProvider } from '../shared/ui-state/ui-state';
 import { createStaticIncidentStore, type StaticIncident } from './static-incident-store';
 
@@ -12,7 +13,13 @@ import { createStaticIncidentStore, type StaticIncident } from './static-inciden
  * is `abc`, an exercise by default; `incident` selects another mode or a state without a known mode.
  */
 export function renderApp(
-  options: { lang?: string; route?: string; incident?: StaticIncident; incidentId?: string } = {},
+  options: {
+    lang?: string;
+    route?: string;
+    incident?: StaticIncident;
+    incidentId?: string;
+    participants?: readonly Participant[];
+  } = {},
 ) {
   const i18n = createI18n({ stored: options.lang ?? 'en', preferred: [] });
   return {
@@ -23,12 +30,15 @@ export function renderApp(
           incidentStore={createStaticIncidentStore(
             options.incident ?? 'exercise',
             options.incidentId ?? 'abc',
+            options.participants ?? [],
           )}
         >
           <UiStateProvider uiStore={createUiStore()}>
-            <MemoryRouter initialEntries={[options.route ?? '/']}>
-              <AppRoutes />
-            </MemoryRouter>
+            <NowProvider>
+              <MemoryRouter initialEntries={[options.route ?? '/']}>
+                <AppRoutes />
+              </MemoryRouter>
+            </NowProvider>
           </UiStateProvider>
         </IncidentStoreProvider>
       </I18nextProvider>,

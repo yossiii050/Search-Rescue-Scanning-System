@@ -8,6 +8,7 @@ const marker = (id: string, lon: number, lat: number): ParticipantMarker => ({
   shape: 'dot',
   colorToken: '--map-participant-ok',
   isSimulated: false,
+  isSelected: false,
   lowAccuracyM: undefined,
 });
 

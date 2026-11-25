@@ -1,7 +1,14 @@
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, test } from 'vitest';
-import { createUiStore, UiStateProvider, useUiActions, useUiState } from './ui-state';
+import {
+  createUiStore,
+  participantTarget,
+  selectedParticipantId,
+  UiStateProvider,
+  useUiActions,
+  useUiState,
+} from './ui-state';
 
 describe('UI state store', () => {
   test('starts empty: layers use their own default until the user changes them', () => {
@@ -31,6 +38,46 @@ describe('UI state store', () => {
     const b = createUiStore();
     a.actions.setLayerVisible('participants', false);
     expect(b.store.getState().layerVisibility).toEqual({});
+  });
+});
+
+describe('selection', () => {
+  test('starts with nothing selected; a target is selected and cleared', () => {
+    const { store, actions } = createUiStore();
+    expect(store.getState().selection).toBeUndefined();
+    actions.select(participantTarget('p1'));
+    expect(store.getState().selection).toBe('participant:p1');
+    actions.select(undefined);
+    expect(store.getState().selection).toBeUndefined();
+  });
+
+  test('selecting another target replaces the selection; selecting the same again does not notify', () => {
+    const { store, actions } = createUiStore();
+    actions.select(participantTarget('p1'));
+    actions.select(participantTarget('p2'));
+    expect(store.getState().selection).toBe('participant:p2');
+    let notifications = 0;
+    store.subscribe(() => (notifications += 1));
+    actions.select(participantTarget('p2'));
+    expect(notifications).toBe(0);
+  });
+
+  test('selection and layer visibility do not disturb each other', () => {
+    const { store, actions } = createUiStore();
+    actions.setLayerVisible('participants', false);
+    actions.select(participantTarget('p1'));
+    expect(store.getState()).toMatchObject({
+      layerVisibility: { participants: false },
+      selection: 'participant:p1',
+    });
+    actions.setLayerVisible('participants', true);
+    expect(store.getState().selection).toBe('participant:p1');
+  });
+
+  test('a target names a participant only when it is one', () => {
+    expect(selectedParticipantId(participantTarget('p1'))).toBe('p1');
+    expect(selectedParticipantId('search-area')).toBeUndefined();
+    expect(selectedParticipantId(undefined)).toBeUndefined();
   });
 });
 

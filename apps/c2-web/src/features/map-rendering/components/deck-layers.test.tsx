@@ -52,6 +52,7 @@ const marker = (lon: number, lat: number): ParticipantMarker => ({
   shape: 'dot',
   colorToken: '--map-participant-ok',
   isSimulated: false,
+  isSelected: false,
   lowAccuracyM: undefined,
 });
 const layer = (...markers: ParticipantMarker[]): LayerDescriptor[] => [
@@ -74,7 +75,10 @@ describe('DeckLayers frame loop (S1-08 AC 1 and 2)', () => {
     render(<DeckLayers layers={layer(marker(35, 31))} clock={clock} />);
     expect(frames).toHaveLength(1);
     runFrame();
-    expect(overlay.setProps).toHaveBeenCalledTimes(1);
+    const drawCalls = overlay.setProps.mock.calls.filter(
+      ([props]) => 'layers' in (props as object),
+    );
+    expect(drawCalls).toHaveLength(1);
     expect(drawnLonOfLastFrame()).toBe(35);
   });
 
@@ -209,5 +213,49 @@ describe('DeckLayers: layers that do not move', () => {
     render(<DeckLayers layers={[searchArea]} clock={createManualClock()} />);
     runFrame();
     expect(lastLayer('search-area-outline')).toBeDefined();
+  });
+});
+
+describe('DeckLayers: picking a participant on the map (S1-10 AC 1)', () => {
+  const clickHandler = () =>
+    overlay.setProps.mock.calls
+      .map(([props]) => (props as { onClick?: (info: unknown) => void }).onClick)
+      .find(Boolean) as (info: unknown) => void;
+
+  test('a click on a marker reports the participant, a click on bare map reports none', () => {
+    const picked: (string | undefined)[] = [];
+    render(
+      <DeckLayers
+        layers={layer(marker(35, 31))}
+        clock={createManualClock()}
+        onSelect={(id) => picked.push(id)}
+      />,
+    );
+    clickHandler()({ layer: { id: 'participants-markers' }, object: { marker: { id: 'a' } } });
+    clickHandler()({});
+    expect(picked).toEqual(['a', undefined]);
+  });
+
+  test('uses the latest callback without installing a new click handler', () => {
+    const first: (string | undefined)[] = [];
+    const second: (string | undefined)[] = [];
+    const { rerender } = render(
+      <DeckLayers
+        layers={layer(marker(35, 31))}
+        clock={createManualClock()}
+        onSelect={(id) => first.push(id)}
+      />,
+    );
+    const handler = clickHandler();
+    rerender(
+      <DeckLayers
+        layers={layer(marker(35, 31))}
+        clock={createManualClock()}
+        onSelect={(id) => second.push(id)}
+      />,
+    );
+    handler({ layer: { id: 'participants-markers' }, object: { marker: { id: 'a' } } });
+    expect(first).toEqual([]);
+    expect(second).toEqual(['a']);
   });
 });

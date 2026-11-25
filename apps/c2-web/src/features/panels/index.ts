@@ -1,1 +1,3 @@
 export { LayerLegend } from './components/layer-legend';
+export { ParticipantDetails } from './components/participant-details';
+export { ParticipantList } from './components/participant-list';

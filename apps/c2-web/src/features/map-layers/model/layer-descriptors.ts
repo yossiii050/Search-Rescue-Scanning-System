@@ -21,6 +21,8 @@ export interface ParticipantMarker {
   colorToken: string;
   /** Simulated participants get a second outline (FR-308 AC 3). */
   isSimulated: boolean;
+  /** The participant selected in the list or on the map: drawn with a highlight ring. */
+  isSelected: boolean;
   /** Reported horizontal accuracy in metres, present only when the server flags it as low (FR-512). */
   lowAccuracyM: number | undefined;
 }

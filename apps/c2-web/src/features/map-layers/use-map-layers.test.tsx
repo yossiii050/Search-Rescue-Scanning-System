@@ -2,7 +2,13 @@ import { act, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, test } from 'vitest';
 import { createStaticIncidentStore } from '../../test/static-incident-store';
-import { createUiStore, UiStateProvider, type UiStore } from '../../shared/ui-state/ui-state';
+import { P1, P2, position } from '../../test/fixture-builders';
+import {
+  createUiStore,
+  participantTarget,
+  UiStateProvider,
+  type UiStore,
+} from '../../shared/ui-state/ui-state';
 import { IncidentStoreProvider } from '../incident-state';
 import { LAYER_IDS } from './model/layer-descriptors';
 import { LEGEND } from './model/legend';
@@ -48,6 +54,40 @@ describe('useMapLayers (S1-09 AC 1)', () => {
     const { wrapper } = setup('loading');
     const { result } = renderHook(() => useMapLayers().map((l) => l.id), { wrapper });
     expect(result.current).toEqual(['participants']);
+  });
+});
+
+describe('selection reaches the markers', () => {
+  test('the participant selected in the UI state is the selected marker, and clearing it clears the mark', () => {
+    const uiStore = createUiStore();
+    const participants = [P1, P2].map((id, index) => ({
+      participationId: id,
+      commStatus: 'ok',
+      position: position(id, 31 + index),
+    }));
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <IncidentStoreProvider
+        incidentStore={createStaticIncidentStore('exercise', 'x', participants)}
+      >
+        <UiStateProvider uiStore={uiStore}>{children}</UiStateProvider>
+      </IncidentStoreProvider>
+    );
+    const { result } = renderHook(
+      () => {
+        const layer = useMapLayers().find((l) => l.id === 'participants');
+        return layer?.kind === 'participants'
+          ? layer.markers.filter((m) => m.isSelected).map((m) => m.id)
+          : [];
+      },
+      { wrapper },
+    );
+    expect(result.current).toEqual([]);
+    act(() => uiStore.actions.select(participantTarget(P2)));
+    expect(result.current).toEqual([P2]);
+    act(() => uiStore.actions.select(participantTarget(P1)));
+    expect(result.current).toEqual([P1]);
+    act(() => uiStore.actions.select('search-area'));
+    expect(result.current).toEqual([]);
   });
 });
 

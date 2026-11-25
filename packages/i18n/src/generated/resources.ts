@@ -191,6 +191,29 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "searchArea": "Search area boundary",
           "referencePoint": "Primary reference point"
         }
+      },
+      "participants": {
+        "title": "Participants",
+        "empty": "No participants yet.",
+        "simulated": "Simulated",
+        "noPosition": "No position yet",
+        "noData": "No data yet"
+      },
+      "details": {
+        "region": "Participant details",
+        "close": "Close the details",
+        "state": "State",
+        "communication": "Communication",
+        "trustLevel": "Trust level",
+        "battery": "Battery",
+        "accuracy": "Position accuracy",
+        "lowAccuracy": "Low accuracy",
+        "position": "Position",
+        "lastUpdate": "Last update",
+        "simulated": "Simulated participant",
+        "flags": "Notes on the data",
+        "noValue": "Not reported",
+        "noData": "No data yet"
       }
     }
   },
@@ -354,13 +377,36 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         },
         "symbols": {
           "ok": "תקשורת תקינה",
-          "noComms": "אין תקשורת",
-          "lostContact": "איבד קשר",
+          "noComms": "אין קשר",
+          "lostContact": "איבוד קשר",
           "simulated": "משתתף מדומה",
           "lowAccuracy": "דיוק מיקום נמוך",
           "searchArea": "גבול אזור החיפוש",
           "referencePoint": "נקודת ייחוס ראשית"
         }
+      },
+      "participants": {
+        "title": "משתתפים",
+        "empty": "אין עדיין משתתפים.",
+        "simulated": "מדומה",
+        "noPosition": "אין עדיין מיקום",
+        "noData": "אין עדיין נתונים"
+      },
+      "details": {
+        "region": "פרטי משתתף",
+        "close": "סגירת הפרטים",
+        "state": "מצב",
+        "communication": "תקשורת",
+        "trustLevel": "רמת אמון",
+        "battery": "סוללה",
+        "accuracy": "דיוק מיקום",
+        "lowAccuracy": "דיוק נמוך",
+        "position": "מיקום",
+        "lastUpdate": "עדכון אחרון",
+        "simulated": "משתתף מדומה",
+        "flags": "הערות על הנתונים",
+        "noValue": "לא דווח",
+        "noData": "אין עדיין נתונים"
       }
     }
   }

@@ -8,10 +8,14 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 export interface UiState {
   /** Layer id -> shown. A layer that is not listed uses its own default. */
   layerVisibility: Readonly<Record<string, boolean>>;
+  /** The selected target, for example `participant:<id>`; none when nothing is selected (conventions §4). */
+  selection: string | undefined;
 }
 
 export interface UiActions {
   setLayerVisible(layerId: string, visible: boolean): void;
+  /** Select a target, or clear the selection with `undefined`. */
+  select(target: string | undefined): void;
 }
 
 export interface UiStore {
@@ -20,7 +24,7 @@ export interface UiStore {
 }
 
 export function createUiStore(): UiStore {
-  const store = createStore<UiState>(() => ({ layerVisibility: {} }));
+  const store = createStore<UiState>(() => ({ layerVisibility: {}, selection: undefined }));
   return {
     store,
     actions: {
@@ -28,7 +32,12 @@ export function createUiStore(): UiStore {
         store.setState((state) =>
           state.layerVisibility[layerId] === visible
             ? state
-            : { layerVisibility: { ...state.layerVisibility, [layerId]: visible } },
+            : { ...state, layerVisibility: { ...state.layerVisibility, [layerId]: visible } },
+        );
+      },
+      select(target) {
+        store.setState((state) =>
+          state.selection === target ? state : { ...state, selection: target },
         );
       },
     },
@@ -55,4 +64,17 @@ export function useUiState<T>(selector: (state: UiState) => T): T {
 
 export function useUiActions(): UiActions {
   return useUiStore().actions;
+}
+
+const PARTICIPANT_PREFIX = 'participant:';
+
+/** The selection target of a participant. */
+export const participantTarget = (participationId: string) =>
+  `${PARTICIPANT_PREFIX}${participationId}`;
+
+/** The participant a selection target names, if it names one. */
+export function selectedParticipantId(selection: string | undefined): string | undefined {
+  return selection?.startsWith(PARTICIPANT_PREFIX)
+    ? selection.slice(PARTICIPANT_PREFIX.length)
+    : undefined;
 }

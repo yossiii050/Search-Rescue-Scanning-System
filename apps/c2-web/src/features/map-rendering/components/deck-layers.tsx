@@ -11,6 +11,7 @@ import {
   buildSearchAreaLayers,
 } from '../model/deck-layers';
 import { createIconAtlas, type IconAtlas } from '../model/icon-atlas';
+import { pickedParticipantId } from '../model/picking';
 import { createPositionAnimator } from '../model/position-animator';
 
 /**
@@ -21,9 +22,12 @@ import { createPositionAnimator } from '../model/position-animator';
 export function DeckLayers({
   layers,
   clock,
+  onSelect,
 }: {
   layers: readonly LayerDescriptor[];
   clock: Clock;
+  /** Called with the participant a click picked, or `undefined` for a click on bare map. */
+  onSelect?: ((participationId: string | undefined) => void) | undefined;
 }) {
   const overlay = useControl<MapboxOverlay>(
     () => new MapboxOverlay({ interleaved: false, layers: [] }),
@@ -33,6 +37,17 @@ export function DeckLayers({
   const atlas = useRef<IconAtlas | undefined>(undefined);
   const frame = useRef<number | undefined>(undefined);
   const latest = useRef(layers);
+  const onSelectRef = useRef(onSelect);
+  useEffect(() => {
+    onSelectRef.current = onSelect;
+  }, [onSelect]);
+  useEffect(() => {
+    overlay.setProps({
+      onClick: (info) => {
+        onSelectRef.current?.(pickedParticipantId(info));
+      },
+    });
+  }, [overlay]);
   const terrain = useRef(0); // counts the times the map settled: the terrain may have changed
   const stillLayers = useRef(
     new Map<string, { descriptor: LayerDescriptor; terrain: number; layers: Layer[] }>(),
