@@ -1,0 +1,24 @@
+name: lib-contracts
+
+# Generated .NET contract models and clients (libs/contracts, S2-04). No image: it is a library.
+on:
+  pull_request:
+    paths:
+      - 'libs/contracts/**'
+      - 'contracts/**'
+      - 'Directory.*.props'
+      - 'global.json'
+      - '.editorconfig'
+      - '.github/workflows/lib-contracts.yml'
+      - '.github/workflows/_dotnet-service.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  contracts:
+    uses: ./.github/workflows/_dotnet-service.yml
+    with:
+      path: libs/contracts
+      solution: Sar.Contracts.sln
+      dockerfile: ''
