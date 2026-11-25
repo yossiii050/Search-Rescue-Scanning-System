@@ -1,0 +1,109 @@
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, test } from 'vitest';
+import { renderApp } from '../../test/render-with-locale';
+
+describe('language switch (NFR-1001, S1-03 AC 1)', () => {
+  test('flips language and layout direction at runtime, without reload', async () => {
+    const user = userEvent.setup();
+    // A node outside React: a page reload would remove it.
+    const sentinel = document.body.appendChild(document.createElement('i'));
+    renderApp({ lang: 'en' });
+
+    expect(document.documentElement).toHaveAttribute('lang', 'en');
+    expect(document.documentElement).toHaveAttribute('dir', 'ltr');
+    expect(screen.getByRole('heading', { name: 'Incidents' })).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Language' }), 'he');
+
+    expect(document.documentElement).toHaveAttribute('lang', 'he');
+    expect(document.documentElement).toHaveAttribute('dir', 'rtl');
+    expect(screen.getByRole('heading', { name: 'אירועים' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'שפה' })).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByRole('combobox', { name: 'שפה' }), 'en');
+    expect(document.documentElement).toHaveAttribute('dir', 'ltr');
+    expect(screen.getByRole('heading', { name: 'Incidents' })).toBeInTheDocument();
+    expect(document.body.contains(sentinel)).toBe(true);
+  });
+
+  test('the choice is remembered', async () => {
+    const user = userEvent.setup();
+    renderApp({ lang: 'en' });
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Language' }), 'he');
+    expect(globalThis.localStorage.getItem('sar.language')).toBe('he');
+  });
+
+  test('the language list comes from the resources: every language is offered with its own name', () => {
+    renderApp({ lang: 'en' });
+    const options = within(screen.getByRole('combobox', { name: 'Language' })).getAllByRole(
+      'option',
+    );
+    expect(options.map((o) => o.textContent)).toEqual(['English', 'עברית']);
+  });
+});
+
+describe.each([
+  { lang: 'en', dir: 'ltr', title: 'Incident abc', mode: 'EXERCISE' },
+  { lang: 'he', dir: 'rtl', title: 'אירוע abc', mode: 'תרגיל' },
+])('incident screen in $lang ($dir)', ({ lang, dir, title, mode }) => {
+  test('renders with the right direction, translated text, and the banner', () => {
+    renderApp({ lang, route: '/incidents/abc' });
+    expect(document.documentElement).toHaveAttribute('dir', dir);
+    expect(screen.getByRole('heading', { level: 1, name: title })).toBeInTheDocument();
+    expect(screen.getByRole('note')).toHaveTextContent(mode);
+  });
+});
+
+describe('EXERCISE banner (FR-217, S1-03 AC 2)', () => {
+  test('is shown on an incident screen of an exercise incident', () => {
+    renderApp({ route: '/incidents/abc' });
+    expect(screen.getByRole('note')).toHaveTextContent('EXERCISE');
+  });
+
+  test.each(['/', '/unknown/page'])(
+    'is not shown on %s, which does not belong to an incident',
+    (route) => {
+      renderApp({ route });
+      expect(screen.queryByRole('note')).not.toBeInTheDocument();
+      expect(screen.queryByText('EXERCISE')).not.toBeInTheDocument();
+    },
+  );
+
+  test('cannot be dismissed: no controls, and clicks or Escape do not hide it', async () => {
+    const user = userEvent.setup();
+    renderApp({ route: '/incidents/abc' });
+    const banner = screen.getByRole('note');
+    expect(within(banner).queryByRole('button')).not.toBeInTheDocument();
+    expect(within(banner).queryByRole('link')).not.toBeInTheDocument();
+
+    await user.click(banner);
+    await user.dblClick(banner);
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('note')).toBeInTheDocument();
+  });
+
+  test('stays when the language changes', async () => {
+    const user = userEvent.setup();
+    renderApp({ route: '/incidents/abc' });
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Language' }), 'he');
+    expect(screen.getByRole('note')).toHaveTextContent('תרגיל');
+  });
+});
+
+describe('shell basics', () => {
+  test('has a skip link, a main landmark, and a link back to the list', () => {
+    renderApp({ route: '/incidents/abc' });
+    expect(screen.getByRole('link', { name: 'Skip to content' })).toHaveAttribute(
+      'href',
+      '#content',
+    );
+    expect(screen.getByRole('main')).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: 'Back to incidents' }).length).toBeGreaterThan(0);
+  });
+
+  test('an unknown route shows the not-found screen', () => {
+    renderApp({ route: '/nope' });
+    expect(screen.getByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
+  });
+});

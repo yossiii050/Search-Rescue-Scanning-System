@@ -1,0 +1,26 @@
+import { render } from '@testing-library/react';
+import { I18nextProvider } from 'react-i18next';
+import { MemoryRouter } from 'react-router';
+import type { ReactElement } from 'react';
+import { AppRoutes, createI18n } from '../features/app-shell';
+
+/** Render the app routes at `route` with the given language (conventions §9 rule 3). */
+export function renderApp(options: { lang?: string; route?: string } = {}) {
+  const i18n = createI18n({ stored: options.lang ?? 'en', preferred: [] });
+  return {
+    i18n,
+    ...render(
+      <I18nextProvider i18n={i18n}>
+        <MemoryRouter initialEntries={[options.route ?? '/']}>
+          <AppRoutes />
+        </MemoryRouter>
+      </I18nextProvider>,
+    ),
+  };
+}
+
+/** Render any element in a language, for component tests. */
+export function renderWithLocale(ui: ReactElement, options: { lang?: string } = {}) {
+  const i18n = createI18n({ stored: options.lang ?? 'en', preferred: [] });
+  return { i18n, ...render(<I18nextProvider i18n={i18n}>{ui}</I18nextProvider>) };
+}
