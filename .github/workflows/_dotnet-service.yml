@@ -1,0 +1,44 @@
+name: Reusable .NET service
+
+on:
+  workflow_call:
+    inputs:
+      path:
+        description: Service folder, for example services/telemetry
+        required: true
+        type: string
+      solution:
+        description: Solution file inside the folder
+        required: true
+        type: string
+      dockerfile:
+        description: Dockerfile inside the folder; empty to skip the image build
+        required: false
+        type: string
+        default: Dockerfile
+
+permissions:
+  contents: read
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ${{ inputs.path }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - run: dotnet restore ${{ inputs.solution }}
+      - run: dotnet build ${{ inputs.solution }} --no-restore --configuration Release
+      - run: dotnet test ${{ inputs.solution }} --no-build --configuration Release
+
+  docker:
+    if: ${{ inputs.dockerfile != '' }}
+    needs: build-test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f ${{ inputs.path }}/${{ inputs.dockerfile }} -t sar-image:ci ${{ inputs.path }}

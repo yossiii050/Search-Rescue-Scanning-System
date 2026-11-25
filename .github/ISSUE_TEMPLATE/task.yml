@@ -1,0 +1,38 @@
+name: Task
+description: A backlog task (docs/backlog)
+labels: ['type:task']
+body:
+  - type: input
+    id: owner
+    attributes:
+      label: Owner module
+      description: For example apps/c2-web / map-rendering
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+    validations:
+      required: true
+  - type: textarea
+    id: ac
+    attributes:
+      label: Acceptance criteria
+      description: A checklist, one item per criterion.
+      value: |
+        - [ ] 1.
+    validations:
+      required: true
+  - type: textarea
+    id: references
+    attributes:
+      label: References
+      description: SRS requirement IDs, ICD, ADR, backlog task ID.
+    validations:
+      required: true
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Dependencies
+      description: Issue links, for example "Blocked by #12".

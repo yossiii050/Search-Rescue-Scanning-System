@@ -1,0 +1,69 @@
+name: CI
+
+# Baseline checks on every PR and on main. They pass when there is nothing to build yet,
+# and start doing real work as soon as solutions and packages appear.
+# Per-service workflows with path filters call the reusable workflows (see README.md here).
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dotnet:
+    name: .NET build and test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Build and test all solutions
+        shell: bash
+        run: |
+          mapfile -t solutions < <(find . \( -name '*.sln' -o -name '*.slnx' \) \
+            -not -path './spikes/*' -not -path '*/node_modules/*' | sort)
+          if [ "${#solutions[@]}" -eq 0 ]; then
+            echo "No .NET solutions yet."
+            exit 0
+          fi
+          for sln in "${solutions[@]}"; do
+            echo "::group::$sln"
+            dotnet restore "$sln"
+            dotnet build "$sln" --no-restore --configuration Release
+            dotnet test "$sln" --no-build --configuration Release
+            echo "::endgroup::"
+          done
+
+  node:
+    name: Node format, lint, test, build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
+  secret-scan:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

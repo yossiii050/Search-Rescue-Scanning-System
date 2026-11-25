@@ -1,0 +1,27 @@
+name: Reusable TypeScript package or app
+
+on:
+  workflow_call:
+    inputs:
+      workspace:
+        description: npm workspace folder, for example apps/c2-web
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run lint --workspace ${{ inputs.workspace }} --if-present
+      - run: npm run typecheck --workspace ${{ inputs.workspace }} --if-present
+      - run: npm test --workspace ${{ inputs.workspace }} --if-present
+      - run: npm run build --workspace ${{ inputs.workspace }} --if-present
