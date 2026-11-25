@@ -536,7 +536,7 @@ Decisions not needed before Sprint 1. Each gets an ADR (or a recorded choice) wh
  
 | # | Decision | Needed by |
 |---|---|---|
-| DD-1 | Map tile and terrain data sources (hosted vs self-hosted PMTiles; DEM source) | Sprint 1 knowledge task (recorded here, ADR if self-hosting infrastructure is added). Proposed in `docs/research/map-sources.md`, pending Product Owner approval |
+| DD-1 | Map tile and terrain data sources (hosted vs self-hosted PMTiles; DEM source) | Sprint 1 knowledge task (recorded here, ADR if self-hosting infrastructure is added). **Decided 2026-11-25 (Product Owner):** Sprint 1 and exercises use OpenFreeMap hosted vector tiles with a project-owned dark style and Mapterhorn hosted terrain tiles; self-hosted Israel PMTiles (with its own ADR) is required before any real incident, commercial operation, or offline use. Details and rationale in `docs/research/map-sources.md`; conditions in OQ-012 |
 | DD-2 | C2 supporting libraries: state management, component library, animation, test runner | Sprint 1 (conventions document). Proposed in `docs/conventions/c2-web.md` §12, pending Product Owner approval |
 | DD-3 | Coverage algorithm: incremental union strategy, simplification for transport, tiling at growth capacity | Coverage sprint |
 | DD-4 | `sar.operations.*` event set and field real-time hub (`/hubs/field`) | Before Sprint 2 implementation (ICD) |

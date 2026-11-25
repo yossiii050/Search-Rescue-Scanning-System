@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Document | `docs/research/map-sources.md` |
-| Status | **Proposed — awaiting Product Owner approval (DD-1)** |
+| Status | **Approved by the Product Owner on 2026-11-25 (DD-1)** |
 | Date | 2026-11-25 |
 | Task | S1-01 (GitHub issue #2) |
 | Author | Antigravity (secondary agent) |
@@ -48,7 +48,7 @@ Per ADR-0009 (binding), the C2 web application uses **MapLibre GL JS** for the b
 
 ## 4. Proposal (Awaiting Product Owner Approval — DD-1)
 
-> **Status: Proposed.** This recommendation is **not yet approved**. `docs/architecture.md` (DD-1) will only be marked decided after Product Owner approval.
+> **Status: Approved** by the Product Owner on 2026-11-25 and recorded in `docs/architecture.md` (DD-1). The conditions in OQ-012 apply: hosted tiles for Sprint 1 and synthetic exercises only; self-hosted Israel PMTiles is required before real incidents, commercial operation, or offline use.
 
 ### 4.1 Proposed Selection for Sprint 1 / v1 (Development & Exercises)
 

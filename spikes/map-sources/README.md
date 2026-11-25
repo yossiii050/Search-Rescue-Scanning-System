@@ -4,7 +4,7 @@
 
 ## Purpose
 
-Demonstrates the proposed Sprint 1 map stack from [`docs/research/map-sources.md`](../../docs/research/map-sources.md) (DD-1, pending Product Owner approval):
+Demonstrates the approved Sprint 1 map stack from [`docs/research/map-sources.md`](../../docs/research/map-sources.md) (DD-1, approved by the Product Owner):
 
 - **Vector base map:** OpenFreeMap (`https://tiles.openfreemap.org/styles/dark`, OSM / OpenMapTiles schema) tuned to a dark operational slate palette with Hebrew/RTL text shaping (`@mapbox/mapbox-gl-rtl-text`).
 - **3D terrain & hillshade:** Mapterhorn (`https://tiles.mapterhorn.com/tilejson.json`, 512 px WebP Terrarium tiles: Copernicus GLO-30 at z0–z12 + ASTER-derived `isr10` at z13 over Israel).
