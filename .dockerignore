@@ -1,0 +1,11 @@
+# Docker build context is the repository root for services that use shared libraries (S2-03).
+**/bin
+**/obj
+**/node_modules
+.git
+.github
+docs
+spikes
+apps
+packages
+tools
