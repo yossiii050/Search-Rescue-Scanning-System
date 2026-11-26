@@ -16,6 +16,8 @@ public sealed class FakeBackend : HttpMessageHandler
     private readonly Dictionary<Guid, Participation> _participations = [];
     private readonly Dictionary<Guid, Guid> _byRequest = [];
     private readonly List<(Guid Participation, long Seq, double Lat, double Lon)> _reports = [];
+    private readonly List<(Guid Participation, LocationReport Report)> _fullReports = [];
+    private readonly List<string> _rawBatches = [];
     private readonly Dictionary<Guid, int> _failuresToInject = [];
     private readonly Dictionary<Guid, Guid> _batchOwners = [];
     private int _createCalls;
@@ -54,6 +56,10 @@ public sealed class FakeBackend : HttpMessageHandler
 
     public IReadOnlyList<(double Lat, double Lon)> Positions(Guid participation) { lock (_gate) { return [.. _reports.Where(r => r.Participation == participation).Select(r => (r.Lat, r.Lon))]; } }
 
+    public IReadOnlyList<LocationReport> Reports(Guid participation) { lock (_gate) { return [.. _fullReports.Where(r => r.Participation == participation).Select(r => r.Report)]; } }
+
+    public IReadOnlyList<string> RawBatches() { lock (_gate) { return [.. _rawBatches]; } }
+
     public int ReportCount() { lock (_gate) { return _reports.Count; } }
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -75,6 +81,7 @@ public sealed class FakeBackend : HttpMessageHandler
 
             if (request.Method == HttpMethod.Post && segments is ["v1", "telemetry", "batches"])
             {
+                _rawBatches.Add(body!);
                 return Upload(JsonSerializer.Deserialize<LocationBatch>(body!, ContractJson.Options)!);
             }
         }
@@ -179,9 +186,22 @@ public sealed class FakeBackend : HttpMessageHandler
 
         _batchOwners[batch.BatchId] = batch.ParticipationId;
 
-        if (participation.State != "scanning")
+        if (participation.State == "checked-out")
         {
             return Problem(HttpStatusCode.Forbidden, "participation.ended");
+        }
+
+        if (participation.State != "scanning")
+        {
+            return Json(HttpStatusCode.OK, new BatchResult
+            {
+                BatchId = batch.BatchId,
+                AcceptedCount = 0,
+                DuplicateCount = 0,
+                Rejected = [.. batch.Reports.Select(r => new RejectedReport { Seq = r.Seq, ReasonCode = "report.outside-collection-window" })],
+                ServerTime = DateTimeOffset.UtcNow,
+                Downlink = new Downlink { Messages = [], Collection = new DownlinkCollection { Mode = "stop" }, ConfigVersion = 1 },
+            });
         }
 
         if (StopAnswersBeforeScanning > 0 && _stopAnswers.GetValueOrDefault(batch.ParticipationId) < StopAnswersBeforeScanning)
@@ -201,6 +221,7 @@ public sealed class FakeBackend : HttpMessageHandler
         foreach (var report in batch.Reports)
         {
             _reports.Add((batch.ParticipationId, report.Seq, report.Lat, report.Lon));
+            _fullReports.Add((batch.ParticipationId, report));
         }
 
         return Json(HttpStatusCode.OK, new BatchResult

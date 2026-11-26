@@ -2,6 +2,12 @@ using System.Text.Json.Serialization;
 
 namespace Sar.Simulator.Api;
 
+public static class MovementModels
+{
+    public const string LaneSweep = "lane-sweep";
+    public const string RandomWalk = "random-walk";
+}
+
 /// <summary>Body of <c>POST /v1/simulator/runs</c>. The control API is internal to the demo tooling (docs/icd/README.md); see the simulator README.</summary>
 public sealed record StartRunRequest
 {
@@ -14,6 +20,12 @@ public sealed record StartRunRequest
     public long Seed { get; init; }
 
     public required RunArea Area { get; init; }
+
+    /// <summary>Movement model: <c>lane-sweep</c> (default, S3-10) or <c>random-walk</c>.</summary>
+    public string Model { get; init; } = MovementModels.LaneSweep;
+
+    /// <summary>Lane spacing in meters for <c>lane-sweep</c> (default: 20 m incident sweep width).</summary>
+    public double LaneSpacingM { get; init; } = 20;
 
     public double SamplingIntervalSec { get; init; } = 2;
 
@@ -28,6 +40,41 @@ public sealed record RunArea
     public required double Lon { get; init; }
 
     public required double RadiusM { get; init; }
+}
+
+/// <summary>Body of <c>POST /v1/simulator/runs/{runId}/searchers/{participationId}/speed-burst</c> (S3-10).</summary>
+public sealed record SpeedBurstRequest
+{
+    public required double SpeedKmh { get; init; }
+
+    public required double DurationSec { get; init; }
+}
+
+/// <summary>Body of <c>POST /v1/simulator/runs/{runId}/searchers/{participationId}/jump</c> (S3-10).</summary>
+public sealed record JumpRequest
+{
+    public required double DistanceM { get; init; }
+}
+
+/// <summary>Body of <c>POST /v1/simulator/runs/{runId}/searchers/{participationId}/degrade-accuracy</c> (S3-10).</summary>
+public sealed record DegradeAccuracyRequest
+{
+    public required double AccuracyM { get; init; }
+
+    public required double DurationSec { get; init; }
+}
+
+/// <summary>Body of <c>POST /v1/simulator/runs/{runId}/searchers/{participationId}/state</c> (S3-10).</summary>
+public sealed record SetSearcherStateRequest
+{
+    /// <summary>Target participation state in <c>operations</c>: <c>paused</c> or <c>scanning</c>.</summary>
+    public string? TargetState { get; init; }
+
+    /// <summary>Alias for <see cref="TargetState"/> when callers send <c>{ "state": "paused" }</c>.</summary>
+    public string? State { get; init; }
+
+    [JsonIgnore]
+    public string? EffectiveState => !string.IsNullOrWhiteSpace(TargetState) ? TargetState : State;
 }
 
 public static class SearcherStates
@@ -54,6 +101,9 @@ public sealed record SearcherStatus
     public required string SourceId { get; init; }
 
     public required string State { get; init; }
+
+    /// <summary>Participation state in <c>operations</c> (<c>scanning</c> or <c>paused</c> while active).</summary>
+    public string ParticipationState { get; init; } = "scanning";
 
     public required int BufferedReports { get; init; }
 

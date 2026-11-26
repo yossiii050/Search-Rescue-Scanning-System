@@ -16,6 +16,7 @@ internal sealed partial class SearcherWorker
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(250);
 
     private readonly SimulatedLocationSource _source;
+    private readonly ScenarioInjectionMovementModel _injections;
     private readonly TimeProvider _time;
     private readonly IRandomSource _random;
     private readonly ILogger _logger;
@@ -24,16 +25,26 @@ internal sealed partial class SearcherWorker
     private readonly Lock _stateGate = new();
     private volatile bool _paused;
     private string _state = SearcherStates.Running;
+    private string _participationState = "scanning";
+    private long _version;
     private long _uploaded;
     private volatile int _failures;
     private volatile string? _lastReasonCode;
     private TimeSpan _backoff;
     private DateTimeOffset _retryAt;
 
-    public SearcherWorker(SimulatedLocationSource source, string displayName, TimeProvider time, IRandomSource random, ILogger logger, TimeSpan startGrace)
+    public SearcherWorker(
+        SimulatedLocationSource source,
+        ScenarioInjectionMovementModel injections,
+        string displayName,
+        TimeProvider time,
+        IRandomSource random,
+        ILogger logger,
+        TimeSpan startGrace)
     {
         _startGrace = startGrace;
         _source = source;
+        _injections = injections;
         DisplayName = displayName;
         _time = time;
         _random = random;
@@ -45,7 +56,34 @@ internal sealed partial class SearcherWorker
     public string DisplayName { get; }
 
     /// <summary>The participation version after the last state change made by the run (optimistic concurrency, ADR-0015).</summary>
-    public long Version { get; set; }
+    public long Version
+    {
+        get { lock (_stateGate) { return _version; } }
+        set { lock (_stateGate) { _version = value; } }
+    }
+
+    public string ParticipationState
+    {
+        get { lock (_stateGate) { return _participationState; } }
+    }
+
+    public void UpdateParticipation(string state, long version)
+    {
+        lock (_stateGate)
+        {
+            _participationState = state;
+            _version = version;
+        }
+    }
+
+    public void InjectSpeedBurst(double speedKmh, TimeSpan duration) =>
+        _injections.InjectSpeedBurst(speedKmh, duration);
+
+    public void InjectJump(double distanceMeters) =>
+        _injections.InjectJump(distanceMeters);
+
+    public void InjectDegradeAccuracy(double accuracyMeters, TimeSpan duration) =>
+        _injections.InjectDegradeAccuracy(accuracyMeters, duration);
 
     public bool IsPaused => _paused;
 
@@ -106,6 +144,7 @@ internal sealed partial class SearcherWorker
         DisplayName = DisplayName,
         SourceId = _source.SourceId,
         State = State,
+        ParticipationState = ParticipationState,
         BufferedReports = _source.BufferedReportCount,
         NextSeq = _source.NextSequenceNumber,
         Uploaded = Interlocked.Read(ref _uploaded),
@@ -128,7 +167,11 @@ internal sealed partial class SearcherWorker
                 var now = _time.GetUtcNow();
                 if (now >= nextSample)
                 {
-                    _source.Sample();
+                    if (!string.Equals(ParticipationState, "paused", StringComparison.Ordinal))
+                    {
+                        _source.Sample();
+                    }
+
                     nextSample = now + _source.SamplingInterval;
                 }
 
@@ -168,6 +211,12 @@ internal sealed partial class SearcherWorker
             _lastReasonCode = null;
             if (string.Equals(_source.CollectionMode, "stop", StringComparison.Ordinal))
             {
+                if (string.Equals(ParticipationState, "paused", StringComparison.Ordinal))
+                {
+                    // The participation is temporarily Paused in operations (FR-515 AC 1): stay alive so setting it back to Scanning resumes.
+                    return null;
+                }
+
                 if (Interlocked.Read(ref _uploaded) == 0 && _time.GetUtcNow() - _startedAt < _startGrace)
                 {
                     // Telemetry has not learned that the participation is scanning yet (OQ-019): its window is still closed. The reports of

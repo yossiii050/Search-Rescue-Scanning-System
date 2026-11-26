@@ -110,6 +110,85 @@ public sealed partial class RunManager(
         return run.Status();
     }
 
+    public RunStatus SpeedBurst(Guid runId, Guid participationId, SpeedBurstRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (!double.IsFinite(request.SpeedKmh) || request.SpeedKmh <= 0 || !double.IsFinite(request.DurationSec) || request.DurationSec <= 0)
+        {
+            throw new ControlException(400, ControlReasonCodes.SchemaInvalid);
+        }
+
+        var run = Find(runId);
+        var worker = run.Worker(participationId) ?? throw new ControlException(404, ControlReasonCodes.SearcherNotFound);
+        worker.InjectSpeedBurst(request.SpeedKmh, TimeSpan.FromSeconds(request.DurationSec));
+        return run.Status();
+    }
+
+    public RunStatus Jump(Guid runId, Guid participationId, JumpRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (!double.IsFinite(request.DistanceM) || request.DistanceM <= 0)
+        {
+            throw new ControlException(400, ControlReasonCodes.SchemaInvalid);
+        }
+
+        var run = Find(runId);
+        var worker = run.Worker(participationId) ?? throw new ControlException(404, ControlReasonCodes.SearcherNotFound);
+        worker.InjectJump(request.DistanceM);
+        return run.Status();
+    }
+
+    public RunStatus DegradeAccuracy(Guid runId, Guid participationId, DegradeAccuracyRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (!double.IsFinite(request.AccuracyM) || request.AccuracyM <= 0 || !double.IsFinite(request.DurationSec) || request.DurationSec <= 0)
+        {
+            throw new ControlException(400, ControlReasonCodes.SchemaInvalid);
+        }
+
+        var run = Find(runId);
+        var worker = run.Worker(participationId) ?? throw new ControlException(404, ControlReasonCodes.SearcherNotFound);
+        worker.InjectDegradeAccuracy(request.AccuracyM, TimeSpan.FromSeconds(request.DurationSec));
+        return run.Status();
+    }
+
+    /// <summary>
+    /// Sets a searcher's participation state in <c>operations</c> to <c>paused</c> or <c>scanning</c> (S3-10, ICD-004 section 1.4).
+    /// Retries once at the current version on a <c>409</c> version conflict.
+    /// </summary>
+    public async Task<RunStatus> SetParticipationStateAsync(Guid runId, Guid participationId, string targetState, CancellationToken cancellationToken)
+    {
+        if (targetState is not ("paused" or "scanning"))
+        {
+            throw new ControlException(400, ControlReasonCodes.SchemaInvalid);
+        }
+
+        var run = Find(runId);
+        var worker = run.Worker(participationId) ?? throw new ControlException(404, ControlReasonCodes.SearcherNotFound);
+        var version = worker.Version;
+
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                var updated = await operations.ChangeParticipationStateAsync(
+                    participationId,
+                    new ChangeParticipationStateRequest { TargetState = targetState, ExpectedVersion = version },
+                    cancellationToken).ConfigureAwait(false);
+                worker.UpdateParticipation(updated.State, updated.Version);
+                return run.Status();
+            }
+            catch (SarApiException error) when (error.Status == System.Net.HttpStatusCode.Conflict && attempt == 0 && CurrentVersion(error) is { } current)
+            {
+                version = current;
+            }
+            catch (Exception error)
+            {
+                throw Translate(error);
+            }
+        }
+    }
+
     /// <summary>
     /// Stops the uploads of every searcher, then checks out the participations (FR-513). Stopping a stopped run changes nothing, unless
     /// some participations could not be checked out: then stopping again tries those again.
@@ -183,6 +262,18 @@ public sealed partial class RunManager(
         var seed = unchecked(run.Request.Seed + (index * 7919L));
         var batchIdSeed = unchecked(BitConverter.ToInt64(run.RunId.ToByteArray(), 0) ^ BitConverter.ToInt64(run.RunId.ToByteArray(), 8) ^ (index * 104729L));
         var movementRandom = new SeededRandomSource(seed);
+        IMovementModel baseMovement = string.Equals(run.Request.Model, MovementModels.RandomWalk, StringComparison.Ordinal)
+            ? new RandomWalkMovementModel(area, movementRandom)
+            : new LaneSweepMovementModel(
+                area,
+                movementRandom,
+                new LaneSweepOptions
+                {
+                    SearcherIndex = index - 1,
+                    SearcherCount = run.Request.Count,
+                    LaneSpacingMeters = run.Request.LaneSpacingM,
+                });
+        var injections = new ScenarioInjectionMovementModel(baseMovement);
         var source = new SimulatedLocationSource(
             new SimulatedSourceOptions
             {
@@ -191,11 +282,20 @@ public sealed partial class RunManager(
                 SamplingInterval = TimeSpan.FromSeconds(run.Request.SamplingIntervalSec),
                 UploadInterval = TimeSpan.FromSeconds(run.Request.UploadIntervalSec),
             },
-            new RandomWalkMovementModel(area, movementRandom),
+            injections,
             telemetry,
             new SeededRandomSource(batchIdSeed),
             time);
-        return new SearcherWorker(source, name, time, new SeededRandomSource(unchecked(seed ^ 0x2545F4914F6CDD1DL)), loggers.CreateLogger<SearcherWorker>(), TimeSpan.FromSeconds(options.Value.CollectionStartGraceSec)) { Version = scanning.Version };
+        var worker = new SearcherWorker(
+            source,
+            injections,
+            name,
+            time,
+            new SeededRandomSource(unchecked(seed ^ 0x2545F4914F6CDD1DL)),
+            loggers.CreateLogger<SearcherWorker>(),
+            TimeSpan.FromSeconds(options.Value.CollectionStartGraceSec));
+        worker.UpdateParticipation(scanning.State, scanning.Version);
+        return worker;
     }
 
     /// <summary>
@@ -248,7 +348,7 @@ public sealed partial class RunManager(
             {
                 version = current; // something else changed the participation: check it out at its current version
             }
-            catch (SarApiException error) when (error.ReasonCode == "state.transition-not-allowed")
+            catch (SarApiException error) when (error.ReasonCode is "state.transition-not-allowed" or "participation.transition-not-allowed")
             {
                 return; // already checked out
             }
@@ -262,9 +362,12 @@ public sealed partial class RunManager(
     {
         if (request.IncidentId == Guid.Empty
             || request.Count < 1
+            || request.Area is null
             || !double.IsFinite(request.Area.Lat) || request.Area.Lat is < -90 or > 90
             || !double.IsFinite(request.Area.Lon) || request.Area.Lon is < -180 or > 180
             || !double.IsFinite(request.Area.RadiusM) || request.Area.RadiusM <= 0
+            || request.Model is not (MovementModels.LaneSweep or MovementModels.RandomWalk)
+            || !double.IsFinite(request.LaneSpacingM) || request.LaneSpacingM <= 0
             || !double.IsFinite(request.SamplingIntervalSec) || request.SamplingIntervalSec <= 0
             || !double.IsFinite(request.UploadIntervalSec) || request.UploadIntervalSec <= 0)
         {
