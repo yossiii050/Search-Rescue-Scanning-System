@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.Extensions.Options;
 using Sar.Authorization;
 using Sar.Authorization.Identity;
 using Sar.Contracts;
@@ -10,7 +11,7 @@ namespace Sar.RealtimeGateway.Api;
 /// <c>/hubs/c2</c> (ICD-002 section 2, ADR-0005). The client subscribes to an incident, loads the snapshots, and applies the messages the
 /// gateway pushes with <c>onMessage</c>. Live delivery is a speed channel: the snapshot endpoints are the recovery path.
 /// </summary>
-public sealed class C2Hub(SubscriptionRegistry registry, LiveFeedPipeline pipeline, KnownIncidents incidents, IIdentityStore identities, TimeProvider time) : Hub
+public sealed class C2Hub(SubscriptionRegistry registry, LiveFeedPipeline pipeline, KnownIncidents incidents, IIdentityStore identities, IOptions<GatewayOptions> options, TimeProvider time) : Hub
 {
     /// <summary>The SignalR group of the C2 connections of an incident (ADR-0005 rule 3).</summary>
     public static string GroupOf(Guid incidentId) => $"incident:{incidentId:D}:c2";
@@ -20,7 +21,7 @@ public sealed class C2Hub(SubscriptionRegistry registry, LiveFeedPipeline pipeli
     public async Task<SubscribeIncidentResult> SubscribeIncident(Guid incidentId)
     {
         // FR-119 (ICD-002 section 2.2 rule 3): a C2 role sees every existing incident without assignment; an unknown incident is refused.
-        if (!incidents.Contains(incidentId))
+        if (!await incidents.WaitForAsync(incidentId, TimeSpan.FromMilliseconds(options.Value.IncidentLookupWaitMs), Context.ConnectionAborted).ConfigureAwait(false))
         {
             throw new HubException("incident.not-found");
         }
