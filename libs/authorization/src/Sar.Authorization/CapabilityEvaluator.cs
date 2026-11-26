@@ -7,11 +7,17 @@ namespace Sar.Authorization;
 public static class SarClaimTypes
 {
     public const string Bundle = "sar:bundle";
+
+    /// <summary>Actor identifier of the caller (ICD-005 section 1.8): the user's <c>sub</c> or <c>client:&lt;clientId&gt;</c>.</summary>
+    public const string Actor = "sar:actor";
+
+    /// <summary>Present (value <c>true</c>) when the identity read model says the user is blocked.</summary>
+    public const string Blocked = "sar:blocked";
 }
 
 /// <summary>Outcome of an authorization check.</summary>
 /// <param name="Granted">True when the principal holds the capability in this scope.</param>
-/// <param name="Reason">Reason code when denied: <c>auth.token-invalid</c>, <c>capability.missing</c>, or <c>capability.scope-not-satisfied</c>.</param>
+/// <param name="Reason">Reason code when denied: <c>auth.token-invalid</c>, <c>auth.user-blocked</c>, <c>capability.missing</c>, or <c>capability.scope-not-satisfied</c>.</param>
 public readonly record struct AuthorizationDecision(bool Granted, string? Reason)
 {
     public static AuthorizationDecision Allow { get; } = new(true, null);
@@ -42,6 +48,11 @@ public sealed class CapabilityEvaluator(IOptions<AuthorizationOptions> options) 
             return AuthorizationDecision.Deny(DenyReasons.Unauthenticated);
         }
 
+        if (principal.HasClaim(SarClaimTypes.Blocked, "true"))
+        {
+            return AuthorizationDecision.Deny(DenyReasons.UserBlocked);
+        }
+
         var held = false;
         foreach (var bundle in principal.FindAll(SarClaimTypes.Bundle).Select(c => c.Value))
         {
@@ -70,4 +81,5 @@ public static class DenyReasons
     public const string Unauthenticated = "auth.token-invalid";
     public const string CapabilityMissing = "capability.missing";
     public const string ScopeNotSatisfied = "capability.scope-not-satisfied";
+    public const string UserBlocked = "auth.user-blocked";
 }

@@ -16,6 +16,7 @@ public static partial class SecurityLog
         return factory.CreateLogger(Category);
     }
 
-    [LoggerMessage(EventId = 5001, Level = LogLevel.Warning, Message = "Authorization denied: subject {Subject} lacks {Capability} ({Reason})")]
-    public static partial void Denied(ILogger logger, string subject, string capability, string reason);
+    /// <summary>One record per rejection (NFR-605, ADR-0019 rule 11): the log time, the subject, the source (client address), the capability, and the reason code.</summary>
+    [LoggerMessage(EventId = 5001, Level = LogLevel.Warning, Message = "Authorization denied: subject {Subject} from {Source} lacks {Capability} ({Reason})")]
+    public static partial void Denied(ILogger logger, string subject, string source, string capability, string reason);
 }

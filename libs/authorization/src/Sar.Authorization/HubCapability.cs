@@ -65,7 +65,7 @@ public sealed class CapabilityHubFilter(ICapabilityEvaluator evaluator, ILoggerF
 
     private void Deny(System.Security.Claims.ClaimsPrincipal principal, string what, string reason)
     {
-        SecurityLog.Denied(SecurityLog.Create(loggers), principal.Identity?.Name ?? "anonymous", what, reason);
+        SecurityLog.Denied(SecurityLog.Create(loggers), ActorIdentity.Of(principal) ?? "anonymous", "hub", what, reason);
         throw new HubException(reason);
     }
 }
