@@ -104,3 +104,9 @@ Producer: `coverage`. Consumer: `realtime-gateway` (forwarded as ICD-002 `covera
 ## 4. Dependencies on Planned Events
 `telemetry` needs, from `operations`, the participation-to-incident mapping and the collection windows (state changes, safety tracking, end of participation, incident closure) to apply ICD-001 §2.3 rules 3 without synchronous calls (NFR-803). These `sar.operations.*` events are specified in ICD-004. `coverage` consumes the same events for collection windows, attribution, the search area, and coverage settings (ICD-004 v0.2 §2.2, §2.3).
  
+
+## 5. Open Points
+
+| # | Point | Resolution plan |
+|---|---|---|
+| ICD3-OP-1 | `sar.telemetry.source-flagged.v1` does not carry `commStatus` and `lastDataReceivedAt`, so `realtime-gateway` needs in-memory state to forward a flag change (ICD-002 §5.2, OQ-020). | Add them as optional fields (additive) when `telemetry` or `realtime-gateway` next changes this path; the gateway then maps the event without memory. Not scheduled; no visible defect in the meantime. |
