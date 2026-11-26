@@ -17,7 +17,7 @@ namespace Sar.RealtimeGateway.Core;
 /// no false gap (ICD-002 section 1, merged messages).
 /// </para>
 /// </summary>
-public sealed partial class LiveFeedPipeline(ILiveMessageSink sink, ISubscriptionRegistry subscriptions, TimeProvider time, ILogger<LiveFeedPipeline> logger)
+public sealed partial class LiveFeedPipeline(ILiveMessageSink sink, ISubscriptionRegistry subscriptions, TimeProvider time, LiveFeedOptions options, ILogger<LiveFeedPipeline> logger) : IDisposable
 {
     private readonly ConcurrentDictionary<(Guid Incident, string Stream), StreamState> _streams = new();
     private readonly ConcurrentDictionary<(Guid Incident, Guid Participation), ParticipantState> _participants = new();
@@ -55,21 +55,31 @@ public sealed partial class LiveFeedPipeline(ILiveMessageSink sink, ISubscriptio
                 if (seq > last + 1)
                 {
                     LogGap(envelope.IncidentId, stream, last, seq);
+                    await FlushAsync(state, envelope.IncidentId, cancellationToken).ConfigureAwait(false);
                     await SendResyncAsync(envelope.IncidentId, stream, cancellationToken).ConfigureAwait(false);
                     state.AbsorbedFrom = null; // the skipped events are missing, not absorbed
                 }
             }
 
-            var now = time.GetUtcNow();
-            var message = Map(envelope, seq, now);
-            if (message is null)
+            if (envelope.Type == ConsumedEvents.ReportsAccepted)
             {
-                state.AbsorbedFrom ??= seq;
+                // Positions are batched per incident (ICD-002 section 5.1): the latest position per participation inside the window.
+                AddToBatch(state, envelope.IncidentId, LiveMessageMapper.LatestPosition(envelope), seq);
             }
             else
             {
-                await sink.SendAsync(WithFromSeq(message, state.AbsorbedFrom, seq), cancellationToken).ConfigureAwait(false);
-                state.AbsorbedFrom = null;
+                var message = Map(envelope, seq, time.GetUtcNow());
+                if (message is null)
+                {
+                    state.AbsorbedFrom ??= seq;
+                }
+                else
+                {
+                    // A message of this stream leaves after the pending batch, so messages leave in ascending sequence order (ICD-002 section 1).
+                    await FlushAsync(state, envelope.IncidentId, cancellationToken).ConfigureAwait(false);
+                    await sink.SendAsync(WithFromSeq(message, state.AbsorbedFrom, seq), cancellationToken).ConfigureAwait(false);
+                    state.AbsorbedFrom = null;
+                }
             }
 
             state.LastSeen = seq;
@@ -99,6 +109,7 @@ public sealed partial class LiveFeedPipeline(ILiveMessageSink sink, ISubscriptio
             {
                 state.LastSeen = null;
                 state.AbsorbedFrom = null;
+                state.DropBatch(); // the clients reload the stream: a batch from before the restart is stale
                 if (subscribed.Contains(key.Incident))
                 {
                     await SendResyncAsync(key.Incident, stream, cancellationToken).ConfigureAwait(false);
@@ -116,13 +127,113 @@ public sealed partial class LiveFeedPipeline(ILiveMessageSink sink, ISubscriptio
         }
     }
 
+    private void AddToBatch(StreamState state, Guid incidentId, ParticipantPosition? position, long seq)
+    {
+        if (position is null)
+        {
+            state.AbsorbedFrom ??= seq; // nothing to show, but the sequence is used
+            return;
+        }
+
+        var batch = state.Batch ??= new PositionBatch();
+        // The batch covers every sequence since the last message: absorbed events before it count as merged.
+        batch.FromSeq ??= state.AbsorbedFrom ?? seq;
+        batch.Seq = seq;
+        state.AbsorbedFrom = null;
+        if (!batch.Latest.TryGetValue(position.ParticipationId, out var current) || position.DeviceTime >= current.DeviceTime)
+        {
+            batch.Latest[position.ParticipationId] = position;
+        }
+
+        Arm(state, incidentId);
+    }
+
+    /// <summary>Starts the window timer of the pending batch unless one is running. The caller holds the stream lock.</summary>
+    private void Arm(StreamState state, Guid incidentId)
+    {
+        if (state.Timer is not null)
+        {
+            return;
+        }
+
+        // The callback knows which arming it belongs to: a callback that was waiting for the lock while a forced flush ended its
+        // window must not flush the next batch early (at most one message per window).
+        var token = new object();
+        state.TimerToken = token;
+        state.Timer = time.CreateTimer(_ => _ = FlushOnTimerAsync(state, incidentId, token), null, options.PositionBatchWindow, Timeout.InfiniteTimeSpan);
+    }
+
+    private async Task FlushOnTimerAsync(StreamState state, Guid incidentId, object token)
+    {
+        try
+        {
+            await state.Lock.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                if (!ReferenceEquals(state.TimerToken, token))
+                {
+                    return; // this window ended already (forced flush, restart)
+                }
+
+                await FlushAsync(state, incidentId, CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (Exception error)
+            {
+                LogFlushFailed(error, incidentId);
+                if (state.Batch is not null && ReferenceEquals(state.TimerToken, token))
+                {
+                    state.DisarmTimer();
+                    Arm(state, incidentId); // the batch is kept and retried in the next window
+                }
+            }
+            finally
+            {
+                state.Lock.Release();
+            }
+        }
+        catch (ObjectDisposedException)
+        {
+            // the host is stopping
+        }
+    }
+
+    /// <summary>Sends the pending position batch, if any. The caller holds the stream lock.</summary>
+    private async ValueTask FlushAsync(StreamState state, Guid incidentId, CancellationToken cancellationToken)
+    {
+        if (state.Batch is not { } batch)
+        {
+            return;
+        }
+
+        var message = new LiveMessagePositions
+        {
+            IncidentId = incidentId,
+            Seq = batch.Seq,
+            FromSeq = batch.FromSeq < batch.Seq ? batch.FromSeq : null,
+            Time = time.GetUtcNow(),
+            Data = new PositionsData { Items = [.. batch.Latest.Values] },
+        };
+        await sink.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        // After the send: a failed send keeps the batch and its running (or re-armed) timer for the next window.
+        state.DisarmTimer();
+        state.Batch = null;
+    }
+
+    public void Dispose()
+    {
+        foreach (var state in _streams.Values)
+        {
+            state.DropBatch();
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Sending the position batch of incident {IncidentId} failed; it is retried in the next window")]
+    private partial void LogFlushFailed(Exception error, Guid incidentId);
+
     private AnyLiveMessage? Map(EventEnvelope envelope, long seq, DateTimeOffset now)
     {
         switch (envelope.Type)
         {
-            case ConsumedEvents.ReportsAccepted:
-                return LiveMessageMapper.Positions(envelope, seq, now);
-
             case ConsumedEvents.CommStatusChanged:
                 {
                     var data = LiveMessageMapper.CommStatus(envelope);
@@ -195,6 +306,34 @@ public sealed partial class LiveFeedPipeline(ILiveMessageSink sink, ISubscriptio
         }
 
         public long? AbsorbedFrom { get; set; }
+
+        public PositionBatch? Batch { get; set; }
+
+        public ITimer? Timer { get; set; }
+
+        public object? TimerToken { get; set; }
+
+        public void DisarmTimer()
+        {
+            Timer?.Dispose();
+            Timer = null;
+            TimerToken = null;
+        }
+
+        public void DropBatch()
+        {
+            DisarmTimer();
+            Batch = null;
+        }
+    }
+
+    private sealed class PositionBatch
+    {
+        public Dictionary<Guid, ParticipantPosition> Latest { get; } = [];
+
+        public long? FromSeq { get; set; }
+
+        public long Seq { get; set; }
     }
 
     private sealed class ParticipantState

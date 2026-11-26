@@ -94,6 +94,7 @@ public sealed class GatewayFactory : WebApplicationFactory<Program>
         builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["Sar:Messaging:Url"] = "nats://127.0.0.1:1", // not used: the bus is replaced
+            ["Sar:RealtimeGateway:PositionBatchWindowMs"] = "50",
             ["Sar:Authorization:Development:Enabled"] = "true",
             ["Sar:Authorization:Development:Principals:viewer:0"] = "c2-operator",
             ["Sar:Authorization:Development:Principals:outsider:0"] = "trained",

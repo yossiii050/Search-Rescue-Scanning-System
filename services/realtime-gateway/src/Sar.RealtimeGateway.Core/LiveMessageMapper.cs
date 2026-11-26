@@ -33,26 +33,11 @@ public static class ConsumedEvents
 /// <summary>Maps producer events to live messages (ICD-002 section 5). Pure: no state, no I/O.</summary>
 public static class LiveMessageMapper
 {
-    /// <summary>
-    /// <c>participant.positions.v1</c> with the latest position (by <c>deviceTime</c>) of the reports of one event. Null when the event has no
-    /// reports (the contract requires at least one).
-    /// </summary>
-    public static LiveMessagePositions? Positions(EventEnvelope envelope, long seq, DateTimeOffset now)
+    /// <summary>The latest position (by <c>deviceTime</c>) of the reports of one event, or null when it has no reports (the contract requires at least one).</summary>
+    public static ParticipantPosition? LatestPosition(EventEnvelope envelope)
     {
         var data = Read<ReportsAcceptedData>(envelope);
-        var latest = data.Reports.MaxBy(r => r.DeviceTime);
-        if (latest is null)
-        {
-            return null;
-        }
-
-        return new LiveMessagePositions
-        {
-            IncidentId = envelope.IncidentId,
-            Seq = seq,
-            Time = now,
-            Data = new PositionsData { Items = [ToPosition(data.ParticipationId, data.SourceType, latest)] },
-        };
+        return data.Reports.MaxBy(r => r.DeviceTime) is { } latest ? ToPosition(data.ParticipationId, data.SourceType, latest) : null;
     }
 
     /// <summary>The position of a participation as the C2 displays it (ICD-002 section 5.1).</summary>
