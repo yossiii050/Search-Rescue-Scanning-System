@@ -13,6 +13,8 @@ export type FeedConfig =
       hubUrl: string;
       clock: Clock;
       getAccessToken?: () => string | undefined | Promise<string | undefined>;
+      /** Called when the hub closes with `session.revoked` (ICD-002 v0.5 §2.2 rule 4). */
+      onSessionRevoked?: () => void;
     };
 
 /**

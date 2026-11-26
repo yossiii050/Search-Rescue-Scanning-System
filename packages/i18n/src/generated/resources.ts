@@ -21,7 +21,7 @@ export const languages: readonly LanguageInfo[] = [
   }
 ];
 
-export const namespaces: readonly string[] = ["app-shell","codes","common","map-rendering","panels"];
+export const namespaces: readonly string[] = ["app-shell","auth","codes","common","map-rendering","panels"];
 
 export const resources: Record<string, Record<string, Record<string, unknown>>> = {
   "en": {
@@ -58,6 +58,26 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       "notFound": {
         "title": "Page not found",
         "backToList": "Back to incidents"
+      }
+    },
+    "auth": {
+      "loading": "Checking session…",
+      "redirecting": "Redirecting to sign in…",
+      "signIn": "Sign in",
+      "signOut": "Sign out",
+      "noAccess": {
+        "title": "No C2 access",
+        "body": "Your account is active, but it does not have permission to open the Command and Control map. Contact a system administrator if you need C2 access.",
+        "signedInAs": "Signed in as"
+      },
+      "revoked": {
+        "title": "Session ended",
+        "body": "Your session is no longer active. Sign in again to continue, or contact your administrator if access is unavailable.",
+        "idleBody": "Your session expired after a period of inactivity. Sign in again to continue."
+      },
+      "callbackError": {
+        "title": "Sign-in could not be completed",
+        "body": "The sign-in response could not be verified. Please try signing in again."
       }
     },
     "codes": {
@@ -349,6 +369,26 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       "notFound": {
         "title": "הדף לא נמצא",
         "backToList": "חזרה לאירועים"
+      }
+    },
+    "auth": {
+      "loading": "בודק הפעלה…",
+      "redirecting": "מעביר למסך ההתחברות…",
+      "signIn": "התחברות",
+      "signOut": "התנתקות",
+      "noAccess": {
+        "title": "אין הרשאת גישה למערכת השו״ב",
+        "body": "החשבון שלך פעיל, אך אין לו הרשאה לפתוח את מפת השליטה והבקרה. פנה למנהל המערכת אם נדרשת לך גישה לשו״ב.",
+        "signedInAs": "מחובר כ-"
+      },
+      "revoked": {
+        "title": "ההפעלה הסתיימה",
+        "body": "ההפעלה שלך אינה פעילה עוד. התחבר מחדש כדי להמשיך, או פנה למנהל המערכת אם הגישה אינה זמינה.",
+        "idleBody": "תוקף ההפעלה פג לאחר חוסר פעילות. התחבר מחדש כדי להמשיך."
+      },
+      "callbackError": {
+        "title": "לא ניתן להשלים את ההתחברות",
+        "body": "לא ניתן היה לאמת את תשובת ההתחברות. נסה להתחבר שוב."
       }
     },
     "codes": {

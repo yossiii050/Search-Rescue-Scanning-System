@@ -7,11 +7,12 @@ const npm = (names) => `(^|/)node_modules/${names}(/|$)|^${names}(/|$)`;
 
 // Features and the features each may import (besides shared and @sar/contracts), conventions §2.1.
 const ALLOWED = {
+  auth: [],
   'live-feed': [],
   'incident-state': ['live-feed'],
   'map-layers': ['incident-state'],
   'map-rendering': ['map-layers'],
-  panels: ['incident-state', 'map-layers', 'commands'],
+  panels: ['incident-state', 'map-layers', 'commands', 'auth'],
   alerts: ['incident-state', 'commands'],
   'event-log': ['incident-state', 'commands'],
   commands: [],
@@ -59,6 +60,14 @@ module.exports = {
       severity: 'error',
       from: { pathNot: '^src/features/live-feed/' },
       to: { path: npm('@microsoft/signalr') },
+    },
+    {
+      name: 'oidc-only-in-auth-shell-and-live-feed',
+      comment:
+        'No module outside auth, app-shell, and live-feed imports the OIDC library (S4-13 AC 6).',
+      severity: 'error',
+      from: { pathNot: '^src/features/(auth|app-shell|live-feed)/' },
+      to: { path: npm('oidc-client-ts') },
     },
     {
       name: 'no-deep-feature-imports',
