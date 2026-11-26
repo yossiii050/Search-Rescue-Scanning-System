@@ -145,3 +145,31 @@ internal static class BearerAuthentication
         return devHeader || devBearer || devQuery ? DevelopmentAuthenticationHandler.SchemeName : BearerScheme;
     }
 }
+
+/// <summary>
+/// Re-reads what the identity read model says about the user of a long-lived connection (a SignalR hub): the claims of a connection are fixed when
+/// it connects, but a role change or a block applies to the next action, not the next login (FR-108 AC 1, NFR-104).
+/// </summary>
+public static class PrincipalRefresh
+{
+    /// <summary>
+    /// Replaces the bundle, actor, and blocked claims of a bearer principal with the current ones. A principal without a <c>sub</c> claim (a
+    /// development principal) is left as it is.
+    /// </summary>
+    public static async Task RefreshAsync(ClaimsPrincipal principal, IServiceProvider services, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(principal);
+        ArgumentNullException.ThrowIfNull(services);
+        if (principal.Identity is not ClaimsIdentity identity || identity.FindFirst("sub") is null)
+        {
+            return;
+        }
+
+        foreach (var claim in identity.FindAll(c => c.Type is SarClaimTypes.Bundle or SarClaimTypes.Actor or SarClaimTypes.Blocked).ToList())
+        {
+            identity.RemoveClaim(claim);
+        }
+
+        await BearerAuthentication.EnrichAsync(identity, services, cancellationToken).ConfigureAwait(false);
+    }
+}
