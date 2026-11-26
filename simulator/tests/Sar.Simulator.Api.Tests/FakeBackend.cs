@@ -1,0 +1,228 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Sar.Contracts;
+
+namespace Sar.Simulator.Api.Tests;
+
+/// <summary>
+/// The <c>operations</c> and <c>telemetry</c> APIs as the simulator sees them (ICD-004, ICD-001), in memory: participations with
+/// optimistic concurrency, incident modes, and uploads checked against the participation state. Failure injection for the retry rules.
+/// </summary>
+public sealed class FakeBackend : HttpMessageHandler
+{
+    private readonly Lock _gate = new();
+    private readonly Dictionary<Guid, string> _incidentModes = [];
+    private readonly Dictionary<Guid, Participation> _participations = [];
+    private readonly Dictionary<Guid, Guid> _byRequest = [];
+    private readonly List<(Guid Participation, long Seq, double Lat, double Lon)> _reports = [];
+    private readonly Dictionary<Guid, int> _failuresToInject = [];
+    private readonly Dictionary<Guid, Guid> _batchOwners = [];
+    private int _createCalls;
+
+    public int? FailCreateAtCall { get; set; }
+
+    public int? FailUploadStatus { get; set; }
+
+    /// <summary>Which transition to <c>scanning</c> (counted over all participations) answers 503.</summary>
+    public int? FailScanningAtCall { get; set; }
+
+    /// <summary>The downlink <c>collection.mode</c> the server answers with.</summary>
+    public string DownlinkMode { get; set; } = "scanning";
+
+    /// <summary>The first <c>stop</c> answers of every participation (telemetry has not seen the scanning state yet); then <see cref="DownlinkMode"/>.</summary>
+    public int StopAnswersBeforeScanning { get; set; }
+
+    private readonly Dictionary<Guid, int> _stopAnswers = [];
+
+    private int _scanningCalls;
+
+    public int ScanningCalls { get { lock (_gate) { return _scanningCalls; } } }
+    private int _checkOutsToFail;
+
+    /// <summary>The next <paramref name="count"/> check-outs answer 503.</summary>
+    public void FailNextCheckOuts(int count) { lock (_gate) { _checkOutsToFail = count; } }
+
+    public void AddIncident(Guid id, string mode) { lock (_gate) { _incidentModes[id] = mode; } }
+
+    /// <summary>The next <paramref name="count"/> uploads of the participation answer 503.</summary>
+    public void FailNextUploads(Guid participation, int count) { lock (_gate) { _failuresToInject[participation] = count; } }
+
+    public IReadOnlyList<Participation> Participations() { lock (_gate) { return [.. _participations.Values]; } }
+
+    public IReadOnlyList<long> Seqs(Guid participation) { lock (_gate) { return [.. _reports.Where(r => r.Participation == participation).Select(r => r.Seq)]; } }
+
+    public IReadOnlyList<(double Lat, double Lon)> Positions(Guid participation) { lock (_gate) { return [.. _reports.Where(r => r.Participation == participation).Select(r => (r.Lat, r.Lon))]; } }
+
+    public int ReportCount() { lock (_gate) { return _reports.Count; } }
+
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        var path = request.RequestUri!.AbsolutePath;
+        var body = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
+        var segments = path.Trim('/').Split('/');
+        lock (_gate)
+        {
+            if (request.Method == HttpMethod.Post && segments is ["v1", "incidents", var incident, "simulated-participations"])
+            {
+                return CreateParticipation(Guid.Parse(incident), JsonSerializer.Deserialize<CreateSimulatedParticipationRequest>(body!, ContractJson.Options)!);
+            }
+
+            if (request.Method == HttpMethod.Post && segments is ["v1", "participations", var participation, "state"])
+            {
+                return ChangeState(Guid.Parse(participation), JsonSerializer.Deserialize<ChangeParticipationStateRequest>(body!, ContractJson.Options)!);
+            }
+
+            if (request.Method == HttpMethod.Post && segments is ["v1", "telemetry", "batches"])
+            {
+                return Upload(JsonSerializer.Deserialize<LocationBatch>(body!, ContractJson.Options)!);
+            }
+        }
+
+        return Problem(HttpStatusCode.NotFound, "request.not-found");
+    }
+
+    private HttpResponseMessage CreateParticipation(Guid incident, CreateSimulatedParticipationRequest request)
+    {
+        _createCalls++;
+        if (FailCreateAtCall == _createCalls)
+        {
+            return Problem(HttpStatusCode.ServiceUnavailable, "dependency.unavailable");
+        }
+
+        if (!_incidentModes.TryGetValue(incident, out var mode))
+        {
+            return Problem(HttpStatusCode.NotFound, "incident.not-found");
+        }
+
+        if (mode != "exercise")
+        {
+            return Problem(HttpStatusCode.UnprocessableEntity, "incident.not-exercise");
+        }
+
+        if (_byRequest.TryGetValue(request.RequestId, out var existing))
+        {
+            return Json(HttpStatusCode.Created, _participations[existing]);
+        }
+
+        var participation = new Participation
+        {
+            ParticipationId = Guid.NewGuid(),
+            IncidentId = incident,
+            DisplayName = request.DisplayName,
+            State = "joined",
+            TrustLevel = "trained",
+            IsSimulated = true,
+            Version = 1,
+        };
+        _participations[participation.ParticipationId] = participation;
+        _byRequest[request.RequestId] = participation.ParticipationId;
+        return Json(HttpStatusCode.Created, participation);
+    }
+
+    private HttpResponseMessage ChangeState(Guid id, ChangeParticipationStateRequest request)
+    {
+        if (!_participations.TryGetValue(id, out var current))
+        {
+            return Problem(HttpStatusCode.NotFound, "participation.not-found");
+        }
+
+        if (request.TargetState == "scanning" && FailScanningAtCall == ++_scanningCalls)
+        {
+            return Problem(HttpStatusCode.ServiceUnavailable, "dependency.unavailable");
+        }
+
+        if (request.TargetState == "checked-out" && _checkOutsToFail > 0)
+        {
+            _checkOutsToFail--;
+            return Problem(HttpStatusCode.ServiceUnavailable, "dependency.unavailable");
+        }
+
+        if (current.Version != request.ExpectedVersion)
+        {
+            return Problem(HttpStatusCode.Conflict, "concurrency.version-conflict", new { currentVersion = current.Version });
+        }
+
+        if (current.State == "checked-out")
+        {
+            return Problem(HttpStatusCode.UnprocessableEntity, "state.transition-not-allowed");
+        }
+
+        var updated = current with { State = request.TargetState, Version = current.Version + 1 };
+        _participations[id] = updated;
+        return Json(HttpStatusCode.OK, updated);
+    }
+
+    private HttpResponseMessage Upload(LocationBatch batch)
+    {
+        if (FailUploadStatus is { } status)
+        {
+            return Problem((HttpStatusCode)status, "upload.failed");
+        }
+
+        if (_failuresToInject.TryGetValue(batch.ParticipationId, out var left) && left > 0)
+        {
+            _failuresToInject[batch.ParticipationId] = left - 1;
+            return Problem(HttpStatusCode.ServiceUnavailable, "dependency.unavailable");
+        }
+
+        if (!_participations.TryGetValue(batch.ParticipationId, out var participation))
+        {
+            return Problem(HttpStatusCode.NotFound, "participation.not-found");
+        }
+
+        // ICD-001: a batch id belongs to one participation; reusing it for another is refused.
+        if (_batchOwners.TryGetValue(batch.BatchId, out var owner) && owner != batch.ParticipationId)
+        {
+            return Problem(HttpStatusCode.Conflict, "batch.id-conflict");
+        }
+
+        _batchOwners[batch.BatchId] = batch.ParticipationId;
+
+        if (participation.State != "scanning")
+        {
+            return Problem(HttpStatusCode.Forbidden, "participation.ended");
+        }
+
+        if (StopAnswersBeforeScanning > 0 && _stopAnswers.GetValueOrDefault(batch.ParticipationId) < StopAnswersBeforeScanning)
+        {
+            _stopAnswers[batch.ParticipationId] = _stopAnswers.GetValueOrDefault(batch.ParticipationId) + 1;
+            return Json(HttpStatusCode.OK, new BatchResult
+            {
+                BatchId = batch.BatchId,
+                AcceptedCount = 0, // the window is closed: nothing is stored
+                DuplicateCount = 0,
+                Rejected = [],
+                ServerTime = DateTimeOffset.UtcNow,
+                Downlink = new Downlink { Messages = [], Collection = new DownlinkCollection { Mode = "stop" }, ConfigVersion = 1 },
+            });
+        }
+
+        foreach (var report in batch.Reports)
+        {
+            _reports.Add((batch.ParticipationId, report.Seq, report.Lat, report.Lon));
+        }
+
+        return Json(HttpStatusCode.OK, new BatchResult
+        {
+            BatchId = batch.BatchId,
+            AcceptedCount = batch.Reports.Count,
+            DuplicateCount = 0,
+            Rejected = [],
+            ServerTime = DateTimeOffset.UtcNow,
+            Downlink = new Downlink { Messages = [], Collection = new DownlinkCollection { Mode = DownlinkMode }, ConfigVersion = 1 },
+        });
+    }
+
+    private static HttpResponseMessage Json<T>(HttpStatusCode status, T value) =>
+        new(status) { Content = JsonContent.Create(value, options: ContractJson.Options) };
+
+    private static HttpResponseMessage Problem(HttpStatusCode status, string reasonCode, object? data = null) =>
+        new(status)
+        {
+            Content = new StringContent(
+                JsonSerializer.Serialize(new { type = "about:blank", status = (int)status, reasonCode, data }, ContractJson.Options),
+                System.Text.Encoding.UTF8,
+                "application/problem+json"),
+        };
+}
