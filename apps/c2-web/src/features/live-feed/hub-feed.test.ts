@@ -2,11 +2,13 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ApiError, createApiClient, type FetchLike } from '@sar/api-client';
 import {
+  validateCoverageSnapshot,
   validateLiveMessage,
   validateOperationsSnapshot,
   validateTelemetrySnapshot,
   validatorFor,
   type AnyLiveMessage,
+  type CoverageSnapshot,
   type OperationsSnapshot,
   type Problem,
   type SubscribeIncidentResult,
@@ -109,11 +111,14 @@ class FakeHubServer {
 interface SnapshotStub {
   telemetry: () => TelemetrySnapshot;
   operations: () => OperationsSnapshot;
+  coverage: () => CoverageSnapshot;
   telemetryCalls: number;
   operationsCalls: number;
   coverageCalls: number;
   telemetryOnline: boolean;
   operationsOnline: boolean;
+  coverageOnline: boolean;
+  coverageUnavailable: boolean;
   fetch: FetchLike;
 }
 
@@ -121,15 +126,20 @@ function createSnapshotStub(
   initialTelemetry: TelemetrySnapshot = recordedTraffic.snapshots.telemetry,
   initialOperations: OperationsSnapshot = recordedTraffic.snapshots
     .operations as unknown as OperationsSnapshot,
+  initialCoverage: CoverageSnapshot = recordedTraffic.snapshots
+    .coverage as unknown as CoverageSnapshot,
 ): SnapshotStub {
   const stub: SnapshotStub = {
     telemetry: () => initialTelemetry,
     operations: () => initialOperations,
+    coverage: () => initialCoverage,
     telemetryCalls: 0,
     operationsCalls: 0,
     coverageCalls: 0,
     telemetryOnline: true,
     operationsOnline: true,
+    coverageOnline: true,
+    coverageUnavailable: false,
     fetch: async (url) => {
       if (url.endsWith('/telemetry-snapshot')) {
         stub.telemetryCalls += 1;
@@ -159,9 +169,21 @@ function createSnapshotStub(
       }
       if (url.endsWith('/coverage-snapshot')) {
         stub.coverageCalls += 1;
-        return new Response(JSON.stringify(recordedTraffic.coverageUnavailableProblem), {
-          status: 503,
-          headers: { 'Content-Type': 'application/problem+json' },
+        if (stub.coverageUnavailable) {
+          return new Response(JSON.stringify(recordedTraffic.coverageUnavailableProblem), {
+            status: 503,
+            headers: { 'Content-Type': 'application/problem+json' },
+          });
+        }
+        if (!stub.coverageOnline) {
+          return new Response(
+            JSON.stringify({ type: 'about:blank', status: 503, reasonCode: 'service.unavailable' }),
+            { status: 503, headers: { 'Content-Type': 'application/problem+json' } },
+          );
+        }
+        return new Response(JSON.stringify(stub.coverage()), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
         });
       }
       return new Response(null, { status: 404 });
@@ -170,28 +192,36 @@ function createSnapshotStub(
   return stub;
 }
 
-describe('HubFeed contract tests against recorded hub traffic and snapshot examples (S2-19 AC 1)', () => {
-  test('every recorded hub traffic fixture and contract snapshot example validates with @sar/contracts', () => {
+describe('HubFeed contract tests against recorded hub traffic and S3-01 examples (S2-19 AC 1, S3-11 AC 1)', () => {
+  test('every recorded hub traffic fixture and contract example validates with @sar/contracts', () => {
     expect(validateSubscribeResult(recordedTraffic.subscribeResult).ok).toBe(true);
     expect(validateProblem(recordedTraffic.coverageUnavailableProblem).ok).toBe(true);
     expect(validateTelemetrySnapshot(recordedTraffic.snapshots.telemetry).ok).toBe(true);
     expect(validateOperationsSnapshot(recordedTraffic.snapshots.operations).ok).toBe(true);
+    expect(validateCoverageSnapshot(recordedTraffic.snapshots.coverage).ok).toBe(true);
     for (const message of recordedTraffic.messages) {
       expect(validateLiveMessage(message).ok).toBe(true);
     }
 
     const examplesDir = resolve(process.cwd(), '..', '..', 'contracts', 'examples');
-    const telemetryExample: unknown = JSON.parse(
-      readFileSync(resolve(examplesDir, 'c2.TelemetrySnapshot.example.json'), 'utf8'),
+    const readExample = (name: string): unknown =>
+      JSON.parse(readFileSync(resolve(examplesDir, name), 'utf8'));
+    expect(validateTelemetrySnapshot(readExample('c2.TelemetrySnapshot.example.json')).ok).toBe(
+      true,
     );
-    const operationsExample: unknown = JSON.parse(
-      readFileSync(resolve(examplesDir, 'c2.OperationsSnapshot.example.json'), 'utf8'),
+    expect(validateOperationsSnapshot(readExample('c2.OperationsSnapshot.example.json')).ok).toBe(
+      true,
     );
-    expect(validateTelemetrySnapshot(telemetryExample).ok).toBe(true);
-    expect(validateOperationsSnapshot(operationsExample).ok).toBe(true);
+    expect(validateCoverageSnapshot(readExample('c2.CoverageSnapshot.with-gaps.json')).ok).toBe(
+      true,
+    );
+    expect(validateLiveMessage(readExample('c2.AnyLiveMessage.coverage-updated.json')).ok).toBe(
+      true,
+    );
+    expect(validateLiveMessage(readExample('c2.AnyLiveMessage.coverage-gaps.json')).ok).toBe(true);
   });
 
-  test('loads snapshots via generated @sar/api-client and processes recorded hub traffic with fromSeq', async () => {
+  test('loads telemetry, operations, and coverage snapshots via @sar/api-client and processes recorded hub traffic', async () => {
     const clock = createManualClock(Date.parse('2026-11-25T10:00:05.000Z'));
     const hub = new FakeHubServer();
     const snapshots = createSnapshotStub();
@@ -208,7 +238,7 @@ describe('HubFeed contract tests against recorded hub traffic and snapshot examp
 
     const info = await feed.describe();
     expect(info.incidentId).toBe(INCIDENT_ID);
-    expect(info.streams).toEqual(['telemetry', 'operations']);
+    expect(info.streams).toEqual(['telemetry', 'operations', 'coverage']);
 
     const received: AnyLiveMessage[] = [];
     const unsubscribe = feed.subscribe((msg) => received.push(msg));
@@ -216,28 +246,42 @@ describe('HubFeed contract tests against recorded hub traffic and snapshot examp
 
     expect(hub.subscribeCalls).toEqual([INCIDENT_ID]);
     expect(feed.getHealth().connection).toBe('connected');
-    expect(feed.getHealth().streams.coverage).toBe('unavailable');
+    // ICD-002 v0.4 §2: subscribeIncident returning coverage: 0 is informational and does NOT mark coverage unavailable.
+    expect(feed.getHealth().streams.coverage).toBe('idle');
 
     const telSnap = await feed.loadSnapshot('telemetry');
     const opsSnap = await feed.loadSnapshot('operations');
+    const covSnap = await feed.loadSnapshot('coverage');
     expect(telSnap.stream).toBe('telemetry');
     expect(opsSnap.stream).toBe('operations');
+    expect(covSnap.stream).toBe('coverage');
     expect(feed.getHealth().streams.telemetry).toBe('live');
     expect(feed.getHealth().streams.operations).toBe('live');
+    expect(feed.getHealth().streams.coverage).toBe('live');
 
-    // Replay recorded live messages (merged fromSeq 3..5, comm-status seq 6, participant seq 2, incident seq 3).
-    for (const msg of recordedTraffic.messages.slice(0, 4)) {
+    // Replay recorded live messages: telemetry (fromSeq 3..5, seq 6), operations (seq 2, 3), coverage (seq 5, 6).
+    for (const msg of [
+      recordedTraffic.messages[0],
+      recordedTraffic.messages[1],
+      recordedTraffic.messages[2],
+      recordedTraffic.messages[3],
+      recordedTraffic.messages[5],
+      recordedTraffic.messages[6],
+    ]) {
       hub.pushMessage(msg);
     }
 
-    // No false gap triggered by fromSeq 3..5!
+    // No false gap triggered by fromSeq 3..5 or coverage messages!
     expect(snapshots.telemetryCalls).toBe(1);
     expect(snapshots.operationsCalls).toBe(1);
+    expect(snapshots.coverageCalls).toBe(1);
     expect(received.map((m) => [m.type, m.stream, m.seq])).toEqual([
       ['participant.positions.v1', 'telemetry', 3],
       ['participant.comm-status.v1', 'telemetry', 4],
       ['participant.upserted.v1', 'operations', 2],
       ['incident.updated.v1', 'operations', 3],
+      ['coverage.updated.v1', 'coverage', 5],
+      ['coverage.gaps.v1', 'coverage', 6],
     ]);
 
     // Server-initiated stream.resync-required.v1 triggers a snapshot reload for telemetry.
@@ -245,16 +289,28 @@ describe('HubFeed contract tests against recorded hub traffic and snapshot examp
     await flushMicrotasks();
     expect(snapshots.telemetryCalls).toBe(2);
 
+    // Server-initiated stream.resync-required.v1 for coverage triggers a coverage snapshot reload.
+    hub.pushMessage({
+      type: 'stream.resync-required.v1',
+      incidentId: INCIDENT_ID,
+      stream: 'control',
+      time: '2026-11-25T10:00:41.000Z',
+      data: { stream: 'coverage', reasonCode: 'stream.gap-detected' },
+    });
+    await flushMicrotasks();
+    expect(snapshots.coverageCalls).toBe(2);
+
     unsubscribe();
     await flushMicrotasks();
     expect(hub.unsubscribeCalls).toEqual([INCIDENT_ID]);
     expect(feed.getHealth().connection).toBe('disconnected');
   });
 
-  test('coverage stream is unavailable: 503 stream.unavailable, messages ignored, never retried', async () => {
+  test('coverage stream 503 stream.unavailable marks unavailable, ignores messages, never retries until hub reconnect', async () => {
     const clock = createManualClock(Date.parse('2026-11-25T10:00:05.000Z'));
     const hub = new FakeHubServer();
     const snapshots = createSnapshotStub();
+    snapshots.coverageUnavailable = true;
     const apiClient = createApiClient({ baseUrl: 'https://edge.test', fetch: snapshots.fetch });
 
     const feed = new HubFeed({
@@ -276,28 +332,57 @@ describe('HubFeed contract tests against recorded hub traffic and snapshot examp
     } satisfies Partial<ApiError>);
     expect(feed.getHealth().streams.coverage).toBe('unavailable');
 
-    // Coverage messages are ignored and no retry timer is scheduled for coverage.
-    hub.pushMessage({
-      type: 'coverage.updated.v1',
-      incidentId: INCIDENT_ID,
-      stream: 'coverage',
-      seq: 1,
-      time: '2026-11-25T10:00:10.000Z',
-      data: {
-        upserted: [],
-        removedItemIds: [],
-        stats: {
-          searchArea: { coveredPct: 0, lowAccuracySharePct: 0 },
-          tasks: [],
-          isEstimate: true,
-        },
-      },
-    });
+    // Coverage messages are ignored and no retry timer is scheduled for coverage (ICD-002 §1.1 rule 4).
+    hub.pushMessage(recordedTraffic.messages[5]);
+    hub.pushMessage(recordedTraffic.messages[6]);
     clock.advance(60_000);
     await flushMicrotasks();
 
     expect(received).toEqual([]);
     expect(snapshots.coverageCalls).toBe(1);
+
+    // On hub reconnect, the coverage stream is re-checked and becomes live if now served (ICD-002 §1.1 rule 4).
+    snapshots.coverageUnavailable = false;
+    hub.dropConnection();
+    clock.advance(2_000);
+    await flushMicrotasks(20);
+
+    expect(snapshots.coverageCalls).toBe(2);
+    expect(feed.getHealth().streams.coverage).toBe('live');
+    unsubscribe();
+  });
+
+  test('coverage stream transient failure marks failed and retries with backoff', async () => {
+    const clock = createManualClock(Date.parse('2026-11-25T10:00:05.000Z'));
+    const hub = new FakeHubServer();
+    const snapshots = createSnapshotStub();
+    snapshots.coverageOnline = false;
+    const apiClient = createApiClient({ baseUrl: 'https://edge.test', fetch: snapshots.fetch });
+
+    const feed = new HubFeed({
+      incidentId: INCIDENT_ID,
+      apiBaseUrl: 'https://edge.test',
+      hubUrl: 'https://edge.test/hubs/c2',
+      clock,
+      apiClient,
+      createConnection: hub.createConnection,
+    });
+
+    const unsubscribe = feed.subscribe(() => undefined);
+    await flushMicrotasks();
+
+    await expect(feed.loadSnapshot('coverage')).rejects.toMatchObject({
+      status: 503,
+      reasonCode: 'service.unavailable',
+    } satisfies Partial<ApiError>);
+    expect(feed.getHealth().streams.coverage).toBe('failed');
+
+    snapshots.coverageOnline = true;
+    clock.advance(2_000);
+    await flushMicrotasks(20);
+
+    expect(snapshots.coverageCalls).toBe(2);
+    expect(feed.getHealth().streams.coverage).toBe('live');
     unsubscribe();
   });
 });

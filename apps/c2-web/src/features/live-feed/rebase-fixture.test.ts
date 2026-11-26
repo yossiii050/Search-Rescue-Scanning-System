@@ -339,4 +339,90 @@ describe('rebaseFixture (ICD-002 section 6)', () => {
     );
     expect(rebaseFixture(badOrigin, Date.parse('2026-11-25T12:00:00.000Z'))).toEqual(badOrigin);
   });
+
+  test('rebases coverage snapshot gaps.computedAt and coverage.gaps.v1 messages (ICD-002 v0.3 §4, §5.7)', () => {
+    const base = baseFixture(
+      [
+        {
+          offsetMs: 0,
+          message: {
+            type: 'coverage.gaps.v1',
+            incidentId: INCIDENT_ID,
+            stream: 'coverage',
+            seq: 2,
+            time: '2026-10-01T08:00:00.000Z',
+            data: {
+              uncovered: {
+                type: 'Polygon',
+                coordinates: [
+                  [
+                    [34.95, 31.01],
+                    [34.96, 31.01],
+                    [34.96, 31.02],
+                    [34.95, 31.02],
+                    [34.95, 31.01],
+                  ],
+                ],
+              },
+              computedAt: '2026-10-01T08:00:00.000Z',
+              isEstimate: true,
+            },
+          },
+        },
+      ],
+      [],
+    );
+    const fixtureWithGaps: MockFixture = {
+      ...base,
+      snapshots: {
+        ...base.snapshots,
+        coverage: {
+          ...coverageSnapshot([
+            coverageItem('2026-10-01T07:55:00.000Z', '2026-10-01T07:59:50.000Z'),
+          ]),
+          gaps: {
+            computedAt: '2026-10-01T07:59:55.000Z',
+            isEstimate: true,
+          },
+        },
+      },
+    };
+    expect(validateFixture(fixtureWithGaps).ok).toBe(true);
+
+    const playbackStart = Date.parse('2026-11-25T12:00:00.000Z');
+    const rebased = rebaseFixture(fixtureWithGaps, playbackStart);
+    expect(validateFixture(rebased).ok).toBe(true);
+    expect(rebased.snapshots.coverage?.gaps?.computedAt).toBe('2026-11-25T11:59:55.000Z');
+    const msg = rebased.messages[0]?.message;
+    expect(msg?.type).toBe('coverage.gaps.v1');
+    if (msg?.type === 'coverage.gaps.v1') {
+      expect(msg.time).toBe('2026-11-25T12:00:00.000Z');
+      expect(msg.data.computedAt).toBe('2026-11-25T12:00:00.000Z');
+    }
+  });
+
+  test('for a fixture without messages, considers coverage snapshot gaps.computedAt when finding T0', () => {
+    const base = baseFixture([], []);
+    const fixtureWithLaterGaps: MockFixture = {
+      ...base,
+      snapshots: {
+        ...base.snapshots,
+        coverage: {
+          ...coverageSnapshot([
+            coverageItem('2026-10-01T07:59:00.000Z', '2026-10-01T08:00:00.000Z'),
+          ]),
+          gaps: {
+            computedAt: '2026-10-01T08:00:20.000Z',
+            isEstimate: true,
+          },
+        },
+      },
+    };
+    expect(validateFixture(fixtureWithLaterGaps).ok).toBe(true);
+
+    const playbackStart = Date.parse('2026-11-25T12:00:00.000Z');
+    const rebased = rebaseFixture(fixtureWithLaterGaps, playbackStart);
+    expect(rebased.snapshots.coverage?.gaps?.computedAt).toBe('2026-11-25T12:00:00.000Z');
+    expect(rebased.snapshots.coverage?.items[0]?.toTime).toBe('2026-11-25T11:59:40.000Z');
+  });
 });

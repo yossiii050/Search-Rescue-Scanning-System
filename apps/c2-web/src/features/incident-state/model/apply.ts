@@ -101,13 +101,12 @@ export function applyCoverageSnapshot(
   data: IncidentData,
   snapshot: CoverageSnapshot,
 ): IncidentData {
-  return {
-    ...data,
-    coverage: {
-      items: Object.fromEntries(snapshot.items.map((item) => [item.itemId, item])),
-      stats: snapshot.stats,
-    },
+  const coverage: CoverageState = {
+    items: Object.fromEntries(snapshot.items.map((item) => [item.itemId, item])),
+    stats: snapshot.stats,
+    ...(snapshot.gaps === undefined ? {} : { gaps: snapshot.gaps }),
   };
+  return { ...data, coverage };
 }
 
 /**
@@ -143,8 +142,22 @@ export function applyMessage(data: IncidentData, message: AnyLiveMessage): Incid
       const items = { ...data.coverage?.items };
       for (const id of message.data.removedItemIds) delete items[id];
       for (const item of message.data.upserted) items[item.itemId] = item;
-      const coverage: CoverageState = { items, stats: message.data.stats };
+      const coverage: CoverageState = {
+        items,
+        stats: message.data.stats,
+        ...(data.coverage?.gaps === undefined ? {} : { gaps: data.coverage.gaps }),
+      };
       return { ...data, coverage };
+    }
+    case 'coverage.gaps.v1': {
+      if (!data.coverage) return data;
+      return {
+        ...data,
+        coverage: {
+          ...data.coverage,
+          gaps: message.data,
+        },
+      };
     }
     default:
       // `stream.resync-required.v1` is handled by the sequencing logic; anything else is unknown.

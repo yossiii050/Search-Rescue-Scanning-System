@@ -49,6 +49,8 @@ const isStreamName = (value: string): value is StreamName => STREAM_KEYS.has(val
 
 interface StreamController {
   status: StreamStatus;
+  /** Whether `feed.describe()` advertised this stream (false for fixtures without coverage, OQ-008). */
+  served: boolean;
   lastSeq: number | undefined;
   /** Messages received while the snapshot loads or after a gap, by `seq`. */
   buffer: Map<number, AnyLiveMessage>;
@@ -127,11 +129,11 @@ export function createIncidentStore(feed: LiveIncidentFeed): IncidentStore {
         c.loading = false;
         onSnapshot(stream, c, result);
       },
-      () => {
+      (error: unknown) => {
         if (stopped || token !== c.loadToken) return;
         c.loading = false;
         c.buffer.clear();
-        setStatus(stream, 'failed');
+        setStatus(stream, isStreamUnavailableError(error) ? 'unavailable' : 'failed');
       },
     );
   };
@@ -139,7 +141,7 @@ export function createIncidentStore(feed: LiveIncidentFeed): IncidentStore {
   /** Start (or schedule) a reload of the snapshot of a stream. */
   const resync = (stream: StreamName, countsAsGap: boolean) => {
     const c = controllers.get(stream);
-    if (!c || stopped || c.status === 'unavailable') return;
+    if (!c || stopped || !c.served) return;
     if (c.loading) {
       c.reloadAfterLoad = true; // what is loading may predate the reason for the resync
       return;
@@ -203,7 +205,7 @@ export function createIncidentStore(feed: LiveIncidentFeed): IncidentStore {
     }
     const c = controllers.get(message.stream);
     const seq = message.seq;
-    if (!c || seq === undefined) return; // unavailable stream, or a message that breaks the contract
+    if (!c || seq === undefined || c.status === 'unavailable') return; // unavailable stream, or a message that breaks the contract
     if (c.status === 'loading' || c.status === 'resyncing' || c.status === 'idle') {
       c.buffer.set(seq, message);
       return;
@@ -229,9 +231,9 @@ export function createIncidentStore(feed: LiveIncidentFeed): IncidentStore {
         const served = new Set<StreamName>(info.streams);
         for (const stream of ALL_STREAMS) {
           if (!served.has(stream)) {
-            controllers.set(stream, newController('unavailable'));
+            controllers.set(stream, newController('unavailable', false));
           } else {
-            controllers.set(stream, newController('loading'));
+            controllers.set(stream, newController('loading', true));
           }
         }
         commit(undefined, ALL_STREAMS);
@@ -243,7 +245,7 @@ export function createIncidentStore(feed: LiveIncidentFeed): IncidentStore {
       },
       () => {
         if (stopped) return;
-        for (const stream of ALL_STREAMS) controllers.set(stream, newController('failed'));
+        for (const stream of ALL_STREAMS) controllers.set(stream, newController('failed', false));
         commit(undefined, ALL_STREAMS);
       },
     );
@@ -261,9 +263,10 @@ export function createIncidentStore(feed: LiveIncidentFeed): IncidentStore {
   };
 }
 
-function newController(status: StreamStatus): StreamController {
+function newController(status: StreamStatus, served: boolean): StreamController {
   return {
     status,
+    served,
     lastSeq: undefined,
     buffer: new Map(),
     loading: false,
@@ -271,4 +274,16 @@ function newController(status: StreamStatus): StreamController {
     consecutiveResyncs: 0,
     loadToken: 0,
   };
+}
+
+/** Matches `ApiError` with HTTP 503 and `reasonCode: "stream.unavailable"` without importing `@sar/api-client`. */
+function isStreamUnavailableError(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'status' in error &&
+    (error as { status?: unknown }).status === 503 &&
+    'reasonCode' in error &&
+    (error as { reasonCode?: unknown }).reasonCode === 'stream.unavailable'
+  );
 }
