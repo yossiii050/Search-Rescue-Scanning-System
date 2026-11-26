@@ -19,12 +19,14 @@ internal sealed partial class SearcherWorker
     private readonly TimeProvider _time;
     private readonly IRandomSource _random;
     private readonly ILogger _logger;
+    private readonly Lock _stateGate = new();
     private volatile bool _paused;
-    private volatile string _state = SearcherStates.Running;
+    private string _state = SearcherStates.Running;
     private long _uploaded;
-    private int _failures;
-    private string? _lastReasonCode;
+    private volatile int _failures;
+    private volatile string? _lastReasonCode;
     private TimeSpan _backoff;
+    private DateTimeOffset _retryAt;
 
     public SearcherWorker(SimulatedLocationSource source, string displayName, TimeProvider time, IRandomSource random, ILogger logger)
     {
@@ -46,19 +48,49 @@ internal sealed partial class SearcherWorker
 
     public void Pause()
     {
-        if (_state == SearcherStates.Running)
+        lock (_stateGate)
         {
-            _paused = true;
-            _state = SearcherStates.Paused;
+            if (_state == SearcherStates.Running)
+            {
+                _paused = true;
+                _state = SearcherStates.Paused;
+            }
         }
     }
 
     public void Resume()
     {
-        if (_state == SearcherStates.Paused)
+        lock (_stateGate)
         {
-            _paused = false;
-            _state = SearcherStates.Running;
+            if (_state == SearcherStates.Paused)
+            {
+                _paused = false;
+                _state = SearcherStates.Running;
+            }
+        }
+    }
+
+    /// <summary>Ends the searcher with a final state, unless it already ended.</summary>
+    private void End(string state)
+    {
+        lock (_stateGate)
+        {
+            if (_state is SearcherStates.Running or SearcherStates.Paused)
+            {
+                _state = state;
+                _paused = false;
+            }
+        }
+    }
+
+    private string State
+    {
+        get
+        {
+            lock (_stateGate)
+            {
+                return _state;
+            }
         }
     }
 
@@ -67,7 +99,7 @@ internal sealed partial class SearcherWorker
         ParticipationId = ParticipationId,
         DisplayName = DisplayName,
         SourceId = _source.SourceId,
-        State = _state,
+        State = State,
         BufferedReports = _source.BufferedReportCount,
         NextSeq = _source.NextSequenceNumber,
         Uploaded = Interlocked.Read(ref _uploaded),
@@ -84,7 +116,7 @@ internal sealed partial class SearcherWorker
 
         try
         {
-            while (!cancellationToken.IsCancellationRequested && _state is SearcherStates.Running or SearcherStates.Paused)
+            while (!cancellationToken.IsCancellationRequested && State is SearcherStates.Running or SearcherStates.Paused)
             {
                 var now = _time.GetUtcNow();
                 if (now >= nextSample)
@@ -104,7 +136,7 @@ internal sealed partial class SearcherWorker
                 }
                 else if (_paused)
                 {
-                    nextUpload = now; // a resume uploads at once
+                    nextUpload = _retryAt > now ? _retryAt : now; // a resume uploads at once, but not before the backoff of an earlier failure ends
                 }
 
                 var wait = (nextSample < nextUpload ? nextSample : nextUpload) - _time.GetUtcNow();
@@ -129,7 +161,7 @@ internal sealed partial class SearcherWorker
             _lastReasonCode = null;
             if (string.Equals(_source.CollectionMode, "stop", StringComparison.Ordinal))
             {
-                _state = SearcherStates.Stopped; // the server tells the source to stop collecting (FR-515)
+                End(SearcherStates.Stopped); // the server tells the source to stop collecting (FR-515)
             }
 
             return null;
@@ -142,15 +174,17 @@ internal sealed partial class SearcherWorker
             {
                 case 403:
                     LogStopped(ParticipationId, _lastReasonCode);
-                    _state = SearcherStates.Stopped; // ICD-001 section 2.6: stop collection for that participation
+                    End(SearcherStates.Stopped); // ICD-001 section 2.6: stop collection for that participation
                     return null;
-                case 400 or 413:
-                    LogFailed(ParticipationId, _lastReasonCode);
-                    _state = SearcherStates.Failed; // do not retry unchanged
-                    return null;
-                default:
-                    // 401, 404 (the participation event has not reached telemetry yet, OQ-019), 429, 5xx: retry later, keep the batch.
+                case 401 or 404 or 408 or 429 or >= 500:
+                    // Retry later and keep the batch: 401 (token), 404 (the participation event has not reached telemetry yet,
+                    // OQ-019), 429 (Retry-After is not exposed by the generated client: the backoff applies), 5xx.
                     return NextBackoff();
+                default:
+                    // 400, 413 and any other 4xx: do not retry unchanged. (ICD-001 section 2.6 says to split a 413; the simulator's batches are small.)
+                    LogFailed(ParticipationId, _lastReasonCode);
+                    End(SearcherStates.Failed);
+                    return null;
             }
         }
         catch (Exception error) when (error is HttpRequestException or TaskCanceledException or TimeoutException && !cancellationToken.IsCancellationRequested)
@@ -166,7 +200,9 @@ internal sealed partial class SearcherWorker
     private TimeSpan NextBackoff()
     {
         _backoff = _backoff == TimeSpan.Zero ? InitialBackoff : TimeSpan.FromTicks(Math.Min(_backoff.Ticks * 2, MaxBackoff.Ticks));
-        return _backoff * _random.NextDouble(0.8, 1.2);
+        var delay = _backoff * _random.NextDouble(0.8, 1.2);
+        _retryAt = _time.GetUtcNow() + delay;
+        return delay;
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Searcher {ParticipationId} stops collecting: {ReasonCode}")]

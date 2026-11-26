@@ -16,11 +16,15 @@ public sealed partial class RunManager(
     TelemetryClient telemetry,
     TimeProvider time,
     IOptions<SimulatorOptions> options,
-    ILoggerFactory loggers)
+    ILoggerFactory loggers) : IAsyncDisposable
 {
     private const int CreateParallelism = 8;
+    private const int KeptStoppedRuns = 20;
     private static readonly TimeSpan StopTimeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan CheckOutTimeout = TimeSpan.FromSeconds(60);
 
+    private readonly Lock _startGate = new();
+    private int _starting;
     private readonly ConcurrentDictionary<Guid, SimulationRun> _runs = new();
     private readonly ILogger _logger = loggers.CreateLogger<RunManager>();
 
@@ -33,23 +37,31 @@ public sealed partial class RunManager(
     {
         ArgumentNullException.ThrowIfNull(request);
         Validate(request);
-        if (_runs.Values.Count(r => r.State != "stopped") >= options.Value.MaxRuns)
-        {
-            throw new ControlException(429, ControlReasonCodes.TooManyRuns);
-        }
 
         var run = new SimulationRun(Guid.NewGuid(), request, time.GetUtcNow());
-        var area = new CircularSearchArea(new GeoPoint(request.Area.Lat, request.Area.Lon), request.Area.RadiusM);
+        lock (_startGate)
+        {
+            if (_runs.Values.Count(r => r.State != "stopped") + _starting >= options.Value.MaxRuns)
+            {
+                throw new ControlException(429, ControlReasonCodes.TooManyRuns);
+            }
+
+            _starting++;
+        }
+
+        // Every participation is registered the moment it exists, so that a failure at any later step can check it out.
+        var registered = new ConcurrentDictionary<Guid, long>();
         var created = new ConcurrentBag<SearcherWorker>();
         try
         {
+            var area = new CircularSearchArea(new GeoPoint(request.Area.Lat, request.Area.Lon), request.Area.RadiusM);
             using var gate = new SemaphoreSlim(CreateParallelism);
             await Task.WhenAll(Enumerable.Range(1, request.Count).Select(async index =>
             {
                 await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
                 try
                 {
-                    created.Add(await CreateSearcherAsync(run, index, area, cancellationToken).ConfigureAwait(false));
+                    created.Add(await CreateSearcherAsync(run, index, area, registered, cancellationToken).ConfigureAwait(false));
                 }
                 finally
                 {
@@ -59,9 +71,17 @@ public sealed partial class RunManager(
         }
         catch (Exception error)
         {
-            // Nothing runs yet: check out what was created and report the first failure.
-            await CheckOutAsync(created, CancellationToken.None).ConfigureAwait(false);
+            // Nothing runs yet: check out everything that exists, whatever its step, and report the first failure.
+            await CheckOutAsync(registered.Select(p => (p.Key, p.Value)).ToList(), CancellationToken.None).ConfigureAwait(false);
+            run.Dispose();
             throw Translate(error);
+        }
+        finally
+        {
+            lock (_startGate)
+            {
+                _starting--;
+            }
         }
 
         foreach (var worker in created.OrderBy(w => w.DisplayName, StringComparer.Ordinal))
@@ -71,6 +91,7 @@ public sealed partial class RunManager(
 
         run.Start();
         _runs[run.RunId] = run;
+        Evict();
         LogStarted(run.RunId, request.IncidentId, request.Count);
         return run.Status();
     }
@@ -89,39 +110,77 @@ public sealed partial class RunManager(
         return run.Status();
     }
 
-    /// <summary>Stops the uploads of every searcher, then checks out the participations of the run (FR-513). Stopping a stopped run changes nothing.</summary>
+    /// <summary>
+    /// Stops the uploads of every searcher, then checks out the participations (FR-513). Stopping a stopped run changes nothing, unless
+    /// some participations could not be checked out: then stopping again tries those again.
+    /// </summary>
     public async Task<RunStatus> StopAsync(Guid runId, CancellationToken cancellationToken)
     {
         var run = Find(runId);
-        if (!run.TryBeginStop())
+        if (run.TryBeginStop() is not { } pending)
         {
             return run.Status();
         }
 
-        await run.StopWorkersAsync(StopTimeout).ConfigureAwait(false);
-        var failures = await CheckOutAsync(run.Workers, cancellationToken).ConfigureAwait(false);
-        run.Finish(failures);
-        LogStopped(runId, failures.Count);
+        // The check-out does not depend on the caller staying connected: a half-stopped run would keep its participations scanning.
+        var reasons = pending.ToDictionary(w => w.ParticipationId, _ => ControlReasonCodes.DependencyUnavailable);
+        try
+        {
+            await run.StopWorkersAsync(StopTimeout).ConfigureAwait(false);
+            using var bound = new CancellationTokenSource(CheckOutTimeout);
+            var failures = await CheckOutAsync([.. pending.Select(w => (w.ParticipationId, w.Version))], bound.Token).ConfigureAwait(false);
+            reasons = failures.ToDictionary(f => f.Id, f => f.Reason);
+        }
+        finally
+        {
+            run.Finish([.. pending.Where(w => reasons.ContainsKey(w.ParticipationId))], reasons);
+        }
+
+        LogStopped(runId, reasons.Count);
+        cancellationToken.ThrowIfCancellationRequested();
         return run.Status();
+    }
+
+    /// <summary>At shutdown the searchers stop uploading; the participations stay as they are (runs are not persisted).</summary>
+    public async ValueTask DisposeAsync()
+    {
+        foreach (var run in _runs.Values)
+        {
+            await run.StopWorkersAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(false);
+            run.Dispose();
+        }
+    }
+
+    /// <summary>The control API keeps the last stopped runs for inspection and forgets older ones.</summary>
+    private void Evict()
+    {
+        foreach (var old in _runs.Values.Where(r => r.State == "stopped").OrderByDescending(r => r.Status().StartedAt).Skip(KeptStoppedRuns))
+        {
+            _runs.TryRemove(old.RunId, out _);
+        }
     }
 
     private SimulationRun Find(Guid runId) =>
         _runs.TryGetValue(runId, out var run) ? run : throw new ControlException(404, ControlReasonCodes.RunNotFound);
 
-    private async Task<SearcherWorker> CreateSearcherAsync(SimulationRun run, int index, CircularSearchArea area, CancellationToken cancellationToken)
+    private async Task<SearcherWorker> CreateSearcherAsync(SimulationRun run, int index, CircularSearchArea area, ConcurrentDictionary<Guid, long> registered, CancellationToken cancellationToken)
     {
         var name = $"sim-{run.RunId.ToString("N")[..8]}-{index:000}";
         var participation = await operations.CreateSimulatedParticipationAsync(
             run.Request.IncidentId,
             new CreateSimulatedParticipationRequest { DisplayName = name, RequestId = RequestId(run.RunId, index) },
             cancellationToken).ConfigureAwait(false);
+        registered[participation.ParticipationId] = participation.Version; // from now on a failure checks it out
         var scanning = await operations.ChangeParticipationStateAsync(
             participation.ParticipationId,
             new ChangeParticipationStateRequest { TargetState = "scanning", ExpectedVersion = participation.Version },
             cancellationToken).ConfigureAwait(false);
+        registered[participation.ParticipationId] = scanning.Version;
 
-        // One deterministic stream per searcher: the same seed and area give the same tracks (NFR-1105).
-        var random = new SeededRandomSource(unchecked(run.Request.Seed + (index * 7919L)));
+        // Three deterministic streams per searcher (NFR-1105): the track, the batch ids, and the retry jitter. A retry changes neither
+        // the track nor the ids, so the same seed and area give the same tracks with or without failures.
+        var seed = unchecked(run.Request.Seed + (index * 7919L));
+        var movementRandom = new SeededRandomSource(seed);
         var source = new SimulatedLocationSource(
             new SimulatedSourceOptions
             {
@@ -130,50 +189,55 @@ public sealed partial class RunManager(
                 SamplingInterval = TimeSpan.FromSeconds(run.Request.SamplingIntervalSec),
                 UploadInterval = TimeSpan.FromSeconds(run.Request.UploadIntervalSec),
             },
-            new RandomWalkMovementModel(area, random),
+            new RandomWalkMovementModel(area, movementRandom),
             telemetry,
-            random,
+            new SeededRandomSource(unchecked(seed ^ 0x5DEECE66DL)),
             time);
-        return new SearcherWorker(source, name, time, random, loggers.CreateLogger<SearcherWorker>()) { Version = scanning.Version };
+        return new SearcherWorker(source, name, time, new SeededRandomSource(unchecked(seed ^ 0x2545F4914F6CDD1DL)), loggers.CreateLogger<SearcherWorker>()) { Version = scanning.Version };
     }
 
-    /// <summary>Checks the participations out; returns the reason codes of those that could not be (each tried again with the current version).</summary>
-    private async Task<IReadOnlyList<string>> CheckOutAsync(IEnumerable<SearcherWorker> workers, CancellationToken cancellationToken)
+    /// <summary>
+    /// Checks the participations out; returns those that could not be (each is tried again at its current version after a <c>409</c>).
+    /// A timeout or a cancellation counts as a failure of that participation, so the run can be stopped again.
+    /// </summary>
+    private async Task<IReadOnlyList<(Guid Id, string Reason)>> CheckOutAsync(IReadOnlyList<(Guid Id, long Version)> participations, CancellationToken cancellationToken)
     {
-        var failures = new ConcurrentBag<string>();
+        var failures = new ConcurrentBag<(Guid, string)>();
         using var gate = new SemaphoreSlim(CreateParallelism);
-        await Task.WhenAll(workers.Select(async worker =>
+        await Task.WhenAll(participations.Select(async participation =>
         {
-            await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
-                await CheckOutOneAsync(worker, cancellationToken).ConfigureAwait(false);
+                await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+                try
+                {
+                    await CheckOutOneAsync(participation.Id, participation.Version, cancellationToken).ConfigureAwait(false);
+                }
+                finally
+                {
+                    gate.Release();
+                }
             }
             catch (SarApiException error)
             {
-                failures.Add(error.ReasonCode ?? $"http.{(int)error.Status}");
+                failures.Add((participation.Id, error.ReasonCode ?? $"http.{(int)error.Status}"));
             }
-            catch (HttpRequestException)
+            catch (Exception error) when (error is HttpRequestException or OperationCanceledException)
             {
-                failures.Add(ControlReasonCodes.DependencyUnavailable);
-            }
-            finally
-            {
-                gate.Release();
+                failures.Add((participation.Id, ControlReasonCodes.DependencyUnavailable));
             }
         })).ConfigureAwait(false);
         return [.. failures];
     }
 
-    private async Task CheckOutOneAsync(SearcherWorker worker, CancellationToken cancellationToken)
+    private async Task CheckOutOneAsync(Guid participationId, long version, CancellationToken cancellationToken)
     {
-        var version = worker.Version;
         for (var attempt = 0; ; attempt++)
         {
             try
             {
                 await operations.ChangeParticipationStateAsync(
-                    worker.ParticipationId,
+                    participationId,
                     new ChangeParticipationStateRequest { TargetState = "checked-out", ExpectedVersion = version },
                     cancellationToken).ConfigureAwait(false);
                 return;
@@ -237,17 +301,28 @@ public sealed partial class RunManager(
 
 internal sealed class SimulationRun(Guid runId, StartRunRequest request, DateTimeOffset startedAt) : IDisposable
 {
+    private readonly Lock _gate = new();
     private readonly List<SearcherWorker> _workers = [];
     private readonly CancellationTokenSource _cts = new();
     private Task[] _tasks = [];
-    private IReadOnlyList<string>? _failures;
-    private int _stopping;
+    private List<SearcherWorker> _unchecked = [];
+    private Dictionary<Guid, string> _reasons = [];
+    private string _state = "running";
 
     public Guid RunId { get; } = runId;
 
     public StartRunRequest Request { get; } = request;
 
-    public string State => Volatile.Read(ref _stopping) == 0 ? "running" : _failures is null ? "stopping" : "stopped";
+    public string State
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _state;
+            }
+        }
+    }
 
     public IReadOnlyList<SearcherWorker> Workers => _workers;
 
@@ -257,10 +332,37 @@ internal sealed class SimulationRun(Guid runId, StartRunRequest request, DateTim
 
     public void Start() => _tasks = [.. _workers.Select(w => Task.Run(() => w.RunAsync(_cts.Token)))];
 
-    public bool TryBeginStop() => Interlocked.Exchange(ref _stopping, 1) == 0;
+    /// <summary>
+    /// Begins a stop and returns the searchers to check out: all of them for a running run, those that failed for a run that stopped with
+    /// failures. Null when there is nothing to do (stopping, or stopped cleanly).
+    /// </summary>
+    public IReadOnlyList<SearcherWorker>? TryBeginStop()
+    {
+        lock (_gate)
+        {
+            if (_state == "running")
+            {
+                _state = "stopping";
+                return [.. _workers];
+            }
+
+            if (_state == "stopped" && _unchecked.Count > 0)
+            {
+                _state = "stopping";
+                return [.. _unchecked];
+            }
+
+            return null;
+        }
+    }
 
     public async Task StopWorkersAsync(TimeSpan timeout)
     {
+        if (_cts.IsCancellationRequested)
+        {
+            return;
+        }
+
         await _cts.CancelAsync().ConfigureAwait(false);
         try
         {
@@ -272,22 +374,37 @@ internal sealed class SimulationRun(Guid runId, StartRunRequest request, DateTim
         }
     }
 
-    public void Finish(IReadOnlyList<string> failures)
+    public void Finish(IReadOnlyList<SearcherWorker> failed, IReadOnlyDictionary<Guid, string> reasons)
     {
-        _failures = failures;
-        _cts.Dispose();
+        lock (_gate)
+        {
+            _unchecked = [.. failed];
+            _reasons = failed.ToDictionary(w => w.ParticipationId, w => reasons[w.ParticipationId]);
+            _state = "stopped";
+        }
     }
 
     public void Dispose() => _cts.Dispose();
 
-    public RunStatus Status() => new()
+    public RunStatus Status()
     {
-        RunId = RunId,
-        IncidentId = Request.IncidentId,
-        State = State,
-        Seed = Request.Seed,
-        StartedAt = startedAt,
-        Searchers = [.. _workers.Select(w => w.Status())],
-        CheckOutFailures = _failures is { Count: > 0 } ? _failures : null,
-    };
+        string state;
+        IReadOnlyList<string>? failures;
+        lock (_gate)
+        {
+            state = _state;
+            failures = _reasons.Count > 0 ? [.. _reasons.Values.Distinct(StringComparer.Ordinal)] : null;
+        }
+
+        return new RunStatus
+        {
+            RunId = RunId,
+            IncidentId = Request.IncidentId,
+            State = state,
+            Seed = Request.Seed,
+            StartedAt = startedAt,
+            Searchers = [.. _workers.Select(w => w.Status())],
+            CheckOutFailures = failures,
+        };
+    }
 }
