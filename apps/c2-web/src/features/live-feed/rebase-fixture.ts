@@ -1,5 +1,6 @@
 import type {
   AnyLiveMessage,
+  CoverageGaps,
   CoverageItem,
   CoverageSnapshot,
   MockFixture,
@@ -38,6 +39,7 @@ function latestSnapshotTimeMs(fixture: MockFixture): number | undefined {
     consider(item.fromTime);
     consider(item.toTime);
   }
+  consider(fixture.snapshots.coverage?.gaps?.computedAt);
   return latest;
 }
 
@@ -88,10 +90,18 @@ function shiftCoverageItem(item: CoverageItem, deltaMs: number): CoverageItem {
   };
 }
 
+function shiftCoverageGaps(gaps: CoverageGaps, deltaMs: number): CoverageGaps {
+  return {
+    ...gaps,
+    computedAt: shiftTime(gaps.computedAt, deltaMs),
+  };
+}
+
 function shiftCoverageSnapshot(snapshot: CoverageSnapshot, deltaMs: number): CoverageSnapshot {
   return {
     ...snapshot,
     items: snapshot.items.map((item) => shiftCoverageItem(item, deltaMs)),
+    ...(snapshot.gaps === undefined ? {} : { gaps: shiftCoverageGaps(snapshot.gaps, deltaMs) }),
   };
 }
 
@@ -121,6 +131,15 @@ function shiftMessage(message: AnyLiveMessage, deltaMs: number): AnyLiveMessage 
         data: {
           ...message.data,
           upserted: message.data.upserted.map((item) => shiftCoverageItem(item, deltaMs)),
+        },
+      };
+    case 'coverage.gaps.v1':
+      return {
+        ...message,
+        time,
+        data: {
+          ...message.data,
+          computedAt: shiftTime(message.data.computedAt, deltaMs),
         },
       };
     default:

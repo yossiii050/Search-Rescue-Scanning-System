@@ -1,3 +1,4 @@
+import type { CoverageItem, CoverageSnapshot } from '@sar/contracts';
 import { describe, expect, test } from 'vitest';
 import {
   INCIDENT_ID,
@@ -10,7 +11,12 @@ import {
   positionsMessage,
   summary,
 } from '../../../test/fixture-builders';
-import { applyMessage, applyOperationsSnapshot, applyTelemetrySnapshot } from './apply';
+import {
+  applyCoverageSnapshot,
+  applyMessage,
+  applyOperationsSnapshot,
+  applyTelemetrySnapshot,
+} from './apply';
 import { EMPTY_INCIDENT_DATA } from './types';
 
 const fixture = baseFixture();
@@ -18,6 +24,35 @@ const loaded = applyOperationsSnapshot(
   applyTelemetrySnapshot(EMPTY_INCIDENT_DATA, fixture.snapshots.telemetry),
   fixture.snapshots.operations,
 );
+
+const ITEM_1 = 'c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e01';
+const ITEM_2 = 'c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e02';
+
+function coverageItem(itemId: string, quality: 'normal' | 'low-accuracy' = 'normal'): CoverageItem {
+  return {
+    itemId,
+    participationId: P1,
+    sourceType: 'simulator',
+    type: 'area',
+    depth: 'thorough',
+    quality,
+    geometry: {
+      type: 'Polygon',
+      coordinates: [
+        [
+          [34.95, 31.01],
+          [34.951, 31.01],
+          [34.951, 31.011],
+          [34.95, 31.011],
+          [34.95, 31.01],
+        ],
+      ],
+    },
+    fromTime: '2026-11-25T08:00:00.000Z',
+    toTime: '2026-11-25T08:05:00.000Z',
+    sweepWidthM: 20,
+  };
+}
 
 describe('snapshots', () => {
   test('the two snapshots merge into one participant each, whichever comes first', () => {
@@ -61,6 +96,52 @@ describe('snapshots', () => {
     expect(next.participants[P3]).toBeUndefined();
     expect(next.incident?.incidentId).toBe(INCIDENT_ID);
   });
+
+  test('a coverage snapshot replaces items, stats, and gaps without keeping stale items or gaps', () => {
+    const initial: CoverageSnapshot = {
+      asOfSeq: 1,
+      items: [coverageItem(ITEM_1), coverageItem(ITEM_2)],
+      stats: {
+        searchArea: { coveredPct: 12.5, lowAccuracySharePct: 1.5 },
+        tasks: [],
+        isEstimate: true,
+      },
+      gaps: {
+        uncovered: {
+          type: 'Polygon',
+          coordinates: [
+            [
+              [34.95, 31.01],
+              [34.96, 31.01],
+              [34.96, 31.02],
+              [34.95, 31.02],
+              [34.95, 31.01],
+            ],
+          ],
+        },
+        computedAt: '2026-11-25T08:05:00.000Z',
+        isEstimate: true,
+      },
+    };
+    const withCoverage = applyCoverageSnapshot(loaded, initial);
+    expect(Object.keys(withCoverage.coverage!.items)).toEqual([ITEM_1, ITEM_2]);
+    expect(withCoverage.coverage?.gaps?.computedAt).toBe('2026-11-25T08:05:00.000Z');
+
+    // Replacement snapshot without ITEM_1 and without gaps clears both cleanly.
+    const replaced = applyCoverageSnapshot(withCoverage, {
+      asOfSeq: 5,
+      items: [coverageItem(ITEM_2, 'low-accuracy')],
+      stats: {
+        searchArea: { coveredPct: 20, lowAccuracySharePct: 5 },
+        tasks: [],
+        isEstimate: true,
+      },
+    });
+    expect(Object.keys(replaced.coverage!.items)).toEqual([ITEM_2]);
+    expect(replaced.coverage?.items[ITEM_2]?.quality).toBe('low-accuracy');
+    expect(replaced.coverage?.gaps).toBeUndefined();
+    expect(replaced.coverage?.stats.searchArea.coveredPct).toBe(20);
+  });
 });
 
 describe('messages', () => {
@@ -72,6 +153,115 @@ describe('messages', () => {
     const cleared = applyMessage(flagged, commStatusMessage(2, P1, 'no-comms'));
     expect(cleared.participants[P1]?.sourceFlags).toBeUndefined();
     expect(cleared.participants[P1]?.commStatus).toBe('no-comms');
+  });
+
+  test('coverage.updated.v1 upserts by itemId, removes removedItemIds, updates stats, and preserves gaps', () => {
+    const withCoverage = applyCoverageSnapshot(loaded, {
+      asOfSeq: 1,
+      items: [coverageItem(ITEM_1)],
+      stats: {
+        searchArea: { coveredPct: 5, lowAccuracySharePct: 0 },
+        tasks: [],
+        isEstimate: true,
+      },
+      gaps: {
+        computedAt: '2026-11-25T08:05:00.000Z',
+        isEstimate: true,
+      },
+    });
+
+    const updated = applyMessage(withCoverage, {
+      type: 'coverage.updated.v1',
+      incidentId: INCIDENT_ID,
+      stream: 'coverage',
+      seq: 2,
+      time: '2026-11-25T08:06:00.000Z',
+      data: {
+        upserted: [coverageItem(ITEM_1, 'low-accuracy'), coverageItem(ITEM_2)],
+        removedItemIds: [],
+        stats: {
+          searchArea: { coveredPct: 14, lowAccuracySharePct: 3 },
+          tasks: [],
+          isEstimate: true,
+        },
+      },
+    });
+
+    expect(Object.keys(updated.coverage!.items).toSorted()).toEqual([ITEM_1, ITEM_2]);
+    expect(updated.coverage?.items[ITEM_1]?.quality).toBe('low-accuracy');
+    expect(updated.coverage?.stats.searchArea.coveredPct).toBe(14);
+    expect(updated.coverage?.gaps?.computedAt).toBe('2026-11-25T08:05:00.000Z');
+
+    const removed = applyMessage(updated, {
+      type: 'coverage.updated.v1',
+      incidentId: INCIDENT_ID,
+      stream: 'coverage',
+      seq: 3,
+      time: '2026-11-25T08:07:00.000Z',
+      data: {
+        upserted: [],
+        removedItemIds: [ITEM_1],
+        stats: {
+          searchArea: { coveredPct: 7, lowAccuracySharePct: 0 },
+          tasks: [],
+          isEstimate: true,
+        },
+      },
+    });
+    expect(Object.keys(removed.coverage!.items)).toEqual([ITEM_2]);
+    expect(removed.coverage?.gaps?.computedAt).toBe('2026-11-25T08:05:00.000Z');
+  });
+
+  test('coverage.gaps.v1 updates gaps including clearing uncovered when fully covered', () => {
+    const withCoverage = applyCoverageSnapshot(loaded, {
+      asOfSeq: 1,
+      items: [coverageItem(ITEM_1)],
+      stats: {
+        searchArea: { coveredPct: 50, lowAccuracySharePct: 0 },
+        tasks: [],
+        isEstimate: true,
+      },
+    });
+
+    const withGaps = applyMessage(withCoverage, {
+      type: 'coverage.gaps.v1',
+      incidentId: INCIDENT_ID,
+      stream: 'coverage',
+      seq: 2,
+      time: '2026-11-25T08:06:00.000Z',
+      data: {
+        uncovered: {
+          type: 'Polygon',
+          coordinates: [
+            [
+              [34.95, 31.01],
+              [34.96, 31.01],
+              [34.96, 31.02],
+              [34.95, 31.02],
+              [34.95, 31.01],
+            ],
+          ],
+        },
+        computedAt: '2026-11-25T08:06:00.000Z',
+        isEstimate: true,
+      },
+    });
+    expect(withGaps.coverage?.gaps?.uncovered?.type).toBe('Polygon');
+    expect(withGaps.coverage?.items).toBe(withCoverage.coverage?.items);
+
+    const fullyCovered = applyMessage(withGaps, {
+      type: 'coverage.gaps.v1',
+      incidentId: INCIDENT_ID,
+      stream: 'coverage',
+      seq: 3,
+      time: '2026-11-25T08:07:00.000Z',
+      data: {
+        computedAt: '2026-11-25T08:07:00.000Z',
+        isEstimate: true,
+      },
+    });
+    expect(fullyCovered.coverage?.gaps?.uncovered).toBeUndefined();
+    expect(fullyCovered.coverage?.gaps?.computedAt).toBe('2026-11-25T08:07:00.000Z');
   });
 
   test('a message that changes nothing returns the same data object', () => {

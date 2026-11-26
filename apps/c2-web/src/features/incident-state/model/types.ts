@@ -1,4 +1,5 @@
 import type {
+  CoverageGaps,
   CoverageItem,
   CoverageStats,
   IncidentSummary,
@@ -23,6 +24,8 @@ export interface Participant {
 export interface CoverageState {
   items: Readonly<Record<string, CoverageItem>>;
   stats: CoverageStats;
+  /** Uncovered portion of the search area (ICD-002 §4, §5.7). Absent until the first gaps computation. */
+  gaps?: CoverageGaps;
 }
 
 /** Everything the snapshots and deltas describe (no sequencing information). */

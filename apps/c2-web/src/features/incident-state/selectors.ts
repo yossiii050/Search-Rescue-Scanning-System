@@ -1,6 +1,7 @@
-import type { IncidentSummary } from '@sar/contracts';
+import type { CoverageGaps, CoverageItem, CoverageStats, IncidentSummary } from '@sar/contracts';
+import type { FeedStreamStatus } from '../live-feed';
 import type { IncidentState } from './create-incident-store';
-import type { Participant } from './model/types';
+import type { CoverageState, Participant } from './model/types';
 
 export const selectIncident = (state: IncidentState): IncidentSummary | undefined => state.incident;
 
@@ -16,3 +17,18 @@ export const selectParticipant =
   (participationId: string) =>
   (state: IncidentState): Participant | undefined =>
     state.participants[participationId];
+
+export const selectCoverage = (state: IncidentState): CoverageState | undefined => state.coverage;
+
+export const selectCoverageItems = (
+  state: IncidentState,
+): Readonly<Record<string, CoverageItem>> | undefined => state.coverage?.items;
+
+export const selectCoverageStats = (state: IncidentState): CoverageStats | undefined =>
+  state.coverage?.stats;
+
+export const selectCoverageGaps = (state: IncidentState): CoverageGaps | undefined =>
+  state.coverage?.gaps;
+
+export const selectCoverageStreamStatus = (state: IncidentState): FeedStreamStatus =>
+  state.streams.coverage.status;

@@ -24,12 +24,13 @@ import type {
 /** Consecutive resyncs that still end in a gap before a stream becomes `failed` (ICD-002 §1.1 rule 1). */
 const MAX_CONSECUTIVE_RESYNCS = 3;
 
-const SERVED_STREAMS: readonly StreamName[] = ['telemetry', 'operations'];
+const SERVED_STREAMS: readonly StreamName[] = ['telemetry', 'operations', 'coverage'];
 const STREAM_SET = new Set<string>(['telemetry', 'operations', 'coverage']);
 const KNOWN_TYPES = new Set<string>([
   'participant.positions.v1',
   'participant.comm-status.v1',
   'coverage.updated.v1',
+  'coverage.gaps.v1',
   'participant.upserted.v1',
   'incident.updated.v1',
 ]);
@@ -73,12 +74,15 @@ export interface HubFeedOptions {
 }
 
 /**
- * Live incident feed over SignalR (`/hubs/c2`) and generated OpenAPI snapshot clients (ICD-002 v0.2):
- * - Per-stream client algorithm with `fromSeq` and latest-by-`deviceTime` merged position updates (§1).
- * - Server clock offset computed from `subscribeIncident` midpoint and refined from live message `time` (§2.1, D3).
+ * Live incident feed over SignalR (`/hubs/c2`) and generated OpenAPI snapshot clients (ICD-002 v0.4):
+ * - Serves `telemetry`, `operations`, and `coverage` streams through the unified client algorithm (§1).
+ * - Per-stream sequencing with `fromSeq` and latest-by-`deviceTime` merged position updates (§1).
+ * - Server clock offset computed from `subscribeIncident` midpoint and refined from live message `time` (§2.1).
  * - Recovery policy: 3 consecutive gap-resyncs → `failed`; exponential backoff (1 s doubling, 30 s cap,
- *   ±20% jitter) for `failed` streams and hub reconnections via injected `Clock` (§1.1, D4, NFR-801).
- * - Coverage stream is `unavailable` in Sprint 2 (503 `stream.unavailable`, sequence 0).
+ *   ±20% jitter) for `failed` streams and hub reconnections via injected `Clock` (§1.1, NFR-801).
+ * - A stream is marked `unavailable` only when its snapshot returns `503` with `reasonCode`
+ *   `stream.unavailable` (§1.1 rule 4, §2); its messages are ignored and it is not retried until the
+ *   next hub (re)subscription.
  */
 export class HubFeed implements LiveIncidentFeed {
   private readonly incidentId: string;
@@ -116,7 +120,7 @@ export class HubFeed implements LiveIncidentFeed {
     this.streams = {
       telemetry: createStreamState('idle'),
       operations: createStreamState('idle'),
-      coverage: createStreamState('unavailable'),
+      coverage: createStreamState('idle'),
     };
     this.healthSnapshot = this.buildHealthSnapshot();
   }
@@ -148,10 +152,6 @@ export class HubFeed implements LiveIncidentFeed {
   }
 
   async loadSnapshot(stream: StreamName): Promise<StreamSnapshot> {
-    if (stream === 'coverage') {
-      return this.loadCoverageSnapshot();
-    }
-
     const state = this.streams[stream];
     if (state.pendingHandoff) {
       const handoff = state.pendingHandoff;
@@ -186,7 +186,11 @@ export class HubFeed implements LiveIncidentFeed {
       if (this.isTokenActive(state, token)) {
         state.loading = false;
         state.wireBuffer.clear();
-        this.markStreamFailedAndScheduleRetry(stream, state);
+        if (isStreamUnavailableApiError(error)) {
+          this.setStreamStatus(stream, 'unavailable');
+        } else {
+          this.markStreamFailedAndScheduleRetry(stream, state);
+        }
       }
       throw error;
     }
@@ -203,29 +207,21 @@ export class HubFeed implements LiveIncidentFeed {
     };
   }
 
-  private async loadCoverageSnapshot(): Promise<StreamSnapshot> {
-    try {
-      const snapshot = await this.apiClient.coverage.getCoverageSnapshot(this.incidentId);
-      return { stream: 'coverage', snapshot };
-    } catch (error) {
-      if (
-        error instanceof ApiError &&
-        error.status === 503 &&
-        error.reasonCode === 'stream.unavailable'
-      ) {
-        this.setStreamStatus('coverage', 'unavailable');
+  private async fetchSnapshot(stream: StreamName): Promise<StreamSnapshot> {
+    switch (stream) {
+      case 'telemetry': {
+        const snapshot = await this.apiClient.telemetry.getTelemetrySnapshot(this.incidentId);
+        return { stream: 'telemetry', snapshot };
       }
-      throw error;
+      case 'operations': {
+        const snapshot = await this.apiClient.operations.getOperationsSnapshot(this.incidentId);
+        return { stream: 'operations', snapshot };
+      }
+      case 'coverage': {
+        const snapshot = await this.apiClient.coverage.getCoverageSnapshot(this.incidentId);
+        return { stream: 'coverage', snapshot };
+      }
     }
-  }
-
-  private async fetchSnapshot(stream: 'telemetry' | 'operations'): Promise<StreamSnapshot> {
-    if (stream === 'telemetry') {
-      const snapshot = await this.apiClient.telemetry.getTelemetrySnapshot(this.incidentId);
-      return { stream: 'telemetry', snapshot };
-    }
-    const snapshot = await this.apiClient.operations.getOperationsSnapshot(this.incidentId);
-    return { stream: 'operations', snapshot };
   }
 
   private async connectHub(session: number, isReconnect: boolean): Promise<void> {
@@ -268,14 +264,14 @@ export class HubFeed implements LiveIncidentFeed {
       }
 
       this.serverClock.recordSubscription(tStart, tEnd, result?.serverTime);
-      if (result?.streams?.coverage === 0) {
-        this.streams.coverage.status = 'unavailable';
-      }
       this.hubRetryAttempt = 0;
       this.setConnectionStatus('connected');
 
       if (isReconnect) {
         for (const stream of SERVED_STREAMS) {
+          if (this.streams[stream].status === 'unavailable') {
+            this.setStreamStatus(stream, 'idle');
+          }
           this.triggerStreamResync(stream, false);
         }
       }
@@ -383,7 +379,6 @@ export class HubFeed implements LiveIncidentFeed {
   }
 
   private triggerStreamResync(stream: StreamName, countsAsGap: boolean): void {
-    if (stream === 'coverage') return;
     const state = this.streams[stream];
     if (!this.subscribed || state.status === 'unavailable') return;
 
@@ -434,17 +429,21 @@ export class HubFeed implements LiveIncidentFeed {
           this.triggerStreamResync(stream, true);
         }
       },
-      () => {
+      (error) => {
         if (!this.subscribed || !this.isTokenActive(state, token)) return;
         state.loading = false;
         state.wireBuffer.clear();
-        this.markStreamFailedAndScheduleRetry(stream, state);
+        if (isStreamUnavailableApiError(error)) {
+          this.setStreamStatus(stream, 'unavailable');
+        } else {
+          this.markStreamFailedAndScheduleRetry(stream, state);
+        }
       },
     );
   }
 
   private reconcileSnapshot(
-    stream: 'telemetry' | 'operations',
+    stream: StreamName,
     state: HubStreamState,
     result: StreamSnapshot,
   ): { postMessages: AnyLiveMessage[]; hadGap: boolean } {
@@ -528,10 +527,7 @@ export class HubFeed implements LiveIncidentFeed {
     return message as unknown as AnyLiveMessage;
   }
 
-  private markStreamFailedAndScheduleRetry(
-    stream: 'telemetry' | 'operations',
-    state: HubStreamState,
-  ): void {
+  private markStreamFailedAndScheduleRetry(stream: StreamName, state: HubStreamState): void {
     this.setStreamStatus(stream, 'failed');
     if (!this.subscribed) return;
     this.cancelStreamRetry(state);
@@ -658,4 +654,10 @@ function withSeq(message: AnyLiveMessage, seq: number): AnyLiveMessage {
   const copy = { ...message, seq };
   delete (copy as { fromSeq?: number }).fromSeq;
   return copy;
+}
+
+function isStreamUnavailableApiError(error: unknown): boolean {
+  return (
+    error instanceof ApiError && error.status === 503 && error.reasonCode === 'stream.unavailable'
+  );
 }

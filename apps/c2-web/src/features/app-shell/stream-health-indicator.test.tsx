@@ -211,4 +211,79 @@ describe('StreamHealthIndicator in app-shell header (ICD-002 §1.1 rule 6, D4)',
     expect(screen.getByText('incident workspace')).toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'Connection status' })).toHaveTextContent('Live');
   });
+
+  test.each([
+    {
+      lang: 'en' as const,
+      groupName: 'Connection status',
+      labels: {
+        live: 'Live',
+        connecting: 'Connecting…',
+        resyncing: 'Resyncing…',
+        failed: 'Feed degraded',
+      },
+    },
+    {
+      lang: 'he' as const,
+      groupName: 'מצב חיבור',
+      labels: {
+        live: 'חי',
+        connecting: 'מתחבר…',
+        resyncing: 'מסנכרן מחדש…',
+        failed: 'תקלה בהזנה',
+      },
+    },
+  ])(
+    'covers coverage stream health transitions in $lang (S3-11, ICD-002 §1.1 rule 6)',
+    ({ lang, groupName, labels }) => {
+      const { source } = renderShellWithHealth(
+        {
+          connection: 'connected',
+          streams: { telemetry: 'live', operations: 'live', coverage: 'loading' },
+          serverClockOffsetMs: 0,
+        },
+        { lang },
+      );
+
+      const indicator = screen.getByRole('group', { name: groupName });
+      expect(indicator).toHaveTextContent(labels.connecting);
+
+      act(() =>
+        source.set({
+          connection: 'connected',
+          streams: { telemetry: 'live', operations: 'live', coverage: 'live' },
+          serverClockOffsetMs: 0,
+        }),
+      );
+      expect(indicator).toHaveTextContent(labels.live);
+
+      act(() =>
+        source.set({
+          connection: 'connected',
+          streams: { telemetry: 'live', operations: 'live', coverage: 'resyncing' },
+          serverClockOffsetMs: 0,
+        }),
+      );
+      expect(indicator).toHaveTextContent(labels.resyncing);
+
+      act(() =>
+        source.set({
+          connection: 'connected',
+          streams: { telemetry: 'live', operations: 'live', coverage: 'failed' },
+          serverClockOffsetMs: 0,
+        }),
+      );
+      expect(indicator).toHaveTextContent(labels.failed);
+
+      // Unavailable coverage stream does not degrade the indicator when served streams are live.
+      act(() =>
+        source.set({
+          connection: 'connected',
+          streams: { telemetry: 'live', operations: 'live', coverage: 'unavailable' },
+          serverClockOffsetMs: 0,
+        }),
+      );
+      expect(indicator).toHaveTextContent(labels.live);
+    },
+  );
 });

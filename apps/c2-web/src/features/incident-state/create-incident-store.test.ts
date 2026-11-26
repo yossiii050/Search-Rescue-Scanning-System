@@ -1,4 +1,16 @@
-import type { AnyLiveMessage, CoverageSnapshot, MockFixture } from '@sar/contracts';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import {
+  validateCoverageSnapshot,
+  validateFixture,
+  validateLiveMessage,
+  type AnyLiveMessage,
+  type CoverageSnapshot,
+  type MockFixture,
+} from '@sar/contracts';
+
+type CoverageUpdatedMessage = Extract<AnyLiveMessage, { type: 'coverage.updated.v1' }>;
+type CoverageGapsMessage = Extract<AnyLiveMessage, { type: 'coverage.gaps.v1' }>;
 import { describe, expect, test } from 'vitest';
 import {
   INCIDENT_ID,
@@ -18,7 +30,15 @@ import { createManualClock } from '../../test/manual-clock';
 import { createFeed } from '../live-feed';
 import type { StreamName, StreamSnapshot } from '../live-feed';
 import { createIncidentStore, MAX_CONSECUTIVE_RESYNCS } from './create-incident-store';
-import { selectIncidentLoadFailed } from './selectors';
+import {
+  selectCoverage,
+  selectCoverageGaps,
+  selectCoverageItems,
+  selectCoverageStats,
+  selectCoverageStreamStatus,
+  selectIncidentLoadFailed,
+  type CoverageState,
+} from './index';
 
 const fixture = baseFixture();
 
@@ -417,37 +437,239 @@ describe('stopping', () => {
   });
 });
 
-describe('coverage stream (served only when the feed has a coverage snapshot)', () => {
-  test('applies the snapshot and sequenced updates', async () => {
-    const coverageSnapshot: CoverageSnapshot = {
-      asOfSeq: 0,
-      items: [],
-      stats: { searchArea: { coveredPct: 0, lowAccuracySharePct: 0 }, tasks: [], isEstimate: true },
+describe('coverage stream (S3-11: snapshot, coverage.updated.v1, coverage.gaps.v1, resync, OQ-008)', () => {
+  const examplesDir = resolve(process.cwd(), '..', '..', 'contracts', 'examples');
+  const readJson = <T>(filename: string): T =>
+    JSON.parse(readFileSync(resolve(examplesDir, filename), 'utf8')) as T;
+
+  test('applies S3-01 contract examples (snapshot with gaps, coverage.updated.v1, coverage.gaps.v1) through MockFeed and selectors', async () => {
+    const snapshotExample = readJson<CoverageSnapshot>('c2.CoverageSnapshot.with-gaps.json');
+    const updatedExample = readJson<CoverageUpdatedMessage>(
+      'c2.AnyLiveMessage.coverage-updated.json',
+    );
+    const gapsExample = readJson<CoverageGapsMessage>('c2.AnyLiveMessage.coverage-gaps.json');
+    expect(validateCoverageSnapshot(snapshotExample).ok).toBe(true);
+    expect(validateLiveMessage(updatedExample).ok).toBe(true);
+    expect(validateLiveMessage(gapsExample).ok).toBe(true);
+
+    const exampleItemId = snapshotExample.items[0]!.itemId;
+    const secondItemId = 'c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e99';
+    const coverageFixture: MockFixture = {
+      ...baseFixture([
+        {
+          offsetMs: 0,
+          message: {
+            ...updatedExample,
+            incidentId: INCIDENT_ID,
+            seq: snapshotExample.asOfSeq + 1,
+            data: {
+              ...updatedExample.data,
+              upserted: [
+                ...updatedExample.data.upserted,
+                {
+                  ...updatedExample.data.upserted[0]!,
+                  itemId: secondItemId,
+                  quality: 'low-accuracy',
+                },
+              ],
+              stats: {
+                searchArea: { coveredPct: 24.5, lowAccuracySharePct: 6.2 },
+                tasks: [],
+                isEstimate: true,
+              },
+            },
+          },
+        },
+        {
+          offsetMs: 500,
+          message: {
+            ...gapsExample,
+            incidentId: INCIDENT_ID,
+            seq: snapshotExample.asOfSeq + 2,
+          },
+        },
+      ]),
+      snapshots: {
+        ...baseFixture().snapshots,
+        coverage: snapshotExample,
+      },
     };
+    expect(validateFixture(coverageFixture).ok).toBe(true);
+
+    const clock = createManualClock(Date.parse(updatedExample.time));
+    const incidentStore = createIncidentStore(
+      createFeed({ kind: 'mock', fixture: coverageFixture, clock }),
+    );
+    incidentStore.start();
+    await flush();
+
+    // After snapshot load (before live messages advance):
+    const snapState = incidentStore.store.getState();
+    expect(selectCoverageStreamStatus(snapState)).toBe('live');
+    const coverage: CoverageState | undefined = selectCoverage(snapState);
+    expect(coverage?.stats.searchArea.coveredPct).toBe(12.5);
+    expect(Object.keys(selectCoverageItems(snapState) ?? {})).toEqual([exampleItemId]);
+    expect(selectCoverageGaps(snapState)?.uncovered?.type).toBe('MultiPolygon');
+
+    // Advance clock to deliver coverage.updated.v1 (upsert existing + new item) and coverage.gaps.v1.
+    clock.advance(1000);
+    const liveState = incidentStore.store.getState();
+    expect(Object.keys(selectCoverageItems(liveState) ?? {}).toSorted()).toEqual(
+      [exampleItemId, secondItemId].toSorted(),
+    );
+    expect(selectCoverageStats(liveState)?.searchArea.coveredPct).toBe(24.5);
+    expect(selectCoverageStats(liveState)?.searchArea.lowAccuracySharePct).toBe(6.2);
+    expect(selectCoverageGaps(liveState)?.isEstimate).toBe(true);
+    expect(liveState.streams.coverage.lastSeq).toBe(snapshotExample.asOfSeq + 2);
+  });
+
+  test('resync replaces the coverage state completely without duplicates (S3-11 AC 2)', async () => {
+    const itemA = 'c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e11';
+    const itemB = 'c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e12';
+    const itemC = 'c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e13';
+    const baseItem = readJson<CoverageSnapshot>('c2.CoverageSnapshot.with-gaps.json').items[0]!;
+
+    let snapshotVersion = 1;
     const { feed, state } = await started(
-      (stream) =>
-        stream === 'coverage' ? { stream, snapshot: coverageSnapshot } : answerWithBase(stream),
+      (stream) => {
+        if (stream !== 'coverage') return answerWithBase(stream);
+        if (snapshotVersion === 1) {
+          return {
+            stream,
+            snapshot: {
+              asOfSeq: 1,
+              items: [{ ...baseItem, itemId: itemA }],
+              stats: {
+                searchArea: { coveredPct: 5, lowAccuracySharePct: 0 },
+                tasks: [],
+                isEstimate: true,
+              },
+              gaps: { computedAt: '2026-11-25T08:01:00.000Z', isEstimate: true },
+            },
+          };
+        }
+        // Resync snapshot drops itemA, keeps updated itemB, adds itemC, and replaces gaps.
+        return {
+          stream,
+          snapshot: {
+            asOfSeq: 10,
+            items: [
+              { ...baseItem, itemId: itemB, quality: 'low-accuracy' },
+              { ...baseItem, itemId: itemC },
+            ],
+            stats: {
+              searchArea: { coveredPct: 31, lowAccuracySharePct: 12 },
+              tasks: [],
+              isEstimate: true,
+            },
+          },
+        };
+      },
       ['telemetry', 'operations', 'coverage'],
     );
-    expect(state().coverage?.stats.searchArea.coveredPct).toBe(0);
-    expect(state().streams.coverage.status).toBe('live');
+
+    // Apply live update adding itemB at seq 2.
     feed.emit({
       type: 'coverage.updated.v1',
       incidentId: INCIDENT_ID,
       stream: 'coverage',
-      seq: 1,
-      time: '2026-11-25T08:15:31.500Z',
+      seq: 2,
+      time: '2026-11-25T08:02:00.000Z',
       data: {
-        upserted: [],
+        upserted: [{ ...baseItem, itemId: itemB }],
         removedItemIds: [],
         stats: {
-          searchArea: { coveredPct: 4.5, lowAccuracySharePct: 1 },
+          searchArea: { coveredPct: 10, lowAccuracySharePct: 0 },
           tasks: [],
           isEstimate: true,
         },
       },
     });
-    expect(state().coverage?.stats.searchArea.coveredPct).toBe(4.5);
+    expect(Object.keys(state().coverage!.items).toSorted()).toEqual([itemA, itemB]);
+
+    // Trigger resync via gap (seq 11 while lastSeq is 2) with updated snapshot at asOfSeq 10.
+    snapshotVersion = 2;
+    feed.emit({
+      type: 'coverage.updated.v1',
+      incidentId: INCIDENT_ID,
+      stream: 'coverage',
+      seq: 11,
+      time: '2026-11-25T08:11:00.000Z',
+      data: {
+        upserted: [{ ...baseItem, itemId: itemC, sweepWidthM: 40 }],
+        removedItemIds: [],
+        stats: {
+          searchArea: { coveredPct: 35, lowAccuracySharePct: 11 },
+          tasks: [],
+          isEstimate: true,
+        },
+      },
+    });
+    await flush();
+
+    // itemA is gone, itemB and itemC exist once each with no duplicates, stale gaps cleared.
+    expect(Object.keys(state().coverage!.items).toSorted()).toEqual([itemB, itemC]);
+    expect(state().coverage?.items[itemB]?.quality).toBe('low-accuracy');
+    expect(state().coverage?.items[itemC]?.sweepWidthM).toBe(40);
+    expect(state().coverage?.gaps).toBeUndefined();
+    expect(state().coverage?.stats.searchArea.coveredPct).toBe(35);
+    expect(state().streams.coverage).toEqual({ status: 'live', lastSeq: 11 });
+  });
+
+  test('a fixture without coverage snapshot leaves the coverage stream unavailable (S3-11 AC 3, OQ-008)', async () => {
+    const clock = createManualClock();
+    const incidentStore = createIncidentStore(
+      createFeed({ kind: 'mock', fixture: baseFixture(), clock }),
+    );
+    incidentStore.start();
+    await flush();
+
+    const s = incidentStore.store.getState();
+    expect(selectCoverageStreamStatus(s)).toBe('unavailable');
+    expect(selectCoverage(s)).toBeUndefined();
+    expect(s.streams.telemetry.status).toBe('live');
+    expect(s.streams.operations.status).toBe('live');
+  });
+
+  test('a 503 stream.unavailable snapshot error marks coverage unavailable (not failed) and recovers on resync-required', async () => {
+    let available = false;
+    const feed = createControllableFeed({
+      info: { incidentId: INCIDENT_ID, streams: ['telemetry', 'operations', 'coverage'] },
+      respond: (stream) => {
+        if (stream !== 'coverage') return answerWithBase(stream);
+        if (!available) return undefined;
+        return {
+          stream,
+          snapshot: {
+            asOfSeq: 1,
+            items: [],
+            stats: {
+              searchArea: { coveredPct: 0, lowAccuracySharePct: 0 },
+              tasks: [],
+              isEstimate: true,
+            },
+          },
+        };
+      },
+    });
+    const incidentStore = createIncidentStore(feed);
+    incidentStore.start();
+    await flush();
+
+    // Reject the coverage snapshot with the ICD-002 §1.1 rule 4 503 Problem Details shape.
+    const covLoad = feed.pending.find((l) => l.stream === 'coverage')!;
+    covLoad.reject(
+      Object.assign(new Error('unavailable'), { status: 503, reasonCode: 'stream.unavailable' }),
+    );
+    await flush();
+
+    expect(incidentStore.store.getState().streams.coverage.status).toBe('unavailable');
+
+    // On hub reconnect when coverage becomes served, stream.resync-required.v1 recovers it.
+    available = true;
+    feed.emit(resyncRequiredMessage('coverage'));
+    await flush();
+    expect(incidentStore.store.getState().streams.coverage).toEqual({ status: 'live', lastSeq: 1 });
   });
 });
 
