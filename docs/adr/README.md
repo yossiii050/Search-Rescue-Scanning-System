@@ -23,7 +23,9 @@ Format: Context, Options, Decision, Consequences, Status. One file per decision:
 | [0015](0015-optimistic-concurrency-for-c2-operations.md) | Optimistic concurrency for C2 operations (records ConOps/SRS decision) | Accepted | 2026-11-25 |
 | [0016](0016-core-domain-data-model.md) | Core domain data model (records ConOps/SRS decision) | Accepted | 2026-11-25 |
 | [0017](0017-language-neutral-backend-and-frontend-localization.md) | Language-neutral backend; frontend localization (records ConOps/SRS decision) | Accepted | 2026-11-25 |
-| [0018](0018-coverage-computation-and-transport.md) | Coverage computation and transport (resolves DD-3) | Accepted | 2026-11-26 |
+| [0018](0018-coverage-computation-and-transport.md) | Coverage computation and transport (resolves DD-3) | Accepted (rules 4 and 6 amended by ADR-0020) | 2026-11-26 |
+| [0019](0019-user-provisioning-and-security-event-log.md) | User provisioning and security event log | Accepted | 2026-11-26 |
+| [0020](0020-coverage-discs-and-window-bridging.md) | Coverage discs for isolated points and segments across collection windows (amends ADR-0018) | Accepted | 2026-11-26 |
 
 ## Deferred Decisions
 

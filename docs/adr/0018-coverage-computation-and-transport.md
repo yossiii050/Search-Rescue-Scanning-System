@@ -2,7 +2,7 @@
 
 | Field   | Value |
 | ------- | ----- |
-| Status  | **Accepted** (option A selected by the Product Owner, 2026-11-26) |
+| Status  | **Accepted** (option A selected by the Product Owner, 2026-11-26). Rules 4 and 6 amended by [ADR-0020](0020-coverage-discs-and-window-bridging.md) (2026-11-26). |
 | Date    | 2026-11-26 |
 | Decider | Yossi (Product Owner) |
 | Related | DD-3 (architecture §14); ADR-0002, ADR-0003, ADR-0005, ADR-0006, ADR-0016; ICD-002 v0.3, ICD-003 v0.2, ICD-004 v0.2; FR-601–615, FR-506; NFR-105, NFR-202, NFR-203, NFR-402; ICD2-OP-2; AR-5 |

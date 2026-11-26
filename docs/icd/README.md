@@ -7,13 +7,16 @@ Each ICD describes one interface in prose. The machine-readable specifications i
 | ICD | Interface | Provider → Consumer | Spec | Status |
 |---|---|---|---|---|
 | [ICD-001](icd-001-location-telemetry.md) | Location telemetry: routine batches, priority events, downlink | Location sources (mobile, simulator, future) → `telemetry` | `contracts/openapi/telemetry.v1.yaml` | Draft v0.2 |
-| [ICD-002](icd-002-c2-realtime.md) | C2 real-time feed: snapshots and live messages | `realtime-gateway` (+ snapshot endpoints) → C2 web | `contracts/asyncapi/c2-realtime.v1.yaml`; snapshots: `contracts/openapi/telemetry.v1.yaml`, `contracts/openapi/coverage.v1.yaml`, `contracts/openapi/operations.v1.yaml` | Draft v0.4 |
+| [ICD-002](icd-002-c2-realtime.md) | C2 real-time feed: snapshots and live messages | `realtime-gateway` (+ snapshot endpoints) → C2 web | `contracts/asyncapi/c2-realtime.v1.yaml`; snapshots: `contracts/openapi/telemetry.v1.yaml`, `contracts/openapi/coverage.v1.yaml`, `contracts/openapi/operations.v1.yaml` | Draft v0.5 |
 | [ICD-003](icd-003-telemetry-and-coverage-events.md) | Bus events: telemetry and coverage | `telemetry`, `coverage` → `coverage`, `realtime-gateway`, `operations` | `contracts/asyncapi/bus-telemetry.v1.yaml` | Draft v0.2 |
-| [ICD-004](icd-004-operations-events-and-api.md) | Operations bus events and minimal API (Sprint 3 subset) | `operations` → `telemetry`, `coverage`, `realtime-gateway` (events); simulator, demo tooling (API) | `contracts/openapi/operations.v1.yaml`, `contracts/asyncapi/bus-operations.v1.yaml` | Draft v0.2 |
+| [ICD-004](icd-004-operations-events-and-api.md) | Operations bus events and minimal API (Sprint 3 subset) | `operations` → `telemetry`, `coverage`, `realtime-gateway` (events); simulator, demo tooling (API) | `contracts/openapi/operations.v1.yaml`, `contracts/asyncapi/bus-operations.v1.yaml` | Draft v0.3 |
+| [ICD-005](icd-005-identity-api-and-events.md) | Identity API and events | `identity` → C2 web, demo tooling (API); every capability-checking service (events) | `contracts/openapi/identity.v1.yaml`, `contracts/asyncapi/bus-identity.v1.yaml` | Draft v0.1 |
  
 Sprint 3 (v0.2/v0.3 revisions): coverage settings (ICD-004), coverage stream, gaps and raw tracks (ICD-002, ICD-003), two new telemetry error codes (ICD-001); see ADR-0018.
 
-Planned: field real-time and field incident APIs (mobile ↔ `operations`), remaining `operations` C2 command API and bus events (ICD-004 revisions, DD-4b), identity API, simulator control API (internal to the demo tooling in Sprint 2; documented in the simulator README until an external client needs it).
+Sprint 4 (ICD-005 v0.1, ICD-002 v0.5, ICD-004 v0.3): identity API and events, hub authentication and revocation, actor identifiers; see ADR-0019.
+
+Planned: field real-time and field incident APIs (mobile ↔ `operations`), remaining `operations` C2 command API and bus events (ICD-004 revisions, DD-4b), simulator control API (internal to the demo tooling in Sprint 2; documented in the simulator README until an external client needs it).
  
 ## Common Conventions
  
@@ -29,7 +32,7 @@ Planned: field real-time and field incident APIs (mobile ↔ `operations`), rema
 | Catalog values | Lower-case kebab-case string codes from open catalogs (NFR-1103); unknown values are rejected at runtime, not by schema enums. |
 | Versioning | Major version in path (`/v1/`) and in event types (`.v1`). Within a version only additive, optional changes (ADR-0004). |
 | Errors | RFC 9457 Problem Details with `type`, `status`, and a machine-readable `reasonCode`; never display text (NFR-1002). |
-| Authentication | `Authorization: Bearer <access token>` (ADR-0007). Before the identity sprint, a development-only scheme is used in local environments. |
+| Authentication | `Authorization: Bearer <access token>` from Keycloak realm `sar` (ADR-0007); SignalR hubs take the token as `access_token` (ICD-002 §2.2). The development-only scheme remains only in the `Development` environment and in tests. Shared failure codes: `401 auth.unauthenticated`, `403 auth.capability-missing`, `403 auth.user-blocked` (ICD-005 §1.9). |
 | Data classification | Every field is classified (NFR-701): Public, Internal, Personal, Sensitive. In specs, `x-classification` uses the full words (ADR-0004 rule 4 is authoritative). The shorthand **Pub**, **Int**, **Pers**, **Sens** is used only in the tables of ICD prose. See Classification rules below. |
  
 ## Classification Rules

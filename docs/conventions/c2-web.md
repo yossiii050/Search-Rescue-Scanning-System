@@ -280,7 +280,7 @@ All recommended libraries are open source under permissive licences (MIT, BSD, o
 
 | # | Point | Resolution plan |
 |---|---|---|
-| C2C-OP-1 | UI state lives in `shared/ui-state`, a store outside the module list of architecture §7.1 | Product Owner decision with this document (open question OQ-009). Alternative: a `ui-state` feature added to the architecture. |
-| C2C-OP-2 | Architecture §7.1 draws `map-rendering --> commands` and does not draw `alerts --> commands` or `event-log --> commands`. This document routes map commands through callbacks wired in `app-shell` (section 2.2) and allows `commands` for `alerts` and `event-log` | Product Owner decision with this document (OQ-009). If the diagram is right, section 2.1 changes; the diagram is not edited silently. |
+| C2C-OP-1 | UI state lives in `shared/ui-state`, a store outside the module list of architecture §7.1 | **Resolved** 2026-11-26 (OQ-009): accepted; architecture §7.1 v0.9.4 shows `shared/ui-state`. |
+| C2C-OP-2 | Architecture §7.1 draws `map-rendering --> commands` and does not draw `alerts --> commands` or `event-log --> commands`. This document routes map commands through callbacks wired in `app-shell` (section 2.2) and allows `commands` for `alerts` and `event-log` | **Resolved** 2026-11-26 (OQ-009): accepted; the architecture §7.1 diagram was updated to match this document. |
 | C2C-OP-3 | Exact plugins and options for A14, A15, A16 (see "Known gap") | Resolved in S1-03: see the spike results in section 11. |
 | C2C-OP-4 | Timing of `@sar/api-client` (needed once the first REST screen or HubFeed snapshot loading exists) | Sprint 2 task; until then `live-feed` has no HTTP code. |

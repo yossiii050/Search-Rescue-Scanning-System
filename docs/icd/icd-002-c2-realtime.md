@@ -2,12 +2,12 @@
  
 | Field | Value |
 |---|---|
-| Version | Draft v0.4 |
+| Version | Draft v0.5 |
 | Date | 2026-11-26 |
 | Provider | `realtime-gateway` (live messages); `telemetry`, `coverage`, `operations` (snapshots), through the edge gateway |
 | Consumer | C2 web app |
 | Spec | `contracts/asyncapi/c2-realtime.v1.yaml` (live messages); snapshot endpoints in the provider specs `contracts/openapi/telemetry.v1.yaml`, `contracts/openapi/coverage.v1.yaml`, `contracts/openapi/operations.v1.yaml`; shared schemas in `contracts/schemas/c2.schema.json` |
-| Related | ADR-0005, ADR-0008, ADR-0009, ADR-0018; ICD-003, ICD-004; FR-308, FR-511, FR-512, FR-601–614, FR-702, FR-703, FR-704, FR-708; NFR-101, NFR-104, NFR-105, NFR-702, NFR-801 |
+| Related | ADR-0005, ADR-0008, ADR-0009, ADR-0018; ICD-003, ICD-004; FR-308, FR-511, FR-512, FR-601–614, FR-702, FR-703, FR-704, FR-708; NFR-101, NFR-104, NFR-105, NFR-702, NFR-801; ADR-0007, ADR-0019, ICD-005 (v0.5) |
 
 ### Change Log
 
@@ -17,6 +17,7 @@
 | 0.2 | 2026-11-25 | Sprint 2 planning (all changes additive): merged messages carry `fromSeq` and the gateway flushes pending position batches before other messages of the same stream (§1, §3, §5.1); `subscribeIncident` returns `serverTime` and the client keeps a server-clock offset (§2.1, resolves OQ-014 part 1); client recovery policy (§1.1, resolves OQ-011); `MockFeed` rebases fixture times (§6, resolves OQ-014 part 2); operations-stream producer events defined in ICD-004. |
 | 0.3 | 2026-11-26 | Sprint 3 planning (all changes additive): coverage stream served by `coverage` (§1); optional `gaps` in the coverage snapshot (§4) and new message `coverage.gaps.v1` (§5.7, FR-614); raw-track endpoint (§4.2, FR-611); optional `sweepWidthM` on `CoverageItem` and message splitting rule (§5.3, ADR-0018); `serverTime` documented as optional in the v1 schema (§2, resolves OQ-017); fixture `coverage` snapshot stays optional (§6, resolves OQ-008). |
 | 0.4 | 2026-11-26 | Clarifications from Sprint 2 implementation (resolves OQ-020, no wire change): the `subscribeIncident` sequences are informational (§2); a stream is unavailable only by its snapshot response (§1.1 rule 4); source-flag changes travel on `participant.comm-status.v1` (§5.2); `reasonCode` catalog of `stream.resync-required.v1` (§5.6). |
+| 0.5 | 2026-11-26 | Sprint 4 planning (additive): hub authentication with the Keycloak access token, re-validation, and FR-119 incident visibility (§2.2); connection close with reason `session.revoked` when the user is blocked or loses `c2.view` (§2.2, FR-113 AC 1; resolves OQ-020 (d)); `ICD2-OP-1` closed, 500 ms batching kept (§7, OQ-024). |
 
 The C2 keeps a live picture by loading a **snapshot** per stream and applying **live messages** in sequence. Live delivery is a speed channel; the snapshot is the recovery path (ADR-0005).
  
@@ -81,6 +82,14 @@ Displayed durations based on server times ("time since last update", FR-511 AC 5
 2. The client may refine the offset from the `time` of live messages: when a message's `time` is later than the current estimate of server time, the estimate moves forward to it (message `time` is a lower bound of server time on arrival).
 3. Durations are computed as `(local time + offset) − receivedAt` (or `lastDataReceivedAt`), and never shown as negative.
  
+### 2.2 Authentication, Visibility, and Revocation (v0.5)
+
+1. **Token.** The client passes the Keycloak access token with the SignalR `accessTokenFactory` (sent as the `access_token` query parameter on the WebSocket upgrade, because browsers cannot set headers there). The gateway validates it like every service (`libs/authorization`, ICD-005 §3). The edge gateway never logs the query string (NFR-602).
+2. **Expiry.** The token is checked at connection time. An established connection stays open past the token's expiry; the client refreshes its token and, on every reconnect, presents the fresh one. Revocation does not wait for expiry (rule 4).
+3. **Visibility (FR-119).** `subscribeIncident` requires `c2.view` and an existing incident; a user with a C2 role may subscribe to every incident without assignment (FR-119 AC 1). Rejections are hub errors with `reasonCode` `auth.capability-missing` or `incident.not-found`. The checks run again on every (re)subscription.
+4. **Revocation.** When the gateway receives `sar.identity.user-blocked.v1`, or a `UserAuthState` in which the user no longer holds `c2.view`, it closes every connection of that user within 1 s with a SignalR close error whose message is the code `session.revoked` (open catalog). The client must not reconnect automatically after `session.revoked`; it goes to the login page and shows the general notice (FR-113 AC 2).
+5. Revocation affects only that user's connections (FR-113 AC 1: other users unaffected).
+
 ## 3. `LiveMessage` Envelope
 
 Req. column rule (all tables of this ICD): a field that is not marked optional is required.
@@ -292,5 +301,5 @@ In Sprint 1 there is no backend. The C2 reads a recorded feed:
 ## 7. Open Points
 | # | Point | Resolution plan |
 |---|---|---|
-| ICD2-OP-1 | Position batching window (500 ms) versus smoothness and NFR-101 | Validate in Sprint 1 performance check and Sprint 2 latency test (S2-21). |
+| ICD2-OP-1 | Position batching window (500 ms) versus smoothness and NFR-101 | **Closed** 2026-11-26 (OQ-024, Sprint 4 planning): S2-21 measured p95 = 946 ms at 500 ms batching against NFR-101 (2 s); the 500 ms window is kept (`docs/performance/c2-latency.md`). |
 | ICD2-OP-2 | Coverage geometry size per message at growth capacity (NFR-202) | Resolved for MVP capacity by ADR-0018 rules 14–15. Growth capacity: revisit trigger in ADR-0018 Consequences (DD-3b). |

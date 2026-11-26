@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Version | Draft v0.2 (Sprint 3 subset) |
+| Version | Draft v0.3 (Sprint 4 subset) |
 | Date | 2026-11-26 |
 | Provider | `operations` |
 | Consumers | Bus events: `telemetry`, `coverage`, `realtime-gateway`. API: `simulator`, demo tooling, later the C2 and the mobile app (through the edge gateway) |
@@ -17,6 +17,7 @@ This ICD resolves **DD-4a**: the `sar.operations.*` events that `telemetry` and 
 |---|---|---|
 | 0.1 | 2026-11-25 | Sprint 2 subset (DD-4a). |
 | 0.2 | 2026-11-26 | Sprint 3 planning (additive): per-incident coverage settings with history (§2.2, NFR-402, FR-612), optional initial values when opening an incident (§1.2), new endpoint to change them (§1.6), `coverage` added as a consumer. |
+| 0.3 | 2026-11-26 | Sprint 4 planning (no wire change): actor identifiers for `changedBy` (§1.7, ICD-005 §1.8; resolves the open item of OQ-017); bearer authentication with Keycloak tokens on every endpoint; `401`/`403` reason codes shared with ICD-005 §1.9. |
 
 Common conventions (time, coordinates, catalogs, errors, classification) follow the ICD README. Req. column rule: a field that is not marked optional is required.
 
@@ -138,6 +139,11 @@ Response `200 OK`: `IncidentSummary` (ICD-002 §5.5).
 | `422` | `incident.not-open` | |
 
 ---
+
+### 1.7 Actor Identifiers and Authentication (v0.3)
+
+- `changedBy` (in 409 Problem Details, ADR-0015 rule 3, and wherever a change records its author) is an optional non-empty string holding an **actor identifier** (ICD-005 §1.8): the token `sub` for a user, `client:<clientId>` for a service client (for example `client:simulator`), `system` for actions the service takes itself. The schema type is unchanged.
+- Every endpoint requires `Authorization: Bearer <access token>` from realm `sar` (ADR-0007). Authentication and authorization failures use the shared codes `401 auth.unauthenticated`, `403 auth.capability-missing`, `403 auth.user-blocked` (ICD-005 §1.9). Capability scope qualifier E is evaluated against the incident's `mode` (ICD-005 §3 rule 3).
 
 ## 2. Bus Events
 

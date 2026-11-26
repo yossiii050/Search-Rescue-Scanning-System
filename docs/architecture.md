@@ -3,8 +3,8 @@
 | Field | Value |
 |---|---|
 | Document | architecture.md |
-| Version | 0.9.3 (draft for Product Owner review) |
-| Status | Draft. All referenced ADRs (0001–0018) accepted (0001–0017 on 2026-11-25, 0018 on 2026-11-26) |
+| Version | 0.9.4 (draft for Product Owner review) |
+| Status | Draft. All referenced ADRs (0001–0020) accepted (0001–0017 on 2026-11-25, 0018–0020 on 2026-11-26) |
 | Date | 2026-11-26 |
 | Product Owner | Yossi |
 | Related | `docs/vision.md` (v1.2), `docs/conops.md` (v1.2), `docs/srs.md` (v1.1), `docs/adr/`, `docs/icd/` |
@@ -17,6 +17,7 @@
 | 0.9.1 | 2026-11-25 | Reference C2 workstation specification recorded (§1.4). Reference Android model kept open by Product Owner decision. Related-document versions updated. DD-8 linked to SRS OQ-S7. |
 | 0.9.2 | 2026-11-25 | Sprint 2 planning: DD-4 split into DD-4a (resolved by ICD-004) and DD-4b (deferred); development-only authentication recorded in §10 until the identity sprint; `edge-gateway` introduced minimally in Sprint 2 (§6.7); backlog references updated. |
 | 0.9.3 | 2026-11-26 | Sprint 3 planning: DD-3 resolved by ADR-0018 (§6.3, §8.5, §14); `coverage` keeps a working copy of tracks and serves raw tracks (§6.3); coverage settings owned by `operations` (ICD-004 v0.2). |
+| 0.9.4 | 2026-11-26 | Sprint 4 planning: `identity` provisioning, events, and security event log (§6.5, ADR-0019, ICD-005); C2 module diagram aligned with the conventions, `auth` and `administration` features added (§7.1, resolves OQ-009); development-only authentication limited to `Development` and tests (§10); DD-2 accepted, DD-8 deferred with FR-118 (§14); ADR-0018 rules 4 and 6 amended by ADR-0020. |
  
 ---
  
@@ -240,8 +241,10 @@ The algorithm (projection, filtering, time-bucketed items with deterministic ids
 - Domain side of identity: profiles, global roles, qualifications and catalog, trust-level derivation, user administration, administrative audit trail.
 - Wrap the Keycloak admin API: registration completion, credential reset, enable/disable, session revocation.
 - Seed the initial administrator from configuration.
-- Publish `UserRolesChanged`, `UserQualificationsChanged`, `UserBlocked`, `UserUnblocked`.
-**Satisfies:** FR-101, FR-104, FR-106–111, FR-113, FR-114, FR-115, FR-116, FR-117, FR-118 (with Keycloak; recovery channel open, §15), FR-1003 (qualification visibility); NFR-602–605 (with Keycloak).
+- Provision the domain profile of a Keycloak-registered user on the first authenticated call and by periodic reconciliation (ADR-0019 rules 1–5).
+- Publish self-contained `sar.identity.*` events with the user's full authorization state (ICD-005 §2); every capability-checking service keeps a local identity read model through `libs/authorization` (ICD-005 §3).
+- Own the security event log: Keycloak login events pulled from Keycloak, session revocations; authorization rejections are `Security` log records of each service (ADR-0019 rules 9–12).
+**Satisfies:** FR-101, FR-104, FR-106–111, FR-113, FR-114, FR-115, FR-116, FR-117, FR-118 (with Keycloak; deferred with DD-8, ADR-0019 rule 13), FR-1003 (qualification visibility); NFR-602–605 (with Keycloak).
  
 ### 6.6 `subject-vault`
 **Responsibilities**
@@ -278,6 +281,9 @@ flowchart TB
     ALERTS[alerts<br/>critical overlay, warnings, info]
     CMDS[commands<br/>generated API client, conflict handling]
     LOG[event-log]
+    AUTH[auth<br/>OIDC session, capabilities]
+    ADMIN[administration<br/>users, catalog, audit]
+    UIS[shared/ui-state<br/>selection, camera, layer visibility]
   end
   FEED --> STATE
   STATE --> LAYERS --> MAPR
@@ -285,8 +291,15 @@ flowchart TB
   STATE --> ALERTS
   STATE --> LOG
   PANELS --> CMDS
-  MAPR --> CMDS
+  ALERTS --> CMDS
+  LOG --> CMDS
+  ADMIN --> CMDS
+  SHELL -. callbacks .-> MAPR
+  AUTH --> FEED
+  AUTH --> CMDS
 ```
+
+Map commands are not issued by `map-rendering`: `app-shell` wires map callbacks to `commands` (`docs/conventions/c2-web.md` §2.2). UI state shared by several features (selection, camera target, layer visibility) lives in `shared/ui-state`, outside the incident store (conventions §4; resolves OQ-009). `auth` provides the token to `live-feed` and `commands` and the capability set to every feature.
  
 | Module | Responsibility | SRS |
 |---|---|---|
@@ -299,6 +312,9 @@ flowchart TB
 | `alerts` | Critical overlay (DOM layer above the map), warning panel, info toasts, cross-incident indicator | FR-801–805, FR-710; NFR-107 |
 | `commands` | Generated API client; optimistic-concurrency handling and conflict notices | FR-709 |
 | `event-log` | Log view, filters, manual entries | FR-901–906 |
+| `auth` | OIDC Authorization Code + PKCE session, token refresh, logout, idle expiry, `/v1/me` capability store, capability gating, `session.revoked` handling (Sprint 4) | FR-102, FR-103 AC 1, FR-105 AC 4, FR-119 AC 2; NFR-603 |
+| `administration` | User search and detail, roles, qualifications, block, credential reset, qualification catalog, audit trail (Sprint 4) | FR-108–110, FR-113–115, FR-117 |
+| `shared/ui-state` | Cross-feature UI state (not a feature; importable by all) | FR-702, FR-707 |
  
 Incident management, tasking, team, and administration screens are added as feature modules in their sprints, following the same structure.
  
@@ -448,7 +464,7 @@ All incident data is retained after closure; no deletion function in MVP (FR-101
 | Concern | Mechanism | SRS |
 |---|---|---|
 | Authentication | Keycloak OIDC: Authorization Code + PKCE (C2, mobile), client credentials (simulator, services) | FR-102 |
-| Authentication before the identity sprint (temporary) | Development-only authentication handler in the shared authorization library: maps a configured development principal and the simulator client to configured capabilities. Capability checks in services are the real ones (ADR-0013); only the handler is replaced when Keycloak arrives (Sprint 4). Services refuse to start with this handler outside the `Development` environment. ADR-0007 is unchanged. | FR-105 AC 3 |
+| Development-only authentication | From Sprint 4 every service authenticates Keycloak bearer tokens and evaluates capabilities from its identity read model (ICD-005 §3). The development-only handler of `libs/authorization` remains only for tests and for the `Development` environment when explicitly enabled; services refuse to start with it in any other environment. | FR-105 AC 3 |
 | Authorization | Capabilities evaluated server-side in every service from event-fed read models; scope qualifiers (Exercise-only, own team) | FR-105–112, Appendix A |
 | Propagation of permission changes | Events + short token lifetime (5 min) | FR-108, FR-113, NFR-104 |
 | Transport | TLS at the edge; TLS between services in deployed environments | NFR-601 |
@@ -541,7 +557,7 @@ Decisions not needed before Sprint 1. Each gets an ADR (or a recorded choice) wh
 | # | Decision | Needed by |
 |---|---|---|
 | DD-1 | Map tile and terrain data sources (hosted vs self-hosted PMTiles; DEM source) | Sprint 1 knowledge task (recorded here, ADR if self-hosting infrastructure is added). **Decided 2026-11-25 (Product Owner):** Sprint 1 and exercises use OpenFreeMap hosted vector tiles with a project-owned dark style and Mapterhorn hosted terrain tiles; self-hosted Israel PMTiles (with its own ADR) is required before any real incident, commercial operation, or offline use. Details and rationale in `docs/research/map-sources.md`; conditions in OQ-012 |
-| DD-2 | C2 supporting libraries: state management, component library, animation, test runner | Sprint 1 (conventions document). Proposed in `docs/conventions/c2-web.md` §12, pending Product Owner approval |
+| DD-2 | C2 supporting libraries: state management, component library, animation, test runner | **Decided** 2026-11-26 (Sprint 4 planning): `docs/conventions/c2-web.md` §12 as implemented in Sprints 1–3 |
 | DD-3 | Coverage algorithm: incremental union strategy, simplification for transport, tiling at growth capacity | **Resolved** 2026-11-26 for MVP capacity: ADR-0018. Growth capacity (compaction, tiling) split off as DD-3b. |
 | DD-3b | Coverage compaction and tiling at growth capacity (NFR-202, NFR-203) | When the ADR-0018 revisit trigger fires in a load run |
 | DD-4a | `sar.operations.*` events and minimal `operations` API needed by Sprint 2 | **Resolved** 2026-11-25: ICD-004 (OQ-016) |
@@ -549,13 +565,13 @@ Decisions not needed before Sprint 1. Each gets an ADR (or a recorded choice) wh
 | DD-5 | Mobile map engine (for example MapLibre React Native) | Mobile sprint |
 | DD-6 | Mobile background-location implementation (expo-location vs custom native module) | Result of the iPhone/Android spike |
 | DD-7 | iOS build path if the spike fails (Mac + paid account, CON-5/CON-6 revision) | Before the mobile sprint |
-| DD-8 | Credential recovery channel for FR-118 (optional email; SRS change; tracked as SRS OQ-S7) | When FR-118 is scheduled |
+| DD-8 | Credential recovery channel for FR-118 (optional email; SRS change; tracked as SRS OQ-S7) | When FR-118 is scheduled. Sprint 4: deferred; administrator reset (FR-117) is the only recovery path (ADR-0019 rule 13) |
 | DD-9 | Production hosting target and observability backend | Before any non-local deployment |
 | DD-10 | Secrets management for deployed environments | Before any non-local deployment |
 | DD-11 | Kubernetes manifests and deployment strategy | Kubernetes epic |
 | DD-12 | `source-gateway` and first non-contract hardware adapter | When such hardware is promoted |
 | DD-13 | Offline local C2 server (NATS leaf nodes, local tiles) | Offline epic (P3) |
-| DD-14 | Backup and restore procedure | NFR-804 (Later) |
+| DD-14 | Backup and restore procedure | NFR-804 (Later). Inputs recorded: OQ-018 (consumer position after restore), OQ-026 (projection origin and `processed_events` after a rebuilt `coverage` database) |
 | DD-15 | End-to-end test tooling for C2 and mobile | First full C2 flow |
 | DD-16 | Data retention and pseudonymization mechanism | After legal review (OQ-S4) |
  
