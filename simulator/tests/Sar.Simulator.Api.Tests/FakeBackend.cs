@@ -17,6 +17,7 @@ public sealed class FakeBackend : HttpMessageHandler
     private readonly Dictionary<Guid, Guid> _byRequest = [];
     private readonly List<(Guid Participation, long Seq, double Lat, double Lon)> _reports = [];
     private readonly Dictionary<Guid, int> _failuresToInject = [];
+    private readonly Dictionary<Guid, Guid> _batchOwners = [];
     private int _createCalls;
 
     public int? FailCreateAtCall { get; set; }
@@ -164,6 +165,14 @@ public sealed class FakeBackend : HttpMessageHandler
         {
             return Problem(HttpStatusCode.NotFound, "participation.not-found");
         }
+
+        // ICD-001: a batch id belongs to one participation; reusing it for another is refused.
+        if (_batchOwners.TryGetValue(batch.BatchId, out var owner) && owner != batch.ParticipationId)
+        {
+            return Problem(HttpStatusCode.Conflict, "batch.id-conflict");
+        }
+
+        _batchOwners[batch.BatchId] = batch.ParticipationId;
 
         if (participation.State != "scanning")
         {

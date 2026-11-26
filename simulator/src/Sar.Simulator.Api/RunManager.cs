@@ -177,9 +177,11 @@ public sealed partial class RunManager(
             cancellationToken).ConfigureAwait(false);
         registered[participation.ParticipationId] = scanning.Version;
 
-        // Three deterministic streams per searcher (NFR-1105): the track, the batch ids, and the retry jitter. A retry changes neither
-        // the track nor the ids, so the same seed and area give the same tracks with or without failures.
+        // Three random streams per searcher: the track and the retry jitter follow the seed of the request, so the same seed and area give
+        // the same tracks with or without failures (NFR-1105). The batch ids also depend on the run: a batch id may be used by one
+        // participation only (telemetry answers 409 batch.id-conflict), so two runs with the same seed must not share ids.
         var seed = unchecked(run.Request.Seed + (index * 7919L));
+        var batchIdSeed = unchecked(BitConverter.ToInt64(run.RunId.ToByteArray(), 0) ^ BitConverter.ToInt64(run.RunId.ToByteArray(), 8) ^ (index * 104729L));
         var movementRandom = new SeededRandomSource(seed);
         var source = new SimulatedLocationSource(
             new SimulatedSourceOptions
@@ -191,7 +193,7 @@ public sealed partial class RunManager(
             },
             new RandomWalkMovementModel(area, movementRandom),
             telemetry,
-            new SeededRandomSource(unchecked(seed ^ 0x5DEECE66DL)),
+            new SeededRandomSource(batchIdSeed),
             time);
         return new SearcherWorker(source, name, time, new SeededRandomSource(unchecked(seed ^ 0x2545F4914F6CDD1DL)), loggers.CreateLogger<SearcherWorker>()) { Version = scanning.Version };
     }
