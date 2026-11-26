@@ -53,7 +53,11 @@ try {
   const participants = await waitFor(
     `${count} simulated participants with a position in the telemetry snapshot`,
     async () => {
-      const snapshot = await telemetrySnapshot(incident.incidentId);
+      // The read model of telemetry learns about the incident from the bus: a 404 right after opening it is eventual consistency.
+      const snapshot = await telemetrySnapshot(incident.incidentId).catch((error) => {
+        if (error.status === 404) return { participants: [] };
+        throw error;
+      });
       const positioned = snapshot.participants.filter((p) => p.position !== undefined);
       return positioned.length >= count ? snapshot.participants : undefined;
     },
