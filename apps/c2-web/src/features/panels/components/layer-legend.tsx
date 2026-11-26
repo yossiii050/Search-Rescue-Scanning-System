@@ -15,6 +15,10 @@ function layerLabel(t: TFunction, layerId: LayerId): string {
       return t('panels:legend.layers.referencePoints');
     case 'participants':
       return t('panels:legend.layers.participants');
+    case 'coverage':
+      return t('panels:legend.layers.coverage');
+    case 'coverage-gaps':
+      return t('panels:legend.layers.coverageGaps');
   }
 }
 
@@ -34,6 +38,12 @@ function symbolLabel(t: TFunction, symbol: LegendSymbol): string {
       return t('panels:legend.symbols.searchArea');
     case 'reference-point':
       return t('panels:legend.symbols.referencePoint');
+    case 'coverage-normal':
+      return t('panels:legend.symbols.coverageNormal');
+    case 'coverage-low-accuracy':
+      return t('panels:legend.symbols.coverageLowAccuracy');
+    case 'coverage-gaps':
+      return t('panels:legend.symbols.coverageGaps');
     case 'track-used':
       return t('panels:legend.symbols.trackUsed');
     case 'track-low-accuracy':
@@ -61,6 +71,9 @@ const SWATCH: Record<LegendSymbol, string> = {
   'participant-low-accuracy': styles.participantLowAccuracy ?? '',
   'search-area': styles.searchArea ?? '',
   'reference-point': styles.referencePoint ?? '',
+  'coverage-normal': styles.coverageNormal ?? '',
+  'coverage-low-accuracy': styles.coverageLowAccuracy ?? '',
+  'coverage-gaps': styles.coverageGaps ?? '',
   'track-used': styles.trackUsed ?? '',
   'track-low-accuracy': styles.trackLowAccuracy ?? '',
   'track-excluded-accuracy': styles.trackExcludedAccuracy ?? '',
@@ -96,6 +109,10 @@ export function LayerLegend() {
                 }}
               />
               {layerLabel(t, item.layerId)}
+              {item.isEstimate ? (
+                // Coverage is an estimate wherever it is shown (FR-610 AC 1): the toggle itself says so.
+                <span className={styles.estimate}>({t('panels:legend.estimate')})</span>
+              ) : null}
             </label>
             {item.visible ? (
               <>

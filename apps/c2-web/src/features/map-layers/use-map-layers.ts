@@ -1,5 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import {
+  selectCoverageGaps,
+  selectCoverageItems,
   selectIncident,
   useIncidentSelector,
   useRawTracksController,
@@ -10,6 +12,7 @@ import {
 } from '../incident-state';
 import { selectedParticipantId, useUiState } from '../../shared/ui-state/ui-state';
 import { referencePointsLayerOf, searchAreaLayerOf } from './model/area-layers';
+import { coverageGapsLayerOf, createCoverageLayerBuilder } from './model/coverage-layers';
 import type { LayerDescriptor, LayerId } from './model/layer-descriptors';
 import { LEGEND, type LegendEntry } from './model/legend';
 import { createParticipantsLayerBuilder } from './model/participants-layer';
@@ -60,6 +63,9 @@ export function useMapLayers(): readonly LayerDescriptor[] {
   const buildRawTracks = useMemo(() => createRawTracksLayerBuilder(), []);
   const input = useIncidentSelector(select);
   const incident = useIncidentSelector(selectIncident);
+  const buildCoverage = useMemo(() => createCoverageLayerBuilder(), []);
+  const coverageItems = useIncidentSelector(selectCoverageItems);
+  const coverageGaps = useIncidentSelector(selectCoverageGaps);
   const visibility = useUiState(selectVisibility);
   const selectedId = useUiState((state) => selectedParticipantId(state.selection));
   const rawTracksController = useRawTracksController();
@@ -83,6 +89,12 @@ export function useMapLayers(): readonly LayerDescriptor[] {
     () => (incident ? searchAreaLayerOf(incident) : undefined),
     [incident],
   );
+  // No coverage stream (unavailable, or not loaded yet) means no layer: nothing is drawn that the server did not send.
+  const coverageLayer = useMemo(
+    () => (coverageItems ? buildCoverage(coverageItems) : undefined),
+    [buildCoverage, coverageItems],
+  );
+  const gapsLayer = useMemo(() => coverageGapsLayerOf(coverageGaps), [coverageGaps]);
   const referencePointsLayer = useMemo(
     () => (incident ? referencePointsLayerOf(incident) : undefined),
     [incident],
@@ -91,6 +103,8 @@ export function useMapLayers(): readonly LayerDescriptor[] {
   return useMemo(() => {
     const byId: Record<LayerId, LayerDescriptor | undefined> = {
       'search-area': searchAreaLayer,
+      'coverage-gaps': gapsLayer,
+      coverage: coverageLayer,
       'raw-tracks': rawTracksLayer,
       'reference-points': referencePointsLayer,
       participants: participantsLayer,
@@ -100,7 +114,15 @@ export function useMapLayers(): readonly LayerDescriptor[] {
       const layer = byId[entry.layerId];
       return layer && isVisible(visibility, entry) ? [layer] : [];
     });
-  }, [searchAreaLayer, rawTracksLayer, referencePointsLayer, participantsLayer, visibility]);
+  }, [
+    searchAreaLayer,
+    rawTracksLayer,
+    gapsLayer,
+    coverageLayer,
+    referencePointsLayer,
+    participantsLayer,
+    visibility,
+  ]);
 }
 
 export interface LayerLegendItem extends LegendEntry {

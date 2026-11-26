@@ -104,6 +104,8 @@ describe('useLayerLegend (S1-09 AC 2)', () => {
     expect(result.current.map((e) => [e.layerId, e.visible])).toEqual([
       ['search-area', true],
       ['raw-tracks', false],
+      ['coverage-gaps', false],
+      ['coverage', true],
       ['reference-points', true],
       ['participants', true],
     ]);

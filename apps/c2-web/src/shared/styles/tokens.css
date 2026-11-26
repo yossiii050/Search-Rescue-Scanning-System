@@ -38,6 +38,11 @@
   --map-participant-simulated: #c4b5fd;
   --map-accuracy: #7dd3fc;
   --map-search-area: #ffd166;
+
+  /* Coverage is an estimate (FR-610): normal and low-accuracy coverage differ in hue and opacity, the uncovered part is a light veil */
+  --map-coverage: #34d399;
+  --map-coverage-low-accuracy: #fb923c;
+  --map-coverage-gaps: #e2e8f0;
   --map-reference-point: #fff;
   --map-selected: #fff;
   --map-track-used: #38bdf8;

@@ -10,10 +10,13 @@ import type {
   ParticipantRawTrackDescriptor,
 } from '../../map-layers';
 import {
+  buildCoverageGapsLayers,
+  buildCoverageGroupLayers,
   buildParticipantLayers,
   buildParticipantRawTrackLayers,
   buildReferencePointLayers,
   buildSearchAreaLayers,
+  type CoverageGroupLayers,
 } from '../model/deck-layers';
 import { createIconAtlas, type IconAtlas } from '../model/icon-atlas';
 import { pickedParticipantId } from '../model/picking';
@@ -35,7 +38,13 @@ export function DeckLayers({
   onSelect?: ((participationId: string | undefined) => void) | undefined;
 }) {
   const overlay = useControl<MapboxOverlay>(
-    () => new MapboxOverlay({ interleaved: false, layers: [] }),
+    // A stencil buffer lets overlapping coverage polygons be drawn as one area (see `stencilOnce` in deck-layers).
+    () =>
+      new MapboxOverlay({
+        interleaved: false,
+        layers: [],
+        deviceProps: { webgl: { stencil: true } },
+      }),
   );
   const map = useMap().current?.getMap();
   const animator = useMemo(() => createPositionAnimator(), []);
@@ -54,8 +63,9 @@ export function DeckLayers({
     });
   }, [overlay]);
   const terrain = useRef(0); // counts the times the map settled: the terrain may have changed
+  // What was built for a descriptor (or a coverage group), by key: valid while its source object and the terrain are the same.
   const stillLayers = useRef(
-    new Map<string, { descriptor: LayerDescriptor; terrain: number; layers: Layer[] }>(),
+    new Map<string, { source: object; terrain: number; value: unknown }>(),
   );
   const rawTrackCache = useRef(
     new Map<string, { track: ParticipantRawTrackDescriptor; terrain: number; layers: Layer[] }>(),
@@ -83,20 +93,37 @@ export function DeckLayers({
       const area = { color: readTokenRgba, elevation };
       // Layers that do not move are built again only when their descriptor changes or the terrain
       // settles, so deck.gl does not rebuild them on every animation frame.
-      const still = (layer: LayerDescriptor, build: () => Layer[]): Layer[] => {
-        const cached = stillLayers.current.get(layer.id);
-        if (cached && cached.descriptor === layer && cached.terrain === terrain.current) {
-          return cached.layers;
+      const stillBy = <T,>(key: string, source: object, build: () => T): T => {
+        const cached = stillLayers.current.get(key);
+        if (cached && cached.source === source && cached.terrain === terrain.current) {
+          return cached.value as T;
         }
-        const layers = build();
-        stillLayers.current.set(layer.id, { descriptor: layer, terrain: terrain.current, layers });
-        return layers;
+        const value = build();
+        stillLayers.current.set(key, { source, terrain: terrain.current, value });
+        return value;
+      };
+      const still = (layer: LayerDescriptor, build: () => Layer[]): Layer[] =>
+        stillBy(layer.id, layer, build);
+      // Coverage is cached per participation: an update that touches a few participations rebuilds only theirs.
+      const coverageKeys = new Set<string>();
+      const coverage = (layer: Extract<LayerDescriptor, { kind: 'coverage' }>): Layer[] => {
+        const built: CoverageGroupLayers[] = layer.groups.map((group) => {
+          const key = `coverage:${group.id}`;
+          coverageKeys.add(key);
+          return stillBy(key, group, () => buildCoverageGroupLayers(layer, group, area));
+        });
+        // All normal coverage first, then low-accuracy coverage, which is drawn only where there is no normal coverage.
+        return [...built.flatMap((b) => b.normal), ...built.flatMap((b) => b.lowAccuracy)];
       };
       overlay.setProps({
         layers: latest.current.flatMap((layer) => {
           switch (layer.kind) {
             case 'search-area':
               return still(layer, () => buildSearchAreaLayers(layer, area));
+            case 'coverage-gaps':
+              return still(layer, () => buildCoverageGapsLayers(layer, area));
+            case 'coverage':
+              return coverage(layer);
             case 'raw-tracks': {
               if (!iconAtlas) return [];
               const seen = new Set<string>();
@@ -137,6 +164,9 @@ export function DeckLayers({
           }
         }),
       });
+      for (const key of stillLayers.current.keys()) {
+        if (key.startsWith('coverage:') && !coverageKeys.has(key)) stillLayers.current.delete(key); // a participation that is gone
+      }
       if (animating) frame.current = requestAnimationFrame(draw);
     };
     // Terrain tiles arrive after the markers: when the map settles, draw again at the right heights.

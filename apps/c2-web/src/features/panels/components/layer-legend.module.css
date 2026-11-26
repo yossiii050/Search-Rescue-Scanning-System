@@ -106,6 +106,27 @@
   transform: rotate(45deg);
 }
 
+.estimate {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-1);
+  font-weight: 400;
+}
+
+.coverageNormal {
+  background: color-mix(in srgb, var(--map-coverage) 38%, transparent);
+  border: 1px solid var(--map-coverage);
+}
+
+.coverageLowAccuracy {
+  background: color-mix(in srgb, var(--map-coverage-low-accuracy) 47%, transparent);
+  border: 1px solid var(--map-coverage-low-accuracy);
+}
+
+.coverageGaps {
+  background: color-mix(in srgb, var(--map-coverage-gaps) 22%, transparent);
+  border: 1px dashed var(--map-coverage-gaps);
+}
+
 .notice {
   margin-block: var(--space-1) 0;
   margin-inline-start: var(--space-6);

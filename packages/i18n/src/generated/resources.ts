@@ -212,7 +212,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "searchArea": "Search area",
           "referencePoints": "Reference points",
           "participants": "Participants",
-          "rawTracks": "Raw tracks"
+          "rawTracks": "Raw tracks",
+          "coverage": "Coverage",
+          "coverageGaps": "Uncovered part of the search area"
         },
         "symbols": {
           "ok": "Communicating normally",
@@ -229,8 +231,12 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "trackOutsideWindow": "Outside collection window",
           "trackSegmentCoverage": "Coverage segment",
           "trackSegmentGap": "Gap segment",
-          "trackSegmentOverFootSpeed": "Over-foot-speed segment"
-        }
+          "trackSegmentOverFootSpeed": "Over-foot-speed segment",
+          "coverageNormal": "Covered",
+          "coverageLowAccuracy": "Covered with low accuracy",
+          "coverageGaps": "Not covered yet"
+        },
+        "estimate": "estimate"
       },
       "participants": {
         "title": "Participants",
@@ -460,7 +466,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "searchArea": "אזור חיפוש",
           "referencePoints": "נקודות ייחוס",
           "participants": "משתתפים",
-          "rawTracks": "מסלולים גולמיים"
+          "rawTracks": "מסלולים גולמיים",
+          "coverage": "כיסוי",
+          "coverageGaps": "החלק שטרם כוסה באזור החיפוש"
         },
         "symbols": {
           "ok": "תקשורת תקינה",
@@ -477,8 +485,12 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "trackOutsideWindow": "מחוץ לחלון האיסוף",
           "trackSegmentCoverage": "מקטע כיסוי",
           "trackSegmentGap": "מקטע פער",
-          "trackSegmentOverFootSpeed": "מקטע מהירות מעל הליכה"
-        }
+          "trackSegmentOverFootSpeed": "מקטע מהירות מעל הליכה",
+          "coverageNormal": "כוסה",
+          "coverageLowAccuracy": "כוסה בדיוק נמוך",
+          "coverageGaps": "טרם כוסה"
+        },
+        "estimate": "הערכה"
       },
       "participants": {
         "title": "משתתפים",
