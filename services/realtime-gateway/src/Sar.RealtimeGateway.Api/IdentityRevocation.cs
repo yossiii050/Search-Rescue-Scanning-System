@@ -29,18 +29,24 @@ internal sealed class IdentityRevocation(
 
     private async ValueTask HandleAsync(EventEnvelope envelope, CancellationToken cancellationToken)
     {
+        var userId = envelope.Type.StartsWith("sar.identity.user-", StringComparison.Ordinal)
+            && envelope.Data.TryGetProperty("userId", out var id)
+            && Guid.TryParse(id.GetString(), out var parsed)
+            ? parsed
+            : (Guid?)null;
+        var before = userId is { } known ? await store.GetAsync(known, cancellationToken).ConfigureAwait(false) : null;
         await applier.HandleAsync(envelope, cancellationToken).ConfigureAwait(false);
-        if (!envelope.Type.StartsWith("sar.identity.user-", StringComparison.Ordinal)
-            || !envelope.Data.TryGetProperty("userId", out var id)
-            || !Guid.TryParse(id.GetString(), out var userId)
-            || await store.GetAsync(userId, cancellationToken).ConfigureAwait(false) is not { } state)
+        if (userId is not { } user || await store.GetAsync(user, cancellationToken).ConfigureAwait(false) is not { } state)
         {
             return;
         }
 
-        if (!state.Holds(authorization.Value, Capabilities.C2View))
+        // A block closes the connections. So does the loss of c2.view: a user who never held it (a Casual user may connect, not subscribe) keeps their
+        // connection when an unrelated change, such as a qualification, arrives.
+        var held = before?.Holds(authorization.Value, Capabilities.C2View) == true;
+        if (state.IsBlocked || (held && !state.Holds(authorization.Value, Capabilities.C2View)))
         {
-            await revoker.RevokeAsync(userId).ConfigureAwait(false);
+            await revoker.RevokeAsync(user).ConfigureAwait(false);
         }
     }
 }
