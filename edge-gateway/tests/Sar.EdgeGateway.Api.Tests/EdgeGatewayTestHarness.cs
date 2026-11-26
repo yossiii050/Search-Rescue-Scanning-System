@@ -23,12 +23,16 @@ internal sealed class EdgeGatewayTestHarness : IAsyncDisposable
 
     private readonly List<WebApplication> _apps = [];
 
-    private EdgeGatewayTestHarness(Uri gatewayAddress)
+    private EdgeGatewayTestHarness(Uri gatewayAddress, IServiceProvider gatewayServices)
     {
         GatewayAddress = gatewayAddress;
+        GatewayServices = gatewayServices;
     }
 
     public Uri GatewayAddress { get; }
+
+    /// <summary>The edge gateway's service provider (for example to read the effective YARP configuration).</summary>
+    public IServiceProvider GatewayServices { get; }
 
     public HttpClient CreateHttpClient() => new() { BaseAddress = GatewayAddress };
 
@@ -41,6 +45,7 @@ internal sealed class EdgeGatewayTestHarness : IAsyncDisposable
             var operationsUrl = await StartStubUpstreamAsync(apps, "operations", enableWebSockets: false);
             var realtimeUrl = await StartStubUpstreamAsync(apps, "realtime-gateway", enableWebSockets: true);
             var simulatorUrl = await StartStubUpstreamAsync(apps, "simulator", enableWebSockets: false);
+            var coverageUrl = await StartStubUpstreamAsync(apps, "coverage", enableWebSockets: false);
 
             var gatewayBuilder = WebApplication.CreateBuilder(new WebApplicationOptions
             {
@@ -56,6 +61,7 @@ internal sealed class EdgeGatewayTestHarness : IAsyncDisposable
                 ["Sar:EdgeGateway:OperationsBaseUrl"] = operationsUrl.ToString(),
                 ["Sar:EdgeGateway:RealtimeGatewayBaseUrl"] = realtimeUrl.ToString(),
                 ["Sar:EdgeGateway:SimulatorBaseUrl"] = simulatorUrl.ToString(),
+                ["Sar:EdgeGateway:CoverageBaseUrl"] = coverageUrl.ToString(),
             };
             for (var i = 0; i < origins.Length; i++)
             {
@@ -73,7 +79,7 @@ internal sealed class EdgeGatewayTestHarness : IAsyncDisposable
             apps.Add(gatewayApp);
 
             var address = GetServerAddress(gatewayApp);
-            var harness = new EdgeGatewayTestHarness(address);
+            var harness = new EdgeGatewayTestHarness(address, gatewayApp.Services);
             harness._apps.AddRange(apps);
             return harness;
         }
@@ -135,6 +141,9 @@ internal sealed class EdgeGatewayTestHarness : IAsyncDisposable
                 return;
             }
 
+            using var reader = new StreamReader(context.Request.Body, Encoding.UTF8);
+            var requestBody = await reader.ReadToEndAsync(context.RequestAborted);
+
             context.Response.StatusCode = StatusCodes.Status200OK;
             await context.Response.WriteAsJsonAsync(new
             {
@@ -142,6 +151,8 @@ internal sealed class EdgeGatewayTestHarness : IAsyncDisposable
                 method = context.Request.Method,
                 path = context.Request.Path.Value,
                 query = context.Request.QueryString.Value,
+                body = requestBody,
+                authorization = context.Request.Headers.Authorization.ToString(),
             });
         });
 

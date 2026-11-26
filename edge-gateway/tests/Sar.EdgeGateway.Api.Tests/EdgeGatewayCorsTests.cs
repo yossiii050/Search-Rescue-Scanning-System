@@ -10,6 +10,7 @@ public sealed class EdgeGatewayCorsTests
     [InlineData($"/v1/c2/incidents/{IncidentId}/telemetry-snapshot")]
     [InlineData($"/v1/c2/incidents/{IncidentId}/operations-snapshot")]
     [InlineData($"/v1/c2/incidents/{IncidentId}/coverage-snapshot")]
+    [InlineData($"/v1/c2/incidents/{IncidentId}/tracks")]
     [InlineData("/hubs/c2/negotiate")]
     public async Task Preflight_from_configured_origin_is_allowed(string path)
     {
@@ -33,6 +34,7 @@ public sealed class EdgeGatewayCorsTests
     [InlineData($"/v1/c2/incidents/{IncidentId}/telemetry-snapshot")]
     [InlineData($"/v1/c2/incidents/{IncidentId}/operations-snapshot")]
     [InlineData($"/v1/c2/incidents/{IncidentId}/coverage-snapshot")]
+    [InlineData($"/v1/c2/incidents/{IncidentId}/tracks")]
     [InlineData("/hubs/c2/negotiate")]
     public async Task Preflight_from_non_configured_origin_is_refused_by_cors(string path)
     {
