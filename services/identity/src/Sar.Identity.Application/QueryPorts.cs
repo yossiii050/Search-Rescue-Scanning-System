@@ -10,6 +10,25 @@ public sealed record AuditRecord(Guid EntryId, DateTimeOffset Time, string Actor
 
 public sealed record AuditFilter(string? ActorId, Guid? TargetId, DateTimeOffset? From, DateTimeOffset? To);
 
+/// <summary>The cursor of a page request is not one this service issued (answered as <c>request.schema-invalid</c>).</summary>
+public sealed class InvalidCursorException : Exception
+{
+    public InvalidCursorException()
+        : base("The cursor is not valid.")
+    {
+    }
+
+    public InvalidCursorException(string message)
+        : base(message)
+    {
+    }
+
+    public InvalidCursorException(string message, Exception innerException)
+        : base(message, innerException)
+    {
+    }
+}
+
 /// <summary>Read side of the administration view (FR-114) and the audit trail (FR-115). Read-only projections.</summary>
 public interface IAdministrationQueries
 {

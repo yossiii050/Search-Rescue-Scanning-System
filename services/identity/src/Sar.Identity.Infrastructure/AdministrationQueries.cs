@@ -23,8 +23,9 @@ internal sealed class AdministrationQueries(IdentityDbContext db) : IAdministrat
             users = users.Where(u => u.Status == status);
         }
 
-        if (TryDecode(cursor, out var after, out var afterId))
+        if (cursor is not null)
         {
+            var (after, afterId) = Decode(cursor);
             users = users.Where(u => u.CreatedAt > after || (u.CreatedAt == after && u.UserId.CompareTo(afterId) > 0));
         }
 
@@ -56,8 +57,9 @@ internal sealed class AdministrationQueries(IdentityDbContext db) : IAdministrat
             entries = entries.Where(e => e.Time < to);
         }
 
-        if (TryDecode(cursor, out var before, out var beforeId))
+        if (cursor is not null)
         {
+            var (before, beforeId) = Decode(cursor);
             entries = entries.Where(e => e.Time < before || (e.Time == before && e.EntryId.CompareTo(beforeId) < 0));
         }
 
@@ -72,32 +74,24 @@ internal sealed class AdministrationQueries(IdentityDbContext db) : IAdministrat
     private static string Encode(DateTimeOffset time, Guid id) =>
         Convert.ToBase64String(Encoding.UTF8.GetBytes($"{time.UtcTicks.ToString(CultureInfo.InvariantCulture)}|{id:D}")).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
-    internal static bool TryDecode(string? cursor, out DateTimeOffset time, out Guid id)
+    private static (DateTimeOffset Time, Guid Id) Decode(string cursor)
     {
-        time = default;
-        id = default;
-        if (string.IsNullOrEmpty(cursor))
-        {
-            return false;
-        }
-
         try
         {
             var padded = cursor.Replace('-', '+').Replace('_', '/');
             padded = padded.PadRight(padded.Length + ((4 - (padded.Length % 4)) % 4), '=');
             var parts = Encoding.UTF8.GetString(Convert.FromBase64String(padded)).Split('|');
-            if (parts.Length == 2 && long.TryParse(parts[0], CultureInfo.InvariantCulture, out var ticks) && Guid.TryParse(parts[1], out id))
+            if (parts.Length == 2 && long.TryParse(parts[0], CultureInfo.InvariantCulture, out var ticks) && Guid.TryParse(parts[1], out var id))
             {
-                time = new DateTimeOffset(ticks, TimeSpan.Zero);
-                return true;
+                return (new DateTimeOffset(ticks, TimeSpan.Zero), id);
             }
         }
         catch (Exception error) when (error is FormatException or ArgumentOutOfRangeException)
         {
-            // A cursor we did not issue is treated as the first page.
+            throw new InvalidCursorException("The cursor is not valid.", error);
         }
 
-        return false;
+        throw new InvalidCursorException();
     }
 
     private static string Escape(string text) => text.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal);

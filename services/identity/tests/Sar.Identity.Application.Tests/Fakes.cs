@@ -10,6 +10,8 @@ internal sealed class FakeKeycloak : IKeycloakAdmin
 
     public bool Down { get; set; }
 
+    public bool FailRevoke { get; set; }
+
     public int Created { get; private set; }
 
     public NewKeycloakUser? LastCreated { get; private set; }
@@ -53,6 +55,11 @@ internal sealed class FakeKeycloak : IKeycloakAdmin
     public Task<bool> RevokeSessionsAsync(Guid id, CancellationToken cancellationToken)
     {
         Check();
+        if (FailRevoke)
+        {
+            throw new KeycloakUnavailableException("revoke failed");
+        }
+
         Calls.Add("revoke");
         return Task.FromResult(Users.ContainsKey(id));
     }
@@ -110,6 +117,9 @@ internal sealed class FakeProfileStore : IProfileStore
         Published++;
         return Task.FromResult(new ProvisionResult(profile, true));
     }
+
+    public Task<bool> AnyOtherActiveWithRolesAsync(Guid exceptUserId, IReadOnlyCollection<string> roles, CancellationToken cancellationToken) =>
+        Task.FromResult(Profiles.Values.Any(p => p.UserId != exceptUserId && !p.IsBlocked && p.RoleCodes.Any(roles.Contains)));
 
     public Task<bool> AnyWithRoleAsync(string role, CancellationToken cancellationToken) => Task.FromResult(Profiles.Values.Any(p => p.HasRole(role)));
 

@@ -26,7 +26,16 @@ internal static class AuditEndpoints
             return IdentityProblems.SchemaInvalid();
         }
 
-        var page = await queries.ListAuditAsync(new AuditFilter(q["actorId"].FirstOrDefault(), target, from, to), q["cursor"].FirstOrDefault(), limit, cancellationToken);
+        Page<AuditRecord> page;
+        try
+        {
+            page = await queries.ListAuditAsync(new AuditFilter(q["actorId"].FirstOrDefault(), target, from, to), q["cursor"].FirstOrDefault(), limit, cancellationToken);
+        }
+        catch (InvalidCursorException)
+        {
+            return IdentityProblems.SchemaInvalid();
+        }
+
         return Results.Ok(new AuditPage
         {
             Items = [.. page.Items.Select(e => new AuditEntry
@@ -36,12 +45,14 @@ internal static class AuditEndpoints
                 Actor = e.Actor,
                 Action = e.Action,
                 TargetUserId = e.TargetUserId,
-                OldValue = e.OldValue is null ? null : JsonDocument.Parse(e.OldValue).RootElement.Clone(),
-                NewValue = e.NewValue is null ? null : JsonDocument.Parse(e.NewValue).RootElement.Clone(),
+                OldValue = e.OldValue is null ? null : JsonSerializer.Deserialize<JsonElement>(e.OldValue),
+                NewValue = e.NewValue is null ? null : JsonSerializer.Deserialize<JsonElement>(e.NewValue),
             })],
             NextCursor = page.NextCursor,
         });
     }
+
+    private static readonly string[] TimeFormats = ["yyyy-MM-dd'T'HH:mm:ssK", "yyyy-MM-dd'T'HH:mm:ss.FFFFFFFK"];
 
     private static bool TryTime(string? text, out DateTimeOffset? value)
     {
@@ -51,7 +62,7 @@ internal static class AuditEndpoints
             return true;
         }
 
-        if (!DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var parsed))
+        if (!DateTimeOffset.TryParseExact(text, TimeFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed))
         {
             return false;
         }

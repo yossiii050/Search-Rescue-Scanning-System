@@ -27,7 +27,7 @@ public sealed class UserAdministrationServiceTests
 
         public Task<ChangeResult> SetBlockedAsync(Guid userId, bool blocked, long expectedVersion, string actor, IReadOnlyCollection<string> administratorRoles, CancellationToken cancellationToken) => Task.FromResult(ChangeResult.Of(ChangeStatus.Ok));
 
-        public Task<ChangeResult> RecordCredentialResetAsync(Guid userId, long expectedVersion, string actor, CancellationToken cancellationToken) => Task.FromResult(ChangeResult.Of(ChangeStatus.Ok));
+        public Task<ChangeResult> RecordCredentialResetAsync(Guid userId, string actor, CancellationToken cancellationToken) => Task.FromResult(ChangeResult.Of(ChangeStatus.Ok));
 
         public Task<QualificationCatalog> GetCatalogAsync(CancellationToken cancellationToken) => Task.FromResult(new QualificationCatalog(1, []));
 

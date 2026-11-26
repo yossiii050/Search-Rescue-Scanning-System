@@ -29,7 +29,16 @@ internal static class UserLifecycleEndpoints
             return IdentityProblems.SchemaInvalid();
         }
 
-        var page = await queries.SearchUsersAsync(request["query"].FirstOrDefault(), status, request["cursor"].FirstOrDefault(), limit, cancellationToken);
+        Page<UserProfile> page;
+        try
+        {
+            page = await queries.SearchUsersAsync(request["query"].FirstOrDefault(), status, request["cursor"].FirstOrDefault(), limit, cancellationToken);
+        }
+        catch (InvalidCursorException)
+        {
+            return IdentityProblems.SchemaInvalid();
+        }
+
         var catalog = await service.GetCatalogAsync(cancellationToken);
         return Results.Ok(new UserPage
         {

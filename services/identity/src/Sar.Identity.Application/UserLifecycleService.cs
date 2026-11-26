@@ -25,30 +25,37 @@ public sealed partial class UserLifecycleService(
             return early.Result;
         }
 
-        if (early.Profile!.IsBlocked)
+        var profile = early.Profile!;
+        if (!profile.IsBlocked && HoldsAdministratorRole(profile) && !await profiles.AnyOtherActiveWithRolesAsync(userId, administration.AdministratorRoles, cancellationToken).ConfigureAwait(false))
         {
-            return new ChangeResult(ChangeStatus.Ok, early.Profile);
+            // Refused before Keycloak is touched: the administrator is neither disabled nor logged out by a request that cannot succeed.
+            return ChangeResult.Of(ChangeStatus.LastAdministrator);
         }
 
         try
         {
             // Disabled first, then the sessions: the user cannot log in again while the old sessions are being ended (FR-113 AC 1).
+            // Repeated for a user who is already blocked, so a block that failed half way is repaired by trying again.
             await keycloak.SetEnabledAsync(userId, false, cancellationToken).ConfigureAwait(false);
             await keycloak.RevokeSessionsAsync(userId, cancellationToken).ConfigureAwait(false);
         }
         catch (KeycloakUnavailableException error)
         {
             LogKeycloakFailed(error, "block");
+            if (!profile.IsBlocked)
+            {
+                await UndoAsync(userId, enabled: true, cancellationToken).ConfigureAwait(false);
+            }
+
             return ChangeResult.Of(ChangeStatus.KeycloakUnavailable);
         }
 
-        var result = await store.SetBlockedAsync(userId, true, expectedVersion, actor, administration.AdministratorRoles, cancellationToken).ConfigureAwait(false);
-        if (result.Status != ChangeStatus.Ok)
+        if (profile.IsBlocked)
         {
-            await UndoAsync(userId, enabled: true, cancellationToken).ConfigureAwait(false);
+            return new ChangeResult(ChangeStatus.Ok, profile);
         }
 
-        return result;
+        return await CommitAsync(userId, newEnabled: false, () => store.SetBlockedAsync(userId, true, expectedVersion, actor, administration.AdministratorRoles, cancellationToken), cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<ChangeResult> UnblockAsync(Guid userId, long expectedVersion, string actor, CancellationToken cancellationToken)
@@ -74,13 +81,7 @@ public sealed partial class UserLifecycleService(
             return ChangeResult.Of(ChangeStatus.KeycloakUnavailable);
         }
 
-        var result = await store.SetBlockedAsync(userId, false, expectedVersion, actor, administration.AdministratorRoles, cancellationToken).ConfigureAwait(false);
-        if (result.Status != ChangeStatus.Ok)
-        {
-            await UndoAsync(userId, enabled: false, cancellationToken).ConfigureAwait(false);
-        }
-
-        return result;
+        return await CommitAsync(userId, newEnabled: true, () => store.SetBlockedAsync(userId, false, expectedVersion, actor, administration.AdministratorRoles, cancellationToken), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Sets a temporary password, requires the update-password action, and ends the sessions (FR-117). The password is passed to Keycloak and never stored, returned, or logged.</summary>
@@ -112,7 +113,8 @@ public sealed partial class UserLifecycleService(
             return ChangeResult.Of(ChangeStatus.KeycloakUnavailable);
         }
 
-        return await store.RecordCredentialResetAsync(userId, expectedVersion, actor, cancellationToken).ConfigureAwait(false);
+        // The password is changed by now and cannot be taken back: the action is audited whatever happens to the profile in the meantime.
+        return await store.RecordCredentialResetAsync(userId, actor, cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<(ChangeResult? Result, UserProfile? Profile)> CheckAsync(Guid userId, long expectedVersion, CancellationToken cancellationToken)
@@ -131,6 +133,30 @@ public sealed partial class UserLifecycleService(
         return profile.Version == expectedVersion
             ? (null, profile)
             : (new ChangeResult(ChangeStatus.VersionConflict, profile, new VersionConflict(profile.Version, profile.UpdatedAt, profile.ChangedBy ?? "system")), null);
+    }
+
+    private bool HoldsAdministratorRole(UserProfile profile) => profile.RoleCodes.Any(administration.AdministratorRoles.Contains);
+
+    /// <summary>Runs the commit; when it is refused or throws, the Keycloak change is undone (<paramref name="newEnabled"/> is the state this change gave the account).</summary>
+    private async Task<ChangeResult> CommitAsync(Guid userId, bool newEnabled, Func<Task<ChangeResult>> commit, CancellationToken cancellationToken)
+    {
+        ChangeResult result;
+        try
+        {
+            result = await commit().ConfigureAwait(false);
+        }
+        catch
+        {
+            await UndoAsync(userId, !newEnabled, CancellationToken.None).ConfigureAwait(false);
+            throw;
+        }
+
+        if (result.Status != ChangeStatus.Ok)
+        {
+            await UndoAsync(userId, !newEnabled, cancellationToken).ConfigureAwait(false);
+        }
+
+        return result;
     }
 
     private async Task UndoAsync(Guid userId, bool enabled, CancellationToken cancellationToken)

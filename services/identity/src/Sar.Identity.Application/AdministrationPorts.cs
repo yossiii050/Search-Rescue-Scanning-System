@@ -49,8 +49,11 @@ public interface IAdministrationStore
     /// </summary>
     Task<ChangeResult> SetBlockedAsync(Guid userId, bool blocked, long expectedVersion, string actor, IReadOnlyCollection<string> administratorRoles, CancellationToken cancellationToken);
 
-    /// <summary>Records a credential reset: audit entry (no credential) and the <c>session-revoked</c> security event. The profile and its version do not change.</summary>
-    Task<ChangeResult> RecordCredentialResetAsync(Guid userId, long expectedVersion, string actor, CancellationToken cancellationToken);
+    /// <summary>
+    /// Records a credential reset that Keycloak has already carried out: audit entry (no credential) and the <c>session-revoked</c> security
+    /// event. There is no version check, because the password cannot be taken back; the profile and its version do not change.
+    /// </summary>
+    Task<ChangeResult> RecordCredentialResetAsync(Guid userId, string actor, CancellationToken cancellationToken);
 
     Task<QualificationCatalog> GetCatalogAsync(CancellationToken cancellationToken);
 

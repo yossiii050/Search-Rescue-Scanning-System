@@ -138,27 +138,14 @@ internal sealed class AdministrationStore(IdentityDbContext db, TimeProvider tim
         return await CommitAsync(transaction, changed, userId, cancellationToken).ConfigureAwait(false);
     }
 
-    public async Task<ChangeResult> RecordCredentialResetAsync(Guid userId, long expectedVersion, string actor, CancellationToken cancellationToken)
+    public async Task<ChangeResult> RecordCredentialResetAsync(Guid userId, string actor, CancellationToken cancellationToken)
     {
-        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
-        var row = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.UserId == userId, cancellationToken).ConfigureAwait(false);
-        if (row is null)
-        {
-            return ChangeResult.Of(ChangeStatus.NotFound);
-        }
-
-        var profile = ProfileStore.ToProfile(row);
-        if (profile.Version != expectedVersion)
-        {
-            return Conflict(profile);
-        }
-
         var now = time.GetUtcNow();
         Audit(now, actor, "credentials.reset", userId, null, null);
         SessionRevoked(now, userId, "credentials.reset");
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
-        return new ChangeResult(ChangeStatus.Ok, profile);
+        var row = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.UserId == userId, cancellationToken).ConfigureAwait(false);
+        return row is null ? ChangeResult.Of(ChangeStatus.NotFound) : new ChangeResult(ChangeStatus.Ok, ProfileStore.ToProfile(row));
     }
 
     public async Task<QualificationCatalog> GetCatalogAsync(CancellationToken cancellationToken)

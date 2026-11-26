@@ -10,6 +10,8 @@ public sealed class UserLifecycleServiceTests
 {
     private sealed class ScriptedStore(ChangeStatus outcome) : IAdministrationStore
     {
+        public bool Throw { get; set; }
+
         public int BlockCalls { get; private set; }
 
         public int ResetCalls { get; private set; }
@@ -17,10 +19,15 @@ public sealed class UserLifecycleServiceTests
         public Task<ChangeResult> SetBlockedAsync(Guid userId, bool blocked, long expectedVersion, string actor, IReadOnlyCollection<string> administratorRoles, CancellationToken cancellationToken)
         {
             BlockCalls++;
+            if (Throw)
+            {
+                throw new InvalidOperationException("database down");
+            }
+
             return Task.FromResult(ChangeResult.Of(outcome));
         }
 
-        public Task<ChangeResult> RecordCredentialResetAsync(Guid userId, long expectedVersion, string actor, CancellationToken cancellationToken)
+        public Task<ChangeResult> RecordCredentialResetAsync(Guid userId, string actor, CancellationToken cancellationToken)
         {
             ResetCalls++;
             return Task.FromResult(ChangeResult.Of(outcome));
@@ -45,7 +52,9 @@ public sealed class UserLifecycleServiceTests
 
     private UserLifecycleService Service(ScriptedStore store)
     {
-        var administration = new UserAdministrationService(store, _profiles, new NoAppointments(), Options.Create(new RolesOptions()), Options.Create(new AuthorizationOptions()));
+        var authorization = new AuthorizationOptions();
+        authorization.Bundles["admin-role"] = [new CapabilityGrant { Capability = Capabilities.UsersRolesManage }];
+        var administration = new UserAdministrationService(store, _profiles, new NoAppointments(), Options.Create(new RolesOptions { AssignableRoles = ["admin-role"] }), Options.Create(authorization));
         return new UserLifecycleService(_keycloak, _profiles, store, administration, NullLogger<UserLifecycleService>.Instance);
     }
 
@@ -111,17 +120,73 @@ public sealed class UserLifecycleServiceTests
     }
 
     [Fact]
-    public async Task Blocking_a_blocked_user_and_unblocking_an_active_one_change_nothing()
+    public async Task Blocking_a_blocked_user_repairs_Keycloak_without_a_new_commit_and_unblocking_an_active_one_does_nothing()
     {
         var store = new ScriptedStore(ChangeStatus.Ok);
         var blocked = Member(UserStatuses.Blocked);
         var active = Member();
 
         Assert.Equal(ChangeStatus.Ok, (await Service(store).BlockAsync(blocked.UserId, blocked.Version, "a", CancellationToken.None)).Status);
+        Assert.Equal(["disable", "revoke"], _keycloak.Calls);
+        _keycloak.Calls.Clear();
         Assert.Equal(ChangeStatus.Ok, (await Service(store).UnblockAsync(active.UserId, active.Version, "a", CancellationToken.None)).Status);
 
         Assert.Empty(_keycloak.Calls);
         Assert.Equal(0, store.BlockCalls);
+    }
+
+    [Fact]
+    public async Task A_failure_after_the_account_was_disabled_puts_it_back_and_reports_Keycloak_unavailable()
+    {
+        var store = new ScriptedStore(ChangeStatus.Ok);
+        var member = Member();
+        _keycloak.FailRevoke = true;
+
+        var result = await Service(store).BlockAsync(member.UserId, member.Version, "actor", CancellationToken.None);
+
+        Assert.Equal(ChangeStatus.KeycloakUnavailable, result.Status);
+        Assert.True(_keycloak.Enabled[member.UserId]);
+        Assert.Equal(0, store.BlockCalls);
+    }
+
+    [Fact]
+    public async Task A_database_failure_after_Keycloak_was_changed_puts_the_account_back()
+    {
+        var store = new ScriptedStore(ChangeStatus.Ok) { Throw = true };
+        var member = Member();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Service(store).BlockAsync(member.UserId, member.Version, "actor", CancellationToken.None));
+
+        Assert.True(_keycloak.Enabled[member.UserId]);
+    }
+
+    [Fact]
+    public async Task Blocking_the_last_administrator_is_refused_before_Keycloak_is_touched()
+    {
+        var store = new ScriptedStore(ChangeStatus.Ok);
+        var admin = Member() with { RoleCodes = ["admin-role"] };
+        _profiles.Profiles[admin.UserId] = admin;
+
+        var result = await Service(store).BlockAsync(admin.UserId, admin.Version, "actor", CancellationToken.None);
+
+        Assert.Equal(ChangeStatus.LastAdministrator, result.Status);
+        Assert.Empty(_keycloak.Calls);
+        Assert.Equal(0, store.BlockCalls);
+    }
+
+    [Fact]
+    public async Task An_administrator_can_be_blocked_when_another_active_one_exists()
+    {
+        var store = new ScriptedStore(ChangeStatus.Ok);
+        var first = Member() with { RoleCodes = ["admin-role"] };
+        var second = Member() with { RoleCodes = ["admin-role"] };
+        _profiles.Profiles[first.UserId] = first;
+        _profiles.Profiles[second.UserId] = second;
+
+        var result = await Service(store).BlockAsync(first.UserId, first.Version, "actor", CancellationToken.None);
+
+        Assert.Equal(ChangeStatus.Ok, result.Status);
+        Assert.Equal(1, store.BlockCalls);
     }
 
     [Fact]
