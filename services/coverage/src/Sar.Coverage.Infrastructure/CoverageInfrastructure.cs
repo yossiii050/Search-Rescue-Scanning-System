@@ -25,6 +25,7 @@ public static class CoverageInfrastructure
         services.AddSingleton<AggregateRegistry>();
         services.AddScoped<CoverageCycle>();
         services.AddScoped<CoverageSnapshotService>();
+        services.AddScoped<TracksService>();
         services.AddHostedService<CycleWorker>();
         services.AddOutboxRelay<CoverageDbContext>();
         services.AddSingleton<DatabaseMigrator>();
