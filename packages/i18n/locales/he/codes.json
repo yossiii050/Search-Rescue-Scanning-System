@@ -78,11 +78,16 @@
     },
     "auth": {
       "invalid-credentials": "פרטי הכניסה שגויים"
+    },
+    "roles": {
+      "last-admin": "לא ניתן להסיר את מנהל המערכת האחרון"
     }
   },
   "roles": {
+    "system-administrator": "מנהל מערכת",
     "c2-operator": "מפעיל C2",
-    "incident-commander": "מפקד אירוע"
+    "incident-commander": "מפקד אירוע",
+    "exercise-controller": "בקר תרגיל"
   },
   "scope": {
     "all": "הכול",

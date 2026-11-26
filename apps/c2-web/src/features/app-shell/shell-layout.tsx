@@ -18,6 +18,11 @@ export function ShellLayout() {
           {t('common:appName')}
         </Link>
         <div className={styles.controls}>
+          <RequireCapability capability="users.view">
+            <Link className={styles.brand} to="/admin/users">
+              {t('administration:navLink')}
+            </Link>
+          </RequireCapability>
           <RequireCapability capability="c2.view">
             <StreamHealthIndicator />
           </RequireCapability>

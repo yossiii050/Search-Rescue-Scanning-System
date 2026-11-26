@@ -3,6 +3,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { I18nextProvider } from 'react-i18next';
 import { BrowserRouter } from 'react-router';
+import { AdministrationProvider } from './features/administration';
 import { AppRoutes, createI18n, FeedHealthProvider } from './features/app-shell';
 import {
   AuthProvider,
@@ -60,6 +61,14 @@ const getAccessToken =
     : devAccessToken !== undefined
       ? () => devAccessToken
       : undefined;
+
+const identityClient =
+  config.feed.kind === 'live'
+    ? createApiClient({
+        baseUrl: config.feed.apiBaseUrl,
+        ...(getAccessToken !== undefined ? { getAccessToken } : {}),
+      }).identity
+    : undefined;
 
 // Composition root (conventions §2 rule 8): the feed is created once, from configuration; the
 // incident state receives it as a `LiveIncidentFeed` and knows nothing else about it.
@@ -138,19 +147,21 @@ createRoot(root).render(
   <StrictMode>
     <I18nextProvider i18n={createI18n()}>
       <AuthProvider authStore={authStore}>
-        <FeedHealthProvider feed={feed}>
-          <IncidentStoreProvider incidentStore={incidentStore}>
-            <RawTracksProvider rawTracksStore={rawTracksStore}>
-              <UiStateProvider uiStore={uiStore}>
-                <NowProvider clock={serverClock}>
-                  <BrowserRouter>
-                    <AppRoutes />
-                  </BrowserRouter>
-                </NowProvider>
-              </UiStateProvider>
-            </RawTracksProvider>
-          </IncidentStoreProvider>
-        </FeedHealthProvider>
+        <AdministrationProvider identityClient={identityClient}>
+          <FeedHealthProvider feed={feed}>
+            <IncidentStoreProvider incidentStore={incidentStore}>
+              <RawTracksProvider rawTracksStore={rawTracksStore}>
+                <UiStateProvider uiStore={uiStore}>
+                  <NowProvider clock={serverClock}>
+                    <BrowserRouter>
+                      <AppRoutes />
+                    </BrowserRouter>
+                  </NowProvider>
+                </UiStateProvider>
+              </RawTracksProvider>
+            </IncidentStoreProvider>
+          </FeedHealthProvider>
+        </AdministrationProvider>
       </AuthProvider>
     </I18nextProvider>
   </StrictMode>,
