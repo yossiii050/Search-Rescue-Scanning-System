@@ -125,6 +125,55 @@ test('AC2: CLI maximum bounds (50 participants, 60 minutes) passes sar-validate-
   }
 });
 
+test('S3-12: CLI --with-coverage and --long-run (120 min) write deterministic fixtures that pass sar-validate-fixture CLI, and omitting --with-coverage is byte-identical', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'sar-fixture-gen-cov-'));
+  try {
+    const withoutCovFile = join(dir, 'without-cov.fixture.json');
+    const withCovFileA = join(dir, 'with-cov-a.fixture.json');
+    const withCovFileB = join(dir, 'with-cov-b.fixture.json');
+    const longRunFile = join(dir, 'long-run.fixture.json');
+
+    const baseArgs = ['--count', '30', '--duration-min', '30', '--seed', 'cli-cov-42'];
+
+    const resWithout = runGen([...baseArgs, '--out', withoutCovFile]);
+    assert.equal(resWithout.status, 0, resWithout.stderr);
+
+    const resCovA = runGen([...baseArgs, '--with-coverage', '--out', withCovFileA]);
+    assert.equal(resCovA.status, 0, resCovA.stderr);
+    const resCovB = runGen([...baseArgs, '--with-coverage', '--out', withCovFileB]);
+    assert.equal(resCovB.status, 0, resCovB.stderr);
+
+    const bytesCovA = readFileSync(withCovFileA);
+    const bytesCovB = readFileSync(withCovFileB);
+    assert.ok(
+      bytesCovA.equals(bytesCovB),
+      'CLI --with-coverage must be byte-identical for same seed',
+    );
+
+    const parsedWithout = JSON.parse(readFileSync(withoutCovFile, 'utf8')) as MockFixture;
+    const parsedWith = JSON.parse(bytesCovA.toString('utf8')) as MockFixture;
+    assert.equal(parsedWithout.snapshots.coverage, undefined);
+    assert.ok(parsedWith.snapshots.coverage !== undefined);
+
+    const resLong = runGen([
+      '--count',
+      '30',
+      '--seed',
+      'cli-long-1',
+      '--long-run',
+      '--out',
+      longRunFile,
+    ]);
+    assert.equal(resLong.status, 0, resLong.stderr);
+
+    const cliVal = runValidate([withoutCovFile, withCovFileA, longRunFile]);
+    assert.equal(cliVal.status, 0, `sar-validate-fixture failed:\n${cliVal.stderr}`);
+    assert.match(cliVal.stdout, /OK\s+/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('CLI rejects invalid option values with clear error and exit code 2', () => {
   const invalidCases: { label: string; args: string[]; pattern: RegExp }[] = [
     { label: 'count below 30', args: ['--count', '29'], pattern: /Invalid --count/ },

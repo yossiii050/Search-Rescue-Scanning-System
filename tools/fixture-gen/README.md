@@ -38,6 +38,8 @@ All options have defaults; both `--option value` and `--option=value` forms are 
 | `--center <lat,lon>` | `31.01,34.95`              | WGS 84 `lat` in `[-90, 90]`, `lon` in `[-180, 180]` | Primary reference point and search-area circle center (default: Negev open terrain). |
 | `--radius-m <n>`     | `500`                      | Finite number `10..50000`                           | Search-area circle radius in meters.                                                 |
 | `--start-time <iso>` | `2026-11-25T08:00:00.000Z` | Strict UTC RFC 3339 (`YYYY-MM-DDTHH:mm:ss.sssZ`)    | Fixed playback start time (`offsetMs = 0`).                                          |
+| `--with-coverage`    | off                        | Flag                                                | Add a mock coverage stream (see below); also allows `--duration-min` up to `120`.    |
+| `--long-run`         | off                        | Flag                                                | Implies `--with-coverage`; duration defaults to `120` min (2 hours) unless given.    |
 | `--out <file>`       | stdout                     | Non-empty path                                      | Output file path (parent directories are created if needed).                         |
 | `-h, --help`         | —                          | —                                                   | Print usage and exit `0`.                                                            |
 
@@ -52,6 +54,13 @@ All options have defaults; both `--option value` and `--option=value` forms are 
   - Realistic horizontal accuracy (`5..12` m typical, occasional `20.5..42` m spikes staying below the 50 m rejection ceiling) with `lowAccuracy: horizontalAccuracyM > 20` (FR-512, NFR-402), slowly decreasing `batteryPct`, and `receivedAt` strictly after `deviceTime`.
   - One participant (`Sim-02`) stops sending early in the run and transitions via `participant.comm-status.v1` to `no-comms` at `T1 = 3 x upload interval` (15 s) and `lost-contact` at `T2 = 10 min` (600 s) after its `lastDataReceivedAt` (FR-511, NFR-402).
   - Contiguous per-stream `seq` starting at `asOfSeq + 1`, non-decreasing `offsetMs`, and strict UTC `Time` formatting on every timestamp.
+- **Coverage (only with `--with-coverage` or `--long-run`, S3-12):**
+  - `snapshots.coverage`: a `CoverageSnapshot` with the initial swept items, stats, and gaps at time 0.
+  - `coverage.updated.v1` every 15 s: per participant, per 5-minute time bucket and per quality (`normal` / `low-accuracy`), the track so far buffered by half of a fixed 20 m sweep width into a GeoJSON `Polygon` ribbon.
+  - `coverage.gaps.v1` every 30 s.
+  - Derived from the same generated tracks, with a separate seeded PRNG (`<seed>:coverage`), so the telemetry part of the fixture is unchanged.
+  - This is **mock quality**: a simple buffer, no union, no probability of detection, not the ADR-0018 coverage engine.
+- **Without the coverage flags** the output is byte-identical to the output before S3-12 (covered by a test).
 
 ## How determinism works (NFR-1105, ADR-0011)
 
@@ -67,7 +76,7 @@ The same seed and options always produce a byte-identical JSON file across runs 
 
 ## Known limits
 
-- **No coverage stream:** omits `snapshots.coverage` and emits no `coverage.updated.v1` messages (coverage is not mocked in Sprint 1; see `OQ-008` in `docs/open-questions.md`).
+- **Coverage is opt-in and mock only:** without `--with-coverage` there is no `snapshots.coverage` and no coverage messages. With it, polygons are simple per-track buffers (overlapping, unmerged); real coverage comes from the `coverage` service (ADR-0018).
 - **No altitude:** `altitudeM` and `altitudeReference` are omitted because the generator has no terrain DEM.
 - **Operations stream is snapshot-only:** no `participant.upserted.v1`, `incident.updated.v1`, or `control` (`stream.resync-required.v1`) live messages are generated.
 - **Single movement model:** random walk only (lane-sweep patterns are a separate future requirement, FR-514).

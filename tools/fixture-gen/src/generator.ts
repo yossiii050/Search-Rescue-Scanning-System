@@ -2,17 +2,26 @@
 
 import type {
   AnyLiveMessage,
+  CoverageGaps,
+  CoverageItem,
+  CoverageSnapshot,
+  CoverageStats,
   FixtureMessage,
+  GeoJsonPolygon,
   IncidentSummary,
   LatLon,
   LiveMessageCommStatus,
+  LiveMessageCoverageGaps,
+  LiveMessageCoverageUpdated,
   LiveMessagePositions,
   MockFixture,
   ParticipantPosition,
   ParticipantSummary,
+  Position,
   TelemetrySnapshotItem,
 } from '@sar/contracts';
 import {
+  buildBufferedPolylinePolygon,
   buildCirclePolygon,
   destinationPoint,
   haversineDistanceM,
@@ -225,6 +234,8 @@ export function generateFixture(
         : { ...DEFAULT_OPTIONS.center },
       radiusM: partialOptions.radiusM ?? DEFAULT_OPTIONS.radiusM,
       startTime: partialOptions.startTime ?? DEFAULT_OPTIONS.startTime,
+      ...(partialOptions.withCoverage ? { withCoverage: true } : {}),
+      ...(partialOptions.longRun ? { longRun: true } : {}),
     },
     mode,
   );
@@ -537,6 +548,36 @@ export function generateFixture(
     }
   }
 
+  if (!options.withCoverage) {
+    return {
+      fixtureVersion: '1',
+      incidentId,
+      snapshots: {
+        telemetry: {
+          asOfSeq: SNAPSHOT_AS_OF_SEQ,
+          participants: telemetryParticipants,
+        },
+        operations: {
+          asOfSeq: SNAPSHOT_AS_OF_SEQ,
+          incident,
+          participants: operationsParticipants,
+        },
+      },
+      messages,
+    };
+  }
+
+  const coverageResult = buildCoverageStream(
+    incidentId,
+    center,
+    options.radiusM,
+    startMs,
+    durationMs,
+    options.seed,
+    telemetryParticipants,
+    messages,
+  );
+
   return {
     fixtureVersion: '1',
     incidentId,
@@ -545,13 +586,330 @@ export function generateFixture(
         asOfSeq: SNAPSHOT_AS_OF_SEQ,
         participants: telemetryParticipants,
       },
+      coverage: coverageResult.snapshot,
       operations: {
         asOfSeq: SNAPSHOT_AS_OF_SEQ,
         incident,
         participants: operationsParticipants,
       },
     },
-    messages,
+    messages: coverageResult.mergedMessages,
+  };
+}
+
+/** Default sweep width in meters for mock coverage items (ICD-004 v0.2 default). */
+export const MOCK_SWEEP_WIDTH_M = 20;
+
+/** Time bucket duration (5 minutes) for mock coverage items (ADR-0018 rule 6). */
+const COVERAGE_BUCKET_MS = 300_000;
+
+/** Emission step for mock `coverage.updated.v1` messages (15 seconds). */
+const COVERAGE_UPDATE_INTERVAL_MS = 15_000;
+
+/** Emission step for mock `coverage.gaps.v1` messages (30 seconds, >= 5 s rule of ICD-002 §5.7). */
+const COVERAGE_GAPS_INTERVAL_MS = 30_000;
+
+interface BucketTrackState {
+  itemId: string;
+  participationId: string;
+  quality: 'normal' | 'low-accuracy';
+  points: LatLon[];
+  fromTime: string;
+  toTime: string;
+  sweptLengthM: number;
+}
+
+function buildGapsPolygon(
+  center: LatLon,
+  radiusM: number,
+  coveredFraction: number,
+): GeoJsonPolygon {
+  const outer = buildCirclePolygon(center, radiusM).coordinates[0];
+  if (coveredFraction <= 0.005) {
+    return {
+      type: 'Polygon',
+      coordinates: [outer],
+    };
+  }
+  const holeRadiusM = Math.max(
+    2,
+    Math.min(radiusM * 0.92, radiusM * Math.sqrt(Math.min(0.85, coveredFraction))),
+  );
+  // Interior hole ring is clockwise (reverse of counter-clockwise exterior ring, RFC 7946).
+  const innerCcw = buildCirclePolygon(center, holeRadiusM, 32).coordinates[0];
+  const innerCw = innerCcw.slice().reverse() as [
+    Position,
+    Position,
+    Position,
+    Position,
+    ...Position[],
+  ];
+  return {
+    type: 'Polygon',
+    coordinates: [outer, innerCw],
+  };
+}
+
+function buildCoverageStream(
+  incidentId: string,
+  center: LatLon,
+  radiusM: number,
+  startMs: number,
+  durationMs: number,
+  seed: string,
+  telemetryParticipants: readonly TelemetrySnapshotItem[],
+  telemetryMessages: readonly FixtureMessage[],
+): {
+  snapshot: CoverageSnapshot;
+  mergedMessages: FixtureMessage[];
+} {
+  const covRng = createRng(`${seed}:coverage`);
+  const halfWidthM = MOCK_SWEEP_WIDTH_M / 2;
+  const searchAreaM2 = Math.PI * radiusM * radiusM;
+
+  // Deterministic itemId lookup per (participationId, bucketIndex, quality).
+  const itemIds = new Map<string, string>();
+  const getItemId = (key: string): string => {
+    let id = itemIds.get(key);
+    if (!id) {
+      id = covRng.uuid();
+      itemIds.set(key, id);
+    }
+    return id;
+  };
+
+  const latestByParticipant = new Map<string, ParticipantPosition>();
+  const bucketStates = new Map<string, BucketTrackState>();
+  let totalSweptAreaM2 = 0;
+  let lowAccSweptAreaM2 = 0;
+
+  const toCoverageItem = (state: BucketTrackState): CoverageItem => ({
+    itemId: state.itemId,
+    participationId: state.participationId,
+    sourceType: 'simulator',
+    type: 'area',
+    depth: 'thorough',
+    quality: state.quality,
+    geometry: buildBufferedPolylinePolygon(state.points, halfWidthM),
+    fromTime: state.fromTime,
+    toTime: state.toTime,
+    sweepWidthM: MOCK_SWEEP_WIDTH_M,
+  });
+
+  const computeStats = (): { stats: CoverageStats; coveredFraction: number } => {
+    // Exponential saturation curve: overlapping random walks approach 100% smoothly without exceeding it.
+    const rawRatio = searchAreaM2 > 0 ? totalSweptAreaM2 / searchAreaM2 : 0;
+    const coveredFraction = 1 - Math.exp(-0.85 * rawRatio);
+    const coveredPct = roundFixed(Math.min(99.9, coveredFraction * 100), 2);
+    const lowAccuracySharePct =
+      totalSweptAreaM2 > 0
+        ? roundFixed(Math.min(100, (lowAccSweptAreaM2 / totalSweptAreaM2) * 100), 2)
+        : 0;
+    return {
+      coveredFraction,
+      stats: {
+        searchArea: {
+          coveredPct,
+          lowAccuracySharePct,
+        },
+        tasks: [],
+        isEstimate: true,
+      },
+    };
+  };
+
+  // Seed initial snapshot coverage items from the telemetry snapshot positions at offset 0.
+  const snapshotItems: CoverageItem[] = [];
+  for (const snap of telemetryParticipants) {
+    if (!snap.position) continue;
+    const pos = snap.position;
+    latestByParticipant.set(pos.participationId, pos);
+    const quality: 'normal' | 'low-accuracy' = pos.lowAccuracy ? 'low-accuracy' : 'normal';
+    const key = `${pos.participationId}:0:${quality}`;
+    const pt: LatLon = { lat: pos.lat, lon: pos.lon };
+    const discArea = Math.PI * halfWidthM * halfWidthM;
+    totalSweptAreaM2 += discArea;
+    if (quality === 'low-accuracy') {
+      lowAccSweptAreaM2 += discArea;
+    }
+    const state: BucketTrackState = {
+      itemId: getItemId(key),
+      participationId: pos.participationId,
+      quality,
+      points: [pt],
+      fromTime: pos.deviceTime,
+      toTime: pos.deviceTime,
+      sweptLengthM: 0,
+    };
+    bucketStates.set(key, state);
+    snapshotItems.push(toCoverageItem(state));
+  }
+
+  const initialStats = computeStats();
+  const initialGaps: CoverageGaps = {
+    uncovered: buildGapsPolygon(center, radiusM, initialStats.coveredFraction),
+    computedAt: formatStrictTime(startMs),
+    isEstimate: true,
+  };
+
+  const snapshot: CoverageSnapshot = {
+    asOfSeq: SNAPSHOT_AS_OF_SEQ,
+    items: snapshotItems,
+    stats: initialStats.stats,
+    gaps: initialGaps,
+  };
+
+  // Group live position messages into coverage processing cycles.
+  const dirtyKeys = new Set<string>();
+  let nextUpdateOffsetMs = Math.min(COVERAGE_UPDATE_INTERVAL_MS, durationMs);
+  let nextGapsOffsetMs = Math.min(COVERAGE_GAPS_INTERVAL_MS, durationMs);
+  let coverageSeq = SNAPSHOT_AS_OF_SEQ;
+  const coverageMessages: FixtureMessage[] = [];
+
+  const flushCoverageUpTo = (targetOffsetMs: number) => {
+    while (nextUpdateOffsetMs <= targetOffsetMs) {
+      if (dirtyKeys.size > 0) {
+        const upserted: CoverageItem[] = [];
+        for (const key of dirtyKeys) {
+          const state = bucketStates.get(key);
+          if (state) {
+            upserted.push(toCoverageItem(state));
+          }
+        }
+        dirtyKeys.clear();
+
+        if (upserted.length > 0) {
+          coverageSeq += 1;
+          const { stats } = computeStats();
+          const msg: LiveMessageCoverageUpdated = {
+            type: 'coverage.updated.v1',
+            incidentId,
+            stream: 'coverage',
+            seq: coverageSeq,
+            time: formatStrictTime(startMs + nextUpdateOffsetMs),
+            data: {
+              upserted,
+              removedItemIds: [],
+              stats,
+            },
+          };
+          coverageMessages.push({
+            offsetMs: nextUpdateOffsetMs,
+            message: msg as AnyLiveMessage,
+          });
+        }
+      }
+
+      if (nextUpdateOffsetMs >= nextGapsOffsetMs) {
+        coverageSeq += 1;
+        const { coveredFraction } = computeStats();
+        const gapsMsg: LiveMessageCoverageGaps = {
+          type: 'coverage.gaps.v1',
+          incidentId,
+          stream: 'coverage',
+          seq: coverageSeq,
+          time: formatStrictTime(startMs + nextGapsOffsetMs),
+          data: {
+            uncovered: buildGapsPolygon(center, radiusM, coveredFraction),
+            computedAt: formatStrictTime(startMs + nextGapsOffsetMs),
+            isEstimate: true,
+          },
+        };
+        coverageMessages.push({
+          offsetMs: nextGapsOffsetMs,
+          message: gapsMsg as AnyLiveMessage,
+        });
+        nextGapsOffsetMs += COVERAGE_GAPS_INTERVAL_MS;
+      }
+
+      nextUpdateOffsetMs += COVERAGE_UPDATE_INTERVAL_MS;
+    }
+  };
+
+  for (const entry of telemetryMessages) {
+    flushCoverageUpTo(entry.offsetMs);
+
+    if (entry.message.type !== 'participant.positions.v1') continue;
+    for (const pos of entry.message.data.items) {
+      const prev = latestByParticipant.get(pos.participationId);
+      latestByParticipant.set(pos.participationId, pos);
+
+      const posMs = Date.parse(pos.deviceTime);
+      const bucketIdx = Math.max(0, Math.floor((posMs - startMs) / COVERAGE_BUCKET_MS));
+      const quality: 'normal' | 'low-accuracy' = pos.lowAccuracy ? 'low-accuracy' : 'normal';
+      const key = `${pos.participationId}:${bucketIdx}:${quality}`;
+      const currPt: LatLon = { lat: pos.lat, lon: pos.lon };
+
+      let state = bucketStates.get(key);
+      if (!state) {
+        const seedPoints =
+          prev && quality === (prev.lowAccuracy ? 'low-accuracy' : 'normal')
+            ? [{ lat: prev.lat, lon: prev.lon }, currPt]
+            : [currPt];
+        state = {
+          itemId: getItemId(key),
+          participationId: pos.participationId,
+          quality,
+          points: seedPoints,
+          fromTime: prev ? prev.deviceTime : pos.deviceTime,
+          toTime: pos.deviceTime,
+          sweptLengthM: 0,
+        };
+        bucketStates.set(key, state);
+      } else {
+        state.points.push(currPt);
+        state.toTime = pos.deviceTime;
+      }
+
+      if (prev) {
+        const segDistM = haversineDistanceM({ lat: prev.lat, lon: prev.lon }, currPt);
+        state.sweptLengthM += segDistM;
+        const segArea = segDistM * MOCK_SWEEP_WIDTH_M;
+        totalSweptAreaM2 += segArea;
+        if (quality === 'low-accuracy') {
+          lowAccSweptAreaM2 += segArea;
+        }
+      } else {
+        const discArea = Math.PI * halfWidthM * halfWidthM;
+        totalSweptAreaM2 += discArea;
+        if (quality === 'low-accuracy') {
+          lowAccSweptAreaM2 += discArea;
+        }
+      }
+
+      dirtyKeys.add(key);
+    }
+  }
+
+  flushCoverageUpTo(durationMs);
+
+  // Merge telemetryMessages and coverageMessages in deterministic play order (offsetMs ascending).
+  const mergedMessages: FixtureMessage[] = [];
+  let tIdx = 0;
+  let cIdx = 0;
+  while (tIdx < telemetryMessages.length && cIdx < coverageMessages.length) {
+    const tMsg = telemetryMessages[tIdx]!;
+    const cMsg = coverageMessages[cIdx]!;
+    if (tMsg.offsetMs <= cMsg.offsetMs) {
+      mergedMessages.push(tMsg);
+      tIdx++;
+    } else {
+      mergedMessages.push(cMsg);
+      cIdx++;
+    }
+  }
+  while (tIdx < telemetryMessages.length) {
+    mergedMessages.push(telemetryMessages[tIdx]!);
+    tIdx++;
+  }
+  while (cIdx < coverageMessages.length) {
+    mergedMessages.push(coverageMessages[cIdx]!);
+    cIdx++;
+  }
+
+  return {
+    snapshot,
+    mergedMessages,
   };
 }
 
