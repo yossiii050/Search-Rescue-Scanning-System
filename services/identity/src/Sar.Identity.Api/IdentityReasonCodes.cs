@@ -6,5 +6,11 @@ public static class IdentityReasonCodes
     public const string Unauthenticated = "auth.token-invalid";
     public const string UserBlocked = "auth.user-blocked";
     public const string UserNotFound = "user.not-found";
+    public const string RequestSchemaInvalid = "request.schema-invalid";
+    public const string VersionConflict = "concurrency.version-conflict";
+    public const string LastAdministrator = "roles.last-admin";
+    public const string UnknownRole = "roles.unknown-code";
+    public const string UnknownQualification = "qualifications.unknown-code";
+    public const string QualificationCodeExists = "qualifications.code-exists";
     public const string KeycloakUnavailable = "identity.keycloak-unavailable";
 }

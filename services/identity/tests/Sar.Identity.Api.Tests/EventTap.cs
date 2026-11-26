@@ -35,7 +35,7 @@ public sealed class EventTap : IAsyncDisposable
         var deadline = DateTime.UtcNow + (timeout ?? TimeSpan.FromSeconds(30));
         while (DateTime.UtcNow < deadline)
         {
-            var found = Events.FirstOrDefault(e => e.Type == type && e.Data.GetProperty("userId").GetGuid() == userId);
+            var found = Events.FirstOrDefault(e => e.Type == type && e.Data.TryGetProperty("userId", out var id) && id.GetGuid() == userId);
             if (found is not null)
             {
                 return found;
@@ -47,7 +47,25 @@ public sealed class EventTap : IAsyncDisposable
         throw new TimeoutException($"No {type} event of user {userId} arrived.");
     }
 
-    public IReadOnlyList<EventEnvelope> Of(Guid userId) => [.. Events.Where(e => e.Data.GetProperty("userId").GetGuid() == userId)];
+    /// <summary>Waits for the catalog event with this version.</summary>
+    public async Task<EventEnvelope> WaitForCatalogAsync(long version)
+    {
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(30);
+        while (DateTime.UtcNow < deadline)
+        {
+            var found = Events.FirstOrDefault(e => e.Type == "sar.identity.qualification-catalog-changed.v1" && e.Data.GetProperty("version").GetInt64() == version);
+            if (found is not null)
+            {
+                return found;
+            }
+
+            await Task.Delay(100);
+        }
+
+        throw new TimeoutException($"No catalog event of version {version} arrived.");
+    }
+
+    public IReadOnlyList<EventEnvelope> Of(Guid userId) => [.. Events.Where(e => e.Data.TryGetProperty("userId", out var id) && id.GetGuid() == userId)];
 
     public async ValueTask DisposeAsync()
     {
