@@ -18,6 +18,10 @@ const stateFile = fileURLToPath(new URL('../.last-run.json', import.meta.url));
 
 function usage() {
   console.log(`Usage: sar-demo <command> [options]
+  open [--lat 31.7683] [--lon 35.2137] [--name "..."]
+        Open an Exercise incident only (demo step 1).
+  start [--count 40] [--seed 1] [--radius 600]
+        Start a seeded run in the last opened incident (demo step 3).
   up [--count 40] [--seed 1] [--lat 31.7683] [--lon 35.2137] [--radius 600] [--name "..."]
         Open an Exercise incident and start a seeded run (demo steps 1 and 3).
   status                 Show the last run.
@@ -67,6 +71,37 @@ function searcherOf(run, ref) {
 const [command, ...args] = process.argv.slice(2);
 try {
   switch (command) {
+    case 'open': {
+      const incident = await openIncident(
+        option(args, 'name', 'Demo exercise'),
+        Number(option(args, 'lat', '31.7683')),
+        Number(option(args, 'lon', '35.2137')),
+      );
+      remember({
+        incidentId: incident.incidentId,
+        lat: Number(option(args, 'lat', '31.7683')),
+        lon: Number(option(args, 'lon', '35.2137')),
+      });
+      console.log(`Incident ${incident.incidentId} (${incident.mode}) opened.`);
+      console.log(`\nOpen the C2: ${c2Url}/incidents/${incident.incidentId}`);
+      break;
+    }
+    case 'start': {
+      const last = recall();
+      const run = await startRun({
+        incidentId: last.incidentId,
+        count: Number(option(args, 'count', '40')),
+        seed: Number(option(args, 'seed', '1')),
+        area: {
+          lat: last.lat ?? 31.7683,
+          lon: last.lon ?? 35.2137,
+          radiusM: Number(option(args, 'radius', '600')),
+        },
+      });
+      remember({ ...last, runId: run.runId });
+      print(run);
+      break;
+    }
     case 'up': {
       const lat = Number(option(args, 'lat', '31.7683'));
       const lon = Number(option(args, 'lon', '35.2137'));
@@ -77,7 +112,7 @@ try {
         seed: Number(option(args, 'seed', '1')),
         area: { lat, lon, radiusM: Number(option(args, 'radius', '600')) },
       });
-      remember({ incidentId: incident.incidentId, runId: run.runId });
+      remember({ incidentId: incident.incidentId, runId: run.runId, lat, lon });
       console.log(`Incident ${incident.incidentId} (${incident.mode}) opened.`);
       print(run);
       console.log(`\nOpen the C2: ${c2Url}/incidents/${incident.incidentId}`);
