@@ -154,8 +154,19 @@ try {
     40_000,
   );
   // The displaced position of the jump is not covered by any item of that searcher (FR-603 AC 2). The burst segments are flagged
-  // and produce no line coverage (FR-604 AC 1); see OQ-025 for the discs of their end points.
+  // and produce no coverage, neither a line nor discs at their end points (FR-604 AC 1, ADR-0020 rule 1).
   await sleep(4_000); // the processing cycle
+  const burstTrack = await trackOf(s2);
+  const burstInterior = burstTrack.filter(
+    (p, i) =>
+      p.segmentFromPrevious === 'over-foot-speed' &&
+      burstTrack[i + 1]?.segmentFromPrevious === 'over-foot-speed',
+  );
+  const s2Items = await itemsOf(s2);
+  assert.ok(
+    burstInterior.length > 0 && burstInterior.every((p) => !coveredBy(s2Items, p)),
+    'the speed burst adds no coverage',
+  );
   const jumped = (await trackOf(s3)).filter((p) => p.status === 'excluded-jump');
   const s3Items = await itemsOf(s3);
   assert.ok(
