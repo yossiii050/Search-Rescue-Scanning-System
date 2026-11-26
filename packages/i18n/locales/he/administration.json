@@ -49,5 +49,39 @@
     "resetTitle": "לאפס סיסמה עבור {{name}}?",
     "resetBody": "איפוס הסיסמה עבור {{name}} יבטל את הסיסמה הנוכחית, ינתק הפעלות פעילות ויחייב הגדרת סיסמה חדשה בהתחברות הבאה.",
     "resetAction": "אישור איפוס"
+  },
+  "tabs": {
+    "users": "משתמשים",
+    "catalog": "קטלוג הכשרות",
+    "audit": "יומן ביקורת"
+  },
+  "catalog": {
+    "title": "קטלוג הכשרות",
+    "codeLabel": "קוד תגית (kebab-case)",
+    "codePlaceholder": "לדוגמה mountain-rescue",
+    "sensitiveLabel": "הכשרה רגישה (צפייה מוגבלת)",
+    "addButton": "הוספת תגית",
+    "addedNotice": "התגית נוספה לקטלוג.",
+    "empty": "אין תגיות הכשרה בקטלוג."
+  },
+  "audit": {
+    "title": "יומן ביקורת",
+    "actorLabel": "מבצע",
+    "actorPlaceholder": "מזהה מבצע או system",
+    "targetLabel": "משתמש יעד",
+    "targetPlaceholder": "מזהה משתמש יעד",
+    "fromLabel": "מתאריך (UTC)",
+    "toLabel": "עד תאריך (UTC)",
+    "filterButton": "סינון",
+    "loading": "טוען רשומות ביקורת…",
+    "empty": "לא נמצאו רשומות ביקורת התואמות לסינון.",
+    "loadMore": "טען עוד",
+    "colTime": "זמן",
+    "colActor": "מבצע",
+    "colAction": "פעולה",
+    "colTarget": "יעד",
+    "colOldValue": "ערך קודם",
+    "colNewValue": "ערך חדש",
+    "none": "—"
   }
 }
