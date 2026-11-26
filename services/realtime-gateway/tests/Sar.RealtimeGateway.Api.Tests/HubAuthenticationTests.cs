@@ -168,6 +168,19 @@ public sealed class HubAuthenticationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_unrelated_change_of_a_user_who_never_held_c2_view_keeps_the_connection()
+    {
+        var (user, token) = await UserAsync();
+        await using var connection = _factory.ConnectWithToken(token);
+        await connection.StartAsync();
+
+        await _factory.Bus.DeliverIdentityAsync("sar.identity.user-qualifications-changed.v1", user, 2);
+        await Task.Delay(300);
+
+        Assert.Equal(HubConnectionState.Connected, connection.State);
+    }
+
+    [Fact]
     public async Task Losing_the_c2_role_closes_the_connections_and_gaining_another_role_does_not()
     {
         var (user, token) = await UserAsync(["c2-operator"]);
