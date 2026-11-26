@@ -18,6 +18,8 @@
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
     <PackageVersion Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.15" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15" />
+    <!-- Geometry for the coverage engine (BSD-3-Clause, ADR-0006, ADR-0018) -->
+    <PackageVersion Include="NetTopologySuite" Version="2.6.0" />
     <!-- Edge gateway (MIT, ADR-0012 section 6) -->
     <PackageVersion Include="Yarp.ReverseProxy" Version="2.3.0" />
     <!-- Tests -->

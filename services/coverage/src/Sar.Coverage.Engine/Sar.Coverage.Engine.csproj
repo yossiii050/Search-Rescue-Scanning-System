@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <!-- The engine is pure geometry: no I/O, no infrastructure, no Sar.* projects (ADR-0018 rules 1-12). -->
+    <PackageReference Include="NetTopologySuite" />
+  </ItemGroup>
+</Project>
