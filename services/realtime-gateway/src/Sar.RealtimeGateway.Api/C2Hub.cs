@@ -18,8 +18,9 @@ public sealed class C2Hub(SubscriptionRegistry registry, LiveFeedPipeline pipeli
     [RequireCapability(Capabilities.C2View)]
     public async Task<SubscribeIncidentResult> SubscribeIncident(Guid incidentId)
     {
-        await Groups.AddToGroupAsync(Context.ConnectionId, GroupOf(incidentId)).ConfigureAwait(false);
+        // The registry first: a disconnect during the group add then removes the entry (OnDisconnectedAsync runs after this method).
         registry.Add(Context.ConnectionId, incidentId);
+        await Groups.AddToGroupAsync(Context.ConnectionId, GroupOf(incidentId)).ConfigureAwait(false);
         return new SubscribeIncidentResult
         {
             Streams = new StreamSequences

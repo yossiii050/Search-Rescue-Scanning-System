@@ -34,7 +34,7 @@ A connection must be authenticated; every hub method needs a capability (deny by
 
 ## Bus consumers (ADR-0005 rules 7 and 8)
 
-Each gateway instance has its own consumer per stream (`realtime-gateway-<stream>-<instance>`), starting at **new** events (`DeliverNewOnly`) and removed by the server after 10 minutes without a client. Every (re)start of a consumer, including the first and a reconnect after NATS was away, makes the gateway send `stream.resync-required.v1` for that stream to the incidents that have subscribers: events published while the consumer was away are lost to this instance. The consumer heals by itself, so the service starts and serves while NATS is down (NFR-803). Per incident and stream the gateway holds a few numbers in memory (last sequence seen, last comm status and flags per participation); a restart loses them harmlessly.
+Each gateway instance has its own consumer per stream (`realtime-gateway-<stream>-<instance>`), starting at **new** events (`DeliverNewOnly`) and removed by the server after 10 minutes without a client. Every (re)start of a consumer, including the first and a reconnect after NATS was away, makes the gateway send `stream.resync-required.v1` for that stream to the incidents that have subscribers: events published while the consumer was away are lost to this instance. The consumer heals by itself, so the service starts and serves while NATS is down (NFR-803). Per incident and stream the gateway holds a few numbers in memory (last sequence seen, last comm status and flags per participation); a restart loses them harmlessly. The memory is bounded by incidents and participants since the start.
 
 ## Configuration
 
