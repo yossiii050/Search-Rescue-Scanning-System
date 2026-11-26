@@ -20,6 +20,7 @@ public sealed class SimulatorFactory : WebApplicationFactory<Program>
             ["Sar:Simulator:OperationsBaseUrl"] = "http://operations.test",
             ["Sar:Simulator:TelemetryBaseUrl"] = "http://telemetry.test",
             ["Sar:Simulator:MaxSearchersPerRun"] = "60",
+            ["Sar:Simulator:CollectionStartGraceSec"] = "1",
             ["Sar:Authorization:Development:Enabled"] = "true",
             ["Sar:Authorization:Development:Principals:controller:0"] = "exercise-controller",
             ["Sar:Authorization:Development:Principals:viewer:0"] = "c2-operator",

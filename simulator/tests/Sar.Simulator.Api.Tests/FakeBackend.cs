@@ -30,6 +30,11 @@ public sealed class FakeBackend : HttpMessageHandler
     /// <summary>The downlink <c>collection.mode</c> the server answers with.</summary>
     public string DownlinkMode { get; set; } = "scanning";
 
+    /// <summary>The first <c>stop</c> answers of every participation (telemetry has not seen the scanning state yet); then <see cref="DownlinkMode"/>.</summary>
+    public int StopAnswersBeforeScanning { get; set; }
+
+    private readonly Dictionary<Guid, int> _stopAnswers = [];
+
     private int _scanningCalls;
 
     public int ScanningCalls { get { lock (_gate) { return _scanningCalls; } } }
@@ -177,6 +182,20 @@ public sealed class FakeBackend : HttpMessageHandler
         if (participation.State != "scanning")
         {
             return Problem(HttpStatusCode.Forbidden, "participation.ended");
+        }
+
+        if (StopAnswersBeforeScanning > 0 && _stopAnswers.GetValueOrDefault(batch.ParticipationId) < StopAnswersBeforeScanning)
+        {
+            _stopAnswers[batch.ParticipationId] = _stopAnswers.GetValueOrDefault(batch.ParticipationId) + 1;
+            return Json(HttpStatusCode.OK, new BatchResult
+            {
+                BatchId = batch.BatchId,
+                AcceptedCount = 0, // the window is closed: nothing is stored
+                DuplicateCount = 0,
+                Rejected = [],
+                ServerTime = DateTimeOffset.UtcNow,
+                Downlink = new Downlink { Messages = [], Collection = new DownlinkCollection { Mode = "stop" }, ConfigVersion = 1 },
+            });
         }
 
         foreach (var report in batch.Reports)

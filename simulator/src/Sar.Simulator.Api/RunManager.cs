@@ -195,7 +195,7 @@ public sealed partial class RunManager(
             telemetry,
             new SeededRandomSource(batchIdSeed),
             time);
-        return new SearcherWorker(source, name, time, new SeededRandomSource(unchecked(seed ^ 0x2545F4914F6CDD1DL)), loggers.CreateLogger<SearcherWorker>()) { Version = scanning.Version };
+        return new SearcherWorker(source, name, time, new SeededRandomSource(unchecked(seed ^ 0x2545F4914F6CDD1DL)), loggers.CreateLogger<SearcherWorker>(), TimeSpan.FromSeconds(options.Value.CollectionStartGraceSec)) { Version = scanning.Version };
     }
 
     /// <summary>
