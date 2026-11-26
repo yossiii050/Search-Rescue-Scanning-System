@@ -2,10 +2,11 @@
   "name": "@sar/e2e",
   "private": true,
   "version": "0.0.0",
-  "description": "End-to-end restart and fault-isolation scenarios on the Compose environment (S2-22).",
+  "description": "End-to-end restart and fault-isolation scenarios (S2-22) and security tests with the NFR-104 measurement (S4-17) on the Compose environment.",
   "type": "module",
   "scripts": {
-    "e2e": "node --test --test-concurrency=1 --test-timeout=900000 src/faults.test.mjs"
+    "e2e": "node --test --test-concurrency=1 --test-timeout=900000 src/faults.test.mjs",
+    "e2e:security": "node --test --test-concurrency=1 --test-timeout=1800000 src/security.test.mjs"
   },
   "dependencies": {
     "@microsoft/signalr": "10.0.11",
