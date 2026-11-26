@@ -29,6 +29,7 @@ public static class TrackAnalyzer
         var xy = new (double X, double Y)[n];
         var parameters = new CoverageParameters[n];
         var status = new string[n];
+        var windowIndex = new int[n];
         var candidates = new List<int>(n);
 
         for (var i = 0; i < n; i++)
@@ -37,7 +38,8 @@ public static class TrackAnalyzer
             xy[i] = projection.Forward(p.Latitude, p.Longitude);
             parameters[i] = history.At(p.DeviceTime);
 
-            if (!windows.Any(w => w.Contains(p.DeviceTime)))
+            windowIndex[i] = FindWindow(windows, p.DeviceTime);
+            if (windowIndex[i] < 0)
             {
                 status[i] = PointStatus.OutsideWindow;
             }
@@ -86,7 +88,9 @@ public static class TrackAnalyzer
             var parameter = parameters[from];
 
             string segment;
-            if (seconds > parameter.GapTimeSec || length > parameter.GapDistanceM)
+            if (seconds > parameter.GapTimeSec
+                || length > parameter.GapDistanceM
+                || CrossesWindows(status, windowIndex, from, to))
             {
                 segment = SegmentStatus.Gap;
             }
@@ -123,6 +127,41 @@ public static class TrackAnalyzer
             .ToArray();
 
         return new TrackAnalysis(analyzedPoints, analyzedSegments);
+    }
+
+    private static int FindWindow(IReadOnlyList<CollectionWindow> windows, DateTimeOffset time)
+    {
+        for (var w = 0; w < windows.Count; w++)
+        {
+            if (windows[w].Contains(time))
+            {
+                return w;
+            }
+        }
+
+        return -1;
+    }
+
+    /// <summary>
+    /// ADR-0020 rule 2: the two ends lie in different collection windows, or a point outside every window
+    /// lies between them. Such a segment covers a period that must not count (FR-601 AC 2).
+    /// </summary>
+    private static bool CrossesWindows(string[] status, int[] windowIndex, int from, int to)
+    {
+        if (windowIndex[from] != windowIndex[to])
+        {
+            return true;
+        }
+
+        for (var i = from + 1; i < to; i++)
+        {
+            if (status[i] == PointStatus.OutsideWindow)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static double Distance((double X, double Y)[] xy, int a, int b)

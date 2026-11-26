@@ -128,8 +128,8 @@ public class CoverageAcceptanceTests
         Assert.All(analysis.Segments.Where(s => s.To.Input.Seq >= 101), s => Assert.NotEqual(SegmentStatus.Coverage, s.Status));
 
         var area = UnionArea(CoverageItems.Build(Participation, analysis, BucketSeconds));
-        // Only the walked 50 m (plus the isolated driving points' discs) are covered, nothing along the drive.
-        Assert.True(area < (50 * 20) + Disc(20) + (11 * Disc(20)) + 1);
+        // Only the walked 50 m are covered, nothing along the drive and no discs at the driving points (ADR-0020 rule 1).
+        Assert.InRange(area / ((50 * 20) + Disc(20)), 0.99, 1.01);
     }
 
     [Fact]

@@ -40,7 +40,8 @@ public static class CoverageItems
     /// <summary>
     /// Builds the items of one participation, ordered by bucket start and then quality. A segment belongs to
     /// the bucket of its start time. A coverable segment is buffered by half its sweep width with round caps;
-    /// a kept point without any coverable segment of positive length produces a disc of radius W/2.
+    /// a kept point produces a disc of radius W/2 only when each neighbor segment is absent, a gap, or a
+    /// zero-length coverable segment (ADR-0020 rule 1): a neighbor flagged over-foot-speed suppresses the disc.
     /// With <paramref name="onlyBuckets"/> only those buckets are built (used to recompute dirty buckets).
     /// A bucket and quality without coverage produce no item.
     /// </summary>
@@ -95,9 +96,19 @@ public static class CoverageItems
                 new Part(line.Buffer(segment.SweepWidthM / 2.0, QuadrantSegments), segment.From.DeviceTime, segment.To.DeviceTime, segment.SweepWidthM));
         }
 
+        var nextToVehicleSpeed = new HashSet<AnalyzedPoint>(ReferenceEqualityComparer.Instance);
+        foreach (var segment in analysis.Segments)
+        {
+            if (segment.Status == SegmentStatus.OverFootSpeed)
+            {
+                nextToVehicleSpeed.Add(segment.From);
+                nextToVehicleSpeed.Add(segment.To);
+            }
+        }
+
         foreach (var point in analysis.Points)
         {
-            if (!point.IsKept || coveredByLine.Contains(point))
+            if (!point.IsKept || coveredByLine.Contains(point) || nextToVehicleSpeed.Contains(point))
             {
                 continue;
             }
