@@ -27,7 +27,7 @@ public sealed class C2Hub(SubscriptionRegistry registry, LiveFeedPipeline pipeli
             {
                 Telemetry = pipeline.CurrentSeq(incidentId, LiveStreams.Telemetry),
                 Operations = pipeline.CurrentSeq(incidentId, LiveStreams.Operations),
-                Coverage = 0, // served from the coverage sprint on (ICD-002 section 1.1 rule 4)
+                Coverage = pipeline.CurrentSeq(incidentId, LiveStreams.Coverage), // informational, like the others (ICD-002 section 2)
             },
             ServerTime = time.GetUtcNow(),
         };
