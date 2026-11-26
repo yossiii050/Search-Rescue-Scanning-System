@@ -549,9 +549,14 @@ public sealed class LiveFeedPipelineTests
     [Fact]
     public async Task A_coverage_event_with_unreadable_data_throws_so_that_the_bus_redelivers_it()
     {
-        var (pipeline, _) = Create();
+        var (pipeline, sink) = Create();
         var broken = CoverageUpdated(1) with { Data = System.Text.Json.JsonSerializer.SerializeToElement(new { unexpected = true }) };
 
         await Assert.ThrowsAnyAsync<System.Text.Json.JsonException>(async () => await pipeline.HandleAsync(broken, default));
+        // Nothing was sent and the sequence did not move: the bus redelivers (up to its MaxDeliver) and the next good event is still accepted.
+        Assert.Empty(sink.Sent);
+        Assert.Equal(0, pipeline.CurrentSeq(Incident, LiveStreams.Coverage));
+        await pipeline.HandleAsync(CoverageUpdated(1), default);
+        Assert.Equal(1, pipeline.CurrentSeq(Incident, LiveStreams.Coverage));
     }
 }

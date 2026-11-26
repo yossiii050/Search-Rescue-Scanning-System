@@ -243,7 +243,36 @@ public sealed class HubTests : IClassFixture<GatewayFactory>
             var validation = ContractSchemas.Validate("c2", "AnyLiveMessage", m.GetRawText());
             Assert.True(validation.IsValid, string.Join("; ", validation.Errors));
         });
+        await Task.Delay(300); // a message for the wrong group would have arrived by now
         Assert.False(outsiderMessages.Reader.TryRead(out _)); // another incident's group gets nothing
+    }
+
+    [Fact]
+    public async Task Coverage_gaps_messages_go_through_the_hub_to_the_incident_group()
+    {
+        await _factory.Bus.WaitForConsumerAsync("COVERAGE");
+        var incident = Guid.NewGuid();
+        var (connection, messages) = await SubscribedAsync(incident);
+        await using var subscribed = connection;
+        var gaps = new EventEnvelope
+        {
+            Id = Guid.NewGuid(),
+            Type = ConsumedEvents.CoverageGapsUpdated,
+            Source = "coverage",
+            Time = T0,
+            IncidentId = incident,
+            StreamSeq = 1,
+            Data = JsonSerializer.SerializeToElement(new CoverageGaps { Uncovered = Square, ComputedAt = T0.AddSeconds(5), IsEstimate = true }, ContractJson.Options),
+        };
+
+        await _factory.Bus.DeliverAsync("COVERAGE", gaps);
+
+        var message = await NextAsync(messages);
+        Assert.Equal("coverage.gaps.v1", message.GetProperty("type").GetString());
+        Assert.Equal(1, message.GetProperty("seq").GetInt64());
+        Assert.True(message.GetProperty("data").GetProperty("isEstimate").GetBoolean());
+        var validation = ContractSchemas.Validate("c2", "AnyLiveMessage", message.GetRawText());
+        Assert.True(validation.IsValid, string.Join("; ", validation.Errors));
     }
 
     [Fact]
