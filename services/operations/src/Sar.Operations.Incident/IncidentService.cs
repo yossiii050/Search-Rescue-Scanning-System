@@ -54,8 +54,18 @@ internal sealed class IncidentService(IncidentDbContext db, IOptions<IncidentOpt
             SearchRadiusM = _options.DefaultSearchRadiusM,
             Settings = DefaultSettings(),
             OpenedAt = now,
+            ChangedAt = now,
             Version = 1,
         };
+
+        // ICD-004 section 1.2 step 2: optional initial coverage settings over the deployment defaults; the history starts at openedAt.
+        var initial = CoverageSettingsRules.Merge(CoverageSettingsRules.Defaults(_options.Coverage), request.CoverageSettings);
+        if (CoverageSettingsRules.FindViolation(initial, _options.Coverage, record.Settings.LowAccuracyThresholdM) is { } field)
+        {
+            return OpenIncidentResult.SettingOutOfRange(field);
+        }
+
+        record.CoverageSettingsHistory = [initial.ToEntry(now)];
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
         var seq = await OperationsSequence.NextAsync(db, record.Id, cancellationToken).ConfigureAwait(false);
@@ -65,6 +75,61 @@ internal sealed class IncidentService(IncidentDbContext db, IOptions<IncidentOpt
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
 
         return OpenIncidentResult.Created(ToSummary(record));
+    }
+
+    public async Task<ChangeCoverageSettingsResult> ChangeCoverageSettingsAsync(
+        Guid incidentId, ChangeCoverageSettingsRequest request, string changedBy, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var record = await db.Incidents.SingleOrDefaultAsync(i => i.Id == incidentId, cancellationToken).ConfigureAwait(false);
+        if (record is null)
+        {
+            return ChangeCoverageSettingsResult.Rejected(404, IncidentReasonCodes.NotFound);
+        }
+
+        // ADR-0015 rules 2 and 3: a stale version is a conflict that says what changed, by whom, and when.
+        if (record.Version != request.ExpectedVersion)
+        {
+            return ChangeCoverageSettingsResult.VersionConflict(Conflict(record));
+        }
+
+        if (!string.Equals(record.State, OpenState, StringComparison.Ordinal))
+        {
+            return ChangeCoverageSettingsResult.Rejected(422, IncidentReasonCodes.NotOpen);
+        }
+
+        var history = EffectiveHistory(record);
+        var merged = CoverageSettingsRules.Merge(CoverageValues.From(history[^1]), request.Settings);
+        if (CoverageSettingsRules.FindViolation(merged, _options.Coverage, record.Settings.LowAccuracyThresholdM) is { } field)
+        {
+            return ChangeCoverageSettingsResult.SettingOutOfRange(field);
+        }
+
+        // Append-only: earlier entries are never edited. effectiveFrom is the commit time, kept strictly ascending.
+        var now = Truncate(time.GetUtcNow());
+        var effectiveFrom = now > history[^1].EffectiveFrom ? now : history[^1].EffectiveFrom.AddMilliseconds(1);
+        record.CoverageSettingsHistory = [.. history, merged.ToEntry(effectiveFrom)];
+        record.ChangedAt = now;
+        record.ChangedBy = changedBy;
+        record.Version++;
+
+        try
+        {
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+            var seq = await OperationsSequence.NextAsync(db, record.Id, cancellationToken).ConfigureAwait(false);
+            db.AddToOutbox(UpdatedEvent(record, seq, now, history: record.CoverageSettingsHistory), time);
+            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // Another writer changed it between the read and the commit: report the current state as the conflict.
+            db.ChangeTracker.Clear();
+            var current = await db.Incidents.AsNoTracking().SingleAsync(i => i.Id == incidentId, cancellationToken).ConfigureAwait(false);
+            return ChangeCoverageSettingsResult.VersionConflict(Conflict(current));
+        }
+
+        return ChangeCoverageSettingsResult.Ok(ToSummary(record));
     }
 
     public async Task<IncidentSummary?> GetSummaryAsync(Guid incidentId, CancellationToken cancellationToken)
@@ -90,7 +155,20 @@ internal sealed class IncidentService(IncidentDbContext db, IOptions<IncidentOpt
         CriticalBatteryPct = _options.CriticalBatteryPct,
     };
 
-    private static EventEnvelope UpdatedEvent(IncidentRecord record, long seq, DateTimeOffset now) => new()
+    /// <summary>The settings history of an incident; incidents stored before the column existed read as the deployment defaults at <c>OpenedAt</c>.</summary>
+    private List<CoverageSettingsEntry> EffectiveHistory(IncidentRecord record) =>
+        record.CoverageSettingsHistory.Count > 0
+            ? record.CoverageSettingsHistory
+            : [CoverageSettingsRules.Defaults(_options.Coverage).ToEntry(record.OpenedAt)];
+
+    private static VersionConflictData Conflict(IncidentRecord r) => new()
+    {
+        CurrentVersion = r.Version,
+        ChangedAt = r.ChangedAt,
+        ChangedBy = r.ChangedBy,
+    };
+
+    private EventEnvelope UpdatedEvent(IncidentRecord record, long seq, DateTimeOffset now, List<CoverageSettingsEntry>? history = null) => new()
     {
         Id = Guid.NewGuid(),
         Type = EventType,
@@ -99,7 +177,7 @@ internal sealed class IncidentService(IncidentDbContext db, IOptions<IncidentOpt
         IncidentId = record.Id,
         StreamSeq = seq,
         Data = JsonSerializer.SerializeToElement(
-            new IncidentUpdatedData { Incident = ToSummary(record), OpenedAt = record.OpenedAt, Settings = record.Settings },
+            new IncidentUpdatedData { Incident = ToSummary(record), OpenedAt = record.OpenedAt, Settings = record.Settings, CoverageSettingsHistory = history ?? EffectiveHistory(record) },
             ContractJson.Options),
     };
 

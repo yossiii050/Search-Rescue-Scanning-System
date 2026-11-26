@@ -82,6 +82,22 @@ namespace Sar.Operations.Incident.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_at");
+
+                    b.Property<string>("ChangedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("changed_by");
+
+                    b.Property<string>("CoverageSettingsHistory")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("coverage_settings_history")
+                        .HasDefaultValueSql("'[]'::jsonb");
+
                     b.Property<string>("Mode")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -122,6 +138,7 @@ namespace Sar.Operations.Incident.Migrations
                         .HasColumnName("state");
 
                     b.Property<long>("Version")
+                        .IsConcurrencyToken()
                         .HasColumnType("bigint")
                         .HasColumnName("version");
 

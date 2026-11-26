@@ -21,6 +21,9 @@ internal static class OperationsEndpoints
         endpoints.MapPost("/v1/incidents/{incidentId:guid}/simulated-participations", CreateSimulatedParticipationAsync).DeclareCapability(Capabilities.SimulationManage);
         endpoints.MapPost("/v1/participations/{participationId:guid}/state", ChangeParticipationStateAsync).DeclareCapability(Capabilities.SimulationManage);
 
+        // PUT coverage settings (ICD-004 section 1.6): the capability scope is the incident's mode, known after the lookup.
+        endpoints.MapPut("/v1/incidents/{incidentId:guid}/coverage-settings", ChangeCoverageSettingsAsync).DeclareCapability(Capabilities.IncidentsSettingsEdit);
+
         // GET operations snapshot (ICD-002 section 4).
         endpoints.MapGet("/v1/c2/incidents/{incidentId:guid}/operations-snapshot", GetSnapshotAsync).RequireCapability(Capabilities.C2View);
         return endpoints;
@@ -56,8 +59,54 @@ internal static class OperationsEndpoints
 
         var result = await incidents.OpenAsync(request, cancellationToken).ConfigureAwait(false);
         return result.Incident is null
-            ? Problem(result.Status, result.ReasonCode!)
+            ? result.OutOfRange is null ? Problem(result.Status, result.ReasonCode!) : Problem(result.Status, result.ReasonCode!, ("data", result.OutOfRange))
             : Results.Created($"/v1/incidents/{result.Incident.IncidentId:D}", result.Incident);
+    }
+
+    private static async Task<IResult> ChangeCoverageSettingsAsync(
+        Guid incidentId,
+        HttpContext http,
+        IIncidentService incidents,
+        Sar.Operations.Incident.Contracts.IIncidentDirectory directory,
+        CancellationToken cancellationToken)
+    {
+        if (CapabilityGuard.CheckHeldInAnyScope(http, Capabilities.IncidentsSettingsEdit) is { } early)
+        {
+            return early;
+        }
+
+        var request = await ReadAsync<ChangeCoverageSettingsRequest>(http, cancellationToken).ConfigureAwait(false);
+        if (request is null)
+        {
+            return Problem(400, IncidentReasonCodes.SchemaInvalid);
+        }
+
+        var incident = await directory.FindAsync(incidentId, cancellationToken).ConfigureAwait(false);
+        if (incident is null)
+        {
+            return Problem(404, IncidentReasonCodes.NotFound);
+        }
+
+        if (CapabilityGuard.Check(http, Capabilities.IncidentsSettingsEdit, IncidentScope.Of(incident.Mode)) is { } denied)
+        {
+            return denied;
+        }
+
+        var changedBy = http.User.Identity?.Name ?? "unknown";
+        var result = await incidents.ChangeCoverageSettingsAsync(incidentId, request, changedBy, cancellationToken).ConfigureAwait(false);
+        if (result.Incident is not null)
+        {
+            return Results.Json(result.Incident, ContractJson.Options);
+        }
+
+        if (result.Conflict is not null)
+        {
+            return Problem(result.Status, result.ReasonCode!, ("data", result.Conflict));
+        }
+
+        return result.OutOfRange is not null
+            ? Problem(result.Status, result.ReasonCode!, ("data", result.OutOfRange))
+            : Problem(result.Status, result.ReasonCode!);
     }
 
     private static async Task<IResult> CreateSimulatedParticipationAsync(

@@ -9,6 +9,9 @@ public static class Capabilities
     /// <summary>Open an incident (FR-201).</summary>
     public const string IncidentsCreate = "incidents.create";
 
+    /// <summary>Change incident settings, including the coverage settings (FR-504, FR-612, NFR-402).</summary>
+    public const string IncidentsSettingsEdit = "incidents.settings.edit";
+
     /// <summary>See the C2 live feed (FR-701).</summary>
     public const string C2View = "c2.view";
 
@@ -21,7 +24,7 @@ public static class Capabilities
     /// <summary>Scan: send location reports from an owned participation (FR-503).</summary>
     public const string ScanOperate = "scan.operate";
 
-    public static IReadOnlyList<string> All { get; } = [IncidentsCreate, C2View, ParticipantsView, SimulationManage, ScanOperate];
+    public static IReadOnlyList<string> All { get; } = [IncidentsCreate, IncidentsSettingsEdit, C2View, ParticipantsView, SimulationManage, ScanOperate];
 }
 
 /// <summary>Scope qualifier of a grant (SRS Appendix A legend). <c>T</c> (own team) arrives with teams.</summary>

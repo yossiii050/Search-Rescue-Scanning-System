@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Design;
 using Sar.Contracts;
 using Sar.Messaging.Outbox;
@@ -29,7 +30,16 @@ internal sealed class IncidentDbContext(DbContextOptions<IncidentDbContext> opti
             e.Property(x => x.ReferenceLon).HasColumnName("reference_lon");
             e.Property(x => x.SearchRadiusM).HasColumnName("search_radius_m");
             e.Property(x => x.OpenedAt).HasColumnName("opened_at");
-            e.Property(x => x.Version).HasColumnName("version");
+            e.Property(x => x.Version).HasColumnName("version").IsConcurrencyToken();
+            e.Property(x => x.ChangedAt).HasColumnName("changed_at");
+            e.Property(x => x.ChangedBy).HasColumnName("changed_by").HasMaxLength(200);
+            e.Property(x => x.CoverageSettingsHistory).HasColumnName("coverage_settings_history").HasColumnType("jsonb").HasDefaultValueSql("'[]'::jsonb").HasConversion(
+                v => JsonSerializer.Serialize(v, ContractJson.Options),
+                v => JsonSerializer.Deserialize<List<CoverageSettingsEntry>>(v, ContractJson.Options)!,
+                new ValueComparer<List<CoverageSettingsEntry>>(
+                    (a, b) => JsonSerializer.Serialize(a, ContractJson.Options) == JsonSerializer.Serialize(b, ContractJson.Options),
+                    v => JsonSerializer.Serialize(v, ContractJson.Options).GetHashCode(StringComparison.Ordinal),
+                    v => JsonSerializer.Deserialize<List<CoverageSettingsEntry>>(JsonSerializer.Serialize(v, ContractJson.Options), ContractJson.Options)!));
             e.Property(x => x.Settings).HasColumnName("settings").HasColumnType("jsonb").HasConversion(
                 v => JsonSerializer.Serialize(v, ContractJson.Options),
                 v => JsonSerializer.Deserialize<IncidentTelemetrySettings>(v, ContractJson.Options)!);
