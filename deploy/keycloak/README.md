@@ -17,3 +17,5 @@ The dark login theme (`themes/sar/login`, S4-03, D5) extends `keycloak.v2` with 
 Checks: `npm test -w @sar/keycloak-check` (static realm, theme, token-freshness, and WCAG contrast checks in CI) and `node tools/keycloak-check/src/live-check.mjs` against a running `infra` profile (workflow `keycloak.yml`).
 
 **Development only.** `field-test` allows the password grant and the compose file supplies development default secrets (`*_dev_secret`, `*_dev_password`), like the existing PostgreSQL default. A deployed environment must set every variable above to its own value and use a realm file without `field-test` (DD-9, DD-10).
+
+Keycloak is served under `/auth` (`KC_HTTP_RELATIVE_PATH`), so the edge gateway proxies it on the single origin (S4-11); direct access is `http://localhost:8081/auth`. `KEYCLOAK_URL` of the live check can point at the gateway (`http://localhost:5000`).

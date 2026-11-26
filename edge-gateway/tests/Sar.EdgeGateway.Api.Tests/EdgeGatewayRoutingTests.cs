@@ -28,6 +28,7 @@ public sealed class EdgeGatewayRoutingTests
     [InlineData("POST", $"/v1/participations/{ParticipationId}/state", "operations")]
     [InlineData("POST", "/v1/simulator/runs", "simulator")]
     [InlineData("POST", "/hubs/c2/negotiate?negotiateVersion=1", "realtime-gateway")]
+    [InlineData("GET", $"/v1/c2/incidents/{IncidentId}/coverage-snapshot", "coverage")]
     public async Task All_c2_and_api_endpoints_are_reached_through_one_gateway_origin(
         string method,
         string pathAndQuery,
@@ -72,12 +73,133 @@ public sealed class EdgeGatewayRoutingTests
             ("simulator-api", "/v1/simulator/{**catch-all}", "simulator", null),
             ("telemetry-api", "/v1/telemetry/{**catch-all}", "telemetry", null),
         ];
-        Assert.Equal(expected, actual);
+        // S4-11 adds identity and Keycloak routes (AC 2 of S4-11): every earlier route is unchanged, nothing else is added.
+        var identityAndAuthRouteIds = new[]
+        {
+            "identity-audit", "identity-me", "identity-qualifications", "identity-security-events", "identity-users",
+            "keycloak", "keycloak-login-form", "keycloak-token",
+        };
+        Assert.Equal(expected, actual.Where(route => !identityAndAuthRouteIds.Contains(route.RouteId)).ToArray());
+        Assert.Equal(
+            identityAndAuthRouteIds.Order(StringComparer.Ordinal).ToArray(),
+            actual.Select(route => route.RouteId).Where(identityAndAuthRouteIds.Contains).ToArray());
         Assert.All(config.Routes, route => Assert.Equal(EdgeGatewayCorsExtensions.PolicyName, route.CorsPolicy));
 
         Assert.Equal(
-            ["coverage", "operations", "realtime-gateway", "simulator", "telemetry"],
+            ["coverage", "identity", "keycloak", "operations", "realtime-gateway", "simulator", "telemetry"],
             config.Clusters.Select(cluster => cluster.ClusterId).Order(StringComparer.Ordinal).ToArray());
+    }
+
+    /// <summary>S4-11 AC 1: the identity API (ICD-005) is reached through the single origin, with the bearer token unchanged.</summary>
+    [Theory]
+    [InlineData("GET", "/v1/me")]
+    [InlineData("GET", "/v1/users?query=dana&limit=20")]
+    [InlineData("GET", "/v1/users/11111111-1111-4111-8111-111111111111")]
+    [InlineData("PUT", "/v1/users/11111111-1111-4111-8111-111111111111/roles")]
+    [InlineData("POST", "/v1/users/11111111-1111-4111-8111-111111111111/block")]
+    [InlineData("POST", "/v1/users/11111111-1111-4111-8111-111111111111/credential-reset")]
+    [InlineData("GET", "/v1/qualifications")]
+    [InlineData("POST", "/v1/qualifications")]
+    [InlineData("GET", "/v1/audit?actorId=system")]
+    [InlineData("GET", "/v1/security-events?kind=login-failed")]
+    public async Task Identity_api_is_routed_to_identity_with_the_authorization_header_unchanged(string method, string pathAndQuery)
+    {
+        await using var harness = await EdgeGatewayTestHarness.StartAsync();
+        using var client = harness.CreateHttpClient();
+        using var request = new HttpRequestMessage(new HttpMethod(method), pathAndQuery);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", "header.payload.signature");
+
+        using var response = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("identity", body.GetProperty("upstream").GetString());
+        Assert.Equal(method, body.GetProperty("method").GetString());
+        Assert.Equal("Bearer header.payload.signature", body.GetProperty("authorization").GetString());
+        Assert.Equal(pathAndQuery, body.GetProperty("path").GetString() + body.GetProperty("query").GetString());
+    }
+
+    /// <summary>S4-11 AC 1: Keycloak is reached under <c>/auth</c> with the path unchanged (Keycloak runs with that relative path).</summary>
+    [Theory]
+    [InlineData("GET", "/auth/realms/sar/protocol/openid-connect/auth?client_id=c2-web&response_type=code")]
+    [InlineData("GET", "/auth/realms/sar/.well-known/openid-configuration")]
+    [InlineData("GET", "/auth/realms/sar/protocol/openid-connect/certs")]
+    [InlineData("GET", "/auth/resources/abc/login/sar/css/styles.css")]
+    [InlineData("POST", "/auth/realms/sar/login-actions/authenticate?session_code=x")]
+    [InlineData("POST", "/auth/realms/sar/protocol/openid-connect/token")]
+    public async Task Keycloak_is_reached_under_auth_with_the_path_unchanged(string method, string pathAndQuery)
+    {
+        await using var harness = await EdgeGatewayTestHarness.StartAsync();
+        using var client = harness.CreateHttpClient();
+        using var request = new HttpRequestMessage(new HttpMethod(method), pathAndQuery);
+
+        using var response = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("keycloak", body.GetProperty("upstream").GetString());
+        Assert.Equal(pathAndQuery, body.GetProperty("path").GetString() + body.GetProperty("query").GetString());
+        Assert.Equal("http", body.GetProperty("forwardedProto").GetString());
+        Assert.False(string.IsNullOrEmpty(body.GetProperty("forwardedHost").GetString()), "Keycloak builds its public URLs from the forwarded host");
+    }
+
+    /// <summary>S4-11 AC 3: more login attempts per minute from one source than configured are answered 429; the login page itself is not limited.</summary>
+    [Fact]
+    public async Task Login_attempts_over_the_limit_from_one_source_are_rejected_with_429()
+    {
+        await using var harness = await EdgeGatewayTestHarness.StartAsync(loginRateLimitPerMinute: 3);
+        using var client = harness.CreateHttpClient();
+        var statuses = new List<HttpStatusCode>();
+        for (var i = 0; i < 5; i++)
+        {
+            using var response = await client.PostAsync(
+                new Uri("/auth/realms/sar/login-actions/authenticate", UriKind.Relative), new StringContent("username=a"));
+            statuses.Add(response.StatusCode);
+            if (response.StatusCode == HttpStatusCode.TooManyRequests)
+            {
+                Assert.True(response.Headers.RetryAfter is not null, "Retry-After");
+                var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+                Assert.Equal("auth.rate-limited", body.GetProperty("reasonCode").GetString());
+            }
+        }
+
+        Assert.Equal(
+            [HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.TooManyRequests, HttpStatusCode.TooManyRequests],
+            statuses);
+
+        // The page, assets, and discovery are not login attempts; the token endpoint shares the window of the login form.
+        using var page = await client.GetAsync(new Uri("/auth/realms/sar/protocol/openid-connect/auth?client_id=c2-web", UriKind.Relative));
+        using var token = await client.PostAsync(new Uri("/auth/realms/sar/protocol/openid-connect/token", UriKind.Relative), new StringContent("grant_type=password"));
+        Assert.Equal(HttpStatusCode.OK, page.StatusCode);
+        Assert.Equal(HttpStatusCode.TooManyRequests, token.StatusCode);
+    }
+
+    /// <summary>The identity API and the other APIs are never rate limited by the login policy.</summary>
+    [Fact]
+    public async Task Other_routes_are_not_limited_by_the_login_policy()
+    {
+        await using var harness = await EdgeGatewayTestHarness.StartAsync(loginRateLimitPerMinute: 1);
+        using var client = harness.CreateHttpClient();
+
+        for (var i = 0; i < 4; i++)
+        {
+            using var response = await client.GetAsync(new Uri("/v1/me", UriKind.Relative));
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        }
+    }
+
+    /// <summary>Keycloak adds its own CORS header for its client web origins: the gateway passes exactly one value (no duplicates).</summary>
+    [Fact]
+    public async Task A_keycloak_response_carries_one_access_control_allow_origin_header()
+    {
+        await using var harness = await EdgeGatewayTestHarness.StartAsync();
+        using var client = harness.CreateHttpClient();
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/auth/realms/sar/protocol/openid-connect/token");
+        request.Headers.Add("Origin", EdgeGatewayTestHarness.AllowedOrigin);
+
+        using var response = await client.SendAsync(request);
+
+        Assert.Equal([EdgeGatewayTestHarness.AllowedOrigin], response.Headers.GetValues("Access-Control-Allow-Origin").ToArray());
     }
 
     /// <summary>S3-09 AC 1: the C2 reaches the coverage snapshot through the single origin (ICD-002 section 4).</summary>

@@ -105,6 +105,10 @@ services:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin_dev_password}
       KC_HEALTH_ENABLED: 'true'
+      # Served under /auth so the edge gateway can proxy it on the single origin (S4-11); the management port (health) stays at the root.
+      KC_HTTP_RELATIVE_PATH: /auth
+      KC_HTTP_MANAGEMENT_RELATIVE_PATH: /
+      KC_PROXY_HEADERS: xforwarded
       KC_HOSTNAME_STRICT: 'false'
       SIMULATOR_CLIENT_SECRET: ${SIMULATOR_CLIENT_SECRET:-simulator_dev_secret}
       IDENTITY_ADMIN_CLIENT_SECRET: ${IDENTITY_ADMIN_CLIENT_SECRET:-identity_admin_dev_secret}
@@ -239,6 +243,8 @@ services:
       <<: *dotnet-env
       Sar__EdgeGateway__TelemetryBaseUrl: http://telemetry:8080
       Sar__EdgeGateway__CoverageBaseUrl: http://coverage:8080
+      Sar__EdgeGateway__IdentityBaseUrl: http://identity:8080
+      Sar__EdgeGateway__KeycloakBaseUrl: http://keycloak:8080
       Sar__EdgeGateway__OperationsBaseUrl: http://operations:8080
       Sar__EdgeGateway__RealtimeGatewayBaseUrl: http://realtime-gateway:8080
       Sar__EdgeGateway__SimulatorBaseUrl: http://simulator:8080

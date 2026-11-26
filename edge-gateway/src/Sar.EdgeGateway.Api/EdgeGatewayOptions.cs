@@ -35,6 +35,30 @@ public sealed class EdgeGatewayOptions : IValidatableObject
     [Required]
     public string CoverageBaseUrl { get; set; } = DefaultCoverageBaseUrl;
 
+    /// <summary>Default address of <c>identity</c> (Compose service name and container port).</summary>
+    public const string DefaultIdentityBaseUrl = "http://identity:8080";
+
+    /// <summary>Default address of Keycloak (Compose service name and container port).</summary>
+    public const string DefaultKeycloakBaseUrl = "http://keycloak:8080";
+
+    /// <summary>Base URL of <c>identity</c> (<c>/v1/me</c>, users, qualifications, audit, security events; ICD-005, S4-11).</summary>
+    [Required]
+    public string IdentityBaseUrl { get; set; } = DefaultIdentityBaseUrl;
+
+    /// <summary>
+    /// Base URL of Keycloak, proxied under <c>/auth</c> so the C2 has one origin (S4-11). Keycloak runs with
+    /// <c>KC_HTTP_RELATIVE_PATH=/auth</c>, so the path is forwarded unchanged.
+    /// </summary>
+    [Required]
+    public string KeycloakBaseUrl { get; set; } = DefaultKeycloakBaseUrl;
+
+    /// <summary>
+    /// Login attempts per minute from one source address before the gateway answers <c>429</c> (NFR-604 "from a source").
+    /// Counts the login form submit and the token endpoint.
+    /// </summary>
+    [Range(1, 100_000)]
+    public int LoginRateLimitPerMinute { get; set; } = 30;
+
     [Required]
     [MinLength(1)]
     public string[] AllowedOrigins { get; set; } = [];
@@ -48,6 +72,8 @@ public sealed class EdgeGatewayOptions : IValidatableObject
             (nameof(RealtimeGatewayBaseUrl), RealtimeGatewayBaseUrl),
             (nameof(SimulatorBaseUrl), SimulatorBaseUrl),
             (nameof(CoverageBaseUrl), CoverageBaseUrl),
+            (nameof(IdentityBaseUrl), IdentityBaseUrl),
+            (nameof(KeycloakBaseUrl), KeycloakBaseUrl),
         })
         {
             if (!IsHttpUri(value))

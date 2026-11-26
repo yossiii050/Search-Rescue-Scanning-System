@@ -6,8 +6,9 @@
 import assert from 'node:assert/strict';
 import { createHash, randomBytes } from 'node:crypto';
 
+// Keycloak is served under /auth (S4-11); KEYCLOAK_URL can point at the edge gateway instead (http://localhost:5000).
 const base = process.env.KEYCLOAK_URL ?? 'http://localhost:8081';
-const realmUrl = `${base}/realms/sar`;
+const realmUrl = `${base}/auth/realms/sar`;
 const oidc = `${realmUrl}/protocol/openid-connect`;
 const adminUser = process.env.KEYCLOAK_ADMIN ?? 'admin';
 const adminPassword = process.env.KEYCLOAK_ADMIN_PASSWORD ?? 'admin_dev_password';
@@ -31,7 +32,7 @@ const step = async (name, fn) => {
 };
 
 async function adminToken() {
-  const response = await post(`${base}/realms/master/protocol/openid-connect/token`, {
+  const response = await post(`${base}/auth/realms/master/protocol/openid-connect/token`, {
     grant_type: 'password',
     client_id: 'admin-cli',
     username: adminUser,
@@ -41,7 +42,7 @@ async function adminToken() {
   return (await response.json()).access_token;
 }
 const admin = async (token, method, path, body) =>
-  fetch(`${base}/admin/realms/sar${path}`, {
+  fetch(`${base}/auth/admin/realms/sar${path}`, {
     method,
     headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
     body: body ? JSON.stringify(body) : undefined,
