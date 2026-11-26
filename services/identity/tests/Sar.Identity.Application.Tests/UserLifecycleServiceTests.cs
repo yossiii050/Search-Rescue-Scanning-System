@@ -42,7 +42,7 @@ public sealed class UserLifecycleServiceTests
         public Task<CatalogChangeResult> AddTagAsync(QualificationTag tag, string actor, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
-    private sealed class NoAppointments : ITeamLeaderAppointments
+    private sealed class NoAppointments : IAppointmentLookup
     {
         public Task<bool> IsAppointedAsync(Guid userId, CancellationToken cancellationToken) => Task.FromResult(false);
     }

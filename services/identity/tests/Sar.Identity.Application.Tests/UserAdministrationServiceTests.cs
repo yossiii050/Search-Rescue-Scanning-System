@@ -34,7 +34,7 @@ public sealed class UserAdministrationServiceTests
         public Task<CatalogChangeResult> AddTagAsync(QualificationTag tag, string actor, CancellationToken cancellationToken) => Task.FromResult(new CatalogChangeResult(ChangeStatus.Ok));
     }
 
-    private sealed class Appointments(bool appointed) : ITeamLeaderAppointments
+    private sealed class Appointments(bool appointed) : IAppointmentLookup
     {
         public Task<bool> IsAppointedAsync(Guid userId, CancellationToken cancellationToken) => Task.FromResult(appointed);
     }

@@ -42,7 +42,7 @@ public static class IdentityInfrastructure
         services.AddScoped<IAdministrationStore, AdministrationStore>();
         services.AddScoped<IAdministrationQueries, AdministrationQueries>();
         services.AddScoped<ISecurityEventStore, SecurityEventStore>();
-        services.AddSingleton<ITeamLeaderAppointments, NoAppointments>();
+        services.AddSingleton<IAppointmentLookup, NoAppointments>();
 
         // The authorization library reads the profiles of this service directly instead of the IDENTITY stream (ICD-005 section 3).
         services.Replace(ServiceDescriptor.Singleton<IIdentityStore, ProfileIdentityStore>());

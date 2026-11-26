@@ -17,7 +17,7 @@ public sealed class RolesOptions
 public sealed class UserAdministrationService(
     IAdministrationStore store,
     IProfileStore profiles,
-    ITeamLeaderAppointments appointments,
+    IAppointmentLookup appointments,
     IOptions<RolesOptions> roles,
     IOptions<AuthorizationOptions> authorization)
 {

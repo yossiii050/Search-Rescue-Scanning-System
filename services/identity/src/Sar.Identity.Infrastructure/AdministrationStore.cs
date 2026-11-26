@@ -229,7 +229,7 @@ internal sealed class AdministrationStore(IdentityDbContext db, TimeProvider tim
 }
 
 /// <summary>No appointments exist until Sprint 6 (incident-scoped Team Leader, FR-112), so revoking TL-qualified never warns yet.</summary>
-internal sealed class NoAppointments : ITeamLeaderAppointments
+internal sealed class NoAppointments : IAppointmentLookup
 {
     public Task<bool> IsAppointedAsync(Guid userId, CancellationToken cancellationToken) => Task.FromResult(false);
 }

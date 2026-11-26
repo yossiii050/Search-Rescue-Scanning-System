@@ -61,7 +61,7 @@ public interface IAdministrationStore
 }
 
 /// <summary>Whether a user is currently an appointed Team Leader (FR-110 AC 2). Appointments belong to <c>operations</c> and arrive in Sprint 6.</summary>
-public interface ITeamLeaderAppointments
+public interface IAppointmentLookup
 {
     Task<bool> IsAppointedAsync(Guid userId, CancellationToken cancellationToken);
 }
