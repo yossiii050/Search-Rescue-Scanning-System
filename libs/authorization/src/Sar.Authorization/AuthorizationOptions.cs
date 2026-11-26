@@ -10,4 +10,10 @@ public sealed class AuthorizationOptions
     public const string Section = "Sar:Authorization";
 
     public Dictionary<string, List<CapabilityGrant>> Bundles { get; set; } = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Service clients that use client credentials (ICD-005 section 3 rule 5) by Keycloak client id: the bundles each one holds. They
+    /// get their capabilities from configuration, never from the identity read model.
+    /// </summary>
+    public Dictionary<string, List<string>> ServiceClients { get; set; } = new(StringComparer.Ordinal);
 }

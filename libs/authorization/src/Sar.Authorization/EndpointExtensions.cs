@@ -71,7 +71,7 @@ public static class CapabilityGuard
         }
 
         var logger = SecurityLog.Create(http.RequestServices.GetRequiredService<ILoggerFactory>());
-        SecurityLog.Denied(logger, SubjectOf(http), capability, decision.Reason!);
+        SecurityLog.Denied(logger, SubjectOf(http), SourceOf(http), capability, decision.Reason!);
         var status = decision.Reason == DenyReasons.Unauthenticated ? StatusCodes.Status401Unauthorized : StatusCodes.Status403Forbidden;
         var problem = new ProblemDetails { Status = status };
         problem.Extensions["reasonCode"] = decision.Reason;
@@ -95,13 +95,14 @@ public static class CapabilityGuard
 
         var logger = SecurityLog.Create(http.RequestServices.GetRequiredService<ILoggerFactory>());
         var reason = unrestricted.Reason!;
-        SecurityLog.Denied(logger, SubjectOf(http), capability, reason);
+        SecurityLog.Denied(logger, SubjectOf(http), SourceOf(http), capability, reason);
         var status = reason == DenyReasons.Unauthenticated ? StatusCodes.Status401Unauthorized : StatusCodes.Status403Forbidden;
         var problem = new ProblemDetails { Status = status };
         problem.Extensions["reasonCode"] = reason == DenyReasons.ScopeNotSatisfied ? DenyReasons.CapabilityMissing : reason;
         return Results.Problem(problem);
     }
 
-    private static string SubjectOf(HttpContext http) =>
-        http.User.Identity?.IsAuthenticated == true ? http.User.Identity.Name ?? "unknown" : "anonymous";
+    private static string SubjectOf(HttpContext http) => ActorIdentity.Of(http.User) ?? (http.User.Identity?.IsAuthenticated == true ? "unknown" : "anonymous");
+
+    private static string SourceOf(HttpContext http) => http.Connection.RemoteIpAddress?.ToString() ?? "unknown";
 }

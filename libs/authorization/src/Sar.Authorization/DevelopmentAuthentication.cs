@@ -80,6 +80,7 @@ public sealed class DevelopmentAuthenticationHandler(
 
         var identity = new ClaimsIdentity(SchemeName, ClaimTypes.Name, ClaimTypes.Role);
         identity.AddClaim(new Claim(ClaimTypes.Name, name));
+        identity.AddClaim(new Claim(SarClaimTypes.Actor, $"dev:{name}"));
         foreach (var bundle in bundles)
         {
             identity.AddClaim(new Claim(SarClaimTypes.Bundle, bundle));
