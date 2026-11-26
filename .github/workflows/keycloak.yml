@@ -1,0 +1,33 @@
+name: keycloak
+
+# Live check of the Keycloak realm as code (S4-02): the compose `infra` profile plus tools/keycloak-check/src/live-check.mjs.
+on:
+  pull_request:
+    paths:
+      - 'deploy/keycloak/**'
+      - 'deploy/compose/**'
+      - 'tools/keycloak-check/**'
+      - '.github/workflows/keycloak.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  live-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Start Keycloak
+        run: docker compose -f deploy/compose/compose.yaml --profile infra up -d --wait --wait-timeout 300 keycloak
+      - name: Live check
+        run: node tools/keycloak-check/src/live-check.mjs
+      - name: Logs on failure
+        if: failure()
+        run: docker compose -f deploy/compose/compose.yaml --profile infra logs --no-color --tail 200 keycloak
+      - name: Stop
+        if: always()
+        run: docker compose -f deploy/compose/compose.yaml --profile infra down --volumes
