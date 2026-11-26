@@ -4,6 +4,8 @@
 // and the audit trail with the security log. Step 10 (the coverage demo) is `demo.mjs`. Needs the stack of `docker compose --profile services up`.
 // Development only: users are registered through the Keycloak admin API and the first administrator password change is done through it too.
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { HubConnectionBuilder, LogLevel } from '@microsoft/signalr';
 import {
   apiAs,
@@ -41,6 +43,17 @@ const tokenOf = async (username, pw) => {
     60_000,
     'the seeded administrator in Keycloak',
   );
+  // FR-104: the account starts with a temporary password that Keycloak refuses to use until it is changed (on a rerun the temporary password does not exist any more).
+  const forced = await passwordGrant(
+    seededAdmin.username,
+    process.env.SAR_ADMIN_TEMP_PASSWORD ?? 'Admin-Temp-Pass-1',
+  );
+  if (forced.status !== 200)
+    assert.match(
+      forced.body.error_description ?? '',
+      /not fully set up|invalid user credentials/i,
+      'the temporary password is not accepted as it is',
+    );
   await completeFirstLogin(id, seededAdmin.password);
   const admin = (await tokenOf(seededAdmin.username, seededAdmin.password)).access_token;
   const me = await apiAs(admin, 'GET', '/v1/me');
@@ -114,7 +127,12 @@ log(5, `tag ${tag} (sensitive) added; ${username} is Trained with 2 sensitive ta
 
 // Step 6: a protected endpoint with a Casual token is rejected with a reason code and no state change (FR-105 AC 1 to 3).
 const casualName = `casual-${unique}`;
-await registerUser(casualName, `Casual ${unique}`, '+972501112233', password);
+await registerUser(
+  casualName,
+  `Casual ${unique}`,
+  `+97252${String(Math.floor(1000000 + Math.random() * 8999999))}`,
+  password,
+);
 const casual = (await tokenOf(casualName, password)).access_token;
 await apiAs(casual, 'GET', '/v1/me');
 const rejected = await apiAs(casual, 'POST', '/v1/incidents', {
@@ -157,8 +175,16 @@ const blocked = await apiAs(adminToken, 'POST', `/v1/users/${userId}/block`, {
 assert.equal(blocked.status, 200);
 await waitFor(() => closeMessage !== undefined, 10_000, 'the hub connection to close');
 assert.match(closeMessage, /session\.revoked/);
-assert.equal((await refreshGrant(session.refresh_token)).status, 400);
-assert.equal((await passwordGrant(username, password)).status, 400);
+const refused = await refreshGrant(session.refresh_token);
+assert.equal(refused.status, 400);
+assert.equal(refused.body.error, 'invalid_grant');
+const loginRefused = await passwordGrant(username, password);
+assert.equal(loginRefused.status, 400);
+assert.match(
+  loginRefused.body.error_description ?? '',
+  /disabled/i,
+  'the login says the account is disabled',
+);
 const afterBlock = await apiAs(session.access_token, 'GET', '/v1/me');
 assert.equal(afterBlock.status, 403);
 assert.equal(afterBlock.reasonCode, 'auth.user-blocked');
@@ -181,7 +207,9 @@ const reset = await apiAs(adminToken, 'POST', `/v1/users/${userId}/credential-re
   expectedVersion: resetVersion,
 });
 assert.equal(reset.status, 204);
-assert.notEqual((await passwordGrant(username, password)).status, 200);
+const oldPassword = await passwordGrant(username, password);
+assert.equal(oldPassword.status, 401);
+assert.equal(oldPassword.body.error, 'invalid_grant');
 const withTemporary = await passwordGrant(username, 'Temporary-Pass-77');
 assert.notEqual(withTemporary.status, 200);
 assert.match(withTemporary.body.error_description ?? '', /not fully set up/);
@@ -193,7 +221,11 @@ log(
 );
 for (let i = 0; i < 5; i += 1) await passwordGrant(casualName, 'Wrong-Password-9');
 const delayed = await passwordGrant(casualName, password);
-assert.notEqual(delayed.status, 200);
+assert.equal(delayed.status, 401);
+assert.match(
+  delayed.body.error_description ?? '',
+  /invalid user credentials|temporarily disabled|account/i,
+);
 log(8, `after 5 wrong passwords the correct one is delayed (${delayed.status})`);
 
 // Step 9: the audit trail and the security log show it (FR-115, NFR-605). Events arrive within one pull interval (10 s).
@@ -220,6 +252,21 @@ log(
 );
 
 await hub.stop();
+
+// Step 10: the Sprint 3 coverage demo runs unchanged (the simulator and the demo tools still use the development principal until S4-12).
+const demo = fileURLToPath(new URL('./demo.mjs', import.meta.url));
+const run = (...args) =>
+  spawnSync(process.execPath, [demo, ...args], { encoding: 'utf8', env: process.env });
+const started = run('up', '--count', '4', '--seed', '1', '--sweep-width', '20');
+assert.equal(started.status, 0, `demo.mjs up failed: ${started.stderr}`);
+await sleep(8_000);
+const coverage = run('coverage');
+assert.equal(coverage.status, 0, `demo.mjs coverage failed: ${coverage.stderr}`);
+assert.match(coverage.stdout, /Coverage \(an estimate\)/);
+const stopped = run('stop');
+assert.equal(stopped.status, 0, `demo.mjs stop failed: ${stopped.stderr}`);
+log(10, 'the coverage demo (up, coverage, stop) ran unchanged');
+
 console.log(
-  '\nlogin-demo: steps 1 and 3 to 9 passed. Step 10: run `node tools/demo/src/demo.mjs up` and the coverage commands (unchanged).',
+  '\nlogin-demo: steps 1 and 3 to 10 passed (step 2, the hosted login page and its language switch, is a browser step).',
 );
