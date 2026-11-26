@@ -8,7 +8,8 @@
   "workspaces": [
     "packages/*",
     "tools/*",
-    "apps/*"
+    "apps/*",
+    "tests/*"
   ],
   "scripts": {
     "format": "prettier --write .",

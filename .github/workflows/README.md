@@ -39,3 +39,4 @@ Once per-service workflows exist, make `ci.yml`'s `dotnet` job skip solutions th
 | `service-telemetry.yml` | PR, paths of the service and `libs/**` | `telemetry` service: build, test (PostgreSQL and NATS in Testcontainers), image (context: repository root). |
 | `service-realtime-gateway.yml` | PR, paths of the service and `libs/**` | `realtime-gateway` service (S2-15): build, test (no containers: in-memory bus), image (context: repository root). |
 | `e2e-smoke.yml` | PR, paths of the services, simulator, edge gateway, compose, `tools/demo` | End-to-end smoke test (S2-20): the compose `services` profile built from source, then `tools/demo/src/smoke.mjs`; builds the `c2-web` image too. |
+| `e2e-faults.yml` | nightly, on demand | Restart and fault-isolation scenarios (S2-22): restart `telemetry`, `realtime-gateway`, `operations`, stop NATS for 60 s; asserts no acknowledged report is lost and the C2 recovers within 30 s. |

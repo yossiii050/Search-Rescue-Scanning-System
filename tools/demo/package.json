@@ -7,6 +7,9 @@
   "bin": {
     "sar-demo": "src/demo.mjs"
   },
+  "exports": {
+    "./client": "./src/client.mjs"
+  },
   "scripts": {
     "smoke": "node src/smoke.mjs"
   },
