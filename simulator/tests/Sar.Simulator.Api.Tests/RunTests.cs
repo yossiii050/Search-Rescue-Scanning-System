@@ -223,7 +223,7 @@ public sealed class RunTests : IClassFixture<SimulatorFactory>
         }
 
         var a = await FirstPositionsAsync(42);
-        var b = await FirstPositionsAsync(42);
+        var b = await FirstPositionsAsync(42); // same seed again: positions are equal, batch ids must not collide (the backend refuses a reused id)
         var c = await FirstPositionsAsync(43);
 
         Assert.Equal(a, b); // NFR-1105
