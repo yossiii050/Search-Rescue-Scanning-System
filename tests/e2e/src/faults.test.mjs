@@ -36,6 +36,14 @@ const SERVICES = [
 
 const log = (message) => console.log(`[e2e] ${message}`);
 const uploadedOf = (run) => run.searchers.reduce((sum, s) => sum + s.uploaded, 0);
+/** Waits for a condition with ONE deadline of 30 s after the component's recovery (NFR-801), not 30 s per step. */
+const withinRecovery = (what, recovered, condition) =>
+  waitFor(
+    `${what} within ${RECOVERY_MS} ms of the recovery`,
+    condition,
+    Math.max(1, recovered + RECOVERY_MS - Date.now()),
+    250,
+  );
 
 /** Opens an incident, starts a run, connects a C2 client and waits until it shows every searcher. */
 async function withRun(name, body) {
@@ -64,8 +72,9 @@ async function withRun(name, body) {
     failure = error;
     log(`client log (last 15): ${JSON.stringify(client.log.slice(-15))}`);
   }
-  // Cleanup: every service must be up for the check-out; then the evidence check.
+  // Cleanup: bring back whatever the scenario stopped (start is idempotent), then check out and run the evidence check.
   try {
+    for (const service of SERVICES) await compose('start', service);
     await Promise.all(SERVICES.map((service) => waitHealthy(service, 120_000)));
     const stopped = await stopRun(run.runId);
     assert.equal(stopped.checkOutFailures, undefined, 'the run checks out its participations');
@@ -90,6 +99,10 @@ async function assertNoAcknowledgedLoss(incidentId, stoppedRun) {
     ]),
   );
   for (const searcher of stoppedRun.searchers) {
+    assert.ok(
+      searcher.uploaded > 0,
+      `${searcher.displayName}: nothing was acknowledged, the check would prove nothing`,
+    );
     const row = stored.get(searcher.participationId) ?? { count: 0, min: 0, max: -1 };
     assert.ok(
       row.count >= searcher.uploaded,
@@ -121,17 +134,17 @@ describe('restart and fault isolation (S2-22)', { concurrency: false }, () => {
     { timeout: 300_000 },
     () =>
       withRun('telemetry restart', async ({ ids, client, runId }) => {
-        const before = uploadedOf(await getRun(runId));
+        const uploadedBefore = uploadedOf(await getRun(runId));
         const recovered = await restart('telemetry');
         log(`telemetry healthy again after the restart`);
-        await waitFor(
-          `the C2 to show fresh positions of every searcher within ${RECOVERY_MS} ms of the recovery`,
-          () => client.freshSince(ids, recovered),
-          RECOVERY_MS,
-          500,
+        await withinRecovery('the C2 to receive live positions of every searcher', recovered, () =>
+          client.freshSince(ids, recovered),
         );
         log(`C2 recovered ${Date.now() - recovered} ms after telemetry`);
-        assert.ok(uploadedOf(await getRun(runId)) > before, 'uploads are acknowledged again');
+        assert.ok(
+          uploadedOf(await getRun(runId)) > uploadedBefore,
+          'uploads are acknowledged again',
+        );
       }),
   );
 
@@ -142,17 +155,13 @@ describe('restart and fault isolation (S2-22)', { concurrency: false }, () => {
       withRun('gateway restart', async ({ ids, client, incidentId }) => {
         const connectsBefore = client.connects;
         const recovered = await restart('realtime-gateway');
-        await waitFor(
-          `the C2 to reconnect within ${RECOVERY_MS} ms of the recovery`,
-          () => client.connected && client.connects > connectsBefore,
-          RECOVERY_MS,
-          250,
-        );
-        await waitFor(
-          `fresh positions of every searcher within ${RECOVERY_MS} ms of the recovery`,
-          () => client.freshSince(ids, recovered),
-          RECOVERY_MS,
-          500,
+        await withinRecovery(
+          'the C2 to reconnect and receive live positions of every searcher',
+          recovered,
+          () =>
+            client.connected &&
+            client.connects > connectsBefore &&
+            client.freshSince(ids, recovered),
         );
         log(
           `C2 reconnected and recovered ${Date.now() - recovered} ms after the gateway (resyncs: ${client.resyncs})`,
@@ -177,11 +186,11 @@ describe('restart and fault isolation (S2-22)', { concurrency: false }, () => {
       withRun('operations restart', async ({ ids, client, runId, incidentId }) => {
         await stopService('operations');
         const down = Date.now();
-        const before = uploadedOf(await getRun(runId));
+        const uploadedBefore = uploadedOf(await getRun(runId));
         await sleep(8000);
         // NFR-803: the loss of one component does not stop the others.
         assert.ok(
-          uploadedOf(await getRun(runId)) > before,
+          uploadedOf(await getRun(runId)) > uploadedBefore,
           'telemetry keeps acknowledging uploads while operations is down',
         );
         assert.ok(
@@ -218,20 +227,40 @@ describe('restart and fault isolation (S2-22)', { concurrency: false }, () => {
     `NATS stopped for ${NATS_OUTAGE_MS / 1000} s: uploads are acknowledged, events wait in the outbox, the map catches up afterwards`,
     { timeout: 600_000 },
     () =>
-      withRun('NATS outage', async ({ ids, client, runId }) => {
+      withRun('NATS outage', async ({ ids, client, runId, incidentId }) => {
         await stopService('nats');
         const down = Date.now();
-        const before = uploadedOf(await getRun(runId));
+        const uploadedBefore = uploadedOf(await getRun(runId));
+        const storedBefore = Number(
+          (
+            await sql(
+              'telemetry',
+              `SELECT count(*) FROM reports WHERE incident_id = '${incidentId}'`,
+            )
+          )[0][0],
+        );
         await sleep(NATS_OUTAGE_MS);
         const during = await getRun(runId);
         // NFR-803 AC 1 (adapted): ingestion goes on without the bus.
         assert.ok(
-          uploadedOf(during) > before + ids.length,
+          uploadedOf(during) > uploadedBefore + ids.length,
           'uploads are still acknowledged while NATS is down',
         );
         assert.ok(
           during.searchers.every((s) => s.state === 'running' && s.consecutiveFailures === 0),
           'no searcher saw an error: persist-before-ack does not need the bus (NFR-802)',
+        );
+        const storedDuring = Number(
+          (
+            await sql(
+              'telemetry',
+              `SELECT count(*) FROM reports WHERE incident_id = '${incidentId}'`,
+            )
+          )[0][0],
+        );
+        assert.ok(
+          storedDuring > storedBefore + ids.length,
+          'the acknowledged reports are stored while NATS is down (persist before ack)',
         );
         const waiting = Number(
           (await sql('telemetry', 'SELECT count(*) FROM outbox WHERE sent_at IS NULL'))[0][0],
@@ -243,25 +272,32 @@ describe('restart and fault isolation (S2-22)', { concurrency: false }, () => {
 
         const resyncsBefore = client.resyncs;
         const recovered = await startService('nats');
+        await withinRecovery(
+          'the C2 to receive live positions of every searcher again',
+          recovered,
+          () => client.freshSince(ids, recovered),
+        );
+        log(
+          `C2 caught up ${Date.now() - recovered} ms after NATS (resyncs: ${client.resyncs - resyncsBefore})`,
+        );
         await waitFor(
           'the telemetry outbox to drain',
           async () =>
             (await sql('telemetry', 'SELECT count(*) FROM outbox WHERE sent_at IS NULL'))[0][0] ===
             '0',
-          90_000,
+          60_000,
           1000,
         );
-        await waitFor(
-          `the C2 to catch up within ${RECOVERY_MS} ms of the recovery`,
-          () => client.freshSince(ids, recovered),
-          RECOVERY_MS,
-          500,
-        );
-        log(
-          `C2 caught up ${Date.now() - recovered} ms after NATS (resyncs: ${client.resyncs - resyncsBefore})`,
-        );
+        // The picture is complete: the client is at (or past) the sequence of the snapshot and shows the same searchers.
         const snapshot = await telemetrySnapshot(client.incidentId);
         assert.equal(snapshot.participants.filter((p) => p.position).length, ids.length);
+        await waitFor(
+          'the C2 sequence to reach the snapshot sequence',
+          () => client.streams.telemetry.lastSeq >= snapshot.asOfSeq,
+          10_000,
+          250,
+        );
+        assert.equal(client.streams.telemetry.failed, false);
       }),
   );
 });

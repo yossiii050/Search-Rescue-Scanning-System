@@ -58,6 +58,8 @@ export async function startService(service) {
 
 /** Runs SQL against the database of a service and returns the rows as arrays of strings (`psql -tA`, `|` separated). */
 export async function sql(database, statement) {
+  if (/[;\\]/.test(statement.replace(/;\s*$/, '')))
+    throw new Error('sql(): one statement without backslashes');
   const out = await compose(
     'exec',
     '-T',
