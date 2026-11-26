@@ -35,7 +35,7 @@ docker compose -f deploy/compose/compose.yaml --profile infra up -d
 
 `setup` enables the versioned git hooks and installs Node dependencies. The `infra` profile starts PostgreSQL + PostGIS, NATS with JetStream, and the Aspire Dashboard at http://localhost:18888 (details in [deploy/compose](deploy/compose/README.md)). Run the service you are working on from your IDE.
 
-Run the C2 web app (it plays a recorded fixture until the real feed exists in Sprint 2): `npm run dev -w @sar/c2-web` (http://localhost:5173). Full steps, fixture generation and the demo script are in the [Sprint 1 demo runbook](docs/runbooks/sprint-01-demo.md); see also [apps/c2-web](apps/c2-web/README.md).
+Run the C2 web app (supports both a recorded fixture feed and the live backend feed via `docker compose --profile full up`): `npm run dev -w @sar/c2-web` (http://localhost:5173). Full step-by-step instructions for both the Sprint 1 (recorded feed) and Sprint 2 (live feed) demos are in the [demo runbook](docs/runbooks/sprint-02-demo.md); see also [apps/c2-web](apps/c2-web/README.md), [deploy/compose](deploy/compose/README.md), [tools/demo](tools/demo/README.md), and [tests/e2e](tests/e2e/README.md).
 
 Everyday commands:
 
