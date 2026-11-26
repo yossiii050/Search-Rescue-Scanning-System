@@ -1,0 +1,53 @@
+{
+  "navLink": "ניהול משתמשים",
+  "title": "ניהול משתמשים",
+  "search": {
+    "placeholder": "חיפוש לפי שם או טלפון…",
+    "label": "חיפוש משתמשים",
+    "statusLabel": "סטטוס",
+    "statusAll": "כל הסטטוסים",
+    "submit": "חיפוש"
+  },
+  "list": {
+    "loading": "טוען משתמשים…",
+    "empty": "לא נמצאו משתמשים התואמים לחיפוש.",
+    "loadMore": "טען עוד",
+    "unavailable": "ניהול משתמשים אינו זמין במצב הדגמה מקומי.",
+    "selectPrompt": "בחר משתמש כדי לצפות בפרטים ולנהל הרשאות."
+  },
+  "detail": {
+    "status": "סטטוס",
+    "phone": "טלפון",
+    "trustLevel": "רמת אמון",
+    "currentIncident": "אירוע נוכחי",
+    "noIncident": "—",
+    "rolesTitle": "תפקידים גלובליים",
+    "saveRoles": "שמירת תפקידים",
+    "rolesSaved": "התפקידים עודכנו.",
+    "qualificationsTitle": "הכשרות",
+    "sensitiveBadge": "רגיש",
+    "saveQualifications": "שמירת הכשרות",
+    "qualificationsSaved": "ההכשרות עודכנו.",
+    "accountActionsTitle": "פעולות חשבון",
+    "block": "חסימת משתמש",
+    "unblock": "הסרת חסימה",
+    "blockedNotice": "המשתמש נחסם.",
+    "unblockedNotice": "חסימת המשתמש הוסרה.",
+    "resetTitle": "איפוס סיסמה",
+    "temporaryPasswordLabel": "סיסמה זמנית",
+    "temporaryPasswordPlaceholder": "לפחות 8 תווים",
+    "resetButton": "איפוס סיסמה",
+    "resetDone": "הסיסמה אופסה. המשתמש יידרש להגדיר סיסמה חדשה בהתחברות הבאה.",
+    "reload": "טעינת משתמש מחדש",
+    "genericError": "לא ניתן היה להשלים את הבקשה. נסה שוב."
+  },
+  "confirm": {
+    "cancel": "ביטול",
+    "blockTitle": "לחסום את {{name}}?",
+    "blockBody": "חסימת {{name}} תנתק מיד את כל ההפעלות הפעילות ותמנע התחברות עד להסרת החסימה.",
+    "blockAction": "אישור חסימה",
+    "resetTitle": "לאפס סיסמה עבור {{name}}?",
+    "resetBody": "איפוס הסיסמה עבור {{name}} יבטל את הסיסמה הנוכחית, ינתק הפעלות פעילות ויחייב הגדרת סיסמה חדשה בהתחברות הבאה.",
+    "resetAction": "אישור איפוס"
+  }
+}

@@ -1,5 +1,6 @@
 import { Route, Routes } from 'react-router';
-import { AuthCallbackScreen, AuthGate } from '../auth';
+import { UserAdministrationScreen } from '../administration';
+import { AuthCallbackScreen, AuthGate, RequireCapability } from '../auth';
 import { HomeScreen } from './home-screen';
 import { IncidentLayout } from './incident-layout';
 import { IncidentScreen } from './incident-screen';
@@ -22,6 +23,14 @@ export function AppRoutes() {
             <AuthGate>
               <Routes>
                 <Route index element={<HomeScreen />} />
+                <Route
+                  path="admin/users"
+                  element={
+                    <RequireCapability capability="users.view" fallback={<NotFoundScreen />}>
+                      <UserAdministrationScreen />
+                    </RequireCapability>
+                  }
+                />
                 <Route path="incidents/:incidentId" element={<IncidentLayout />}>
                   <Route index element={<IncidentScreen />} />
                   <Route path="*" element={<NotFoundScreen />} />

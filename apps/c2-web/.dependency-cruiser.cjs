@@ -8,6 +8,7 @@ const npm = (names) => `(^|/)node_modules/${names}(/|$)|^${names}(/|$)`;
 // Features and the features each may import (besides shared and @sar/contracts), conventions §2.1.
 const ALLOWED = {
   auth: [],
+  administration: ['auth'],
   'live-feed': [],
   'incident-state': ['live-feed'],
   'map-layers': ['incident-state'],
