@@ -1,0 +1,180 @@
+using Microsoft.Extensions.Logging;
+using Sar.Contracts;
+using Sar.Simulator.Core;
+
+namespace Sar.Simulator.Api;
+
+/// <summary>
+/// One simulated searcher: samples at its interval, uploads through <see cref="SimulatedLocationSource"/> (the scanner interface), and
+/// reacts to the errors of ICD-001 section 2.6. A pause holds the uploads back only: sampling goes on, the reports stay buffered in order,
+/// and a resume uploads them at once. Retries use exponential backoff with jitter and never drop a buffered report.
+/// </summary>
+internal sealed partial class SearcherWorker
+{
+    internal static readonly TimeSpan MaxBackoff = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan InitialBackoff = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(250);
+
+    private readonly SimulatedLocationSource _source;
+    private readonly TimeProvider _time;
+    private readonly IRandomSource _random;
+    private readonly ILogger _logger;
+    private volatile bool _paused;
+    private volatile string _state = SearcherStates.Running;
+    private long _uploaded;
+    private int _failures;
+    private string? _lastReasonCode;
+    private TimeSpan _backoff;
+
+    public SearcherWorker(SimulatedLocationSource source, string displayName, TimeProvider time, IRandomSource random, ILogger logger)
+    {
+        _source = source;
+        DisplayName = displayName;
+        _time = time;
+        _random = random;
+        _logger = logger;
+    }
+
+    public Guid ParticipationId => _source.ParticipationId;
+
+    public string DisplayName { get; }
+
+    /// <summary>The participation version after the last state change made by the run (optimistic concurrency, ADR-0015).</summary>
+    public long Version { get; set; }
+
+    public bool IsPaused => _paused;
+
+    public void Pause()
+    {
+        if (_state == SearcherStates.Running)
+        {
+            _paused = true;
+            _state = SearcherStates.Paused;
+        }
+    }
+
+    public void Resume()
+    {
+        if (_state == SearcherStates.Paused)
+        {
+            _paused = false;
+            _state = SearcherStates.Running;
+        }
+    }
+
+    public SearcherStatus Status() => new()
+    {
+        ParticipationId = ParticipationId,
+        DisplayName = DisplayName,
+        SourceId = _source.SourceId,
+        State = _state,
+        BufferedReports = _source.BufferedReportCount,
+        NextSeq = _source.NextSequenceNumber,
+        Uploaded = Interlocked.Read(ref _uploaded),
+        LastReasonCode = _lastReasonCode,
+        ConsecutiveFailures = _failures,
+    };
+
+    public async Task RunAsync(CancellationToken cancellationToken)
+    {
+        var start = _time.GetUtcNow();
+        var nextSample = start;
+        // The first uploads of 50 searchers do not leave together.
+        var nextUpload = start + (_source.UploadInterval * _random.NextDouble());
+
+        try
+        {
+            while (!cancellationToken.IsCancellationRequested && _state is SearcherStates.Running or SearcherStates.Paused)
+            {
+                var now = _time.GetUtcNow();
+                if (now >= nextSample)
+                {
+                    _source.Sample();
+                    nextSample = now + _source.SamplingInterval;
+                }
+
+                if (now >= nextUpload && !_paused && _source.BufferedReportCount > 0)
+                {
+                    var delay = await UploadAsync(cancellationToken).ConfigureAwait(false);
+                    nextUpload = _time.GetUtcNow() + (delay ?? _source.UploadInterval);
+                }
+                else if (now >= nextUpload && _source.BufferedReportCount == 0)
+                {
+                    nextUpload = now + _source.UploadInterval;
+                }
+                else if (_paused)
+                {
+                    nextUpload = now; // a resume uploads at once
+                }
+
+                var wait = (nextSample < nextUpload ? nextSample : nextUpload) - _time.GetUtcNow();
+                await Task.Delay(wait > PollInterval ? PollInterval : wait > TimeSpan.Zero ? wait : TimeSpan.Zero, _time, cancellationToken).ConfigureAwait(false);
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // the run was stopped
+        }
+    }
+
+    /// <summary>Uploads the buffer. Returns the delay before the next attempt after a failure, or null after a success.</summary>
+    private async Task<TimeSpan?> UploadAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            var results = await _source.FlushAsync(cancellationToken).ConfigureAwait(false);
+            Interlocked.Add(ref _uploaded, results.Sum(r => (long)r.AcceptedCount));
+            _failures = 0;
+            _backoff = TimeSpan.Zero;
+            _lastReasonCode = null;
+            if (string.Equals(_source.CollectionMode, "stop", StringComparison.Ordinal))
+            {
+                _state = SearcherStates.Stopped; // the server tells the source to stop collecting (FR-515)
+            }
+
+            return null;
+        }
+        catch (SarApiException error)
+        {
+            _failures++;
+            _lastReasonCode = error.ReasonCode ?? $"http.{(int)error.Status}";
+            switch ((int)error.Status)
+            {
+                case 403:
+                    LogStopped(ParticipationId, _lastReasonCode);
+                    _state = SearcherStates.Stopped; // ICD-001 section 2.6: stop collection for that participation
+                    return null;
+                case 400 or 413:
+                    LogFailed(ParticipationId, _lastReasonCode);
+                    _state = SearcherStates.Failed; // do not retry unchanged
+                    return null;
+                default:
+                    // 401, 404 (the participation event has not reached telemetry yet, OQ-019), 429, 5xx: retry later, keep the batch.
+                    return NextBackoff();
+            }
+        }
+        catch (Exception error) when (error is HttpRequestException or TaskCanceledException or TimeoutException && !cancellationToken.IsCancellationRequested)
+        {
+            _failures++;
+            _lastReasonCode = "network.unavailable";
+            LogRetry(error, ParticipationId, _failures);
+            return NextBackoff();
+        }
+    }
+
+    /// <summary>Exponential backoff from 1 s, doubling, capped at 30 s, with plus or minus 20 % jitter (NFR-304, ICD-001 section 2.6).</summary>
+    private TimeSpan NextBackoff()
+    {
+        _backoff = _backoff == TimeSpan.Zero ? InitialBackoff : TimeSpan.FromTicks(Math.Min(_backoff.Ticks * 2, MaxBackoff.Ticks));
+        return _backoff * _random.NextDouble(0.8, 1.2);
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Searcher {ParticipationId} stops collecting: {ReasonCode}")]
+    private partial void LogStopped(Guid participationId, string reasonCode);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Searcher {ParticipationId} failed with a non-retryable error: {ReasonCode}")]
+    private partial void LogFailed(Guid participationId, string reasonCode);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Searcher {ParticipationId} upload failed ({Failures}); the batch stays buffered")]
+    private partial void LogRetry(Exception error, Guid participationId, int failures);
+}
