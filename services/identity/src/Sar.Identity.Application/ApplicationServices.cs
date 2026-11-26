@@ -15,6 +15,7 @@ public static class ApplicationServices
         services.AddOptions<RolesOptions>().BindConfiguration(RolesOptions.Section);
         services.AddSingleton<UserMapper>();
         services.AddScoped<UserAdministrationService>();
+        services.AddScoped<UserLifecycleService>();
         services.AddScoped<ProvisioningService>();
         services.AddScoped<ReconciliationService>();
         services.AddScoped<InitialAdministratorService>();

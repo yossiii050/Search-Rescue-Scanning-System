@@ -55,6 +55,10 @@ public static class IdentityEvents
         };
     }
 
+    public static EventEnvelope UserBlocked(UserProfile profile, DateTimeOffset now) => Envelope("sar.identity.user-blocked.v1", profile, now);
+
+    public static EventEnvelope UserUnblocked(UserProfile profile, DateTimeOffset now) => Envelope("sar.identity.user-unblocked.v1", profile, now);
+
     /// <summary>The whole catalog with its version (ICD-005 section 2.3).</summary>
     public static EventEnvelope CatalogChanged(QualificationCatalog catalog, DateTimeOffset now) => new()
     {

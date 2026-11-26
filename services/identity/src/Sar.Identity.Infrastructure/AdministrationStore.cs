@@ -98,6 +98,56 @@ internal sealed class AdministrationStore(IdentityDbContext db, TimeProvider tim
         return await CommitAsync(transaction, changed, userId, cancellationToken).ConfigureAwait(false);
     }
 
+    public async Task<ChangeResult> SetBlockedAsync(Guid userId, bool blocked, long expectedVersion, string actor, IReadOnlyCollection<string> administratorRoles, CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        // The same lock as role changes: a blocked administrator no longer counts as active, so both must be decided one at a time.
+        await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({RoleLockKey})", cancellationToken).ConfigureAwait(false);
+        var row = await db.Users.SingleOrDefaultAsync(u => u.UserId == userId, cancellationToken).ConfigureAwait(false);
+        if (row is null)
+        {
+            return ChangeResult.Of(ChangeStatus.NotFound);
+        }
+
+        var profile = ProfileStore.ToProfile(row);
+        if (profile.Version != expectedVersion)
+        {
+            return Conflict(profile);
+        }
+
+        var now = time.GetUtcNow();
+        var changed = profile.WithStatus(blocked ? UserStatuses.Blocked : UserStatuses.Active, actor, now);
+        if (ReferenceEquals(changed, profile))
+        {
+            return new ChangeResult(ChangeStatus.Ok, profile);
+        }
+
+        if (blocked && profile.RoleCodes.Any(administratorRoles.Contains) && !await OtherActiveAdministratorAsync(userId, administratorRoles, cancellationToken).ConfigureAwait(false))
+        {
+            return ChangeResult.Of(ChangeStatus.LastAdministrator);
+        }
+
+        ProfileStore.Apply(row, changed);
+        db.AddToOutbox(blocked ? IdentityEvents.UserBlocked(changed, now) : IdentityEvents.UserUnblocked(changed, now), time, userId.ToString("D"));
+        Audit(now, actor, blocked ? "user.blocked" : "user.unblocked", userId, new { status = profile.Status }, new { status = changed.Status });
+        if (blocked)
+        {
+            SessionRevoked(now, userId, "user.blocked");
+        }
+
+        return await CommitAsync(transaction, changed, userId, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<ChangeResult> RecordCredentialResetAsync(Guid userId, string actor, CancellationToken cancellationToken)
+    {
+        var now = time.GetUtcNow();
+        Audit(now, actor, "credentials.reset", userId, null, null);
+        SessionRevoked(now, userId, "credentials.reset");
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        var row = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.UserId == userId, cancellationToken).ConfigureAwait(false);
+        return row is null ? ChangeResult.Of(ChangeStatus.NotFound) : new ChangeResult(ChangeStatus.Ok, ProfileStore.ToProfile(row));
+    }
+
     public async Task<QualificationCatalog> GetCatalogAsync(CancellationToken cancellationToken)
     {
         var version = (await db.CatalogState.AsNoTracking().SingleAsync(cancellationToken).ConfigureAwait(false)).Version;
@@ -161,6 +211,9 @@ internal sealed class AdministrationStore(IdentityDbContext db, TimeProvider tim
 
     private static ChangeResult Conflict(UserProfile current) =>
         new(ChangeStatus.VersionConflict, current, new VersionConflict(current.Version, current.UpdatedAt, current.ChangedBy ?? "system"));
+
+    private void SessionRevoked(DateTimeOffset now, Guid userId, string reasonCode) =>
+        db.SecurityEvents.Add(new SecurityEventRow { EventId = Guid.NewGuid(), Time = now, Kind = "session-revoked", UserId = userId, ReasonCode = reasonCode });
 
     private void Audit(DateTimeOffset now, string actor, string action, Guid? target, object? oldValue, object? newValue) =>
         db.AuditEntries.Add(new AuditRow

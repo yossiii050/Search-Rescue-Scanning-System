@@ -46,6 +46,12 @@ internal sealed class ProfileStore(IdentityDbContext db, TimeProvider time) : IP
         }
     }
 
+    public Task<bool> AnyOtherActiveWithRolesAsync(Guid exceptUserId, IReadOnlyCollection<string> roles, CancellationToken cancellationToken)
+    {
+        var codes = roles.ToArray();
+        return db.Users.AsNoTracking().AnyAsync(u => u.UserId != exceptUserId && u.Status == UserStatuses.Active && u.RoleCodes.Any(r => codes.Contains(r)), cancellationToken);
+    }
+
     public Task<bool> AnyWithRoleAsync(string role, CancellationToken cancellationToken) =>
         db.Users.AsNoTracking().AnyAsync(u => u.RoleCodes.Contains(role), cancellationToken);
 

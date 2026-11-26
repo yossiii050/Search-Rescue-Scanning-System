@@ -30,6 +30,7 @@ internal static class IdentityProblems
         ChangeStatus.UnknownRole => Problem(StatusCodes.Status422UnprocessableEntity, IdentityReasonCodes.UnknownRole, new { field, value }),
         ChangeStatus.UnknownQualification => Problem(StatusCodes.Status422UnprocessableEntity, IdentityReasonCodes.UnknownQualification, new { field, value }),
         ChangeStatus.CodeExists => Problem(StatusCodes.Status422UnprocessableEntity, IdentityReasonCodes.QualificationCodeExists, new { field, value }),
+        ChangeStatus.KeycloakUnavailable => Problem(StatusCodes.Status503ServiceUnavailable, IdentityReasonCodes.KeycloakUnavailable),
         _ => SchemaInvalid(),
     };
 }

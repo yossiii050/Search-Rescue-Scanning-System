@@ -22,6 +22,15 @@ public interface IKeycloakAdmin
     /// <summary>Creates an enabled account; when the username is taken (a concurrent start), returns the existing account.</summary>
     Task<KeycloakUser> CreateUserAsync(NewKeycloakUser user, CancellationToken cancellationToken);
 
+    /// <summary>Enables or disables the account (FR-113). False when the realm has no such account.</summary>
+    Task<bool> SetEnabledAsync(Guid id, bool enabled, CancellationToken cancellationToken);
+
+    /// <summary>Ends every session and revokes the refresh tokens of the account (FR-113 AC 1, FR-117). False when the realm has no such account.</summary>
+    Task<bool> RevokeSessionsAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary>Sets a temporary password; Keycloak requires the user to change it at the next login (FR-117). The old password stops working at once. False when the realm has no such account.</summary>
+    Task<bool> SetTemporaryPasswordAsync(Guid id, string password, CancellationToken cancellationToken);
+
     /// <summary>Every account of the realm, page by page.</summary>
     IAsyncEnumerable<KeycloakUser> ListUsersAsync(CancellationToken cancellationToken);
 }
