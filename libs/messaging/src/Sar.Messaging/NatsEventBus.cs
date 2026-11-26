@@ -39,6 +39,7 @@ public sealed partial class NatsEventBus : IEventBus, IAsyncDisposable
             var config = new StreamConfig(stream.Name, [stream.Subjects])
             {
                 MaxAge = stream.MaxAge,
+                MaxMsgsPerSubject = stream.MaxMessagesPerSubject == 0 ? -1 : stream.MaxMessagesPerSubject,
                 DuplicateWindow = stream.DuplicateWindow,
                 Retention = StreamConfigRetention.Limits,
                 Storage = StreamConfigStorage.File,
@@ -184,6 +185,11 @@ public sealed partial class NatsEventBus : IEventBus, IAsyncDisposable
             if (string.IsNullOrWhiteSpace(envelope.Type) || string.IsNullOrWhiteSpace(envelope.Source))
             {
                 throw new JsonException("Event type and source are required.");
+            }
+
+            if (envelope.IncidentId == Guid.Empty && !EventSubjects.IsIncidentless(envelope.Type))
+            {
+                throw new JsonException("The event has no incident id.");
             }
 
             return true;

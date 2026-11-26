@@ -2,10 +2,14 @@ using System.Text.RegularExpressions;
 
 namespace Sar.Authorization.Tests;
 
-/// <summary>S2-07 AC 2: code never checks role names (ADR-0013 rule 1). Role and bundle names are configuration data.</summary>
+/// <summary>
+/// S2-07 AC 2: code never checks role names (ADR-0013 rule 1). Role and bundle names are configuration data. <c>\bRoles =</c> is the ASP.NET
+/// role argument of an attribute; a member that merely ends in the word, such as <c>GlobalRoles</c> of the identity contract models, is data
+/// and not a role check (narrowed in S4-05 with the Product Owner's approval).
+/// </summary>
 public sealed partial class ArchitectureTests
 {
-    [GeneratedRegex(@"incident-commander|c2-operator|exercise-controller|team-leader|system-administrator|IncidentCommander|ExerciseController|C2Operator|TeamLeader|SystemAdministrator|IsInRole\s*\(|Roles\s*=", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"incident-commander|c2-operator|exercise-controller|team-leader|system-administrator|IncidentCommander|ExerciseController|C2Operator|TeamLeader|SystemAdministrator|IsInRole\s*\(|\bRoles\s*=", RegexOptions.CultureInvariant)]
     private static partial Regex RoleReference();
 
     private static string RepositoryRoot()

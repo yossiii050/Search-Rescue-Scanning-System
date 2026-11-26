@@ -30,8 +30,13 @@ public sealed record EventEnvelope
     [JsonPropertyName("specversion")]
     public string SpecVersion { get; init; } = "1.0";
 
+    /// <summary>
+    /// The incident the event belongs to. <see cref="Guid.Empty"/> (omitted on the wire) only for events that have no incident:
+    /// the <c>sar.identity.*</c> events (ICD-005 section 2.1). Every other event requires it (checked when the event is published and consumed).
+    /// </summary>
     [JsonPropertyName("incidentid")]
-    public required Guid IncidentId { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public Guid IncidentId { get; init; }
 
     /// <summary>Per (incident, live stream) sequence of ICD-002, where applicable.</summary>
     [JsonPropertyName("streamseq")]

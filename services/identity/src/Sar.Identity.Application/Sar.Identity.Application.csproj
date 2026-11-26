@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <!-- Use cases know the domain, the contracts, the event envelope and the capability bundles; no EF Core, no NATS client, no HTTP. -->
+    <PackageReference Include="Microsoft.Extensions.Options" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    <ProjectReference Include="..\Sar.Identity.Domain\Sar.Identity.Domain.csproj" />
+    <ProjectReference Include="..\..\..\..\libs\contracts\src\Sar.Contracts\Sar.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\..\libs\messaging\src\Sar.Messaging\Sar.Messaging.csproj" />
+    <ProjectReference Include="..\..\..\..\libs\authorization\src\Sar.Authorization\Sar.Authorization.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Sar.Identity.Application.Tests" />
+  </ItemGroup>
+</Project>
