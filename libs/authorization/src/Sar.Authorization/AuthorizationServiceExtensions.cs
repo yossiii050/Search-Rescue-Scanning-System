@@ -88,6 +88,8 @@ public static class AuthorizationServiceExtensions
         return services;
     }
 
+    private const string IdentityDataSourceKey = "sar-identity-read-model";
+
     /// <summary>
     /// Registers the identity read model of the service in its own database (<see cref="NpgsqlIdentityStore"/>, table <c>identity_users</c> created by the
     /// service's migration with <see cref="IdentityReadModelSchema.CreateSql"/>) and the durable consumer of the <c>IDENTITY</c> stream (ICD-005 section 3).
@@ -97,8 +99,6 @@ public static class AuthorizationServiceExtensions
     /// <param name="services">The service collection.</param>
     /// <param name="durable">Durable consumer name, unique per service, for example <c>telemetry-identity</c>.</param>
     /// <param name="connectionString">The connection string of the service's own database.</param>
-    private const string IdentityDataSourceKey = "sar-identity-read-model";
-
     public static IServiceCollection AddSarIdentityReadModel(this IServiceCollection services, string durable, Func<IServiceProvider, string> connectionString)
     {
         ArgumentNullException.ThrowIfNull(services);

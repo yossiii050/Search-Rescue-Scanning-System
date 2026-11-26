@@ -197,6 +197,12 @@ public static partial class BearerMatrix
             }
         }
 
+        var missing = tablesOnly?.Where(name => !tables.Any(t => t.EndsWith($".\"{name}\"", StringComparison.Ordinal))).ToList() ?? [];
+        if (missing.Count > 0)
+        {
+            throw new InvalidOperationException($"The watched tables do not exist: {string.Join(", ", missing)}. The list is out of date.");
+        }
+
         long total = 0;
         foreach (var table in tables)
         {
