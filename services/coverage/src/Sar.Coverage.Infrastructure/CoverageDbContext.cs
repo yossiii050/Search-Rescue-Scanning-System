@@ -120,7 +120,8 @@ internal sealed class CoverageDbContext(DbContextOptions<CoverageDbContext> opti
             e.Property(x => x.FromTime).HasColumnName("from_time");
             e.Property(x => x.ToTime).HasColumnName("to_time");
             e.Property(x => x.SweepWidthM).HasColumnName("sweep_width_m");
-            e.Property(x => x.GeometryJson).HasColumnName("geometry").HasColumnType("jsonb");
+            // text, not jsonb: jsonb normalizes the document, and the cycle compares the stored text with the new one to find unchanged items.
+            e.Property(x => x.GeometryJson).HasColumnName("geometry").HasColumnType("text");
             e.Property(x => x.GeometryPlane).HasColumnName("geometry_plane");
             e.HasIndex(x => x.IncidentId);
             e.HasIndex(x => new { x.ParticipationId, x.BucketStart });

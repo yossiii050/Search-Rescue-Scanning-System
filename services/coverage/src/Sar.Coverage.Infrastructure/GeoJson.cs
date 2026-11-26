@@ -43,7 +43,8 @@ internal static class GeoJson
             writer.WriteEndObject();
         }
 
-        return JsonDocument.Parse(stream.ToArray()).RootElement.Clone();
+        using var document = JsonDocument.Parse(stream.ToArray());
+        return document.RootElement.Clone();
     }
 
     private static void Collect(Geometry geometry, List<Polygon> polygons)

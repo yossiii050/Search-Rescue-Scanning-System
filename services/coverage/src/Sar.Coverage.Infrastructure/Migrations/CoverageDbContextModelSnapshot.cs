@@ -216,7 +216,7 @@ namespace Sar.Coverage.Infrastructure.Migrations
 
                     b.Property<string>("GeometryJson")
                         .IsRequired()
-                        .HasColumnType("jsonb")
+                        .HasColumnType("text")
                         .HasColumnName("geometry");
 
                     b.Property<byte[]>("GeometryPlane")

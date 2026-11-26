@@ -12,7 +12,7 @@ using Sar.Coverage.Infrastructure;
 namespace Sar.Coverage.Infrastructure.Migrations
 {
     [DbContext(typeof(CoverageDbContext))]
-    [Migration("20261126111943_CycleAndSnapshot")]
+    [Migration("20261126114949_CycleAndSnapshot")]
     partial class CycleAndSnapshot
     {
         /// <inheritdoc />
@@ -219,7 +219,7 @@ namespace Sar.Coverage.Infrastructure.Migrations
 
                     b.Property<string>("GeometryJson")
                         .IsRequired()
-                        .HasColumnType("jsonb")
+                        .HasColumnType("text")
                         .HasColumnName("geometry");
 
                     b.Property<byte[]>("GeometryPlane")

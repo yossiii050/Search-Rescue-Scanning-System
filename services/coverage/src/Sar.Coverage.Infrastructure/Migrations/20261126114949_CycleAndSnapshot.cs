@@ -72,7 +72,7 @@ namespace Sar.Coverage.Infrastructure.Migrations
                     from_time = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                     to_time = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                     sweep_width_m = table.Column<double>(type: "double precision", nullable: false),
-                    geometry = table.Column<string>(type: "jsonb", nullable: false),
+                    geometry = table.Column<string>(type: "text", nullable: false),
                     geometry_plane = table.Column<byte[]>(type: "bytea", nullable: false)
                 },
                 constraints: table =>

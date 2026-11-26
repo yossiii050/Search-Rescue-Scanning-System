@@ -12,6 +12,12 @@ namespace Sar.Coverage.Infrastructure;
 /// </summary>
 internal sealed class CoverageSnapshotService(CoverageDbContext db)
 {
+    private static JsonElement Parse(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        return document.RootElement.Clone();
+    }
+
     /// <summary>The snapshot, or <see langword="null"/> when the incident is unknown.</summary>
     public async Task<CoverageSnapshot?> GetAsync(Guid incidentId, CancellationToken cancellationToken)
     {
@@ -32,12 +38,12 @@ internal sealed class CoverageSnapshotService(CoverageDbContext db)
         return new CoverageSnapshot
         {
             AsOfSeq = asOfSeq,
-            Items = [.. rows.Select(r => CoverageCycle.ToDto(r, JsonDocument.Parse(r.GeometryJson).RootElement.Clone()))],
+            Items = [.. rows.Select(r => CoverageCycle.ToDto(r, Parse(r.GeometryJson)))],
             Stats = CoverageEvents.Stats(aggregate?.CoveredPct ?? 0, aggregate?.LowAccuracySharePct ?? 0),
             Gaps = aggregate?.GapsComputedAt is { } computedAt
                 ? new CoverageGaps
                 {
-                    Uncovered = aggregate.GapsJson is null ? null : JsonDocument.Parse(aggregate.GapsJson).RootElement.Clone(),
+                    Uncovered = aggregate.GapsJson is null ? null : Parse(aggregate.GapsJson),
                     ComputedAt = computedAt,
                     IsEstimate = true,
                 }

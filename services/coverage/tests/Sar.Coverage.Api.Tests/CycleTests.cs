@@ -2,6 +2,8 @@ using System.Collections.Concurrent;
 using System.Diagnostics.Metrics;
 using System.Net;
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Sar.Contracts;
@@ -117,6 +119,24 @@ public sealed class CycleTests(InfrastructureFixture infra)
 
         await bus.PublishAsync(Reports(incident, participation, "sim-1", Walk(40)));
         await WaitAsync(() => listener.Updated(incident).Count >= 1 && listener.Gaps(incident).Count >= 1, "an updated and a gaps event");
+
+        foreach (var e in listener.Of(incident))
+        {
+            // The CloudEvents envelope (ICD-003 section 1) with the strict time form, as bus-telemetry.v1.yaml requires.
+            var wire = JsonSerializer.Serialize(new
+            {
+                id = e.Id,
+                type = e.Type,
+                source = e.Source,
+                time = e.Time.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", System.Globalization.CultureInfo.InvariantCulture),
+                specversion = "1.0",
+                incidentid = e.IncidentId,
+                streamseq = e.StreamSeq,
+                data = e.Data,
+            });
+            var envelopeResult = ContractSchemas.Validate("events", "EventEnvelope", wire);
+            Assert.True(envelopeResult.IsValid, string.Join("; ", envelopeResult.Errors));
+        }
 
         foreach (var (envelope, _) in listener.Updated(incident))
         {
@@ -294,6 +314,72 @@ public sealed class CycleTests(InfrastructureFixture infra)
 
         await WaitAsync(() => listener.Updated(incident).Count >= 1 && listener.Gaps(incident).Count >= 1, "the outbox to be published after the restart");
         Assert.Equal([1L, 2L], listener.Of(incident).Select(e => e.StreamSeq!.Value).Order().Take(2));
+    }
+
+    // ---- cycle behavior ----
+
+    [Fact]
+    public async Task A_recomputed_bucket_that_did_not_change_publishes_nothing()
+    {
+        await using var factory = await CoverageFactory.CreateAsync(infra);
+        await using var listener = await Listener.StartAsync(infra);
+        var (bus, incident, participation) = await SeedAsync(factory);
+        await using var _ = bus;
+        await bus.PublishAsync(Reports(incident, participation, "sim-1", Walk(10)));
+        await WaitAsync(() => listener.Gaps(incident).Count >= 1 && listener.Updated(incident).Count >= 1, "the first coverage");
+        await Task.Delay(800);
+        var eventsBefore = listener.Of(incident).Count;
+
+        // A report worse than the rejection threshold marks the bucket dirty but adds no coverage.
+        await bus.PublishAsync(Reports(incident, participation, "sim-1", Report(100, 30, eastM: 20, accuracyM: 80)));
+        await EventuallyAsync(async () => await CountAsync(factory.ConnectionString, "SELECT count(*) FROM track_points WHERE participation_id = @p", ("p", participation)) == 11, "the excluded point");
+        await EventuallyAsync(async () => await CountAsync(factory.ConnectionString, "SELECT count(*) FROM dirty_buckets WHERE participation_id = @p", ("p", participation)) == 0, "the cycle");
+        await Task.Delay(500);
+
+        Assert.Equal(eventsBefore, listener.Of(incident).Count);
+        Assert.Equal(eventsBefore, await CountAsync(factory.ConnectionString, "SELECT last_seq FROM coverage_seq WHERE incident_id = @i", ("i", incident)));
+    }
+
+    [Fact]
+    public async Task A_mark_set_after_the_cycle_read_the_marks_survives_the_cleanup()
+    {
+        await using var factory = await CoverageFactory.CreateAsync(infra, extra: new() { ["Sar:Coverage:CycleIntervalSec"] = "3000" });
+        _ = factory.Server;
+        var incident = Guid.NewGuid();
+        var participation = Guid.NewGuid();
+        var bucket = T0;
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<CoverageDbContext>();
+
+        await DirtyBuckets.MarkAsync(db, incident, participation, [bucket], T0, T0, CancellationToken.None);
+        await DirtyBuckets.MarkAsync(db, incident, participation, [bucket], T0.AddSeconds(1), T0.AddSeconds(1), CancellationToken.None);
+
+        // The cycle read generation 2 and clears generation 2 only; a mark re-set meanwhile has generation 3 and stays.
+        await DirtyBuckets.MarkAsync(db, incident, participation, [bucket], T0.AddSeconds(2), T0.AddSeconds(2), CancellationToken.None);
+        await db.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM dirty_buckets WHERE participation_id = {participation} AND bucket_start = {bucket} AND generation = {2L}");
+
+        Assert.Equal(1, await CountAsync(factory.ConnectionString, "SELECT count(*) FROM dirty_buckets WHERE participation_id = @p AND generation = 3", ("p", participation)));
+        Assert.Equal(1, await CountAsync(factory.ConnectionString, "SELECT count(*) FROM dirty_buckets WHERE participation_id = @p AND received_at = @r", ("p", participation), ("r", T0.UtcDateTime))); // the oldest receive time is kept
+    }
+
+    [Fact]
+    public async Task A_search_area_that_is_not_a_circle_stores_items_but_no_gaps_and_does_not_keep_the_worker_busy()
+    {
+        await using var factory = await CoverageFactory.CreateAsync(infra);
+        await using var listener = await Listener.StartAsync(infra);
+        await using var bus = NewBus();
+        await bus.EnsureStreamsAsync([StreamDefinition.Operations, StreamDefinition.Telemetry, StreamDefinition.Coverage]);
+        _ = factory.Server;
+        var incident = Guid.NewGuid();
+        var participation = Guid.NewGuid();
+        await bus.PublishAsync(Incident(incident, shapeType: "polygon"));
+        await bus.PublishAsync(Participation(incident, participation, 1, [Window(T0.AddHours(-1))]));
+
+        await bus.PublishAsync(Reports(incident, participation, "sim-1", Walk(10)));
+
+        await WaitAsync(() => listener.Updated(incident).Sum(u => u.Data.Upserted.Count) >= 1, "the items");
+        await EventuallyAsync(async () => await CountAsync(factory.ConnectionString, "SELECT count(*) FROM aggregates WHERE incident_id = @i AND NOT gaps_dirty AND NOT needs_refresh", ("i", incident)) == 1, "an idle aggregate");
+        Assert.Empty(listener.Gaps(incident)); // gaps need a search area the engine can compute
     }
 
     // ---- AC 4: back-fill (FR-607) ----
@@ -505,6 +591,6 @@ public sealed class CycleTests(InfrastructureFixture infra)
 
         // The meter is process-wide and a new database replays older events (with old receive times): look for this report's measurement.
         await WaitAsync(() => recorded.Any(v => v < 60), "a latency measurement of this report");
-        Assert.True(recorded.Where(v => v < 60).Min() >= 0);
+        Assert.Contains(recorded, v => v is >= 0 and < 60);
     }
 }

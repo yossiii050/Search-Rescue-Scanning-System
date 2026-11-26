@@ -39,10 +39,11 @@ internal sealed class CoverageCycle(CoverageDbContext db, AggregateRegistry regi
 
         try
         {
-            var processed = await CycleAsync(incident, marks, row, key, refresh, cancellationToken).ConfigureAwait(false);
+            var (processed, changed) = await CycleAsync(incident, marks, row, key, refresh, cancellationToken).ConfigureAwait(false);
             var committedAt = time.GetUtcNow();
-            foreach (var mark in processed)
+            foreach (var mark in changed ? processed : [])
             {
+                // Only marks that changed the coverage: the event that reflects the report is the one measured (NFR-105).
                 CoverageMetrics.ReportToEventSeconds.Record(Math.Max(0, (committedAt - mark.ReceivedAt).TotalSeconds));
             }
 
@@ -58,7 +59,7 @@ internal sealed class CoverageCycle(CoverageDbContext db, AggregateRegistry regi
         }
     }
 
-    private async Task<List<DirtyBucketRow>> CycleAsync(
+    private async Task<(List<DirtyBucketRow> Processed, bool Changed)> CycleAsync(
         IncidentRow incident, List<DirtyBucketRow> marks, AggregateRow? row, string? key, bool refresh, CancellationToken cancellationToken)
     {
         var bucketSeconds = options.Value.BucketSeconds;
@@ -128,6 +129,13 @@ internal sealed class CoverageCycle(CoverageDbContext db, AggregateRegistry regi
             processed.AddRange(group);
         }
 
+        if (row is null && processed.Count == 0)
+        {
+            // Only marks of participations whose read model has not arrived yet: nothing to compute, nothing to publish; the marks stay.
+            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+            return (processed, false);
+        }
+
         aggregate?.Apply(engineUpserted, removed);
         var stats = aggregate?.Statistics() ?? new CoverageStatistics(0, 0);
         var statsChanged = row is null || row.CoveredPct != stats.CoveredPct || row.LowAccuracySharePct != stats.LowAccuracySharePct;
@@ -137,9 +145,9 @@ internal sealed class CoverageCycle(CoverageDbContext db, AggregateRegistry regi
         row.LowAccuracySharePct = stats.LowAccuracySharePct;
         row.SearchAreaKey = key ?? string.Empty;
         row.NeedsRefresh = false;
-        if (upserted.Count > 0 || removed.Count > 0 || refresh)
+        if (aggregate is not null && (upserted.Count > 0 || removed.Count > 0 || refresh))
         {
-            row.GapsDirty = true;
+            row.GapsDirty = true; // gaps exist only for a search area the engine can compute (a circle, FR-207)
         }
 
         // coverage.updated: at most MaxItemsPerEvent items per event, each with its own sequence and the current statistics (ADR-0018 rule 14).
@@ -181,7 +189,7 @@ internal sealed class CoverageCycle(CoverageDbContext db, AggregateRegistry regi
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         db.ChangeTracker.Clear();
-        return processed;
+        return (processed, upserted.Count > 0 || removed.Count > 0);
     }
 
     private bool GapsIntervalElapsed(AggregateRow row, DateTimeOffset now) =>
