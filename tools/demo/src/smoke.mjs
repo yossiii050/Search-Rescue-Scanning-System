@@ -14,10 +14,44 @@ import {
   telemetrySnapshot,
   waitFor,
 } from './client.mjs';
+import { apiAs, decode, pkceLogin, registerUser } from './auth.mjs';
 
 const count = Number(process.env.SMOKE_COUNT ?? 5);
 const within = Number(process.env.SMOKE_TIMEOUT_MS ?? 10_000);
 const log = (message) => console.log(`[smoke] ${message}`);
+
+// Login (S4-16 AC 2): a registered user logs in with PKCE (`field-test`) through the hosted page, `/v1/me` provisions the profile as Casual, and
+// calls without a token or with a token the services do not accept are rejected.
+{
+  const name = `smoke-${Date.now().toString(36)}`;
+  const id = await registerUser(name, 'Smoke User', '+972501234599', 'Smoke-Pass-Correct-1');
+  const tokens = await pkceLogin(name, 'Smoke-Pass-Correct-1');
+  assert.equal(
+    decode(tokens.access_token).sub,
+    id,
+    'the token is the token of the registered user',
+  );
+  const me = await apiAs(tokens.access_token, 'GET', '/v1/me');
+  assert.equal(me.status, 200);
+  assert.equal(me.data.user.trustLevel, 'casual');
+  assert.equal(
+    (await apiAs(null, 'GET', '/v1/me')).status,
+    401,
+    'an unauthenticated call is rejected',
+  );
+  assert.equal(
+    (await apiAs('not-a-token', 'GET', '/v1/me')).status,
+    401,
+    'a malformed token is rejected',
+  );
+  const denied = await apiAs(tokens.access_token, 'POST', '/v1/incidents', {
+    name: 'x',
+    mode: 'exercise',
+    primaryReferencePoint: { lat: 31, lon: 35 },
+  });
+  assert.equal(denied.status, 403, 'a Casual user may not open an incident');
+  log(`login: PKCE login, /v1/me (Casual), unauthenticated 401, Casual 403 ${denied.reasonCode}`);
+}
 
 const incident = await openIncident('Smoke test', 31.7683, 35.2137);
 log(`incident ${incident.incidentId} opened (${incident.mode})`);

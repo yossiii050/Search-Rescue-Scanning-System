@@ -12,6 +12,7 @@
   },
   "scripts": {
     "smoke": "node src/smoke.mjs",
+    "login-demo": "node src/login-demo.mjs",
     "verify:coverage": "node src/verify-coverage.mjs"
   },
   "dependencies": {

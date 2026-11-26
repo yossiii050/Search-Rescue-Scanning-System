@@ -34,6 +34,10 @@ node tools/demo/src/demo.mjs pause 4                   # step 7: pause one searc
 | `SAR_C2_URL`        | `http://localhost:5173` | Only used to print the link to the C2       |
 | `SAR_DEV_PRINCIPAL` | `controller`            | Development principal (Exercise Controller) |
 
+## Login and roles demo (S4-16)
+
+`node tools/demo/src/login-demo.mjs` runs demo steps 1 and 3 to 9 of Sprint 4 at the API level against the stack (`docker compose --profile services up`, tokens through the edge gateway origin): the seeded administrator (its first password change is done through the Keycloak admin API, as a person does it on the login page), a newly registered user who is Casual and has no C2 access, a PKCE login, C2 Operator assigned and effective within 10 s on the same token, a sensitive tag in the catalog assigned with Trained, a Casual token refused with a reason code (the curl commands are printed), block (the hub connection closes with `session.revoked`, refresh and login are refused, the old token is rejected) and unblock, credential reset, lockout after five wrong passwords, and the audit trail and security log. Step 10 is the unchanged coverage demo above (`demo.mjs up`, `coverage`). `SAR_KEYCLOAK_URL` (default `http://localhost:8081`), `KEYCLOAK_ADMIN`, `KEYCLOAK_ADMIN_PASSWORD`, `SAR_ADMIN_USERNAME`, and `SAR_ADMIN_PASSWORD` change the development defaults.
+
 ## Smoke test (S2-20 AC 2)
 
 ```bash
@@ -41,7 +45,7 @@ npm ci
 node tools/demo/src/smoke.mjs        # SMOKE_COUNT=5, SMOKE_TIMEOUT_MS=10000 by default
 ```
 
-It opens an incident, subscribes to the hub, starts a run of N searchers, and asserts within the timeout that all N appear **with a position in the telemetry snapshot** and that **position messages for all N arrive on the hub**; then that the operations snapshot lists N simulated participants scanning, that stopping the run checks every participation out, and that no `stream.resync-required.v1` was needed. CI runs it against the compose stack (`.github/workflows/e2e-smoke.yml`).
+Since S4-16 it first registers a user, logs in with PKCE through the hosted page of the realm (`field-test`), calls `/v1/me` (Casual), and checks that a call without a token, with a malformed token, and with a Casual token (on `POST /v1/incidents`) is rejected. Then it opens an incident, subscribes to the hub, starts a run of N searchers, and asserts within the timeout that all N appear **with a position in the telemetry snapshot** and that **position messages for all N arrive on the hub**; then that the operations snapshot lists N simulated participants scanning, that stopping the run checks every participation out, and that no `stream.resync-required.v1` was needed. CI runs it against the compose stack (`.github/workflows/e2e-smoke.yml`).
 
 ## Related verification and measurements
 
