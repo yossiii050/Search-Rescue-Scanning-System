@@ -45,6 +45,9 @@ public sealed class IncidentOptions
 
     [Range(0, 100)]
     public double CriticalBatteryPct { get; set; } = 10;
+
+    /// <summary>Defaults and allowed ranges of the coverage settings (NFR-402, FR-612).</summary>
+    public CoverageSettingsOptions Coverage { get; set; } = new();
 }
 
 internal sealed class IncidentOptionsValidator : IValidateOptions<IncidentOptions>
@@ -67,6 +70,32 @@ internal sealed class IncidentOptionsValidator : IValidateOptions<IncidentOption
             failures.Add($"Configuration '{IncidentOptions.Section}:CriticalBatteryPct' is invalid: it must be lower than LowBatteryPct.");
         }
 
+        AddCoverageFailures(options, failures);
         return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
+    }
+
+    private static void AddCoverageFailures(IncidentOptions options, List<string> failures)
+    {
+        var c = options.Coverage;
+        foreach (var (name, limit) in new (string, CoverageSettingLimit)[]
+        {
+            (nameof(c.SweepWidthM), c.SweepWidthM),
+            (nameof(c.RejectionAccuracyM), c.RejectionAccuracyM),
+            (nameof(c.OnFootSpeedThresholdKmh), c.OnFootSpeedThresholdKmh),
+            (nameof(c.MaxPlausibleSpeedKmh), c.MaxPlausibleSpeedKmh),
+            (nameof(c.GapTimeSec), c.GapTimeSec),
+            (nameof(c.GapDistanceM), c.GapDistanceM),
+        })
+        {
+            if (!(double.IsFinite(limit.Min) && double.IsFinite(limit.Max) && double.IsFinite(limit.Default) && limit.Min > 0 && limit.Min <= limit.Default && limit.Default <= limit.Max))
+            {
+                failures.Add($"Configuration '{IncidentOptions.Section}:Coverage:{name}' is invalid: it needs 0 < Min <= Default <= Max.");
+            }
+        }
+
+        if (CoverageSettingsRules.FindViolation(CoverageSettingsRules.Defaults(c), c, options.LowAccuracyThresholdM) is { } field)
+        {
+            failures.Add($"Configuration '{IncidentOptions.Section}:Coverage:{char.ToUpperInvariant(field[0])}{field[1..]}' is invalid: the defaults break a cross-field rule (RejectionAccuracyM > LowAccuracyThresholdM, MaxPlausibleSpeedKmh > OnFootSpeedThresholdKmh).");
+        }
     }
 }

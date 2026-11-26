@@ -16,11 +16,36 @@ public interface IIncidentDirectory
 }
 
 /// <summary>Result of opening an incident: the new incident, or a rejection with a status and a reason code (ICD-004 section 1.2).</summary>
-public sealed record OpenIncidentResult(IncidentSummary? Incident, int Status, string? ReasonCode)
+public sealed record OpenIncidentResult(IncidentSummary? Incident, int Status, string? ReasonCode, SettingsOutOfRangeData? OutOfRange = null)
 {
-    public static OpenIncidentResult Created(IncidentSummary incident) => new(incident, 201, null);
+    public static OpenIncidentResult Created(IncidentSummary incident) => new(incident, 201, null, null);
 
-    public static OpenIncidentResult Rejected(int status, string reasonCode) => new(null, status, reasonCode);
+    public static OpenIncidentResult Rejected(int status, string reasonCode) => new(null, status, reasonCode, null);
+
+    public static OpenIncidentResult SettingOutOfRange(string field) =>
+        new(null, 422, IncidentReasonCodes.SettingsOutOfRange, new SettingsOutOfRangeData { Field = field });
+}
+
+/// <summary>
+/// Result of changing coverage settings: the updated incident, or a rejection with a status and a reason code
+/// (ICD-004 section 1.6). <see cref="Conflict"/> accompanies <c>409</c>, <see cref="OutOfRange"/> accompanies <c>422 settings.out-of-range</c>.
+/// </summary>
+public sealed record ChangeCoverageSettingsResult(
+    IncidentSummary? Incident,
+    int Status,
+    string? ReasonCode,
+    VersionConflictData? Conflict,
+    SettingsOutOfRangeData? OutOfRange)
+{
+    public static ChangeCoverageSettingsResult Ok(IncidentSummary incident) => new(incident, 200, null, null, null);
+
+    public static ChangeCoverageSettingsResult Rejected(int status, string reasonCode) => new(null, status, reasonCode, null, null);
+
+    public static ChangeCoverageSettingsResult VersionConflict(VersionConflictData conflict) =>
+        new(null, 409, IncidentReasonCodes.VersionConflict, conflict, null);
+
+    public static ChangeCoverageSettingsResult SettingOutOfRange(string field) =>
+        new(null, 422, IncidentReasonCodes.SettingsOutOfRange, null, new SettingsOutOfRangeData { Field = field });
 }
 
 /// <summary>Use cases of the Incident module that the API exposes.</summary>
@@ -32,6 +57,9 @@ public interface IIncidentService
     Task<OpenIncidentResult> OpenAsync(OpenIncidentRequest request, CancellationToken cancellationToken);
 
     Task<IncidentSummary?> GetSummaryAsync(Guid incidentId, CancellationToken cancellationToken);
+
+    /// <summary>Changes the coverage settings of an incident (FR-612, ICD-004 section 1.6).</summary>
+    Task<ChangeCoverageSettingsResult> ChangeCoverageSettingsAsync(Guid incidentId, ChangeCoverageSettingsRequest request, string changedBy, CancellationToken cancellationToken);
 }
 
 /// <summary>Reason codes of the Incident module (ICD-004 section 1.2).</summary>
@@ -42,4 +70,6 @@ public static class IncidentReasonCodes
     public const string NotFound = "incident.not-found";
     public const string NotExercise = "incident.not-exercise";
     public const string NotOpen = "incident.not-open";
+    public const string SettingsOutOfRange = "settings.out-of-range";
+    public const string VersionConflict = "concurrency.version-conflict";
 }

@@ -33,7 +33,7 @@ public sealed class ReadModelTests(InfrastructureFixture infra)
         CriticalBatteryPct = 5,
     };
 
-    private static EventEnvelope IncidentEvent(Guid incident, long version, IncidentTelemetrySettings settings, long seq = 1) => new()
+    private static EventEnvelope IncidentEvent(Guid incident, long version, IncidentTelemetrySettings settings, long seq = 1, IReadOnlyList<CoverageSettingsEntry>? history = null) => new()
     {
         Id = Guid.NewGuid(),
         Type = "sar.operations.incident-updated.v1",
@@ -57,6 +57,7 @@ public sealed class ReadModelTests(InfrastructureFixture infra)
                 },
                 OpenedAt = T0,
                 Settings = settings,
+                CoverageSettingsHistory = history is null ? null : [.. history],
             },
             ContractJson.Options),
     };
@@ -129,6 +130,29 @@ public sealed class ReadModelTests(InfrastructureFixture infra)
         Assert.Equal(600, defaults.LostContactAfterSec);
         Assert.Equal(20, defaults.LowAccuracyThresholdM);
         Assert.Equal(900, (await readModel.GetSettingsAsync(incident, CancellationToken.None)).LostContactAfterSec);
+    }
+
+    [Fact]
+    public async Task Incident_event_with_a_coverage_settings_history_is_still_applied_and_the_coverage_thresholds_are_ignored_by_telemetry()
+    {
+        // ICD-004 v0.2 section 2.2: `coverageSettingsHistory` is for `coverage`; `telemetry` keeps reading its own settings (S3-02 AC 4).
+        await using var factory = await TelemetryFactory.CreateAsync(infra);
+        await using var bus = NewBus();
+        await bus.EnsureStreamsAsync([StreamDefinition.Operations]);
+        _ = factory.Server;
+        var incident = Guid.NewGuid();
+        var history = new[]
+        {
+            new CoverageSettingsEntry { EffectiveFrom = T0, SweepWidthM = 20, RejectionAccuracyM = 50, OnFootSpeedThresholdKmh = 10, MaxPlausibleSpeedKmh = 150, GapTimeSec = 120, GapDistanceM = 100 },
+            new CoverageSettingsEntry { EffectiveFrom = T0.AddMinutes(5), SweepWidthM = 40, RejectionAccuracyM = 50, OnFootSpeedThresholdKmh = 10, MaxPlausibleSpeedKmh = 150, GapTimeSec = 120, GapDistanceM = 100 },
+        };
+
+        await bus.PublishAsync(IncidentEvent(incident, 2, Settings(upload: 9), history: history));
+        var model = await EventuallyAsync(factory, m => m.FindIncidentAsync(incident, CancellationToken.None), i => i.Version >= 2);
+
+        Assert.Equal(2, model.Version);
+        Assert.Equal(9, model.Settings.UploadIntervalSec);
+        Assert.Equal(12, model.Settings.LowAccuracyThresholdM);
     }
 
     [Fact]
