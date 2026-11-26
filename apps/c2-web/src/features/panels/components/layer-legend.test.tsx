@@ -92,3 +92,54 @@ describe('layer toggles (S1-09 AC 1 and 2)', () => {
     expect(screen.getByText('Lost contact')).toBeInTheDocument();
   });
 });
+
+describe.each([
+  {
+    lang: 'en',
+    dir: 'ltr',
+    toggle: 'Raw tracks',
+    symbols: [
+      'Used report',
+      'Low-accuracy report',
+      'Excluded: poor accuracy',
+      'Excluded: impossible jump',
+      'Outside collection window',
+      'Coverage segment',
+      'Gap segment',
+      'Over-foot-speed segment',
+    ],
+  },
+  {
+    lang: 'he',
+    dir: 'rtl',
+    toggle: 'מסלולים גולמיים',
+    symbols: [
+      'דיווח בשימוש',
+      'דיווח בדיוק נמוך',
+      'הוחרג: דיוק נמוך מדי',
+      'הוחרג: קפיצה בלתי סבירה',
+      'מחוץ לחלון האיסוף',
+      'מקטע כיסוי',
+      'מקטע פער',
+      'מקטע מהירות מעל הליכה',
+    ],
+  },
+])('raw-tracks legend entry in $lang ($dir) (S3-15)', ({ lang, dir, toggle, symbols }) => {
+  test('is OFF by default and shows all point-status and segment-kind symbols when turned ON', async () => {
+    const user = userEvent.setup();
+    setupLegend(lang);
+    expect(document.documentElement).toHaveAttribute('dir', dir);
+
+    const checkbox = screen.getByRole('checkbox', { name: toggle });
+    expect(checkbox).not.toBeChecked();
+    for (const label of symbols) {
+      expect(screen.queryByText(label)).not.toBeInTheDocument();
+    }
+
+    await user.click(checkbox);
+    expect(checkbox).toBeChecked();
+    for (const label of symbols) {
+      expect(screen.getByText(label)).toBeInTheDocument();
+    }
+  });
+});

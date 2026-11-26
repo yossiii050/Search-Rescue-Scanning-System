@@ -1,10 +1,12 @@
 {
   "legend": {
     "title": "Map layers",
+    "rawTracksError": "Could not refresh raw tracks; showing last loaded data.",
     "layers": {
       "searchArea": "Search area",
       "referencePoints": "Reference points",
-      "participants": "Participants"
+      "participants": "Participants",
+      "rawTracks": "Raw tracks"
     },
     "symbols": {
       "ok": "Communicating normally",
@@ -13,7 +15,15 @@
       "simulated": "Simulated participant",
       "lowAccuracy": "Low position accuracy",
       "searchArea": "Search area boundary",
-      "referencePoint": "Primary reference point"
+      "referencePoint": "Primary reference point",
+      "trackUsed": "Used report",
+      "trackLowAccuracy": "Low-accuracy report",
+      "trackExcludedAccuracy": "Excluded: poor accuracy",
+      "trackExcludedJump": "Excluded: impossible jump",
+      "trackOutsideWindow": "Outside collection window",
+      "trackSegmentCoverage": "Coverage segment",
+      "trackSegmentGap": "Gap segment",
+      "trackSegmentOverFootSpeed": "Over-foot-speed segment"
     }
   },
   "participants": {

@@ -1,10 +1,12 @@
 {
   "legend": {
     "title": "שכבות מפה",
+    "rawTracksError": "לא ניתן לרענן מסלולים גולמיים; מוצגים הנתונים האחרונים.",
     "layers": {
       "searchArea": "אזור חיפוש",
       "referencePoints": "נקודות ייחוס",
-      "participants": "משתתפים"
+      "participants": "משתתפים",
+      "rawTracks": "מסלולים גולמיים"
     },
     "symbols": {
       "ok": "תקשורת תקינה",
@@ -13,7 +15,15 @@
       "simulated": "משתתף מדומה",
       "lowAccuracy": "דיוק מיקום נמוך",
       "searchArea": "גבול אזור החיפוש",
-      "referencePoint": "נקודת ייחוס ראשית"
+      "referencePoint": "נקודת ייחוס ראשית",
+      "trackUsed": "דיווח בשימוש",
+      "trackLowAccuracy": "דיווח בדיוק נמוך",
+      "trackExcludedAccuracy": "הוחרג: דיוק נמוך מדי",
+      "trackExcludedJump": "הוחרג: קפיצה בלתי סבירה",
+      "trackOutsideWindow": "מחוץ לחלון האיסוף",
+      "trackSegmentCoverage": "מקטע כיסוי",
+      "trackSegmentGap": "מקטע פער",
+      "trackSegmentOverFootSpeed": "מקטע מהירות מעל הליכה"
     }
   },
   "participants": {
