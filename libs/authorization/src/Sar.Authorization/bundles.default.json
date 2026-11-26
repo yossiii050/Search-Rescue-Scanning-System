@@ -462,8 +462,6 @@
     ]
   },
   "ServiceClients": {
-    "simulator": [
-      "simulator-client"
-    ]
+    "simulator": ["simulator-client"]
   }
 }
