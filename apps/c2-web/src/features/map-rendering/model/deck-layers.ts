@@ -218,11 +218,18 @@ interface DrawnPolygon {
 }
 
 /** The rings of a polygon lifted onto the terrain, per vertex (the same height rule as the outline of the search area). */
-const lifted = (rings: PolygonRings, elevation: AreaLayerInput['elevation']): [number, number, number][][] =>
-  rings.map((ring) => ring.map(([lon, lat]): [number, number, number] => [lon, lat, elevation(lon, lat)]));
+const lifted = (
+  rings: PolygonRings,
+  elevation: AreaLayerInput['elevation'],
+): [number, number, number][][] =>
+  rings.map((ring) =>
+    ring.map(([lon, lat]): [number, number, number] => [lon, lat, elevation(lon, lat)]),
+  );
 
-const drawnOf = (polygons: readonly CoveragePolygon[], elevation: AreaLayerInput['elevation']): DrawnPolygon[] =>
-  polygons.map((p) => ({ id: p.id, polygon: lifted(p.rings, elevation) }));
+const drawnOf = (
+  polygons: readonly CoveragePolygon[],
+  elevation: AreaLayerInput['elevation'],
+): DrawnPolygon[] => polygons.map((p) => ({ id: p.id, polygon: lifted(p.rings, elevation) }));
 
 export interface CoverageGroupLayers {
   normal: Layer[];
@@ -235,7 +242,14 @@ export function buildCoverageGroupLayers(
   group: CoverageGroup,
   { color, elevation }: AreaLayerInput,
 ): CoverageGroupLayers {
-  const layer = (suffix: string, polygons: readonly CoveragePolygon[], token: string, alpha: number, readMask: number, writeMask: number) =>
+  const layer = (
+    suffix: string,
+    polygons: readonly CoveragePolygon[],
+    token: string,
+    alpha: number,
+    readMask: number,
+    writeMask: number,
+  ) =>
     new SolidPolygonLayer<DrawnPolygon>({
       id: `coverage-${suffix}-${group.id}`,
       data: drawnOf(polygons, elevation),
@@ -247,7 +261,16 @@ export function buildCoverageGroupLayers(
     normal:
       group.normal.length === 0
         ? []
-        : [layer('normal', group.normal, descriptor.normalColorToken, COVERAGE_ALPHA, STENCIL_NORMAL, STENCIL_NORMAL)],
+        : [
+            layer(
+              'normal',
+              group.normal,
+              descriptor.normalColorToken,
+              COVERAGE_ALPHA,
+              STENCIL_NORMAL,
+              STENCIL_NORMAL,
+            ),
+          ],
     lowAccuracy:
       group.lowAccuracy.length === 0
         ? []

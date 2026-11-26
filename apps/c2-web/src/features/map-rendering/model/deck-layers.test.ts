@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import type { ParticipantMarker, ParticipantsLayerDescriptor } from '../../map-layers';
 import {
+  buildCoverageGapsLayers,
+  buildCoverageGroupLayers,
   buildParticipantLayers,
   buildReferencePointLayers,
   buildSearchAreaLayers,
@@ -244,5 +246,66 @@ describe('area layers', () => {
     expect(props.getIcon(props.data[0])).toBe('diamond');
     expect(props.getPosition(props.data[0])).toEqual([35, 31.5, 500]);
     expect(layer?.id).toBe('reference-points-markers');
+  });
+});
+
+describe('coverage layers (S3-13 AC 1, 2, 3)', () => {
+  const ring: [number, number][] = [
+    [35, 31],
+    [35.001, 31],
+    [35.001, 31.001],
+    [35, 31],
+  ];
+  const poly = (id: string) => ({ id, rings: [ring] });
+  const descriptor = {
+    kind: 'coverage' as const,
+    id: 'coverage' as const,
+    groups: [],
+    normalColorToken: '--map-coverage',
+    lowAccuracyColorToken: '--map-coverage-low-accuracy',
+  };
+  const input = { color, elevation };
+  const group = { id: 'p1', normal: [poly('a'), poly('b')], lowAccuracy: [poly('c')] };
+
+  test('a participation draws one layer for all its overlapping polygons, so the overlap is not stacked', () => {
+    const { normal } = buildCoverageGroupLayers(descriptor, group, input);
+    expect(normal).toHaveLength(1);
+    expect(normal[0]?.props.data as unknown[]).toHaveLength(2);
+    const params = normal[0]?.props.parameters as Record<string, unknown>;
+    expect(params.stencilPassOperation).toBe('invert');
+  });
+
+  test('low-accuracy coverage has its own layer, color and opacity, drawn only where it differs', () => {
+    const { normal, lowAccuracy } = buildCoverageGroupLayers(descriptor, group, input);
+    expect(lowAccuracy).toHaveLength(1);
+    const fill = (l?: { props: unknown }) => (l?.props as { getFillColor: number[] }).getFillColor;
+    expect(fill(lowAccuracy[0])).not.toEqual(fill(normal[0]));
+  });
+
+  test('a group without low-accuracy items draws no low-accuracy layer', () => {
+    const { lowAccuracy } = buildCoverageGroupLayers(
+      descriptor,
+      { ...group, lowAccuracy: [] },
+      input,
+    );
+    expect(lowAccuracy).toEqual([]);
+  });
+
+  test('polygons stand on the terrain surface', () => {
+    const { normal } = buildCoverageGroupLayers(descriptor, group, input);
+    const data = normal[0]?.props.data as { polygon: number[][][] }[];
+    expect(data[0]?.polygon[0]?.[0]?.[2]).toBe(0);
+    expect(data[0]?.polygon[0]?.[2]?.[2]).toBeCloseTo(1, 6);
+  });
+
+  test('the gaps layer draws the uncovered polygons and nothing when there are none', () => {
+    const gaps = {
+      kind: 'coverage-gaps' as const,
+      id: 'coverage-gaps' as const,
+      polygons: [[ring]],
+      colorToken: '--map-coverage-gaps',
+    };
+    expect(buildCoverageGapsLayers(gaps, input)).toHaveLength(1);
+    expect(buildCoverageGapsLayers({ ...gaps, polygons: [] }, input)).toEqual([]);
   });
 });

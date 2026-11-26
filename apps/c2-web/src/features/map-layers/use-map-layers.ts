@@ -76,7 +76,14 @@ export function useMapLayers(): readonly LayerDescriptor[] {
       const layer = byId[entry.layerId];
       return layer && isVisible(visibility, entry) ? [layer] : [];
     });
-  }, [searchAreaLayer, gapsLayer, coverageLayer, referencePointsLayer, participantsLayer, visibility]);
+  }, [
+    searchAreaLayer,
+    gapsLayer,
+    coverageLayer,
+    referencePointsLayer,
+    participantsLayer,
+    visibility,
+  ]);
 }
 
 export interface LayerLegendItem extends LegendEntry {

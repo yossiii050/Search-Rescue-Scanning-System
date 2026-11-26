@@ -24,20 +24,32 @@ describe.each([
   {
     lang: 'en',
     title: 'Map layers',
-    layers: ['Search area', 'Reference points', 'Participants'],
+    layers: ['Search area', 'Coverage', 'Reference points', 'Participants'],
+    estimate: 'estimate',
+    gaps: 'Uncovered part of the search area',
     lost: 'Lost contact',
   },
   {
     lang: 'he',
     title: 'שכבות מפה',
-    layers: ['אזור חיפוש', 'נקודות ייחוס', 'משתתפים'],
+    layers: ['אזור חיפוש', 'כיסוי', 'נקודות ייחוס', 'משתתפים'],
+    estimate: 'הערכה',
+    gaps: 'החלק שטרם כוסה באזור החיפוש',
     lost: 'איבוד קשר',
   },
-])('layer legend in $lang', ({ lang, title, layers, lost }) => {
+])('layer legend in $lang', ({ lang, title, layers, lost, estimate, gaps }) => {
   test('has one named checkbox per layer, all on by default', () => {
     setupLegend(lang);
     expect(screen.getByRole('group', { name: title })).toBeInTheDocument();
-    for (const name of layers) expect(screen.getByRole('checkbox', { name })).toBeChecked();
+    for (const name of layers) {
+      expect(screen.getByRole('checkbox', { name: new RegExp(`^${name}`) })).toBeChecked();
+    }
+  });
+
+  test('coverage is on, the gaps layer is off, and both are marked as estimates (S3-13 AC 3, 4)', () => {
+    setupLegend(lang);
+    expect(screen.getByRole('checkbox', { name: new RegExp(`^${gaps}`) })).not.toBeChecked();
+    expect(screen.getAllByText(new RegExp(estimate)).length).toBeGreaterThanOrEqual(2);
   });
 
   test('shows the symbols of each layer that is on, including No comms and Lost contact', () => {

@@ -210,7 +210,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "layers": {
           "searchArea": "Search area",
           "referencePoints": "Reference points",
-          "participants": "Participants"
+          "participants": "Participants",
+          "coverage": "Coverage",
+          "coverageGaps": "Uncovered part of the search area"
         },
         "symbols": {
           "ok": "Communicating normally",
@@ -219,8 +221,12 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "simulated": "Simulated participant",
           "lowAccuracy": "Low position accuracy",
           "searchArea": "Search area boundary",
-          "referencePoint": "Primary reference point"
-        }
+          "referencePoint": "Primary reference point",
+          "coverageNormal": "Covered",
+          "coverageLowAccuracy": "Covered with low accuracy",
+          "coverageGaps": "Not covered yet"
+        },
+        "estimate": "estimate"
       },
       "participants": {
         "title": "Participants",
@@ -437,7 +443,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "layers": {
           "searchArea": "אזור חיפוש",
           "referencePoints": "נקודות ייחוס",
-          "participants": "משתתפים"
+          "participants": "משתתפים",
+          "coverage": "כיסוי",
+          "coverageGaps": "החלק שטרם כוסה באזור החיפוש"
         },
         "symbols": {
           "ok": "תקשורת תקינה",
@@ -446,8 +454,12 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "simulated": "משתתף מדומה",
           "lowAccuracy": "דיוק מיקום נמוך",
           "searchArea": "גבול אזור החיפוש",
-          "referencePoint": "נקודת ייחוס ראשית"
-        }
+          "referencePoint": "נקודת ייחוס ראשית",
+          "coverageNormal": "כוסה",
+          "coverageLowAccuracy": "כוסה בדיוק נמוך",
+          "coverageGaps": "טרם כוסה"
+        },
+        "estimate": "הערכה"
       },
       "participants": {
         "title": "משתתפים",

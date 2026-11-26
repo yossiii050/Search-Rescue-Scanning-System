@@ -4,7 +4,9 @@
     "layers": {
       "searchArea": "Search area",
       "referencePoints": "Reference points",
-      "participants": "Participants"
+      "participants": "Participants",
+      "coverage": "Coverage",
+      "coverageGaps": "Uncovered part of the search area"
     },
     "symbols": {
       "ok": "Communicating normally",
@@ -13,8 +15,12 @@
       "simulated": "Simulated participant",
       "lowAccuracy": "Low position accuracy",
       "searchArea": "Search area boundary",
-      "referencePoint": "Primary reference point"
-    }
+      "referencePoint": "Primary reference point",
+      "coverageNormal": "Covered",
+      "coverageLowAccuracy": "Covered with low accuracy",
+      "coverageGaps": "Not covered yet"
+    },
+    "estimate": "estimate"
   },
   "participants": {
     "title": "Participants",

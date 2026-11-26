@@ -4,7 +4,9 @@
     "layers": {
       "searchArea": "אזור חיפוש",
       "referencePoints": "נקודות ייחוס",
-      "participants": "משתתפים"
+      "participants": "משתתפים",
+      "coverage": "כיסוי",
+      "coverageGaps": "החלק שטרם כוסה באזור החיפוש"
     },
     "symbols": {
       "ok": "תקשורת תקינה",
@@ -13,8 +15,12 @@
       "simulated": "משתתף מדומה",
       "lowAccuracy": "דיוק מיקום נמוך",
       "searchArea": "גבול אזור החיפוש",
-      "referencePoint": "נקודת ייחוס ראשית"
-    }
+      "referencePoint": "נקודת ייחוס ראשית",
+      "coverageNormal": "כוסה",
+      "coverageLowAccuracy": "כוסה בדיוק נמוך",
+      "coverageGaps": "טרם כוסה"
+    },
+    "estimate": "הערכה"
   },
   "participants": {
     "title": "משתתפים",

@@ -65,10 +65,16 @@ export function createCoverageLayerBuilder() {
       const polygons = (quality: 'normal' | 'low-accuracy'): CoveragePolygon[] =>
         list
           .filter((item) => (item.quality === 'low-accuracy') === (quality === 'low-accuracy'))
-          .flatMap((item) => polygonsOf(item.geometry).map((rings) => ({ id: item.itemId, rings })));
+          .flatMap((item) =>
+            polygonsOf(item.geometry).map((rings) => ({ id: item.itemId, rings })),
+          );
       next.set(participationId, {
         items: list,
-        group: { id: participationId, normal: polygons('normal'), lowAccuracy: polygons('low-accuracy') },
+        group: {
+          id: participationId,
+          normal: polygons('normal'),
+          lowAccuracy: polygons('low-accuracy'),
+        },
       });
     }
     cache = next;
@@ -87,7 +93,9 @@ export function createCoverageLayerBuilder() {
 }
 
 /** The gaps layer; `undefined` until the first gaps computation, and for a search area that is fully covered (no `uncovered` geometry). */
-export function coverageGapsLayerOf(gaps: CoverageGaps | undefined): CoverageGapsLayerDescriptor | undefined {
+export function coverageGapsLayerOf(
+  gaps: CoverageGaps | undefined,
+): CoverageGapsLayerDescriptor | undefined {
   if (!gaps?.uncovered) return undefined;
   return {
     kind: 'coverage-gaps',

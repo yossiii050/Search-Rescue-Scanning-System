@@ -103,6 +103,8 @@ describe('useLayerLegend (S1-09 AC 2)', () => {
     const { result } = renderHook(() => useLayerLegend(), { wrapper });
     expect(result.current.map((e) => [e.layerId, e.visible])).toEqual([
       ['search-area', true],
+      ['coverage-gaps', false],
+      ['coverage', true],
       ['reference-points', true],
       ['participants', true],
     ]);
