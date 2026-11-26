@@ -1,9 +1,11 @@
 #!/usr/bin/env node
-// End-to-end smoke test (S2-20 AC 2): simulator -> telemetry -> bus -> realtime-gateway -> C2 hub, and the snapshots.
+// End-to-end smoke test (S2-20 AC 2, S3-16 AC 2): simulator -> telemetry -> bus -> realtime-gateway -> C2 hub, the snapshots, and
+// the coverage path simulator -> telemetry -> coverage -> bus -> realtime-gateway -> hub (coverage snapshot and `coverage.updated.v1`).
 // Needs the stack of `docker compose --profile services up`. Exits non-zero with the reason when something is missing.
 import assert from 'node:assert/strict';
 import {
   connectHub,
+  coverageSnapshot,
   getRun,
   openIncident,
   operationsSnapshot,
@@ -22,10 +24,17 @@ log(`incident ${incident.incidentId} opened (${incident.mode})`);
 
 const heard = new Map(); // participationId -> number of position messages
 let resync = 0;
+let coverageUpdated = 0;
+let coverageSeq = 0; // the coverage messages arrive in ascending sequence (ICD-002 section 1)
+let coverageOutOfOrder = false;
 const { connection, subscribed } = await connectHub(incident.incidentId, (message) => {
   if (message.type === 'participant.positions.v1') {
     for (const item of message.data.items)
       heard.set(item.participationId, (heard.get(item.participationId) ?? 0) + 1);
+  } else if (message.type === 'coverage.updated.v1' || message.type === 'coverage.gaps.v1') {
+    if (message.type === 'coverage.updated.v1') coverageUpdated += 1;
+    if (message.seq <= coverageSeq) coverageOutOfOrder = true;
+    coverageSeq = message.seq;
   } else if (message.type === 'stream.resync-required.v1') {
     resync += 1;
   }
@@ -74,6 +83,26 @@ try {
   );
   log(`hub: positions received for ${heard.size} participants after ${Date.now() - started} ms`);
 
+  // Coverage (S3-16 AC 2): a non-empty snapshot and a coverage.updated.v1 on the hub, within the same deadline of the first reports.
+  const coverage = await waitFor(
+    'a non-empty coverage snapshot',
+    async () => {
+      const snapshot = await coverageSnapshot(incident.incidentId).catch((error) => {
+        if (error.status === 404) return undefined; // the read model learns about the incident from the bus
+        throw error;
+      });
+      return snapshot && snapshot.items.length > 0 ? snapshot : undefined;
+    },
+    left(),
+  );
+  assert.ok(coverage.stats.isEstimate, 'coverage is an estimate (FR-610)');
+  assert.ok(coverage.stats.searchArea.coveredPct > 0, 'the coverage percentage is positive');
+  log(
+    `coverage snapshot: ${coverage.items.length} items, ${coverage.stats.searchArea.coveredPct.toFixed(2)} % after ${Date.now() - started} ms`,
+  );
+  await waitFor('coverage.updated.v1 on the hub', () => coverageUpdated > 0, left());
+  log(`hub: coverage.updated.v1 received after ${Date.now() - started} ms`);
+
   const operations = await operationsSnapshot(incident.incidentId);
   assert.equal(operations.incident.mode, 'exercise');
   assert.equal(
@@ -103,6 +132,8 @@ try {
 }
 await connection.stop().catch(() => undefined);
 
+if (failure === undefined && coverageOutOfOrder)
+  failure = new Error('coverage messages did not arrive in ascending sequence');
 if (failure === undefined && resync !== 0)
   failure = new Error('stream.resync-required.v1 was sent in a calm run');
 if (failure) {

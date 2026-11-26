@@ -31,8 +31,13 @@ export async function api(method, path, body) {
   return data;
 }
 
-export const openIncident = (name, lat, lon) =>
-  api('POST', '/v1/incidents', { name, mode: 'exercise', primaryReferencePoint: { lat, lon } });
+export const openIncident = (name, lat, lon, coverageSettings) =>
+  api('POST', '/v1/incidents', {
+    name,
+    mode: 'exercise',
+    primaryReferencePoint: { lat, lon },
+    ...(coverageSettings === undefined ? {} : { coverageSettings }),
+  });
 
 export const startRun = (request) => api('POST', '/v1/simulator/runs', request);
 export const getRun = (runId) => api('GET', `/v1/simulator/runs/${runId}`);
@@ -45,6 +50,34 @@ export const telemetrySnapshot = (incidentId) =>
   api('GET', `/v1/c2/incidents/${incidentId}/telemetry-snapshot`);
 export const operationsSnapshot = (incidentId) =>
   api('GET', `/v1/c2/incidents/${incidentId}/operations-snapshot`);
+export const coverageSnapshot = (incidentId) =>
+  api('GET', `/v1/c2/incidents/${incidentId}/coverage-snapshot`);
+/** Raw tracks (FR-611); `participationIds` and `fromTime` are optional filters. */
+export const tracks = (incidentId, participationIds = [], fromTime) => {
+  const query = [
+    ...participationIds.map((id) => `participationId=${id}`),
+    ...(fromTime === undefined ? [] : [`fromTime=${encodeURIComponent(fromTime)}`]),
+  ].join('&');
+  return api('GET', `/v1/c2/incidents/${incidentId}/tracks${query === '' ? '' : `?${query}`}`);
+};
+/** Changes the coverage settings of an incident (FR-612); the incident version comes from the operations snapshot. */
+export const changeCoverageSettings = async (incidentId, settings) => {
+  const { incident } = await operationsSnapshot(incidentId);
+  return api('PUT', `/v1/incidents/${incidentId}/coverage-settings`, {
+    settings,
+    expectedVersion: incident.version,
+  });
+};
+
+// Scenario injection of the simulator (S3-10, D9): repeatable bad data for the filters of the coverage.
+const searcherPath = (runId, participationId, action) =>
+  `/v1/simulator/runs/${runId}/searchers/${participationId}/${action}`;
+export const speedBurst = (runId, participationId, speedKmh, durationSec) =>
+  api('POST', searcherPath(runId, participationId, 'speed-burst'), { speedKmh, durationSec });
+export const jump = (runId, participationId, distanceM) =>
+  api('POST', searcherPath(runId, participationId, 'jump'), { distanceM });
+export const degradeAccuracy = (runId, participationId, accuracyM, durationSec) =>
+  api('POST', searcherPath(runId, participationId, 'degrade-accuracy'), { accuracyM, durationSec });
 
 /** Connects to the C2 hub as the principal and calls `onMessage` for every live message. */
 export async function connectHub(incidentId, onMessage) {

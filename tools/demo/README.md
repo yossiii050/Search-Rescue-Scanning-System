@@ -1,6 +1,6 @@
 # @sar/demo
 
-Demo script and end-to-end smoke test of the Sprint 2 stack (S2-20). Plain Node 22 (`fetch`), one dependency (`@microsoft/signalr`, for the hub in the smoke test). Everything goes through the edge gateway, with the development principal (`X-Dev-Principal`, D5). Full step-by-step instructions for both the Sprint 1 (recorded feed) and Sprint 2 (live feed) demos are in [docs/runbooks/sprint-02-demo.md](../../docs/runbooks/sprint-02-demo.md).
+Demo script and end-to-end smoke test of the Sprint 2 and Sprint 3 stack (S2-20, S3-16). Plain Node 22 (`fetch`), one dependency (`@microsoft/signalr`, for the hub in the smoke test). Everything goes through the edge gateway, with the development principal (`X-Dev-Principal`, D5). Full step-by-step instructions for both the Sprint 1 (recorded feed) and Sprint 2 (live feed) demos are in [docs/runbooks/sprint-02-demo.md](../../docs/runbooks/sprint-02-demo.md).
 
 Start the stack first: `docker compose -f deploy/compose/compose.yaml --profile full up -d --build --wait` (on Windows: Docker Desktop with WSL2 must be running, `DOCKER_HOST` must be empty, Compose v2.30+).
 
@@ -11,6 +11,20 @@ node tools/demo/src/demo.mjs resume 1
 node tools/demo/src/demo.mjs status
 node tools/demo/src/demo.mjs stop                       # stops the run and checks out its participations
 ```
+
+Sprint 3 (coverage, S3-16): `up --sweep-width 20` opens the incident with a sweep width and starts the searchers in the `lane-sweep` model (each sweeps its own strip in lanes spaced by the sweep width, D9). The commands for the coverage demo steps:
+
+```bash
+node tools/demo/src/demo.mjs coverage                  # step 2: coverage %, low-accuracy share, items by sweep width (an estimate, FR-610)
+node tools/demo/src/demo.mjs degrade 1 30 15           # step 4: searcher 1 reports 30 m accuracy for 15 s (low-accuracy coverage); 80 m: excluded
+node tools/demo/src/demo.mjs burst 2 40 10             # step 5: searcher 2 moves at 40 km/h for 10 s (segments flagged over-foot-speed)
+node tools/demo/src/demo.mjs jump 3 500                # step 5: searcher 3 jumps 500 m (the point is excluded and flagged)
+node tools/demo/src/demo.mjs tracks 2                  # step 5: the raw track of one searcher with the exclusion statuses (FR-611)
+node tools/demo/src/demo.mjs sweep-width 40            # step 6: later coverage is 40 m wide, earlier coverage is unchanged
+node tools/demo/src/demo.mjs pause 4                   # step 7: pause one searcher's uplink; `resume 4` uploads the buffered reports
+```
+
+(The step numbers are those of the C2 demo in docs/backlog/sprint-03.md section 4; the C2 itself shows the layers in S3-13 to S3-15.)
 
 `open` and `start` do the two steps of `up` separately. The last incident and run are remembered in `tools/demo/.last-run.json` (git-ignored).
 
@@ -33,3 +47,20 @@ It opens an incident, subscribes to the hub, starts a run of N searchers, and as
 
 - **NFR-101 latency measurement (S2-21):** with `--count 50` and the default 500 ms position batching window, server-receive to C2-display latency is **p50 = 656 ms, p95 = 946 ms ≤ 2,000 ms** ([docs/performance/c2-latency.md](../../docs/performance/c2-latency.md), measured with `apps/c2-web/scripts/measure-latency.ts`).
 - **Restart and fault-isolation scenarios (S2-22):** automated mid-run restarts of `telemetry`, `realtime-gateway`, and `operations` plus a 60 s NATS outage live in [`tests/e2e`](../../tests/e2e/README.md) (`npm run e2e -w @sar/e2e`, nightly workflow `.github/workflows/e2e-faults.yml`).
+
+## Coverage smoke and check (S3-16)
+
+The smoke test also asserts the coverage path (simulator -> `telemetry` -> `coverage` -> bus -> `realtime-gateway` -> hub): a **non-empty coverage snapshot** (coverage % above 0, an estimate) and a **`coverage.updated.v1` on the hub** within the same 10 s of the first reports, and that coverage messages arrive in ascending sequence.
+
+`verify-coverage.mjs` runs demo steps 1 and 4 to 7 at the service level (S3-16 AC 1; the C2 view is S3-19). 4 to 5 minutes; not part of CI (S3-17 and S3-19 can run it nightly); `npm run verify:coverage -w @sar/demo`:
+
+| Step                  | What the check asserts                                                                                                                                                        |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1 and 2               | an incident opened with sweep width 20 m, a lane-sweep run; the coverage % grows, the gaps and `coverage.updated.v1` arrive on the hub                                        |
+| 4 (degraded accuracy) | 30 m: low-accuracy coverage and a low-accuracy share above 0; 80 m: the reports are `excluded-accuracy` in the raw track, with no segment                                     |
+| 5 (burst and jump)    | a 40 km/h burst gives `over-foot-speed` segments, a 500 m jump an `excluded-jump` point in the raw track                                                                      |
+| 6 (sweep width 40 m)  | later items are 40 m wide; earlier items keep their id, width and geometry                                                                                                    |
+| 7 (uplink outage)     | the hub reports a communication status other than `ok` for the paused searcher, its coverage stops growing, and after the resume the buffered reports cover the outage period |
+| whole run             | no `stream.resync-required.v1`, coverage sequences ascending and unique                                                                                                       |
+
+`VERIFY_SEARCHERS` (default 6) and `VERIFY_OUTAGE_SEC` (default 45) change the size and the outage. The compose `coverage` service uses one-minute buckets (`Sar__Coverage__BucketSeconds`), so that the coverage of a short run is split into items that become final.

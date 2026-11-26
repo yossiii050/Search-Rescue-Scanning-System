@@ -86,7 +86,7 @@ services:
     entrypoint: ['/bin/sh', '-c']
     command:
       - |
-        for db in operations telemetry; do
+        for db in operations telemetry coverage; do
           psql -h postgres -U ${POSTGRES_USER:-sar} -d ${POSTGRES_DB:-sar} -tAc "SELECT 1 FROM pg_database WHERE datname = '$$db'" | grep -q 1 \
             || psql -h postgres -U ${POSTGRES_USER:-sar} -d ${POSTGRES_DB:-sar} -c "CREATE DATABASE $$db"
         done
@@ -121,6 +121,25 @@ services:
       <<: *dotnet-env
       Sar__Telemetry__Database__ConnectionString: Host=postgres;Port=5432;Database=telemetry;Username=${POSTGRES_USER:-sar};Password=${POSTGRES_PASSWORD:-sar_dev_password}
       Sar__Telemetry__Database__MigrateOnStartup: 'true'
+    healthcheck: *service-health
+
+  # The coverage service (Sprint 3, ADR-0018): consumes operations events and accepted reports, serves the coverage snapshot and the raw tracks.
+  coverage:
+    <<: *dotnet-service
+    image: sar-coverage
+    profiles: [services, full]
+    build:
+      context: ../..
+      dockerfile: services/coverage/Dockerfile
+    depends_on:
+      db-init: { condition: service_completed_successfully }
+      nats: { condition: service_healthy }
+    environment:
+      <<: *dotnet-env
+      Sar__Coverage__Database__ConnectionString: Host=postgres;Port=5432;Database=coverage;Username=${POSTGRES_USER:-sar};Password=${POSTGRES_PASSWORD:-sar_dev_password}
+      Sar__Coverage__Database__MigrateOnStartup: 'true'
+      # One-minute buckets (default 300 s) so that the coverage of a short demo is split into items that become final (S3-16).
+      Sar__Coverage__BucketSeconds: '60'
     healthcheck: *service-health
 
   realtime-gateway:
@@ -161,11 +180,13 @@ services:
     depends_on:
       operations: { condition: service_healthy }
       telemetry: { condition: service_healthy }
+      coverage: { condition: service_healthy }
       realtime-gateway: { condition: service_healthy }
       simulator: { condition: service_healthy }
     environment:
       <<: *dotnet-env
       Sar__EdgeGateway__TelemetryBaseUrl: http://telemetry:8080
+      Sar__EdgeGateway__CoverageBaseUrl: http://coverage:8080
       Sar__EdgeGateway__OperationsBaseUrl: http://operations:8080
       Sar__EdgeGateway__RealtimeGatewayBaseUrl: http://realtime-gateway:8080
       Sar__EdgeGateway__SimulatorBaseUrl: http://simulator:8080
