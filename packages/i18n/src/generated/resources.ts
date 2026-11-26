@@ -248,6 +248,17 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       },
       "focus": {
         "searchArea": "Focus on the search area"
+      },
+      "coverage": {
+        "title": "Coverage summary",
+        "estimateBadge": "Estimate",
+        "searchArea": "Search area covered",
+        "lowAccuracyShare": "Low-accuracy share",
+        "estimateValue": "{{value}} (estimate)",
+        "unavailable": "Coverage is not available for this feed.",
+        "loading": "Loading coverage…",
+        "failed": "Coverage could not be loaded.",
+        "empty": "No coverage recorded yet."
       }
     }
   },
@@ -475,6 +486,17 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       },
       "focus": {
         "searchArea": "מקד על אזור החיפוש"
+      },
+      "coverage": {
+        "title": "סיכום כיסוי",
+        "estimateBadge": "הערכה",
+        "searchArea": "כיסוי אזור החיפוש",
+        "lowAccuracyShare": "חלק בדיוק נמוך",
+        "estimateValue": "{{value}} (הערכה)",
+        "unavailable": "נתוני כיסוי אינם זמינים בהזנה זו.",
+        "loading": "טוען נתוני כיסוי…",
+        "failed": "לא ניתן לטעון את נתוני הכיסוי.",
+        "empty": "טרם נרשם כיסוי."
       }
     }
   }

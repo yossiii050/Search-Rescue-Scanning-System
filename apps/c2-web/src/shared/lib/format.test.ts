@@ -27,6 +27,10 @@ describe('formatAgo', () => {
 describe('other formats', () => {
   test('percent from 0-100', () => {
     expect(formatPercent(74, 'en')).toBe('74%');
+    expect(formatPercent(12.5, 'en', 1)).toBe('12.5%');
+    expect(formatPercent(0, 'en', 1)).toBe('0.0%');
+    expect(formatPercent(12.5, 'he', 1)).toContain('12.5');
+    expect(formatPercent(12.5, 'he', 1)).toContain('%');
   });
 
   test('metres, rounded', () => {
