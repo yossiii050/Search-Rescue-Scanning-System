@@ -96,7 +96,7 @@ internal sealed class StreamBootstrap(IEventBus bus) : BackgroundService
         {
             try
             {
-                await bus.EnsureStreamsAsync([StreamDefinition.Operations, StreamDefinition.Telemetry], stoppingToken).ConfigureAwait(false);
+                await bus.EnsureStreamsAsync([StreamDefinition.Operations, StreamDefinition.Telemetry, StreamDefinition.Identity], stoppingToken).ConfigureAwait(false);
                 return;
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)

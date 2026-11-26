@@ -314,7 +314,7 @@ public sealed class CoverageSettingsTests(InfrastructureFixture infra)
         Assert.Equal("concurrency.version-conflict", problem.GetProperty("reasonCode").GetString());
         var data = problem.GetProperty("data");
         Assert.Equal(2, data.GetProperty("currentVersion").GetInt64());
-        Assert.Equal("ic", data.GetProperty("changedBy").GetString());
+        Assert.Equal("dev:ic", data.GetProperty("changedBy").GetString());
         Assert.True(data.TryGetProperty("changedAt", out _));
         Assert.Equal(2, await VersionAsync(client, id)); // the stale write changed nothing
     }

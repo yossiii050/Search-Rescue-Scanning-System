@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Options;
 using Sar.Authorization;
 using Sar.Hosting;
 using Sar.Messaging;
@@ -13,6 +14,7 @@ builder.Services.AddEventBus();
 builder.Services.AddOperationsKernel();
 builder.Services.AddIncidentModule();
 builder.Services.AddParticipationModule();
+builder.Services.AddSarIdentityReadModel("operations-identity", sp => sp.GetRequiredService<IOptions<OperationsDatabaseOptions>>().Value.ConnectionString!);
 builder.Services.AddHostedService<StreamBootstrap>();
 builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database", tags: [HealthEndpointExtensions.ReadyTag]);
 
