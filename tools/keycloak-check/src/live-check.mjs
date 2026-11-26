@@ -145,28 +145,35 @@ await step(
       password: 'Correct-Horse-2',
       'password-confirm': 'Correct-Horse-2',
     };
-    const withoutName = await post(
-      action,
-      { ...fields, phone: '+972501234568' },
-      { cookie: cookies },
+    // Each response carries a fresh form action (the session code is single use).
+    const submit = async (url, data) => {
+      const response = await post(url, data, { cookie: cookies });
+      const body = response.status === 200 ? await response.text() : '';
+      return {
+        status: response.status,
+        location: response.headers.get('location'),
+        next: /action="([^"]+)"/.exec(body)?.[1].replaceAll('&amp;', '&'),
+      };
+    };
+    const withoutName = await submit(action, { ...fields, phone: '+972501234568' });
+    assert.equal(
+      withoutName.status,
+      200,
+      `form shown again (got ${withoutName.status} ${withoutName.location})`,
     );
-    assert.equal(withoutName.status, 200, 'form shown again');
-    const withoutPhone = await post(
-      action,
-      { ...fields, displayName: 'Reg User' },
-      { cookie: cookies },
+    const withoutPhone = await submit(withoutName.next, { ...fields, displayName: 'Reg User' });
+    assert.equal(
+      withoutPhone.status,
+      200,
+      `form shown again (got ${withoutPhone.status} ${withoutPhone.location})`,
     );
-    assert.equal(withoutPhone.status, 200, 'form shown again');
-    const ok = await post(
-      action,
-      { ...fields, displayName: 'Reg User', phone: '+972501234568' },
-      { cookie: cookies },
-    );
+    const ok = await submit(withoutPhone.next, {
+      ...fields,
+      displayName: 'Reg User',
+      phone: '+972501234568',
+    });
     assert.equal(ok.status, 302, 'registered and logged in');
-    assert.ok(
-      new URL(ok.headers.get('location')).searchParams.get('code'),
-      'authorization code (FR-101 AC 4)',
-    );
+    assert.ok(new URL(ok.location).searchParams.get('code'), 'authorization code (FR-101 AC 4)');
   },
 );
 
