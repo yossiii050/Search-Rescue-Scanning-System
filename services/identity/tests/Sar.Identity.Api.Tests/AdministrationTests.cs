@@ -49,6 +49,23 @@ public sealed class AdministrationTests(InfrastructureFixture infra, KeycloakFix
         return new Person(user, client, (await VersionAsync(client)));
     }
 
+    private static async Task<EventEnvelope> WaitForVersionAsync(Setup setup, Guid userId, long version)
+    {
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(30);
+        while (DateTime.UtcNow < deadline)
+        {
+            var found = setup.Tap.Of(userId).FirstOrDefault(e => e.Data.GetProperty("version").GetInt64() == version);
+            if (found is not null)
+            {
+                return found;
+            }
+
+            await Task.Delay(100);
+        }
+
+        throw new TimeoutException($"No event of version {version} arrived.");
+    }
+
     private static async Task<long> VersionAsync(HttpClient client) =>
         (await JsonAsync(await client.GetAsync("/v1/me"))).GetProperty("user").GetProperty("version").GetInt64();
 
@@ -208,14 +225,31 @@ public sealed class AdministrationTests(InfrastructureFixture infra, KeycloakFix
         var leader = await PutQualificationsAsync(admin.Client, member.Id, ["tl-qualified"], member.Version + 1);
         Assert.Equal("tl-qualified", (await JsonAsync(leader)).GetProperty("trustLevel").GetString());
         var published = await setup.Tap.WaitAsync(member.Id, "sar.identity.user-qualifications-changed.v1");
-        await Task.Delay(500);
-        var latest = setup.Tap.Of(member.Id).Last(e => e.Type == "sar.identity.user-qualifications-changed.v1");
+        var latest = await WaitForVersionAsync(setup, member.Id, member.Version + 2);
         var data = ContractSchemas.Validate("identity", "UserQualificationsChangedData", latest.Data.GetRawText());
         Assert.True(data.IsValid, string.Join("; ", data.Errors));
         Assert.False(latest.Data.GetProperty("tlQualifiedRevokedWhileAppointed").GetBoolean());
         Assert.NotNull(published);
         await using var db = await Database.OpenAsync(setup.Factory.ConnectionString);
         Assert.Equal(2, await db.ScalarAsync($"SELECT count(*) FROM audit_entries WHERE action = 'qualifications.changed' AND target_user_id = '{member.Id}'"));
+    }
+
+    [Fact]
+    public async Task Concurrent_tag_additions_all_succeed_with_distinct_versions()
+    {
+        await using var setup = await StartAsync();
+        var admin = await PersonAsync(setup, Admin);
+
+        var responses = await Task.WhenAll(Enumerable.Range(0, 5).Select(i => admin.Client.PostAsJsonAsync("/v1/qualifications", new { code = $"tag-{i}", sensitive = false })));
+
+        Assert.All(responses, r => Assert.Equal(HttpStatusCode.Created, r.StatusCode));
+        var versions = new List<long>();
+        foreach (var response in responses)
+        {
+            versions.Add((await JsonAsync(response)).GetProperty("version").GetInt64());
+        }
+
+        Assert.Equal(5, versions.Distinct().Count());
     }
 
     [Fact]

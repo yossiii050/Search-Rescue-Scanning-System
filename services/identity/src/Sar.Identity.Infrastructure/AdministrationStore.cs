@@ -10,7 +10,9 @@ namespace Sar.Identity.Infrastructure;
 /// <summary>EF Core implementation of <see cref="IAdministrationStore"/>: change, audit entry, and outbox event in one transaction (FR-115 AC 1).</summary>
 internal sealed class AdministrationStore(IdentityDbContext db, TimeProvider time) : IAdministrationStore
 {
-    private const long RoleLockKey = 0x5A2_1D02;
+    /// <summary>Also taken by block and unblock (S4-07): a blocked administrator stops counting as active, so both must be serialized with role changes.</summary>
+    internal const long RoleLockKey = 0x5A2_1D02;
+    private const long CatalogLockKey = 0x5A2_1D03;
     private const string UniqueViolation = "23505";
 
     public async Task<ChangeResult> ReplaceRolesAsync(
@@ -106,6 +108,8 @@ internal sealed class AdministrationStore(IdentityDbContext db, TimeProvider tim
     public async Task<CatalogChangeResult> AddTagAsync(QualificationTag tag, string actor, CancellationToken cancellationToken)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        // One catalog change at a time: the version row is a concurrency token, so two parallel additions would otherwise fail one of them.
+        await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({CatalogLockKey})", cancellationToken).ConfigureAwait(false);
         if (await db.Tags.AnyAsync(t => t.Code == tag.Code, cancellationToken).ConfigureAwait(false))
         {
             return new CatalogChangeResult(ChangeStatus.CodeExists, Value: tag.Code);
