@@ -27,6 +27,7 @@ app.MapUserAdministrationEndpoints();
 app.MapQualificationEndpoints();
 app.MapUserLifecycleEndpoints();
 app.MapAuditEndpoints();
+app.MapSecurityEventEndpoints();
 await app.RunAsync();
 
 /// <summary>Entry point type, public so that endpoint tests can start the service.</summary>

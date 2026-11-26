@@ -16,6 +16,8 @@ public static class ApplicationServices
         services.AddSingleton<UserMapper>();
         services.AddScoped<UserAdministrationService>();
         services.AddScoped<UserLifecycleService>();
+        services.AddOptions<SecurityEventOptions>().BindConfiguration(SecurityEventOptions.Section);
+        services.AddScoped<SecurityEventPuller>();
         services.AddScoped<ProvisioningService>();
         services.AddScoped<ReconciliationService>();
         services.AddScoped<InitialAdministratorService>();

@@ -34,6 +34,42 @@ internal sealed class AdministrationQueries(IdentityDbContext db) : IAdministrat
         return new Page<UserProfile>([.. page.Select(ProfileStore.ToProfile)], rows.Count > limit ? Encode(page[^1].CreatedAt, page[^1].UserId) : null);
     }
 
+    public async Task<Page<SecurityEventRecord>> ListSecurityEventsAsync(SecurityEventFilter filter, string? cursor, int limit, CancellationToken cancellationToken)
+    {
+        var events = db.SecurityEvents.AsNoTracking().AsQueryable();
+        if (filter.UserId is { } user)
+        {
+            events = events.Where(e => e.UserId == user);
+        }
+
+        if (!string.IsNullOrEmpty(filter.Kind))
+        {
+            events = events.Where(e => e.Kind == filter.Kind);
+        }
+
+        if (filter.From is { } from)
+        {
+            events = events.Where(e => e.Time >= from);
+        }
+
+        if (filter.To is { } to)
+        {
+            events = events.Where(e => e.Time < to);
+        }
+
+        if (cursor is not null)
+        {
+            var (before, beforeId) = Decode(cursor);
+            events = events.Where(e => e.Time < before || (e.Time == before && e.EventId.CompareTo(beforeId) < 0));
+        }
+
+        var rows = await events.OrderByDescending(e => e.Time).ThenByDescending(e => e.EventId).Take(limit + 1).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var page = rows.Take(limit).ToList();
+        return new Page<SecurityEventRecord>(
+            [.. page.Select(e => new SecurityEventRecord(e.EventId, e.Time, e.Kind, e.UserId, e.ClientId, e.SourceAddress, e.ReasonCode))],
+            rows.Count > limit ? Encode(page[^1].Time, page[^1].EventId) : null);
+    }
+
     public async Task<Page<AuditRecord>> ListAuditAsync(AuditFilter filter, string? cursor, int limit, CancellationToken cancellationToken)
     {
         var entries = db.AuditEntries.AsNoTracking().AsQueryable();

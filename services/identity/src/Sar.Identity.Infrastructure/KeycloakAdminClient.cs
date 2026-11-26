@@ -70,6 +70,38 @@ internal sealed class KeycloakAdminClient(HttpClient http, IOptions<KeycloakOpti
             ?? throw new KeycloakUnavailableException("The created account is not found.");
     }
 
+    private static readonly string[] LoginEventTypes =
+    [
+        "LOGIN", "LOGIN_ERROR", "CLIENT_LOGIN", "CLIENT_LOGIN_ERROR", "REFRESH_TOKEN_ERROR", "USER_DISABLED_BY_TEMPORARY_LOCKOUT", "USER_DISABLED_BY_PERMANENT_LOCKOUT",
+    ];
+
+    public async IAsyncEnumerable<KeycloakEvent> ListEventsAsync(DateTimeOffset since, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        // The admin API filters by day only, in the time zone of the Keycloak host: the day before is asked for and the exact cut is made here. Events come newest first, so reading stops at the first one before <since>.
+        var types = string.Concat(LoginEventTypes.Select(t => $"&type={t}"));
+        var day = since.UtcDateTime.Date.AddDays(-1).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        for (var first = 0; ; first += PageSize)
+        {
+            using var response = await SendAsync(HttpMethod.Get, $"{Realm}/events?first={first}&max={PageSize}&dateFrom={day}{types}", null, cancellationToken).ConfigureAwait(false);
+            var page = await ReadAsync<List<EventRepresentation>>(response, cancellationToken).ConfigureAwait(false);
+            foreach (var item in page)
+            {
+                var time = DateTimeOffset.FromUnixTimeMilliseconds(item.Time);
+                if (time < since)
+                {
+                    yield break;
+                }
+
+                yield return new KeycloakEvent(item.Id, time, item.Type ?? string.Empty, Guid.TryParse(item.UserId, out var user) ? user : null, item.ClientId, item.IpAddress, item.Error);
+            }
+
+            if (page.Count < PageSize)
+            {
+                yield break;
+            }
+        }
+    }
+
     public async Task<bool> SetEnabledAsync(Guid id, bool enabled, CancellationToken cancellationToken)
     {
         // The whole representation is sent back: a partial update could drop the user-profile attributes.
@@ -275,6 +307,24 @@ internal sealed class KeycloakAdminClient(HttpClient http, IOptions<KeycloakOpti
         public CredentialRepresentation[]? Credentials { get; set; }
 
         public string[]? RequiredActions { get; set; }
+    }
+
+    /// <summary>Only the fields the log keeps; <c>details</c> (which can hold a login name) is not mapped at all.</summary>
+    private sealed class EventRepresentation
+    {
+        public string? Id { get; set; }
+
+        public long Time { get; set; }
+
+        public string? Type { get; set; }
+
+        public string? UserId { get; set; }
+
+        public string? ClientId { get; set; }
+
+        public string? IpAddress { get; set; }
+
+        public string? Error { get; set; }
     }
 
     private sealed class CredentialRepresentation

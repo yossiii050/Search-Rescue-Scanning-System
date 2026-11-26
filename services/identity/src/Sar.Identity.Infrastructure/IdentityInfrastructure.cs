@@ -41,6 +41,7 @@ public static class IdentityInfrastructure
         services.AddScoped<IProfileStore, ProfileStore>();
         services.AddScoped<IAdministrationStore, AdministrationStore>();
         services.AddScoped<IAdministrationQueries, AdministrationQueries>();
+        services.AddScoped<ISecurityEventStore, SecurityEventStore>();
         services.AddSingleton<ITeamLeaderAppointments, NoAppointments>();
 
         // The authorization library reads the profiles of this service directly instead of the IDENTITY stream (ICD-005 section 3).
@@ -54,6 +55,7 @@ public static class IdentityInfrastructure
         services.AddHostedService<StreamBootstrap>();
         services.AddHostedService<InitialAdministratorJob>();
         services.AddHostedService<ReconciliationJob>();
+        services.AddHostedService<SecurityEventJob>();
         services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database", tags: [HealthEndpointExtensions.ReadyTag]);
         return services;
     }

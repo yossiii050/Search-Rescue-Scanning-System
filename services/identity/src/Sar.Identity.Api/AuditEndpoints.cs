@@ -54,7 +54,7 @@ internal static class AuditEndpoints
 
     private static readonly string[] TimeFormats = ["yyyy-MM-dd'T'HH:mm:ssK", "yyyy-MM-dd'T'HH:mm:ss.FFFFFFFK"];
 
-    private static bool TryTime(string? text, out DateTimeOffset? value)
+    internal static bool TryTime(string? text, out DateTimeOffset? value)
     {
         value = null;
         if (text is null)
@@ -71,7 +71,7 @@ internal static class AuditEndpoints
         return true;
     }
 
-    private static bool TryGuid(string? text, out Guid? value)
+    internal static bool TryGuid(string? text, out Guid? value)
     {
         value = null;
         if (text is null)

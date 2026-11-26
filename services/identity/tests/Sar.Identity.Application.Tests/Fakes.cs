@@ -38,6 +38,18 @@ internal sealed class FakeKeycloak : IKeycloakAdmin
         return Task.FromResult(created);
     }
 
+    public List<KeycloakEvent> Events { get; } = [];
+
+    public async IAsyncEnumerable<KeycloakEvent> ListEventsAsync(DateTimeOffset since, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        Check();
+        foreach (var e in Events.Where(e => e.Time >= since).OrderByDescending(e => e.Time).ToList())
+        {
+            yield return e;
+            await Task.Yield();
+        }
+    }
+
     public Dictionary<Guid, bool> Enabled { get; } = [];
 
     public List<string> Calls { get; } = [];
