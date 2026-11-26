@@ -1,7 +1,12 @@
-import { IconLayer, PathLayer, ScatterplotLayer } from '@deck.gl/layers';
+import { IconLayer, PathLayer, ScatterplotLayer, SolidPolygonLayer } from '@deck.gl/layers';
 import type { Layer } from '@deck.gl/core';
 import type {
+  CoverageGapsLayerDescriptor,
+  CoverageGroup,
+  CoverageLayerDescriptor,
+  CoveragePolygon,
   ParticipantMarker,
+  PolygonRings,
   ParticipantsLayerDescriptor,
   ReferencePointsLayerDescriptor,
   SearchAreaLayerDescriptor,
@@ -178,6 +183,100 @@ export function buildReferencePointLayers(
       sizeUnits: 'pixels',
       iconAtlas: atlas.url,
       iconMapping: atlas.mapping,
+    }),
+  ];
+}
+
+const COVERAGE_ALPHA = 96;
+const COVERAGE_LOW_ACCURACY_ALPHA = 120;
+const GAPS_ALPHA = 56;
+
+/** Bits of the stencil buffer: each coverage family marks the pixels it has drawn, so a pixel is drawn once per family. */
+const STENCIL_NORMAL = 0b10;
+const STENCIL_LOW_ACCURACY = 0b01;
+
+/**
+ * Parameters that make overlapping polygons look like one area: a polygon is drawn only where its stencil bit is not set yet, and sets it.
+ * `stencilReadMask` selects the bits the test looks at (the WebGL path of luma.gl uses reference 0), `invert` with the write mask sets the bit.
+ * Low-accuracy coverage tests the bits of both families, so it shows only where there is no normal coverage: an area covered with good
+ * accuracy is counted and drawn as normal coverage (U_all minus U_normal, ADR-0018 rule 11). The deck is created with a stencil buffer
+ * (`DeckLayers`). Depth is ignored: the polygons follow the terrain per vertex, and the order of the layers is the drawing order.
+ */
+const stencilOnce = (readMask: number, writeMask: number) => ({
+  stencilCompare: 'equal' as const,
+  stencilReadMask: readMask,
+  stencilWriteMask: writeMask,
+  stencilPassOperation: 'invert' as const,
+  stencilFailOperation: 'keep' as const,
+  stencilDepthFailOperation: 'keep' as const,
+  depthCompare: 'always' as const,
+});
+
+interface DrawnPolygon {
+  id: string;
+  polygon: [number, number, number][][];
+}
+
+/** The rings of a polygon lifted onto the terrain, per vertex (the same height rule as the outline of the search area). */
+const lifted = (rings: PolygonRings, elevation: AreaLayerInput['elevation']): [number, number, number][][] =>
+  rings.map((ring) => ring.map(([lon, lat]): [number, number, number] => [lon, lat, elevation(lon, lat)]));
+
+const drawnOf = (polygons: readonly CoveragePolygon[], elevation: AreaLayerInput['elevation']): DrawnPolygon[] =>
+  polygons.map((p) => ({ id: p.id, polygon: lifted(p.rings, elevation) }));
+
+export interface CoverageGroupLayers {
+  normal: Layer[];
+  lowAccuracy: Layer[];
+}
+
+/** The layers of one participation's coverage: normal and low-accuracy are separate layers so that the renderer can order the families. */
+export function buildCoverageGroupLayers(
+  descriptor: CoverageLayerDescriptor,
+  group: CoverageGroup,
+  { color, elevation }: AreaLayerInput,
+): CoverageGroupLayers {
+  const layer = (suffix: string, polygons: readonly CoveragePolygon[], token: string, alpha: number, readMask: number, writeMask: number) =>
+    new SolidPolygonLayer<DrawnPolygon>({
+      id: `coverage-${suffix}-${group.id}`,
+      data: drawnOf(polygons, elevation),
+      getPolygon: (d) => d.polygon,
+      getFillColor: withAlpha(color(token), alpha),
+      parameters: stencilOnce(readMask, writeMask),
+    });
+  return {
+    normal:
+      group.normal.length === 0
+        ? []
+        : [layer('normal', group.normal, descriptor.normalColorToken, COVERAGE_ALPHA, STENCIL_NORMAL, STENCIL_NORMAL)],
+    lowAccuracy:
+      group.lowAccuracy.length === 0
+        ? []
+        : [
+            layer(
+              'low-accuracy',
+              group.lowAccuracy,
+              descriptor.lowAccuracyColorToken,
+              COVERAGE_LOW_ACCURACY_ALPHA,
+              STENCIL_NORMAL | STENCIL_LOW_ACCURACY,
+              STENCIL_LOW_ACCURACY,
+            ),
+          ],
+  };
+}
+
+/** The uncovered part of the search area as a light veil (FR-614). The polygons of one gaps geometry do not overlap. */
+export function buildCoverageGapsLayers(
+  descriptor: CoverageGapsLayerDescriptor,
+  { color, elevation }: AreaLayerInput,
+): Layer[] {
+  if (descriptor.polygons.length === 0) return [];
+  return [
+    new SolidPolygonLayer<{ polygon: [number, number, number][][] }>({
+      id: 'coverage-gaps-fill',
+      data: descriptor.polygons.map((rings) => ({ polygon: lifted(rings, elevation) })),
+      getPolygon: (d) => d.polygon,
+      getFillColor: withAlpha(color(descriptor.colorToken), GAPS_ALPHA),
+      parameters: { depthCompare: 'always' as const },
     }),
   ];
 }

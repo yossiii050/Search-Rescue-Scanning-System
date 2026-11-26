@@ -1,9 +1,14 @@
 export type {
+  CoverageGapsLayerDescriptor,
+  CoverageGroup,
+  CoverageLayerDescriptor,
+  CoveragePolygon,
   LayerDescriptor,
   LayerId,
   MarkerShape,
   ParticipantMarker,
   ParticipantsLayerDescriptor,
+  PolygonRings,
   ReferencePointsLayerDescriptor,
   SearchAreaLayerDescriptor,
 } from './model/layer-descriptors';

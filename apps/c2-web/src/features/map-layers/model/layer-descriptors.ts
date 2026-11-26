@@ -8,7 +8,13 @@
 export type MarkerShape = 'dot' | 'ring' | 'cross' | 'diamond';
 
 /** Layer ids, in drawing order from the bottom (FR-702). They are also the keys of the layer visibility. */
-export const LAYER_IDS = ['search-area', 'reference-points', 'participants'] as const;
+export const LAYER_IDS = [
+  'search-area',
+  'coverage-gaps',
+  'coverage',
+  'reference-points',
+  'participants',
+] as const;
 export type LayerId = (typeof LAYER_IDS)[number];
 
 export interface ParticipantMarker {
@@ -55,8 +61,51 @@ export interface SearchAreaLayerDescriptor {
   colorToken: string;
 }
 
-/** Grows with each layer (tasks, coverage, gaps later). */
+/** One ring of a polygon, closed, as `[lon, lat]`. The first ring of a polygon is its outline, the others are holes. */
+export type PolygonRings = readonly (readonly (readonly [lon: number, lat: number])[])[];
+
+/** One polygon of a coverage item (a `MultiPolygon` item gives one per part). */
+export interface CoveragePolygon {
+  /** itemId of the coverage item the polygon belongs to. */
+  id: string;
+  rings: PolygonRings;
+}
+
+/**
+ * The coverage of one participation, split by quality (FR-605). A group keeps its identity (and so do its arrays)
+ * while its items do not change, so the renderer redraws only the participations whose coverage changed.
+ */
+export interface CoverageGroup {
+  /** participationId */
+  id: string;
+  normal: readonly CoveragePolygon[];
+  /** Coverage from reports between the low-accuracy and the rejection threshold: counted, but drawn distinctly (FR-605 AC 1). */
+  lowAccuracy: readonly CoveragePolygon[];
+}
+
+/**
+ * The swept area (FR-601): an estimate, never proof that an area was searched (FR-610). Overlapping polygons are drawn as one area, so
+ * overlap never looks like more coverage (FR-608: it is counted once).
+ */
+export interface CoverageLayerDescriptor {
+  kind: 'coverage';
+  id: 'coverage';
+  groups: readonly CoverageGroup[];
+  normalColorToken: string;
+  lowAccuracyColorToken: string;
+}
+
+/** The part of the search area that is not covered yet (FR-614), as computed by the server (ICD-002 section 5.7). An estimate too. */
+export interface CoverageGapsLayerDescriptor {
+  kind: 'coverage-gaps';
+  id: 'coverage-gaps';
+  polygons: readonly PolygonRings[];
+  colorToken: string;
+}
+
 export type LayerDescriptor =
   | SearchAreaLayerDescriptor
+  | CoverageGapsLayerDescriptor
+  | CoverageLayerDescriptor
   | ReferencePointsLayerDescriptor
   | ParticipantsLayerDescriptor;

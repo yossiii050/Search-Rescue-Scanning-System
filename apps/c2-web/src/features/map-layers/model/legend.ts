@@ -11,19 +11,37 @@ export type LegendSymbol =
   | 'participant-simulated'
   | 'participant-low-accuracy'
   | 'search-area'
-  | 'reference-point';
+  | 'reference-point'
+  | 'coverage-normal'
+  | 'coverage-low-accuracy'
+  | 'coverage-gaps';
 
 export interface LegendEntry {
   layerId: LayerId;
   /** Whether the layer is shown until the user changes it. */
   defaultVisible: boolean;
   symbols: readonly LegendSymbol[];
+  /** Coverage and gaps are estimates, never proof of what was searched: the legend says so next to the toggle (FR-610 AC 1). */
+  isEstimate: boolean;
 }
 
 /** One entry per layer, bottom layer first (FR-702 AC 2). The model lives here, the component in `panels` (conventions §2.2). */
 export const LEGEND: readonly LegendEntry[] = [
-  { layerId: 'search-area', defaultVisible: true, symbols: ['search-area'] },
-  { layerId: 'reference-points', defaultVisible: true, symbols: ['reference-point'] },
+  { layerId: 'search-area', defaultVisible: true, symbols: ['search-area'], isEstimate: false },
+  // The uncovered part is for looking at on demand (demo step 3): off until it is switched on.
+  { layerId: 'coverage-gaps', defaultVisible: false, symbols: ['coverage-gaps'], isEstimate: true },
+  {
+    layerId: 'coverage',
+    defaultVisible: true,
+    symbols: ['coverage-normal', 'coverage-low-accuracy'],
+    isEstimate: true,
+  },
+  {
+    layerId: 'reference-points',
+    defaultVisible: true,
+    symbols: ['reference-point'],
+    isEstimate: false,
+  },
   {
     layerId: 'participants',
     defaultVisible: true,
@@ -34,5 +52,6 @@ export const LEGEND: readonly LegendEntry[] = [
       'participant-simulated',
       'participant-low-accuracy',
     ],
+    isEstimate: false,
   },
 ];
