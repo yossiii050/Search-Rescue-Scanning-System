@@ -2,7 +2,7 @@
  
 | Field | Value |
 |---|---|
-| Version | Draft v0.3 |
+| Version | Draft v0.4 |
 | Date | 2026-11-26 |
 | Provider | `realtime-gateway` (live messages); `telemetry`, `coverage`, `operations` (snapshots), through the edge gateway |
 | Consumer | C2 web app |
@@ -16,6 +16,7 @@
 | 0.1 | 2026-11-25 | First draft. |
 | 0.2 | 2026-11-25 | Sprint 2 planning (all changes additive): merged messages carry `fromSeq` and the gateway flushes pending position batches before other messages of the same stream (§1, §3, §5.1); `subscribeIncident` returns `serverTime` and the client keeps a server-clock offset (§2.1, resolves OQ-014 part 1); client recovery policy (§1.1, resolves OQ-011); `MockFeed` rebases fixture times (§6, resolves OQ-014 part 2); operations-stream producer events defined in ICD-004. |
 | 0.3 | 2026-11-26 | Sprint 3 planning (all changes additive): coverage stream served by `coverage` (§1); optional `gaps` in the coverage snapshot (§4) and new message `coverage.gaps.v1` (§5.7, FR-614); raw-track endpoint (§4.2, FR-611); optional `sweepWidthM` on `CoverageItem` and message splitting rule (§5.3, ADR-0018); `serverTime` documented as optional in the v1 schema (§2, resolves OQ-017); fixture `coverage` snapshot stays optional (§6, resolves OQ-008). |
+| 0.4 | 2026-11-26 | Clarifications from Sprint 2 implementation (resolves OQ-020, no wire change): the `subscribeIncident` sequences are informational (§2); a stream is unavailable only by its snapshot response (§1.1 rule 4); source-flag changes travel on `participant.comm-status.v1` (§5.2); `reasonCode` catalog of `stream.resync-required.v1` (§5.6). |
 
 The C2 keeps a live picture by loading a **snapshot** per stream and applying **live messages** in sequence. Live delivery is a speed channel; the snapshot is the recovery path (ADR-0005).
  
@@ -48,7 +49,7 @@ Client behavior (not a wire contract), recorded so that every C2 implementation 
 1. **Resync limit.** After 3 consecutive resyncs of a stream that still end in a gap, the stream becomes `failed`. A failed snapshot load also makes the stream `failed`.
 2. **Retry.** A `failed` stream is retried automatically with exponential backoff: first retry after 1 s, doubling each attempt, capped at 30 s, with ±20% jitter. A successful snapshot load resets the backoff.
 3. **Hub connection.** A lost hub connection is re-established with the same backoff. After reconnection the client subscribes again and resyncs every stream (section 1 steps 1–3). Together with rule 2 this meets NFR-801 (reconnection within 30 s of the component's recovery).
-4. **Unavailable streams.** A stream the provider does not serve yet (for example `coverage` before the coverage sprint: the snapshot returns `503` with `reasonCode` `stream.unavailable`, and `subscribeIncident` returns sequence `0` for it) is `unavailable`; its messages are ignored and it is not retried until the next hub (re)subscription.
+4. **Unavailable streams.** A stream the provider does not serve yet (its snapshot returns `503` with `reasonCode` `stream.unavailable`) is `unavailable`. The snapshot response is the only signal: a sequence `0` in the `subscribeIncident` result does not mean unavailable (§2). The messages of an unavailable stream are ignored, and it is not retried until the next hub (re)subscription.
 5. **Unknown message types** advance the stream sequence and change nothing (section 6).
 6. **Health indication.** The C2 shows the operator a connection/stream-health indication whenever the hub is disconnected or any served stream is resyncing or `failed`, so a stale picture is never presented as live.
 ## 2. Hub
@@ -63,7 +64,7 @@ Client behavior (not a wire contract), recorded so that every C2 implementation 
  
 | Method | Arguments | Returns | Notes |
 |---|---|---|---|
-| `subscribeIncident` | `incidentId` | `{ streams: { telemetry: seq, coverage: seq, operations: seq }, serverTime }` (current sequence per stream; `serverTime` in strict form) | Adds the connection to the incident's C2 group. Rejected without `c2.view`. `serverTime` added in v0.2. It is **optional in the v1 schema** (a new required property would break ADR-0004 additivity); every v0.2+ server sends it, and a client that receives no `serverTime` uses offset 0 (§2.1). It becomes required in v2 (resolves OQ-017). |
+| `subscribeIncident` | `incidentId` | `{ streams: { telemetry: seq, coverage: seq, operations: seq }, serverTime }` (current sequence per stream; `serverTime` in strict form) | Adds the connection to the incident's C2 group. Rejected without `c2.view`. The returned sequences are **informational**: the gateway is stateless (ADR-0005) and returns the highest sequence per stream it has seen since it started, `0` before that. Clients sequence from the snapshot `asOfSeq` only (§1), never from this result (v0.4, OQ-020). `serverTime` added in v0.2. It is **optional in the v1 schema** (a new required property would break ADR-0004 additivity); every v0.2+ server sends it, and a client that receives no `serverTime` uses offset 0 (§2.1). It becomes required in v2 (resolves OQ-017). |
 | `unsubscribeIncident` | `incidentId` | — | |
  
 **Server → client method**
@@ -178,6 +179,8 @@ Display rule: the C2 animates between received positions and never extrapolates 
 | `lastDataReceivedAt` | time | Yes | |
 | `sourceFlags` | string[] | Optional | `clock-skew` (FR-507), `mock-location`. |
 
+Source-flag changes (ICD-003 §3.3) have no live message of their own. The gateway keeps the last known comm status and active flags per participation in memory: when the comm status is known, a flag change is sent as `participant.comm-status.v1` with the full current `sourceFlags`; otherwise (for example right after a gateway restart) the event is absorbed and the next message of the stream covers its sequence with `fromSeq` (§1), so the client sees no false gap. The telemetry snapshot always carries the current flags (§4.1). Documented in v0.4 (OQ-020); a self-contained flag event is ICD3-OP-1.
+
 ### 5.3 `coverage.updated.v1` (stream `coverage`)
 
 | Field | Type | Req. | Description |
@@ -249,7 +252,7 @@ No `seq`. The client reloads that stream's snapshot.
 | Field | Type | Req. | Description |
 |---|---|---|---|
 | `stream` | string | Yes | |
-| `reasonCode` | string | Yes | |
+| `reasonCode` | string | Yes | Open catalog (v0.4). `stream.gap-detected`: the gateway detected a skipped producer sequence, or its bus consumer started or restarted, so it may have missed messages of that stream. Clients handle every code the same way (reload the snapshot). |
 
 ### 5.7 `coverage.gaps.v1` (stream `coverage`)
 

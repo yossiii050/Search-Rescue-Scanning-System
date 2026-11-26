@@ -102,7 +102,7 @@ Per-incident worker (at most one cycle per second): recompute dirty buckets and 
 
 **S3-08: `realtime-gateway`: coverage stream.** Owner: `services/realtime-gateway`.
 Consume `sar.coverage.*`; forward `coverage.updated.v1` and `coverage.gaps.v1` (not batched); `subscribeIncident` returns the current coverage sequence; send `stream.resync-required.v1` for the coverage stream on a consumer gap or restart.
-- AC: 1. Every sent message validates against `c2-realtime.v1.yaml`. 2. Messages leave in ascending `seq` per incident. 3. Two C2 connections receive the same messages (FR-708). 4. `subscribeIncident` returns a non-zero coverage sequence once coverage exists.
+- AC: 1. Every sent message validates against `c2-realtime.v1.yaml`. 2. Messages leave in ascending `seq` per incident. 3. Two C2 connections receive the same messages (FR-708). 4. After a gateway restart, subscribed clients receive `stream.resync-required.v1` (`stream.gap-detected`) for the coverage stream; `subscribeIncident` returns the highest coverage sequence seen since start (informational, ICD-002 v0.4 §2; OQ-020).
 - Dependencies: S3-01, S3-06 (event contract only; tests use published examples).
 
 **S3-09: `edge-gateway`: coverage routes.** Owner: `edge-gateway`.

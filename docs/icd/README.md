@@ -7,7 +7,7 @@ Each ICD describes one interface in prose. The machine-readable specifications i
 | ICD | Interface | Provider → Consumer | Spec | Status |
 |---|---|---|---|---|
 | [ICD-001](icd-001-location-telemetry.md) | Location telemetry: routine batches, priority events, downlink | Location sources (mobile, simulator, future) → `telemetry` | `contracts/openapi/telemetry.v1.yaml` | Draft v0.2 |
-| [ICD-002](icd-002-c2-realtime.md) | C2 real-time feed: snapshots and live messages | `realtime-gateway` (+ snapshot endpoints) → C2 web | `contracts/asyncapi/c2-realtime.v1.yaml`; snapshots: `contracts/openapi/telemetry.v1.yaml`, `contracts/openapi/coverage.v1.yaml`, `contracts/openapi/operations.v1.yaml` | Draft v0.3 |
+| [ICD-002](icd-002-c2-realtime.md) | C2 real-time feed: snapshots and live messages | `realtime-gateway` (+ snapshot endpoints) → C2 web | `contracts/asyncapi/c2-realtime.v1.yaml`; snapshots: `contracts/openapi/telemetry.v1.yaml`, `contracts/openapi/coverage.v1.yaml`, `contracts/openapi/operations.v1.yaml` | Draft v0.4 |
 | [ICD-003](icd-003-telemetry-and-coverage-events.md) | Bus events: telemetry and coverage | `telemetry`, `coverage` → `coverage`, `realtime-gateway`, `operations` | `contracts/asyncapi/bus-telemetry.v1.yaml` | Draft v0.2 |
 | [ICD-004](icd-004-operations-events-and-api.md) | Operations bus events and minimal API (Sprint 3 subset) | `operations` → `telemetry`, `coverage`, `realtime-gateway` (events); simulator, demo tooling (API) | `contracts/openapi/operations.v1.yaml`, `contracts/asyncapi/bus-operations.v1.yaml` | Draft v0.2 |
  
