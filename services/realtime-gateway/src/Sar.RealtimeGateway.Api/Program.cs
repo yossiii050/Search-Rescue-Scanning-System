@@ -13,7 +13,11 @@ builder.AddServiceDefaults("realtime-gateway");
 builder.AddSarAuthorization();
 builder.Services.AddEventBus();
 
-builder.Services.AddSignalR(options => options.AddFilter<CapabilityHubFilter>())
+builder.Services.AddSignalR(options =>
+    {
+        options.AddFilter<RefreshCapabilitiesHubFilter>(); // before the capability check
+        options.AddFilter<CapabilityHubFilter>();
+    })
     .AddJsonProtocol(options => options.PayloadSerializerOptions = new System.Text.Json.JsonSerializerOptions(ContractJson.Options));
 builder.Services.AddSingleton<SubscriptionRegistry>();
 

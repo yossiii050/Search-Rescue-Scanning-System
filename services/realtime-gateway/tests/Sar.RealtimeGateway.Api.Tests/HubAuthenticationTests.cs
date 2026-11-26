@@ -81,6 +81,22 @@ public sealed class HubAuthenticationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_role_assigned_while_the_connection_is_open_applies_to_the_next_call_on_the_same_connection()
+    {
+        var (user, token) = await UserAsync();
+        var incident = Guid.NewGuid();
+        await _factory.KnowAsync(incident);
+        await using var connection = _factory.ConnectWithToken(token);
+        await connection.StartAsync();
+        await Assert.ThrowsAsync<HubException>(() => connection.InvokeAsync<JsonElement>("subscribeIncident", incident));
+
+        await _factory.Bus.DeliverIdentityAsync("sar.identity.user-roles-changed.v1", user, 2, roles: ["c2-operator"]);
+
+        var result = await connection.InvokeAsync<JsonElement>("subscribeIncident", incident);
+        Assert.True(ContractSchemas.Validate("c2", "SubscribeIncidentResult", result.GetRawText()).IsValid);
+    }
+
+    [Fact]
     public async Task An_incident_that_arrives_just_after_the_subscription_is_waited_for()
     {
         var (_, token) = await UserAsync(["c2-operator"]);
