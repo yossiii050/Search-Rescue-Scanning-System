@@ -121,6 +121,39 @@ public sealed class SecurityEventTests
     }
 
     [Fact]
+    public async Task An_event_exactly_at_the_edge_of_the_overlap_is_read_and_one_that_shows_up_late_inside_it_is_not_lost()
+    {
+        var pulledUntil = _time.GetUtcNow();
+        _store.PulledUntil = pulledUntil;
+        var overlap = new SecurityEventOptions().Overlap;
+        _keycloak.Events.Add(new KeycloakEvent("edge", pulledUntil - overlap, "LOGIN", Guid.NewGuid(), "c", "1.1.1.1", null));
+        _keycloak.Events.Add(new KeycloakEvent("outside", pulledUntil - overlap - TimeSpan.FromMilliseconds(1), "LOGIN", Guid.NewGuid(), "c", "1.1.1.1", null));
+        _time.Advance(TimeSpan.FromSeconds(10));
+        await Puller().RunAsync(CancellationToken.None);
+        Assert.Equal(["edge"], _store.Records.Keys);
+
+        // An event stamped before the last run that Keycloak only exposes afterwards is picked up by the overlap of the next run.
+        _keycloak.Events.Add(new KeycloakEvent("late", pulledUntil + TimeSpan.FromSeconds(2), "LOGIN", Guid.NewGuid(), "c", "1.1.1.1", null));
+        _time.Advance(TimeSpan.FromSeconds(10));
+        await Puller().RunAsync(CancellationToken.None);
+
+        Assert.Contains("late", _store.Records.Keys);
+        Assert.Equal(2, _store.Records.Count);
+    }
+
+    [Fact]
+    public async Task More_events_than_one_batch_are_all_stored()
+    {
+        for (var i = 0; i < 450; i++)
+        {
+            _keycloak.Events.Add(Event("LOGIN", id: $"e{i}", ago: TimeSpan.FromSeconds(i + 1)));
+        }
+
+        Assert.Equal(450, await Puller().RunAsync(CancellationToken.None));
+        Assert.Equal(450, _store.Records.Count);
+    }
+
+    [Fact]
     public async Task Events_older_than_the_checkpoint_and_the_overlap_are_not_read_again()
     {
         _store.PulledUntil = _time.GetUtcNow();

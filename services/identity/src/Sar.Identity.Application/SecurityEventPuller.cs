@@ -98,23 +98,33 @@ public sealed partial class SecurityEventPuller(
         var pulledUntil = await store.GetPulledUntilAsync(cancellationToken).ConfigureAwait(false);
         var since = pulledUntil is null ? DateTimeOffset.UnixEpoch : pulledUntil.Value - options.Value.Overlap;
 
-        var records = new List<SecurityEventRecord>();
+        var batch = new List<SecurityEventRecord>(BatchSize);
+        var read = 0;
+        var added = 0;
         await foreach (var keycloakEvent in keycloak.ListEventsAsync(since, cancellationToken).ConfigureAwait(false))
         {
-            if (SecurityEventMapper.Map(keycloakEvent) is { } record)
+            if (SecurityEventMapper.Map(keycloakEvent) is not { } record)
             {
-                records.Add(record);
+                continue;
+            }
+
+            read++;
+            batch.Add(record);
+            if (batch.Count == BatchSize)
+            {
+                // Stored as the pages arrive, so a long outage does not hold every event in memory.
+                added += await store.AddNewAsync(batch, cancellationToken).ConfigureAwait(false);
+                batch.Clear();
             }
         }
 
-        var added = 0;
-        foreach (var batch in records.Chunk(BatchSize))
+        if (batch.Count > 0)
         {
             added += await store.AddNewAsync(batch, cancellationToken).ConfigureAwait(false);
         }
 
         await store.SetPulledUntilAsync(started, cancellationToken).ConfigureAwait(false);
-        LogRun(records.Count, added);
+        LogRun(read, added);
         return added;
     }
 

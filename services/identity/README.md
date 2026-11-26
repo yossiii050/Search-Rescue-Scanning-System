@@ -46,6 +46,7 @@ Blocking the last active holder of a role-management capability is refused with 
 - **Once per event:** the key is the Keycloak event id (a hash of its fields when Keycloak sends none) and the insert is `ON CONFLICT DO NOTHING`, so an overlap of `Sar:Identity:SecurityEvents:Overlap` (2 min) between pulls loses and duplicates nothing.
 - **Keycloak down:** the pull fails, the checkpoint stays, and the next successful pull reads the whole period again (Keycloak keeps events 7 days; the admin API filters by day, the exact cut is made here).
 - `GET /v1/security-events` (`audit.view`): filters `userId`, `kind`, `from`, `to`, cursor paging, newest first. Read-only; the table is append-only like the audit trail.
+- **Assumptions:** identity and Keycloak clocks agree to well within the overlap (NTP); the admin API is asked for the day before the cut (it filters by day in the Keycloak host's time zone) and the exact cut is made here; Keycloak's event `id` is the key (a field hash is the fallback). A failed login of an existing account carries its user id and one of an unknown name does not: this is visible to `audit.view` holders only and is kept as an audit aid. The table has no retention yet (ICD5-OP-2).
 - Rejections by `libs/authorization` are structured `Sar.Security` log records of every service, not table rows (ADR-0019 rule 11).
 
 ## Structure

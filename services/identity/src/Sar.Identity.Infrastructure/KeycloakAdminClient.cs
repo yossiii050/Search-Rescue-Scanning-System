@@ -77,9 +77,9 @@ internal sealed class KeycloakAdminClient(HttpClient http, IOptions<KeycloakOpti
 
     public async IAsyncEnumerable<KeycloakEvent> ListEventsAsync(DateTimeOffset since, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        // The admin API filters by day only; the exact cut is made here. Events come newest first, so reading stops at the first one before <since>.
+        // The admin API filters by day only, in the time zone of the Keycloak host: the day before is asked for and the exact cut is made here. Events come newest first, so reading stops at the first one before <since>.
         var types = string.Concat(LoginEventTypes.Select(t => $"&type={t}"));
-        var day = since.UtcDateTime.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        var day = since.UtcDateTime.Date.AddDays(-1).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
         for (var first = 0; ; first += PageSize)
         {
             using var response = await SendAsync(HttpMethod.Get, $"{Realm}/events?first={first}&max={PageSize}&dateFrom={day}{types}", null, cancellationToken).ConfigureAwait(false);

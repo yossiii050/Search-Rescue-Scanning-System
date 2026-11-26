@@ -75,7 +75,7 @@ public sealed class SecurityEventTests(InfrastructureFixture infra, KeycloakFixt
         Assert.True(DateTimeOffset.UtcNow - failed.GetProperty("time").GetDateTimeOffset() < TimeSpan.FromMinutes(5));
         var revoked = events.Single(e => e.GetProperty("kind").GetString() == "session-revoked");
         Assert.Equal("user.blocked", revoked.GetProperty("reasonCode").GetString());
-        Assert.NotEqual(Guid.Empty, adminUser.Id);
+        Assert.NotEqual(Guid.Empty, adminUser.Id); // the administrator exists only to read the log
     }
 
     [Fact]
@@ -106,8 +106,14 @@ public sealed class SecurityEventTests(InfrastructureFixture infra, KeycloakFixt
         await using var db = await Database.OpenAsync(factory.ConnectionString);
         var accessToken = grant.Body.GetProperty("access_token").GetString()!;
 
-        Assert.Equal(0, await db.ScalarAsync($"SELECT count(*) FROM security_events WHERE security_events::text ILIKE '%{member.Username}%' OR security_events::text ILIKE '%{WrongPassword}%' OR security_events::text ILIKE '%{member.Password}%' OR security_events::text ILIKE '%{accessToken[..40]}%'"));
-        Assert.DoesNotContain(factory.Logs, line => line.Contains(WrongPassword, StringComparison.Ordinal) || line.Contains(member.Password, StringComparison.Ordinal) || line.Contains(accessToken[..40], StringComparison.Ordinal));
+        Assert.Equal(0, await db.ScalarAsync($"SELECT count(*) FROM security_events WHERE security_events::text ILIKE '%{member.Username}%' OR security_events::text ILIKE '%{WrongPassword}%' OR security_events::text ILIKE '%{member.Password}%' OR security_events::text ILIKE '%{accessToken.Split('.')[1][10..50]}%'"));
+        var payload = accessToken.Split('.')[1][10..50];
+        var refreshToken = grant.Body.GetProperty("refresh_token").GetString()!.Split('.')[1][10..50];
+        Assert.DoesNotContain(factory.Logs, line => line.Contains(WrongPassword, StringComparison.Ordinal)
+            || line.Contains(member.Password, StringComparison.Ordinal)
+            || line.Contains(member.Username, StringComparison.Ordinal)
+            || line.Contains(payload, StringComparison.Ordinal)
+            || line.Contains(refreshToken, StringComparison.Ordinal));
     }
 
     [Fact]
