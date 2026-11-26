@@ -6,7 +6,8 @@ namespace Sar.EdgeGateway.Api;
 
 /// <summary>
 /// Builds the YARP routes and clusters from validated <see cref="EdgeGatewayOptions"/>.
-/// The coverage snapshot and raw tracks go to <c>coverage</c> (ICD-002 sections 4 and 4.2, S3-09).
+/// The coverage snapshot and raw tracks go to <c>coverage</c> (ICD-002 sections 4 and 4.2, S3-09). The identity API goes to
+/// <c>identity</c> and Keycloak is proxied under <c>/auth</c> (S4-11); login endpoints are rate limited.
 /// </summary>
 internal sealed class EdgeGatewayProxyConfigProvider : IProxyConfigProvider
 {
@@ -82,6 +83,68 @@ internal sealed class EdgeGatewayProxyConfigProvider : IProxyConfigProvider
                 CorsPolicy = EdgeGatewayCorsExtensions.PolicyName,
                 Match = new RouteMatch { Path = "/hubs/c2/{**catch-all}" },
             },
+
+            new()
+            {
+                RouteId = "identity-me",
+                ClusterId = "identity",
+                CorsPolicy = EdgeGatewayCorsExtensions.PolicyName,
+                Match = new RouteMatch { Path = "/v1/me" },
+            },
+            new()
+            {
+                RouteId = "identity-users",
+                ClusterId = "identity",
+                CorsPolicy = EdgeGatewayCorsExtensions.PolicyName,
+                Match = new RouteMatch { Path = "/v1/users/{**catch-all}" },
+            },
+            new()
+            {
+                RouteId = "identity-qualifications",
+                ClusterId = "identity",
+                CorsPolicy = EdgeGatewayCorsExtensions.PolicyName,
+                Match = new RouteMatch { Path = "/v1/qualifications/{**catch-all}" },
+            },
+            new()
+            {
+                RouteId = "identity-audit",
+                ClusterId = "identity",
+                CorsPolicy = EdgeGatewayCorsExtensions.PolicyName,
+                Match = new RouteMatch { Path = "/v1/audit/{**catch-all}" },
+            },
+            new()
+            {
+                RouteId = "identity-security-events",
+                ClusterId = "identity",
+                CorsPolicy = EdgeGatewayCorsExtensions.PolicyName,
+                Match = new RouteMatch { Path = "/v1/security-events" },
+            },
+            new()
+            {
+                RouteId = "keycloak-login-form",
+                ClusterId = "keycloak",
+                CorsPolicy = EdgeGatewayCorsExtensions.PolicyName,
+                RateLimiterPolicy = EdgeGatewayRateLimitExtensions.LoginPolicy,
+                Order = 0,
+                Match = new RouteMatch { Path = "/auth/realms/{realm}/login-actions/authenticate" },
+            },
+            new()
+            {
+                RouteId = "keycloak-token",
+                ClusterId = "keycloak",
+                CorsPolicy = EdgeGatewayCorsExtensions.PolicyName,
+                RateLimiterPolicy = EdgeGatewayRateLimitExtensions.LoginPolicy,
+                Order = 0,
+                Match = new RouteMatch { Path = "/auth/realms/{realm}/protocol/openid-connect/token" },
+            },
+            new()
+            {
+                RouteId = "keycloak",
+                ClusterId = "keycloak",
+                CorsPolicy = EdgeGatewayCorsExtensions.PolicyName,
+                Order = 10,
+                Match = new RouteMatch { Path = "/auth/{**catch-all}" },
+            },
         };
 
         var clusters = new List<ClusterConfig>
@@ -91,6 +154,8 @@ internal sealed class EdgeGatewayProxyConfigProvider : IProxyConfigProvider
             BuildCluster("realtime-gateway", value.RealtimeGatewayBaseUrl),
             BuildCluster("simulator", value.SimulatorBaseUrl),
             BuildCluster("coverage", value.CoverageBaseUrl),
+            BuildCluster("identity", value.IdentityBaseUrl),
+            BuildCluster("keycloak", value.KeycloakBaseUrl),
         };
 
         _config = new InMemoryProxyConfig(routes, clusters);

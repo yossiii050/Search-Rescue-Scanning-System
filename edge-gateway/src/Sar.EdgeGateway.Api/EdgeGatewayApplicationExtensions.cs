@@ -14,6 +14,7 @@ internal static class EdgeGatewayApplicationExtensions
         builder.AddServiceDefaults("edge-gateway");
         builder.Services.AddValidatedOptions<EdgeGatewayOptions>(EdgeGatewayOptions.Section);
         builder.Services.AddEdgeGatewayCors();
+        builder.Services.AddEdgeGatewayRateLimit();
         builder.Services.AddSingleton<IProxyConfigProvider, EdgeGatewayProxyConfigProvider>();
         builder.Services.AddReverseProxy();
         return builder;
@@ -24,6 +25,7 @@ internal static class EdgeGatewayApplicationExtensions
         app.UseServiceDefaults();
         app.UseCors(EdgeGatewayCorsExtensions.PolicyName);
         app.UseWebSocketOriginCheck();
+        app.UseRateLimiter();
         app.MapReverseProxy();
         return app;
     }

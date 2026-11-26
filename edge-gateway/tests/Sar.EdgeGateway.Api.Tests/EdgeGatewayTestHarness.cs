@@ -36,7 +36,7 @@ internal sealed class EdgeGatewayTestHarness : IAsyncDisposable
 
     public HttpClient CreateHttpClient() => new() { BaseAddress = GatewayAddress };
 
-    public static async Task<EdgeGatewayTestHarness> StartAsync(string[]? allowedOrigins = null)
+    public static async Task<EdgeGatewayTestHarness> StartAsync(string[]? allowedOrigins = null, int loginRateLimitPerMinute = 1000)
     {
         var apps = new List<WebApplication>();
         try
@@ -46,6 +46,8 @@ internal sealed class EdgeGatewayTestHarness : IAsyncDisposable
             var realtimeUrl = await StartStubUpstreamAsync(apps, "realtime-gateway", enableWebSockets: true);
             var simulatorUrl = await StartStubUpstreamAsync(apps, "simulator", enableWebSockets: false);
             var coverageUrl = await StartStubUpstreamAsync(apps, "coverage", enableWebSockets: false);
+            var identityUrl = await StartStubUpstreamAsync(apps, "identity", enableWebSockets: false);
+            var keycloakUrl = await StartStubUpstreamAsync(apps, "keycloak", enableWebSockets: false);
 
             var gatewayBuilder = WebApplication.CreateBuilder(new WebApplicationOptions
             {
@@ -62,6 +64,9 @@ internal sealed class EdgeGatewayTestHarness : IAsyncDisposable
                 ["Sar:EdgeGateway:RealtimeGatewayBaseUrl"] = realtimeUrl.ToString(),
                 ["Sar:EdgeGateway:SimulatorBaseUrl"] = simulatorUrl.ToString(),
                 ["Sar:EdgeGateway:CoverageBaseUrl"] = coverageUrl.ToString(),
+                ["Sar:EdgeGateway:IdentityBaseUrl"] = identityUrl.ToString(),
+                ["Sar:EdgeGateway:KeycloakBaseUrl"] = keycloakUrl.ToString(),
+                ["Sar:EdgeGateway:LoginRateLimitPerMinute"] = loginRateLimitPerMinute.ToString(System.Globalization.CultureInfo.InvariantCulture),
             };
             for (var i = 0; i < origins.Length; i++)
             {
@@ -145,6 +150,13 @@ internal sealed class EdgeGatewayTestHarness : IAsyncDisposable
             var requestBody = await reader.ReadToEndAsync(context.RequestAborted);
 
             context.Response.StatusCode = StatusCodes.Status200OK;
+
+            // Keycloak answers cross-origin requests itself (client web origins): the gateway must not add a second header.
+            if (upstreamName == "keycloak" && context.Request.Headers.Origin.ToString() is { Length: > 0 } origin)
+            {
+                context.Response.Headers.AccessControlAllowOrigin = origin;
+            }
+
             await context.Response.WriteAsJsonAsync(new
             {
                 upstream = upstreamName,
@@ -153,6 +165,8 @@ internal sealed class EdgeGatewayTestHarness : IAsyncDisposable
                 query = context.Request.QueryString.Value,
                 body = requestBody,
                 authorization = context.Request.Headers.Authorization.ToString(),
+                forwardedHost = context.Request.Headers["X-Forwarded-Host"].ToString(),
+                forwardedProto = context.Request.Headers["X-Forwarded-Proto"].ToString(),
             });
         });
 
