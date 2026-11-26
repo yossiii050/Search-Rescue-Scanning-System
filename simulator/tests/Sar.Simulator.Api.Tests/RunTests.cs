@@ -150,6 +150,7 @@ public sealed class RunTests : IClassFixture<SimulatorFactory>
         Assert.Equal(HttpStatusCode.OK, stop.StatusCode);
         var status = await ReadAsync<RunStatus>(stop);
         Assert.Equal("stopped", status.State);
+        Assert.All(status.Searchers, searcher => Assert.Equal("stopped", searcher.State));
         Assert.Null(status.CheckOutFailures);
         Assert.All(_factory.Backend.Participations().Where(p => p.IncidentId == incident), p => Assert.Equal("checked-out", p.State)); // FR-513
         var count = _factory.Backend.Seqs(run.Searchers[0].ParticipationId).Count;
