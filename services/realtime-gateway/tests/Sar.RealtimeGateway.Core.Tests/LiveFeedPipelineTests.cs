@@ -152,6 +152,44 @@ public sealed class LiveFeedPipelineTests
     }
 
     [Fact]
+    public async Task A_forced_flush_ends_the_window_and_the_next_batch_gets_a_full_window()
+    {
+        var (pipeline, sink, clock) = CreateWithClock();
+        await pipeline.HandleAsync(Reports(1, P1, (1, 1, 1)), default);
+        clock.Advance(TimeSpan.FromMilliseconds(400));
+        await pipeline.HandleAsync(CommStatus(2, P1, "no-comms"), default); // flushes the batch and ends its window
+        await pipeline.HandleAsync(Reports(3, P1, (2, 2, 2)), default); // a new window starts now
+
+        clock.Advance(TimeSpan.FromMilliseconds(150)); // 550 ms after the first batch started, 150 ms after the new one
+        await Task.Delay(50);
+        Assert.Equal(2, sink.Sent.Count); // the old timer must not flush the new batch early
+
+        clock.Advance(TimeSpan.FromMilliseconds(350));
+        await SettleAsync(sink, 3);
+        Assert.Equal(3, ((LiveMessagePositions)sink.Sent[2]).Seq);
+    }
+
+    [Fact]
+    public async Task A_failing_batch_flush_on_the_event_path_keeps_the_batch_and_the_redelivered_event_sends_it()
+    {
+        var (pipeline, sink, clock) = CreateWithClock();
+        await pipeline.HandleAsync(Reports(1, P1, (1, 1, 1)), default);
+        var comm = CommStatus(2, P1, "no-comms");
+        sink.Failure = new InvalidOperationException("down");
+
+        await Assert.ThrowsAsync<InvalidOperationException>(async () => await pipeline.HandleAsync(comm, default));
+        sink.Failure = null;
+        await pipeline.HandleAsync(comm, default);
+
+        Assert.Equal(2, sink.Sent.Count);
+        Assert.Equal(1, Assert.IsType<LiveMessagePositions>(sink.Sent[0]).Seq);
+        Assert.Equal(2, Assert.IsType<LiveMessageCommStatus>(sink.Sent[1]).Seq);
+        clock.Advance(Window * 2);
+        await Task.Delay(30);
+        Assert.Equal(2, sink.Sent.Count);
+    }
+
+    [Fact]
     public async Task A_batch_that_could_not_be_sent_is_kept_and_sent_in_the_next_window()
     {
         var (pipeline, sink, clock) = CreateWithClock();
@@ -170,7 +208,7 @@ public sealed class LiveFeedPipelineTests
     }
 
     [Fact]
-    public async Task The_client_algorithm_sees_no_false_gap_over_a_ten_minute_run_and_a_position_message_never_comes_faster_than_the_window()
+    public async Task The_client_algorithm_sees_no_false_gap_over_a_ten_minute_run_and_position_messages_without_a_forced_flush_are_a_window_apart()
     {
         // 10 simulated minutes: 20 participants report every 2 s (one event each, as the telemetry service publishes), a comm status
         // changes now and then, and a source flag arrives for a participation whose status is unknown (absorbed).
@@ -226,6 +264,16 @@ public sealed class LiveFeedPipelineTests
         Assert.Equal(seq, last); // everything produced reached the client
         var positionTimes = sink.Sent.OfType<LiveMessagePositions>().Select(m => m.Time).ToList();
         Assert.True(positionTimes.Count < 1300, $"{positionTimes.Count} position messages for 600 s"); // at most 1200 windows plus early flushes
+        // A position message that is not followed by a comm-status (a forced flush) came from a window of its own: it is at least one
+        // window after the previous position message.
+        for (var i = 1; i < sink.Sent.Count - 1; i++)
+        {
+            if (sink.Sent[i] is LiveMessagePositions now && sink.Sent[i - 1] is LiveMessagePositions before && sink.Sent[i + 1] is not LiveMessageCommStatus)
+            {
+                Assert.True(now.Time - before.Time >= Window, $"{before.Time:O} then {now.Time:O}");
+            }
+        }
+
         Assert.Equal(sink.Sent.OfType<LiveMessageCommStatus>().Count() + positionTimes.Count, sink.Sent.Count);
     }
 

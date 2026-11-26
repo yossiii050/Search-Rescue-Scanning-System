@@ -145,26 +145,45 @@ public sealed partial class LiveFeedPipeline(ILiveMessageSink sink, ISubscriptio
             batch.Latest[position.ParticipationId] = position;
         }
 
-        state.Timer ??= time.CreateTimer(_ => _ = FlushOnTimerAsync(state, incidentId), null, options.PositionBatchWindow, Timeout.InfiniteTimeSpan);
+        Arm(state, incidentId);
     }
 
-    private async Task FlushOnTimerAsync(StreamState state, Guid incidentId)
+    /// <summary>Starts the window timer of the pending batch unless one is running. The caller holds the stream lock.</summary>
+    private void Arm(StreamState state, Guid incidentId)
+    {
+        if (state.Timer is not null)
+        {
+            return;
+        }
+
+        // The callback knows which arming it belongs to: a callback that was waiting for the lock while a forced flush ended its
+        // window must not flush the next batch early (at most one message per window).
+        var token = new object();
+        state.TimerToken = token;
+        state.Timer = time.CreateTimer(_ => _ = FlushOnTimerAsync(state, incidentId, token), null, options.PositionBatchWindow, Timeout.InfiniteTimeSpan);
+    }
+
+    private async Task FlushOnTimerAsync(StreamState state, Guid incidentId, object token)
     {
         try
         {
             await state.Lock.WaitAsync().ConfigureAwait(false);
             try
             {
-                state.Timer?.Dispose();
-                state.Timer = null;
+                if (!ReferenceEquals(state.TimerToken, token))
+                {
+                    return; // this window ended already (forced flush, restart)
+                }
+
                 await FlushAsync(state, incidentId, CancellationToken.None).ConfigureAwait(false);
             }
             catch (Exception error)
             {
                 LogFlushFailed(error, incidentId);
-                if (state.Batch is not null && state.Timer is null)
+                if (state.Batch is not null && ReferenceEquals(state.TimerToken, token))
                 {
-                    state.Timer = time.CreateTimer(_ => _ = FlushOnTimerAsync(state, incidentId), null, options.PositionBatchWindow, Timeout.InfiniteTimeSpan);
+                    state.DisarmTimer();
+                    Arm(state, incidentId); // the batch is kept and retried in the next window
                 }
             }
             finally
@@ -186,8 +205,6 @@ public sealed partial class LiveFeedPipeline(ILiveMessageSink sink, ISubscriptio
             return;
         }
 
-        state.Timer?.Dispose();
-        state.Timer = null;
         var message = new LiveMessagePositions
         {
             IncidentId = incidentId,
@@ -197,7 +214,9 @@ public sealed partial class LiveFeedPipeline(ILiveMessageSink sink, ISubscriptio
             Data = new PositionsData { Items = [.. batch.Latest.Values] },
         };
         await sink.SendAsync(message, cancellationToken).ConfigureAwait(false);
-        state.Batch = null; // after the send: a failed send keeps the batch for the next window
+        // After the send: a failed send keeps the batch and its running (or re-armed) timer for the next window.
+        state.DisarmTimer();
+        state.Batch = null;
     }
 
     public void Dispose()
@@ -292,10 +311,18 @@ public sealed partial class LiveFeedPipeline(ILiveMessageSink sink, ISubscriptio
 
         public ITimer? Timer { get; set; }
 
-        public void DropBatch()
+        public object? TimerToken { get; set; }
+
+        public void DisarmTimer()
         {
             Timer?.Dispose();
             Timer = null;
+            TimerToken = null;
+        }
+
+        public void DropBatch()
+        {
+            DisarmTimer();
             Batch = null;
         }
     }
