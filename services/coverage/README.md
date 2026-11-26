@@ -18,6 +18,16 @@ Pure geometry, no I/O, no `Sar.*` references; the only dependency is NetTopology
 
 Choices not spelled out in the ADR (recorded in OQ-023): a segment belongs to the bucket of its start time; without a previous kept point a point is never an impossible jump; two reports at the same time and place have speed 0, at the same time and another place an infinite speed; the gap rule is checked before the speed rule. Geometry is returned in the local plane; `CoverageItems.ToWgs84` converts to `[lon, lat]`. Rounding to 7 decimals and simplification for transport (rule 15) are S3-05.
 
+## S3-05: aggregates, statistics, and gaps (`CoverageAggregate`, `SearchArea`, `TransportGeometry`)
+
+Still pure (no I/O). ADR-0018 rules 10 to 12 and 15:
+
+- `CoverageAggregate` keeps `U_all` and `U_normal` incrementally: after `Apply(upserted, removedItemIds)` the unions are `(U - R) + union(items inside R)`, with `R` the envelope of the old and new geometries of the changed items plus 1 m. `Recompute` rebuilds from scratch (restart, tests).
+- `Statistics()`: `coveredPct = area(U_all in S) / exact area of S`, `lowAccuracySharePct = area((U_all - U_normal) in S) / area(U_all in S)` (0 when nothing is covered). `CoverageStatistics.IsEstimate` is a constant `true` (FR-610).
+- `Gaps()`: `S - U_all`, simplified with a 1 m tolerance (0 gives the exact geometry); empty when the search area is fully covered.
+- `SearchArea.Circle`: exact area pi r^2 as denominator, 256-vertex polygon for clipping.
+- `TransportGeometry`: topology-preserving simplification at 0.25 m in the plane (Hausdorff distance within the tolerance), then WGS 84 `[lon, lat]` rounded to 7 decimals.
+
 ```bash
 dotnet test services/coverage/Sar.Coverage.sln
 ```
