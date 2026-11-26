@@ -323,6 +323,7 @@ public sealed class CoverageSettingsTests(InfrastructureFixture infra)
     public async Task Two_concurrent_changes_with_the_same_version_let_exactly_one_win()
     {
         await using var factory = await OperationsFactory.CreateAsync(infra);
+        await using var events = await EventListener.StartAsync(infra);
         using var client = factory.ClientFor("ic");
         var id = await OpenIncidentAsync(client);
 
@@ -331,6 +332,44 @@ public sealed class CoverageSettingsTests(InfrastructureFixture infra)
         Assert.Equal(1, responses.Count(r => r.StatusCode == HttpStatusCode.OK));
         Assert.Equal(3, responses.Count(r => r.StatusCode == HttpStatusCode.Conflict));
         Assert.Equal(2, await VersionAsync(client, id));
+
+        // The losers rolled back their sequence numbers and wrote no event: the next change is exactly sequence 3.
+        using var next = await PutAsync(client, id, """{"gapTimeSec":90}""", 2);
+        Assert.Equal(HttpStatusCode.OK, next.StatusCode);
+        var third = Data(await events.NextAsync(id, 3));
+        Assert.Equal(3, third.CoverageSettingsHistory!.Count);
+    }
+
+    [Fact]
+    public async Task A_version_conflict_takes_precedence_over_a_range_violation()
+    {
+        await using var factory = await OperationsFactory.CreateAsync(infra);
+        using var client = factory.ClientFor("ic");
+        var id = await OpenIncidentAsync(client);
+
+        using var response = await PutAsync(client, id, """{"sweepWidthM":1000}""", 5);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_closed_incident_cannot_change_its_settings()
+    {
+        await using var factory = await OperationsFactory.CreateAsync(infra);
+        using var client = factory.ClientFor("ic");
+        var id = await OpenIncidentAsync(client);
+        await using (var connection = new NpgsqlConnection(factory.ConnectionString))
+        {
+            await connection.OpenAsync();
+            await using var command = new NpgsqlCommand("UPDATE incident.incidents SET state = 'closed' WHERE id = @id", connection);
+            command.Parameters.AddWithValue("id", id);
+            await command.ExecuteNonQueryAsync();
+        }
+
+        using var response = await PutAsync(client, id, """{"sweepWidthM":40}""", 1);
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        Assert.Equal("incident.not-open", (await ReadAsync(response)).GetProperty("reasonCode").GetString());
     }
 
     // ---- AC 4: events validate; the C2 summary is unchanged ----
