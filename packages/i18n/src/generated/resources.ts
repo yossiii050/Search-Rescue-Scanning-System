@@ -113,6 +113,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         },
         "stream": {
           "gap-detected": "A gap in the sequence was detected, reloading"
+        },
+        "settings": {
+          "out-of-range": "A setting is outside its allowed range"
         }
       },
       "sourceType": {
@@ -126,7 +129,12 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "checked-out": "Checked out"
       },
       "status": {
-        "received": "Received"
+        "received": "Received",
+        "used": "Used for coverage",
+        "low-accuracy": "Low accuracy",
+        "excluded-accuracy": "Excluded: poor accuracy",
+        "excluded-jump": "Excluded: position jump",
+        "outside-window": "Outside the collection window"
       },
       "stream": {
         "control": "Control",
@@ -164,6 +172,11 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "check-out-confirmed": "Check-out confirmed",
         "priority-event-resolved": "Priority event resolved",
         "user-blocked": "User blocked"
+      },
+      "segmentFromPrevious": {
+        "coverage": "Coverage",
+        "gap": "Gap in the track",
+        "over-foot-speed": "Faster than on-foot speed"
       }
     },
     "common": {
@@ -327,6 +340,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         },
         "stream": {
           "gap-detected": "זוהתה פרצה ברצף, טוען מחדש"
+        },
+        "settings": {
+          "out-of-range": "הגדרה מחוץ לטווח המותר"
         }
       },
       "sourceType": {
@@ -340,7 +356,12 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "checked-out": "סיים ויצא"
       },
       "status": {
-        "received": "התקבל"
+        "received": "התקבל",
+        "used": "נספר בכיסוי",
+        "low-accuracy": "דיוק נמוך",
+        "excluded-accuracy": "הוחרג: דיוק ירוד",
+        "excluded-jump": "הוחרג: קפיצת מיקום",
+        "outside-window": "מחוץ לחלון האיסוף"
       },
       "stream": {
         "control": "בקרה",
@@ -378,6 +399,11 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "check-out-confirmed": "יציאה אושרה",
         "priority-event-resolved": "אירוע עדיפות טופל",
         "user-blocked": "משתמש נחסם"
+      },
+      "segmentFromPrevious": {
+        "coverage": "כיסוי",
+        "gap": "פער במסלול",
+        "over-foot-speed": "מהיר ממהירות הליכה"
       }
     },
     "common": {

@@ -1,0 +1,62 @@
+{
+  "asOfSeq": 7,
+  "items": [
+    {
+      "itemId": "c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e07",
+      "participationId": "7d3f9c1e-2a4b-4e6f-8a9b-0c1d2e3f4a02",
+      "sourceType": "simulator",
+      "type": "area",
+      "depth": "thorough",
+      "quality": "normal",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [34.9501, 31.0102],
+            [34.9511, 31.0102],
+            [34.9511, 31.0112],
+            [34.9501, 31.0112],
+            [34.9501, 31.0102]
+          ]
+        ]
+      },
+      "fromTime": "2026-11-25T08:00:00.000Z",
+      "toTime": "2026-11-25T08:15:30.125Z",
+      "sweepWidthM": 40
+    }
+  ],
+  "stats": {
+    "searchArea": {
+      "coveredPct": 12.5,
+      "lowAccuracySharePct": 3.1
+    },
+    "tasks": [],
+    "isEstimate": true
+  },
+  "gaps": {
+    "uncovered": {
+      "type": "MultiPolygon",
+      "coordinates": [
+        [
+          [
+            [34.9501, 31.0102],
+            [34.9511, 31.0102],
+            [34.9511, 31.0112],
+            [34.9501, 31.0112],
+            [34.9501, 31.0102]
+          ]
+        ],
+        [
+          [
+            [34.9521, 31.0102],
+            [34.9531, 31.0102],
+            [34.9531, 31.0112],
+            [34.9521, 31.0102]
+          ]
+        ]
+      ]
+    },
+    "computedAt": "2026-11-25T08:15:35.000Z",
+    "isEstimate": true
+  }
+}

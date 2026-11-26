@@ -318,7 +318,20 @@ export type AnyLiveMessage =
   | LiveMessageCoverageUpdated
   | LiveMessageParticipantUpserted
   | LiveMessageIncidentUpdated
-  | LiveMessageResyncRequired;
+  | LiveMessageResyncRequired
+  | LiveMessageCoverageGaps;
+/**
+ * `coverage.gaps.v1` on stream `coverage`.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "LiveMessageCoverageGaps".
+ */
+export type LiveMessageCoverageGaps = LiveMessage & {
+  type: "coverage.gaps.v1";
+  stream: "coverage";
+  data: CoverageGaps;
+  seq: number;
+};
 /**
  * Accepted LocationReport plus server fields (ICD-003 section 3.1).
  *
@@ -339,6 +352,15 @@ export type AcceptedReport = LocationReport & {
 export type PriorityEventReceivedData = PriorityEvent & {
   receivedAt: Time;
   deviceTime?: Time;
+};
+/**
+ * One version of the coverage settings with the time it took effect (ICD-004 section 2.2). All fields required.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "CoverageSettingsEntry".
+ */
+export type CoverageSettingsEntry = CoverageSettingsInput & {
+  effectiveFrom: Time;
 };
 
 /**
@@ -736,6 +758,10 @@ export interface CoverageItem {
    * Reserved (FR-615).
    */
   elevation?: Record<string, unknown>;
+  /**
+   * Largest sweep width used in the item (FR-612). Added in ICD-002 v0.3.
+   */
+  sweepWidthM?: number;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -833,6 +859,17 @@ export interface ResyncData {
   reasonCode: ReasonCode;
 }
 /**
+ * Uncovered part of the search area (ICD-002 section 5.7, FR-614). Always an estimate (FR-610).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "CoverageGaps".
+ */
+export interface CoverageGaps {
+  uncovered?: GeoJsonAreaGeometry;
+  computedAt: Time;
+  isEstimate: true;
+}
+/**
  * This interface was referenced by `Contracts`'s JSON-Schema
  * via the `definition` "SubscribeIncidentResult".
  */
@@ -881,6 +918,7 @@ export interface CoverageSnapshot {
   asOfSeq: number;
   items: CoverageItem[];
   stats: CoverageStats;
+  gaps?: CoverageGaps;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -922,6 +960,43 @@ export interface FixtureSnapshots {
   telemetry: TelemetrySnapshot;
   coverage?: CoverageSnapshot;
   operations: OperationsSnapshot;
+}
+/**
+ * One raw track point with its coverage status (ICD-002 section 4.2, FR-611).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "TrackPoint".
+ */
+export interface TrackPoint {
+  lat: number;
+  lon: number;
+  deviceTime: Time;
+  horizontalAccuracyM: number;
+  status: Code;
+  segmentFromPrevious?: Code;
+}
+/**
+ * Raw track of one participation (ICD-002 section 4.2).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "ParticipantTrack".
+ */
+export interface ParticipantTrack {
+  participationId: Uuid;
+  /**
+   * In ascending `deviceTime`.
+   */
+  points: TrackPoint[];
+}
+/**
+ * Response of `GET /v1/c2/incidents/{incidentId}/tracks` (ICD-002 section 4.2).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "TracksResponse".
+ */
+export interface TracksResponse {
+  tracks: ParticipantTrack[];
+  nextFromTime: Time;
 }
 /**
  * CloudEvents attribute model (ADR-0004 rule 2, ICD-003 section 1).
@@ -1002,6 +1077,39 @@ export interface OpenIncidentRequest {
   name: string;
   primaryReferencePoint: LatLon;
   mode?: Code;
+  coverageSettings?: CoverageSettingsInput;
+}
+/**
+ * Coverage settings of an incident (ICD-004 section 1.6; NFR-402, FR-612). All fields optional: an absent field keeps its current value (or the deployment default when opening). Allowed ranges are deployment configuration (initial values in ICD-004 section 1.6) and are enforced by the producer (`422 settings.out-of-range`); the schema only requires positive numbers.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "CoverageSettingsInput".
+ */
+export interface CoverageSettingsInput {
+  /**
+   * Incident default sweep width in meters (FR-601, FR-612). Initial default 20.
+   */
+  sweepWidthM?: number;
+  /**
+   * Reports with worse accuracy add no coverage (FR-603). Initial default 50; greater than `lowAccuracyThresholdM` (checked by the producer at runtime).
+   */
+  rejectionAccuracyM?: number;
+  /**
+   * On-foot speed limit (FR-604). Initial default 10.
+   */
+  onFootSpeedThresholdKmh?: number;
+  /**
+   * Maximum plausible speed (FR-603). Initial default 150; greater than `onFootSpeedThresholdKmh` (checked by the producer at runtime).
+   */
+  maxPlausibleSpeedKmh?: number;
+  /**
+   * Gap time (FR-606). Initial default 120.
+   */
+  gapTimeSec?: number;
+  /**
+   * Gap distance in meters (FR-606). Initial default 100.
+   */
+  gapDistanceM?: number;
 }
 /**
  * Body of `POST /v1/incidents/{incidentId}/simulated-participations` (ICD-004 section 1.3).
@@ -1108,6 +1216,12 @@ export interface IncidentUpdatedData {
   openedAt: Time;
   closedAt?: Time;
   settings: IncidentTelemetrySettings;
+  /**
+   * All coverage settings versions in ascending `effectiveFrom` order; the first entry has `effectiveFrom` = `openedAt`. Optional in the v1 schema (additive); always sent by v0.2+ producers.
+   *
+   * @minItems 1
+   */
+  coverageSettingsHistory?: [CoverageSettingsEntry, ...CoverageSettingsEntry[]];
 }
 /**
  * A period in which location collection was allowed (FR-515). An open window has no `to`.
@@ -1144,4 +1258,29 @@ export interface ParticipationUpsertedData {
    * ADR-0015.
    */
   version: number;
+}
+/**
+ * Body of `PUT /v1/incidents/{incidentId}/coverage-settings` (ICD-004 section 1.6).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "ChangeCoverageSettingsRequest".
+ */
+export interface ChangeCoverageSettingsRequest {
+  settings: CoverageSettingsInput;
+  /**
+   * Incident `version` (ADR-0015 rule 2).
+   */
+  expectedVersion: number;
+}
+/**
+ * `data` member of the Problem Details of a `422 settings.out-of-range` (ICD-004 section 1.2, 1.6).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "SettingsOutOfRangeData".
+ */
+export interface SettingsOutOfRangeData {
+  /**
+   * Name of the setting that is out of range or violates a cross-field rule, for example `sweepWidthM`.
+   */
+  field: string;
 }

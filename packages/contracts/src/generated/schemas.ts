@@ -1449,6 +1449,12 @@ export const schemas: object[] = [
             "type": "object",
             "x-classification": "Personal",
             "description": "Reserved (FR-615)."
+          },
+          "sweepWidthM": {
+            "type": "number",
+            "x-classification": "Internal",
+            "exclusiveMinimum": 0,
+            "description": "Largest sweep width used in the item (FR-612). Added in ICD-002 v0.3."
           }
         }
       },
@@ -1938,6 +1944,9 @@ export const schemas: object[] = [
           },
           {
             "$ref": "#/$defs/LiveMessageResyncRequired"
+          },
+          {
+            "$ref": "#/$defs/LiveMessageCoverageGaps"
           }
         ]
       },
@@ -2027,6 +2036,11 @@ export const schemas: object[] = [
           "stats": {
             "$ref": "#/$defs/CoverageStats",
             "x-classification": "Internal"
+          },
+          "gaps": {
+            "$ref": "#/$defs/CoverageGaps",
+            "x-classification": "Personal",
+            "description": "Omitted until the first gaps computation of the incident (ICD-002 section 4)."
           }
         }
       },
@@ -2202,6 +2216,156 @@ export const schemas: object[] = [
           "position": {
             "$ref": "#/$defs/ParticipantPosition",
             "x-classification": "Personal"
+          }
+        }
+      },
+      "CoverageGaps": {
+        "description": "Uncovered part of the search area (ICD-002 section 5.7, FR-614). Always an estimate (FR-610).",
+        "type": "object",
+        "required": [
+          "computedAt",
+          "isEstimate"
+        ],
+        "properties": {
+          "uncovered": {
+            "$ref": "common.schema.json#/$defs/GeoJsonAreaGeometry",
+            "x-classification": "Personal",
+            "description": "Search area minus all coverage, simplified (ADR-0018 rule 12). Absent when the whole search area is covered."
+          },
+          "computedAt": {
+            "$ref": "common.schema.json#/$defs/Time",
+            "x-classification": "Internal"
+          },
+          "isEstimate": {
+            "type": "boolean",
+            "x-classification": "Internal",
+            "const": true
+          }
+        }
+      },
+      "LiveMessageCoverageGaps": {
+        "description": "`coverage.gaps.v1` on stream `coverage`.",
+        "allOf": [
+          {
+            "$ref": "#/$defs/LiveMessage"
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "stream",
+              "data",
+              "seq"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "coverage.gaps.v1",
+                "x-classification": "Public"
+              },
+              "stream": {
+                "type": "string",
+                "const": "coverage",
+                "x-classification": "Public"
+              },
+              "data": {
+                "$ref": "#/$defs/CoverageGaps",
+                "x-classification": "Personal"
+              },
+              "seq": {
+                "type": "integer",
+                "x-classification": "Internal",
+                "minimum": 0
+              }
+            }
+          }
+        ]
+      },
+      "TrackPoint": {
+        "description": "One raw track point with its coverage status (ICD-002 section 4.2, FR-611).",
+        "type": "object",
+        "required": [
+          "lat",
+          "lon",
+          "deviceTime",
+          "horizontalAccuracyM",
+          "status"
+        ],
+        "properties": {
+          "lat": {
+            "type": "number",
+            "x-classification": "Personal",
+            "minimum": -90,
+            "maximum": 90
+          },
+          "lon": {
+            "type": "number",
+            "x-classification": "Personal",
+            "minimum": -180,
+            "maximum": 180
+          },
+          "deviceTime": {
+            "$ref": "common.schema.json#/$defs/Time",
+            "x-classification": "Internal"
+          },
+          "horizontalAccuracyM": {
+            "type": "number",
+            "x-classification": "Internal",
+            "exclusiveMinimum": 0
+          },
+          "status": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Internal",
+            "description": "`used`, `low-accuracy`, `excluded-accuracy`, `excluded-jump`, `outside-window` (ADR-0018 rule 2). Open catalog."
+          },
+          "segmentFromPrevious": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Internal",
+            "description": "Status of the segment from the previous kept point: `coverage`, `gap`, `over-foot-speed` (ADR-0018 rule 4). Absent on the first kept point and on excluded points. Open catalog."
+          }
+        }
+      },
+      "ParticipantTrack": {
+        "description": "Raw track of one participation (ICD-002 section 4.2).",
+        "type": "object",
+        "required": [
+          "participationId",
+          "points"
+        ],
+        "properties": {
+          "participationId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal"
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/TrackPoint"
+            },
+            "x-classification": "Personal",
+            "description": "In ascending `deviceTime`."
+          }
+        }
+      },
+      "TracksResponse": {
+        "description": "Response of `GET /v1/c2/incidents/{incidentId}/tracks` (ICD-002 section 4.2).",
+        "type": "object",
+        "required": [
+          "tracks",
+          "nextFromTime"
+        ],
+        "properties": {
+          "tracks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/ParticipantTrack"
+            },
+            "x-classification": "Personal"
+          },
+          "nextFromTime": {
+            "$ref": "common.schema.json#/$defs/Time",
+            "x-classification": "Internal",
+            "description": "Value to pass as `fromTime` on the next refresh."
           }
         }
       }
@@ -2486,6 +2650,11 @@ export const schemas: object[] = [
             "$ref": "common.schema.json#/$defs/Code",
             "x-classification": "Internal",
             "description": "`exercise` or `real`. When absent, the deployment default mode is used."
+          },
+          "coverageSettings": {
+            "$ref": "#/$defs/CoverageSettingsInput",
+            "x-classification": "Internal",
+            "description": "Initial coverage settings (ICD-004 section 1.6). Absent fields take the deployment defaults."
           }
         }
       },
@@ -2691,6 +2860,15 @@ export const schemas: object[] = [
           "settings": {
             "$ref": "#/$defs/IncidentTelemetrySettings",
             "x-classification": "Internal"
+          },
+          "coverageSettingsHistory": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/$defs/CoverageSettingsEntry"
+            },
+            "x-classification": "Internal",
+            "description": "All coverage settings versions in ascending `effectiveFrom` order; the first entry has `effectiveFrom` = `openedAt`. Optional in the v1 schema (additive); always sent by v0.2+ producers."
           }
         }
       },
@@ -2788,6 +2966,110 @@ export const schemas: object[] = [
             "description": "ADR-0015."
           }
         }
+      },
+      "CoverageSettingsInput": {
+        "description": "Coverage settings of an incident (ICD-004 section 1.6; NFR-402, FR-612). All fields optional: an absent field keeps its current value (or the deployment default when opening). Allowed ranges are deployment configuration (initial values in ICD-004 section 1.6) and are enforced by the producer (`422 settings.out-of-range`); the schema only requires positive numbers.",
+        "type": "object",
+        "properties": {
+          "sweepWidthM": {
+            "type": "number",
+            "x-classification": "Internal",
+            "exclusiveMinimum": 0,
+            "description": "Incident default sweep width in meters (FR-601, FR-612). Initial default 20."
+          },
+          "rejectionAccuracyM": {
+            "type": "number",
+            "x-classification": "Internal",
+            "exclusiveMinimum": 0,
+            "description": "Reports with worse accuracy add no coverage (FR-603). Initial default 50; greater than `lowAccuracyThresholdM` (checked by the producer at runtime)."
+          },
+          "onFootSpeedThresholdKmh": {
+            "type": "number",
+            "x-classification": "Internal",
+            "exclusiveMinimum": 0,
+            "description": "On-foot speed limit (FR-604). Initial default 10."
+          },
+          "maxPlausibleSpeedKmh": {
+            "type": "number",
+            "x-classification": "Internal",
+            "exclusiveMinimum": 0,
+            "description": "Maximum plausible speed (FR-603). Initial default 150; greater than `onFootSpeedThresholdKmh` (checked by the producer at runtime)."
+          },
+          "gapTimeSec": {
+            "type": "number",
+            "x-classification": "Internal",
+            "exclusiveMinimum": 0,
+            "description": "Gap time (FR-606). Initial default 120."
+          },
+          "gapDistanceM": {
+            "type": "number",
+            "x-classification": "Internal",
+            "exclusiveMinimum": 0,
+            "description": "Gap distance in meters (FR-606). Initial default 100."
+          }
+        }
+      },
+      "CoverageSettingsEntry": {
+        "description": "One version of the coverage settings with the time it took effect (ICD-004 section 2.2). All fields required.",
+        "allOf": [
+          {
+            "$ref": "#/$defs/CoverageSettingsInput"
+          },
+          {
+            "type": "object",
+            "required": [
+              "effectiveFrom",
+              "sweepWidthM",
+              "rejectionAccuracyM",
+              "onFootSpeedThresholdKmh",
+              "maxPlausibleSpeedKmh",
+              "gapTimeSec",
+              "gapDistanceM"
+            ],
+            "properties": {
+              "effectiveFrom": {
+                "$ref": "common.schema.json#/$defs/Time",
+                "x-classification": "Internal",
+                "description": "Server commit time of the change; the first entry equals `openedAt`."
+              }
+            }
+          }
+        ]
+      },
+      "ChangeCoverageSettingsRequest": {
+        "description": "Body of `PUT /v1/incidents/{incidentId}/coverage-settings` (ICD-004 section 1.6).",
+        "type": "object",
+        "required": [
+          "settings",
+          "expectedVersion"
+        ],
+        "properties": {
+          "settings": {
+            "$ref": "#/$defs/CoverageSettingsInput",
+            "x-classification": "Internal"
+          },
+          "expectedVersion": {
+            "type": "integer",
+            "x-classification": "Internal",
+            "minimum": 1,
+            "description": "Incident `version` (ADR-0015 rule 2)."
+          }
+        }
+      },
+      "SettingsOutOfRangeData": {
+        "description": "`data` member of the Problem Details of a `422 settings.out-of-range` (ICD-004 section 1.2, 1.6).",
+        "type": "object",
+        "required": [
+          "field"
+        ],
+        "properties": {
+          "field": {
+            "type": "string",
+            "x-classification": "Internal",
+            "minLength": 1,
+            "description": "Name of the setting that is out of range or violates a cross-field rule, for example `sweepWidthM`."
+          }
+        }
       }
     }
   }
@@ -2800,5 +3082,6 @@ export const liveMessageVariants: Readonly<Record<string, string>> = {
   "coverage.updated.v1": "LiveMessageCoverageUpdated",
   "participant.upserted.v1": "LiveMessageParticipantUpserted",
   "incident.updated.v1": "LiveMessageIncidentUpdated",
-  "stream.resync-required.v1": "LiveMessageResyncRequired"
+  "stream.resync-required.v1": "LiveMessageResyncRequired",
+  "coverage.gaps.v1": "LiveMessageCoverageGaps"
 };

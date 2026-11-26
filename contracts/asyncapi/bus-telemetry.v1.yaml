@@ -74,6 +74,14 @@ channels:
     messages:
       coverageUpdated:
         $ref: '#/components/messages/CoverageUpdated'
+  coverageGapsUpdated:
+    address: 'sar.coverage.gaps-updated.{incidentId}'
+    parameters:
+      incidentId:
+        description: Incident identifier.
+    messages:
+      coverageGapsUpdated:
+        $ref: '#/components/messages/CoverageGapsUpdated'
 operations:
   publishReportsAccepted:
     action: send
@@ -125,6 +133,14 @@ operations:
     description: 'Producer: `coverage`. Consumer: `realtime-gateway` (forwarded as `coverage.updated.v1`, ICD-002).'
     messages:
       - $ref: '#/channels/coverageUpdated/messages/coverageUpdated'
+  publishCoverageGapsUpdated:
+    action: send
+    channel:
+      $ref: '#/channels/coverageGapsUpdated'
+    summary: The uncovered part of the search area changed (FR-614)
+    description: 'Producer: `coverage`. Consumer: `realtime-gateway` (forwarded as `coverage.gaps.v1`, ICD-002). At most once every 5 s per incident (ICD-003 section 3.7).'
+    messages:
+      - $ref: '#/channels/coverageGapsUpdated/messages/coverageGapsUpdated'
 components:
   messages:
     ReportsAccepted:
@@ -163,6 +179,12 @@ components:
         $ref: '#/components/schemas/NatsHeaders'
       payload:
         $ref: '#/components/schemas/CoverageUpdatedEvent'
+    CoverageGapsUpdated:
+      name: sar.coverage.gaps-updated.v1
+      headers:
+        $ref: '#/components/schemas/NatsHeaders'
+      payload:
+        $ref: '#/components/schemas/CoverageGapsUpdatedEvent'
   schemas:
     NatsHeaders:
       type: object
@@ -238,4 +260,15 @@ components:
               x-classification: Internal
             data:
               $ref: ../schemas/c2.schema.json#/$defs/CoverageUpdatedData
+              x-classification: Personal
+    CoverageGapsUpdatedEvent:
+      allOf:
+        - $ref: ../schemas/events.schema.json#/$defs/EventEnvelope
+        - type: object
+          properties:
+            type:
+              const: sar.coverage.gaps-updated.v1
+              x-classification: Internal
+            data:
+              $ref: ../schemas/c2.schema.json#/$defs/CoverageGaps
               x-classification: Personal

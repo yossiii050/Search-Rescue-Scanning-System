@@ -324,9 +324,19 @@ for (const file of list('openapi', /\.v1\.ya?ml$/)) {
         methods += `        var query = new List<string>();\n`;
         for (const q of query) {
           const n = ident(q.name);
-          methods += q.required
-            ? `        query.Add($"${q.name}={Uri.EscapeDataString(${n}.ToString()!)}");\n`
-            : `        if (${n} is not null) query.Add($"${q.name}={Uri.EscapeDataString(${n}.ToString()!)}");\n`;
+          const isTime = ['Time', 'TimeInput'].includes(q.schema?.$ref?.split('/').pop());
+          // A time is sent in the strict wire form; a repeatable parameter once per value.
+          const one = (v) =>
+            isTime
+              ? `Uri.EscapeDataString(${v}.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", System.Globalization.CultureInfo.InvariantCulture))`
+              : `Uri.EscapeDataString(${v}.ToString()!)`;
+          if (q.schema?.type === 'array') {
+            methods += `        if (${n} is not null) foreach (var item in ${n}) query.Add($"${q.name}={${one('item')}}");\n`;
+          } else if (q.required) {
+            methods += `        query.Add($"${q.name}={${one(n)}}");\n`;
+          } else {
+            methods += `        if (${n} is not null) query.Add($"${q.name}={${one(isTime ? `${n}.Value` : n)}}");\n`;
+          }
         }
         methods += `        var uri = $"${route}" + (query.Count > 0 ? "?" + string.Join('&', query) : string.Empty);\n`;
       } else {

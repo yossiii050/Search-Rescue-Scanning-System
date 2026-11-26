@@ -51,6 +51,9 @@
     },
     "stream": {
       "gap-detected": "A gap in the sequence was detected, reloading"
+    },
+    "settings": {
+      "out-of-range": "A setting is outside its allowed range"
     }
   },
   "sourceType": {
@@ -64,7 +67,12 @@
     "checked-out": "Checked out"
   },
   "status": {
-    "received": "Received"
+    "received": "Received",
+    "used": "Used for coverage",
+    "low-accuracy": "Low accuracy",
+    "excluded-accuracy": "Excluded: poor accuracy",
+    "excluded-jump": "Excluded: position jump",
+    "outside-window": "Outside the collection window"
   },
   "stream": {
     "control": "Control",
@@ -102,5 +110,10 @@
     "check-out-confirmed": "Check-out confirmed",
     "priority-event-resolved": "Priority event resolved",
     "user-blocked": "User blocked"
+  },
+  "segmentFromPrevious": {
+    "coverage": "Coverage",
+    "gap": "Gap in the track",
+    "over-foot-speed": "Faster than on-foot speed"
   }
 }

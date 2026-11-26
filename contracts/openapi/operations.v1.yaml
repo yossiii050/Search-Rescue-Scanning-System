@@ -90,11 +90,88 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
         '422':
-          description: 'The requested mode is not allowed by deployment configuration (FR-202 AC 1). `reasonCode`: `incident.mode-not-allowed`.'
+          description: 'The requested mode is not allowed by deployment configuration (FR-202 AC 1). `reasonCode`: `incident.mode-not-allowed`. A coverage setting outside its allowed range: `settings.out-of-range` (FR-612 AC 2).'
           content:
             application/problem+json:
               schema:
                 $ref: ../schemas/common.schema.json#/$defs/Problem
+  /v1/incidents/{incidentId}/coverage-settings:
+    put:
+      tags: [Incidents]
+      operationId: changeCoverageSettings
+      summary: Change the coverage settings of an incident
+      description: |
+        Changes the incident's coverage settings (sweep width and the NFR-402 coverage thresholds;
+        FR-612). An absent field keeps its current value. The change is committed with a new entry in
+        the coverage settings history (`effectiveFrom` = server commit time) and increments the
+        incident `version`; it applies to coverage recorded after `effectiveFrom`, earlier coverage
+        keeps its values (FR-612 AC 1). Requires `incidents.settings.edit`. Optimistic concurrency
+        (ADR-0015).
+      parameters:
+        - name: incidentId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/operations.schema.json#/$defs/ChangeCoverageSettingsRequest
+      responses:
+        '200':
+          description: Settings changed; the updated incident.
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/c2.schema.json#/$defs/IncidentSummary
+        '400':
+          description: 'Malformed body. `reasonCode`: `request.schema-invalid`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: 'Unknown incident. `reasonCode`: `incident.not-found`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '409':
+          description: |
+            `expectedVersion` differs from the current version. `reasonCode`:
+            `concurrency.version-conflict`. The Problem `data` member carries `VersionConflictData`
+            (ADR-0015 rule 3).
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - $ref: ../schemas/common.schema.json#/$defs/Problem
+                  - type: object
+                    properties:
+                      data:
+                        $ref: ../schemas/operations.schema.json#/$defs/VersionConflictData
+                        x-classification: Internal
+        '422':
+          description: |
+            A setting is outside its allowed range or violates a cross-field rule (FR-612 AC 2).
+            `reasonCode`: `settings.out-of-range`; the Problem `data` member carries
+            `SettingsOutOfRangeData` (`field`). Also `incident.not-open` when the incident is not open.
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - $ref: ../schemas/common.schema.json#/$defs/Problem
+                  - type: object
+                    properties:
+                      data:
+                        $ref: ../schemas/operations.schema.json#/$defs/SettingsOutOfRangeData
+                        x-classification: Internal
   /v1/incidents/{incidentId}/simulated-participations:
     post:
       tags: [Participations]

@@ -45,6 +45,60 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+  /v1/c2/incidents/{incidentId}/tracks:
+    get:
+      tags: [C2]
+      operationId: getTracks
+      summary: Raw tracks of the incident with exclusion statuses
+      description: |
+        Raw tracks (FR-611): every received report with its coverage status (`used`, `low-accuracy`,
+        `excluded-accuracy`, `excluded-jump`, `outside-window`) and the status of the segment from the
+        previous kept point (`coverage`, `gap`, `over-foot-speed`), so the operator sees why a point
+        or segment produced no coverage (FR-603 AC 3, FR-604 AC 2). Loaded on demand, not part of the
+        live feed. `nextFromTime` is the value to pass as `fromTime` on the next refresh, early enough
+        that points whose status may still change are returned again (ICD-002 section 4.2).
+        Requires `c2.view` (FR-701) and visibility of the incident (FR-119).
+      parameters:
+        - name: incidentId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+        - name: participationId
+          in: query
+          required: false
+          description: Limits the result to these participations (repeatable); all participations of the incident when absent.
+          style: form
+          explode: true
+          schema:
+            type: array
+            items:
+              $ref: ../schemas/common.schema.json#/$defs/Uuid
+        - name: fromTime
+          in: query
+          required: false
+          description: Only points with `deviceTime` at or after this time (any RFC 3339 precision and offset). Used for incremental refresh.
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/TimeInput
+      responses:
+        '200':
+          description: Tracks.
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/c2.schema.json#/$defs/TracksResponse
+        '400':
+          description: 'Malformed query. `reasonCode`: `request.schema-invalid`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
 components:
   securitySchemes:
     bearerAuth:

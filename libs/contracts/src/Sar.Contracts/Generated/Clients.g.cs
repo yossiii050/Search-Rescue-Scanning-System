@@ -26,6 +26,21 @@ public sealed class CoverageClient(HttpClient http)
         await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
         return (await response.Content.ReadFromJsonAsync<CoverageSnapshot>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
     }
+
+    /// <summary>
+    /// Raw tracks of the incident with exclusion statuses (GET /v1/c2/incidents/{incidentId}/tracks).
+    /// </summary>
+    public async Task<TracksResponse> GetTracksAsync(Guid incidentId, IReadOnlyList<Guid>? participationId = null, DateTimeOffset? fromTime = null, CancellationToken cancellationToken = default)
+    {
+        var query = new List<string>();
+        if (participationId is not null) foreach (var item in participationId) query.Add($"participationId={Uri.EscapeDataString(item.ToString()!)}");
+        if (fromTime is not null) query.Add($"fromTime={Uri.EscapeDataString(fromTime.Value.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", System.Globalization.CultureInfo.InvariantCulture))}");
+        var uri = $"/v1/c2/incidents/{Uri.EscapeDataString(incidentId.ToString()!)}/tracks" + (query.Count > 0 ? "?" + string.Join('&', query) : string.Empty);
+        using var message = new HttpRequestMessage(HttpMethod.Get, new Uri(uri, UriKind.Relative));
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+        return (await response.Content.ReadFromJsonAsync<TracksResponse>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
+    }
 }
 
 /// <summary>
@@ -54,6 +69,19 @@ public sealed class OperationsClient(HttpClient http)
     {
         var uri = $"/v1/incidents";
         using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(uri, UriKind.Relative));
+        message.Content = JsonContent.Create(request, options: ContractJson.Options);
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+        return (await response.Content.ReadFromJsonAsync<IncidentSummary>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    /// <summary>
+    /// Change the coverage settings of an incident (PUT /v1/incidents/{incidentId}/coverage-settings).
+    /// </summary>
+    public async Task<IncidentSummary> ChangeCoverageSettingsAsync(Guid incidentId, ChangeCoverageSettingsRequest request, CancellationToken cancellationToken = default)
+    {
+        var uri = $"/v1/incidents/{Uri.EscapeDataString(incidentId.ToString()!)}/coverage-settings";
+        using var message = new HttpRequestMessage(HttpMethod.Put, new Uri(uri, UriKind.Relative));
         message.Content = JsonContent.Create(request, options: ContractJson.Options);
         using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
         await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
