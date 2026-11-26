@@ -1,6 +1,6 @@
 # realtime-gateway
 
-Live feed from the backend to the C2 web app (architecture §6.4, ADR-0005, ICD-002). **Sprint 2 scope (S2-15):** the SignalR hub `/hubs/c2` with `subscribeIncident` and `unsubscribeIncident`, and the fan-out of `telemetry` and `operations` events as `onMessage(LiveMessage)` to every C2 connection of the incident. Position batching (500 ms) is S2-16. The service is **stateless**: no database, no durable per-client state; the clients recover through the snapshot endpoints.
+Live feed from the backend to the C2 web app (architecture §6.4, ADR-0005, ICD-002). **Sprint 2 scope (S2-15):** the SignalR hub `/hubs/c2` with `subscribeIncident` and `unsubscribeIncident`, and the fan-out of `telemetry` and `operations` events as `onMessage(LiveMessage)` to every C2 connection of the incident. Positions are batched per incident (S2-16). The service is **stateless**: no database, no durable per-client state; the clients recover through the snapshot endpoints.
 
 ## Structure
 
@@ -23,7 +23,7 @@ A connection must be authenticated; every hub method needs a capability (deny by
 
 | Bus event (stream)                                  | Live message                                                                                   |
 | --------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `sar.telemetry.reports-accepted.v1` (`TELEMETRY`)   | `participant.positions.v1`: the latest position of the event's reports by `deviceTime`         |
+| `sar.telemetry.reports-accepted.v1` (`TELEMETRY`)   | `participant.positions.v1`, batched (section below)                                            |
 | `sar.telemetry.comm-status-changed.v1`              | `participant.comm-status.v1` with the participation's active source flags                      |
 | `sar.telemetry.source-flagged.v1`                   | `participant.comm-status.v1` when the status is known, otherwise absorbed (see OQ-020)         |
 | `sar.operations.incident-updated.v1` (`OPERATIONS`) | `incident.updated.v1` (the `IncidentSummary`)                                                  |
@@ -31,6 +31,10 @@ A connection must be authenticated; every hub method needs a capability (deny by
 | any other event                                     | not forwarded. `coverage` has no messages in Sprint 2: its sequence is `0` and nothing is sent |
 
 `seq` is the producer's `streamseq`. An event whose sequence is not above the last one seen is a duplicate and is dropped. A skipped sequence sends `stream.resync-required.v1` (`reasonCode` `stream.gap-detected`) before the message. An event without a live message advances the stream, and the next message carries `fromSeq` so that the client sees no false gap.
+
+## Position batching (ICD-002 section 5.1, S2-16)
+
+Per incident, a `reports-accepted` event does not leave at once: the gateway keeps the latest position per participation (by `deviceTime`, the later event wins a tie) and sends **one** `participant.positions.v1` message when the window ends. The window (500 ms, `Sar:RealtimeGateway:PositionBatchWindowMs`, range 10-5000; the measurement of S2-21 may tune it) starts with the first event after the previous message. The message carries `seq` = the highest merged producer sequence and `fromSeq` = the lowest (absent when one event); events that produce no message (a source flag without a known status) inside or just before the window are covered by `fromSeq`. Before any other message of the `telemetry` stream (for example a comm-status) is sent, and before a `stream.resync-required.v1` caused by a gap, the pending batch is flushed, so messages leave in ascending sequence order. A batch that cannot be sent is kept and retried in the next window; a consumer restart drops it (the clients reload the stream).
 
 ## Bus consumers (ADR-0005 rules 7 and 8)
 

@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.Extensions.Options;
 using Sar.Authorization;
 using Sar.Contracts;
 using Sar.Hosting;
@@ -16,6 +17,8 @@ builder.Services.AddSignalR(options => options.AddFilter<CapabilityHubFilter>())
 builder.Services.AddSingleton<SubscriptionRegistry>();
 builder.Services.AddSingleton<ISubscriptionRegistry>(sp => sp.GetRequiredService<SubscriptionRegistry>());
 builder.Services.AddSingleton<ILiveMessageSink, HubLiveMessageSink>();
+builder.Services.AddValidatedOptions<GatewayOptions>(GatewayOptions.Section);
+builder.Services.AddSingleton(sp => new LiveFeedOptions { PositionBatchWindow = TimeSpan.FromMilliseconds(sp.GetRequiredService<IOptions<GatewayOptions>>().Value.PositionBatchWindowMs) });
 builder.Services.AddSingleton<LiveFeedPipeline>();
 
 // Two consumers of one type: AddHostedService would register the type only once.
