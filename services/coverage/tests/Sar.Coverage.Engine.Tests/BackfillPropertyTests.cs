@@ -11,7 +11,7 @@ public class BackfillPropertyTests
 {
     public static IEnumerable<object[]> Seeds() => Enumerable.Range(1, 40).Select(s => new object[] { s });
 
-    public static IEnumerable<object[]> IncrementalSeeds() => Enumerable.Range(1, 14).Select(s => new object[] { s });
+    public static IEnumerable<object[]> IncrementalSeeds() => Enumerable.Range(1, 30).Select(s => new object[] { s });
 
     /// <summary>A random track of about 25 minutes with walking, turns, low accuracy, bad accuracy, outliers, vehicle bursts, and pauses.</summary>
     private static List<TrackPointInput> RandomTrack(int seed, int count = 220)
@@ -67,6 +67,8 @@ public class BackfillPropertyTests
     private static bool Same(IReadOnlyList<EngineItem> a, IReadOnlyList<EngineItem> b) =>
         a.Count == b.Count && a.Zip(b).All(pair => SameItem(pair.First, pair.Second));
 
+    // The analyzer sorts its input, so this checks the sort order and the purity of the result; the real
+    // evidence for back-fill is the incremental test below.
     [Theory]
     [MemberData(nameof(Seeds))]
     public void Any_arrival_order_gives_identical_items_and_ids(int seed)
@@ -163,5 +165,61 @@ public class BackfillPropertyTests
         Assert.Equal(3, buckets.Count);
         Assert.Equal(buckets.OrderBy(b => b), buckets);
         Assert.Throws<ArgumentException>(() => DirtyRange.ForWindowChange(T0.AddSeconds(10), T0, BucketSeconds));
+    }
+
+    [Fact]
+    public void Consecutive_outliers_and_equal_times_arriving_late_still_match_a_full_recomputation()
+    {
+        // Several close outliers (a cascade of jump decisions) and reports sharing one device time, delivered in a bad order.
+        var track = Walk(60, stepM: 3, stepSeconds: 4);
+        var outliers = new[]
+        {
+            Point(60, 5000, 5000, seq: 200), Point(64, -4000, 3000, seq: 201), Point(68, 3500, -4500, seq: 202),
+            Point(72, 3500, -4500, seq: 203), Point(72, 20, 0, seq: 204),
+        };
+        var all = track.Concat(outliers).ToList();
+        var arrival = outliers.Reverse().Concat(track.AsEnumerable().Reverse()).ToList();
+
+        var received = new List<TrackPointInput>();
+        var state = new Dictionary<Guid, EngineItem>();
+        foreach (var point in arrival)
+        {
+            received.Add(point);
+            var analysis = Analyze(received);
+            var dirty = DirtyRange.ForNewPoint(analysis, point.DeviceTime, BucketSeconds).ToHashSet();
+            foreach (var id in state.Where(kv => dirty.Contains(kv.Value.BucketStart)).Select(kv => kv.Key).ToList())
+            {
+                state.Remove(id);
+            }
+
+            foreach (var item in CoverageItems.Build(Participation, analysis, BucketSeconds, dirty))
+            {
+                state[item.ItemId] = item;
+            }
+
+            var full = ById(CoverageItems.Build(Participation, analysis, BucketSeconds));
+            Assert.Equal(full.Keys.Order(), state.Keys.Order());
+            foreach (var (id, expected) in full)
+            {
+                Assert.True(SameItem(expected, state[id]), $"item {id} differs after seq {point.Seq}");
+            }
+        }
+
+        Assert.Equal(Items(all).Count, state.Count);
+    }
+
+    [Fact]
+    public void The_same_input_twice_gives_byte_identical_geometry()
+    {
+        var track = RandomTrack(3, 80);
+        var a = Items(track);
+        var b = Items(track);
+        var writer = new NetTopologySuite.IO.WKBWriter();
+        Assert.Equal(a.Count, b.Count);
+        for (var i = 0; i < a.Count; i++)
+        {
+            Assert.Equal(a[i].ItemId, b[i].ItemId);
+            Assert.Equal(writer.Write(a[i].Geometry), writer.Write(b[i].Geometry));
+        }
     }
 }
