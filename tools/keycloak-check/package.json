@@ -5,7 +5,7 @@
   "description": "Static test of deploy/keycloak/realm-sar.json and a live check of a running Keycloak (S4-02).",
   "type": "module",
   "scripts": {
-    "test": "node --test src/realm.test.mjs",
+    "test": "node --test src/*.test.mjs",
     "check:live": "node src/live-check.mjs"
   }
 }

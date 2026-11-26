@@ -1,0 +1,350 @@
+/* SAR dark login theme for Keycloak (keycloak.v2 / PatternFly v5), styled with C2 design tokens
+ * copied from apps/c2-web/src/shared/styles/tokens.css (S4-03, ADR-0007 rule 5, D5).
+ * Uses CSS logical properties throughout for seamless RTL (Hebrew) and LTR (English) layout. */
+
+:root {
+  color-scheme: dark;
+
+  /* Map PatternFly v5 globals onto the C2 dark palette */
+  --pf-v5-global--FontFamily--text: var(--font-sans);
+  --pf-v5-global--FontFamily--heading: var(--font-sans);
+  --pf-v5-global--BackgroundColor--100: var(--color-surface);
+  --pf-v5-global--BackgroundColor--200: var(--color-surface-raised);
+  --pf-v5-global--BackgroundColor--dark-100: var(--color-bg);
+  --pf-v5-global--Color--100: var(--color-text);
+  --pf-v5-global--Color--200: var(--color-text-muted);
+  --pf-v5-global--Color--light-100: var(--color-text);
+  --pf-v5-global--BorderColor--100: var(--color-border);
+  --pf-v5-global--BorderColor--200: var(--color-border);
+  --pf-v5-global--BorderColor--300: var(--color-border);
+  --pf-v5-global--primary-color--100: var(--color-accent);
+  --pf-v5-global--primary-color--200: var(--color-focus);
+  --pf-v5-global--link--Color: var(--color-accent);
+  --pf-v5-global--link--Color--hover: var(--color-focus);
+  --pf-v5-global--danger-color--100: var(--color-danger-bg);
+  --pf-v5-global--warning-color--100: var(--color-warning-bg);
+  --pf-v5-global--active-color--100: var(--color-accent);
+}
+
+html,
+body,
+.login-pf body {
+  background-color: var(--color-bg);
+  background-image: none;
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-2);
+  margin: 0;
+  min-block-size: 100vh;
+}
+
+.pf-v5-c-login,
+.login-pf-page {
+  background-color: var(--color-bg);
+  background-image: none;
+  color: var(--color-text);
+  min-block-size: 100vh;
+  padding-block: var(--space-6);
+  padding-inline: var(--space-4);
+}
+
+.pf-v5-c-login__container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  max-inline-size: 32rem;
+  margin-inline: auto;
+  gap: var(--space-4);
+}
+
+.pf-v5-c-login__header,
+#kc-header {
+  color: var(--color-text);
+  text-align: center;
+  margin-block-end: var(--space-2);
+}
+
+#kc-header-wrapper {
+  font-size: var(--font-size-4);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--color-text);
+  text-transform: none;
+  padding-block: var(--space-2);
+}
+
+.pf-v5-c-login__main,
+.card-pf {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-2);
+  color: var(--color-text);
+  inline-size: 100%;
+  max-inline-size: 30rem;
+  margin-inline: auto;
+  padding-block: var(--space-6);
+  padding-inline: var(--space-6);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 45%);
+}
+
+.pf-v5-c-login__main-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  border-block-end: 1px solid var(--color-border);
+  padding-block-end: var(--space-4);
+  margin-block-end: var(--space-4);
+}
+
+.pf-v5-c-title,
+#kc-page-title {
+  color: var(--color-text);
+  font-size: var(--font-size-3);
+  font-weight: 600;
+  margin: 0;
+  text-align: start;
+}
+
+.pf-v5-c-login__main-body,
+.pf-v5-c-login__main-footer {
+  background-color: transparent;
+  color: var(--color-text);
+  padding: 0;
+}
+
+.pf-v5-c-login__main-footer {
+  margin-block-start: var(--space-4);
+  padding-block-start: var(--space-4);
+  border-block-start: 1px solid var(--color-border);
+  text-align: start;
+}
+
+.pf-v5-c-login__main-footer-band {
+  background-color: transparent;
+  padding: 0;
+  text-align: start;
+}
+
+.pf-v5-c-login__main-footer-band-item {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-1);
+}
+
+/* Form layout and labels */
+.pf-v5-c-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.pf-v5-c-form__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  text-align: start;
+}
+
+.pf-v5-c-form__label,
+label {
+  color: var(--color-text);
+  font-size: var(--font-size-1);
+  font-weight: 500;
+  text-align: start;
+}
+
+.pf-v5-c-form__label-required,
+.required {
+  color: var(--color-warning-bg);
+  margin-inline-start: var(--space-1);
+}
+
+.pf-v5-c-form__helper-text,
+.pf-v5-c-helper-text__item-text {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-1);
+}
+
+/* Inputs and selects */
+.pf-v5-c-form-control,
+.pf-v5-c-input-group {
+  background-color: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-1);
+  color: var(--color-text);
+  --pf-v5-c-form-control--BackgroundColor: var(--color-surface-raised);
+  --pf-v5-c-form-control--Color: var(--color-text);
+  --pf-v5-c-form-control--BorderBottomColor: var(--color-border);
+  --pf-v5-c-form-control--BorderTopColor: var(--color-border);
+  --pf-v5-c-form-control--BorderRightColor: var(--color-border);
+  --pf-v5-c-form-control--BorderLeftColor: var(--color-border);
+}
+
+.pf-v5-c-form-control input,
+.pf-v5-c-form-control select,
+input[type='text'],
+input[type='password'],
+input[type='email'],
+input[type='tel'],
+select {
+  background-color: var(--color-surface-raised);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-1);
+  padding-block: var(--space-2);
+  padding-inline: var(--space-3);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-2);
+  inline-size: 100%;
+  box-sizing: border-box;
+}
+
+.pf-v5-c-form-control input::placeholder,
+input::placeholder {
+  color: var(--color-text-muted);
+}
+
+/* Password visibility toggle inside input group */
+.pf-v5-c-input-group .pf-v5-c-button.pf-m-control {
+  background-color: var(--color-surface-raised);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-1);
+}
+
+/* Primary action button: dark text on bright accent meets >= 4.5:1 contrast */
+.pf-v5-c-button.pf-m-primary,
+#kc-login,
+input[type='submit'].pf-m-primary {
+  background-color: var(--color-accent);
+  color: var(--color-bg);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-1);
+  font-weight: 600;
+  font-size: var(--font-size-2);
+  padding-block: var(--space-2);
+  padding-inline: var(--space-4);
+  cursor: pointer;
+  inline-size: 100%;
+  transition: background-color var(--duration-fast) ease;
+}
+
+.pf-v5-c-button.pf-m-primary:hover,
+#kc-login:hover {
+  background-color: var(--color-focus);
+  color: var(--color-bg);
+}
+
+.pf-v5-c-button.pf-m-secondary,
+.pf-v5-c-button.pf-m-link {
+  color: var(--color-accent);
+  background-color: transparent;
+}
+
+a {
+  color: var(--color-accent);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+a:hover {
+  color: var(--color-focus);
+}
+
+/* High-contrast keyboard focus ring (AC 4, NFR-904) */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* Alerts (error / warning / info) with >= 4.5:1 contrast */
+.pf-v5-c-alert,
+.alert {
+  border-radius: var(--radius-1);
+  padding-block: var(--space-3);
+  padding-inline: var(--space-4);
+  margin-block-end: var(--space-4);
+  text-align: start;
+  border: 1px solid var(--color-border);
+  background-color: var(--color-surface-raised);
+  color: var(--color-text);
+}
+
+.pf-v5-c-alert.pf-m-danger,
+.alert-error {
+  background-color: var(--color-danger-bg);
+  color: var(--color-danger-text);
+  border-color: var(--color-danger-bg);
+}
+
+.pf-v5-c-alert.pf-m-danger .pf-v5-c-alert__title,
+.pf-v5-c-alert.pf-m-danger .pf-v5-c-alert__description,
+.pf-v5-c-alert.pf-m-danger .pf-v5-c-alert__icon {
+  color: var(--color-danger-text);
+}
+
+.pf-v5-c-alert.pf-m-warning,
+.alert-warning {
+  background-color: var(--color-warning-bg);
+  color: var(--color-warning-text);
+  border-color: var(--color-warning-bg);
+}
+
+.pf-v5-c-alert.pf-m-warning .pf-v5-c-alert__title,
+.pf-v5-c-alert.pf-m-warning .pf-v5-c-alert__description,
+.pf-v5-c-alert.pf-m-warning .pf-v5-c-alert__icon {
+  color: var(--color-warning-text);
+}
+
+.pf-v5-c-helper-text__item.pf-m-error .pf-v5-c-helper-text__item-text {
+  color: var(--color-danger-text);
+  background-color: var(--color-danger-bg);
+  padding-block: var(--space-1);
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-1);
+  display: inline-block;
+  margin-block-start: var(--space-1);
+}
+
+/* Locale selector */
+#kc-locale,
+.pf-v5-c-login__main-header-utilities {
+  margin-inline-start: auto;
+}
+
+#kc-locale-dropdown,
+.pf-v5-c-menu-toggle {
+  background-color: var(--color-surface-raised);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-1);
+  padding-block: var(--space-1);
+  padding-inline: var(--space-3);
+}
+
+/* Error / info page body */
+#kc-error-message p,
+#kc-info-message p {
+  color: var(--color-text);
+  line-height: 1.5;
+  text-align: start;
+}
+
+#kc-error-message a,
+#kc-info-message a {
+  display: inline-block;
+  margin-block-start: var(--space-3);
+}
+
+/* RTL adjustments */
+[dir='rtl'] .pf-v5-c-form__group,
+[dir='rtl'] .pf-v5-c-alert,
+[dir='rtl'] .pf-v5-c-login__main-header {
+  text-align: start;
+}

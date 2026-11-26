@@ -10,8 +10,10 @@ Realm as code for Keycloak (ADR-0007, ADR-0019, Sprint 4 decision D6). `realm-sa
 | `simulator`      | confidential, client credentials  | Simulator and demo tools (`simulation.manage`)                           |
 | `identity-admin` | confidential, service account     | `identity` calls the admin API with the minimal `realm-management` roles |
 
-Access token 5 min; brute-force delay after 5 failures; login events kept 7 days; registration requires `displayName` (1 to 80 characters) and `phone` (E.164); "forgot password" is off (ADR-0019 rule 13). Secrets come from the environment (`SIMULATOR_CLIENT_SECRET`, `IDENTITY_ADMIN_CLIENT_SECRET`, `KEYCLOAK_ADMIN_PASSWORD`); compose provides development defaults, never use them elsewhere. The login theme is S4-03.
+Access token 5 min; brute-force delay after 5 failures; login events kept 7 days; registration requires `displayName` (1 to 80 characters) and `phone` (E.164); "forgot password" is off (ADR-0019 rule 13). Secrets come from the environment (`SIMULATOR_CLIENT_SECRET`, `IDENTITY_ADMIN_CLIENT_SECRET`, `KEYCLOAK_ADMIN_PASSWORD`); compose provides development defaults, never use them elsewhere.
 
-Checks: `npm test -w @sar/keycloak-check` (static, in CI) and `node tools/keycloak-check/src/live-check.mjs` against a running `infra` profile (workflow `keycloak.yml`).
+The dark login theme (`themes/sar/login`, S4-03, D5) extends `keycloak.v2` with C2 design tokens copied from `apps/c2-web/src/shared/styles/tokens.css` via `node deploy/keycloak/scripts/sync-tokens.mjs` (`--check` verifies freshness in CI), CSS logical properties for Hebrew RTL and English LTR, and custom Hebrew/English message bundles.
+
+Checks: `npm test -w @sar/keycloak-check` (static realm, theme, token-freshness, and WCAG contrast checks in CI) and `node tools/keycloak-check/src/live-check.mjs` against a running `infra` profile (workflow `keycloak.yml`).
 
 **Development only.** `field-test` allows the password grant and the compose file supplies development default secrets (`*_dev_secret`, `*_dev_password`), like the existing PostgreSQL default. A deployed environment must set every variable above to its own value and use a realm file without `field-test` (DD-9, DD-10).

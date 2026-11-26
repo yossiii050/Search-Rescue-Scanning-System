@@ -1,0 +1,128 @@
+{
+  "measuredAt": "2026-11-26T18:33:49.1577225\u002B00:00",
+  "searcherCount": 50,
+  "searchArea": {
+    "lat": 31.7683,
+    "lon": 35.2137,
+    "radiusM": 600
+  },
+  "sweepWidthM": 20,
+  "samplingIntervalSec": 1,
+  "seed": 1,
+  "adr0018RevisitTrigger": {
+    "maxCompressedBytes": 5242880,
+    "maxItems": 20000
+  },
+  "configurations": [
+    {
+      "bucketSeconds": 300,
+      "buildSeconds": 109.99,
+      "checkpoints": [
+        {
+          "durationMinutes": 30,
+          "reports": 90000,
+          "itemCount": 300,
+          "coveredPct": 81.31,
+          "lowAccuracySharePct": 0,
+          "snapshotUncompressedBytes": 745553,
+          "snapshotGzipBytes": 139729,
+          "snapshotBrotliBytes": 142111,
+          "gapsUncompressedBytes": 53315,
+          "bytesPerItemRaw": 2485.2,
+          "bytesPerItemGzip": 465.8
+        },
+        {
+          "durationMinutes": 60,
+          "reports": 180000,
+          "itemCount": 600,
+          "coveredPct": 81.31,
+          "lowAccuracySharePct": 0,
+          "snapshotUncompressedBytes": 1434502,
+          "snapshotGzipBytes": 262164,
+          "snapshotBrotliBytes": 267635,
+          "gapsUncompressedBytes": 53315,
+          "bytesPerItemRaw": 2390.8,
+          "bytesPerItemGzip": 436.9
+        },
+        {
+          "durationMinutes": 120,
+          "reports": 360000,
+          "itemCount": 1200,
+          "coveredPct": 81.31,
+          "lowAccuracySharePct": 0,
+          "snapshotUncompressedBytes": 2792954,
+          "snapshotGzipBytes": 502424,
+          "snapshotBrotliBytes": 517116,
+          "gapsUncompressedBytes": 53315,
+          "bytesPerItemRaw": 2327.5,
+          "bytesPerItemGzip": 418.7
+        }
+      ],
+      "extrapolation24h": {
+        "itemCount": 14400,
+        "snapshotUncompressedBytes": 33515448,
+        "snapshotGzipBytes": 6029088,
+        "snapshotBrotliBytes": 6205392,
+        "exceedsItemTrigger20k": false,
+        "exceedsSizeTrigger5MbGzip": true,
+        "exceedsSizeTrigger5MbBrotli": true
+      },
+      "twoHourMeetsAdr0018Trigger": false
+    },
+    {
+      "bucketSeconds": 60,
+      "buildSeconds": 102.31,
+      "checkpoints": [
+        {
+          "durationMinutes": 30,
+          "reports": 90000,
+          "itemCount": 1494,
+          "coveredPct": 81.31,
+          "lowAccuracySharePct": 0,
+          "snapshotUncompressedBytes": 1580719,
+          "snapshotGzipBytes": 268547,
+          "snapshotBrotliBytes": 267895,
+          "gapsUncompressedBytes": 53205,
+          "bytesPerItemRaw": 1058,
+          "bytesPerItemGzip": 179.8
+        },
+        {
+          "durationMinutes": 60,
+          "reports": 180000,
+          "itemCount": 2983,
+          "coveredPct": 81.31,
+          "lowAccuracySharePct": 0,
+          "snapshotUncompressedBytes": 3092673,
+          "snapshotGzipBytes": 519391,
+          "snapshotBrotliBytes": 519287,
+          "gapsUncompressedBytes": 53205,
+          "bytesPerItemRaw": 1036.8,
+          "bytesPerItemGzip": 174.1
+        },
+        {
+          "durationMinutes": 120,
+          "reports": 360000,
+          "itemCount": 5969,
+          "coveredPct": 81.31,
+          "lowAccuracySharePct": 0,
+          "snapshotUncompressedBytes": 6146554,
+          "snapshotGzipBytes": 1020619,
+          "snapshotBrotliBytes": 1028561,
+          "gapsUncompressedBytes": 53205,
+          "bytesPerItemRaw": 1029.7,
+          "bytesPerItemGzip": 171
+        }
+      ],
+      "extrapolation24h": {
+        "itemCount": 71628,
+        "snapshotUncompressedBytes": 73758648,
+        "snapshotGzipBytes": 12247428,
+        "snapshotBrotliBytes": 12342732,
+        "exceedsItemTrigger20k": true,
+        "exceedsSizeTrigger5MbGzip": true,
+        "exceedsSizeTrigger5MbBrotli": true
+      },
+      "twoHourMeetsAdr0018Trigger": false
+    }
+  ]
+}
