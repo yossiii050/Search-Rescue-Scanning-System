@@ -42,5 +42,16 @@
   },
   "focus": {
     "searchArea": "מקד על אזור החיפוש"
+  },
+  "coverage": {
+    "title": "סיכום כיסוי",
+    "estimateBadge": "הערכה",
+    "searchArea": "כיסוי אזור החיפוש",
+    "lowAccuracyShare": "חלק בדיוק נמוך",
+    "estimateValue": "{{value}} (הערכה)",
+    "unavailable": "נתוני כיסוי אינם זמינים בהזנה זו.",
+    "loading": "טוען נתוני כיסוי…",
+    "failed": "לא ניתן לטעון את נתוני הכיסוי.",
+    "empty": "טרם נרשם כיסוי."
   }
 }

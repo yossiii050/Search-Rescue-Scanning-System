@@ -42,5 +42,16 @@
   },
   "focus": {
     "searchArea": "Focus on the search area"
+  },
+  "coverage": {
+    "title": "Coverage summary",
+    "estimateBadge": "Estimate",
+    "searchArea": "Search area covered",
+    "lowAccuracyShare": "Low-accuracy share",
+    "estimateValue": "{{value}} (estimate)",
+    "unavailable": "Coverage is not available for this feed.",
+    "loading": "Loading coverage…",
+    "failed": "Coverage could not be loaded.",
+    "empty": "No coverage recorded yet."
   }
 }

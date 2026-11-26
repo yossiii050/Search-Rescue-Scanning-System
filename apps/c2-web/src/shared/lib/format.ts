@@ -18,11 +18,13 @@ export function formatAgo(elapsedMs: number, language: string): string {
   return formatter.format(-Math.floor(elapsed / DAY), 'day');
 }
 
-/** A percentage given as 0-100, for example the battery level. */
-export function formatPercent(percent: number, language: string): string {
-  return new Intl.NumberFormat(language, { style: 'percent', maximumFractionDigits: 0 }).format(
-    percent / 100,
-  );
+/** A percentage given as 0-100, for example battery level (0 decimals) or coverage % (1 decimal). */
+export function formatPercent(percent: number, language: string, fractionDigits = 0): string {
+  return new Intl.NumberFormat(language, {
+    style: 'percent',
+    minimumFractionDigits: fractionDigits,
+    maximumFractionDigits: fractionDigits,
+  }).format(percent / 100);
 }
 
 /** A length in metres. */

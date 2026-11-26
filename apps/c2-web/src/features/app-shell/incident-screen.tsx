@@ -1,6 +1,12 @@
 import { Link, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { LayerLegend, ParticipantDetails, ParticipantList, SearchAreaFocus } from '../panels';
+import {
+  CoverageSummary,
+  LayerLegend,
+  ParticipantDetails,
+  ParticipantList,
+  SearchAreaFocus,
+} from '../panels';
 import { MapView } from './map-view';
 import styles from './screens.module.css';
 
@@ -15,6 +21,7 @@ export function IncidentScreen() {
           <MapView key={incidentId} />
         </div>
         <aside className={styles.panels} aria-label={t('app-shell:incident.panels')}>
+          <CoverageSummary />
           <ParticipantDetails />
           <SearchAreaFocus />
           <ParticipantList />
