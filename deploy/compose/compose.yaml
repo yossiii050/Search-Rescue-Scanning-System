@@ -110,6 +110,7 @@ services:
       IDENTITY_ADMIN_CLIENT_SECRET: ${IDENTITY_ADMIN_CLIENT_SECRET:-identity_admin_dev_secret}
     volumes:
       - ../keycloak/realm-sar.json:/opt/keycloak/data/import/realm-sar.json:ro
+      - ../keycloak/themes:/opt/keycloak/themes:ro
     ports:
       - '127.0.0.1:${KEYCLOAK_PORT:-8081}:8080'
     healthcheck:

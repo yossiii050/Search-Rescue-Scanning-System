@@ -48,6 +48,7 @@
   "internationalizationEnabled": true,
   "supportedLocales": ["he", "en"],
   "defaultLocale": "he",
+  "loginTheme": "sar",
   "components": {
     "org.keycloak.userprofile.UserProfileProvider": [
       {
