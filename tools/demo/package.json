@@ -1,0 +1,16 @@
+{
+  "name": "@sar/demo",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Demo script and end-to-end smoke test of the Sprint 2 stack (S2-20).",
+  "type": "module",
+  "bin": {
+    "sar-demo": "src/demo.mjs"
+  },
+  "scripts": {
+    "smoke": "node src/smoke.mjs"
+  },
+  "dependencies": {
+    "@microsoft/signalr": "10.0.11"
+  }
+}

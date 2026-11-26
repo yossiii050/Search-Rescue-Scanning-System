@@ -1,0 +1,92 @@
+#!/usr/bin/env node
+// End-to-end smoke test (S2-20 AC 2): simulator -> telemetry -> bus -> realtime-gateway -> C2 hub, and the snapshots.
+// Needs the stack of `docker compose --profile services up`. Exits non-zero with the reason when something is missing.
+import assert from 'node:assert/strict';
+import {
+  connectHub,
+  getRun,
+  openIncident,
+  operationsSnapshot,
+  startRun,
+  stopRun,
+  telemetrySnapshot,
+  waitFor,
+} from './client.mjs';
+
+const count = Number(process.env.SMOKE_COUNT ?? 5);
+const within = Number(process.env.SMOKE_TIMEOUT_MS ?? 10_000);
+const log = (message) => console.log(`[smoke] ${message}`);
+
+const incident = await openIncident('Smoke test', 31.7683, 35.2137);
+log(`incident ${incident.incidentId} opened (${incident.mode})`);
+
+const heard = new Map(); // participationId -> number of position messages
+let resync = 0;
+const { connection, subscribed } = await connectHub(incident.incidentId, (message) => {
+  if (message.type === 'participant.positions.v1') {
+    for (const item of message.data.items)
+      heard.set(item.participationId, (heard.get(item.participationId) ?? 0) + 1);
+  } else if (message.type === 'stream.resync-required.v1') {
+    resync += 1;
+  }
+});
+assert.ok(subscribed.serverTime, 'subscribeIncident returns serverTime');
+log('hub connected and subscribed');
+
+let runId;
+try {
+  const run = await startRun({
+    incidentId: incident.incidentId,
+    count,
+    seed: 7,
+    area: { lat: 31.7683, lon: 35.2137, radiusM: 400 },
+    samplingIntervalSec: 0.5,
+    uploadIntervalSec: 1,
+  });
+  runId = run.runId;
+  assert.equal(run.searchers.length, count, 'the run has the requested searchers');
+  const started = Date.now();
+
+  const participants = await waitFor(
+    `${count} simulated participants with a position in the telemetry snapshot`,
+    async () => {
+      const snapshot = await telemetrySnapshot(incident.incidentId);
+      const positioned = snapshot.participants.filter((p) => p.position !== undefined);
+      return positioned.length >= count ? snapshot.participants : undefined;
+    },
+    within,
+  );
+  log(
+    `telemetry snapshot: ${participants.length} participants with positions after ${Date.now() - started} ms`,
+  );
+
+  await waitFor(
+    `position messages on the hub for ${count} participants`,
+    () => heard.size >= count,
+    within,
+  );
+  log(`hub: positions received for ${heard.size} participants after ${Date.now() - started} ms`);
+
+  const operations = await operationsSnapshot(incident.incidentId);
+  assert.equal(operations.incident.mode, 'exercise');
+  assert.equal(
+    operations.participants.filter((p) => p.isSimulated && p.state === 'scanning').length,
+    count,
+  );
+  log(`operations snapshot: ${operations.participants.length} simulated participants scanning`);
+} finally {
+  if (runId) {
+    const stopped = await stopRun(runId);
+    log(`run stopped: ${stopped.state}`);
+    const after = await operationsSnapshot(incident.incidentId);
+    assert.ok(
+      after.participants.every((p) => p.state === 'checked-out'),
+      'stopping checks out the participations',
+    );
+    log('all participations checked out');
+    assert.equal((await getRun(runId)).checkOutFailures, undefined);
+  }
+  await connection.stop();
+}
+assert.equal(resync, 0, 'no resync was needed in a calm run');
+log('OK');

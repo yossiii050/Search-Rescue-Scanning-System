@@ -1,7 +1,33 @@
 # Local development environment (ADR-0012 section 5).
 #   docker compose -f deploy/compose/compose.yaml --profile infra up -d
-# Profiles: infra (now), services and full (added as services appear).
+# Profiles: infra (PostgreSQL, NATS, Aspire Dashboard), services (infra + the backend services and the simulator),
+# full (services + the C2 web app). Published ports bind to 127.0.0.1: the development authentication handler (D5) trusts a header.
 name: sar
+
+# Settings shared by the .NET services. Development only: ASPNETCORE_ENVIRONMENT=Development enables the development
+# authentication handler (libs/authorization), which services refuse outside Development.
+x-dotnet-service: &dotnet-service
+  restart: unless-stopped
+  environment: &dotnet-env
+    ASPNETCORE_ENVIRONMENT: Development
+    ASPNETCORE_HTTP_PORTS: '8080'
+    OTEL_EXPORTER_OTLP_ENDPOINT: http://aspire-dashboard:18889
+    Sar__Messaging__Url: nats://nats:4222
+    Sar__Authorization__Development__Enabled: 'true'
+    Sar__Authorization__Development__Principals__controller__0: exercise-controller
+    Sar__Authorization__Development__Principals__simulator__0: exercise-controller
+
+x-healthcheck:
+  &service-health # The runtime images have no curl: a bash TCP request reads the status line of the readiness probe.
+  test:
+    - CMD
+    - bash
+    - -c
+    - 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf "GET /health/ready HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n" >&3 && head -n 1 <&3 | grep -q " 200 "'
+  interval: 5s
+  timeout: 5s
+  retries: 24
+  start_period: 10s
 
 services:
   postgres:
@@ -46,6 +72,124 @@ services:
     ports:
       - '${ASPIRE_UI_PORT:-18888}:18888'
       - '${OTLP_GRPC_PORT:-4317}:18889'
+
+  # One database per service on the shared instance (ADR-0002 rule 1, ADR-0006). Idempotent: creates what is missing.
+  db-init:
+    image: postgis/postgis:17-3.5
+    profiles: [services, full]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: 'no'
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD:-sar_dev_password}
+    entrypoint: ['/bin/sh', '-c']
+    command:
+      - |
+        for db in operations telemetry; do
+          psql -h postgres -U ${POSTGRES_USER:-sar} -d ${POSTGRES_DB:-sar} -tAc "SELECT 1 FROM pg_database WHERE datname = '$$db'" | grep -q 1 \
+            || psql -h postgres -U ${POSTGRES_USER:-sar} -d ${POSTGRES_DB:-sar} -c "CREATE DATABASE $$db"
+        done
+
+  operations:
+    <<: *dotnet-service
+    image: sar-operations
+    profiles: [services, full]
+    build:
+      context: ../..
+      dockerfile: services/operations/Dockerfile
+    depends_on:
+      db-init: { condition: service_completed_successfully }
+      nats: { condition: service_healthy }
+    environment:
+      <<: *dotnet-env
+      Sar__Operations__Database__ConnectionString: Host=postgres;Port=5432;Database=operations;Username=${POSTGRES_USER:-sar};Password=${POSTGRES_PASSWORD:-sar_dev_password}
+      Sar__Operations__Database__MigrateOnStartup: 'true'
+    healthcheck: *service-health
+
+  telemetry:
+    <<: *dotnet-service
+    image: sar-telemetry
+    profiles: [services, full]
+    build:
+      context: ../..
+      dockerfile: services/telemetry/Dockerfile
+    depends_on:
+      db-init: { condition: service_completed_successfully }
+      nats: { condition: service_healthy }
+    environment:
+      <<: *dotnet-env
+      Sar__Telemetry__Database__ConnectionString: Host=postgres;Port=5432;Database=telemetry;Username=${POSTGRES_USER:-sar};Password=${POSTGRES_PASSWORD:-sar_dev_password}
+      Sar__Telemetry__Database__MigrateOnStartup: 'true'
+    healthcheck: *service-health
+
+  realtime-gateway:
+    <<: *dotnet-service
+    image: sar-realtime-gateway
+    profiles: [services, full]
+    build:
+      context: ../..
+      dockerfile: services/realtime-gateway/Dockerfile
+    depends_on:
+      nats: { condition: service_healthy }
+    healthcheck: *service-health
+
+  simulator:
+    <<: *dotnet-service
+    image: sar-simulator
+    profiles: [services, full]
+    build:
+      context: ../..
+      dockerfile: simulator/Dockerfile
+    depends_on:
+      operations: { condition: service_healthy }
+      telemetry: { condition: service_healthy }
+    environment:
+      <<: *dotnet-env
+      Sar__Simulator__OperationsBaseUrl: http://operations:8080
+      Sar__Simulator__TelemetryBaseUrl: http://telemetry:8080
+      Sar__Simulator__ServicePrincipal: simulator
+    healthcheck: *service-health
+
+  edge-gateway:
+    <<: *dotnet-service
+    image: sar-edge-gateway
+    profiles: [services, full]
+    build:
+      context: ../..
+      dockerfile: edge-gateway/Dockerfile
+    depends_on:
+      operations: { condition: service_healthy }
+      telemetry: { condition: service_healthy }
+      realtime-gateway: { condition: service_healthy }
+      simulator: { condition: service_healthy }
+    environment:
+      <<: *dotnet-env
+      Sar__EdgeGateway__TelemetryBaseUrl: http://telemetry:8080
+      Sar__EdgeGateway__OperationsBaseUrl: http://operations:8080
+      Sar__EdgeGateway__RealtimeGatewayBaseUrl: http://realtime-gateway:8080
+      Sar__EdgeGateway__SimulatorBaseUrl: http://simulator:8080
+      Sar__EdgeGateway__AllowedOrigins__0: http://localhost:${C2_PORT:-5173}
+    ports:
+      - '127.0.0.1:${EDGE_PORT:-5000}:8080'
+    healthcheck: *service-health
+
+  # The C2 web app (full profile). VITE_ values are public and fixed at build time.
+  c2-web:
+    image: sar-c2-web
+    profiles: [full]
+    build:
+      context: ../..
+      dockerfile: apps/c2-web/Dockerfile
+      args:
+        VITE_FEED: live
+        VITE_API_BASE_URL: http://localhost:${EDGE_PORT:-5000}
+        VITE_HUB_URL: http://localhost:${EDGE_PORT:-5000}/hubs/c2
+        VITE_DEV_ACCESS_TOKEN: dev:controller
+    depends_on:
+      edge-gateway: { condition: service_healthy }
+    ports:
+      - '127.0.0.1:${C2_PORT:-5173}:80'
 
 volumes:
   postgres-data:
