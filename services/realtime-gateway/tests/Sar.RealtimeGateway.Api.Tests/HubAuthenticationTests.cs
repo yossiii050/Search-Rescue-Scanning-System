@@ -81,6 +81,21 @@ public sealed class HubAuthenticationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_incident_that_arrives_just_after_the_subscription_is_waited_for()
+    {
+        var (_, token) = await UserAsync(["c2-operator"]);
+        var incident = Guid.NewGuid();
+        await using var viewer = _factory.ConnectWithToken(token);
+        await viewer.StartAsync();
+
+        var subscribing = viewer.InvokeAsync<JsonElement>("subscribeIncident", incident);
+        await Task.Delay(300);
+        await _factory.KnowAsync(incident);
+
+        Assert.True(ContractSchemas.Validate("c2", "SubscribeIncidentResult", (await subscribing).GetRawText()).IsValid);
+    }
+
+    [Fact]
     public async Task An_incident_that_does_not_exist_is_refused_with_its_reason_code()
     {
         var (_, token) = await UserAsync(["c2-operator"]);

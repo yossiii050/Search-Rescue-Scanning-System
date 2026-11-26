@@ -53,6 +53,27 @@ public sealed class KnownIncidents
     public void Add(Guid incidentId) => _ids[incidentId] = 0;
 
     public bool Contains(Guid incidentId) => _ids.ContainsKey(incidentId);
+
+    /// <summary>
+    /// True when the incident is known now or becomes known within <paramref name="wait"/>. An incident that was just opened reaches the gateway
+    /// through the bus a moment after the C2 receives the answer of <c>operations</c>, and a restarted gateway is still replaying the stream:
+    /// a short wait keeps both from being reported as <c>incident.not-found</c> (OQ-035).
+    /// </summary>
+    public async Task<bool> WaitForAsync(Guid incidentId, TimeSpan wait, CancellationToken cancellationToken)
+    {
+        var deadline = DateTime.UtcNow + wait;
+        while (!Contains(incidentId))
+        {
+            if (DateTime.UtcNow >= deadline)
+            {
+                return false;
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(50), cancellationToken).ConfigureAwait(false);
+        }
+
+        return true;
+    }
 }
 
 /// <summary>Reads every <c>incident-updated</c> event of the stream from its beginning, with a consumer per instance, to learn which incidents exist.</summary>

@@ -156,6 +156,7 @@ public sealed class GatewayFactory : WebApplicationFactory<Program>
         {
             ["Sar:Messaging:Url"] = "nats://127.0.0.1:1", // not used: the bus is replaced
             ["Sar:RealtimeGateway:PositionBatchWindowMs"] = "50",
+            ["Sar:RealtimeGateway:IncidentLookupWaitMs"] = "1500",
             ["Sar:Authorization:Development:Enabled"] = Tokens is null ? "true" : "false",
             ["Sar:Authorization:Development:Principals:viewer:0"] = "c2-operator",
             ["Sar:Authorization:Development:Principals:outsider:0"] = "trained",
