@@ -3123,7 +3123,7 @@ export const schemas: object[] = [
             "type": "string",
             "x-classification": "Personal",
             "minLength": 1,
-            "maxLength": 200
+            "maxLength": 80
           },
           "phone": {
             "type": "string",
@@ -3599,7 +3599,7 @@ export const schemas: object[] = [
             "type": "string",
             "x-classification": "Personal",
             "minLength": 1,
-            "maxLength": 200
+            "maxLength": 80
           }
         }
       },

@@ -45,7 +45,7 @@
           "type": "string",
           "x-classification": "Personal",
           "minLength": 1,
-          "maxLength": 200
+          "maxLength": 80
         },
         "phone": {
           "type": "string",
@@ -477,7 +477,7 @@
           "type": "string",
           "x-classification": "Personal",
           "minLength": 1,
-          "maxLength": 200
+          "maxLength": 80
         }
       }
     },
