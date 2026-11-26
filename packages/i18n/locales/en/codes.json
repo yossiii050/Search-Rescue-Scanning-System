@@ -1,4 +1,13 @@
 {
+  "action": {
+    "admin.seeded": "Initial administrator seeded",
+    "catalog.tag-added": "Qualification tag added",
+    "credentials.reset": "Credentials reset",
+    "qualifications.changed": "Qualifications changed",
+    "roles.changed": "Roles changed",
+    "user.blocked": "User blocked",
+    "user.unblocked": "User unblocked"
+  },
   "altitudeReference": {
     "msl": "Mean sea level",
     "ellipsoid": "Ellipsoid",
