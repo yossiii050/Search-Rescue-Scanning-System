@@ -1,6 +1,6 @@
 # @sar/demo
 
-Demo script and end-to-end smoke test of the Sprint 2 and Sprint 3 stack (S2-20, S3-16). Plain Node 22 (`fetch`), one dependency (`@microsoft/signalr`, for the hub in the smoke test). Everything goes through the edge gateway, with the development principal (`X-Dev-Principal`, D5). Full step-by-step instructions for both the Sprint 1 (recorded feed) and Sprint 2 (live feed) demos are in [docs/runbooks/sprint-02-demo.md](../../docs/runbooks/sprint-02-demo.md).
+Demo script and end-to-end smoke test of the Sprint 2 and Sprint 3 stack (S2-20, S3-16). The Sprint 3 coverage demo steps are in [docs/runbooks/sprint-03-demo.md](../../docs/runbooks/sprint-03-demo.md). Plain Node 22 (`fetch`), one dependency (`@microsoft/signalr`, for the hub in the smoke test). Everything goes through the edge gateway, with the development principal (`X-Dev-Principal`, D5). Full step-by-step instructions for both the Sprint 1 (recorded feed) and Sprint 2 (live feed) demos are in [docs/runbooks/sprint-02-demo.md](../../docs/runbooks/sprint-02-demo.md).
 
 Start the stack first: `docker compose -f deploy/compose/compose.yaml --profile full up -d --build --wait` (on Windows: Docker Desktop with WSL2 must be running, `DOCKER_HOST` must be empty, Compose v2.30+).
 
