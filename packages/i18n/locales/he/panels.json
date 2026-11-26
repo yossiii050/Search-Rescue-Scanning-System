@@ -1,10 +1,12 @@
 {
   "legend": {
     "title": "שכבות מפה",
+    "rawTracksError": "לא ניתן לרענן מסלולים גולמיים; מוצגים הנתונים האחרונים.",
     "layers": {
       "searchArea": "אזור חיפוש",
       "referencePoints": "נקודות ייחוס",
       "participants": "משתתפים",
+      "rawTracks": "מסלולים גולמיים",
       "coverage": "כיסוי",
       "coverageGaps": "החלק שטרם כוסה באזור החיפוש"
     },
@@ -16,6 +18,14 @@
       "lowAccuracy": "דיוק מיקום נמוך",
       "searchArea": "גבול אזור החיפוש",
       "referencePoint": "נקודת ייחוס ראשית",
+      "trackUsed": "דיווח בשימוש",
+      "trackLowAccuracy": "דיווח בדיוק נמוך",
+      "trackExcludedAccuracy": "הוחרג: דיוק נמוך מדי",
+      "trackExcludedJump": "הוחרג: קפיצה בלתי סבירה",
+      "trackOutsideWindow": "מחוץ לחלון האיסוף",
+      "trackSegmentCoverage": "מקטע כיסוי",
+      "trackSegmentGap": "מקטע פער",
+      "trackSegmentOverFootSpeed": "מקטע מהירות מעל הליכה",
       "coverageNormal": "כוסה",
       "coverageLowAccuracy": "כוסה בדיוק נמוך",
       "coverageGaps": "טרם כוסה"
@@ -48,5 +58,16 @@
   },
   "focus": {
     "searchArea": "מקד על אזור החיפוש"
+  },
+  "coverage": {
+    "title": "סיכום כיסוי",
+    "estimateBadge": "הערכה",
+    "searchArea": "כיסוי אזור החיפוש",
+    "lowAccuracyShare": "חלק בדיוק נמוך",
+    "estimateValue": "{{value}} (הערכה)",
+    "unavailable": "נתוני כיסוי אינם זמינים בהזנה זו.",
+    "loading": "טוען נתוני כיסוי…",
+    "failed": "לא ניתן לטעון את נתוני הכיסוי.",
+    "empty": "טרם נרשם כיסוי."
   }
 }

@@ -126,3 +126,70 @@
   background: color-mix(in srgb, var(--map-coverage-gaps) 22%, transparent);
   border: 1px dashed var(--map-coverage-gaps);
 }
+
+.notice {
+  margin-block: var(--space-1) 0;
+  margin-inline-start: var(--space-6);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-1);
+}
+
+.trackUsed {
+  border-radius: 50%;
+  background: var(--map-track-used);
+}
+
+.trackLowAccuracy {
+  border: 3px solid var(--map-track-low-accuracy);
+  border-radius: 50%;
+}
+
+.trackExcludedAccuracy {
+  border: 3px solid var(--map-track-excluded-accuracy);
+  border-radius: 50%;
+}
+
+.trackExcludedAccuracy::before,
+.trackExcludedAccuracy::after {
+  content: '';
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 15%;
+  inline-size: 70%;
+  block-size: 2px;
+  background: var(--map-track-excluded-accuracy);
+}
+
+.trackExcludedAccuracy::before {
+  transform: translateY(-50%) rotate(45deg);
+}
+
+.trackExcludedAccuracy::after {
+  transform: translateY(-50%) rotate(-45deg);
+}
+
+.trackExcludedJump {
+  inline-size: 0.75rem;
+  block-size: 0.75rem;
+  background: var(--map-track-excluded-jump);
+  transform: rotate(45deg);
+}
+
+.trackOutsideWindow {
+  border: 2px solid var(--map-track-outside-window);
+}
+
+.trackSegmentCoverage {
+  block-size: 0;
+  border-block-start: 3px solid var(--map-track-segment-coverage);
+}
+
+.trackSegmentGap {
+  block-size: 0;
+  border-block-start: 3px dashed var(--map-track-segment-gap);
+}
+
+.trackSegmentOverFootSpeed {
+  block-size: 0;
+  border-block-start: 3px dotted var(--map-track-segment-over-foot-speed);
+}

@@ -14,7 +14,15 @@ export type LegendSymbol =
   | 'reference-point'
   | 'coverage-normal'
   | 'coverage-low-accuracy'
-  | 'coverage-gaps';
+  | 'coverage-gaps'
+  | 'track-used'
+  | 'track-low-accuracy'
+  | 'track-excluded-accuracy'
+  | 'track-excluded-jump'
+  | 'track-outside-window'
+  | 'track-segment-coverage'
+  | 'track-segment-gap'
+  | 'track-segment-over-foot-speed';
 
 export interface LegendEntry {
   layerId: LayerId;
@@ -28,6 +36,21 @@ export interface LegendEntry {
 /** One entry per layer, bottom layer first (FR-702 AC 2). The model lives here, the component in `panels` (conventions §2.2). */
 export const LEGEND: readonly LegendEntry[] = [
   { layerId: 'search-area', defaultVisible: true, symbols: ['search-area'], isEstimate: false },
+  {
+    layerId: 'raw-tracks',
+    defaultVisible: false,
+    symbols: [
+      'track-used',
+      'track-low-accuracy',
+      'track-excluded-accuracy',
+      'track-excluded-jump',
+      'track-outside-window',
+      'track-segment-coverage',
+      'track-segment-gap',
+      'track-segment-over-foot-speed',
+    ],
+    isEstimate: false,
+  },
   // The uncovered part is for looking at on demand (demo step 3): off until it is switched on.
   { layerId: 'coverage-gaps', defaultVisible: false, symbols: ['coverage-gaps'], isEstimate: true },
   {

@@ -1,11 +1,14 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import {
   selectCoverageGaps,
   selectCoverageItems,
   selectIncident,
   useIncidentSelector,
+  useRawTracksController,
+  useRawTracksSelector,
   type IncidentState,
   type Participant,
+  type RawTracksState,
 } from '../incident-state';
 import { selectedParticipantId, useUiState } from '../../shared/ui-state/ui-state';
 import { referencePointsLayerOf, searchAreaLayerOf } from './model/area-layers';
@@ -13,6 +16,7 @@ import { coverageGapsLayerOf, createCoverageLayerBuilder } from './model/coverag
 import type { LayerDescriptor, LayerId } from './model/layer-descriptors';
 import { LEGEND, type LegendEntry } from './model/legend';
 import { createParticipantsLayerBuilder } from './model/participants-layer';
+import { createRawTracksLayerBuilder } from './model/raw-tracks-layer';
 
 interface ParticipantsInput {
   ids: readonly string[];
@@ -29,16 +33,34 @@ function createInputSelector() {
   };
 }
 
+interface RawTracksInput {
+  ids: readonly string[];
+  byId: RawTracksState['tracksById'];
+}
+
+function createRawTracksInputSelector() {
+  let last: RawTracksInput | undefined;
+  return (state: RawTracksState): RawTracksInput => {
+    if (last && last.ids === state.trackIds && last.byId === state.tracksById) return last;
+    last = { ids: state.trackIds, byId: state.tracksById };
+    return last;
+  };
+}
+
 type Visibility = Readonly<Record<string, boolean>>;
 const selectVisibility = (state: { layerVisibility: Visibility }) => state.layerVisibility;
 
 const isVisible = (visibility: Visibility, entry: LegendEntry) =>
   visibility[entry.layerId] ?? entry.defaultVisible;
 
+const RAW_TRACKS_ENTRY = LEGEND.find((entry) => entry.layerId === 'raw-tracks')!;
+
 /** The layers of the open incident that are switched on, bottom first, as engine-neutral descriptors. They keep their identity while their data does. */
 export function useMapLayers(): readonly LayerDescriptor[] {
   const select = useMemo(() => createInputSelector(), []);
   const build = useMemo(() => createParticipantsLayerBuilder(), []);
+  const selectTracks = useMemo(() => createRawTracksInputSelector(), []);
+  const buildRawTracks = useMemo(() => createRawTracksLayerBuilder(), []);
   const input = useIncidentSelector(select);
   const incident = useIncidentSelector(selectIncident);
   const buildCoverage = useMemo(() => createCoverageLayerBuilder(), []);
@@ -46,8 +68,23 @@ export function useMapLayers(): readonly LayerDescriptor[] {
   const coverageGaps = useIncidentSelector(selectCoverageGaps);
   const visibility = useUiState(selectVisibility);
   const selectedId = useUiState((state) => selectedParticipantId(state.selection));
+  const rawTracksController = useRawTracksController();
+  const rawTracksInput = useRawTracksSelector(selectTracks);
+  const rawTracksVisible = isVisible(visibility, RAW_TRACKS_ENTRY);
+
+  // The toggle owns the raw-tracks polling lifecycle: zero requests while off (ICD-002 §4.2, S3-15 AC 2).
+  useEffect(() => {
+    rawTracksController.setEnabled(rawTracksVisible, incident?.incidentId);
+    return () => {
+      rawTracksController.setEnabled(false, undefined);
+    };
+  }, [rawTracksController, rawTracksVisible, incident?.incidentId]);
+
   // `build` keeps the previous markers to preserve their identity; for equal input it is idempotent.
   const participantsLayer = build(input.ids, input.byId, selectedId);
+  const rawTracksLayer = rawTracksVisible
+    ? buildRawTracks(rawTracksInput.ids, rawTracksInput.byId)
+    : undefined;
   const searchAreaLayer = useMemo(
     () => (incident ? searchAreaLayerOf(incident) : undefined),
     [incident],
@@ -68,6 +105,7 @@ export function useMapLayers(): readonly LayerDescriptor[] {
       'search-area': searchAreaLayer,
       'coverage-gaps': gapsLayer,
       coverage: coverageLayer,
+      'raw-tracks': rawTracksLayer,
       'reference-points': referencePointsLayer,
       participants: participantsLayer,
     };
@@ -78,6 +116,7 @@ export function useMapLayers(): readonly LayerDescriptor[] {
     });
   }, [
     searchAreaLayer,
+    rawTracksLayer,
     gapsLayer,
     coverageLayer,
     referencePointsLayer,

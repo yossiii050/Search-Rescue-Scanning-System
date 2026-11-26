@@ -1,7 +1,7 @@
 import type { MarkerShape } from '../../map-layers';
 
 const CELL = 64;
-const SHAPES: readonly MarkerShape[] = ['dot', 'ring', 'cross', 'diamond'];
+const SHAPES: readonly MarkerShape[] = ['dot', 'ring', 'cross', 'diamond', 'square', 'triangle'];
 
 export interface IconAtlas {
   /** The sprite sheet as a data URL, which is what the renderer loads. */
@@ -11,8 +11,8 @@ export interface IconAtlas {
 
 /**
  * The marker shapes as a white-on-transparent sprite sheet, tinted per marker by the renderer: a
- * filled dot, a hollow ring, and a ring with a cross. Drawn at runtime, so there are no image
- * assets and no extra requests.
+ * filled dot, a hollow ring, a ring with a cross, a diamond, a square, and a triangle. Drawn at
+ * runtime, so there are no image assets and no extra requests.
  */
 export function createIconAtlas(): IconAtlas {
   const canvas = document.createElement('canvas');
@@ -34,6 +34,19 @@ export function createIconAtlas(): IconAtlas {
       context.lineTo(cx + 26, cy);
       context.lineTo(cx, cy + 26);
       context.lineTo(cx - 26, cy);
+      context.closePath();
+      context.fill();
+      return;
+    }
+    if (shape === 'square') {
+      context.lineWidth = 8;
+      context.strokeRect(cx - 20, cy - 20, 40, 40);
+      return;
+    }
+    if (shape === 'triangle') {
+      context.moveTo(cx, cy - 24);
+      context.lineTo(cx + 24, cy + 20);
+      context.lineTo(cx - 24, cy + 20);
       context.closePath();
       context.fill();
       return;

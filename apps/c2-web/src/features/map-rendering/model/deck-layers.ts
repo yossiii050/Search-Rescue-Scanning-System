@@ -7,7 +7,12 @@ import type {
   CoveragePolygon,
   ParticipantMarker,
   PolygonRings,
+  ParticipantRawTrackDescriptor,
   ParticipantsLayerDescriptor,
+  RawTrackDashStyle,
+  RawTrackPointDescriptor,
+  RawTrackSegmentDescriptor,
+  RawTracksLayerDescriptor,
   ReferencePointsLayerDescriptor,
   SearchAreaLayerDescriptor,
 } from '../../map-layers';
@@ -133,6 +138,8 @@ export interface IconLayerInput extends AreaLayerInput {
 
 const SEARCH_AREA_LINE_PX = 3;
 const REFERENCE_POINT_SIZE_PX = 26;
+const RAW_TRACK_LINE_PX = 3;
+const RAW_TRACK_POINT_SIZE_PX = 12;
 
 /**
  * The outline of the search area, at terrain height: each vertex is lifted to the terrain under it,
@@ -302,4 +309,112 @@ export function buildCoverageGapsLayers(
       parameters: { depthCompare: 'always' as const },
     }),
   ];
+}
+
+interface RawTrackSegmentDatum {
+  path: [number, number, number][];
+  colorToken: string;
+  dashStyle: RawTrackDashStyle;
+}
+
+interface RawTrackPointDatum {
+  point: RawTrackPointDescriptor;
+  position: [number, number, number];
+}
+
+/** Subdivides a segment into dashed sub-paths so non-coverage segments are distinct without color alone (NFR-904). */
+function segmentPathsFor(
+  segment: RawTrackSegmentDescriptor,
+  elevation: (lon: number, lat: number) => number,
+): [number, number, number][][] {
+  const [lon0, lat0] = segment.from;
+  const [lon1, lat1] = segment.to;
+  const at = (t: number): [number, number, number] => {
+    const lon = lon0 + (lon1 - lon0) * t;
+    const lat = lat0 + (lat1 - lat0) * t;
+    return [lon, lat, elevation(lon, lat)];
+  };
+
+  if (segment.dashStyle === 'solid') {
+    return [[at(0), at(1)]];
+  }
+
+  const intervals: readonly [number, number][] =
+    segment.dashStyle === 'long-dash'
+      ? [
+          [0, 0.24],
+          [0.38, 0.62],
+          [0.76, 1],
+        ]
+      : segment.dashStyle === 'short-dash'
+        ? [
+            [0, 0.12],
+            [0.22, 0.34],
+            [0.44, 0.56],
+            [0.66, 0.78],
+            [0.88, 1],
+          ]
+        : [
+            [0, 0.18],
+            [0.32, 0.38],
+            [0.52, 0.7],
+            [0.84, 0.9],
+          ];
+
+  return intervals.map(([start, end]) => [at(start), at(end)]);
+}
+
+/**
+ * deck.gl layers for one participant's raw track, with stable per-participation layer ids so
+ * refreshing one searcher does not rebuild every other searcher's layers (NFR-106).
+ */
+export function buildParticipantRawTrackLayers(
+  track: ParticipantRawTrackDescriptor,
+  { color, atlas, elevation }: IconLayerInput,
+): Layer[] {
+  const segmentData: RawTrackSegmentDatum[] = track.segments.flatMap((segment) =>
+    segmentPathsFor(segment, elevation).map((path) => ({
+      path,
+      colorToken: segment.colorToken,
+      dashStyle: segment.dashStyle,
+    })),
+  );
+  const pointData: RawTrackPointDatum[] = track.points.map((point) => ({
+    point,
+    position: [
+      point.position[0],
+      point.position[1],
+      elevation(point.position[0], point.position[1]),
+    ],
+  }));
+
+  return [
+    new PathLayer<RawTrackSegmentDatum>({
+      id: `raw-tracks-segments-${track.participationId}`,
+      data: segmentData,
+      getPath: (item) => item.path,
+      getColor: (item) => color(item.colorToken),
+      getWidth: RAW_TRACK_LINE_PX,
+      widthUnits: 'pixels',
+      capRounded: true,
+    }),
+    new IconLayer<RawTrackPointDatum>({
+      id: `raw-tracks-points-${track.participationId}`,
+      data: pointData,
+      getPosition: (item) => item.position,
+      getIcon: (item) => item.point.shape,
+      getColor: (item) => color(item.point.colorToken),
+      getSize: RAW_TRACK_POINT_SIZE_PX,
+      sizeUnits: 'pixels',
+      iconAtlas: atlas.url,
+      iconMapping: atlas.mapping,
+    }),
+  ];
+}
+
+export function buildRawTrackLayers(
+  descriptor: RawTracksLayerDescriptor,
+  input: IconLayerInput,
+): Layer[] {
+  return descriptor.tracks.flatMap((track) => buildParticipantRawTrackLayers(track, input));
 }

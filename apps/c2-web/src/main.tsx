@@ -1,9 +1,15 @@
+import { createCoverageClient } from '@sar/api-client';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { I18nextProvider } from 'react-i18next';
 import { BrowserRouter } from 'react-router';
 import { AppRoutes, createI18n, FeedHealthProvider } from './features/app-shell';
-import { createIncidentStore, IncidentStoreProvider } from './features/incident-state';
+import {
+  createIncidentStore,
+  createRawTracksStore,
+  IncidentStoreProvider,
+  RawTracksProvider,
+} from './features/incident-state';
 import { createFeed } from './features/live-feed';
 import { systemClock, type Clock } from './shared/lib/clock';
 import { readConfig } from './shared/lib/config';
@@ -37,6 +43,14 @@ const feed =
         ...(devAccessToken !== undefined ? { getAccessToken: () => devAccessToken } : {}),
       });
 
+const rawTracksClient =
+  config.feed.kind === 'live'
+    ? createCoverageClient({
+        baseUrl: config.feed.apiBaseUrl,
+        ...(devAccessToken !== undefined ? { getAccessToken: () => devAccessToken } : {}),
+      })
+    : undefined;
+
 // Server-time clock for displayed elapsed durations ("time since last update", ICD-002 §2.1, D3).
 const serverClock: Clock = {
   now: () => systemClock.now() + (feed.getHealth?.().serverClockOffsetMs ?? 0),
@@ -45,6 +59,7 @@ const serverClock: Clock = {
 };
 
 const incidentStore = createIncidentStore(feed);
+const rawTracksStore = createRawTracksStore({ client: rawTracksClient, clock: systemClock });
 const uiStore = createUiStore();
 incidentStore.start();
 
@@ -56,13 +71,15 @@ createRoot(root).render(
     <I18nextProvider i18n={createI18n()}>
       <FeedHealthProvider feed={feed}>
         <IncidentStoreProvider incidentStore={incidentStore}>
-          <UiStateProvider uiStore={uiStore}>
-            <NowProvider clock={serverClock}>
-              <BrowserRouter>
-                <AppRoutes />
-              </BrowserRouter>
-            </NowProvider>
-          </UiStateProvider>
+          <RawTracksProvider rawTracksStore={rawTracksStore}>
+            <UiStateProvider uiStore={uiStore}>
+              <NowProvider clock={serverClock}>
+                <BrowserRouter>
+                  <AppRoutes />
+                </BrowserRouter>
+              </NowProvider>
+            </UiStateProvider>
+          </RawTracksProvider>
         </IncidentStoreProvider>
       </FeedHealthProvider>
     </I18nextProvider>

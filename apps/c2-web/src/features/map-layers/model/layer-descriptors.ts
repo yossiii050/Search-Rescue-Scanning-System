@@ -5,11 +5,12 @@
  */
 
 /** How a marker is drawn. The shape carries the meaning too, so it never depends on color alone (NFR-904). */
-export type MarkerShape = 'dot' | 'ring' | 'cross' | 'diamond';
+export type MarkerShape = 'dot' | 'ring' | 'cross' | 'diamond' | 'square' | 'triangle';
 
 /** Layer ids, in drawing order from the bottom (FR-702). They are also the keys of the layer visibility. */
 export const LAYER_IDS = [
   'search-area',
+  'raw-tracks',
   'coverage-gaps',
   'coverage',
   'reference-points',
@@ -103,8 +104,43 @@ export interface CoverageGapsLayerDescriptor {
   colorToken: string;
 }
 
+/** Line pattern for raw-track segments so meaning never relies on color alone (NFR-904). */
+export type RawTrackDashStyle = 'solid' | 'long-dash' | 'short-dash' | 'dot-dash';
+
+export interface RawTrackPointDescriptor {
+  position: readonly [lon: number, lat: number];
+  shape: MarkerShape;
+  colorToken: string;
+  /** Raw status code from ICD-002 §4.2 (`used`, `low-accuracy`, `excluded-accuracy`, `excluded-jump`, `outside-window`, or future open-catalog codes). */
+  status: string;
+}
+
+export interface RawTrackSegmentDescriptor {
+  from: readonly [lon: number, lat: number];
+  to: readonly [lon: number, lat: number];
+  dashStyle: RawTrackDashStyle;
+  colorToken: string;
+  /** Raw segment status code from ICD-002 §4.2 (`coverage`, `gap`, `over-foot-speed`, or future open-catalog codes). */
+  kind: string;
+}
+
+export interface ParticipantRawTrackDescriptor {
+  participationId: string;
+  points: readonly RawTrackPointDescriptor[];
+  segments: readonly RawTrackSegmentDescriptor[];
+}
+
+/** On-demand raw tracks with excluded points and flagged segments (FR-611, FR-603 AC 3, FR-604 AC 2). */
+export interface RawTracksLayerDescriptor {
+  kind: 'raw-tracks';
+  id: 'raw-tracks';
+  tracks: readonly ParticipantRawTrackDescriptor[];
+}
+
+/** Grows with each layer (tasks later). */
 export type LayerDescriptor =
   | SearchAreaLayerDescriptor
+  | RawTracksLayerDescriptor
   | CoverageGapsLayerDescriptor
   | CoverageLayerDescriptor
   | ReferencePointsLayerDescriptor

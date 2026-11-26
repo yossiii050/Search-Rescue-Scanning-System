@@ -45,6 +45,15 @@
   --map-coverage-gaps: #e2e8f0;
   --map-reference-point: #fff;
   --map-selected: #fff;
+  --map-track-used: #38bdf8;
+  --map-track-low-accuracy: #fbbf24;
+  --map-track-excluded-accuracy: #f87171;
+  --map-track-excluded-jump: #f472b6;
+  --map-track-outside-window: #94a3b8;
+  --map-track-other: #c4b5fd;
+  --map-track-segment-coverage: #38bdf8;
+  --map-track-segment-gap: #94a3b8;
+  --map-track-segment-over-foot-speed: #fb923c;
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;

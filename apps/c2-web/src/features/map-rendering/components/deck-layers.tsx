@@ -4,11 +4,16 @@ import { useControl, useMap } from 'react-map-gl/maplibre';
 import type { Layer } from '@deck.gl/core';
 import type { Clock } from '../../../shared/lib/clock';
 import { readTokenRgba } from '../../../shared/styles/token-color';
-import type { LayerDescriptor, ParticipantMarker } from '../../map-layers';
+import type {
+  LayerDescriptor,
+  ParticipantMarker,
+  ParticipantRawTrackDescriptor,
+} from '../../map-layers';
 import {
   buildCoverageGapsLayers,
   buildCoverageGroupLayers,
   buildParticipantLayers,
+  buildParticipantRawTrackLayers,
   buildReferencePointLayers,
   buildSearchAreaLayers,
   type CoverageGroupLayers,
@@ -62,6 +67,9 @@ export function DeckLayers({
   const stillLayers = useRef(
     new Map<string, { source: object; terrain: number; value: unknown }>(),
   );
+  const rawTrackCache = useRef(
+    new Map<string, { track: ParticipantRawTrackDescriptor; terrain: number; layers: Layer[] }>(),
+  );
 
   useEffect(() => {
     latest.current = layers;
@@ -75,7 +83,10 @@ export function DeckLayers({
       frame.current = undefined;
       const { positions, animating } = animator.positionsAt(clock.now());
       const needsAtlas = latest.current.some(
-        (layer) => layer.kind === 'participants' || layer.kind === 'reference-points',
+        (layer) =>
+          layer.kind === 'participants' ||
+          layer.kind === 'reference-points' ||
+          layer.kind === 'raw-tracks',
       );
       const iconAtlas = needsAtlas ? (atlas.current ??= createIconAtlas()) : undefined;
       const elevation = (lon: number, lat: number) => map?.queryTerrainElevation([lon, lat]) ?? 0;
@@ -113,6 +124,28 @@ export function DeckLayers({
               return still(layer, () => buildCoverageGapsLayers(layer, area));
             case 'coverage':
               return coverage(layer);
+            case 'raw-tracks': {
+              if (!iconAtlas) return [];
+              const seen = new Set<string>();
+              const built = layer.tracks.flatMap((track) => {
+                seen.add(track.participationId);
+                const cached = rawTrackCache.current.get(track.participationId);
+                if (cached && cached.track === track && cached.terrain === terrain.current) {
+                  return cached.layers;
+                }
+                const next = buildParticipantRawTrackLayers(track, { ...area, atlas: iconAtlas });
+                rawTrackCache.current.set(track.participationId, {
+                  track,
+                  terrain: terrain.current,
+                  layers: next,
+                });
+                return next;
+              });
+              for (const id of rawTrackCache.current.keys()) {
+                if (!seen.has(id)) rawTrackCache.current.delete(id);
+              }
+              return built;
+            }
             case 'reference-points':
               return iconAtlas
                 ? still(layer, () =>

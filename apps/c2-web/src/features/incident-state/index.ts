@@ -1,11 +1,18 @@
 export { createIncidentStore } from './create-incident-store';
 export type { IncidentState, IncidentStore } from './create-incident-store';
+export { createRawTracksStore } from './create-raw-tracks-store';
+export type { RawTracksState } from './create-raw-tracks-store';
 export type { CoverageState, Participant } from './model/types';
 export {
   IncidentStoreProvider,
   useIncidentSelector,
   useIncidentStateReader,
 } from './incident-store-provider';
+export {
+  RawTracksProvider,
+  useRawTracksController,
+  useRawTracksSelector,
+} from './raw-tracks-provider';
 export {
   selectCoverage,
   selectCoverageGaps,
