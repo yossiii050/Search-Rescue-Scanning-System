@@ -6,6 +6,5 @@
 .github
 docs
 spikes
-apps
-packages
-tools
+# apps, packages, and tools are needed by the C2 image (apps/c2-web/Dockerfile).
+**/dist

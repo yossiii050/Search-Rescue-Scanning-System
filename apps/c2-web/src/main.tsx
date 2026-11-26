@@ -20,6 +20,7 @@ function incidentIdFromLocation(fallback: string | undefined): string {
 
 // Composition root (conventions §2 rule 8): the feed is created once, from configuration; the
 // incident state receives it as a `LiveIncidentFeed` and knows nothing else about it.
+const devAccessToken = config.feed.kind === 'live' ? config.feed.devAccessToken : undefined;
 const feed =
   config.feed.kind === 'mock'
     ? createFeed({
@@ -33,6 +34,7 @@ const feed =
         apiBaseUrl: config.feed.apiBaseUrl,
         hubUrl: config.feed.hubUrl,
         clock: systemClock,
+        ...(devAccessToken !== undefined ? { getAccessToken: () => devAccessToken } : {}),
       });
 
 // Server-time clock for displayed elapsed durations ("time since last update", ICD-002 §2.1, D3).

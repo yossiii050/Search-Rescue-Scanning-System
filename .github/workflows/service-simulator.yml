@@ -1,11 +1,13 @@
 name: simulator
 
-# Simulator solution (S2-13 core; control API and Dockerfile added in S2-14). Path filters per ADR-0012 section 3.
+# Simulator solution (S2-13 core; S2-14 control API and Dockerfile). Path filters per ADR-0012 section 3.
 on:
   pull_request:
     paths:
       - 'simulator/**'
       - 'libs/contracts/**'
+      - 'libs/hosting/**'
+      - 'libs/authorization/**'
       - 'contracts/**'
       - 'Directory.*.props'
       - 'global.json'
@@ -22,4 +24,5 @@ jobs:
     with:
       path: simulator
       solution: Sar.Simulator.sln
-      dockerfile: ''
+      dockerfile: Dockerfile
+      context: .
