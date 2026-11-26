@@ -92,7 +92,7 @@ internal static class OperationsEndpoints
             return denied;
         }
 
-        var changedBy = http.User.Identity?.Name ?? "unknown";
+        var changedBy = ActorIdentity.Of(http.User) ?? "unknown"; // the token sub, or client:<clientId> for a service client (D11)
         var result = await incidents.ChangeCoverageSettingsAsync(incidentId, request, changedBy, cancellationToken).ConfigureAwait(false);
         if (result.Incident is not null)
         {
@@ -178,7 +178,7 @@ internal static class OperationsEndpoints
             return denied;
         }
 
-        var changedBy = http.User.Identity?.Name ?? "unknown";
+        var changedBy = ActorIdentity.Of(http.User) ?? "unknown"; // the token sub, or client:<clientId> for a service client (D11)
         return ToResult(await participations.ChangeStateAsync(participationId, request, changedBy, cancellationToken).ConfigureAwait(false));
     }
 

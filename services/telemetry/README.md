@@ -50,6 +50,10 @@ Limits: the reports table is a plain table (time partitioning, ADR-0006 §4, is 
 | `Sar.Telemetry.Core`           | Domain and application logic without EF Core or NATS: read model types, `CollectionWindowRule`, NFR-402 defaults |
 | `Sar.Telemetry.Infrastructure` | EF Core `TelemetryDbContext`, migrations, projector, consumer, readiness check                                   |
 
+## Authentication (S4-09)
+
+Requests carry a bearer access token of the Keycloak realm `sar` (`Sar:Authorization:Bearer:Authority` is the realm issuer URL; see `libs/authorization/README.md`). The service keeps the identity read model of ICD-005 section 3 in its own database (`Sar:Telemetry:Database`, table `identity_users`, created by the migration `IdentityReadModel`) and consumes the `IDENTITY` stream with the durable consumer `telemetry-identity` (`Sar:Authorization:IdentityConsumer:Durable` overrides the name). A role change or a block published by `identity` decides the user's next request, without a new token (NFR-104); a user the read model does not know has no capabilities. The development handler stays available in `Development` and tests only. Every endpoint of `contracts/openapi/telemetry.v1.yaml` is covered by the table-driven `BearerTests` (no token, malformed, expired, foreign issuer, unknown user, blocked user).
+
 ## Configuration
 
 | Key (environment variable `Sar__...`)     | Required | Default | Description                                                                                                                                                                                                                                         |

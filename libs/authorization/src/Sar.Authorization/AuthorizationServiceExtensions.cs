@@ -81,9 +81,32 @@ public static class AuthorizationServiceExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentException.ThrowIfNullOrWhiteSpace(durable);
         services.AddSingleton<IdentityEventApplier>();
-        services.AddSingleton(new IdentityConsumerOptions(durable));
+        // Sar:Authorization:IdentityConsumer:Durable overrides the name (read when the consumer starts, so late configuration counts): several
+        // instances over one NATS server, as in tests, must not share a durable consumer or they would split the events between them.
+        services.AddSingleton(sp => new IdentityConsumerOptions(sp.GetRequiredService<IConfiguration>()["Sar:Authorization:IdentityConsumer:Durable"] is { Length: > 0 } configured ? configured : durable));
         services.AddHostedService<IdentityConsumerService>();
         return services;
+    }
+
+    /// <summary>
+    /// Registers the identity read model of the service in its own database (<see cref="NpgsqlIdentityStore"/>, table <c>identity_users</c> created by the
+    /// service's migration with <see cref="IdentityReadModelSchema.CreateSql"/>) and the durable consumer of the <c>IDENTITY</c> stream (ICD-005 section 3).
+    /// Requires <see cref="Sar.Messaging.IEventBus"/> (<c>AddEventBus</c>). The service also creates the stream
+    /// (<see cref="Sar.Messaging.StreamDefinition.Identity"/>) in its stream bootstrap, so start order does not matter.
+    /// </summary>
+    /// <param name="services">The service collection.</param>
+    /// <param name="durable">Durable consumer name, unique per service, for example <c>telemetry-identity</c>.</param>
+    /// <param name="connectionString">The connection string of the service's own database.</param>
+    private const string IdentityDataSourceKey = "sar-identity-read-model";
+
+    public static IServiceCollection AddSarIdentityReadModel(this IServiceCollection services, string durable, Func<IServiceProvider, string> connectionString)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(connectionString);
+        // A keyed data source: the container disposes it, and it never collides with a data source the service registers for itself.
+        services.AddKeyedSingleton<Npgsql.NpgsqlDataSource>(IdentityDataSourceKey, (sp, _) => Npgsql.NpgsqlDataSource.Create(connectionString(sp)));
+        services.Replace(ServiceDescriptor.Singleton<IIdentityStore>(sp => new NpgsqlIdentityStore(sp.GetRequiredKeyedService<Npgsql.NpgsqlDataSource>(IdentityDataSourceKey))));
+        return services.AddSarIdentityConsumer(durable);
     }
 
     private static readonly JsonSerializerOptions BundleJson = new(JsonSerializerDefaults.Web)
