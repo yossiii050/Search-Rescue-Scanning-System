@@ -1,10 +1,15 @@
+using OpenTelemetry.Metrics;
+using Sar.Authorization;
+using Sar.Coverage.Api;
 using Sar.Coverage.Infrastructure;
 using Sar.Hosting;
 using Sar.Messaging;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults("coverage");
+builder.AddSarAuthorization();
 builder.Services.AddEventBus();
+builder.Services.ConfigureOpenTelemetryMeterProvider(metrics => metrics.AddMeter(CoverageMetrics.MeterName)); // NFR-105 latency metric
 builder.Services.AddCoverageInfrastructure();
 
 var app = builder.Build();
@@ -17,6 +22,9 @@ if (args.Contains("--migrate", StringComparer.Ordinal))
 }
 
 app.UseServiceDefaults();
+app.UseAuthentication();
+app.UseAuthorization();
+app.MapCoverageEndpoints();
 await app.RunAsync();
 
 /// <summary>Entry point type, public so that tests can start the service.</summary>

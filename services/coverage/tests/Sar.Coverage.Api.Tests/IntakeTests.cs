@@ -17,6 +17,9 @@ public sealed class IntakeTests(InfrastructureFixture infra)
 
     private static readonly DateTimeOffset B0 = T0;
 
+    /// <summary>These tests look at intake alone: the processing cycle (S3-06) would clear the dirty marks they assert on.</summary>
+    private static Dictionary<string, string?> IdleCycle => new() { ["Sar:Coverage:CycleIntervalSec"] = "3000" };
+
     private static async Task<long> PointsAsync(string cs, Guid participation) =>
         await CountAsync(cs, "SELECT count(*) FROM track_points WHERE participation_id = @p", ("p", participation));
 
@@ -43,7 +46,7 @@ public sealed class IntakeTests(InfrastructureFixture infra)
     [Fact]
     public async Task Incident_event_builds_the_read_model_and_fixes_the_projection_origin_at_first_sight()
     {
-        await using var factory = await CoverageFactory.CreateAsync(infra);
+        await using var factory = await CoverageFactory.CreateAsync(infra, extra: IdleCycle);
         await using var bus = NewBus();
         await bus.EnsureStreamsAsync([StreamDefinition.Operations]);
         _ = factory.Server;
@@ -66,7 +69,7 @@ public sealed class IntakeTests(InfrastructureFixture infra)
     [Fact]
     public async Task An_older_incident_version_never_overwrites_a_newer_one()
     {
-        await using var factory = await CoverageFactory.CreateAsync(infra);
+        await using var factory = await CoverageFactory.CreateAsync(infra, extra: IdleCycle);
         await using var bus = NewBus();
         await bus.EnsureStreamsAsync([StreamDefinition.Operations]);
         _ = factory.Server;
@@ -86,7 +89,7 @@ public sealed class IntakeTests(InfrastructureFixture infra)
     [Fact]
     public async Task An_incident_event_without_a_settings_history_reads_as_the_nfr_402_defaults_from_opened_at()
     {
-        await using var factory = await CoverageFactory.CreateAsync(infra);
+        await using var factory = await CoverageFactory.CreateAsync(infra, extra: IdleCycle);
         await using var bus = NewBus();
         await bus.EnsureStreamsAsync([StreamDefinition.Operations]);
         _ = factory.Server;
@@ -102,7 +105,7 @@ public sealed class IntakeTests(InfrastructureFixture infra)
     [Fact]
     public async Task Participation_event_stores_windows_team_and_task_and_ignores_older_versions()
     {
-        await using var factory = await CoverageFactory.CreateAsync(infra);
+        await using var factory = await CoverageFactory.CreateAsync(infra, extra: IdleCycle);
         var team = Guid.NewGuid();
         var task = Guid.NewGuid();
         var (bus, incident, participation) = await SeedAsync(factory);
@@ -125,7 +128,7 @@ public sealed class IntakeTests(InfrastructureFixture infra)
     [Fact]
     public async Task A_duplicated_event_or_report_adds_no_point()
     {
-        await using var factory = await CoverageFactory.CreateAsync(infra);
+        await using var factory = await CoverageFactory.CreateAsync(infra, extra: IdleCycle);
         var (bus, incident, participation) = await SeedAsync(factory);
         await using var _ = bus;
         var cs = factory.ConnectionString;
@@ -148,7 +151,7 @@ public sealed class IntakeTests(InfrastructureFixture infra)
     [Fact]
     public async Task The_same_sequence_of_another_source_is_another_point()
     {
-        await using var factory = await CoverageFactory.CreateAsync(infra);
+        await using var factory = await CoverageFactory.CreateAsync(infra, extra: IdleCycle);
         var (bus, incident, participation) = await SeedAsync(factory);
         await using var _ = bus;
 
@@ -161,7 +164,7 @@ public sealed class IntakeTests(InfrastructureFixture infra)
     [Fact]
     public async Task A_report_that_arrives_before_its_read_models_is_stored_and_its_buckets_stay_marked()
     {
-        await using var factory = await CoverageFactory.CreateAsync(infra);
+        await using var factory = await CoverageFactory.CreateAsync(infra, extra: IdleCycle);
         await using var bus = NewBus();
         await bus.EnsureStreamsAsync([StreamDefinition.Operations, StreamDefinition.Telemetry]);
         _ = factory.Server;
@@ -185,7 +188,7 @@ public sealed class IntakeTests(InfrastructureFixture infra)
     [Fact]
     public async Task An_event_whose_data_cannot_be_read_is_skipped_and_the_next_one_is_applied()
     {
-        await using var factory = await CoverageFactory.CreateAsync(infra);
+        await using var factory = await CoverageFactory.CreateAsync(infra, extra: IdleCycle);
         var (bus, incident, participation) = await SeedAsync(factory);
         await using var _ = bus;
         var broken = Reports(incident, participation, "sim-1", Report(1, 10)) with { Data = JsonSerializer.SerializeToElement(new { unexpected = true }) };
@@ -201,7 +204,7 @@ public sealed class IntakeTests(InfrastructureFixture infra)
     [Fact]
     public async Task New_points_mark_the_buckets_from_the_second_kept_point_before_to_the_second_kept_point_after()
     {
-        await using var factory = await CoverageFactory.CreateAsync(infra);
+        await using var factory = await CoverageFactory.CreateAsync(infra, extra: IdleCycle);
         var (bus, incident, participation) = await SeedAsync(factory);
         await using var _ = bus;
         var cs = factory.ConnectionString;
@@ -221,7 +224,7 @@ public sealed class IntakeTests(InfrastructureFixture infra)
     [Fact]
     public async Task A_late_point_between_existing_points_marks_the_neighbors_on_both_sides()
     {
-        await using var factory = await CoverageFactory.CreateAsync(infra);
+        await using var factory = await CoverageFactory.CreateAsync(infra, extra: IdleCycle);
         var (bus, incident, participation) = await SeedAsync(factory);
         await using var _ = bus;
         var cs = factory.ConnectionString;
@@ -239,7 +242,7 @@ public sealed class IntakeTests(InfrastructureFixture infra)
     [Fact]
     public async Task An_excluded_point_still_marks_its_own_bucket()
     {
-        await using var factory = await CoverageFactory.CreateAsync(infra);
+        await using var factory = await CoverageFactory.CreateAsync(infra, extra: IdleCycle);
         var (bus, incident, participation) = await SeedAsync(factory);
         await using var _ = bus;
 
@@ -252,7 +255,7 @@ public sealed class IntakeTests(InfrastructureFixture infra)
     [Fact]
     public async Task A_batch_spanning_several_buckets_marks_every_bucket_in_between()
     {
-        await using var factory = await CoverageFactory.CreateAsync(infra);
+        await using var factory = await CoverageFactory.CreateAsync(infra, extra: IdleCycle);
         var (bus, incident, participation) = await SeedAsync(factory);
         await using var _ = bus;
 
@@ -265,7 +268,7 @@ public sealed class IntakeTests(InfrastructureFixture infra)
     [Fact]
     public async Task A_change_of_the_collection_windows_marks_the_buckets_of_the_changed_period()
     {
-        await using var factory = await CoverageFactory.CreateAsync(infra);
+        await using var factory = await CoverageFactory.CreateAsync(infra, extra: IdleCycle);
         var (bus, incident, participation) = await SeedAsync(factory);
         await using var _ = bus;
         var cs = factory.ConnectionString;
@@ -284,7 +287,7 @@ public sealed class IntakeTests(InfrastructureFixture infra)
     [Fact]
     public async Task A_settings_change_marks_nothing()
     {
-        await using var factory = await CoverageFactory.CreateAsync(infra);
+        await using var factory = await CoverageFactory.CreateAsync(infra, extra: IdleCycle);
         var (bus, incident, participation) = await SeedAsync(factory);
         await using var _ = bus;
         var cs = factory.ConnectionString;
@@ -308,7 +311,7 @@ public sealed class IntakeTests(InfrastructureFixture infra)
         Guid participation;
         await using var bus = NewBus();
         await bus.EnsureStreamsAsync([StreamDefinition.Operations, StreamDefinition.Telemetry]);
-        await using (var first = CoverageFactory.Create(cs, infra.NatsUrl))
+        await using (var first = CoverageFactory.Create(cs, infra.NatsUrl, IdleCycle))
         {
             (var seedBus, incident, participation) = await SeedAsync(first);
             await using var _ = seedBus;
@@ -316,7 +319,7 @@ public sealed class IntakeTests(InfrastructureFixture infra)
             await WaitForPointsAsync(cs, participation, 2);
         }
 
-        await using var second = CoverageFactory.Create(cs, infra.NatsUrl);
+        await using var second = CoverageFactory.Create(cs, infra.NatsUrl, IdleCycle);
         _ = second.Server;
         await bus.PublishAsync(Reports(incident, participation, "sim-1", Report(3, 18)));
         await WaitForPointsAsync(cs, participation, 3);
@@ -338,7 +341,7 @@ public sealed class IntakeTests(InfrastructureFixture infra)
         await bus.PublishAsync(Reports(incident, participation, "sim-1", Report(1, 10), Report(2, 14), Report(3, 18)));
 
         // A database that never saw these events (a replacement or a restore): its own consumers replay the retained streams.
-        await using var fresh = await CoverageFactory.CreateAsync(infra);
+        await using var fresh = await CoverageFactory.CreateAsync(infra, extra: IdleCycle);
         _ = fresh.Server;
 
         await WaitForPointsAsync(fresh.ConnectionString, participation, 3);
@@ -353,7 +356,7 @@ public sealed class IntakeTests(InfrastructureFixture infra)
     [Fact]
     public async Task The_service_starts_and_serves_while_nats_is_down()
     {
-        await using var factory = await CoverageFactory.CreateAsync(infra, natsUrl: "nats://127.0.0.1:1");
+        await using var factory = await CoverageFactory.CreateAsync(infra, natsUrl: "nats://127.0.0.1:1", extra: IdleCycle);
         using var client = factory.CreateClient();
 
         using var live = await client.GetAsync(new Uri("/health/live", UriKind.Relative));

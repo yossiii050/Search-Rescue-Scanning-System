@@ -22,6 +22,67 @@ namespace Sar.Coverage.Infrastructure.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Sar.Coverage.Infrastructure.AggregateRow", b =>
+                {
+                    b.Property<Guid>("IncidentId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("incident_id");
+
+                    b.Property<double>("CoveredPct")
+                        .HasColumnType("double precision")
+                        .HasColumnName("covered_pct");
+
+                    b.Property<DateTimeOffset?>("GapsComputedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("gaps_computed_at");
+
+                    b.Property<bool>("GapsDirty")
+                        .HasColumnType("boolean")
+                        .HasColumnName("gaps_dirty");
+
+                    b.Property<string>("GapsJson")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("gaps");
+
+                    b.Property<DateTimeOffset?>("GapsPublishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("gaps_published_at");
+
+                    b.Property<double>("LowAccuracySharePct")
+                        .HasColumnType("double precision")
+                        .HasColumnName("low_accuracy_share_pct");
+
+                    b.Property<bool>("NeedsRefresh")
+                        .HasColumnType("boolean")
+                        .HasColumnName("needs_refresh");
+
+                    b.Property<string>("SearchAreaKey")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("search_area_key");
+
+                    b.HasKey("IncidentId");
+
+                    b.ToTable("aggregates", (string)null);
+                });
+
+            modelBuilder.Entity("Sar.Coverage.Infrastructure.CoverageSequenceRow", b =>
+                {
+                    b.Property<Guid>("IncidentId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("incident_id");
+
+                    b.Property<long>("LastSeq")
+                        .HasColumnType("bigint")
+                        .HasColumnName("last_seq");
+
+                    b.HasKey("IncidentId");
+
+                    b.ToTable("coverage_seq", (string)null);
+                });
+
             modelBuilder.Entity("Sar.Coverage.Infrastructure.DirtyBucketRow", b =>
                 {
                     b.Property<Guid>("ParticipationId")
@@ -32,6 +93,10 @@ namespace Sar.Coverage.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("bucket_start");
 
+                    b.Property<long>("Generation")
+                        .HasColumnType("bigint")
+                        .HasColumnName("generation");
+
                     b.Property<Guid>("IncidentId")
                         .HasColumnType("uuid")
                         .HasColumnName("incident_id");
@@ -39,6 +104,10 @@ namespace Sar.Coverage.Infrastructure.Migrations
                     b.Property<DateTimeOffset>("MarkedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("marked_at");
+
+                    b.Property<DateTimeOffset>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("received_at");
 
                     b.HasKey("ParticipationId", "BucketStart");
 
@@ -128,6 +197,76 @@ namespace Sar.Coverage.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("instance", (string)null);
+                });
+
+            modelBuilder.Entity("Sar.Coverage.Infrastructure.ItemRow", b =>
+                {
+                    b.Property<Guid>("ItemId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("item_id");
+
+                    b.Property<DateTimeOffset>("BucketStart")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("bucket_start");
+
+                    b.Property<DateTimeOffset>("FromTime")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("from_time");
+
+                    b.Property<string>("GeometryJson")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("geometry");
+
+                    b.Property<byte[]>("GeometryPlane")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("geometry_plane");
+
+                    b.Property<Guid>("IncidentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("incident_id");
+
+                    b.Property<Guid>("ParticipationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("participation_id");
+
+                    b.Property<string>("Quality")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("quality");
+
+                    b.Property<string>("SourceType")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("source_type");
+
+                    b.Property<double>("SweepWidthM")
+                        .HasColumnType("double precision")
+                        .HasColumnName("sweep_width_m");
+
+                    b.Property<Guid?>("TaskId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("task_id");
+
+                    b.Property<Guid?>("TeamId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("team_id");
+
+                    b.Property<DateTimeOffset>("ToTime")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("to_time");
+
+                    b.HasKey("ItemId");
+
+                    b.HasIndex("IncidentId");
+
+                    b.HasIndex("ParticipationId", "BucketStart");
+
+                    b.ToTable("items", (string)null);
                 });
 
             modelBuilder.Entity("Sar.Coverage.Infrastructure.ParticipationRow", b =>
@@ -252,6 +391,58 @@ namespace Sar.Coverage.Infrastructure.Migrations
                     b.HasIndex("ParticipationId", "DeviceTime", "Seq");
 
                     b.ToTable("track_points", (string)null);
+                });
+
+            modelBuilder.Entity("Sar.Messaging.Outbox.OutboxMessage", b =>
+                {
+                    b.Property<long>("Seq")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("seq");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Seq"));
+
+                    b.Property<string>("AggregateKey")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("aggregate_key");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempts");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("LastError")
+                        .HasColumnType("text")
+                        .HasColumnName("last_error");
+
+                    b.Property<string>("Payload")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("payload");
+
+                    b.Property<DateTimeOffset?>("SentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("sent_at");
+
+                    b.HasKey("Seq");
+
+                    b.HasIndex("Id")
+                        .IsUnique();
+
+                    b.HasIndex("Seq")
+                        .HasDatabaseName("ix_outbox_unsent")
+                        .HasFilter("sent_at IS NULL");
+
+                    b.ToTable("outbox", (string)null);
                 });
 #pragma warning restore 612, 618
         }

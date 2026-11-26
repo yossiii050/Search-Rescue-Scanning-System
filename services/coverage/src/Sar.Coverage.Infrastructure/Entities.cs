@@ -95,6 +95,78 @@ internal sealed class DirtyBucketRow
     public Guid IncidentId { get; set; }
 
     public DateTimeOffset MarkedAt { get; set; }
+
+    /// <summary>Incremented on every re-mark. The processing cycle clears a mark only if its generation is unchanged, so a mark set while the cycle ran survives.</summary>
+    public long Generation { get; set; }
+
+    /// <summary>Server receive time of the oldest report that marked this bucket since the last cycle: the start of the NFR-105 latency measurement.</summary>
+    public DateTimeOffset ReceivedAt { get; set; }
+}
+
+/// <summary>A coverage item as stored (ICD-002 section 5.3): the transport form for the snapshot and the local-plane form to rebuild the aggregates.</summary>
+internal sealed class ItemRow
+{
+    public Guid ItemId { get; set; }
+
+    public Guid IncidentId { get; set; }
+
+    public Guid ParticipationId { get; set; }
+
+    public Guid? TeamId { get; set; }
+
+    public Guid? TaskId { get; set; }
+
+    public string SourceType { get; set; } = string.Empty;
+
+    public string Quality { get; set; } = string.Empty;
+
+    public DateTimeOffset BucketStart { get; set; }
+
+    public DateTimeOffset FromTime { get; set; }
+
+    public DateTimeOffset ToTime { get; set; }
+
+    public double SweepWidthM { get; set; }
+
+    /// <summary>GeoJSON Polygon or MultiPolygon in WGS 84, simplified (ADR-0018 rule 15).</summary>
+    public string GeometryJson { get; set; } = string.Empty;
+
+    /// <summary>The unsimplified geometry in the incident's local plane (WKB), used to rebuild the aggregates.</summary>
+    public byte[] GeometryPlane { get; set; } = [];
+}
+
+/// <summary>Per-incident aggregates (ADR-0018 rules 10 to 12): the latest statistics and the gaps.</summary>
+internal sealed class AggregateRow
+{
+    public Guid IncidentId { get; set; }
+
+    public double CoveredPct { get; set; }
+
+    public double LowAccuracySharePct { get; set; }
+
+    /// <summary>Identifies the search area the statistics were computed for; a change makes the cycle recompute them.</summary>
+    public string SearchAreaKey { get; set; } = string.Empty;
+
+    /// <summary>The latest published gaps (GeoJSON, WGS 84); null until the first gaps computation or when the search area is fully covered.</summary>
+    public string? GapsJson { get; set; }
+
+    public DateTimeOffset? GapsComputedAt { get; set; }
+
+    public DateTimeOffset? GapsPublishedAt { get; set; }
+
+    /// <summary>The coverage changed since the gaps were published; they are published at most every 5 s (ADR-0018 rule 14).</summary>
+    public bool GapsDirty { get; set; }
+
+    /// <summary>The search area changed: statistics and gaps are recomputed in the next cycle.</summary>
+    public bool NeedsRefresh { get; set; }
+}
+
+/// <summary>Highest sequence of the <c>coverage</c> stream per incident (ICD-002 section 1, ICD-003 section 3.8).</summary>
+internal sealed class CoverageSequenceRow
+{
+    public Guid IncidentId { get; set; }
+
+    public long LastSeq { get; set; }
 }
 
 /// <summary>Event ids already applied (idempotency by event id, ADR-0003 rule 3).</summary>

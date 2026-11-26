@@ -8,6 +8,7 @@ COPY global.json Directory.Build.props Directory.Packages.props .editorconfig ./
 COPY libs/hosting/src/ libs/hosting/src/
 COPY libs/messaging/src/ libs/messaging/src/
 COPY libs/contracts/src/ libs/contracts/src/
+COPY libs/authorization/src/ libs/authorization/src/
 COPY contracts/schemas/ contracts/schemas/
 COPY services/coverage/src/ services/coverage/src/
 RUN dotnet restore services/coverage/src/Sar.Coverage.Api/Sar.Coverage.Api.csproj

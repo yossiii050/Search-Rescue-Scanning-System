@@ -5,6 +5,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Sar.Hosting;
 using Sar.Messaging;
+using Sar.Messaging.Outbox;
 
 namespace Sar.Coverage.Infrastructure;
 
@@ -21,6 +22,11 @@ public static class CoverageInfrastructure
             options.UseNpgsql(sp.GetRequiredService<IOptions<CoverageDatabaseOptions>>().Value.ConnectionString));
         services.AddScoped<OperationsProjector>();
         services.AddScoped<TrackIntake>();
+        services.AddSingleton<AggregateRegistry>();
+        services.AddScoped<CoverageCycle>();
+        services.AddScoped<CoverageSnapshotService>();
+        services.AddHostedService<CycleWorker>();
+        services.AddOutboxRelay<CoverageDbContext>();
         services.AddSingleton<DatabaseMigrator>();
         services.AddHostedService<MigrateOnStartupService>();
         services.AddHostedService<StreamBootstrap>();
@@ -67,7 +73,7 @@ internal sealed class MigrateOnStartupService(DatabaseMigrator migrator, IOption
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 }
 
-/// <summary>Creates the streams this service reads; retries until NATS answers (NFR-803).</summary>
+/// <summary>Creates the streams this service reads and publishes; retries until NATS answers (NFR-803).</summary>
 internal sealed class StreamBootstrap(IEventBus bus) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -77,7 +83,7 @@ internal sealed class StreamBootstrap(IEventBus bus) : BackgroundService
         {
             try
             {
-                await bus.EnsureStreamsAsync([StreamDefinition.Operations, StreamDefinition.Telemetry], stoppingToken).ConfigureAwait(false);
+                await bus.EnsureStreamsAsync([StreamDefinition.Operations, StreamDefinition.Telemetry, StreamDefinition.Coverage], stoppingToken).ConfigureAwait(false);
                 return;
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
