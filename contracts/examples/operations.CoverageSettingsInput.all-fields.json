@@ -1,0 +1,8 @@
+{
+  "sweepWidthM": 20,
+  "rejectionAccuracyM": 50,
+  "onFootSpeedThresholdKmh": 10,
+  "maxPlausibleSpeedKmh": 150,
+  "gapTimeSec": 120,
+  "gapDistanceM": 100
+}

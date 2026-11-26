@@ -59,6 +59,10 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/ParticipationNotFound'
+        '409':
+          $ref: '#/components/responses/BatchIdConflict'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
         '429':
@@ -235,6 +239,24 @@ components:
             $ref: ../schemas/common.schema.json#/$defs/Problem
     NotFound:
       description: Unknown incident. `reasonCode`, for example `incident.not-found`.
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Problem
+    ParticipationNotFound:
+      description: |
+        The participation is not (yet) known to `telemetry`; its read model is eventually consistent
+        with `operations`. Keep the batch buffered and retry with backoff for a short time (initially
+        up to 60 s), then treat as `participation.ended`. `reasonCode`: `participation.not-found`
+        (ICD-001 section 2.6, v0.2).
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Problem
+    BatchIdConflict:
+      description: |
+        The `batchId` was already used for another participation. Do not retry unchanged; generate a
+        new `batchId`. `reasonCode`: `batch.id-conflict` (ICD-001 section 2.6, v0.2).
       content:
         application/problem+json:
           schema:

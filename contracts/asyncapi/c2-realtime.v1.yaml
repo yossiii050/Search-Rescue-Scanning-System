@@ -48,6 +48,8 @@ channels:
         $ref: '#/components/messages/CommStatus'
       coverageUpdated:
         $ref: '#/components/messages/CoverageUpdated'
+      coverageGaps:
+        $ref: '#/components/messages/CoverageGaps'
       participantUpserted:
         $ref: '#/components/messages/ParticipantUpserted'
       incidentUpdated:
@@ -94,6 +96,7 @@ operations:
       - $ref: '#/channels/c2Hub/messages/participantUpserted'
       - $ref: '#/channels/c2Hub/messages/incidentUpdated'
       - $ref: '#/channels/c2Hub/messages/resyncRequired'
+      - $ref: '#/channels/c2Hub/messages/coverageGaps'
 components:
   messages:
     SubscribeIncident:
@@ -138,6 +141,12 @@ components:
       summary: Upserted items, removed item IDs after back-fill, and current statistics (FR-607).
       payload:
         $ref: ../schemas/c2.schema.json#/$defs/LiveMessageCoverageUpdated
+    CoverageGaps:
+      name: coverage.gaps.v1
+      title: Uncovered part of the search area (stream coverage)
+      summary: Search area minus coverage, at most once every 5 s per incident (FR-614).
+      payload:
+        $ref: ../schemas/c2.schema.json#/$defs/LiveMessageCoverageGaps
     ParticipantUpserted:
       name: participant.upserted.v1
       title: Participant summary (stream operations)

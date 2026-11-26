@@ -7,6 +7,7 @@ import {
   validateOperationsSnapshot,
   validateTelemetrySnapshot,
   type OperationsSnapshot,
+  type TracksResponse,
   type TelemetrySnapshot,
 } from '@sar/contracts';
 import { ApiError, createApiClient, type FetchLike } from '../index.js';
@@ -113,6 +114,30 @@ describe('@sar/api-client generated snapshot clients', () => {
         assert.equal(error.reasonCode, undefined);
         return true;
       },
+    );
+  });
+
+  it('sends a repeatable query parameter once per value and returns the tracks (ICD-002 4.2)', async () => {
+    const expected = loadExample<TracksResponse>('c2.TracksResponse.example.json');
+    const urls: string[] = [];
+    const fakeFetch: FetchLike = async (url) => {
+      urls.push(url);
+      return new Response(JSON.stringify(expected), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    };
+    const client = createApiClient({ baseUrl: 'https://edge.local', fetch: fakeFetch });
+
+    const result = await client.coverage.getTracks(INCIDENT_ID, {
+      participationId: ['a', 'b'],
+      fromTime: '2026-11-25T08:00:00.000Z',
+    });
+
+    assert.deepEqual(result, expected);
+    assert.equal(
+      urls[0],
+      `https://edge.local/v1/c2/incidents/${INCIDENT_ID}/tracks?participationId=a&participationId=b&fromTime=2026-11-25T08%3A00%3A00.000Z`,
     );
   });
 });

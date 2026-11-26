@@ -2,6 +2,7 @@
 
 import type {
   BatchResult,
+  ChangeCoverageSettingsRequest,
   ChangeParticipationStateRequest,
   CoverageSnapshot,
   CreateSimulatedParticipationRequest,
@@ -15,6 +16,7 @@ import type {
   PriorityEvent,
   PriorityEventResult,
   TelemetrySnapshot,
+  TracksResponse,
 } from '@sar/contracts';
 import { requestJson, type ApiClientConfig, type RequestOptions } from '../http.js';
 
@@ -22,12 +24,17 @@ import { requestJson, type ApiClientConfig, type RequestOptions } from '../http.
 export interface CoverageApiClient {
   /** Coverage stream snapshot for the C2 (GET /v1/c2/incidents/{incidentId}/coverage-snapshot). */
   getCoverageSnapshot(incidentId: string, options?: RequestOptions): Promise<CoverageSnapshot>;
+  /** Raw tracks of the incident with exclusion statuses (GET /v1/c2/incidents/{incidentId}/tracks). */
+  getTracks(incidentId: string, query?: { participationId?: string[]; fromTime?: string }, options?: RequestOptions): Promise<TracksResponse>;
 }
 
 export function createCoverageClient(config: ApiClientConfig): CoverageApiClient {
   return {
     getCoverageSnapshot(incidentId: string, options?: RequestOptions): Promise<CoverageSnapshot> {
       return requestJson<CoverageSnapshot>(config, 'GET', `/v1/c2/incidents/${encodeURIComponent(incidentId)}/coverage-snapshot`, { ...(options?.signal ? { signal: options.signal } : {}) });
+    },
+    getTracks(incidentId: string, query?: { participationId?: string[]; fromTime?: string }, options?: RequestOptions): Promise<TracksResponse> {
+      return requestJson<TracksResponse>(config, 'GET', `/v1/c2/incidents/${encodeURIComponent(incidentId)}/tracks`, { ...(query ? { query } : {}), ...(options?.signal ? { signal: options.signal } : {}) });
     },
   };
 }
@@ -38,6 +45,8 @@ export interface OperationsApiClient {
   getOperationsSnapshot(incidentId: string, options?: RequestOptions): Promise<OperationsSnapshot>;
   /** Open an incident (POST /v1/incidents). */
   openIncident(body: OpenIncidentRequest, options?: RequestOptions): Promise<IncidentSummary>;
+  /** Change the coverage settings of an incident (PUT /v1/incidents/{incidentId}/coverage-settings). */
+  changeCoverageSettings(incidentId: string, body: ChangeCoverageSettingsRequest, options?: RequestOptions): Promise<IncidentSummary>;
   /** Create a simulated participation (POST /v1/incidents/{incidentId}/simulated-participations). */
   createSimulatedParticipation(incidentId: string, body: CreateSimulatedParticipationRequest, options?: RequestOptions): Promise<Participation>;
   /** Change the state of a participation (POST /v1/participations/{participationId}/state). */
@@ -51,6 +60,9 @@ export function createOperationsClient(config: ApiClientConfig): OperationsApiCl
     },
     openIncident(body: OpenIncidentRequest, options?: RequestOptions): Promise<IncidentSummary> {
       return requestJson<IncidentSummary>(config, 'POST', `/v1/incidents`, { body, ...(options?.signal ? { signal: options.signal } : {}) });
+    },
+    changeCoverageSettings(incidentId: string, body: ChangeCoverageSettingsRequest, options?: RequestOptions): Promise<IncidentSummary> {
+      return requestJson<IncidentSummary>(config, 'PUT', `/v1/incidents/${encodeURIComponent(incidentId)}/coverage-settings`, { body, ...(options?.signal ? { signal: options.signal } : {}) });
     },
     createSimulatedParticipation(incidentId: string, body: CreateSimulatedParticipationRequest, options?: RequestOptions): Promise<Participation> {
       return requestJson<Participation>(config, 'POST', `/v1/incidents/${encodeURIComponent(incidentId)}/simulated-participations`, { body, ...(options?.signal ? { signal: options.signal } : {}) });

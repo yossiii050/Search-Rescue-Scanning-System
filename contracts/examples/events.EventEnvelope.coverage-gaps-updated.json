@@ -1,0 +1,35 @@
+{
+  "id": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c20",
+  "type": "sar.coverage.gaps-updated.v1",
+  "source": "coverage",
+  "time": "2026-11-25T08:15:35.000Z",
+  "specversion": "1.0",
+  "incidentid": "0b8f4f0a-5f0e-4c2b-9d7e-1a2b3c4d5e01",
+  "streamseq": 6,
+  "data": {
+    "uncovered": {
+      "type": "MultiPolygon",
+      "coordinates": [
+        [
+          [
+            [34.9501, 31.0102],
+            [34.9511, 31.0102],
+            [34.9511, 31.0112],
+            [34.9501, 31.0112],
+            [34.9501, 31.0102]
+          ]
+        ],
+        [
+          [
+            [34.9521, 31.0102],
+            [34.9531, 31.0102],
+            [34.9531, 31.0112],
+            [34.9521, 31.0102]
+          ]
+        ]
+      ]
+    },
+    "computedAt": "2026-11-25T08:15:35.000Z",
+    "isEstimate": true
+  }
+}

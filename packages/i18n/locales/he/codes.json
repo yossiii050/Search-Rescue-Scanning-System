@@ -51,6 +51,9 @@
     },
     "stream": {
       "gap-detected": "זוהתה פרצה ברצף, טוען מחדש"
+    },
+    "settings": {
+      "out-of-range": "הגדרה מחוץ לטווח המותר"
     }
   },
   "sourceType": {
@@ -64,7 +67,12 @@
     "checked-out": "סיים ויצא"
   },
   "status": {
-    "received": "התקבל"
+    "received": "התקבל",
+    "used": "נספר בכיסוי",
+    "low-accuracy": "דיוק נמוך",
+    "excluded-accuracy": "הוחרג: דיוק ירוד",
+    "excluded-jump": "הוחרג: קפיצת מיקום",
+    "outside-window": "מחוץ לחלון האיסוף"
   },
   "stream": {
     "control": "בקרה",
@@ -102,5 +110,10 @@
     "check-out-confirmed": "יציאה אושרה",
     "priority-event-resolved": "אירוע עדיפות טופל",
     "user-blocked": "משתמש נחסם"
+  },
+  "segmentFromPrevious": {
+    "coverage": "כיסוי",
+    "gap": "פער במסלול",
+    "over-foot-speed": "מהיר ממהירות הליכה"
   }
 }

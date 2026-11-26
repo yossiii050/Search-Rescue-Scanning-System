@@ -1,0 +1,24 @@
+{
+  "tracks": [
+    {
+      "participationId": "7d3f9c1e-2a4b-4e6f-8a9b-0c1d2e3f4a02",
+      "points": [
+        {
+          "lat": 31.0102,
+          "lon": 34.9501,
+          "deviceTime": "2026-11-25T08:00:02.000Z",
+          "horizontalAccuracyM": 5.5,
+          "status": "used"
+        },
+        {
+          "lat": 31.0103,
+          "lon": 34.9501,
+          "deviceTime": "2026-11-25T08:00:04.000Z",
+          "horizontalAccuracyM": 5.5,
+          "status": "used",
+          "segmentFromPrevious": "coverage"
+        }
+      ]
+    }
+  ]
+}
