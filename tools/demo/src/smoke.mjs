@@ -34,6 +34,7 @@ assert.ok(subscribed.serverTime, 'subscribeIncident returns serverTime');
 log('hub connected and subscribed');
 
 let runId;
+let failure;
 try {
   const run = await startRun({
     incidentId: incident.incidentId,
@@ -45,7 +46,9 @@ try {
   });
   runId = run.runId;
   assert.equal(run.searchers.length, count, 'the run has the requested searchers');
+  const ids = new Set(run.searchers.map((s) => s.participationId));
   const started = Date.now();
+  const left = () => Math.max(0, within - (Date.now() - started)); // one deadline for both checks (AC 2: within 10 s)
 
   const participants = await waitFor(
     `${count} simulated participants with a position in the telemetry snapshot`,
@@ -54,7 +57,7 @@ try {
       const positioned = snapshot.participants.filter((p) => p.position !== undefined);
       return positioned.length >= count ? snapshot.participants : undefined;
     },
-    within,
+    left(),
   );
   log(
     `telemetry snapshot: ${participants.length} participants with positions after ${Date.now() - started} ms`,
@@ -62,8 +65,8 @@ try {
 
   await waitFor(
     `position messages on the hub for ${count} participants`,
-    () => heard.size >= count,
-    within,
+    () => [...ids].every((id) => heard.has(id)),
+    left(),
   );
   log(`hub: positions received for ${heard.size} participants after ${Date.now() - started} ms`);
 
@@ -74,7 +77,12 @@ try {
     count,
   );
   log(`operations snapshot: ${operations.participants.length} simulated participants scanning`);
-} finally {
+} catch (error) {
+  failure = error;
+}
+
+// Cleanup never hides the first failure and always closes the hub, so the process can end.
+try {
   if (runId) {
     const stopped = await stopRun(runId);
     log(`run stopped: ${stopped.state}`);
@@ -86,7 +94,15 @@ try {
     log('all participations checked out');
     assert.equal((await getRun(runId)).checkOutFailures, undefined);
   }
-  await connection.stop();
+} catch (error) {
+  failure ??= error;
 }
-assert.equal(resync, 0, 'no resync was needed in a calm run');
+await connection.stop().catch(() => undefined);
+
+if (failure === undefined && resync !== 0)
+  failure = new Error('stream.resync-required.v1 was sent in a calm run');
+if (failure) {
+  console.error(`[smoke] FAILED: ${failure.message}`);
+  process.exit(1);
+}
 log('OK');
