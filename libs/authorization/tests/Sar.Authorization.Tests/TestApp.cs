@@ -63,6 +63,7 @@ internal static class TestApp
         app.MapGet("/c2", () => "c2").RequireCapability(Capabilities.C2View);
         app.MapPost("/incidents", (HttpContext http) => "created")
             .RequireCapability(Capabilities.IncidentsCreate, http => ValueTask.FromResult(IncidentScope.Of(http.Request.Headers["X-Incident-Mode"].FirstOrDefault())));
+        app.MapGet("/hubs/probe", () => "hub").RequireCapability(Capabilities.C2View);
         app.MapGet("/health", () => "ok").AllowAnonymous();
         return app;
     }

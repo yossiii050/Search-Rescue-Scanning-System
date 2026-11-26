@@ -80,11 +80,25 @@ public sealed partial class NatsEventBus : IEventBus, IAsyncDisposable
         // The consumer heals itself: when NATS is down, the stream does not exist yet, or the connection drops,
         // it waits and starts again (NFR-801, NFR-803). Unacknowledged events are redelivered by JetStream.
         var backoff = TimeSpan.Zero;
+        var started = false;
         while (!cancellationToken.IsCancellationRequested)
         {
             try
             {
-                await ConsumeOnceAsync(options, handler, () => backoff = TimeSpan.Zero, cancellationToken).ConfigureAwait(false);
+                await ConsumeOnceAsync(
+                    options,
+                    handler,
+                    async () =>
+                    {
+                        backoff = TimeSpan.Zero;
+                        if (options.OnStarted is { } onStarted)
+                        {
+                            await onStarted(started, cancellationToken).ConfigureAwait(false);
+                        }
+
+                        started = true;
+                    },
+                    cancellationToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -102,7 +116,7 @@ public sealed partial class NatsEventBus : IEventBus, IAsyncDisposable
     private async Task ConsumeOnceAsync(
         EventConsumerOptions options,
         Func<EventEnvelope, CancellationToken, ValueTask> handler,
-        Action started,
+        Func<ValueTask> started,
         CancellationToken cancellationToken)
     {
         var consumer = await _js.CreateOrUpdateConsumerAsync(
@@ -110,14 +124,14 @@ public sealed partial class NatsEventBus : IEventBus, IAsyncDisposable
             new ConsumerConfig(options.Durable)
             {
                 AckPolicy = ConsumerConfigAckPolicy.Explicit,
-                DeliverPolicy = ConsumerConfigDeliverPolicy.All,
+                DeliverPolicy = options.DeliverNewOnly ? ConsumerConfigDeliverPolicy.New : ConsumerConfigDeliverPolicy.All,
                 FilterSubjects = [.. options.FilterSubjects],
                 AckWait = options.AckWait,
                 MaxDeliver = options.MaxDeliver,
                 InactiveThreshold = options.InactiveThreshold ?? TimeSpan.Zero,
             },
             cancellationToken).ConfigureAwait(false);
-        started();
+        await started().ConfigureAwait(false);
 
         await foreach (var message in consumer.ConsumeAsync<byte[]>(cancellationToken: cancellationToken).ConfigureAwait(false))
         {

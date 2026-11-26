@@ -28,7 +28,7 @@ builder.Services.AddSignalR(o => o.AddFilter<CapabilityHubFilter>());
 
 ## Development authentication
 
-For local runs and the Sprint 2 demo only. It authenticates a request with `X-Dev-Principal: <name>` (or `Authorization: Bearer dev:<name>`) as a principal configured in `Sar:Authorization:Development:Principals` (name to bundle names), for example the dev user and the `simulator` client. It is off by default; **enabling it outside the `Development` environment makes the service refuse to start** (options validation at startup, message names `Sar:Authorization:Development:Enabled` and the environment).
+For local runs and the Sprint 2 demo only. It authenticates a request with `X-Dev-Principal: <name>` (or `Authorization: Bearer dev:<name>`, or, on `/hubs/...` paths only, the query parameter `access_token=dev:<name>` that the SignalR client uses for WebSockets) as a principal configured in `Sar:Authorization:Development:Principals` (name to bundle names), for example the dev user and the `simulator` client. It is off by default; **enabling it outside the `Development` environment makes the service refuse to start** (options validation at startup, message names `Sar:Authorization:Development:Enabled` and the environment).
 
 ```json
 {
