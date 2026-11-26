@@ -374,6 +374,11 @@ internal sealed class SimulationRun(Guid runId, StartRunRequest request, DateTim
         {
             // a worker stuck in a request: the participations are checked out all the same
         }
+
+        foreach (var worker in _workers)
+        {
+            worker.Stop();
+        }
     }
 
     public void Finish(IReadOnlyList<SearcherWorker> failed, IReadOnlyDictionary<Guid, string> reasons)

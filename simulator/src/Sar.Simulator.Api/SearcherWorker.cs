@@ -70,6 +70,9 @@ internal sealed partial class SearcherWorker
         }
     }
 
+    /// <summary>The run was stopped: the searcher ends (unless it already ended).</summary>
+    public void Stop() => End(SearcherStates.Stopped);
+
     /// <summary>Ends the searcher with a final state, unless it already ended.</summary>
     private void End(string state)
     {
