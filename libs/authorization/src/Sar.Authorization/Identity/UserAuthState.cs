@@ -43,7 +43,8 @@ public sealed record UserAuthState(
     IReadOnlyList<string> QualificationCodes,
     string DisplayName)
 {
-    public bool IsBlocked => Status == UserStatus.Blocked;
+    /// <summary>Anything but <c>active</c> is blocked: an unexpected status fails closed.</summary>
+    public bool IsBlocked => Status != UserStatus.Active;
 
     public string TrustLevel => TrustLevels.Derive(QualificationCodes);
 }

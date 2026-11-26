@@ -50,6 +50,7 @@ internal static class BearerAuthentication
             ValidateAudience = true,
             ValidAudience = bearer.Audience,
             ValidateLifetime = true,
+            ValidAlgorithms = [SecurityAlgorithms.RsaSha256, SecurityAlgorithms.EcdsaSha256],
             RequireExpirationTime = true,
             RequireSignedTokens = true,
             ClockSkew = bearer.ClockSkew,
@@ -61,6 +62,7 @@ internal static class BearerAuthentication
             OnMessageReceived = context =>
             {
                 if (context.Request.Path.StartsWithSegments("/hubs", StringComparison.OrdinalIgnoreCase)
+                    && context.Request.Headers.Authorization.Count == 0
                     && context.Request.Query["access_token"].FirstOrDefault() is { Length: > 0 } token)
                 {
                     context.Token = token;
@@ -86,11 +88,16 @@ internal static class BearerAuthentication
     {
         var subject = identity.FindFirst("sub")?.Value;
         var client = identity.FindFirst("azp")?.Value;
+
+        // A service client is a Keycloak service account: its user is named service-account-<clientId>. A human user whose profile has not
+        // arrived yet is never mistaken for one, even with a token issued to a service client.
+        var isServiceAccount = client is not null
+            && string.Equals(identity.FindFirst("preferred_username")?.Value, $"service-account-{client}", StringComparison.Ordinal);
         var store = services.GetRequiredService<IIdentityStore>();
         var options = services.GetRequiredService<IOptions<AuthorizationOptions>>().Value;
 
         var state = Guid.TryParse(subject, out var userId) ? await store.GetAsync(userId, cancellationToken).ConfigureAwait(false) : null;
-        if (state is null && client is not null && options.ServiceClients.TryGetValue(client, out var clientBundles))
+        if (state is null && isServiceAccount && options.ServiceClients.TryGetValue(client!, out var clientBundles))
         {
             identity.AddClaim(new Claim(SarClaimTypes.Actor, $"client:{client}"));
             foreach (var bundle in clientBundles)

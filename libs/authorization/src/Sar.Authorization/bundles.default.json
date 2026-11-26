@@ -445,31 +445,7 @@
     ],
     "simulator-client": [
       {
-        "Capability": "accountability.view"
-      },
-      {
-        "Capability": "alerts.acknowledge"
-      },
-      {
-        "Capability": "alerts.subjectfound.receive"
-      },
-      {
-        "Capability": "broadcast.critical.send",
-        "Scope": "exercise"
-      },
-      {
-        "Capability": "c2.view"
-      },
-      {
-        "Capability": "findings.manage",
-        "Scope": "exercise"
-      },
-      {
-        "Capability": "incidents.close",
-        "Scope": "exercise"
-      },
-      {
-        "Capability": "incidents.close.override",
+        "Capability": "simulation.manage",
         "Scope": "exercise"
       },
       {
@@ -477,105 +453,11 @@
         "Scope": "exercise"
       },
       {
-        "Capability": "incidents.edit",
-        "Scope": "exercise"
-      },
-      {
-        "Capability": "incidents.endsearch",
-        "Scope": "exercise"
-      },
-      {
-        "Capability": "incidents.export",
-        "Scope": "exercise"
-      },
-      {
-        "Capability": "incidents.killswitch",
-        "Scope": "exercise"
-      },
-      {
-        "Capability": "incidents.refpoints.manage",
-        "Scope": "exercise"
-      },
-      {
-        "Capability": "incidents.searcharea.edit",
-        "Scope": "exercise"
-      },
-      {
         "Capability": "incidents.settings.edit",
         "Scope": "exercise"
       },
       {
-        "Capability": "incidents.view"
-      },
-      {
-        "Capability": "log.view"
-      },
-      {
-        "Capability": "log.write"
-      },
-      {
-        "Capability": "messages.broadcast",
-        "Scope": "exercise"
-      },
-      {
-        "Capability": "messages.send"
-      },
-      {
-        "Capability": "participants.approve",
-        "Scope": "exercise"
-      },
-      {
-        "Capability": "participants.release",
-        "Scope": "exercise"
-      },
-      {
-        "Capability": "participants.remove",
-        "Scope": "exercise"
-      },
-      {
-        "Capability": "participants.view"
-      },
-      {
-        "Capability": "reports.verify",
-        "Scope": "exercise"
-      },
-      {
-        "Capability": "simulation.manage",
-        "Scope": "exercise"
-      },
-      {
-        "Capability": "sos.resolve",
-        "Scope": "exercise"
-      },
-      {
-        "Capability": "subjects.manage",
-        "Scope": "exercise"
-      },
-      {
-        "Capability": "subjects.resolve",
-        "Scope": "exercise"
-      },
-      {
-        "Capability": "subjects.sensitive.view",
-        "Scope": "exercise"
-      },
-      {
-        "Capability": "subjects.view.basic"
-      },
-      {
-        "Capability": "subjects.view.extended"
-      },
-      {
-        "Capability": "tasks.manage",
-        "Scope": "exercise"
-      },
-      {
-        "Capability": "teams.invite",
-        "Scope": "exercise"
-      },
-      {
-        "Capability": "teams.manage",
-        "Scope": "exercise"
+        "Capability": "scan.operate"
       }
     ]
   },

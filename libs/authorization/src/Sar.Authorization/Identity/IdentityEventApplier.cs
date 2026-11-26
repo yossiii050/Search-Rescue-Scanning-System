@@ -44,10 +44,16 @@ public sealed partial class IdentityEventApplier(IIdentityStore store, ILogger<I
             throw new JsonException("The identity event has no valid version.");
         }
 
+        var status = data.GetProperty("status").GetString();
+        if (status is not (UserStatus.Active or UserStatus.Blocked))
+        {
+            throw new JsonException("The identity event has an unknown status.");
+        }
+
         return new UserAuthState(
             userId,
             version,
-            data.GetProperty("status").GetString() ?? throw new JsonException("status"),
+            status,
             Strings(data.GetProperty("globalRoles")),
             Strings(data.GetProperty("qualificationCodes")),
             data.GetProperty("displayName").GetString() ?? string.Empty);

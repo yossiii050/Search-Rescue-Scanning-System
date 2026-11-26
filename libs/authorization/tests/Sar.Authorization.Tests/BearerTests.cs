@@ -60,7 +60,7 @@ public sealed class BearerTests : IDisposable
             .RequireCapability(Capabilities.IncidentsCreate, http => ValueTask.FromResult(IncidentScope.Of(http.Request.Headers["X-Incident-Mode"].FirstOrDefault())));
         _app.MapGet("/simulation", () => "sim")
             .RequireCapability(Capabilities.SimulationManage, http => ValueTask.FromResult(IncidentScope.Of(http.Request.Headers["X-Incident-Mode"].FirstOrDefault())));
-        _app.MapGet("/actor", (HttpContext http) => ActorIdentity.Of(http.User)).RequireCapability(Capabilities.C2View);
+        _app.MapGet("/actor", (HttpContext http) => ActorIdentity.Of(http.User));
         _app.StartAsync().GetAwaiter().GetResult();
         _client = _app.GetTestServer().CreateClient();
     }
@@ -73,7 +73,7 @@ public sealed class BearerTests : IDisposable
         _rsa.Dispose();
     }
 
-    private string Token(Guid? subject = null, string audience = "sar-api", string? client = null, DateTime? expires = null, RSA? key = null)
+    private string Token(Guid? subject = null, string audience = "sar-api", string? client = null, DateTime? expires = null, RSA? key = null, string? preferredUsername = null)
     {
         var descriptor = new SecurityTokenDescriptor
         {
@@ -81,7 +81,7 @@ public sealed class BearerTests : IDisposable
             Audience = audience,
             NotBefore = DateTime.UtcNow.AddMinutes(-10),
             Expires = expires ?? DateTime.UtcNow.AddMinutes(5),
-            Claims = new Dictionary<string, object> { ["sub"] = (subject ?? User).ToString(), ["azp"] = client ?? "c2-web" },
+            Claims = new Dictionary<string, object> { ["sub"] = (subject ?? User).ToString(), ["azp"] = client ?? "c2-web", ["preferred_username"] = preferredUsername ?? (client is null ? "dana" : $"service-account-{client}") },
             SigningCredentials = new SigningCredentials(new RsaSecurityKey(key ?? _rsa) { KeyId = "k1" }, SecurityAlgorithms.RsaSha256),
         };
         return new JsonWebTokenHandler().CreateToken(descriptor);
@@ -209,6 +209,24 @@ public sealed class BearerTests : IDisposable
         Assert.Equal("client:simulator", (await GetAsync("/actor", token)).Body);
         // Any other client without a profile has nothing.
         Assert.Equal(HttpStatusCode.Forbidden, (await GetAsync("/simulation", Token(subject: Guid.NewGuid(), client: "other"), "exercise")).Status);
+    }
+
+    [Fact]
+    public async Task A_user_token_issued_to_a_service_client_does_not_get_the_service_bundle()
+    {
+        // Not a service account (preferred_username is a person) and unknown to the read model: nothing is granted.
+        var token = Token(subject: Guid.NewGuid(), client: "simulator", preferredUsername: "dana");
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await GetAsync("/simulation", token, "exercise")).Status);
+    }
+
+    [Fact]
+    public async Task The_simulator_bundle_is_the_minimal_one_of_ICD_005()
+    {
+        var token = Token(subject: Guid.NewGuid(), client: "simulator");
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await GetAsync("/c2", token)).Status);
+        Assert.Equal(HttpStatusCode.Forbidden, (await GetAsync("/close", token)).Status);
     }
 
     [Fact]

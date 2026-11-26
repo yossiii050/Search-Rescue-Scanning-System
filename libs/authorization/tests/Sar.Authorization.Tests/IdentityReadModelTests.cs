@@ -121,6 +121,25 @@ public sealed class IdentityReadModelTests
         Assert.Equal("trained", state.TrustLevel);
     }
 
+    [Theory]
+    [InlineData("Blocked")]
+    [InlineData("suspended")]
+    [InlineData("")]
+    public async Task An_unknown_status_is_rejected_and_changes_nothing(string status)
+    {
+        var (handler, store) = Create();
+
+        await Assert.ThrowsAsync<JsonException>(async () => await handler.HandleAsync(Event("sar.identity.user-roles-changed.v1", 1, status: status), default));
+        Assert.Null(await store.GetAsync(User, default));
+    }
+
+    [Fact]
+    public void A_state_that_is_not_active_counts_as_blocked()
+    {
+        Assert.True(new UserAuthState(User, 1, "suspended", [], [], "Dana").IsBlocked);
+        Assert.False(new UserAuthState(User, 1, "active", [], [], "Dana").IsBlocked);
+    }
+
     [Fact]
     public async Task A_malformed_event_throws_and_changes_nothing()
     {
