@@ -450,3 +450,108 @@ test('all operations participants are simulated, scanning, and trained', () => {
     assert.equal(p.trustLevel, 'trained');
   }
 });
+
+test('S3-12 AC1 & AC2 & AC3: --with-coverage emits deterministic coverage snapshot, coverage.updated.v1, and coverage.gaps.v1, while omitting the flag keeps output byte-identical', () => {
+  const baseOpts: Partial<FixtureOptions> = {
+    count: 30,
+    durationMin: 30,
+    seed: 's3-12-coverage-seed',
+    center: { lat: 31.01, lon: 34.95 },
+    radiusM: 500,
+    startTime: '2026-11-25T08:00:00.000Z',
+  };
+
+  // AC3: Without the flag (or withCoverage: false), output is byte-identical.
+  const withoutFlagJson = serializeFixture(generateFixture(baseOpts));
+  const explicitFalseJson = serializeFixture(generateFixture({ ...baseOpts, withCoverage: false }));
+  assert.equal(
+    withoutFlagJson,
+    explicitFalseJson,
+    'withCoverage: false must be byte-identical to omitting the flag',
+  );
+
+  // AC1: With coverage enabled, same seed produces byte-identical output.
+  const withCovA = generateFixture({ ...baseOpts, withCoverage: true });
+  const withCovB = generateFixture({ ...baseOpts, withCoverage: true });
+  const withCovJsonA = serializeFixture(withCovA);
+  const withCovJsonB = serializeFixture(withCovB);
+  assert.equal(
+    withCovJsonA,
+    withCovJsonB,
+    'Same seed with --with-coverage must produce byte-identical fixture',
+  );
+
+  const withCovDifferentSeed = serializeFixture(
+    generateFixture({ ...baseOpts, seed: 's3-12-other-seed', withCoverage: true }),
+  );
+  assert.notEqual(withCovJsonA, withCovDifferentSeed);
+
+  // AC3: Telemetry and operations snapshots and all non-coverage messages are identical to the non-coverage run.
+  const parsedWithout = JSON.parse(withoutFlagJson) as MockFixture;
+  assert.equal(parsedWithout.snapshots.coverage, undefined);
+  assert.deepEqual(withCovA.snapshots.telemetry, parsedWithout.snapshots.telemetry);
+  assert.deepEqual(withCovA.snapshots.operations, parsedWithout.snapshots.operations);
+  const nonCoverageMessages = withCovA.messages.filter((m) => m.message.stream !== 'coverage');
+  assert.deepEqual(
+    nonCoverageMessages,
+    parsedWithout.messages,
+    'Enabling --with-coverage must not alter telemetry or operations messages',
+  );
+
+  // AC2: Output passes validateFixture against c2.schema.json.
+  assertValidFixture(withCovA, 'with-coverage-30m');
+
+  // Verify coverage snapshot and live coverage.updated.v1 / coverage.gaps.v1 messages.
+  const covSnap = withCovA.snapshots.coverage;
+  assert.ok(covSnap, 'coverage snapshot must be present when withCoverage is true');
+  assert.equal(covSnap.asOfSeq, 1);
+  assert.ok(covSnap.items.length > 0, 'coverage snapshot must have initial buffered items');
+  assert.equal(covSnap.stats.isEstimate, true);
+  assert.ok(covSnap.gaps, 'coverage snapshot must include initial gaps');
+  assert.equal(covSnap.gaps.isEstimate, true);
+
+  const covUpdates = withCovA.messages.filter((m) => m.message.type === 'coverage.updated.v1');
+  const covGaps = withCovA.messages.filter((m) => m.message.type === 'coverage.gaps.v1');
+  assert.ok(covUpdates.length > 0, 'must emit coverage.updated.v1 messages');
+  assert.ok(covGaps.length > 0, 'must emit coverage.gaps.v1 messages');
+
+  // Check contiguous coverage stream seq starting at asOfSeq + 1.
+  let expectedCovSeq = covSnap.asOfSeq + 1;
+  for (const entry of withCovA.messages) {
+    if (entry.message.stream === 'coverage') {
+      assert.equal(entry.message.seq, expectedCovSeq);
+      expectedCovSeq += 1;
+    }
+  }
+
+  // Coverage percentage grows over the run and includes low-accuracy share.
+  const firstUpdate = covUpdates[0]!.message;
+  const lastUpdate = covUpdates[covUpdates.length - 1]!.message;
+  if (firstUpdate.type === 'coverage.updated.v1' && lastUpdate.type === 'coverage.updated.v1') {
+    assert.ok(
+      lastUpdate.data.stats.searchArea.coveredPct > firstUpdate.data.stats.searchArea.coveredPct,
+      'coveredPct should increase as tracks sweep the area',
+    );
+    assert.ok(
+      lastUpdate.data.stats.searchArea.lowAccuracySharePct > 0,
+      'lowAccuracySharePct should reflect low-accuracy reports',
+    );
+  }
+});
+
+test('S3-12: 2-hour long-run option (120 minutes) with 50 searchers produces a valid coverage fixture', () => {
+  const fixture = generateFixture({
+    count: 50,
+    seed: 'long-run-perf',
+    longRun: true,
+  });
+  assertValidFixture(fixture, 'long-run-50-searchers-120m');
+  assert.ok(fixture.snapshots.coverage, 'longRun must enable coverage snapshot');
+
+  const lastEntry = fixture.messages[fixture.messages.length - 1];
+  assert.ok(
+    lastEntry && lastEntry.offsetMs > 60 * 60 * 1000,
+    'longRun must span beyond 60 minutes (up to 120 minutes)',
+  );
+  assert.ok(lastEntry.offsetMs <= 120 * 60 * 1000);
+});

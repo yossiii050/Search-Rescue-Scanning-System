@@ -106,3 +106,92 @@ export function buildCirclePolygon(
     coordinates: [ring as [Position, Position, Position, Position, ...Position[]]],
   };
 }
+
+/**
+ * Build a simple counter-clockwise GeoJSON Polygon buffering a sequence of track points by `halfWidthM`
+ * (mock-quality ribbon with end caps for `--with-coverage`, S3-12).
+ * For a single point, returns a 12-vertex disc of radius `halfWidthM`.
+ */
+export function buildBufferedPolylinePolygon(
+  points: readonly LatLon[],
+  halfWidthM: number,
+): GeoJsonPolygon {
+  const firstPt = points[0];
+  if (!firstPt) {
+    throw new Error('Track buffer requires at least 1 point');
+  }
+  if (points.length === 1) {
+    return buildCirclePolygon(firstPt, halfWidthM, 12);
+  }
+
+  // Deduplicate consecutive identical points.
+  const distinct: LatLon[] = [firstPt];
+  for (let i = 1; i < points.length; i++) {
+    const pt = points[i]!;
+    const prev = distinct[distinct.length - 1]!;
+    if (haversineDistanceM(prev, pt) > 0.25) {
+      distinct.push(pt);
+    }
+  }
+  if (distinct.length === 1) {
+    return buildCirclePolygon(firstPt, halfWidthM, 12);
+  }
+
+  const leftSide: Position[] = [];
+  const rightSide: Position[] = [];
+
+  for (let i = 0; i < distinct.length; i++) {
+    const curr = distinct[i]!;
+    let bearingDeg: number;
+    if (i === 0) {
+      bearingDeg = initialBearingDeg(curr, distinct[1]!);
+    } else if (i === distinct.length - 1) {
+      bearingDeg = initialBearingDeg(distinct[i - 1]!, curr);
+    } else {
+      const b1 = initialBearingDeg(distinct[i - 1]!, curr) * DEG_TO_RAD;
+      const b2 = initialBearingDeg(curr, distinct[i + 1]!) * DEG_TO_RAD;
+      const avgSin = (Math.sin(b1) + Math.sin(b2)) / 2;
+      const avgCos = (Math.cos(b1) + Math.cos(b2)) / 2;
+      bearingDeg =
+        Math.hypot(avgSin, avgCos) > 1e-6
+          ? (Math.atan2(avgSin, avgCos) * RAD_TO_DEG + 360) % 360
+          : initialBearingDeg(distinct[i - 1]!, curr);
+    }
+
+    const leftBearingRad = ((bearingDeg - 90 + 360) % 360) * DEG_TO_RAD;
+    const rightBearingRad = ((bearingDeg + 90) % 360) * DEG_TO_RAD;
+    const leftPt = destinationPoint(curr, halfWidthM, leftBearingRad);
+    const rightPt = destinationPoint(curr, halfWidthM, rightBearingRad);
+
+    leftSide.push([roundFixed(leftPt.lon, 6), roundFixed(leftPt.lat, 6)]);
+    rightSide.push([roundFixed(rightPt.lon, 6), roundFixed(rightPt.lat, 6)]);
+  }
+
+  // Start cap (behind distinct[0]) and end cap (ahead of distinct[last]) so the ribbon is rounded and counter-clockwise.
+  const startPt = distinct[0]!;
+  const startForwardDeg = initialBearingDeg(startPt, distinct[1]!);
+  const startBackPt = destinationPoint(
+    startPt,
+    halfWidthM,
+    ((startForwardDeg + 180) % 360) * DEG_TO_RAD,
+  );
+
+  const endPt = distinct[distinct.length - 1]!;
+  const endForwardDeg = initialBearingDeg(distinct[distinct.length - 2]!, endPt);
+  const endTipPt = destinationPoint(endPt, halfWidthM, endForwardDeg * DEG_TO_RAD);
+
+  // Counter-clockwise traversal: right side forward -> end tip -> left side backward -> start back -> close.
+  const ring: Position[] = [
+    ...rightSide,
+    [roundFixed(endTipPt.lon, 6), roundFixed(endTipPt.lat, 6)],
+    ...leftSide.slice().reverse(),
+    [roundFixed(startBackPt.lon, 6), roundFixed(startBackPt.lat, 6)],
+  ];
+  const closePos = ring[0]!;
+  ring.push([closePos[0], closePos[1]]);
+
+  return {
+    type: 'Polygon',
+    coordinates: [ring as [Position, Position, Position, Position, ...Position[]]],
+  };
+}

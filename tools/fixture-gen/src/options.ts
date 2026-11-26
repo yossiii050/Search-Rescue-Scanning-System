@@ -8,6 +8,7 @@ export const DEMO_COUNT_MIN = 30;
 export const DEMO_COUNT_MAX = 50;
 export const DEMO_DURATION_MIN = 30;
 export const DEMO_DURATION_MAX = 60;
+export const LONG_RUN_DURATION_MIN = 120;
 
 export const RELAXED_COUNT_MIN = 2;
 export const RELAXED_COUNT_MAX = 500;
@@ -30,11 +31,16 @@ export interface FixtureOptions {
   radiusM: number;
   /** Fixed playback start time in strict UTC Time format. */
   startTime: string;
+  /** Emit deterministic coverage snapshot, coverage.updated.v1, and coverage.gaps.v1 messages (S3-12). */
+  withCoverage?: boolean;
+  /** Convenience 2-hour (120 min) coverage run for performance checks (S3-12, S3-13 AC 5). */
+  longRun?: boolean;
 }
 
 export interface ValidationMode {
   /**
-   * When true (CLI default), enforces Sprint 1 demo bounds: count 30..50 and duration 30..60 min.
+   * When true (CLI default), enforces Sprint 1 demo bounds: count 30..50 and duration 30..60 min
+   * (or up to 120 min when withCoverage or longRun is enabled).
    * When false (library/sample mode), allows smaller counts (>= 2) and durations (>= 1 min).
    */
   enforceDemoRange?: boolean;
@@ -103,10 +109,21 @@ export function validateOptions(
   mode: ValidationMode = {},
 ): FixtureOptions {
   const enforceDemoRange = mode.enforceDemoRange ?? true;
+  const longRun = Boolean(options.longRun);
+  const withCoverage = Boolean(options.withCoverage) || longRun;
+  const effectiveDurationMin =
+    longRun && options.durationMin === DEFAULT_OPTIONS.durationMin
+      ? LONG_RUN_DURATION_MIN
+      : options.durationMin;
+
   const minCount = enforceDemoRange ? DEMO_COUNT_MIN : RELAXED_COUNT_MIN;
   const maxCount = enforceDemoRange ? DEMO_COUNT_MAX : RELAXED_COUNT_MAX;
   const minDuration = enforceDemoRange ? DEMO_DURATION_MIN : RELAXED_DURATION_MIN;
-  const maxDuration = enforceDemoRange ? DEMO_DURATION_MAX : RELAXED_DURATION_MAX;
+  const maxDuration = enforceDemoRange
+    ? withCoverage
+      ? LONG_RUN_DURATION_MIN
+      : DEMO_DURATION_MAX
+    : RELAXED_DURATION_MAX;
 
   if (!Number.isInteger(options.count) || options.count < minCount || options.count > maxCount) {
     throw new Error(
@@ -115,12 +132,12 @@ export function validateOptions(
   }
 
   if (
-    !Number.isInteger(options.durationMin) ||
-    options.durationMin < minDuration ||
-    options.durationMin > maxDuration
+    !Number.isInteger(effectiveDurationMin) ||
+    effectiveDurationMin < minDuration ||
+    effectiveDurationMin > maxDuration
   ) {
     throw new Error(
-      `Invalid --duration-min ${String(options.durationMin)}: must be an integer between ${minDuration} and ${maxDuration}.`,
+      `Invalid --duration-min ${String(effectiveDurationMin)}: must be an integer between ${minDuration} and ${maxDuration}.`,
     );
   }
 
@@ -158,11 +175,13 @@ export function validateOptions(
 
   return {
     count: options.count,
-    durationMin: options.durationMin,
+    durationMin: effectiveDurationMin,
     seed: options.seed,
     center: { lat: options.center.lat, lon: options.center.lon },
     radiusM: options.radiusM,
     startTime: options.startTime,
+    ...(withCoverage ? { withCoverage: true } : {}),
+    ...(longRun ? { longRun: true } : {}),
   };
 }
 
@@ -196,11 +215,21 @@ export function parseCliArgs(argv: string[]): CliParseResult {
     startTime: DEFAULT_OPTIONS.startTime,
   };
   let outPath: string | undefined;
+  let durationExplicit = false;
 
   for (let i = 0; i < argv.length; i++) {
     const token = argv[i] ?? '';
     if (token === '--help' || token === '-h') {
       return { options, outPath, help: true };
+    }
+    if (token === '--with-coverage') {
+      options.withCoverage = true;
+      continue;
+    }
+    if (token === '--long-run') {
+      options.longRun = true;
+      options.withCoverage = true;
+      continue;
     }
     if (!token.startsWith('--')) {
       throw new Error(`Unexpected positional argument "${token}". Use --help for usage.`);
@@ -228,6 +257,7 @@ export function parseCliArgs(argv: string[]): CliParseResult {
         break;
       case '--duration-min':
         options.durationMin = parseIntegerOption(flag, value);
+        durationExplicit = true;
         break;
       case '--seed':
         options.seed = value;
@@ -252,6 +282,10 @@ export function parseCliArgs(argv: string[]): CliParseResult {
     }
   }
 
+  if (options.longRun && !durationExplicit) {
+    options.durationMin = LONG_RUN_DURATION_MIN;
+  }
+
   return {
     options: validateOptions(options, { enforceDemoRange: true }),
     outPath,
@@ -262,15 +296,17 @@ export function parseCliArgs(argv: string[]): CliParseResult {
 export const CLI_USAGE = [
   'Usage: sar-fixture-gen [options]',
   '',
-  'Generate a deterministic, contract-valid Sprint 1 MockFixture (ICD-002).',
+  'Generate a deterministic, contract-valid MockFixture (ICD-002).',
   '',
   'Options:',
   `  --count <n>          Number of simulated participants (${DEMO_COUNT_MIN}..${DEMO_COUNT_MAX}, default: ${DEFAULT_OPTIONS.count})`,
-  `  --duration-min <n>   Simulation duration in minutes (${DEMO_DURATION_MIN}..${DEMO_DURATION_MAX}, default: ${DEFAULT_OPTIONS.durationMin})`,
+  `  --duration-min <n>   Simulation duration in minutes (${DEMO_DURATION_MIN}..${DEMO_DURATION_MAX}, or up to ${LONG_RUN_DURATION_MIN} with --with-coverage, default: ${DEFAULT_OPTIONS.durationMin})`,
   `  --seed <string>      Deterministic PRNG seed (default: ${DEFAULT_OPTIONS.seed})`,
   `  --center <lat,lon>   Search-area center in WGS 84 (default: ${DEFAULT_OPTIONS.center.lat},${DEFAULT_OPTIONS.center.lon})`,
   `  --radius-m <n>       Search-area circle radius in meters (${RADIUS_MIN_M}..${RADIUS_MAX_M}, default: ${DEFAULT_OPTIONS.radiusM})`,
   `  --start-time <iso>   Strict UTC start time (default: ${DEFAULT_OPTIONS.startTime})`,
+  '  --with-coverage      Emit coverage snapshot, coverage.updated.v1, and coverage.gaps.v1 messages (S3-12)',
+  `  --long-run           Emit a 2-hour (${LONG_RUN_DURATION_MIN} min) run with coverage for performance checks`,
   '  --out <file>         Output file path (default: stdout)',
   '  -h, --help           Show this help text',
 ].join('\n');
