@@ -9,6 +9,8 @@ public sealed class UserMapperTests
 {
     private static readonly DateTimeOffset Now = new(2026, 11, 26, 12, 0, 0, TimeSpan.Zero);
 
+    private static readonly QualificationCatalog Catalog = new(1, [new QualificationTag("trained", false), new QualificationTag("firearm-licence", true)]);
+
     private static UserMapper Mapper(Action<AuthorizationOptions>? configure = null)
     {
         var options = new AuthorizationOptions();
@@ -26,7 +28,7 @@ public sealed class UserMapperTests
     [Fact]
     public void A_casual_user_has_the_capabilities_of_the_casual_bundle_only()
     {
-        var me = Mapper().ToMe(Profile());
+        var me = Mapper().ToMe(Profile(), Catalog);
 
         Assert.Equal(["presence.view"], me.Capabilities.Select(c => c.Capability));
         Assert.Equal("casual", me.User.TrustLevel);
@@ -73,8 +75,8 @@ public sealed class UserMapperTests
         var casual = Profile();
         var promoted = casual.WithRoleAdded("c2-operator", Now.AddMinutes(1));
 
-        Assert.Equal(mapper.ToMe(casual).CapabilitiesVersion, mapper.ToMe(casual with { DisplayName = "Other" }).CapabilitiesVersion);
-        Assert.NotEqual(mapper.ToMe(casual).CapabilitiesVersion, mapper.ToMe(promoted).CapabilitiesVersion);
+        Assert.Equal(mapper.ToMe(casual, Catalog).CapabilitiesVersion, mapper.ToMe(casual with { DisplayName = "Other" }, Catalog).CapabilitiesVersion);
+        Assert.NotEqual(mapper.ToMe(casual, Catalog).CapabilitiesVersion, mapper.ToMe(promoted, Catalog).CapabilitiesVersion);
     }
 
     [Fact]
@@ -90,5 +92,26 @@ public sealed class UserMapperTests
         Assert.Equal(["system-administrator"], state.GlobalRoles);
         Assert.Equal("casual", state.TrustLevel);
         Assert.Equal("Dana", state.DisplayName);
+    }
+
+    [Fact]
+    public void Sensitive_tags_are_left_out_unless_the_caller_may_see_them_and_the_trust_level_still_counts_them()
+    {
+        var profile = Profile() with { QualificationCodes = ["firearm-licence", "tl-qualified", "trained"] };
+
+        var hidden = UserMapper.ToUser(profile, Catalog, includeSensitive: false);
+        var shown = UserMapper.ToUser(profile, Catalog, includeSensitive: true);
+
+        Assert.DoesNotContain(hidden.Qualifications, q => q.Code == "firearm-licence");
+        Assert.Contains(shown.Qualifications, q => q.Code == "firearm-licence" && q.Sensitive);
+        Assert.Equal("tl-qualified", hidden.TrustLevel);
+    }
+
+    [Fact]
+    public void A_code_missing_from_the_catalog_counts_as_sensitive()
+    {
+        var profile = Profile() with { QualificationCodes = ["mystery"] };
+
+        Assert.Empty(UserMapper.ToUser(profile, Catalog, includeSensitive: false).Qualifications);
     }
 }

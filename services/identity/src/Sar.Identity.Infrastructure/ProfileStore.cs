@@ -133,6 +133,7 @@ internal sealed class ProfileStore(IdentityDbContext db, TimeProvider time) : IP
         Version = row.Version,
         CreatedAt = row.CreatedAt,
         UpdatedAt = row.UpdatedAt,
+        ChangedBy = row.ChangedBy,
     };
 
     private static UserRow ToRow(UserProfile profile)
@@ -142,7 +143,7 @@ internal sealed class ProfileStore(IdentityDbContext db, TimeProvider time) : IP
         return row;
     }
 
-    private static void Apply(UserRow row, UserProfile profile)
+    internal static void Apply(UserRow row, UserProfile profile)
     {
         row.DisplayName = profile.DisplayName;
         row.Phone = profile.Phone;
@@ -151,5 +152,6 @@ internal sealed class ProfileStore(IdentityDbContext db, TimeProvider time) : IP
         row.QualificationCodes = [.. profile.QualificationCodes];
         row.Version = profile.Version;
         row.UpdatedAt = profile.UpdatedAt;
+        row.ChangedBy = profile.ChangedBy;
     }
 }

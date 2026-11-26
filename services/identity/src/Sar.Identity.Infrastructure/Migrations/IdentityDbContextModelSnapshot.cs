@@ -67,6 +67,29 @@ namespace Sar.Identity.Infrastructure.Migrations
                     b.ToTable("audit_entries", (string)null);
                 });
 
+            modelBuilder.Entity("Sar.Identity.Infrastructure.CatalogStateRow", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("catalog_state", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Version = 1L
+                        });
+                });
+
             modelBuilder.Entity("Sar.Identity.Infrastructure.CheckpointRow", b =>
                 {
                     b.Property<string>("Name")
@@ -83,11 +106,54 @@ namespace Sar.Identity.Infrastructure.Migrations
                     b.ToTable("checkpoints", (string)null);
                 });
 
+            modelBuilder.Entity("Sar.Identity.Infrastructure.TagRow", b =>
+                {
+                    b.Property<string>("Code")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("code");
+
+                    b.Property<bool>("Sensitive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("sensitive");
+
+                    b.HasKey("Code");
+
+                    b.ToTable("qualification_tags", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Code = "trained",
+                            Sensitive = false
+                        },
+                        new
+                        {
+                            Code = "tl-qualified",
+                            Sensitive = false
+                        },
+                        new
+                        {
+                            Code = "medical",
+                            Sensitive = false
+                        },
+                        new
+                        {
+                            Code = "firearm-licence",
+                            Sensitive = true
+                        });
+                });
+
             modelBuilder.Entity("Sar.Identity.Infrastructure.UserRow", b =>
                 {
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid")
                         .HasColumnName("user_id");
+
+                    b.Property<string>("ChangedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("changed_by");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")

@@ -5,9 +5,9 @@ using Sar.Authorization;
 using Sar.Authorization.Identity;
 using Sar.Contracts;
 using Sar.Identity.Domain;
-
 using AuthorizationGrant = Sar.Authorization.CapabilityGrant;
 using ContractGrant = Sar.Contracts.CapabilityGrant;
+using QualificationCatalog = Sar.Identity.Domain.QualificationCatalog;
 
 namespace Sar.Identity.Application;
 
@@ -16,9 +16,15 @@ public sealed class UserMapper(IOptions<AuthorizationOptions> authorization)
 {
     private readonly AuthorizationOptions _authorization = authorization.Value;
 
-    public static User ToUser(UserProfile profile)
+    /// <summary>
+    /// The API model of a profile. Sensitive tags (FR-1003) are left out unless <paramref name="includeSensitive"/> (the caller may see them);
+    /// a code that is not in the catalog counts as sensitive. The trust level is derived from all tags, sensitive or not.
+    /// </summary>
+    public static User ToUser(UserProfile profile, QualificationCatalog catalog, bool includeSensitive)
     {
         ArgumentNullException.ThrowIfNull(profile);
+        ArgumentNullException.ThrowIfNull(catalog);
+        var sensitive = catalog.SensitiveByCode;
         return new User
         {
             UserId = profile.UserId,
@@ -26,7 +32,9 @@ public sealed class UserMapper(IOptions<AuthorizationOptions> authorization)
             Phone = profile.Phone,
             Status = profile.Status,
             GlobalRoles = profile.RoleCodes,
-            Qualifications = [.. profile.QualificationCodes.Select(code => new QualificationRef { Code = code, Sensitive = false })],
+            Qualifications = [.. profile.QualificationCodes
+                .Select(code => new QualificationRef { Code = code, Sensitive = !sensitive.TryGetValue(code, out var flag) || flag })
+                .Where(tag => includeSensitive || !tag.Sensitive)],
             TrustLevel = TrustLevels.Derive(profile.QualificationCodes),
             Version = profile.Version,
             CreatedAt = profile.CreatedAt,
@@ -35,12 +43,12 @@ public sealed class UserMapper(IOptions<AuthorizationOptions> authorization)
     }
 
     /// <summary>The own profile with the effective capabilities for UI gating only (ADR-0013 rule 5).</summary>
-    public Me ToMe(UserProfile profile)
+    public Me ToMe(UserProfile profile, QualificationCatalog catalog)
     {
         var grants = EffectiveCapabilities(profile);
         return new Me
         {
-            User = ToUser(profile),
+            User = ToUser(profile, catalog, includeSensitive: true),
             Capabilities = grants,
             CapabilitiesVersion = VersionOf(profile.Status, grants),
         };

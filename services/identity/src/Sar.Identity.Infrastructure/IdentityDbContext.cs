@@ -12,6 +12,10 @@ internal sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> opti
 
     public DbSet<CheckpointRow> Checkpoints => Set<CheckpointRow>();
 
+    public DbSet<TagRow> Tags => Set<TagRow>();
+
+    public DbSet<CatalogStateRow> CatalogState => Set<CatalogStateRow>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
@@ -31,6 +35,7 @@ internal sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> opti
             entity.Property(e => e.Version).HasColumnName("version").IsConcurrencyToken();
             entity.Property(e => e.CreatedAt).HasColumnName("created_at");
             entity.Property(e => e.UpdatedAt).HasColumnName("updated_at");
+            entity.Property(e => e.ChangedBy).HasColumnName("changed_by").HasMaxLength(200);
             entity.HasIndex(e => e.RoleCodes).HasMethod("gin").HasDatabaseName("ix_users_global_roles");
         });
 
@@ -47,6 +52,29 @@ internal sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> opti
             entity.Property(e => e.NewValue).HasColumnName("new_value").HasColumnType("jsonb");
             entity.HasIndex(e => e.Time).HasDatabaseName("ix_audit_entries_time");
             entity.HasIndex(e => e.TargetUserId).HasDatabaseName("ix_audit_entries_target");
+        });
+
+        modelBuilder.Entity<TagRow>(entity =>
+        {
+            entity.ToTable("qualification_tags");
+            entity.HasKey(e => e.Code);
+            entity.Property(e => e.Code).HasColumnName("code").HasMaxLength(64);
+            entity.Property(e => e.Sensitive).HasColumnName("sensitive");
+            // The initial catalog of FR-109 AC 1; Firearm licence is sensitive. More tags are added through the API, never by a code change.
+            entity.HasData(
+                new TagRow { Code = "trained", Sensitive = false },
+                new TagRow { Code = "tl-qualified", Sensitive = false },
+                new TagRow { Code = "medical", Sensitive = false },
+                new TagRow { Code = "firearm-licence", Sensitive = true });
+        });
+
+        modelBuilder.Entity<CatalogStateRow>(entity =>
+        {
+            entity.ToTable("catalog_state");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).HasColumnName("id").ValueGeneratedNever();
+            entity.Property(e => e.Version).HasColumnName("version").IsConcurrencyToken();
+            entity.HasData(new CatalogStateRow { Id = 1, Version = 1 });
         });
 
         modelBuilder.Entity<CheckpointRow>(entity =>
@@ -79,6 +107,24 @@ internal sealed class UserRow
     public DateTimeOffset CreatedAt { get; set; }
 
     public DateTimeOffset UpdatedAt { get; set; }
+
+    public string? ChangedBy { get; set; }
+}
+
+/// <summary>A tag of the qualification catalog.</summary>
+internal sealed class TagRow
+{
+    public string Code { get; set; } = string.Empty;
+
+    public bool Sensitive { get; set; }
+}
+
+/// <summary>The single row that versions the catalog (ICD-005 section 2.3).</summary>
+internal sealed class CatalogStateRow
+{
+    public int Id { get; set; }
+
+    public long Version { get; set; }
 }
 
 /// <summary>An administrative audit entry (FR-115). Written in the transaction of the change; never updated or deleted.</summary>
