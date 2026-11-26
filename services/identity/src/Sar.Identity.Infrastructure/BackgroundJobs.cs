@@ -152,3 +152,39 @@ internal sealed partial class ReconciliationJob(IServiceScopeFactory scopes, IOp
     [LoggerMessage(Level = LogLevel.Warning, Message = "The reconciliation run failed; it is tried again at the next interval")]
     private partial void LogFailed(Exception error);
 }
+
+/// <summary>Pulls the Keycloak login events into the security event log every <see cref="SecurityEventOptions.Interval"/> (ADR-0019 rule 10). A failed pull is logged and repeated at the next interval.</summary>
+internal sealed partial class SecurityEventJob(IServiceScopeFactory scopes, IOptions<SecurityEventOptions> options, TimeProvider time, ILogger<SecurityEventJob> logger) : BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        while (!stoppingToken.IsCancellationRequested && options.Value.Enabled)
+        {
+            try
+            {
+                await using var scope = scopes.CreateAsyncScope();
+                await scope.ServiceProvider.GetRequiredService<SecurityEventPuller>().RunAsync(stoppingToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception error)
+            {
+                LogFailed(error);
+            }
+
+            try
+            {
+                await Task.Delay(options.Value.Interval, time, stoppingToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The security event pull failed; it is tried again at the next interval")]
+    private partial void LogFailed(Exception error);
+}

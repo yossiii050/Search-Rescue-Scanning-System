@@ -14,7 +14,7 @@ internal static class MeEndpoints
     }
 
     /// <summary>Own profile and effective capabilities; provisions the profile on the first call (ADR-0019 rule 2).</summary>
-    private static async Task<IResult> GetMeAsync(HttpContext http, ProvisioningService provisioning, UserMapper mapper, CancellationToken cancellationToken)
+    private static async Task<IResult> GetMeAsync(HttpContext http, ProvisioningService provisioning, UserAdministrationService catalog, UserMapper mapper, CancellationToken cancellationToken)
     {
         if (http.User.Identity?.IsAuthenticated != true || !Guid.TryParse(http.User.FindFirst("sub")?.Value, out var userId))
         {
@@ -30,7 +30,7 @@ internal static class MeEndpoints
         return result.Status switch
         {
             ProvisioningStatus.Ready when result.Profile!.IsBlocked => Problem(StatusCodes.Status403Forbidden, IdentityReasonCodes.UserBlocked),
-            ProvisioningStatus.Ready => Results.Ok(mapper.ToMe(result.Profile!)),
+            ProvisioningStatus.Ready => Results.Ok(mapper.ToMe(result.Profile!, await catalog.GetCatalogAsync(cancellationToken))),
             ProvisioningStatus.KeycloakUnavailable => Problem(StatusCodes.Status503ServiceUnavailable, IdentityReasonCodes.KeycloakUnavailable),
             _ => Problem(StatusCodes.Status404NotFound, IdentityReasonCodes.UserNotFound),
         };

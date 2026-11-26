@@ -6,6 +6,9 @@ namespace Sar.Identity.Application;
 /// <param name="Phone">The <c>phone</c> user attribute (E.164); null when the account has none.</param>
 public sealed record KeycloakUser(Guid Id, string Username, bool Enabled, string? DisplayName, string? Phone, DateTimeOffset CreatedAt);
 
+/// <summary>A Keycloak event. <see cref="Id"/> is the Keycloak event id when it has one; the puller derives a stable key otherwise.</summary>
+public sealed record KeycloakEvent(string? Id, DateTimeOffset Time, string Type, Guid? UserId, string? ClientId, string? IpAddress, string? Error);
+
 /// <summary>A realm account to create, with a temporary password that Keycloak forces the user to change at the first login (ADR-0019 rule 6).</summary>
 public sealed record NewKeycloakUser(string Username, string DisplayName, string Phone, string TemporaryPassword);
 
@@ -21,6 +24,21 @@ public interface IKeycloakAdmin
 
     /// <summary>Creates an enabled account; when the username is taken (a concurrent start), returns the existing account.</summary>
     Task<KeycloakUser> CreateUserAsync(NewKeycloakUser user, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The login-related events (login, failed login, lockout, failed refresh, client login) of the realm since <paramref name="since"/>, newest first
+    /// (ADR-0019 rule 10). Keycloak keeps them for 7 days. Credentials, tokens, and event details are never read into the result.
+    /// </summary>
+    IAsyncEnumerable<KeycloakEvent> ListEventsAsync(DateTimeOffset since, CancellationToken cancellationToken);
+
+    /// <summary>Enables or disables the account (FR-113). False when the realm has no such account.</summary>
+    Task<bool> SetEnabledAsync(Guid id, bool enabled, CancellationToken cancellationToken);
+
+    /// <summary>Ends every session and revokes the refresh tokens of the account (FR-113 AC 1, FR-117). False when the realm has no such account.</summary>
+    Task<bool> RevokeSessionsAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary>Sets a temporary password; Keycloak requires the user to change it at the next login (FR-117). The old password stops working at once. False when the realm has no such account.</summary>
+    Task<bool> SetTemporaryPasswordAsync(Guid id, string password, CancellationToken cancellationToken);
 
     /// <summary>Every account of the realm, page by page.</summary>
     IAsyncEnumerable<KeycloakUser> ListUsersAsync(CancellationToken cancellationToken);

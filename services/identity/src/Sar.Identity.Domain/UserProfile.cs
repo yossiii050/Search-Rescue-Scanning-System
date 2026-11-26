@@ -29,6 +29,9 @@ public sealed record UserProfile
 
     public required DateTimeOffset UpdatedAt { get; init; }
 
+    /// <summary>The actor of the last change (ICD-005 section 1.8), for the conflict details of ADR-0015; null for a profile nobody has changed since it was provisioned.</summary>
+    public string? ChangedBy { get; init; }
+
     public bool IsBlocked => Status != UserStatuses.Active;
 
     /// <summary>
@@ -78,4 +81,24 @@ public sealed record UserProfile
                 UpdatedAt = now,
             };
     }
+
+    /// <summary>The profile with exactly these roles (sorted, no duplicates) and the next version; the same profile when the set does not change.</summary>
+    public UserProfile WithRoles(IEnumerable<string> roles, string actor, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(roles);
+        var next = roles.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+        return next.SequenceEqual(RoleCodes, StringComparer.Ordinal) ? this : this with { RoleCodes = next, Version = Version + 1, UpdatedAt = now, ChangedBy = actor };
+    }
+
+    /// <summary>The profile with exactly these qualification codes and the next version; the same profile when the set does not change.</summary>
+    public UserProfile WithQualifications(IEnumerable<string> codes, string actor, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(codes);
+        var next = codes.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+        return next.SequenceEqual(QualificationCodes, StringComparer.Ordinal) ? this : this with { QualificationCodes = next, Version = Version + 1, UpdatedAt = now, ChangedBy = actor };
+    }
+
+    /// <summary>The profile with the status and the next version; the same profile when it already has the status.</summary>
+    public UserProfile WithStatus(string status, string actor, DateTimeOffset now) =>
+        Status == status ? this : this with { Status = status, Version = Version + 1, UpdatedAt = now, ChangedBy = actor };
 }

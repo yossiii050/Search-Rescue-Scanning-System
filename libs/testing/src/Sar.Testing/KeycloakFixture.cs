@@ -203,6 +203,33 @@ public sealed class KeycloakFixture : IAsyncLifetime
         ["password"] = password,
     });
 
+    /// <summary>A token request answered as is: the status (for example 400 <c>invalid_grant</c> for a revoked refresh token) and the JSON body. Tests only.</summary>
+    public async Task<(System.Net.HttpStatusCode Status, JsonElement Body)> RawTokenAsync(Dictionary<string, string> form)
+    {
+        ArgumentNullException.ThrowIfNull(form);
+        using var http = new HttpClient();
+        using var response = await http.PostAsync($"{Issuer}/protocol/openid-connect/token", new FormUrlEncodedContent(form));
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        return (response.StatusCode, document.RootElement.Clone());
+    }
+
+    /// <summary>Password grant through <c>field-test</c>, answered as is.</summary>
+    public Task<(System.Net.HttpStatusCode Status, JsonElement Body)> PasswordGrantAsync(string username, string password) => RawTokenAsync(new()
+    {
+        ["grant_type"] = "password",
+        ["client_id"] = "field-test",
+        ["username"] = username,
+        ["password"] = password,
+    });
+
+    /// <summary>Refresh-token grant through <c>field-test</c>, answered as is.</summary>
+    public Task<(System.Net.HttpStatusCode Status, JsonElement Body)> RefreshAsync(string refreshToken) => RawTokenAsync(new()
+    {
+        ["grant_type"] = "refresh_token",
+        ["client_id"] = "field-test",
+        ["refresh_token"] = refreshToken,
+    });
+
     private async Task<string> TokenAsync(Dictionary<string, string> form)
     {
         using var http = new HttpClient();

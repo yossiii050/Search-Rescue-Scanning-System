@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Options;
 using Sar.Identity.Application;
@@ -67,6 +68,80 @@ internal sealed class KeycloakAdminClient(HttpClient http, IOptions<KeycloakOpti
             : throw new KeycloakUnavailableException("Keycloak did not return the id of the created account.");
         return await GetUserAsync(id, cancellationToken).ConfigureAwait(false)
             ?? throw new KeycloakUnavailableException("The created account is not found.");
+    }
+
+    private static readonly string[] LoginEventTypes =
+    [
+        "LOGIN", "LOGIN_ERROR", "CLIENT_LOGIN", "CLIENT_LOGIN_ERROR", "REFRESH_TOKEN_ERROR", "USER_DISABLED_BY_TEMPORARY_LOCKOUT", "USER_DISABLED_BY_PERMANENT_LOCKOUT",
+    ];
+
+    public async IAsyncEnumerable<KeycloakEvent> ListEventsAsync(DateTimeOffset since, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        // The admin API filters by day only, in the time zone of the Keycloak host: the day before is asked for and the exact cut is made here. Events come newest first, so reading stops at the first one before <since>.
+        var types = string.Concat(LoginEventTypes.Select(t => $"&type={t}"));
+        var day = since.UtcDateTime.Date.AddDays(-1).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        for (var first = 0; ; first += PageSize)
+        {
+            using var response = await SendAsync(HttpMethod.Get, $"{Realm}/events?first={first}&max={PageSize}&dateFrom={day}{types}", null, cancellationToken).ConfigureAwait(false);
+            var page = await ReadAsync<List<EventRepresentation>>(response, cancellationToken).ConfigureAwait(false);
+            foreach (var item in page)
+            {
+                var time = DateTimeOffset.FromUnixTimeMilliseconds(item.Time);
+                if (time < since)
+                {
+                    yield break;
+                }
+
+                yield return new KeycloakEvent(item.Id, time, item.Type ?? string.Empty, Guid.TryParse(item.UserId, out var user) ? user : null, item.ClientId, item.IpAddress, item.Error);
+            }
+
+            if (page.Count < PageSize)
+            {
+                yield break;
+            }
+        }
+    }
+
+    public async Task<bool> SetEnabledAsync(Guid id, bool enabled, CancellationToken cancellationToken)
+    {
+        // The whole representation is sent back: a partial update could drop the user-profile attributes.
+        using var read = await SendAsync(HttpMethod.Get, $"{Realm}/users/{id:D}", null, cancellationToken).ConfigureAwait(false);
+        if (read.StatusCode == HttpStatusCode.NotFound)
+        {
+            return false;
+        }
+
+        var representation = JsonNode.Parse(await read.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false))?.AsObject()
+            ?? throw new KeycloakUnavailableException("Keycloak returned an empty answer.");
+        representation["enabled"] = enabled;
+        using var update = await SendAsync(HttpMethod.Put, $"{Realm}/users/{id:D}", representation, cancellationToken).ConfigureAwait(false);
+        Ensure(update);
+        return true;
+    }
+
+    public async Task<bool> RevokeSessionsAsync(Guid id, CancellationToken cancellationToken)
+    {
+        using var response = await SendAsync(HttpMethod.Post, $"{Realm}/users/{id:D}/logout", null, cancellationToken).ConfigureAwait(false);
+        if (response.StatusCode == HttpStatusCode.NotFound)
+        {
+            return false;
+        }
+
+        Ensure(response);
+        return true;
+    }
+
+    public async Task<bool> SetTemporaryPasswordAsync(Guid id, string password, CancellationToken cancellationToken)
+    {
+        // temporary = true makes Keycloak add the update-password required action: the user must choose a new password at the next login.
+        using var response = await SendAsync(HttpMethod.Put, $"{Realm}/users/{id:D}/reset-password", new CredentialRepresentation { Type = "password", Value = password, Temporary = true }, cancellationToken).ConfigureAwait(false);
+        if (response.StatusCode == HttpStatusCode.NotFound)
+        {
+            return false;
+        }
+
+        Ensure(response);
+        return true;
     }
 
     public async IAsyncEnumerable<KeycloakUser> ListUsersAsync([EnumeratorCancellation] CancellationToken cancellationToken)
@@ -232,6 +307,24 @@ internal sealed class KeycloakAdminClient(HttpClient http, IOptions<KeycloakOpti
         public CredentialRepresentation[]? Credentials { get; set; }
 
         public string[]? RequiredActions { get; set; }
+    }
+
+    /// <summary>Only the fields the log keeps; <c>details</c> (which can hold a login name) is not mapped at all.</summary>
+    private sealed class EventRepresentation
+    {
+        public string? Id { get; set; }
+
+        public long Time { get; set; }
+
+        public string? Type { get; set; }
+
+        public string? UserId { get; set; }
+
+        public string? ClientId { get; set; }
+
+        public string? IpAddress { get; set; }
+
+        public string? Error { get; set; }
     }
 
     private sealed class CredentialRepresentation

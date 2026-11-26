@@ -34,6 +34,14 @@ internal sealed class Database : IAsyncDisposable
         return (string?)await command.ExecuteScalarAsync();
     }
 
+    public async Task SetRolesAsync(Guid userId, params string[] roles)
+    {
+        await using var command = new NpgsqlCommand("UPDATE users SET global_roles = @r, version = version + 1 WHERE user_id = @id", _connection);
+        command.Parameters.AddWithValue("r", roles);
+        command.Parameters.AddWithValue("id", userId);
+        await command.ExecuteNonQueryAsync();
+    }
+
     public async Task SetStatusAsync(Guid userId, string status)
     {
         await using var command = new NpgsqlCommand("UPDATE users SET status = @s, version = version + 1 WHERE user_id = @id", _connection);

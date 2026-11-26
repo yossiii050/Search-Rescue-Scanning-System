@@ -10,6 +10,8 @@ internal sealed class FakeKeycloak : IKeycloakAdmin
 
     public bool Down { get; set; }
 
+    public bool FailRevoke { get; set; }
+
     public int Created { get; private set; }
 
     public NewKeycloakUser? LastCreated { get; private set; }
@@ -34,6 +36,52 @@ internal sealed class FakeKeycloak : IKeycloakAdmin
         var created = new KeycloakUser(Guid.NewGuid(), user.Username, true, user.DisplayName, user.Phone, DateTimeOffset.UtcNow);
         Users[created.Id] = created;
         return Task.FromResult(created);
+    }
+
+    public List<KeycloakEvent> Events { get; } = [];
+
+    public async IAsyncEnumerable<KeycloakEvent> ListEventsAsync(DateTimeOffset since, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        Check();
+        foreach (var e in Events.Where(e => e.Time >= since).OrderByDescending(e => e.Time).ToList())
+        {
+            yield return e;
+            await Task.Yield();
+        }
+    }
+
+    public Dictionary<Guid, bool> Enabled { get; } = [];
+
+    public List<string> Calls { get; } = [];
+
+    public Dictionary<Guid, string> Passwords { get; } = [];
+
+    public Task<bool> SetEnabledAsync(Guid id, bool enabled, CancellationToken cancellationToken)
+    {
+        Check();
+        Calls.Add(enabled ? "enable" : "disable");
+        Enabled[id] = enabled;
+        return Task.FromResult(Users.ContainsKey(id));
+    }
+
+    public Task<bool> RevokeSessionsAsync(Guid id, CancellationToken cancellationToken)
+    {
+        Check();
+        if (FailRevoke)
+        {
+            throw new KeycloakUnavailableException("revoke failed");
+        }
+
+        Calls.Add("revoke");
+        return Task.FromResult(Users.ContainsKey(id));
+    }
+
+    public Task<bool> SetTemporaryPasswordAsync(Guid id, string password, CancellationToken cancellationToken)
+    {
+        Check();
+        Calls.Add("password");
+        Passwords[id] = password;
+        return Task.FromResult(Users.ContainsKey(id));
     }
 
     public async IAsyncEnumerable<KeycloakUser> ListUsersAsync([EnumeratorCancellation] CancellationToken cancellationToken)
@@ -81,6 +129,9 @@ internal sealed class FakeProfileStore : IProfileStore
         Published++;
         return Task.FromResult(new ProvisionResult(profile, true));
     }
+
+    public Task<bool> AnyOtherActiveWithRolesAsync(Guid exceptUserId, IReadOnlyCollection<string> roles, CancellationToken cancellationToken) =>
+        Task.FromResult(Profiles.Values.Any(p => p.UserId != exceptUserId && !p.IsBlocked && p.RoleCodes.Any(roles.Contains)));
 
     public Task<bool> AnyWithRoleAsync(string role, CancellationToken cancellationToken) => Task.FromResult(Profiles.Values.Any(p => p.HasRole(role)));
 

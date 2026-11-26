@@ -22,6 +22,9 @@ public interface IProfileStore
     /// </summary>
     Task<ProvisionResult> ProvisionAsync(UserProfile profile, CancellationToken cancellationToken);
 
+    /// <summary>True when an active profile other than <paramref name="exceptUserId"/> holds one of <paramref name="roles"/>.</summary>
+    Task<bool> AnyOtherActiveWithRolesAsync(Guid exceptUserId, IReadOnlyCollection<string> roles, CancellationToken cancellationToken);
+
     /// <summary>True when some profile holds <paramref name="role"/>.</summary>
     Task<bool> AnyWithRoleAsync(string role, CancellationToken cancellationToken);
 

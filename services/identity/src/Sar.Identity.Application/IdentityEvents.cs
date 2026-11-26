@@ -3,6 +3,7 @@ using Sar.Authorization.Identity;
 using Sar.Contracts;
 using Sar.Identity.Domain;
 using EventEnvelope = Sar.Messaging.EventEnvelope;
+using QualificationCatalog = Sar.Identity.Domain.QualificationCatalog;
 using UserAuthState = Sar.Contracts.UserAuthState;
 
 namespace Sar.Identity.Application;
@@ -35,6 +36,44 @@ public static class IdentityEvents
     public static EventEnvelope UserProvisioned(UserProfile profile, DateTimeOffset now) => Envelope(UserProvisionedType, profile, now);
 
     public static EventEnvelope UserRolesChanged(UserProfile profile, DateTimeOffset now) => Envelope(UserRolesChangedType, profile, now);
+
+    public const string UserQualificationsChangedType = "sar.identity.user-qualifications-changed.v1";
+    public const string CatalogChangedType = "sar.identity.qualification-catalog-changed.v1";
+
+    /// <summary>The state plus <c>tlQualifiedRevokedWhileAppointed</c> (FR-110 AC 2).</summary>
+    public static EventEnvelope UserQualificationsChanged(UserProfile profile, DateTimeOffset now, bool tlQualifiedRevokedWhileAppointed)
+    {
+        var data = JsonSerializer.SerializeToNode(AuthState(profile), ContractJson.Options)!.AsObject();
+        data["tlQualifiedRevokedWhileAppointed"] = tlQualifiedRevokedWhileAppointed;
+        return new EventEnvelope
+        {
+            Id = Guid.NewGuid(),
+            Type = UserQualificationsChangedType,
+            Source = Source,
+            Time = now,
+            Data = JsonSerializer.SerializeToElement(data),
+        };
+    }
+
+    public static EventEnvelope UserBlocked(UserProfile profile, DateTimeOffset now) => Envelope("sar.identity.user-blocked.v1", profile, now);
+
+    public static EventEnvelope UserUnblocked(UserProfile profile, DateTimeOffset now) => Envelope("sar.identity.user-unblocked.v1", profile, now);
+
+    /// <summary>The whole catalog with its version (ICD-005 section 2.3).</summary>
+    public static EventEnvelope CatalogChanged(QualificationCatalog catalog, DateTimeOffset now) => new()
+    {
+        Id = Guid.NewGuid(),
+        Type = CatalogChangedType,
+        Source = Source,
+        Time = now,
+        Data = JsonSerializer.SerializeToElement(ToContract(catalog), ContractJson.Options),
+    };
+
+    public static Sar.Contracts.QualificationCatalog ToContract(QualificationCatalog catalog) => new()
+    {
+        Version = catalog.Version,
+        Tags = [.. catalog.Tags.Select(t => new Sar.Contracts.QualificationTag { Code = t.Code, Sensitive = t.Sensitive })],
+    };
 
     private static EventEnvelope Envelope(string type, UserProfile profile, DateTimeOffset now) => new()
     {

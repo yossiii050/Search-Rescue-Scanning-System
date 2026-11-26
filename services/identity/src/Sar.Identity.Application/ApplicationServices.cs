@@ -12,7 +12,12 @@ public static class ApplicationServices
         services.AddOptions<InitialAdministratorOptions>().BindConfiguration(InitialAdministratorOptions.Section).ValidateOnStart();
         services.AddSingleton<IValidateOptions<InitialAdministratorOptions>, InitialAdministratorOptionsValidator>();
         services.AddOptions<ReconciliationOptions>().BindConfiguration(ReconciliationOptions.Section).ValidateOnStart();
+        services.AddOptions<RolesOptions>().BindConfiguration(RolesOptions.Section);
         services.AddSingleton<UserMapper>();
+        services.AddScoped<UserAdministrationService>();
+        services.AddScoped<UserLifecycleService>();
+        services.AddOptions<SecurityEventOptions>().BindConfiguration(SecurityEventOptions.Section);
+        services.AddScoped<SecurityEventPuller>();
         services.AddScoped<ProvisioningService>();
         services.AddScoped<ReconciliationService>();
         services.AddScoped<InitialAdministratorService>();
