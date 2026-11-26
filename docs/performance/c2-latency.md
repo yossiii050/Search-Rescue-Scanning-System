@@ -5,7 +5,7 @@
 | Task | S2-21 (#61) |
 | Requirement | NFR-101: display a routine location report on the C2 map within 2 seconds (95th percentile) of the server receiving it, measured with simulated searchers at MVP capacity (50 concurrent participants, NFR-201) |
 | Open point | ICD-002 §7 `ICD2-OP-1`: position batching window (500 ms) versus smoothness and NFR-101 |
-| Status | **Done. NFR-101 is met with margin ($p95 = 946\text{ ms} \le 2000\text{ ms}$ at the default 500 ms batch window).** Proposal to close `ICD2-OP-1` recorded in `docs/open-questions.md` (OQ-021). |
+| Status | **Done. NFR-101 is met with margin ($p95 = 946\text{ ms} \le 2000\text{ ms}$ at the default 500 ms batch window).** Proposal to close `ICD2-OP-1` recorded in `docs/open-questions.md` (OQ-023). |
 
 ## 1. What is measured
 
@@ -79,7 +79,7 @@ Two 3-minute runs were recorded with 50 simulated searchers:
 
 ## 4. Conclusion for ICD2-OP-1
 
-**Keep the 500 ms position batching window.** It satisfies NFR-101 with more than 50% margin ($p95 = 946\text{ ms} \le 2000\text{ ms}$), matches the 500 ms C2 marker glide duration (`ANIMATION_MS`), and halves the SignalR message rate compared to 250 ms. Because `docs/icd/icd-002-c2-realtime.md` is not modified in this task, a proposal to close `ICD2-OP-1` is recorded in [`docs/open-questions.md`](../open-questions.md) (`OQ-021`).
+**Keep the 500 ms position batching window.** It satisfies NFR-101 with more than 50% margin ($p95 = 946\text{ ms} \le 2000\text{ ms}$), matches the 500 ms C2 marker glide duration (`ANIMATION_MS`), and halves the SignalR message rate compared to 250 ms. Because `docs/icd/icd-002-c2-realtime.md` is not modified in this task, a proposal to close `ICD2-OP-1` is recorded in [`docs/open-questions.md`](../open-questions.md) (`OQ-023`).
 
 ## 5. How to reproduce
 

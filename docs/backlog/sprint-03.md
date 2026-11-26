@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Version | v1.0 (D1 decided by the Product Owner; D2–D9 delegated to the architect and recorded here, 2026-11-26) |
+| Version | v1.1 (D1 decided by the Product Owner; D2–D9 delegated to the architect and recorded here, 2026-11-26; v1.1: dependency corrections from OQ-021 and OQ-022) |
 | Date | 2026-11-26 |
 | Related | `docs/backlog/epics.md` §3 (E5), `docs/backlog/sprint-02.md`, `docs/open-questions.md`, ADR-0018 (new), ADR-0002, ADR-0003, ADR-0011, ADR-0015, ICD-001 v0.2, ICD-002 v0.3, ICD-003 v0.2, ICD-004 v0.2; FR-601–614, NFR-105, NFR-402 |
 
@@ -102,7 +102,7 @@ Per-incident worker (at most one cycle per second): recompute dirty buckets and 
 
 **S3-08: `realtime-gateway`: coverage stream.** Owner: `services/realtime-gateway`.
 Consume `sar.coverage.*`; forward `coverage.updated.v1` and `coverage.gaps.v1` (not batched); `subscribeIncident` returns the current coverage sequence; send `stream.resync-required.v1` for the coverage stream on a consumer gap or restart.
-- AC: 1. Every sent message validates against `c2-realtime.v1.yaml`. 2. Messages leave in ascending `seq` per incident. 3. Two C2 connections receive the same messages (FR-708). 4. `subscribeIncident` returns a non-zero coverage sequence once coverage exists.
+- AC: 1. Every sent message validates against `c2-realtime.v1.yaml`. 2. Messages leave in ascending `seq` per incident. 3. Two C2 connections receive the same messages (FR-708). 4. After a gateway restart, subscribed clients receive `stream.resync-required.v1` (`stream.gap-detected`) for the coverage stream; `subscribeIncident` returns the highest coverage sequence seen since start (informational, ICD-002 v0.4 §2; OQ-020).
 - Dependencies: S3-01, S3-06 (event contract only; tests use published examples).
 
 **S3-09: `edge-gateway`: coverage routes.** Owner: `edge-gateway`.
@@ -148,8 +148,8 @@ Toggle; load and refresh per ICD-002 v0.3 §4.2 (generated client; incremental e
 
 **S3-16: Compose and demo script for coverage.** Owner: `deploy/compose`, `tools/demo`.
 Add `coverage` and its database to the `services` and `full` profiles; extend the demo script: sweep width on open, lane-sweep run, injection commands, settings change (demo steps 1–7); extend the smoke test.
-- AC: 1. `docker compose --profile full up` plus the demo script reaches demo step 2 on a clean machine. 2. The smoke test asserts a non-empty coverage snapshot and a `coverage.updated.v1` on the hub within 10 s of the first reports.
-- Dependencies: S2-20, S3-06, S3-08, S3-09, S3-10.
+- AC: 1. On a clean machine, `docker compose --profile full up` plus the demo script runs demo steps 1 and 4–7 at the service level: each script command succeeds, and the coverage snapshot and hub messages show the expected effect (coverage grows; degraded, burst, and jump reports add no normal coverage; the sweep-width change applies to later coverage; resumed uplink fills the outage). The C2 view of the demo is verified in S3-19 (OQ-021). 2. The smoke test asserts a non-empty coverage snapshot and a `coverage.updated.v1` on the hub within 10 s of the first reports.
+- Dependencies: S2-20, S3-02, S3-06, S3-08, S3-09, S3-10.
 
 **S3-17: End-to-end coverage resilience tests.** Owner: `tests/e2e`.
 On the Compose environment: (a) a 3-minute uplink outage of one searcher, then resume; (b) restart `coverage` mid-run; (c) stop NATS for 60 s. (Exact equivalence for a 15-minute outage is proven by S3-04 AC 8.)
@@ -159,12 +159,12 @@ On the Compose environment: (a) a 3-minute uplink outage of one searcher, then r
 **S3-18: NFR-105 measurement and growth check.** Owner: `docs/performance`.
 50 simulated searchers: server receive → displayed coverage and coverage %, p95; plus a 2-hour run recording snapshot size and item count against the ADR-0018 revisit trigger.
 - AC: 1. Method and results in `docs/performance/coverage-latency.md` (p95 ≤ 5 s required). 2. Snapshot size and item count recorded with an extrapolation to 24 hours; if the trigger is reached, an open question is recorded.
-- Dependencies: S3-13, S3-16.
+- Dependencies: S3-13, S3-14, S3-16.
 
 **S3-19: Sprint 3 demo runbook.** Owner: `docs/runbooks`.
 Sprint 3 section in the runbooks (start, scripted steps 1–8, injection commands), updated READMEs.
-- AC: 1. The demo of section 4 runs end to end from the runbook on a clean machine.
-- Dependencies: S3-16, S3-17, S3-18.
+- AC: 1. The demo of section 4 runs end to end from the runbook on a clean machine, including every C2 view (coverage layers, summary, gaps, raw tracks).
+- Dependencies: S3-13, S3-14, S3-15, S3-16, S3-17, S3-18.
 
 ### 6.8 Knowledge prerequisites (Product Owner, vision §14)
 
@@ -182,8 +182,10 @@ Same rules as sprint-02 §7: contracts and the services whose correctness rests 
 | Lane | Tasks, in order |
 |---|---|
 | Claude Code | Sprint 2 carry-over (S2-20, S2-22) → S3-01 → S3-04 → S3-05 → S3-02 → S3-03 → S3-06 → S3-07 → S3-08 → S3-16 → S3-17 |
-| Antigravity | Sprint 2 carry-over (S2-21, S2-24) → S3-10 → S3-12 (after S3-01) → S3-09 (after S3-01) → S3-11 → S3-14 → S3-13 → S3-15 (after S3-07, S3-09) → S3-18 (after S3-16) → S3-19 |
+| Antigravity | Sprint 2 carry-over (S2-21, S2-24) → S3-10 → S3-12 (after S3-01) → S3-09 (after S3-01) → S3-11 → S3-14 → S3-13 → S3-15 (after S3-07, S3-09) → S3-18 (after S3-16) → S3-19 (after S3-17) |
 | Product Owner / external | S2-23 (mobile spike), K-1 to K-4 |
+
+Cross-lane order: the two lanes meet only at S3-16 (needs S3-10 and S3-09 from Antigravity) and at S3-18 and S3-19 (need S3-16, S3-17 from Claude Code). S3-16 does not wait for the C2 tasks (OQ-021). Task numbers are not an execution order: S3-04 runs before S3-03 (OQ-022).
 
 Conflict rule unchanged: contract changes only in the Claude Code lane; an Antigravity task that finds a contract problem records an open question and stops.
 
@@ -220,6 +222,7 @@ flowchart LR
   S307 -.-> S315[S3-15 Raw-track view]
   S309 --> S315
   S220[S2-20 Compose] --> S316[S3-16 Compose + demo]
+  S302 --> S316
   S306 --> S316
   S308 --> S316
   S309 --> S316
@@ -227,6 +230,10 @@ flowchart LR
   S316 --> S317[S3-17 E2E resilience]
   S316 --> S318[S3-18 NFR-105]
   S313 --> S318
+  S314 --> S318
+  S313 --> S319
+  S314 --> S319
+  S315 --> S319
   S317 --> S319[S3-19 Runbook]
   S318 --> S319
 ```
