@@ -9,7 +9,7 @@ namespace Sar.RealtimeGateway.Api;
 /// <c>/hubs/c2</c> (ICD-002 section 2, ADR-0005). The client subscribes to an incident, loads the snapshots, and applies the messages the
 /// gateway pushes with <c>onMessage</c>. Live delivery is a speed channel: the snapshot endpoints are the recovery path.
 /// </summary>
-public sealed class C2Hub(SubscriptionRegistry registry, LiveFeedPipeline pipeline, TimeProvider time) : Hub
+public sealed class C2Hub(SubscriptionRegistry registry, LiveFeedPipeline pipeline, KnownIncidents incidents, TimeProvider time) : Hub
 {
     /// <summary>The SignalR group of the C2 connections of an incident (ADR-0005 rule 3).</summary>
     public static string GroupOf(Guid incidentId) => $"incident:{incidentId:D}:c2";
@@ -18,6 +18,12 @@ public sealed class C2Hub(SubscriptionRegistry registry, LiveFeedPipeline pipeli
     [RequireCapability(Capabilities.C2View)]
     public async Task<SubscribeIncidentResult> SubscribeIncident(Guid incidentId)
     {
+        // FR-119 (ICD-002 section 2.2 rule 3): a C2 role sees every existing incident without assignment; an unknown incident is refused.
+        if (!incidents.Contains(incidentId))
+        {
+            throw new HubException("incident.not-found");
+        }
+
         // The registry first: a disconnect during the group add then removes the entry (OnDisconnectedAsync runs after this method).
         registry.Add(Context.ConnectionId, incidentId);
         await Groups.AddToGroupAsync(Context.ConnectionId, GroupOf(incidentId)).ConfigureAwait(false);
@@ -38,6 +44,17 @@ public sealed class C2Hub(SubscriptionRegistry registry, LiveFeedPipeline pipeli
     {
         await Groups.RemoveFromGroupAsync(Context.ConnectionId, GroupOf(incidentId)).ConfigureAwait(false);
         registry.Remove(Context.ConnectionId, incidentId);
+    }
+
+    public override Task OnConnectedAsync()
+    {
+        // A blocked user is refused at connect time too (the token of a user who was blocked is valid until it expires, ADR-0007 rule 11).
+        if (Context.User?.HasClaim(SarClaimTypes.Blocked, "true") == true)
+        {
+            throw new HubException("auth.user-blocked");
+        }
+
+        return base.OnConnectedAsync();
     }
 
     public override Task OnDisconnectedAsync(Exception? exception)

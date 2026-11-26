@@ -1,0 +1,75 @@
+using Microsoft.Extensions.Options;
+using Sar.Authorization;
+using Sar.Authorization.Identity;
+using Sar.Messaging;
+
+namespace Sar.RealtimeGateway.Api;
+
+/// <summary>
+/// Reads the <c>IDENTITY</c> stream from its beginning, with a consumer of its own per gateway instance (the gateway keeps no durable state: its
+/// copy of the identity read model lives in memory and is rebuilt from the stream, ADR-0005 rule 8), applies each event to that copy, and closes
+/// the user's connections with <c>session.revoked</c> when the user is blocked or no longer holds <c>c2.view</c> (ICD-002 section 2.2 rule 4).
+/// </summary>
+internal sealed class IdentityRevocation(
+    IEventBus bus,
+    IdentityEventApplier applier,
+    IIdentityStore store,
+    IConnectionRevoker revoker,
+    IOptions<AuthorizationOptions> authorization,
+    Guid instance) : BackgroundService
+{
+    protected override Task ExecuteAsync(CancellationToken stoppingToken) =>
+        bus.ConsumeAsync(
+            new EventConsumerOptions(IdentityEventApplier.Stream, $"realtime-gateway-identity-{instance:N}", [IdentityEventApplier.SubjectFilter])
+            {
+                InactiveThreshold = TimeSpan.FromMinutes(10), // the server removes the consumer of an instance that is gone
+            },
+            HandleAsync,
+            stoppingToken);
+
+    private async ValueTask HandleAsync(EventEnvelope envelope, CancellationToken cancellationToken)
+    {
+        await applier.HandleAsync(envelope, cancellationToken).ConfigureAwait(false);
+        if (!envelope.Type.StartsWith("sar.identity.user-", StringComparison.Ordinal)
+            || !envelope.Data.TryGetProperty("userId", out var id)
+            || !Guid.TryParse(id.GetString(), out var userId)
+            || await store.GetAsync(userId, cancellationToken).ConfigureAwait(false) is not { } state)
+        {
+            return;
+        }
+
+        if (!state.Holds(authorization.Value, Capabilities.C2View))
+        {
+            await revoker.RevokeAsync(userId).ConfigureAwait(false);
+        }
+    }
+}
+
+/// <summary>The incidents of the <c>OPERATIONS</c> stream, rebuilt in memory at start (FR-119: a subscription needs an existing incident).</summary>
+public sealed class KnownIncidents
+{
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, byte> _ids = new();
+
+    public void Add(Guid incidentId) => _ids[incidentId] = 0;
+
+    public bool Contains(Guid incidentId) => _ids.ContainsKey(incidentId);
+}
+
+/// <summary>Reads every <c>incident-updated</c> event of the stream from its beginning, with a consumer per instance, to learn which incidents exist.</summary>
+internal sealed class IncidentCatalog(IEventBus bus, KnownIncidents known, Guid instance) : BackgroundService
+{
+    protected override Task ExecuteAsync(CancellationToken stoppingToken) =>
+        bus.ConsumeAsync(
+            new EventConsumerOptions(StreamDefinition.Operations.Name, $"{DurablePrefix}{instance:N}", ["sar.operations.incident-updated.*"])
+            {
+                InactiveThreshold = TimeSpan.FromMinutes(10),
+            },
+            (envelope, _) =>
+            {
+                known.Add(envelope.IncidentId);
+                return ValueTask.CompletedTask;
+            },
+            stoppingToken);
+
+    public const string DurablePrefix = "realtime-gateway-incidents-";
+}

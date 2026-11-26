@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Options;
 using Sar.Authorization;
+using Sar.Authorization.Identity;
 using Sar.Contracts;
 using Sar.Hosting;
 using Sar.Messaging;
@@ -15,6 +16,13 @@ builder.Services.AddEventBus();
 builder.Services.AddSignalR(options => options.AddFilter<CapabilityHubFilter>())
     .AddJsonProtocol(options => options.PayloadSerializerOptions = new System.Text.Json.JsonSerializerOptions(ContractJson.Options));
 builder.Services.AddSingleton<SubscriptionRegistry>();
+
+// Hub connections are tracked by user so that a block or the loss of c2.view closes them (ICD-002 section 2.2).
+builder.Services.AddSingleton<RevocableLifetimeManager<C2Hub>>();
+builder.Services.AddSingleton<HubLifetimeManager<C2Hub>>(sp => sp.GetRequiredService<RevocableLifetimeManager<C2Hub>>());
+builder.Services.AddSingleton<IConnectionRevoker>(sp => sp.GetRequiredService<RevocableLifetimeManager<C2Hub>>());
+builder.Services.AddSingleton<KnownIncidents>();
+builder.Services.AddSingleton<IdentityEventApplier>();
 builder.Services.AddSingleton<ISubscriptionRegistry>(sp => sp.GetRequiredService<SubscriptionRegistry>());
 builder.Services.AddSingleton<ILiveMessageSink, HubLiveMessageSink>();
 builder.Services.AddValidatedOptions<GatewayOptions>(GatewayOptions.Section);
@@ -30,11 +38,18 @@ builder.Services.AddSingleton<IHostedService>(sp => new BusConsumer(
 builder.Services.AddSingleton<IHostedService>(sp => new BusConsumer(
     LiveStreams.Coverage, StreamDefinition.Coverage, ConsumedEvents.CoverageSubjects, sp.GetRequiredService<IEventBus>(), sp.GetRequiredService<LiveFeedPipeline>(), instance));
 
+builder.Services.AddSingleton<IHostedService>(sp => new IdentityRevocation(
+    sp.GetRequiredService<IEventBus>(), sp.GetRequiredService<IdentityEventApplier>(), sp.GetRequiredService<IIdentityStore>(), sp.GetRequiredService<IConnectionRevoker>(),
+    sp.GetRequiredService<IOptions<AuthorizationOptions>>(), instance));
+builder.Services.AddSingleton<IHostedService>(sp => new IncidentCatalog(sp.GetRequiredService<IEventBus>(), sp.GetRequiredService<KnownIncidents>(), instance));
+builder.Services.AddHostedService<StreamBootstrap>();
+
 var app = builder.Build();
 app.UseServiceDefaults();
 app.UseAuthentication();
 app.UseAuthorization();
-app.MapHub<C2Hub>("/hubs/c2");
+// A connection needs a valid token (ICD-002 section 2.2 rule 1), and a blocked user is refused when negotiating.
+app.MapHub<C2Hub>("/hubs/c2").RequireAuthorization(policy => policy.RequireAuthenticatedUser().RequireAssertion(context => !context.User.HasClaim(SarClaimTypes.Blocked, "true")));
 await app.RunAsync();
 
 /// <summary>Entry point type, public so that tests can start the service.</summary>

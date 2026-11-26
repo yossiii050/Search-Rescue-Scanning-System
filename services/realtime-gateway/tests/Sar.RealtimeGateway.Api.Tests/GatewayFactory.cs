@@ -21,13 +21,25 @@ public sealed class FakeEventBus : IEventBus
 
     public async Task ConsumeAsync(EventConsumerOptions options, Func<EventEnvelope, CancellationToken, ValueTask> handler, CancellationToken cancellationToken)
     {
-        lock (_consumers)
+        if (options.Durable.StartsWith("realtime-gateway-incidents-", StringComparison.Ordinal))
         {
-            _consumers[options.Stream] = (options, handler);
+            _incidents = handler;
+        }
+        else if (options.Durable.StartsWith("realtime-gateway-identity-", StringComparison.Ordinal))
+        {
+            _identity = handler;
+        }
+        else
+        {
+            lock (_consumers)
+            {
+                _consumers[options.Stream] = (options, handler);
+            }
+
+            _consumersRunning.TrySetResult();
+            await options.OnStarted!(false, cancellationToken);
         }
 
-        _consumersRunning.TrySetResult();
-        await options.OnStarted!(false, cancellationToken);
         try
         {
             await Task.Delay(Timeout.Infinite, cancellationToken);
@@ -35,6 +47,47 @@ public sealed class FakeEventBus : IEventBus
         catch (OperationCanceledException)
         {
             // the host is stopping
+        }
+    }
+
+    private Func<EventEnvelope, CancellationToken, ValueTask>? _incidents;
+    private Func<EventEnvelope, CancellationToken, ValueTask>? _identity;
+
+    /// <summary>Delivers an <c>incident-updated</c> event to the incident catalog of the gateway (it learns which incidents exist).</summary>
+    public async ValueTask DeliverIncidentAsync(Guid incidentId)
+    {
+        await WaitForAsync(() => _incidents is not null);
+        await _incidents!(
+            new EventEnvelope { Id = Guid.NewGuid(), Type = "sar.operations.incident-updated.v1", Source = "operations", Time = DateTimeOffset.UtcNow, IncidentId = incidentId, Data = System.Text.Json.JsonSerializer.SerializeToElement(new { }) },
+            CancellationToken.None);
+    }
+
+    /// <summary>Delivers a user event to the identity consumer of the gateway (as the <c>IDENTITY</c> stream does).</summary>
+    public async ValueTask DeliverIdentityAsync(string type, Guid userId, long version, string status = "active", string[]? roles = null)
+    {
+        await WaitForAsync(() => _identity is not null);
+        await _identity!(
+            new EventEnvelope
+            {
+                Id = Guid.NewGuid(),
+                Type = type,
+                Source = "identity",
+                Time = DateTimeOffset.UtcNow,
+                Data = System.Text.Json.JsonSerializer.SerializeToElement(new { userId, version, status, globalRoles = roles ?? [], qualificationCodes = Array.Empty<string>(), trustLevel = "casual", displayName = "Test" }, EventEnvelope.Json),
+            },
+            CancellationToken.None);
+    }
+
+    private static async Task WaitForAsync(Func<bool> ready)
+    {
+        for (var i = 0; i < 200 && !ready(); i++)
+        {
+            await Task.Delay(25);
+        }
+
+        if (!ready())
+        {
+            throw new TimeoutException("The consumer did not start.");
         }
     }
 
@@ -87,19 +140,53 @@ public sealed class GatewayFactory : WebApplicationFactory<Program>
 {
     public FakeEventBus Bus { get; } = new();
 
+    /// <summary>Makes the gateway know the incident (FR-119: a subscription needs an existing incident).</summary>
+    public ValueTask KnowAsync(Guid incidentId) => Bus.DeliverIncidentAsync(incidentId);
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
         builder.UseEnvironment("Development");
-        builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
+        if (Tokens is not null)
+        {
+            builder.ConfigureServices(Tokens.Trust);
+        }
+
+        builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>(Tokens is null ? [] : Sar.Testing.TestTokenIssuer.Settings)
         {
             ["Sar:Messaging:Url"] = "nats://127.0.0.1:1", // not used: the bus is replaced
             ["Sar:RealtimeGateway:PositionBatchWindowMs"] = "50",
-            ["Sar:Authorization:Development:Enabled"] = "true",
+            ["Sar:Authorization:Development:Enabled"] = Tokens is null ? "true" : "false",
             ["Sar:Authorization:Development:Principals:viewer:0"] = "c2-operator",
             ["Sar:Authorization:Development:Principals:outsider:0"] = "trained",
         }));
         builder.ConfigureServices(services => services.Replace(ServiceDescriptor.Singleton<IEventBus>(Bus)));
+    }
+
+    /// <summary>Tokens the gateway trusts (bearer tests, S4-10). Set before the first connection; the development principals are then switched off.</summary>
+    public Sar.Testing.TestTokenIssuer? Tokens { get; set; }
+
+    /// <summary>A SignalR connection that presents <paramref name="token"/> as <c>access_token</c>, the way a browser does.</summary>
+    public HubConnection ConnectWithToken(string? token)
+    {
+        var server = Server;
+        return new HubConnectionBuilder()
+            .WithUrl(new Uri(server.BaseAddress, "/hubs/c2"), options =>
+            {
+                options.Transports = HttpTransportType.WebSockets;
+                options.HttpMessageHandlerFactory = _ => server.CreateHandler();
+                if (token is not null)
+                {
+                    options.AccessTokenProvider = () => Task.FromResult<string?>(token);
+                }
+
+                options.WebSocketFactory = (context, cancel) =>
+                {
+                    var uri = token is null ? context.Uri : new UriBuilder(context.Uri) { Query = $"{context.Uri.Query.TrimStart('?')}&access_token={Uri.EscapeDataString(token)}" }.Uri;
+                    return new ValueTask<System.Net.WebSockets.WebSocket>(server.CreateWebSocketClient().ConnectAsync(uri, cancel));
+                };
+            })
+            .Build();
     }
 
     /// <summary>A SignalR connection over WebSockets (the token travels as <c>access_token</c>, as a browser sends it).</summary>

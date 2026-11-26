@@ -48,3 +48,24 @@ public sealed record UserAuthState(
 
     public string TrustLevel => TrustLevels.Derive(QualificationCodes);
 }
+
+/// <summary>What a user's stored state grants, for components that must react to a change of state (the revocation of hub connections, ICD-002 section 2.2).</summary>
+public static class UserAuthStateExtensions
+{
+    /// <summary>
+    /// True when the user is active and a bundle of one of their global roles or of their trust level grants <paramref name="capability"/> in any scope.
+    /// A blocked user holds nothing (ADR-0007 rule 11).
+    /// </summary>
+    public static bool Holds(this UserAuthState state, AuthorizationOptions options, string capability)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        ArgumentNullException.ThrowIfNull(options);
+        if (state.IsBlocked)
+        {
+            return false;
+        }
+
+        return state.GlobalRoles.Append(TrustLevels.BundleOf(state.TrustLevel))
+            .Any(bundle => options.Bundles.TryGetValue(bundle, out var grants) && grants.Any(g => string.Equals(g.Capability, capability, StringComparison.Ordinal)));
+    }
+}
