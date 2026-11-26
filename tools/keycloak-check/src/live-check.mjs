@@ -118,6 +118,58 @@ await step(
   },
 );
 
+await step(
+  'hosted registration page: rejects a missing display name or phone, accepts a full form and logs in at once',
+  async () => {
+    const verifier = randomBytes(32).toString('base64url');
+    const challenge = createHash('sha256').update(verifier).digest('base64url');
+    const authUrl = `${oidc}/auth?${form({ client_id: 'field-test', response_type: 'code', scope: 'openid', redirect_uri: redirectUri, code_challenge: challenge, code_challenge_method: 'S256', state: 'r' })}`;
+    const page = await fetch(authUrl, { redirect: 'manual' });
+    const cookies = page.headers
+      .getSetCookie()
+      .map((c) => c.split(';')[0])
+      .join('; ');
+    const html = await page.text();
+    const link = /href="([^"]*login-actions\/registration[^"]*)"/
+      .exec(html)?.[1]
+      .replaceAll('&amp;', '&');
+    assert.ok(link, 'registration link');
+    const registration = await fetch(new URL(link, base).toString(), {
+      headers: { cookie: cookies },
+      redirect: 'manual',
+    });
+    const action = /action="([^"]+)"/.exec(await registration.text())?.[1].replaceAll('&amp;', '&');
+    assert.ok(action, 'registration form');
+    const fields = {
+      username: `${username}-reg`,
+      password: 'Correct-Horse-2',
+      'password-confirm': 'Correct-Horse-2',
+    };
+    const withoutName = await post(
+      action,
+      { ...fields, phone: '+972501234568' },
+      { cookie: cookies },
+    );
+    assert.equal(withoutName.status, 200, 'form shown again');
+    const withoutPhone = await post(
+      action,
+      { ...fields, displayName: 'Reg User' },
+      { cookie: cookies },
+    );
+    assert.equal(withoutPhone.status, 200, 'form shown again');
+    const ok = await post(
+      action,
+      { ...fields, displayName: 'Reg User', phone: '+972501234568' },
+      { cookie: cookies },
+    );
+    assert.equal(ok.status, 302, 'registered and logged in');
+    assert.ok(
+      new URL(ok.headers.get('location')).searchParams.get('code'),
+      'authorization code (FR-101 AC 4)',
+    );
+  },
+);
+
 await step('PKCE: field-test logs in through the hosted page and exchanges the code', async () => {
   const verifier = randomBytes(32).toString('base64url');
   const challenge = createHash('sha256').update(verifier).digest('base64url');

@@ -13,3 +13,5 @@ Realm as code for Keycloak (ADR-0007, ADR-0019, Sprint 4 decision D6). `realm-sa
 Access token 5 min; brute-force delay after 5 failures; login events kept 7 days; registration requires `displayName` (1 to 80 characters) and `phone` (E.164); "forgot password" is off (ADR-0019 rule 13). Secrets come from the environment (`SIMULATOR_CLIENT_SECRET`, `IDENTITY_ADMIN_CLIENT_SECRET`, `KEYCLOAK_ADMIN_PASSWORD`); compose provides development defaults, never use them elsewhere. The login theme is S4-03.
 
 Checks: `npm test -w @sar/keycloak-check` (static, in CI) and `node tools/keycloak-check/src/live-check.mjs` against a running `infra` profile (workflow `keycloak.yml`).
+
+**Development only.** `field-test` allows the password grant and the compose file supplies development default secrets (`*_dev_secret`, `*_dev_password`), like the existing PostgreSQL default. A deployed environment must set every variable above to its own value and use a realm file without `field-test` (DD-9, DD-10).
