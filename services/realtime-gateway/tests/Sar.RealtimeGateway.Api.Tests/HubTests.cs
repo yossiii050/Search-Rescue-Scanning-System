@@ -133,8 +133,11 @@ public sealed class HubTests : IClassFixture<GatewayFactory>
         await using var keep = connection;
         await connection.InvokeAsync("unsubscribeIncident", incident);
 
+        // A second, subscribed connection is the barrier: when its message has arrived, delivery to the incident's group is over.
+        var (witness, witnessMessages) = await SubscribedAsync(incident);
+        await using var keepWitness = witness;
         await _factory.Bus.DeliverAsync("TELEMETRY", Reports(1, incident));
-        await Task.Delay(200);
+        await NextAsync(witnessMessages);
 
         Assert.False(messages.Reader.TryRead(out var none), none.ToString());
     }
