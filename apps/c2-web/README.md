@@ -1,6 +1,6 @@
 # @sar/c2-web
 
-C2 web application: React + TypeScript + Vite (ADR-0008). To run the Sprint 1 (recorded feed) and Sprint 2 (live feed) demos end to end, follow the [demo runbook](../../docs/runbooks/sprint-02-demo.md). Rules: [docs/conventions/c2-web.md](../../docs/conventions/c2-web.md).
+C2 web application: React + TypeScript + Vite (ADR-0008). The Sprint 3 coverage demo is in the [Sprint 3 runbook](../../docs/runbooks/sprint-03-demo.md). To run the Sprint 1 (recorded feed) and Sprint 2 (live feed) demos end to end, follow the [demo runbook](../../docs/runbooks/sprint-02-demo.md). Rules: [docs/conventions/c2-web.md](../../docs/conventions/c2-web.md).
 
 This app implements the C2 situational picture (architecture §7.1):
 
