@@ -1,6 +1,6 @@
 name: coverage
 
-# coverage service (S3-03, S3-04). Built from S3-04 on: the pure engine project and its tests.
+# coverage service (S3-03, S3-04). Integration tests start PostgreSQL and NATS with Testcontainers.
 on:
   pull_request:
     paths:
@@ -22,5 +22,5 @@ jobs:
     with:
       path: services/coverage
       solution: Sar.Coverage.sln
-      # The Dockerfile arrives with the service host (S3-03).
-      dockerfile: ''
+      dockerfile: Dockerfile
+      context: .
