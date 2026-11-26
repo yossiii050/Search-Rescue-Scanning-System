@@ -14,6 +14,9 @@ public enum ChangeStatus
     UnknownQualification,
     CodeExists,
     InvalidRequest,
+
+    /// <summary>Keycloak is needed and does not answer; nothing was changed (ICD-005 section 1.9).</summary>
+    KeycloakUnavailable,
 }
 
 /// <summary>Details of a <c>concurrency.version-conflict</c> (ADR-0015 rule 3).</summary>
@@ -38,6 +41,16 @@ public interface IAdministrationStore
 
     /// <summary>Replaces the qualification tags; every code must be in the catalog. <paramref name="tlQualifiedRevokedWhileAppointed"/> goes into the event (FR-110 AC 2).</summary>
     Task<ChangeResult> ReplaceQualificationsAsync(Guid userId, IReadOnlyList<string> codes, long expectedVersion, string actor, bool tlQualifiedRevokedWhileAppointed, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Blocks or unblocks the user: status, <c>user-blocked</c> or <c>user-unblocked</c> event, audit entry, and (for a block) the
+    /// <c>session-revoked</c> security event in one transaction. Blocking the last active holder of an administrator role is refused
+    /// (<see cref="ChangeStatus.LastAdministrator"/>); it takes the same lock as role changes.
+    /// </summary>
+    Task<ChangeResult> SetBlockedAsync(Guid userId, bool blocked, long expectedVersion, string actor, IReadOnlyCollection<string> administratorRoles, CancellationToken cancellationToken);
+
+    /// <summary>Records a credential reset: audit entry (no credential) and the <c>session-revoked</c> security event. The profile and its version do not change.</summary>
+    Task<ChangeResult> RecordCredentialResetAsync(Guid userId, long expectedVersion, string actor, CancellationToken cancellationToken);
 
     Task<QualificationCatalog> GetCatalogAsync(CancellationToken cancellationToken);
 

@@ -40,15 +40,8 @@ internal static class UserAdministrationEndpoints
         return IdentityProblems.For(result.Status, result.Conflict, result.Value, "codes") ?? await UserAsync(http, service, result.Profile!, cancellationToken);
     }
 
-    /// <summary>The updated user as the caller may see it: sensitive tags only for holders of <c>users.view</c> or <c>c2.view</c>, or the user themselves (ICD-005 section 1.7).</summary>
-    private static async Task<IResult> UserAsync(HttpContext http, UserAdministrationService service, UserProfile profile, CancellationToken cancellationToken)
-    {
-        var evaluator = http.RequestServices.GetRequiredService<ICapabilityEvaluator>();
-        var includeSensitive = evaluator.Evaluate(http.User, Capabilities.UsersView, IncidentScope.None).Granted
-            || evaluator.Evaluate(http.User, Capabilities.C2View, IncidentScope.None).Granted
-            || ActorIdentity.Of(http.User) == profile.UserId.ToString("D");
-        return Results.Ok(UserMapper.ToUser(profile, await service.GetCatalogAsync(cancellationToken), includeSensitive));
-    }
+    private static Task<IResult> UserAsync(HttpContext http, UserAdministrationService service, UserProfile profile, CancellationToken cancellationToken) =>
+        UserViews.ToResultAsync(http, service, profile, cancellationToken);
 
     private static bool TryUserId(HttpContext http, out Guid userId) => Guid.TryParse(http.Request.RouteValues["userId"]?.ToString(), out userId);
 

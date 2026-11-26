@@ -22,7 +22,7 @@ public sealed class UserAdministrationService(
     IOptions<AuthorizationOptions> authorization)
 {
     /// <summary>Roles whose bundle grants <c>users.roles.manage</c> without a scope: losing the last of them would lock everyone out of role administration.</summary>
-    private IReadOnlyCollection<string> AdministratorRoles => [.. roles.Value.AssignableRoles.Where(r =>
+    internal IReadOnlyCollection<string> AdministratorRoles => [.. roles.Value.AssignableRoles.Where(r =>
         authorization.Value.Bundles.TryGetValue(r, out var grants)
         && grants.Any(g => g.Capability == Capabilities.UsersRolesManage && g.Scope == CapabilityScope.Unrestricted))];
 

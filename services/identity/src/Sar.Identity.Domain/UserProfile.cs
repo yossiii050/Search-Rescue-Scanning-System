@@ -97,4 +97,8 @@ public sealed record UserProfile
         var next = codes.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
         return next.SequenceEqual(QualificationCodes, StringComparer.Ordinal) ? this : this with { QualificationCodes = next, Version = Version + 1, UpdatedAt = now, ChangedBy = actor };
     }
+
+    /// <summary>The profile with the status and the next version; the same profile when it already has the status.</summary>
+    public UserProfile WithStatus(string status, string actor, DateTimeOffset now) =>
+        Status == status ? this : this with { Status = status, Version = Version + 1, UpdatedAt = now, ChangedBy = actor };
 }

@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Options;
 using Sar.Identity.Application;
@@ -67,6 +68,48 @@ internal sealed class KeycloakAdminClient(HttpClient http, IOptions<KeycloakOpti
             : throw new KeycloakUnavailableException("Keycloak did not return the id of the created account.");
         return await GetUserAsync(id, cancellationToken).ConfigureAwait(false)
             ?? throw new KeycloakUnavailableException("The created account is not found.");
+    }
+
+    public async Task<bool> SetEnabledAsync(Guid id, bool enabled, CancellationToken cancellationToken)
+    {
+        // The whole representation is sent back: a partial update could drop the user-profile attributes.
+        using var read = await SendAsync(HttpMethod.Get, $"{Realm}/users/{id:D}", null, cancellationToken).ConfigureAwait(false);
+        if (read.StatusCode == HttpStatusCode.NotFound)
+        {
+            return false;
+        }
+
+        var representation = JsonNode.Parse(await read.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false))?.AsObject()
+            ?? throw new KeycloakUnavailableException("Keycloak returned an empty answer.");
+        representation["enabled"] = enabled;
+        using var update = await SendAsync(HttpMethod.Put, $"{Realm}/users/{id:D}", representation, cancellationToken).ConfigureAwait(false);
+        Ensure(update);
+        return true;
+    }
+
+    public async Task<bool> RevokeSessionsAsync(Guid id, CancellationToken cancellationToken)
+    {
+        using var response = await SendAsync(HttpMethod.Post, $"{Realm}/users/{id:D}/logout", null, cancellationToken).ConfigureAwait(false);
+        if (response.StatusCode == HttpStatusCode.NotFound)
+        {
+            return false;
+        }
+
+        Ensure(response);
+        return true;
+    }
+
+    public async Task<bool> SetTemporaryPasswordAsync(Guid id, string password, CancellationToken cancellationToken)
+    {
+        // temporary = true makes Keycloak add the update-password required action: the user must choose a new password at the next login.
+        using var response = await SendAsync(HttpMethod.Put, $"{Realm}/users/{id:D}/reset-password", new CredentialRepresentation { Type = "password", Value = password, Temporary = true }, cancellationToken).ConfigureAwait(false);
+        if (response.StatusCode == HttpStatusCode.NotFound)
+        {
+            return false;
+        }
+
+        Ensure(response);
+        return true;
     }
 
     public async IAsyncEnumerable<KeycloakUser> ListUsersAsync([EnumeratorCancellation] CancellationToken cancellationToken)

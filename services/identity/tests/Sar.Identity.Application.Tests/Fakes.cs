@@ -36,6 +36,35 @@ internal sealed class FakeKeycloak : IKeycloakAdmin
         return Task.FromResult(created);
     }
 
+    public Dictionary<Guid, bool> Enabled { get; } = [];
+
+    public List<string> Calls { get; } = [];
+
+    public Dictionary<Guid, string> Passwords { get; } = [];
+
+    public Task<bool> SetEnabledAsync(Guid id, bool enabled, CancellationToken cancellationToken)
+    {
+        Check();
+        Calls.Add(enabled ? "enable" : "disable");
+        Enabled[id] = enabled;
+        return Task.FromResult(Users.ContainsKey(id));
+    }
+
+    public Task<bool> RevokeSessionsAsync(Guid id, CancellationToken cancellationToken)
+    {
+        Check();
+        Calls.Add("revoke");
+        return Task.FromResult(Users.ContainsKey(id));
+    }
+
+    public Task<bool> SetTemporaryPasswordAsync(Guid id, string password, CancellationToken cancellationToken)
+    {
+        Check();
+        Calls.Add("password");
+        Passwords[id] = password;
+        return Task.FromResult(Users.ContainsKey(id));
+    }
+
     public async IAsyncEnumerable<KeycloakUser> ListUsersAsync([EnumeratorCancellation] CancellationToken cancellationToken)
     {
         Check();
