@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import type { ParticipantMarker, ParticipantsLayerDescriptor } from '../../map-layers';
 import {
   buildParticipantLayers,
+  buildRawTrackLayers,
   buildReferencePointLayers,
   buildSearchAreaLayers,
 } from './deck-layers';
@@ -13,6 +14,8 @@ const atlas = {
     ring: { x: 64, y: 0, width: 64, height: 64, mask: true as const },
     cross: { x: 128, y: 0, width: 64, height: 64, mask: true as const },
     diamond: { x: 192, y: 0, width: 64, height: 64, mask: true as const },
+    square: { x: 256, y: 0, width: 64, height: 64, mask: true as const },
+    triangle: { x: 320, y: 0, width: 64, height: 64, mask: true as const },
   },
 };
 const color = (token: string): [number, number, number, number] => [token.length, 2, 3, 255];
@@ -244,5 +247,94 @@ describe('area layers', () => {
     expect(props.getIcon(props.data[0])).toBe('diamond');
     expect(props.getPosition(props.data[0])).toEqual([35, 31.5, 500]);
     expect(layer?.id).toBe('reference-points-markers');
+  });
+});
+
+describe('raw-track deck.gl layers (FR-611, FR-603 AC 3, FR-604 AC 2, NFR-106)', () => {
+  test('emits stable per-participation layer ids with solid coverage segments and dashed gap/over-foot-speed segments', () => {
+    const layers = buildRawTrackLayers(
+      {
+        kind: 'raw-tracks',
+        id: 'raw-tracks',
+        tracks: [
+          {
+            participationId: 'p-1',
+            points: [
+              { position: [35, 31], shape: 'dot', colorToken: '--map-track-used', status: 'used' },
+              {
+                position: [35.001, 31.001],
+                shape: 'cross',
+                colorToken: '--map-track-excluded-accuracy',
+                status: 'excluded-accuracy',
+              },
+              {
+                position: [35.002, 31.002],
+                shape: 'ring',
+                colorToken: '--map-track-low-accuracy',
+                status: 'low-accuracy',
+              },
+            ],
+            segments: [
+              {
+                from: [35, 31],
+                to: [35.001, 31.001],
+                dashStyle: 'solid',
+                colorToken: '--map-track-segment-coverage',
+                kind: 'coverage',
+              },
+              {
+                from: [35.001, 31.001],
+                to: [35.002, 31.002],
+                dashStyle: 'long-dash',
+                colorToken: '--map-track-segment-gap',
+                kind: 'gap',
+              },
+              {
+                from: [35.002, 31.002],
+                to: [35.003, 31.003],
+                dashStyle: 'short-dash',
+                colorToken: '--map-track-segment-over-foot-speed',
+                kind: 'over-foot-speed',
+              },
+            ],
+          },
+          {
+            participationId: 'p-2',
+            points: [
+              {
+                position: [35.01, 31.01],
+                shape: 'square',
+                colorToken: '--map-track-outside-window',
+                status: 'outside-window',
+              },
+            ],
+            segments: [],
+          },
+        ],
+      },
+      { color, atlas, elevation },
+    );
+
+    expect(layers.map((layer) => layer.id)).toEqual([
+      'raw-tracks-segments-p-1',
+      'raw-tracks-points-p-1',
+      'raw-tracks-segments-p-2',
+      'raw-tracks-points-p-2',
+    ]);
+
+    const p1Segments = layers[0]?.props as unknown as {
+      data: Array<{ dashStyle: string; colorToken: string }>;
+    };
+    // 1 solid + 3 long-dash + 5 short-dash = 9 sub-paths
+    expect(p1Segments.data.filter((d) => d.dashStyle === 'solid')).toHaveLength(1);
+    expect(p1Segments.data.filter((d) => d.dashStyle === 'long-dash')).toHaveLength(3);
+    expect(p1Segments.data.filter((d) => d.dashStyle === 'short-dash')).toHaveLength(5);
+
+    const p1Points = layers[1]?.props as unknown as {
+      data: unknown[];
+      getIcon: (d: unknown) => string;
+    };
+    expect(p1Points.data).toHaveLength(3);
+    expect(p1Points.data.map((d) => p1Points.getIcon(d))).toEqual(['dot', 'cross', 'ring']);
   });
 });

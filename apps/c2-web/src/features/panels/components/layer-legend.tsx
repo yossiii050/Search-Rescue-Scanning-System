@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { useUiActions } from '../../../shared/ui-state/ui-state';
+import { useRawTracksSelector } from '../../incident-state';
 import { useLayerLegend, type LayerId, type LegendSymbol } from '../../map-layers';
 import styles from './layer-legend.module.css';
 
@@ -8,6 +9,8 @@ function layerLabel(t: TFunction, layerId: LayerId): string {
   switch (layerId) {
     case 'search-area':
       return t('panels:legend.layers.searchArea');
+    case 'raw-tracks':
+      return t('panels:legend.layers.rawTracks');
     case 'reference-points':
       return t('panels:legend.layers.referencePoints');
     case 'participants':
@@ -31,6 +34,22 @@ function symbolLabel(t: TFunction, symbol: LegendSymbol): string {
       return t('panels:legend.symbols.searchArea');
     case 'reference-point':
       return t('panels:legend.symbols.referencePoint');
+    case 'track-used':
+      return t('panels:legend.symbols.trackUsed');
+    case 'track-low-accuracy':
+      return t('panels:legend.symbols.trackLowAccuracy');
+    case 'track-excluded-accuracy':
+      return t('panels:legend.symbols.trackExcludedAccuracy');
+    case 'track-excluded-jump':
+      return t('panels:legend.symbols.trackExcludedJump');
+    case 'track-outside-window':
+      return t('panels:legend.symbols.trackOutsideWindow');
+    case 'track-segment-coverage':
+      return t('panels:legend.symbols.trackSegmentCoverage');
+    case 'track-segment-gap':
+      return t('panels:legend.symbols.trackSegmentGap');
+    case 'track-segment-over-foot-speed':
+      return t('panels:legend.symbols.trackSegmentOverFootSpeed');
   }
 }
 
@@ -42,6 +61,14 @@ const SWATCH: Record<LegendSymbol, string> = {
   'participant-low-accuracy': styles.participantLowAccuracy ?? '',
   'search-area': styles.searchArea ?? '',
   'reference-point': styles.referencePoint ?? '',
+  'track-used': styles.trackUsed ?? '',
+  'track-low-accuracy': styles.trackLowAccuracy ?? '',
+  'track-excluded-accuracy': styles.trackExcludedAccuracy ?? '',
+  'track-excluded-jump': styles.trackExcludedJump ?? '',
+  'track-outside-window': styles.trackOutsideWindow ?? '',
+  'track-segment-coverage': styles.trackSegmentCoverage ?? '',
+  'track-segment-gap': styles.trackSegmentGap ?? '',
+  'track-segment-over-foot-speed': styles.trackSegmentOverFootSpeed ?? '',
 };
 
 /**
@@ -53,6 +80,7 @@ export function LayerLegend() {
   const { t } = useTranslation();
   const legend = useLayerLegend();
   const { setLayerVisible } = useUiActions();
+  const rawTracksStatus = useRawTracksSelector((state) => state.status);
   return (
     <fieldset className={styles.legend}>
       <legend className={styles.title}>{t('panels:legend.title')}</legend>
@@ -70,14 +98,21 @@ export function LayerLegend() {
               {layerLabel(t, item.layerId)}
             </label>
             {item.visible ? (
-              <ul className={styles.symbols}>
-                {item.symbols.map((symbol) => (
-                  <li key={symbol}>
-                    <span className={`${styles.swatch} ${SWATCH[symbol]}`} aria-hidden="true" />
-                    {symbolLabel(t, symbol)}
-                  </li>
-                ))}
-              </ul>
+              <>
+                {item.layerId === 'raw-tracks' && rawTracksStatus === 'error' ? (
+                  <p className={styles.notice} role="status">
+                    {t('panels:legend.rawTracksError')}
+                  </p>
+                ) : null}
+                <ul className={styles.symbols}>
+                  {item.symbols.map((symbol) => (
+                    <li key={symbol}>
+                      <span className={`${styles.swatch} ${SWATCH[symbol]}`} aria-hidden="true" />
+                      {symbolLabel(t, symbol)}
+                    </li>
+                  ))}
+                </ul>
+              </>
             ) : null}
           </li>
         ))}

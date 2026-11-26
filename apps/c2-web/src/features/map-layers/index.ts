@@ -3,7 +3,12 @@ export type {
   LayerId,
   MarkerShape,
   ParticipantMarker,
+  ParticipantRawTrackDescriptor,
   ParticipantsLayerDescriptor,
+  RawTrackDashStyle,
+  RawTrackPointDescriptor,
+  RawTrackSegmentDescriptor,
+  RawTracksLayerDescriptor,
   ReferencePointsLayerDescriptor,
   SearchAreaLayerDescriptor,
 } from './model/layer-descriptors';

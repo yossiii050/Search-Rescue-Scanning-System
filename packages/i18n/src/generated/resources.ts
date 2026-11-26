@@ -207,10 +207,12 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
     "panels": {
       "legend": {
         "title": "Map layers",
+        "rawTracksError": "Could not refresh raw tracks; showing last loaded data.",
         "layers": {
           "searchArea": "Search area",
           "referencePoints": "Reference points",
-          "participants": "Participants"
+          "participants": "Participants",
+          "rawTracks": "Raw tracks"
         },
         "symbols": {
           "ok": "Communicating normally",
@@ -219,7 +221,15 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "simulated": "Simulated participant",
           "lowAccuracy": "Low position accuracy",
           "searchArea": "Search area boundary",
-          "referencePoint": "Primary reference point"
+          "referencePoint": "Primary reference point",
+          "trackUsed": "Used report",
+          "trackLowAccuracy": "Low-accuracy report",
+          "trackExcludedAccuracy": "Excluded: poor accuracy",
+          "trackExcludedJump": "Excluded: impossible jump",
+          "trackOutsideWindow": "Outside collection window",
+          "trackSegmentCoverage": "Coverage segment",
+          "trackSegmentGap": "Gap segment",
+          "trackSegmentOverFootSpeed": "Over-foot-speed segment"
         }
       },
       "participants": {
@@ -445,10 +455,12 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
     "panels": {
       "legend": {
         "title": "שכבות מפה",
+        "rawTracksError": "לא ניתן לרענן מסלולים גולמיים; מוצגים הנתונים האחרונים.",
         "layers": {
           "searchArea": "אזור חיפוש",
           "referencePoints": "נקודות ייחוס",
-          "participants": "משתתפים"
+          "participants": "משתתפים",
+          "rawTracks": "מסלולים גולמיים"
         },
         "symbols": {
           "ok": "תקשורת תקינה",
@@ -457,7 +469,15 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "simulated": "משתתף מדומה",
           "lowAccuracy": "דיוק מיקום נמוך",
           "searchArea": "גבול אזור החיפוש",
-          "referencePoint": "נקודת ייחוס ראשית"
+          "referencePoint": "נקודת ייחוס ראשית",
+          "trackUsed": "דיווח בשימוש",
+          "trackLowAccuracy": "דיווח בדיוק נמוך",
+          "trackExcludedAccuracy": "הוחרג: דיוק נמוך מדי",
+          "trackExcludedJump": "הוחרג: קפיצה בלתי סבירה",
+          "trackOutsideWindow": "מחוץ לחלון האיסוף",
+          "trackSegmentCoverage": "מקטע כיסוי",
+          "trackSegmentGap": "מקטע פער",
+          "trackSegmentOverFootSpeed": "מקטע מהירות מעל הליכה"
         }
       },
       "participants": {
