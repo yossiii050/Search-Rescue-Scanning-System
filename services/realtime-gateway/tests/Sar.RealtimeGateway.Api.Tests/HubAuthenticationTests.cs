@@ -109,10 +109,9 @@ public sealed class HubAuthenticationTests : IAsyncLifetime
 
         await _factory.Bus.DeliverIdentityAsync("sar.identity.user-blocked.v1", victim, 2, status: "blocked", roles: ["c2-operator"]);
 
-        await WaitAsync(() => one.State == HubConnectionState.Disconnected && two.State == HubConnectionState.Disconnected, "closing both connections");
+        await WaitAsync(() => { lock (errors) { return errors.Count == 2; } }, "closing both connections");
         lock (errors)
         {
-            Assert.Equal(2, errors.Count);
             Assert.All(errors, e => Assert.Contains("session.revoked", e?.Message, StringComparison.Ordinal));
         }
 

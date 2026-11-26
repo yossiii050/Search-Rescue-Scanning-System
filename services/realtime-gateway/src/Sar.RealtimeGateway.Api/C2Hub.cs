@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.SignalR;
 using Sar.Authorization;
+using Sar.Authorization.Identity;
 using Sar.Contracts;
 using Sar.RealtimeGateway.Core;
 
@@ -9,7 +10,7 @@ namespace Sar.RealtimeGateway.Api;
 /// <c>/hubs/c2</c> (ICD-002 section 2, ADR-0005). The client subscribes to an incident, loads the snapshots, and applies the messages the
 /// gateway pushes with <c>onMessage</c>. Live delivery is a speed channel: the snapshot endpoints are the recovery path.
 /// </summary>
-public sealed class C2Hub(SubscriptionRegistry registry, LiveFeedPipeline pipeline, KnownIncidents incidents, TimeProvider time) : Hub
+public sealed class C2Hub(SubscriptionRegistry registry, LiveFeedPipeline pipeline, KnownIncidents incidents, IIdentityStore identities, TimeProvider time) : Hub
 {
     /// <summary>The SignalR group of the C2 connections of an incident (ADR-0005 rule 3).</summary>
     public static string GroupOf(Guid incidentId) => $"incident:{incidentId:D}:c2";
@@ -46,15 +47,19 @@ public sealed class C2Hub(SubscriptionRegistry registry, LiveFeedPipeline pipeli
         registry.Remove(Context.ConnectionId, incidentId);
     }
 
-    public override Task OnConnectedAsync()
+    public override async Task OnConnectedAsync()
     {
-        // A blocked user is refused at connect time too (the token of a user who was blocked is valid until it expires, ADR-0007 rule 11).
-        if (Context.User?.HasClaim(SarClaimTypes.Blocked, "true") == true)
+        // A blocked user is refused at connect time too (the token of a user who was blocked is valid until it expires, ADR-0007 rule 11). The
+        // claim was read when the request was authenticated; the stored state is read again now that the connection is registered, so a block that
+        // arrived in between (and found no connection to close) still takes effect (FR-113 AC 1).
+        var subject = Guid.TryParse(Context.User?.FindFirst("sub")?.Value, out var id) ? id : (Guid?)null;
+        if (Context.User?.HasClaim(SarClaimTypes.Blocked, "true") == true
+            || (subject is { } user && await identities.GetAsync(user, Context.ConnectionAborted).ConfigureAwait(false) is { IsBlocked: true }))
         {
             throw new HubException("auth.user-blocked");
         }
 
-        return base.OnConnectedAsync();
+        await base.OnConnectedAsync().ConfigureAwait(false);
     }
 
     public override Task OnDisconnectedAsync(Exception? exception)
