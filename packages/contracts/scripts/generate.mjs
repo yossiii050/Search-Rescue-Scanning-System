@@ -12,7 +12,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const pkgRoot = join(here, '..');
 const schemaDir = join(pkgRoot, '..', '..', 'contracts', 'schemas');
 const outDir = join(pkgRoot, 'src', 'generated');
-const FILES = ['common', 'location', 'downlink', 'c2', 'events', 'operations'];
+const FILES = ['common', 'location', 'downlink', 'c2', 'events', 'operations', 'identity'];
 
 const sources = FILES.map((name) =>
   JSON.parse(readFileSync(join(schemaDir, `${name}.schema.json`), 'utf8')),

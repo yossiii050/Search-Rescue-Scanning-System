@@ -1,0 +1,4 @@
+{
+  "roles": ["c2-operator", "incident-commander"],
+  "expectedVersion": 3
+}

@@ -4,6 +4,16 @@
     "ellipsoid": "Ellipsoid",
     "unknown": "Unknown"
   },
+  "code": {
+    "mountain-rescue": "Mountain rescue",
+    "trained": "Trained",
+    "firearm-licence": "Firearm licence",
+    "tl-qualified": "Team Leader qualified"
+  },
+  "codes": {
+    "trained": "Trained",
+    "firearm-licence": "Firearm licence"
+  },
   "commStatus": {
     "ok": "OK",
     "no-comms": "No comms",
@@ -17,6 +27,13 @@
   "flag": {
     "clock-skew": "Clock skew",
     "mock-location": "Mock location"
+  },
+  "globalRoles": {
+    "c2-operator": "C2 Operator"
+  },
+  "kind": {
+    "login-failed": "Login failed",
+    "session-revoked": "Session revoked"
   },
   "mode": {
     "exercise": "Exercise",
@@ -41,6 +58,10 @@
     "consumer-gnss": "Consumer GNSS",
     "simulated": "Simulated"
   },
+  "qualificationCodes": {
+    "trained": "Trained",
+    "firearm-licence": "Firearm licence"
+  },
   "quality": {
     "normal": "Normal",
     "low-accuracy": "Low accuracy"
@@ -54,7 +75,26 @@
     },
     "settings": {
       "out-of-range": "A setting is outside its allowed range"
+    },
+    "auth": {
+      "invalid-credentials": "Invalid credentials"
     }
+  },
+  "roles": {
+    "c2-operator": "C2 Operator",
+    "incident-commander": "Incident Commander"
+  },
+  "scope": {
+    "all": "All",
+    "exercise-only": "Exercises only"
+  },
+  "segmentFromPrevious": {
+    "coverage": "Coverage",
+    "gap": "Gap in the track",
+    "over-foot-speed": "Faster than on-foot speed"
+  },
+  "source": {
+    "identity": "Identity"
   },
   "sourceType": {
     "phone": "Phone",
@@ -72,7 +112,9 @@
     "low-accuracy": "Low accuracy",
     "excluded-accuracy": "Excluded: poor accuracy",
     "excluded-jump": "Excluded: position jump",
-    "outside-window": "Outside the collection window"
+    "outside-window": "Outside the collection window",
+    "blocked": "Blocked",
+    "active": "Active"
   },
   "stream": {
     "control": "Control",
@@ -110,10 +152,5 @@
     "check-out-confirmed": "Check-out confirmed",
     "priority-event-resolved": "Priority event resolved",
     "user-blocked": "User blocked"
-  },
-  "segmentFromPrevious": {
-    "coverage": "Coverage",
-    "gap": "Gap in the track",
-    "over-foot-speed": "Faster than on-foot speed"
   }
 }

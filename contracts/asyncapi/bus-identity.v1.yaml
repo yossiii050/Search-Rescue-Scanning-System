@@ -1,0 +1,200 @@
+asyncapi: 3.0.0
+info:
+  title: Bus Events, Identity
+  version: 1.0.0
+  description: |
+    NATS JetStream events of `identity` (ADR-0003, ADR-0019), written from ICD-005 section 2.
+
+    Envelope and delivery as in `bus-telemetry.v1.yaml` (ICD-003 section 1): CloudEvents attribute
+    model, `Nats-Msg-Id` equal to the event `id`, transactional outbox, at-least-once delivery,
+    consumers idempotent by `id`. `source` is `identity`; there is no `incidentid`.
+
+    Stream: `IDENTITY` (`sar.identity.>`, limits-based, no max age, one message per subject), so a
+    consumer rebuilds its identity read model by replaying the stream. Every user event carries the
+    full current authorization state of the user (`UserAuthState`) with `version`; a consumer keeps
+    the highest `version` per user and treats every type on a user subject the same way.
+  contact:
+    name: Product Owner
+defaultContentType: application/json
+servers:
+  nats:
+    host: nats
+    protocol: nats
+    description: NATS server with JetStream enabled.
+channels:
+  userEvents:
+    address: 'sar.identity.user.{userId}'
+    parameters:
+      userId:
+        description: User identifier (Keycloak `sub`).
+    messages:
+      userProvisioned:
+        $ref: '#/components/messages/UserProvisioned'
+      userRolesChanged:
+        $ref: '#/components/messages/UserRolesChanged'
+      userQualificationsChanged:
+        $ref: '#/components/messages/UserQualificationsChanged'
+      userBlocked:
+        $ref: '#/components/messages/UserBlocked'
+      userUnblocked:
+        $ref: '#/components/messages/UserUnblocked'
+      userProfileChanged:
+        $ref: '#/components/messages/UserProfileChanged'
+  catalog:
+    address: sar.identity.catalog
+    messages:
+      qualificationCatalogChanged:
+        $ref: '#/components/messages/QualificationCatalogChanged'
+operations:
+  publishUserEvent:
+    action: send
+    channel:
+      $ref: '#/channels/userEvents'
+    summary: Published on every change of a user's authorization state
+    description: 'Producer: `identity`. Consumers: every service through `libs/authorization` (identity read model), `realtime-gateway` (revocation, ICD-002 section 2.2).'
+    messages:
+      - $ref: '#/channels/userEvents/messages/userProvisioned'
+      - $ref: '#/channels/userEvents/messages/userRolesChanged'
+      - $ref: '#/channels/userEvents/messages/userQualificationsChanged'
+      - $ref: '#/channels/userEvents/messages/userBlocked'
+      - $ref: '#/channels/userEvents/messages/userUnblocked'
+      - $ref: '#/channels/userEvents/messages/userProfileChanged'
+  publishQualificationCatalogChanged:
+    action: send
+    channel:
+      $ref: '#/channels/catalog'
+    summary: Published when a tag is added to the qualification catalog (FR-109)
+    description: 'Producer: `identity`. Consumers: services that derive trust levels.'
+    messages:
+      - $ref: '#/channels/catalog/messages/qualificationCatalogChanged'
+components:
+  messages:
+    UserProvisioned:
+      name: sar.identity.user-provisioned.v1
+      headers:
+        $ref: '#/components/schemas/NatsHeaders'
+      payload:
+        $ref: '#/components/schemas/UserProvisionedEvent'
+    UserRolesChanged:
+      name: sar.identity.user-roles-changed.v1
+      headers:
+        $ref: '#/components/schemas/NatsHeaders'
+      payload:
+        $ref: '#/components/schemas/UserRolesChangedEvent'
+    UserQualificationsChanged:
+      name: sar.identity.user-qualifications-changed.v1
+      headers:
+        $ref: '#/components/schemas/NatsHeaders'
+      payload:
+        $ref: '#/components/schemas/UserQualificationsChangedEvent'
+    UserBlocked:
+      name: sar.identity.user-blocked.v1
+      headers:
+        $ref: '#/components/schemas/NatsHeaders'
+      payload:
+        $ref: '#/components/schemas/UserBlockedEvent'
+    UserUnblocked:
+      name: sar.identity.user-unblocked.v1
+      headers:
+        $ref: '#/components/schemas/NatsHeaders'
+      payload:
+        $ref: '#/components/schemas/UserUnblockedEvent'
+    UserProfileChanged:
+      name: sar.identity.user-profile-changed.v1
+      headers:
+        $ref: '#/components/schemas/NatsHeaders'
+      payload:
+        $ref: '#/components/schemas/UserProfileChangedEvent'
+    QualificationCatalogChanged:
+      name: sar.identity.qualification-catalog-changed.v1
+      headers:
+        $ref: '#/components/schemas/NatsHeaders'
+      payload:
+        $ref: '#/components/schemas/QualificationCatalogChangedEvent'
+  schemas:
+    NatsHeaders:
+      type: object
+      required: [Nats-Msg-Id]
+      properties:
+        Nats-Msg-Id:
+          type: string
+          format: uuid
+          x-classification: Internal
+          description: Equal to the event `id`; used by JetStream for de-duplication.
+    UserProvisionedEvent:
+      allOf:
+        - $ref: ../schemas/identity.schema.json#/$defs/IdentityEventEnvelope
+        - type: object
+          properties:
+            type:
+              const: sar.identity.user-provisioned.v1
+              x-classification: Internal
+            data:
+              $ref: ../schemas/identity.schema.json#/$defs/UserAuthState
+              x-classification: Sensitive
+    UserRolesChangedEvent:
+      allOf:
+        - $ref: ../schemas/identity.schema.json#/$defs/IdentityEventEnvelope
+        - type: object
+          properties:
+            type:
+              const: sar.identity.user-roles-changed.v1
+              x-classification: Internal
+            data:
+              $ref: ../schemas/identity.schema.json#/$defs/UserAuthState
+              x-classification: Sensitive
+    UserQualificationsChangedEvent:
+      allOf:
+        - $ref: ../schemas/identity.schema.json#/$defs/IdentityEventEnvelope
+        - type: object
+          properties:
+            type:
+              const: sar.identity.user-qualifications-changed.v1
+              x-classification: Internal
+            data:
+              $ref: ../schemas/identity.schema.json#/$defs/UserQualificationsChangedData
+              x-classification: Sensitive
+    UserBlockedEvent:
+      allOf:
+        - $ref: ../schemas/identity.schema.json#/$defs/IdentityEventEnvelope
+        - type: object
+          properties:
+            type:
+              const: sar.identity.user-blocked.v1
+              x-classification: Internal
+            data:
+              $ref: ../schemas/identity.schema.json#/$defs/UserAuthState
+              x-classification: Sensitive
+    UserUnblockedEvent:
+      allOf:
+        - $ref: ../schemas/identity.schema.json#/$defs/IdentityEventEnvelope
+        - type: object
+          properties:
+            type:
+              const: sar.identity.user-unblocked.v1
+              x-classification: Internal
+            data:
+              $ref: ../schemas/identity.schema.json#/$defs/UserAuthState
+              x-classification: Sensitive
+    UserProfileChangedEvent:
+      allOf:
+        - $ref: ../schemas/identity.schema.json#/$defs/IdentityEventEnvelope
+        - type: object
+          properties:
+            type:
+              const: sar.identity.user-profile-changed.v1
+              x-classification: Internal
+            data:
+              $ref: ../schemas/identity.schema.json#/$defs/UserAuthState
+              x-classification: Sensitive
+    QualificationCatalogChangedEvent:
+      allOf:
+        - $ref: ../schemas/identity.schema.json#/$defs/IdentityEventEnvelope
+        - type: object
+          properties:
+            type:
+              const: sar.identity.qualification-catalog-changed.v1
+              x-classification: Internal
+            data:
+              $ref: ../schemas/identity.schema.json#/$defs/QualificationCatalog
+              x-classification: Internal

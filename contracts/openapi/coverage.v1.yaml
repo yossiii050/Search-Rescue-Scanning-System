@@ -105,8 +105,8 @@ components:
       type: http
       scheme: bearer
       description: |
-        Access token (ADR-0007). Before the identity sprint a development-only scheme is used in
-        local environments.
+        OIDC access token of the Keycloak realm `sar` (ADR-0007). The development-only scheme
+        remains only in the `Development` environment and in tests.
   responses:
     Unauthorized:
       description: 'Refresh the token and retry. `reasonCode`: `auth.token-invalid`.'

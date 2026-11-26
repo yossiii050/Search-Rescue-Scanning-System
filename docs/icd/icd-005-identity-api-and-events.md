@@ -58,7 +58,7 @@ There is no endpoint that edits or deletes an audit entry or a security event (F
 | `createdAt` | Time | Yes | Int | |
 | `updatedAt` | Time | Yes | Int | |
 
-`QualificationRef`: `code` (string, Int), `sensitive` (boolean, Int). The container is Sensitive by the high-water mark because a sensitive tag's presence on a person is itself sensitive.
+`QualificationRef`: `code` (string, Sens), `sensitive` (boolean, Int). The code is Sensitive here because a tag held by a person is sensitive in that context (high-water mark check, S4-01); in the catalog (`QualificationTag`) it is Int. The container is Sensitive by the high-water mark because a sensitive tag's presence on a person is itself sensitive.
 
 ### 1.3 `GET /v1/me` response `Me`
 

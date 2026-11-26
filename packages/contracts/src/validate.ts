@@ -25,7 +25,7 @@ export interface ValidationIssue {
 
 export type ValidationResult<T> = { ok: true; value: T } | { ok: false; issues: ValidationIssue[] };
 
-type SchemaFile = 'common' | 'location' | 'downlink' | 'c2' | 'events' | 'operations';
+type SchemaFile = 'common' | 'location' | 'downlink' | 'c2' | 'events' | 'operations' | 'identity';
 
 let ajvInstance: InstanceType<typeof Ajv2020> | undefined;
 function ajv(): InstanceType<typeof Ajv2020> {

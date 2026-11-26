@@ -2772,7 +2772,7 @@ export const schemas: object[] = [
             "type": "string",
             "x-classification": "Internal",
             "minLength": 1,
-            "description": "Who made the latest change. Absent when the change was made by a simulated source or the system. Type recorded in OQ-017."
+            "description": "Actor identifier of the latest change (ICD-005 section 1.8): the token `sub` for a user, `client:<clientId>` for a service client (for example `client:simulator`), `system` for actions the service takes itself. Absent when unknown. Type recorded in OQ-017."
           }
         }
       },
@@ -3068,6 +3068,603 @@ export const schemas: object[] = [
             "x-classification": "Internal",
             "minLength": 1,
             "description": "Name of the setting that is out of range or violates a cross-field rule, for example `sweepWidthM`."
+          }
+        }
+      }
+    }
+  },
+  {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://sar.local/contracts/schemas/identity.schema.json",
+    "title": "Identity API and bus events (ICD-005)",
+    "$defs": {
+      "QualificationRef": {
+        "description": "A qualification tag held by a user (ICD-005 section 1.2).",
+        "type": "object",
+        "required": [
+          "code",
+          "sensitive"
+        ],
+        "properties": {
+          "code": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Sensitive",
+            "description": "Tag code from the catalog; a tag held by a person is sensitive in that context (high-water mark)."
+          },
+          "sensitive": {
+            "type": "boolean",
+            "x-classification": "Internal",
+            "description": "True for a sensitive tag (FR-1003)."
+          }
+        }
+      },
+      "User": {
+        "description": "A user profile (ICD-005 section 1.2). Sensitive tags are omitted unless the caller is entitled (section 1.7).",
+        "type": "object",
+        "required": [
+          "userId",
+          "displayName",
+          "phone",
+          "status",
+          "globalRoles",
+          "qualifications",
+          "trustLevel",
+          "version",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "userId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal",
+            "description": "Keycloak `sub`."
+          },
+          "displayName": {
+            "type": "string",
+            "x-classification": "Personal",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "phone": {
+            "type": "string",
+            "x-classification": "Personal",
+            "description": "E.164.",
+            "pattern": "^\\+[1-9][0-9]{6,14}$"
+          },
+          "status": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Internal",
+            "description": "`active` or `blocked`."
+          },
+          "globalRoles": {
+            "type": "array",
+            "x-classification": "Internal",
+            "description": "Role codes: `system-administrator`, `incident-commander`, `c2-operator`, `exercise-controller` (FR-106 AC 1).",
+            "items": {
+              "$ref": "common.schema.json#/$defs/Code",
+              "x-classification": "Internal"
+            }
+          },
+          "qualifications": {
+            "type": "array",
+            "x-classification": "Sensitive",
+            "description": "Tags held (container is Sensitive by the high-water mark).",
+            "items": {
+              "$ref": "#/$defs/QualificationRef"
+            }
+          },
+          "trustLevel": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Internal",
+            "description": "`casual`, `trained`, `tl-qualified` (derived, FR-111)."
+          },
+          "currentIncidentId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal",
+            "description": "Absent until participation by real users exists (Sprint 6+)."
+          },
+          "version": {
+            "type": "integer",
+            "x-classification": "Internal",
+            "description": "Optimistic concurrency version (ADR-0015).",
+            "minimum": 1
+          },
+          "createdAt": {
+            "$ref": "common.schema.json#/$defs/Time",
+            "x-classification": "Internal"
+          },
+          "updatedAt": {
+            "$ref": "common.schema.json#/$defs/Time",
+            "x-classification": "Internal"
+          }
+        }
+      },
+      "UserPage": {
+        "description": "A page of users (FR-114).",
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "x-classification": "Sensitive",
+            "items": {
+              "$ref": "#/$defs/User"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "x-classification": "Internal",
+            "description": "Opaque cursor of the next page; absent on the last page."
+          }
+        }
+      },
+      "CapabilityGrant": {
+        "description": "One effective capability, for UI gating only (ADR-0013 rule 5).",
+        "type": "object",
+        "required": [
+          "capability",
+          "scope"
+        ],
+        "properties": {
+          "capability": {
+            "type": "string",
+            "x-classification": "Internal",
+            "description": "Capability code, for example `users.view`."
+          },
+          "scope": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Internal",
+            "description": "`all`, `exercise-only` (qualifier E), or `own-team` (qualifier T, unused until Sprint 6)."
+          }
+        }
+      },
+      "Me": {
+        "description": "Response of `GET /v1/me` (ICD-005 section 1.3).",
+        "type": "object",
+        "required": [
+          "user",
+          "capabilities",
+          "capabilitiesVersion"
+        ],
+        "properties": {
+          "user": {
+            "$ref": "#/$defs/User",
+            "type": "object",
+            "x-classification": "Sensitive",
+            "description": "Own profile, including own sensitive tags (FR-116 AC 1, FR-1003)."
+          },
+          "capabilities": {
+            "type": "array",
+            "x-classification": "Internal",
+            "description": "Effective capabilities; never enforced by clients.",
+            "items": {
+              "$ref": "#/$defs/CapabilityGrant"
+            }
+          },
+          "capabilitiesVersion": {
+            "type": "string",
+            "x-classification": "Internal",
+            "description": "Opaque; changes whenever `capabilities` changes. Clients poll and compare."
+          }
+        }
+      },
+      "ReplaceRolesRequest": {
+        "description": "Body of `PUT /v1/users/{userId}/roles` (FR-108).",
+        "type": "object",
+        "required": [
+          "roles",
+          "expectedVersion"
+        ],
+        "properties": {
+          "roles": {
+            "type": "array",
+            "x-classification": "Internal",
+            "description": "The complete new set of role codes.",
+            "items": {
+              "$ref": "common.schema.json#/$defs/Code",
+              "x-classification": "Internal"
+            }
+          },
+          "expectedVersion": {
+            "type": "integer",
+            "x-classification": "Internal",
+            "description": "Version the caller last saw (ADR-0015).",
+            "minimum": 1
+          }
+        }
+      },
+      "ReplaceQualificationsRequest": {
+        "description": "Body of `PUT /v1/users/{userId}/qualifications` (FR-110).",
+        "type": "object",
+        "required": [
+          "codes",
+          "expectedVersion"
+        ],
+        "properties": {
+          "codes": {
+            "type": "array",
+            "x-classification": "Internal",
+            "description": "The complete new set of tag codes.",
+            "items": {
+              "$ref": "common.schema.json#/$defs/Code",
+              "x-classification": "Internal"
+            }
+          },
+          "expectedVersion": {
+            "type": "integer",
+            "x-classification": "Internal",
+            "description": "Version the caller last saw (ADR-0015).",
+            "minimum": 1
+          }
+        }
+      },
+      "BlockRequest": {
+        "description": "Body of `POST /v1/users/{userId}/block` (FR-113).",
+        "type": "object",
+        "required": [
+          "expectedVersion"
+        ],
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "x-classification": "Internal",
+            "description": "Version the caller last saw (ADR-0015).",
+            "minimum": 1
+          }
+        }
+      },
+      "UnblockRequest": {
+        "description": "Body of `POST /v1/users/{userId}/unblock` (FR-113 AC 5).",
+        "type": "object",
+        "required": [
+          "expectedVersion"
+        ],
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "x-classification": "Internal",
+            "description": "Version the caller last saw (ADR-0015).",
+            "minimum": 1
+          }
+        }
+      },
+      "CredentialResetRequest": {
+        "description": "Body of `POST /v1/users/{userId}/credential-reset` (FR-117).",
+        "type": "object",
+        "required": [
+          "temporaryPassword",
+          "expectedVersion"
+        ],
+        "properties": {
+          "temporaryPassword": {
+            "type": "string",
+            "x-classification": "Sensitive",
+            "description": "Write-only; never returned or logged (NFR-602).",
+            "minLength": 8,
+            "maxLength": 128,
+            "writeOnly": true
+          },
+          "expectedVersion": {
+            "type": "integer",
+            "x-classification": "Internal",
+            "description": "Version the caller last saw (ADR-0015).",
+            "minimum": 1
+          }
+        }
+      },
+      "CreateQualificationRequest": {
+        "description": "Body of `POST /v1/qualifications` (FR-109 AC 2).",
+        "type": "object",
+        "required": [
+          "code",
+          "sensitive"
+        ],
+        "properties": {
+          "code": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Internal",
+            "description": "New tag code."
+          },
+          "sensitive": {
+            "type": "boolean",
+            "x-classification": "Internal",
+            "description": "Sensitive flag (FR-1003)."
+          }
+        }
+      },
+      "QualificationTag": {
+        "description": "A catalog entry (FR-109).",
+        "type": "object",
+        "required": [
+          "code",
+          "sensitive"
+        ],
+        "properties": {
+          "code": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Internal"
+          },
+          "sensitive": {
+            "type": "boolean",
+            "x-classification": "Internal"
+          }
+        }
+      },
+      "QualificationCatalog": {
+        "description": "The qualification catalog; also the data of `qualification-catalog-changed`.",
+        "type": "object",
+        "required": [
+          "tags",
+          "version"
+        ],
+        "properties": {
+          "tags": {
+            "type": "array",
+            "x-classification": "Internal",
+            "items": {
+              "$ref": "#/$defs/QualificationTag"
+            }
+          },
+          "version": {
+            "type": "integer",
+            "x-classification": "Internal",
+            "description": "Optimistic concurrency version (ADR-0015).",
+            "minimum": 1
+          }
+        }
+      },
+      "AuditEntry": {
+        "description": "An append-only administrative audit entry (FR-115, ICD-005 section 1.5).",
+        "type": "object",
+        "required": [
+          "entryId",
+          "time",
+          "actor",
+          "action"
+        ],
+        "properties": {
+          "entryId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal"
+          },
+          "time": {
+            "$ref": "common.schema.json#/$defs/Time",
+            "x-classification": "Internal",
+            "description": "Commit time."
+          },
+          "actor": {
+            "type": "string",
+            "x-classification": "Internal",
+            "description": "Actor identifier (ICD-005 section 1.8): a `sub`, `client:<clientId>`, or `system`.",
+            "minLength": 1
+          },
+          "action": {
+            "type": "string",
+            "x-classification": "Internal",
+            "description": "`roles.changed`, `qualifications.changed`, `user.blocked`, `user.unblocked`, `credentials.reset`, `catalog.tag-added`, `admin.seeded`. Open catalog.",
+            "pattern": "^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)+$"
+          },
+          "targetUserId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal",
+            "description": "Absent for catalog changes."
+          },
+          "oldValue": {
+            "type": "object",
+            "x-classification": "Sensitive",
+            "description": "Previous value of what changed. Never a credential."
+          },
+          "newValue": {
+            "type": "object",
+            "x-classification": "Sensitive",
+            "description": "New value. Never a credential."
+          }
+        }
+      },
+      "AuditPage": {
+        "description": "A page of audit entries.",
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "x-classification": "Sensitive",
+            "items": {
+              "$ref": "#/$defs/AuditEntry"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "x-classification": "Internal"
+          }
+        }
+      },
+      "SecurityEvent": {
+        "description": "A security event (NFR-605, ICD-005 section 1.6).",
+        "type": "object",
+        "required": [
+          "eventId",
+          "time",
+          "kind"
+        ],
+        "properties": {
+          "eventId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal"
+          },
+          "time": {
+            "$ref": "common.schema.json#/$defs/Time",
+            "x-classification": "Internal"
+          },
+          "kind": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Internal",
+            "description": "ADR-0019 rule 9: for example `login-succeeded`, `login-failed`, `lockout`, `session-revoked`, `authorization-rejected`. Open catalog."
+          },
+          "userId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal",
+            "description": "When known."
+          },
+          "clientId": {
+            "type": "string",
+            "x-classification": "Internal"
+          },
+          "sourceAddress": {
+            "type": "string",
+            "x-classification": "Personal",
+            "description": "Client IP address."
+          },
+          "reasonCode": {
+            "$ref": "common.schema.json#/$defs/ReasonCode",
+            "x-classification": "Internal",
+            "description": "For failures."
+          }
+        }
+      },
+      "SecurityEventPage": {
+        "description": "A page of security events.",
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "x-classification": "Personal",
+            "items": {
+              "$ref": "#/$defs/SecurityEvent"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "x-classification": "Internal"
+          }
+        }
+      },
+      "UserAuthState": {
+        "description": "Full current authorization state of a user, carried by every user event (ICD-005 section 2.2). A consumer keeps the highest `version`.",
+        "type": "object",
+        "required": [
+          "userId",
+          "version",
+          "status",
+          "globalRoles",
+          "qualificationCodes",
+          "trustLevel",
+          "displayName"
+        ],
+        "properties": {
+          "userId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal"
+          },
+          "version": {
+            "type": "integer",
+            "x-classification": "Internal",
+            "description": "Optimistic concurrency version (ADR-0015).",
+            "minimum": 1
+          },
+          "status": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Internal",
+            "description": "`active` or `blocked`."
+          },
+          "globalRoles": {
+            "type": "array",
+            "x-classification": "Internal",
+            "items": {
+              "$ref": "common.schema.json#/$defs/Code",
+              "x-classification": "Internal"
+            }
+          },
+          "qualificationCodes": {
+            "type": "array",
+            "x-classification": "Sensitive",
+            "description": "Including sensitive codes; consumers never forward them to clients.",
+            "items": {
+              "$ref": "common.schema.json#/$defs/Code",
+              "x-classification": "Sensitive"
+            }
+          },
+          "trustLevel": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Internal"
+          },
+          "displayName": {
+            "type": "string",
+            "x-classification": "Personal",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        }
+      },
+      "UserQualificationsChangedData": {
+        "description": "Data of `user-qualifications-changed` (ICD-005 section 2.3).",
+        "allOf": [
+          {
+            "$ref": "#/$defs/UserAuthState"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "tlQualifiedRevokedWhileAppointed": {
+                "type": "boolean",
+                "x-classification": "Internal",
+                "description": "Always false until appointments exist (FR-110 AC 2)."
+              }
+            }
+          }
+        ]
+      },
+      "IdentityEventEnvelope": {
+        "description": "CloudEvents attribute model for `identity` events (ICD-005 section 2.1); no `incidentid`.",
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "source",
+          "time",
+          "specversion",
+          "data"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal",
+            "description": "Also the Nats-Msg-Id header."
+          },
+          "type": {
+            "type": "string",
+            "x-classification": "Internal",
+            "pattern": "^sar\\.identity\\.[a-z-]+\\.v[0-9]+$"
+          },
+          "source": {
+            "type": "string",
+            "x-classification": "Internal",
+            "const": "identity"
+          },
+          "time": {
+            "$ref": "common.schema.json#/$defs/Time",
+            "x-classification": "Internal"
+          },
+          "specversion": {
+            "type": "string",
+            "x-classification": "Internal",
+            "const": "1.0"
+          },
+          "dataschema": {
+            "type": "string",
+            "x-classification": "Internal",
+            "format": "uri-reference"
+          },
+          "data": {
+            "type": "object",
+            "x-classification": "Personal"
           }
         }
       }

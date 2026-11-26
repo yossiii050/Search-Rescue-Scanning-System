@@ -1,0 +1,17 @@
+{
+  "tags": [
+    {
+      "code": "trained",
+      "sensitive": false
+    },
+    {
+      "code": "tl-qualified",
+      "sensitive": false
+    },
+    {
+      "code": "firearm-licence",
+      "sensitive": true
+    }
+  ],
+  "version": 5
+}

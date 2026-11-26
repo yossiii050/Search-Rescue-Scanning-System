@@ -18,5 +18,6 @@ Rules:
 | `schemas/c2.schema.json`         | Live messages, snapshots, `MockFixture`                           | ICD-002    |
 | `schemas/events.schema.json`     | Bus event envelope and payloads                                   | ICD-003    |
 | `schemas/operations.schema.json` | `operations` API requests and responses, bus event payloads       | ICD-004    |
+| `schemas/identity.schema.json`   | `identity` API requests and responses, bus event payloads         | ICD-005    |
 
 Checks (`tools/contract-checks`, run in CI): `npm run lint -w @sar/contract-checks` and `npm run breaking -w @sar/contract-checks`. Examples are named `<schemaFile>.<Definition>.<label>.json`; a file named `*.invalid.json` must fail validation.

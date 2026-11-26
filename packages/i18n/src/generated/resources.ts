@@ -66,6 +66,16 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "ellipsoid": "Ellipsoid",
         "unknown": "Unknown"
       },
+      "code": {
+        "mountain-rescue": "Mountain rescue",
+        "trained": "Trained",
+        "firearm-licence": "Firearm licence",
+        "tl-qualified": "Team Leader qualified"
+      },
+      "codes": {
+        "trained": "Trained",
+        "firearm-licence": "Firearm licence"
+      },
       "commStatus": {
         "ok": "OK",
         "no-comms": "No comms",
@@ -79,6 +89,13 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       "flag": {
         "clock-skew": "Clock skew",
         "mock-location": "Mock location"
+      },
+      "globalRoles": {
+        "c2-operator": "C2 Operator"
+      },
+      "kind": {
+        "login-failed": "Login failed",
+        "session-revoked": "Session revoked"
       },
       "mode": {
         "exercise": "Exercise",
@@ -103,6 +120,10 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "consumer-gnss": "Consumer GNSS",
         "simulated": "Simulated"
       },
+      "qualificationCodes": {
+        "trained": "Trained",
+        "firearm-licence": "Firearm licence"
+      },
       "quality": {
         "normal": "Normal",
         "low-accuracy": "Low accuracy"
@@ -116,7 +137,26 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         },
         "settings": {
           "out-of-range": "A setting is outside its allowed range"
+        },
+        "auth": {
+          "invalid-credentials": "Invalid credentials"
         }
+      },
+      "roles": {
+        "c2-operator": "C2 Operator",
+        "incident-commander": "Incident Commander"
+      },
+      "scope": {
+        "all": "All",
+        "exercise-only": "Exercises only"
+      },
+      "segmentFromPrevious": {
+        "coverage": "Coverage",
+        "gap": "Gap in the track",
+        "over-foot-speed": "Faster than on-foot speed"
+      },
+      "source": {
+        "identity": "Identity"
       },
       "sourceType": {
         "phone": "Phone",
@@ -134,7 +174,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "low-accuracy": "Low accuracy",
         "excluded-accuracy": "Excluded: poor accuracy",
         "excluded-jump": "Excluded: position jump",
-        "outside-window": "Outside the collection window"
+        "outside-window": "Outside the collection window",
+        "blocked": "Blocked",
+        "active": "Active"
       },
       "stream": {
         "control": "Control",
@@ -172,11 +214,6 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "check-out-confirmed": "Check-out confirmed",
         "priority-event-resolved": "Priority event resolved",
         "user-blocked": "User blocked"
-      },
-      "segmentFromPrevious": {
-        "coverage": "Coverage",
-        "gap": "Gap in the track",
-        "over-foot-speed": "Faster than on-foot speed"
       }
     },
     "common": {
@@ -320,6 +357,16 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "ellipsoid": "אליפסואיד",
         "unknown": "לא ידוע"
       },
+      "code": {
+        "mountain-rescue": "חילוץ הרים",
+        "trained": "מיומן",
+        "firearm-licence": "רישיון נשק",
+        "tl-qualified": "מוסמך ראש צוות"
+      },
+      "codes": {
+        "trained": "מיומן",
+        "firearm-licence": "רישיון נשק"
+      },
       "commStatus": {
         "ok": "תקין",
         "no-comms": "אין קשר",
@@ -333,6 +380,13 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       "flag": {
         "clock-skew": "סטיית שעון",
         "mock-location": "מיקום מדומה"
+      },
+      "globalRoles": {
+        "c2-operator": "מפעיל C2"
+      },
+      "kind": {
+        "login-failed": "כניסה נכשלה",
+        "session-revoked": "ההתחברות בוטלה"
       },
       "mode": {
         "exercise": "תרגיל",
@@ -357,6 +411,10 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "consumer-gnss": "GNSS צרכני",
         "simulated": "מדומה"
       },
+      "qualificationCodes": {
+        "trained": "מיומן",
+        "firearm-licence": "רישיון נשק"
+      },
       "quality": {
         "normal": "רגיל",
         "low-accuracy": "דיוק נמוך"
@@ -370,7 +428,26 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         },
         "settings": {
           "out-of-range": "הגדרה מחוץ לטווח המותר"
+        },
+        "auth": {
+          "invalid-credentials": "פרטי הכניסה שגויים"
         }
+      },
+      "roles": {
+        "c2-operator": "מפעיל C2",
+        "incident-commander": "מפקד אירוע"
+      },
+      "scope": {
+        "all": "הכול",
+        "exercise-only": "תרגילים בלבד"
+      },
+      "segmentFromPrevious": {
+        "coverage": "כיסוי",
+        "gap": "פער במסלול",
+        "over-foot-speed": "מהיר ממהירות הליכה"
+      },
+      "source": {
+        "identity": "זהות"
       },
       "sourceType": {
         "phone": "טלפון",
@@ -388,7 +465,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "low-accuracy": "דיוק נמוך",
         "excluded-accuracy": "הוחרג: דיוק ירוד",
         "excluded-jump": "הוחרג: קפיצת מיקום",
-        "outside-window": "מחוץ לחלון האיסוף"
+        "outside-window": "מחוץ לחלון האיסוף",
+        "blocked": "חסום",
+        "active": "פעיל"
       },
       "stream": {
         "control": "בקרה",
@@ -426,11 +505,6 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "check-out-confirmed": "יציאה אושרה",
         "priority-event-resolved": "אירוע עדיפות טופל",
         "user-blocked": "משתמש נחסם"
-      },
-      "segmentFromPrevious": {
-        "coverage": "כיסוי",
-        "gap": "פער במסלול",
-        "over-foot-speed": "מהיר ממהירות הליכה"
       }
     },
     "common": {
