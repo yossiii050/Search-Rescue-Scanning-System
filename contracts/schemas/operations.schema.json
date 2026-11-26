@@ -137,7 +137,7 @@
           "type": "string",
           "x-classification": "Internal",
           "minLength": 1,
-          "description": "Who made the latest change. Absent when the change was made by a simulated source or the system. Type recorded in OQ-017."
+          "description": "Actor identifier of the latest change (ICD-005 section 1.8): the token `sub` for a user, `client:<clientId>` for a service client (for example `client:simulator`), `system` for actions the service takes itself. Absent when unknown. Type recorded in OQ-017."
         }
       }
     },

@@ -362,6 +362,18 @@ export type PriorityEventReceivedData = PriorityEvent & {
 export type CoverageSettingsEntry = CoverageSettingsInput & {
   effectiveFrom: Time;
 };
+/**
+ * Data of `user-qualifications-changed` (ICD-005 section 2.3).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "UserQualificationsChangedData".
+ */
+export type UserQualificationsChangedData = UserAuthState & {
+  /**
+   * Always false until appointments exist (FR-110 AC 2).
+   */
+  tlQualifiedRevokedWhileAppointed?: boolean;
+};
 
 /**
  * RFC 9457 Problem Details with a machine-readable reasonCode and no display text (ADR-0004 rule 7).
@@ -1165,7 +1177,7 @@ export interface VersionConflictData {
   currentVersion: number;
   changedAt: Time;
   /**
-   * Who made the latest change. Absent when the change was made by a simulated source or the system. Type recorded in OQ-017.
+   * Actor identifier of the latest change (ICD-005 section 1.8): the token `sub` for a user, `client:<clientId>` for a service client (for example `client:simulator`), `system` for actions the service takes itself. Absent when unknown. Type recorded in OQ-017.
    */
   changedBy?: string;
 }
@@ -1283,4 +1295,300 @@ export interface SettingsOutOfRangeData {
    * Name of the setting that is out of range or violates a cross-field rule, for example `sweepWidthM`.
    */
   field: string;
+}
+/**
+ * A qualification tag held by a user (ICD-005 section 1.2).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "QualificationRef".
+ */
+export interface QualificationRef {
+  code: Code;
+  /**
+   * True for a sensitive tag (FR-1003).
+   */
+  sensitive: boolean;
+}
+/**
+ * A user profile (ICD-005 section 1.2). Sensitive tags are omitted unless the caller is entitled (section 1.7).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "User".
+ */
+export interface User {
+  userId: Uuid;
+  displayName: string;
+  /**
+   * E.164.
+   */
+  phone: string;
+  status: Code;
+  /**
+   * Role codes: `system-administrator`, `incident-commander`, `c2-operator`, `exercise-controller` (FR-106 AC 1).
+   */
+  globalRoles: Code[];
+  /**
+   * Tags held (container is Sensitive by the high-water mark).
+   */
+  qualifications: QualificationRef[];
+  trustLevel: Code;
+  currentIncidentId?: Uuid;
+  /**
+   * Optimistic concurrency version (ADR-0015).
+   */
+  version: number;
+  createdAt: Time;
+  updatedAt: Time;
+}
+/**
+ * A page of users (FR-114).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "UserPage".
+ */
+export interface UserPage {
+  items: User[];
+  /**
+   * Opaque cursor of the next page; absent on the last page.
+   */
+  nextCursor?: string;
+}
+/**
+ * One effective capability, for UI gating only (ADR-0013 rule 5).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "CapabilityGrant".
+ */
+export interface CapabilityGrant {
+  /**
+   * Capability code, for example `users.view`.
+   */
+  capability: string;
+  scope: Code;
+}
+/**
+ * Response of `GET /v1/me` (ICD-005 section 1.3).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "Me".
+ */
+export interface Me {
+  user: User;
+  /**
+   * Effective capabilities; never enforced by clients.
+   */
+  capabilities: CapabilityGrant[];
+  /**
+   * Opaque; changes whenever `capabilities` changes. Clients poll and compare.
+   */
+  capabilitiesVersion: string;
+}
+/**
+ * Body of `PUT /v1/users/{userId}/roles` (FR-108).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "ReplaceRolesRequest".
+ */
+export interface ReplaceRolesRequest {
+  /**
+   * The complete new set of role codes.
+   */
+  roles: Code[];
+  /**
+   * Version the caller last saw (ADR-0015).
+   */
+  expectedVersion: number;
+}
+/**
+ * Body of `PUT /v1/users/{userId}/qualifications` (FR-110).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "ReplaceQualificationsRequest".
+ */
+export interface ReplaceQualificationsRequest {
+  /**
+   * The complete new set of tag codes.
+   */
+  codes: Code[];
+  /**
+   * Version the caller last saw (ADR-0015).
+   */
+  expectedVersion: number;
+}
+/**
+ * Body of `POST /v1/users/{userId}/block` (FR-113).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "BlockRequest".
+ */
+export interface BlockRequest {
+  /**
+   * Version the caller last saw (ADR-0015).
+   */
+  expectedVersion: number;
+}
+/**
+ * Body of `POST /v1/users/{userId}/unblock` (FR-113 AC 5).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "UnblockRequest".
+ */
+export interface UnblockRequest {
+  /**
+   * Version the caller last saw (ADR-0015).
+   */
+  expectedVersion: number;
+}
+/**
+ * Body of `POST /v1/users/{userId}/credential-reset` (FR-117).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "CredentialResetRequest".
+ */
+export interface CredentialResetRequest {
+  /**
+   * Write-only; never returned or logged (NFR-602).
+   */
+  temporaryPassword: string;
+  /**
+   * Version the caller last saw (ADR-0015).
+   */
+  expectedVersion: number;
+}
+/**
+ * Body of `POST /v1/qualifications` (FR-109 AC 2).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "CreateQualificationRequest".
+ */
+export interface CreateQualificationRequest {
+  code: Code;
+  /**
+   * Sensitive flag (FR-1003).
+   */
+  sensitive: boolean;
+}
+/**
+ * A catalog entry (FR-109).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "QualificationTag".
+ */
+export interface QualificationTag {
+  code: Code;
+  sensitive: boolean;
+}
+/**
+ * The qualification catalog; also the data of `qualification-catalog-changed`.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "QualificationCatalog".
+ */
+export interface QualificationCatalog {
+  tags: QualificationTag[];
+  /**
+   * Optimistic concurrency version (ADR-0015).
+   */
+  version: number;
+}
+/**
+ * An append-only administrative audit entry (FR-115, ICD-005 section 1.5).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "AuditEntry".
+ */
+export interface AuditEntry {
+  entryId: Uuid;
+  time: Time;
+  /**
+   * Actor identifier (ICD-005 section 1.8): a `sub`, `client:<clientId>`, or `system`.
+   */
+  actor: string;
+  /**
+   * `roles.changed`, `qualifications.changed`, `user.blocked`, `user.unblocked`, `credentials.reset`, `catalog.tag-added`, `admin.seeded`. Open catalog.
+   */
+  action: string;
+  targetUserId?: Uuid;
+  /**
+   * Previous value of what changed. Never a credential.
+   */
+  oldValue?: Record<string, unknown>;
+  /**
+   * New value. Never a credential.
+   */
+  newValue?: Record<string, unknown>;
+}
+/**
+ * A page of audit entries.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "AuditPage".
+ */
+export interface AuditPage {
+  items: AuditEntry[];
+  nextCursor?: string;
+}
+/**
+ * A security event (NFR-605, ICD-005 section 1.6).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "SecurityEvent".
+ */
+export interface SecurityEvent {
+  eventId: Uuid;
+  time: Time;
+  kind: Code;
+  userId?: Uuid;
+  clientId?: string;
+  /**
+   * Client IP address.
+   */
+  sourceAddress?: string;
+  reasonCode?: ReasonCode;
+}
+/**
+ * A page of security events.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "SecurityEventPage".
+ */
+export interface SecurityEventPage {
+  items: SecurityEvent[];
+  nextCursor?: string;
+}
+/**
+ * Full current authorization state of a user, carried by every user event (ICD-005 section 2.2). A consumer keeps the highest `version`.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "UserAuthState".
+ */
+export interface UserAuthState {
+  userId: Uuid;
+  /**
+   * Optimistic concurrency version (ADR-0015).
+   */
+  version: number;
+  status: Code;
+  globalRoles: Code[];
+  /**
+   * Including sensitive codes; consumers never forward them to clients.
+   */
+  qualificationCodes: Code[];
+  trustLevel: Code;
+  displayName: string;
+}
+/**
+ * CloudEvents attribute model for `identity` events (ICD-005 section 2.1); no `incidentid`.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "IdentityEventEnvelope".
+ */
+export interface IdentityEventEnvelope {
+  id: Uuid;
+  type: string;
+  source: "identity";
+  time: Time;
+  specversion: "1.0";
+  dataschema?: string;
+  data: Record<string, unknown>;
 }

@@ -32,14 +32,190 @@ public sealed class CoverageClient(HttpClient http)
     /// </summary>
     public async Task<TracksResponse> GetTracksAsync(Guid incidentId, IReadOnlyList<Guid>? participationId = null, DateTimeOffset? fromTime = null, CancellationToken cancellationToken = default)
     {
-        var query = new List<string>();
-        if (participationId is not null) foreach (var item in participationId) query.Add($"participationId={Uri.EscapeDataString(item.ToString()!)}");
-        if (fromTime is not null) query.Add($"fromTime={Uri.EscapeDataString(fromTime.Value.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", System.Globalization.CultureInfo.InvariantCulture))}");
-        var uri = $"/v1/c2/incidents/{Uri.EscapeDataString(incidentId.ToString()!)}/tracks" + (query.Count > 0 ? "?" + string.Join('&', query) : string.Empty);
+        var queryParts = new List<string>();
+        if (participationId is not null) foreach (var item in participationId) queryParts.Add($"participationId={Uri.EscapeDataString(item.ToString()!)}");
+        if (fromTime is not null) queryParts.Add($"fromTime={Uri.EscapeDataString(fromTime.Value.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", System.Globalization.CultureInfo.InvariantCulture))}");
+        var uri = $"/v1/c2/incidents/{Uri.EscapeDataString(incidentId.ToString()!)}/tracks" + (queryParts.Count > 0 ? "?" + string.Join('&', queryParts) : string.Empty);
         using var message = new HttpRequestMessage(HttpMethod.Get, new Uri(uri, UriKind.Relative));
         using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
         await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
         return (await response.Content.ReadFromJsonAsync<TracksResponse>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
+    }
+}
+
+/// <summary>
+/// Identity API: generated client of contracts/openapi/identity.v1.yaml. Errors are thrown as SarApiException.
+/// </summary>
+public sealed class IdentityClient(HttpClient http)
+{
+    private readonly HttpClient _http = http;
+
+    /// <summary>
+    /// Own profile and effective capabilities (GET /v1/me).
+    /// </summary>
+    public async Task<Me> GetMeAsync(CancellationToken cancellationToken = default)
+    {
+        var uri = $"/v1/me";
+        using var message = new HttpRequestMessage(HttpMethod.Get, new Uri(uri, UriKind.Relative));
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+        return (await response.Content.ReadFromJsonAsync<Me>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    /// <summary>
+    /// Search users (GET /v1/users).
+    /// </summary>
+    public async Task<UserPage> SearchUsersAsync(string? query = null, string? status = null, string? cursor = null, long? limit = null, CancellationToken cancellationToken = default)
+    {
+        var queryParts = new List<string>();
+        if (query is not null) queryParts.Add($"query={Uri.EscapeDataString(query.ToString()!)}");
+        if (status is not null) queryParts.Add($"status={Uri.EscapeDataString(status.ToString()!)}");
+        if (cursor is not null) queryParts.Add($"cursor={Uri.EscapeDataString(cursor.ToString()!)}");
+        if (limit is not null) queryParts.Add($"limit={Uri.EscapeDataString(limit.ToString()!)}");
+        var uri = $"/v1/users" + (queryParts.Count > 0 ? "?" + string.Join('&', queryParts) : string.Empty);
+        using var message = new HttpRequestMessage(HttpMethod.Get, new Uri(uri, UriKind.Relative));
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+        return (await response.Content.ReadFromJsonAsync<UserPage>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    /// <summary>
+    /// Get one user (GET /v1/users/{userId}).
+    /// </summary>
+    public async Task<User> GetUserAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        var uri = $"/v1/users/{Uri.EscapeDataString(userId.ToString()!)}";
+        using var message = new HttpRequestMessage(HttpMethod.Get, new Uri(uri, UriKind.Relative));
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+        return (await response.Content.ReadFromJsonAsync<User>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    /// <summary>
+    /// Replace the global roles of a user (PUT /v1/users/{userId}/roles).
+    /// </summary>
+    public async Task<User> ReplaceUserRolesAsync(Guid userId, ReplaceRolesRequest request, CancellationToken cancellationToken = default)
+    {
+        var uri = $"/v1/users/{Uri.EscapeDataString(userId.ToString()!)}/roles";
+        using var message = new HttpRequestMessage(HttpMethod.Put, new Uri(uri, UriKind.Relative));
+        message.Content = JsonContent.Create(request, options: ContractJson.Options);
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+        return (await response.Content.ReadFromJsonAsync<User>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    /// <summary>
+    /// Replace the qualification tags of a user (PUT /v1/users/{userId}/qualifications).
+    /// </summary>
+    public async Task<User> ReplaceUserQualificationsAsync(Guid userId, ReplaceQualificationsRequest request, CancellationToken cancellationToken = default)
+    {
+        var uri = $"/v1/users/{Uri.EscapeDataString(userId.ToString()!)}/qualifications";
+        using var message = new HttpRequestMessage(HttpMethod.Put, new Uri(uri, UriKind.Relative));
+        message.Content = JsonContent.Create(request, options: ContractJson.Options);
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+        return (await response.Content.ReadFromJsonAsync<User>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    /// <summary>
+    /// Block a user (POST /v1/users/{userId}/block).
+    /// </summary>
+    public async Task<User> BlockUserAsync(Guid userId, BlockRequest request, CancellationToken cancellationToken = default)
+    {
+        var uri = $"/v1/users/{Uri.EscapeDataString(userId.ToString()!)}/block";
+        using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(uri, UriKind.Relative));
+        message.Content = JsonContent.Create(request, options: ContractJson.Options);
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+        return (await response.Content.ReadFromJsonAsync<User>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    /// <summary>
+    /// Unblock a user (POST /v1/users/{userId}/unblock).
+    /// </summary>
+    public async Task<User> UnblockUserAsync(Guid userId, UnblockRequest request, CancellationToken cancellationToken = default)
+    {
+        var uri = $"/v1/users/{Uri.EscapeDataString(userId.ToString()!)}/unblock";
+        using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(uri, UriKind.Relative));
+        message.Content = JsonContent.Create(request, options: ContractJson.Options);
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+        return (await response.Content.ReadFromJsonAsync<User>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    /// <summary>
+    /// Force a credential reset (POST /v1/users/{userId}/credential-reset).
+    /// </summary>
+    public async Task ResetUserCredentialsAsync(Guid userId, CredentialResetRequest request, CancellationToken cancellationToken = default)
+    {
+        var uri = $"/v1/users/{Uri.EscapeDataString(userId.ToString()!)}/credential-reset";
+        using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(uri, UriKind.Relative));
+        message.Content = JsonContent.Create(request, options: ContractJson.Options);
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Get the qualification catalog (GET /v1/qualifications).
+    /// </summary>
+    public async Task<QualificationCatalog> GetQualificationCatalogAsync(CancellationToken cancellationToken = default)
+    {
+        var uri = $"/v1/qualifications";
+        using var message = new HttpRequestMessage(HttpMethod.Get, new Uri(uri, UriKind.Relative));
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+        return (await response.Content.ReadFromJsonAsync<QualificationCatalog>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    /// <summary>
+    /// Add a tag to the catalog (POST /v1/qualifications).
+    /// </summary>
+    public async Task<QualificationCatalog> AddQualificationTagAsync(CreateQualificationRequest request, CancellationToken cancellationToken = default)
+    {
+        var uri = $"/v1/qualifications";
+        using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(uri, UriKind.Relative));
+        message.Content = JsonContent.Create(request, options: ContractJson.Options);
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+        return (await response.Content.ReadFromJsonAsync<QualificationCatalog>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    /// <summary>
+    /// Administrative audit trail (GET /v1/audit).
+    /// </summary>
+    public async Task<AuditPage> ListAuditEntriesAsync(string? actorId = null, Guid? targetId = null, DateTimeOffset? from = null, DateTimeOffset? to = null, string? cursor = null, long? limit = null, CancellationToken cancellationToken = default)
+    {
+        var queryParts = new List<string>();
+        if (actorId is not null) queryParts.Add($"actorId={Uri.EscapeDataString(actorId.ToString()!)}");
+        if (targetId is not null) queryParts.Add($"targetId={Uri.EscapeDataString(targetId.ToString()!)}");
+        if (from is not null) queryParts.Add($"from={Uri.EscapeDataString(from.Value.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", System.Globalization.CultureInfo.InvariantCulture))}");
+        if (to is not null) queryParts.Add($"to={Uri.EscapeDataString(to.Value.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", System.Globalization.CultureInfo.InvariantCulture))}");
+        if (cursor is not null) queryParts.Add($"cursor={Uri.EscapeDataString(cursor.ToString()!)}");
+        if (limit is not null) queryParts.Add($"limit={Uri.EscapeDataString(limit.ToString()!)}");
+        var uri = $"/v1/audit" + (queryParts.Count > 0 ? "?" + string.Join('&', queryParts) : string.Empty);
+        using var message = new HttpRequestMessage(HttpMethod.Get, new Uri(uri, UriKind.Relative));
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+        return (await response.Content.ReadFromJsonAsync<AuditPage>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    /// <summary>
+    /// Security event log (GET /v1/security-events).
+    /// </summary>
+    public async Task<SecurityEventPage> ListSecurityEventsAsync(Guid? userId = null, string? kind = null, DateTimeOffset? from = null, DateTimeOffset? to = null, string? cursor = null, long? limit = null, CancellationToken cancellationToken = default)
+    {
+        var queryParts = new List<string>();
+        if (userId is not null) queryParts.Add($"userId={Uri.EscapeDataString(userId.ToString()!)}");
+        if (kind is not null) queryParts.Add($"kind={Uri.EscapeDataString(kind.ToString()!)}");
+        if (from is not null) queryParts.Add($"from={Uri.EscapeDataString(from.Value.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", System.Globalization.CultureInfo.InvariantCulture))}");
+        if (to is not null) queryParts.Add($"to={Uri.EscapeDataString(to.Value.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", System.Globalization.CultureInfo.InvariantCulture))}");
+        if (cursor is not null) queryParts.Add($"cursor={Uri.EscapeDataString(cursor.ToString()!)}");
+        if (limit is not null) queryParts.Add($"limit={Uri.EscapeDataString(limit.ToString()!)}");
+        var uri = $"/v1/security-events" + (queryParts.Count > 0 ? "?" + string.Join('&', queryParts) : string.Empty);
+        using var message = new HttpRequestMessage(HttpMethod.Get, new Uri(uri, UriKind.Relative));
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+        return (await response.Content.ReadFromJsonAsync<SecurityEventPage>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
     }
 }
 
@@ -153,10 +329,10 @@ public sealed class TelemetryClient(HttpClient http)
     /// </summary>
     public async Task<Downlink> PullDownlinkAsync(Guid participationId, long? afterSeq = null, CancellationToken cancellationToken = default)
     {
-        var query = new List<string>();
-        query.Add($"participationId={Uri.EscapeDataString(participationId.ToString()!)}");
-        if (afterSeq is not null) query.Add($"afterSeq={Uri.EscapeDataString(afterSeq.ToString()!)}");
-        var uri = $"/v1/telemetry/downlink" + (query.Count > 0 ? "?" + string.Join('&', query) : string.Empty);
+        var queryParts = new List<string>();
+        queryParts.Add($"participationId={Uri.EscapeDataString(participationId.ToString()!)}");
+        if (afterSeq is not null) queryParts.Add($"afterSeq={Uri.EscapeDataString(afterSeq.ToString()!)}");
+        var uri = $"/v1/telemetry/downlink" + (queryParts.Count > 0 ? "?" + string.Join('&', queryParts) : string.Empty);
         using var message = new HttpRequestMessage(HttpMethod.Get, new Uri(uri, UriKind.Relative));
         using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
         await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);

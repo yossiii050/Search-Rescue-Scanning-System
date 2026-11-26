@@ -86,6 +86,68 @@ namespace Sar.Contracts;
     }
 
     /// <summary>
+    /// An append-only administrative audit entry (FR-115, ICD-005 section 1.5).
+    /// </summary>
+    public sealed partial record AuditEntry
+    {
+        [JsonPropertyName("entryId")]
+        public required Guid EntryId { get; init; }
+
+        /// <summary>
+        /// Commit time.
+        /// </summary>
+        [JsonPropertyName("time")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset Time { get; init; }
+
+        /// <summary>
+        /// Actor identifier (ICD-005 section 1.8): a `sub`, `client:&lt;clientId&gt;`, or `system`.
+        /// </summary>
+        [JsonPropertyName("actor")]
+        public required string Actor { get; init; }
+
+        /// <summary>
+        /// `roles.changed`, `qualifications.changed`, `user.blocked`, `user.unblocked`, `credentials.reset`, `catalog.tag-added`, `admin.seeded`. Open catalog.
+        /// </summary>
+        [JsonPropertyName("action")]
+        public required string Action { get; init; }
+
+        /// <summary>
+        /// Absent for catalog changes.
+        /// </summary>
+        [JsonPropertyName("targetUserId")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public Guid? TargetUserId { get; init; }
+
+        /// <summary>
+        /// Previous value of what changed. Never a credential.
+        /// </summary>
+        [JsonPropertyName("oldValue")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public JsonElement? OldValue { get; init; }
+
+        /// <summary>
+        /// New value. Never a credential.
+        /// </summary>
+        [JsonPropertyName("newValue")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public JsonElement? NewValue { get; init; }
+    }
+
+    /// <summary>
+    /// A page of audit entries.
+    /// </summary>
+    public sealed partial record AuditPage
+    {
+        [JsonPropertyName("items")]
+        public required IReadOnlyList<AuditEntry> Items { get; init; }
+
+        [JsonPropertyName("nextCursor")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? NextCursor { get; init; }
+    }
+
+    /// <summary>
     /// 200 response of POST /v1/telemetry/batches.
     /// </summary>
     public sealed partial record BatchResult
@@ -108,6 +170,36 @@ namespace Sar.Contracts;
 
         [JsonPropertyName("downlink")]
         public required Downlink Downlink { get; init; }
+    }
+
+    /// <summary>
+    /// Body of `POST /v1/users/{userId}/block` (FR-113).
+    /// </summary>
+    public sealed partial record BlockRequest
+    {
+        /// <summary>
+        /// Version the caller last saw (ADR-0015).
+        /// </summary>
+        [JsonPropertyName("expectedVersion")]
+        public required long ExpectedVersion { get; init; }
+    }
+
+    /// <summary>
+    /// One effective capability, for UI gating only (ADR-0013 rule 5).
+    /// </summary>
+    public sealed partial record CapabilityGrant
+    {
+        /// <summary>
+        /// Capability code, for example `users.view`.
+        /// </summary>
+        [JsonPropertyName("capability")]
+        public required string Capability { get; init; }
+
+        /// <summary>
+        /// `all`, `exercise-only` (qualifier E), or `own-team` (qualifier T, unused until Sprint 6).
+        /// </summary>
+        [JsonPropertyName("scope")]
+        public required string Scope { get; init; }
     }
 
     /// <summary>
@@ -588,6 +680,24 @@ namespace Sar.Contracts;
     }
 
     /// <summary>
+    /// Body of `POST /v1/qualifications` (FR-109 AC 2).
+    /// </summary>
+    public sealed partial record CreateQualificationRequest
+    {
+        /// <summary>
+        /// New tag code.
+        /// </summary>
+        [JsonPropertyName("code")]
+        public required string Code { get; init; }
+
+        /// <summary>
+        /// Sensitive flag (FR-1003).
+        /// </summary>
+        [JsonPropertyName("sensitive")]
+        public required bool Sensitive { get; init; }
+    }
+
+    /// <summary>
     /// Body of `POST /v1/incidents/{incidentId}/simulated-participations` (ICD-004 section 1.3).
     /// </summary>
     public sealed partial record CreateSimulatedParticipationRequest
@@ -603,6 +713,24 @@ namespace Sar.Contracts;
         /// </summary>
         [JsonPropertyName("requestId")]
         public required Guid RequestId { get; init; }
+    }
+
+    /// <summary>
+    /// Body of `POST /v1/users/{userId}/credential-reset` (FR-117).
+    /// </summary>
+    public sealed partial record CredentialResetRequest
+    {
+        /// <summary>
+        /// Write-only; never returned or logged (NFR-602).
+        /// </summary>
+        [JsonPropertyName("temporaryPassword")]
+        public required string TemporaryPassword { get; init; }
+
+        /// <summary>
+        /// Version the caller last saw (ADR-0015).
+        /// </summary>
+        [JsonPropertyName("expectedVersion")]
+        public required long ExpectedVersion { get; init; }
     }
 
     public sealed partial record CriticalBroadcastPayload
@@ -1060,6 +1188,38 @@ namespace Sar.Contracts;
 
         [JsonPropertyName("operations")]
         public required OperationsSnapshot Operations { get; init; }
+    }
+
+    /// <summary>
+    /// CloudEvents attribute model for `identity` events (ICD-005 section 2.1); no `incidentid`.
+    /// </summary>
+    public sealed partial record IdentityEventEnvelope
+    {
+        /// <summary>
+        /// Also the Nats-Msg-Id header.
+        /// </summary>
+        [JsonPropertyName("id")]
+        public required Guid Id { get; init; }
+
+        [JsonPropertyName("type")]
+        public required string Type { get; init; }
+
+        [JsonPropertyName("source")]
+        public string Source { get; init; } = "identity";
+
+        [JsonPropertyName("time")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset Time { get; init; }
+
+        [JsonPropertyName("specversion")]
+        public string Specversion { get; init; } = "1.0";
+
+        [JsonPropertyName("dataschema")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Dataschema { get; init; }
+
+        [JsonPropertyName("data")]
+        public required JsonElement Data { get; init; }
     }
 
     /// <summary>
@@ -1624,6 +1784,30 @@ namespace Sar.Contracts;
         [JsonPropertyName("isMockLocation")]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public bool? IsMockLocation { get; init; }
+    }
+
+    /// <summary>
+    /// Response of `GET /v1/me` (ICD-005 section 1.3).
+    /// </summary>
+    public sealed partial record Me
+    {
+        /// <summary>
+        /// Own profile, including own sensitive tags (FR-116 AC 1, FR-1003).
+        /// </summary>
+        [JsonPropertyName("user")]
+        public required User User { get; init; }
+
+        /// <summary>
+        /// Effective capabilities; never enforced by clients.
+        /// </summary>
+        [JsonPropertyName("capabilities")]
+        public required IReadOnlyList<CapabilityGrant> Capabilities { get; init; }
+
+        /// <summary>
+        /// Opaque; changes whenever `capabilities` changes. Clients poll and compare.
+        /// </summary>
+        [JsonPropertyName("capabilitiesVersion")]
+        public required string CapabilitiesVersion { get; init; }
     }
 
     /// <summary>
@@ -2371,6 +2555,80 @@ namespace Sar.Contracts;
         public JsonElement? Data { get; init; }
     }
 
+    /// <summary>
+    /// The qualification catalog; also the data of `qualification-catalog-changed`.
+    /// </summary>
+    public sealed partial record QualificationCatalog
+    {
+        [JsonPropertyName("tags")]
+        public required IReadOnlyList<QualificationTag> Tags { get; init; }
+
+        /// <summary>
+        /// Optimistic concurrency version (ADR-0015).
+        /// </summary>
+        [JsonPropertyName("version")]
+        public required long Version { get; init; }
+    }
+
+    public sealed partial record QualificationCatalogChangedEvent
+    {
+        /// <summary>
+        /// Also the Nats-Msg-Id header.
+        /// </summary>
+        [JsonPropertyName("id")]
+        public required Guid Id { get; init; }
+
+        [JsonPropertyName("type")]
+        public string Type { get; init; } = "sar.identity.qualification-catalog-changed.v1";
+
+        [JsonPropertyName("source")]
+        public string Source { get; init; } = "identity";
+
+        [JsonPropertyName("time")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset Time { get; init; }
+
+        [JsonPropertyName("specversion")]
+        public string Specversion { get; init; } = "1.0";
+
+        [JsonPropertyName("dataschema")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Dataschema { get; init; }
+
+        [JsonPropertyName("data")]
+        public required QualificationCatalog Data { get; init; }
+    }
+
+    /// <summary>
+    /// A qualification tag held by a user (ICD-005 section 1.2).
+    /// </summary>
+    public sealed partial record QualificationRef
+    {
+        /// <summary>
+        /// Tag code from the catalog; a tag held by a person is sensitive in that context (high-water mark).
+        /// </summary>
+        [JsonPropertyName("code")]
+        public required string Code { get; init; }
+
+        /// <summary>
+        /// True for a sensitive tag (FR-1003).
+        /// </summary>
+        [JsonPropertyName("sensitive")]
+        public required bool Sensitive { get; init; }
+    }
+
+    /// <summary>
+    /// A catalog entry (FR-109).
+    /// </summary>
+    public sealed partial record QualificationTag
+    {
+        [JsonPropertyName("code")]
+        public required string Code { get; init; }
+
+        [JsonPropertyName("sensitive")]
+        public required bool Sensitive { get; init; }
+    }
+
     public sealed partial record RejectedReport
     {
         [JsonPropertyName("seq")]
@@ -2378,6 +2636,42 @@ namespace Sar.Contracts;
 
         [JsonPropertyName("reasonCode")]
         public required string ReasonCode { get; init; }
+    }
+
+    /// <summary>
+    /// Body of `PUT /v1/users/{userId}/qualifications` (FR-110).
+    /// </summary>
+    public sealed partial record ReplaceQualificationsRequest
+    {
+        /// <summary>
+        /// The complete new set of tag codes.
+        /// </summary>
+        [JsonPropertyName("codes")]
+        public required IReadOnlyList<string> Codes { get; init; }
+
+        /// <summary>
+        /// Version the caller last saw (ADR-0015).
+        /// </summary>
+        [JsonPropertyName("expectedVersion")]
+        public required long ExpectedVersion { get; init; }
+    }
+
+    /// <summary>
+    /// Body of `PUT /v1/users/{userId}/roles` (FR-108).
+    /// </summary>
+    public sealed partial record ReplaceRolesRequest
+    {
+        /// <summary>
+        /// The complete new set of role codes.
+        /// </summary>
+        [JsonPropertyName("roles")]
+        public required IReadOnlyList<string> Roles { get; init; }
+
+        /// <summary>
+        /// Version the caller last saw (ADR-0015).
+        /// </summary>
+        [JsonPropertyName("expectedVersion")]
+        public required long ExpectedVersion { get; init; }
     }
 
     public sealed partial record ReportsAcceptedData
@@ -2460,6 +2754,63 @@ namespace Sar.Contracts;
         [JsonPropertyName("radiusM")]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public double? RadiusM { get; init; }
+    }
+
+    /// <summary>
+    /// A security event (NFR-605, ICD-005 section 1.6).
+    /// </summary>
+    public sealed partial record SecurityEvent
+    {
+        [JsonPropertyName("eventId")]
+        public required Guid EventId { get; init; }
+
+        [JsonPropertyName("time")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset Time { get; init; }
+
+        /// <summary>
+        /// ADR-0019 rule 9: for example `login-succeeded`, `login-failed`, `lockout`, `session-revoked`, `authorization-rejected`. Open catalog.
+        /// </summary>
+        [JsonPropertyName("kind")]
+        public required string Kind { get; init; }
+
+        /// <summary>
+        /// When known.
+        /// </summary>
+        [JsonPropertyName("userId")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public Guid? UserId { get; init; }
+
+        [JsonPropertyName("clientId")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? ClientId { get; init; }
+
+        /// <summary>
+        /// Client IP address.
+        /// </summary>
+        [JsonPropertyName("sourceAddress")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? SourceAddress { get; init; }
+
+        /// <summary>
+        /// For failures.
+        /// </summary>
+        [JsonPropertyName("reasonCode")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? ReasonCode { get; init; }
+    }
+
+    /// <summary>
+    /// A page of security events.
+    /// </summary>
+    public sealed partial record SecurityEventPage
+    {
+        [JsonPropertyName("items")]
+        public required IReadOnlyList<SecurityEvent> Items { get; init; }
+
+        [JsonPropertyName("nextCursor")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? NextCursor { get; init; }
     }
 
     /// <summary>
@@ -2664,6 +3015,353 @@ namespace Sar.Contracts;
     }
 
     /// <summary>
+    /// Body of `POST /v1/users/{userId}/unblock` (FR-113 AC 5).
+    /// </summary>
+    public sealed partial record UnblockRequest
+    {
+        /// <summary>
+        /// Version the caller last saw (ADR-0015).
+        /// </summary>
+        [JsonPropertyName("expectedVersion")]
+        public required long ExpectedVersion { get; init; }
+    }
+
+    /// <summary>
+    /// A user profile (ICD-005 section 1.2). Sensitive tags are omitted unless the caller is entitled (section 1.7).
+    /// </summary>
+    public sealed partial record User
+    {
+        /// <summary>
+        /// Keycloak `sub`.
+        /// </summary>
+        [JsonPropertyName("userId")]
+        public required Guid UserId { get; init; }
+
+        [JsonPropertyName("displayName")]
+        public required string DisplayName { get; init; }
+
+        /// <summary>
+        /// E.164.
+        /// </summary>
+        [JsonPropertyName("phone")]
+        public required string Phone { get; init; }
+
+        /// <summary>
+        /// `active` or `blocked`.
+        /// </summary>
+        [JsonPropertyName("status")]
+        public required string Status { get; init; }
+
+        /// <summary>
+        /// Role codes: `system-administrator`, `incident-commander`, `c2-operator`, `exercise-controller` (FR-106 AC 1).
+        /// </summary>
+        [JsonPropertyName("globalRoles")]
+        public required IReadOnlyList<string> GlobalRoles { get; init; }
+
+        /// <summary>
+        /// Tags held (container is Sensitive by the high-water mark).
+        /// </summary>
+        [JsonPropertyName("qualifications")]
+        public required IReadOnlyList<QualificationRef> Qualifications { get; init; }
+
+        /// <summary>
+        /// `casual`, `trained`, `tl-qualified` (derived, FR-111).
+        /// </summary>
+        [JsonPropertyName("trustLevel")]
+        public required string TrustLevel { get; init; }
+
+        /// <summary>
+        /// Absent until participation by real users exists (Sprint 6+).
+        /// </summary>
+        [JsonPropertyName("currentIncidentId")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public Guid? CurrentIncidentId { get; init; }
+
+        /// <summary>
+        /// Optimistic concurrency version (ADR-0015).
+        /// </summary>
+        [JsonPropertyName("version")]
+        public required long Version { get; init; }
+
+        [JsonPropertyName("createdAt")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset CreatedAt { get; init; }
+
+        [JsonPropertyName("updatedAt")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset UpdatedAt { get; init; }
+    }
+
+    /// <summary>
+    /// Full current authorization state of a user, carried by every user event (ICD-005 section 2.2). A consumer keeps the highest `version`.
+    /// </summary>
+    public sealed partial record UserAuthState
+    {
+        [JsonPropertyName("userId")]
+        public required Guid UserId { get; init; }
+
+        /// <summary>
+        /// Optimistic concurrency version (ADR-0015).
+        /// </summary>
+        [JsonPropertyName("version")]
+        public required long Version { get; init; }
+
+        /// <summary>
+        /// `active` or `blocked`.
+        /// </summary>
+        [JsonPropertyName("status")]
+        public required string Status { get; init; }
+
+        [JsonPropertyName("globalRoles")]
+        public required IReadOnlyList<string> GlobalRoles { get; init; }
+
+        /// <summary>
+        /// Including sensitive codes; consumers never forward them to clients.
+        /// </summary>
+        [JsonPropertyName("qualificationCodes")]
+        public required IReadOnlyList<string> QualificationCodes { get; init; }
+
+        [JsonPropertyName("trustLevel")]
+        public required string TrustLevel { get; init; }
+
+        [JsonPropertyName("displayName")]
+        public required string DisplayName { get; init; }
+    }
+
+    public sealed partial record UserBlockedEvent
+    {
+        /// <summary>
+        /// Also the Nats-Msg-Id header.
+        /// </summary>
+        [JsonPropertyName("id")]
+        public required Guid Id { get; init; }
+
+        [JsonPropertyName("type")]
+        public string Type { get; init; } = "sar.identity.user-blocked.v1";
+
+        [JsonPropertyName("source")]
+        public string Source { get; init; } = "identity";
+
+        [JsonPropertyName("time")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset Time { get; init; }
+
+        [JsonPropertyName("specversion")]
+        public string Specversion { get; init; } = "1.0";
+
+        [JsonPropertyName("dataschema")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Dataschema { get; init; }
+
+        [JsonPropertyName("data")]
+        public required UserAuthState Data { get; init; }
+    }
+
+    /// <summary>
+    /// A page of users (FR-114).
+    /// </summary>
+    public sealed partial record UserPage
+    {
+        [JsonPropertyName("items")]
+        public required IReadOnlyList<User> Items { get; init; }
+
+        /// <summary>
+        /// Opaque cursor of the next page; absent on the last page.
+        /// </summary>
+        [JsonPropertyName("nextCursor")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? NextCursor { get; init; }
+    }
+
+    public sealed partial record UserProfileChangedEvent
+    {
+        /// <summary>
+        /// Also the Nats-Msg-Id header.
+        /// </summary>
+        [JsonPropertyName("id")]
+        public required Guid Id { get; init; }
+
+        [JsonPropertyName("type")]
+        public string Type { get; init; } = "sar.identity.user-profile-changed.v1";
+
+        [JsonPropertyName("source")]
+        public string Source { get; init; } = "identity";
+
+        [JsonPropertyName("time")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset Time { get; init; }
+
+        [JsonPropertyName("specversion")]
+        public string Specversion { get; init; } = "1.0";
+
+        [JsonPropertyName("dataschema")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Dataschema { get; init; }
+
+        [JsonPropertyName("data")]
+        public required UserAuthState Data { get; init; }
+    }
+
+    public sealed partial record UserProvisionedEvent
+    {
+        /// <summary>
+        /// Also the Nats-Msg-Id header.
+        /// </summary>
+        [JsonPropertyName("id")]
+        public required Guid Id { get; init; }
+
+        [JsonPropertyName("type")]
+        public string Type { get; init; } = "sar.identity.user-provisioned.v1";
+
+        [JsonPropertyName("source")]
+        public string Source { get; init; } = "identity";
+
+        [JsonPropertyName("time")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset Time { get; init; }
+
+        [JsonPropertyName("specversion")]
+        public string Specversion { get; init; } = "1.0";
+
+        [JsonPropertyName("dataschema")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Dataschema { get; init; }
+
+        [JsonPropertyName("data")]
+        public required UserAuthState Data { get; init; }
+    }
+
+    /// <summary>
+    /// Data of `user-qualifications-changed` (ICD-005 section 2.3).
+    /// </summary>
+    public sealed partial record UserQualificationsChangedData
+    {
+        [JsonPropertyName("userId")]
+        public required Guid UserId { get; init; }
+
+        /// <summary>
+        /// Optimistic concurrency version (ADR-0015).
+        /// </summary>
+        [JsonPropertyName("version")]
+        public required long Version { get; init; }
+
+        /// <summary>
+        /// `active` or `blocked`.
+        /// </summary>
+        [JsonPropertyName("status")]
+        public required string Status { get; init; }
+
+        [JsonPropertyName("globalRoles")]
+        public required IReadOnlyList<string> GlobalRoles { get; init; }
+
+        /// <summary>
+        /// Including sensitive codes; consumers never forward them to clients.
+        /// </summary>
+        [JsonPropertyName("qualificationCodes")]
+        public required IReadOnlyList<string> QualificationCodes { get; init; }
+
+        [JsonPropertyName("trustLevel")]
+        public required string TrustLevel { get; init; }
+
+        [JsonPropertyName("displayName")]
+        public required string DisplayName { get; init; }
+
+        /// <summary>
+        /// Always false until appointments exist (FR-110 AC 2).
+        /// </summary>
+        [JsonPropertyName("tlQualifiedRevokedWhileAppointed")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public bool? TlQualifiedRevokedWhileAppointed { get; init; }
+    }
+
+    public sealed partial record UserQualificationsChangedEvent
+    {
+        /// <summary>
+        /// Also the Nats-Msg-Id header.
+        /// </summary>
+        [JsonPropertyName("id")]
+        public required Guid Id { get; init; }
+
+        [JsonPropertyName("type")]
+        public string Type { get; init; } = "sar.identity.user-qualifications-changed.v1";
+
+        [JsonPropertyName("source")]
+        public string Source { get; init; } = "identity";
+
+        [JsonPropertyName("time")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset Time { get; init; }
+
+        [JsonPropertyName("specversion")]
+        public string Specversion { get; init; } = "1.0";
+
+        [JsonPropertyName("dataschema")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Dataschema { get; init; }
+
+        [JsonPropertyName("data")]
+        public required UserQualificationsChangedData Data { get; init; }
+    }
+
+    public sealed partial record UserRolesChangedEvent
+    {
+        /// <summary>
+        /// Also the Nats-Msg-Id header.
+        /// </summary>
+        [JsonPropertyName("id")]
+        public required Guid Id { get; init; }
+
+        [JsonPropertyName("type")]
+        public string Type { get; init; } = "sar.identity.user-roles-changed.v1";
+
+        [JsonPropertyName("source")]
+        public string Source { get; init; } = "identity";
+
+        [JsonPropertyName("time")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset Time { get; init; }
+
+        [JsonPropertyName("specversion")]
+        public string Specversion { get; init; } = "1.0";
+
+        [JsonPropertyName("dataschema")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Dataschema { get; init; }
+
+        [JsonPropertyName("data")]
+        public required UserAuthState Data { get; init; }
+    }
+
+    public sealed partial record UserUnblockedEvent
+    {
+        /// <summary>
+        /// Also the Nats-Msg-Id header.
+        /// </summary>
+        [JsonPropertyName("id")]
+        public required Guid Id { get; init; }
+
+        [JsonPropertyName("type")]
+        public string Type { get; init; } = "sar.identity.user-unblocked.v1";
+
+        [JsonPropertyName("source")]
+        public string Source { get; init; } = "identity";
+
+        [JsonPropertyName("time")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset Time { get; init; }
+
+        [JsonPropertyName("specversion")]
+        public string Specversion { get; init; } = "1.0";
+
+        [JsonPropertyName("dataschema")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Dataschema { get; init; }
+
+        [JsonPropertyName("data")]
+        public required UserAuthState Data { get; init; }
+    }
+
+    /// <summary>
     /// `data` member of the Problem Details of a `409 concurrency.version-conflict` (ICD-004 section 1.4, ADR-0015 rule 3).
     /// </summary>
     public sealed partial record VersionConflictData
@@ -2679,7 +3377,7 @@ namespace Sar.Contracts;
         public required DateTimeOffset ChangedAt { get; init; }
 
         /// <summary>
-        /// Who made the latest change. Absent when the change was made by a simulated source or the system. Type recorded in OQ-017.
+        /// Actor identifier of the latest change (ICD-005 section 1.8): the token `sub` for a user, `client:&lt;clientId&gt;` for a service client (for example `client:simulator`), `system` for actions the service takes itself. Absent when unknown. Type recorded in OQ-017.
         /// </summary>
         [JsonPropertyName("changedBy")]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

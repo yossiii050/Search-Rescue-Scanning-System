@@ -4,6 +4,16 @@
     "ellipsoid": "אליפסואיד",
     "unknown": "לא ידוע"
   },
+  "code": {
+    "mountain-rescue": "חילוץ הרים",
+    "trained": "מיומן",
+    "firearm-licence": "רישיון נשק",
+    "tl-qualified": "מוסמך ראש צוות"
+  },
+  "codes": {
+    "trained": "מיומן",
+    "firearm-licence": "רישיון נשק"
+  },
   "commStatus": {
     "ok": "תקין",
     "no-comms": "אין קשר",
@@ -17,6 +27,13 @@
   "flag": {
     "clock-skew": "סטיית שעון",
     "mock-location": "מיקום מדומה"
+  },
+  "globalRoles": {
+    "c2-operator": "מפעיל C2"
+  },
+  "kind": {
+    "login-failed": "כניסה נכשלה",
+    "session-revoked": "ההתחברות בוטלה"
   },
   "mode": {
     "exercise": "תרגיל",
@@ -41,6 +58,10 @@
     "consumer-gnss": "GNSS צרכני",
     "simulated": "מדומה"
   },
+  "qualificationCodes": {
+    "trained": "מיומן",
+    "firearm-licence": "רישיון נשק"
+  },
   "quality": {
     "normal": "רגיל",
     "low-accuracy": "דיוק נמוך"
@@ -54,7 +75,26 @@
     },
     "settings": {
       "out-of-range": "הגדרה מחוץ לטווח המותר"
+    },
+    "auth": {
+      "invalid-credentials": "פרטי הכניסה שגויים"
     }
+  },
+  "roles": {
+    "c2-operator": "מפעיל C2",
+    "incident-commander": "מפקד אירוע"
+  },
+  "scope": {
+    "all": "הכול",
+    "exercise-only": "תרגילים בלבד"
+  },
+  "segmentFromPrevious": {
+    "coverage": "כיסוי",
+    "gap": "פער במסלול",
+    "over-foot-speed": "מהיר ממהירות הליכה"
+  },
+  "source": {
+    "identity": "זהות"
   },
   "sourceType": {
     "phone": "טלפון",
@@ -72,7 +112,9 @@
     "low-accuracy": "דיוק נמוך",
     "excluded-accuracy": "הוחרג: דיוק ירוד",
     "excluded-jump": "הוחרג: קפיצת מיקום",
-    "outside-window": "מחוץ לחלון האיסוף"
+    "outside-window": "מחוץ לחלון האיסוף",
+    "blocked": "חסום",
+    "active": "פעיל"
   },
   "stream": {
     "control": "בקרה",
@@ -110,10 +152,5 @@
     "check-out-confirmed": "יציאה אושרה",
     "priority-event-resolved": "אירוע עדיפות טופל",
     "user-blocked": "משתמש נחסם"
-  },
-  "segmentFromPrevious": {
-    "coverage": "כיסוי",
-    "gap": "פער במסלול",
-    "over-foot-speed": "מהיר ממהירות הליכה"
   }
 }

@@ -321,7 +321,7 @@ for (const file of list('openapi', /\.v1\.ya?ml$/)) {
       methods += doc(`${op.summary ?? op.operationId} (${method.toUpperCase()} ${path}).`, '    ');
       methods += `    public async ${ret} ${pascal(op.operationId)}Async(${args.join(', ')})\n    {\n`;
       if (query.length) {
-        methods += `        var query = new List<string>();\n`;
+        methods += `        var queryParts = new List<string>();\n`;
         for (const q of query) {
           const n = ident(q.name);
           const isTime = ['Time', 'TimeInput'].includes(q.schema?.$ref?.split('/').pop());
@@ -331,14 +331,14 @@ for (const file of list('openapi', /\.v1\.ya?ml$/)) {
               ? `Uri.EscapeDataString(${v}.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", System.Globalization.CultureInfo.InvariantCulture))`
               : `Uri.EscapeDataString(${v}.ToString()!)`;
           if (q.schema?.type === 'array') {
-            methods += `        if (${n} is not null) foreach (var item in ${n}) query.Add($"${q.name}={${one('item')}}");\n`;
+            methods += `        if (${n} is not null) foreach (var item in ${n}) queryParts.Add($"${q.name}={${one('item')}}");\n`;
           } else if (q.required) {
-            methods += `        query.Add($"${q.name}={${one(n)}}");\n`;
+            methods += `        queryParts.Add($"${q.name}={${one(n)}}");\n`;
           } else {
-            methods += `        if (${n} is not null) query.Add($"${q.name}={${one(isTime ? `${n}.Value` : n)}}");\n`;
+            methods += `        if (${n} is not null) queryParts.Add($"${q.name}={${one(isTime ? `${n}.Value` : n)}}");\n`;
           }
         }
-        methods += `        var uri = $"${route}" + (query.Count > 0 ? "?" + string.Join('&', query) : string.Empty);\n`;
+        methods += `        var uri = $"${route}" + (queryParts.Count > 0 ? "?" + string.Join('&', queryParts) : string.Empty);\n`;
       } else {
         methods += `        var uri = $"${route}";\n`;
       }

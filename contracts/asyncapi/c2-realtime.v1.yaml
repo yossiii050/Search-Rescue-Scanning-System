@@ -20,6 +20,13 @@ info:
     SignalR mapping: `subscribeIncident` and `unsubscribeIncident` are hub methods invoked by the client;
     `onMessage` is the hub method the server invokes on the client with a `LiveMessage` envelope.
     Message `type` values carry the major version (`.v1`). Clients ignore unknown message types.
+
+    Authentication (ICD-002 v0.5, section 2.2): the Keycloak access token is passed as the
+    `access_token` query parameter of the WebSocket upgrade (SignalR `accessTokenFactory`) and is
+    validated again on every reconnect. When the user is blocked or loses `c2.view`, the gateway closes
+    every connection of that user with a SignalR close error whose message is the code
+    `session.revoked` (open catalog, FR-113 AC 1, FR-119). The client must not reconnect automatically
+    after `session.revoked`; it goes to the login page.
   contact:
     name: Product Owner
 defaultContentType: application/json
@@ -32,6 +39,7 @@ servers:
     security:
       - type: http
         scheme: bearer
+        description: Keycloak access token, sent as the `access_token` query parameter on the upgrade request.
 channels:
   c2Hub:
     address: /hubs/c2
