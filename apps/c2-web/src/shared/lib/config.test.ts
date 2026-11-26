@@ -92,4 +92,16 @@ describe('readConfig', () => {
       readConfig({ ...validMock, VITE_MAP_GLYPHS: 'https://tiles.example/fonts' }),
     ).toThrow('{fontstack} and {range}');
   });
+
+  test('reads the development access token of the live feed (D5) and omits it when empty', () => {
+    expect(readConfig({ ...validLive, VITE_DEV_ACCESS_TOKEN: 'dev:controller' }).feed).toEqual({
+      kind: 'live',
+      apiBaseUrl: 'https://edge.example',
+      hubUrl: 'https://edge.example/hubs/c2',
+      devAccessToken: 'dev:controller',
+    });
+    expect(readConfig({ ...validLive, VITE_DEV_ACCESS_TOKEN: '' }).feed).not.toHaveProperty(
+      'devAccessToken',
+    );
+  });
 });

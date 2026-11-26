@@ -7,7 +7,7 @@
 | `_dotnet-service.yml`    | `workflow_call`                        | Build, test, Docker image build for one .NET service.                                                               |
 | `_ts-package.yml`        | `workflow_call`                        | Lint, type-check, test, build for one npm workspace.                                                                |
 | `service-hello.yml`      | PR, paths of the service               | Reference service of the .NET template (S2-03): build, test, image (build context: repository root).                |
-| `service-simulator.yml`  | PR, paths of `simulator`               | Simulator (`simulator`): build and test, no image until S2-14.                                                      |
+| `service-simulator.yml`  | PR, paths of `simulator`               | Simulator (`simulator`): build, test (control API tests use an in-memory fake backend), image (S2-14).              |
 | `lib-authorization.yml`  | PR, paths of the library               | Capability authorization and development authentication (`libs/authorization`): build and test, no image.           |
 | `lib-contracts.yml`      | PR, paths of the library               | Generated .NET contract code (`libs/contracts`): build and test, no image.                                          |
 | `lib-hosting.yml`        | PR, paths of the library               | Shared hosting defaults (`libs/hosting`): build and test, no image.                                                 |
@@ -38,3 +38,5 @@ Once per-service workflows exist, make `ci.yml`'s `dotnet` job skip solutions th
 **Choice (S2-03):** `ci.yml` stays as the baseline that builds and tests every solution on every PR. Per-service workflows add the path-filtered image build and the per-service check name. A service that uses shared libraries passes `context: .` so its Dockerfile can copy them.
 | `service-telemetry.yml` | PR, paths of the service and `libs/**` | `telemetry` service: build, test (PostgreSQL and NATS in Testcontainers), image (context: repository root). |
 | `service-realtime-gateway.yml` | PR, paths of the service and `libs/**` | `realtime-gateway` service (S2-15): build, test (no containers: in-memory bus), image (context: repository root). |
+| `e2e-smoke.yml` | PR, paths of the services, simulator, edge gateway, compose, `tools/demo` | End-to-end smoke test (S2-20): the compose `services` profile built from source, then `tools/demo/src/smoke.mjs`; builds the `c2-web` image too. |
+| `e2e-faults.yml` | nightly, on demand | Restart and fault-isolation scenarios (S2-22): restart `telemetry`, `realtime-gateway`, `operations`, stop NATS for 60 s; asserts no acknowledged report is lost and the C2 recovers within 30 s. |

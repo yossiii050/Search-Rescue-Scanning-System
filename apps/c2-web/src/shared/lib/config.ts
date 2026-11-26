@@ -12,7 +12,13 @@ export interface MapConfig {
 
 type FeedAppConfig =
   | { kind: 'mock'; fixtureUrl: string }
-  | { kind: 'live'; apiBaseUrl: string; hubUrl: string; incidentId?: string };
+  | {
+      kind: 'live';
+      apiBaseUrl: string;
+      hubUrl: string;
+      incidentId?: string;
+      devAccessToken?: string;
+    };
 
 export interface AppConfig {
   /**
@@ -43,6 +49,11 @@ export function readConfig(env: Env = import.meta.env): AppConfig {
           hubUrl: requiredUrl(env, 'VITE_HUB_URL'),
           ...(typeof env.VITE_INCIDENT_ID === 'string' && env.VITE_INCIDENT_ID !== ''
             ? { incidentId: env.VITE_INCIDENT_ID }
+            : {}),
+          // Development only (D5): the token of the development authentication handler (`dev:<principal>`). Replaced by the
+          // OIDC login in the identity sprint; never set in a deployment.
+          ...(typeof env.VITE_DEV_ACCESS_TOKEN === 'string' && env.VITE_DEV_ACCESS_TOKEN !== ''
+            ? { devAccessToken: env.VITE_DEV_ACCESS_TOKEN }
             : {}),
         };
 
