@@ -168,7 +168,10 @@ try {
       if (!args[0] || !args[1]) throw new Error(`${command} needs a searcher and a value.`);
       const id = searcherOf(await getRun(runId), args[0]);
       const value = Number(args[1]);
-      if (command === 'degrade') await degradeAccuracy(runId, id, value, Number(args[2] ?? 30));
+      const seconds = Number(args[2] ?? 30);
+      if (!Number.isFinite(value) || !Number.isFinite(seconds))
+        throw new Error(`${command}: the value must be a number.`);
+      if (command === 'degrade') await degradeAccuracy(runId, id, value, seconds);
       else if (command === 'burst') await speedBurst(runId, id, value, Number(args[2] ?? 10));
       else await jump(runId, id, value);
       console.log(`${command} ${value} on searcher ${args[0]}: injected.`);

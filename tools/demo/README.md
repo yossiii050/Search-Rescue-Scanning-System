@@ -15,12 +15,13 @@ node tools/demo/src/demo.mjs stop                       # stops the run and chec
 Sprint 3 (coverage, S3-16): `up --sweep-width 20` opens the incident with a sweep width and starts the searchers in the `lane-sweep` model (each sweeps its own strip in lanes spaced by the sweep width, D9). The commands for the coverage demo steps:
 
 ```bash
-node tools/demo/src/demo.mjs coverage                  # coverage %, low-accuracy share, items by sweep width (an estimate, FR-610)
-node tools/demo/src/demo.mjs degrade 1 30 15           # step 5: searcher 1 reports 30 m accuracy for 15 s (low-accuracy coverage); 80 m: no coverage
-node tools/demo/src/demo.mjs burst 2 40 10             # step 6: searcher 2 moves at 40 km/h for 10 s (no coverage, flagged)
-node tools/demo/src/demo.mjs jump 3 500                # searcher 3 jumps 500 m (no coverage, flagged)
-node tools/demo/src/demo.mjs sweep-width 40            # step 7: later coverage is 40 m wide, earlier coverage is unchanged
-node tools/demo/src/demo.mjs tracks 2                  # the raw track of searcher 2 with the exclusion statuses (FR-611)
+node tools/demo/src/demo.mjs coverage                  # step 2: coverage %, low-accuracy share, items by sweep width (an estimate, FR-610)
+node tools/demo/src/demo.mjs degrade 1 30 15           # step 4: searcher 1 reports 30 m accuracy for 15 s (low-accuracy coverage); 80 m: excluded
+node tools/demo/src/demo.mjs burst 2 40 10             # step 5: searcher 2 moves at 40 km/h for 10 s (segments flagged over-foot-speed)
+node tools/demo/src/demo.mjs jump 3 500                # step 5: searcher 3 jumps 500 m (the point is excluded and flagged)
+node tools/demo/src/demo.mjs tracks 2                  # step 5: the raw track of one searcher with the exclusion statuses (FR-611)
+node tools/demo/src/demo.mjs sweep-width 40            # step 6: later coverage is 40 m wide, earlier coverage is unchanged
+node tools/demo/src/demo.mjs pause 4                   # step 7: pause one searcher's uplink; `resume 4` uploads the buffered reports
 ```
 
 (The step numbers are those of the C2 demo in docs/backlog/sprint-03.md section 4; the C2 itself shows the layers in S3-13 to S3-15.)
@@ -51,7 +52,7 @@ It opens an incident, subscribes to the hub, starts a run of N searchers, and as
 
 The smoke test also asserts the coverage path (simulator -> `telemetry` -> `coverage` -> bus -> `realtime-gateway` -> hub): a **non-empty coverage snapshot** (coverage % above 0, an estimate) and a **`coverage.updated.v1` on the hub** within the same 10 s of the first reports, and that coverage messages arrive in ascending sequence.
 
-`verify-coverage.mjs` runs demo steps 1 and 4 to 7 at the service level (S3-16 AC 1; the C2 view is S3-19). About 4 minutes; `npm run verify:coverage -w @sar/demo`:
+`verify-coverage.mjs` runs demo steps 1 and 4 to 7 at the service level (S3-16 AC 1; the C2 view is S3-19). 4 to 5 minutes; not part of CI (S3-17 and S3-19 can run it nightly); `npm run verify:coverage -w @sar/demo`:
 
 | Step                  | What the check asserts                                                                                                                                                        |
 | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

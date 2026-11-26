@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Service-level check of the Sprint 3 demo (docs/backlog/sprint-03.md section 4, steps 1 and 4 to 7; S3-16 AC 1): every script command
 // succeeds, and the coverage snapshot, the raw tracks, and the hub messages show the expected effect. The C2 view of the demo is S3-19.
-// Needs the stack of `docker compose --profile services up` (about 4 minutes; VERIFY_* variables shorten the waits).
+// Needs the stack of `docker compose --profile services up` (4 to 5 minutes: fixed waits of about 140 s plus the outage; VERIFY_* variables change the size and the outage).
 import assert from 'node:assert/strict';
 import {
   changeCoverageSettings,
@@ -25,6 +25,26 @@ const count = Number(process.env.VERIFY_SEARCHERS ?? 6);
 const outageSec = Number(process.env.VERIFY_OUTAGE_SEC ?? 45);
 const log = (message) => console.log(`[verify] ${message}`);
 const at = (iso) => new Date(iso).getTime();
+
+/** Ray casting: is the position inside the GeoJSON Polygon or MultiPolygon (coordinates are [lon, lat])? */
+function covers(geometry, lat, lon) {
+  const inRing = (ring) => {
+    let inside = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [xi, yi] = ring[i];
+      const [xj, yj] = ring[j];
+      if (yi > lat !== yj > lat && lon < ((xj - xi) * (lat - yi)) / (yj - yi) + xi)
+        inside = !inside;
+    }
+    return inside;
+  };
+  const inPolygon = (rings) => inRing(rings[0]) && !rings.slice(1).some(inRing);
+  return geometry.type === 'Polygon'
+    ? inPolygon(geometry.coordinates)
+    : geometry.coordinates.some(inPolygon);
+}
+const coveredBy = (items, point) =>
+  items.some((item) => covers(item.geometry, point.lat, point.lon));
 
 const incident = await openIncident('Coverage demo check', 31.7683, 35.2137, { sweepWidthM: 20 });
 const incidentId = incident.incidentId;
@@ -116,9 +136,11 @@ try {
     degradedTrack
       .filter((p) => p.status === 'excluded-accuracy')
       .every((p) => p.segmentFromPrevious === undefined && p.horizontalAccuracyM >= 80),
-    'a report worse than the rejection threshold has no segment and adds no coverage',
+    'a report worse than the rejection threshold has no segment of its own',
   );
-  log('step 4: 80 m accuracy: the reports are excluded (no segment, no coverage)');
+  log(
+    'step 4: 80 m accuracy: the reports are excluded, with no segment and no coverage of their own (the kept points around them stay joined)',
+  );
   await sleep(16_000);
 
   // Step 5: a speed burst and a jump add no coverage and are flagged in the raw tracks.
@@ -131,12 +153,24 @@ try {
       (await trackOf(s3)).some((p) => p.status === 'excluded-jump'),
     40_000,
   );
-  log('step 5: 40 km/h burst flagged over-foot-speed, 500 m jump flagged excluded-jump');
+  // The displaced position of the jump is not covered by any item of that searcher (FR-603 AC 2). The burst segments are flagged
+  // and produce no line coverage (FR-604 AC 1); see OQ-025 for the discs of their end points.
+  await sleep(4_000); // the processing cycle
+  const jumped = (await trackOf(s3)).filter((p) => p.status === 'excluded-jump');
+  const s3Items = await itemsOf(s3);
+  assert.ok(
+    jumped.length > 0 && jumped.every((p) => !coveredBy(s3Items, p)),
+    'a jump adds no coverage',
+  );
+  log(
+    'step 5: 40 km/h burst flagged over-foot-speed, 500 m jump flagged excluded-jump and not covered',
+  );
 
   // Step 6: a new sweep width applies to later coverage; earlier coverage is unchanged.
   await sleep(61_000); // the coverage buckets are one minute: earlier buckets are final
   const before = await coverageSnapshot(incidentId);
-  const changedAt = Date.now();
+  // An item is final when it ended more than a bucket (and a margin) before the newest coverage: derived from the snapshot itself.
+  const newest = Math.max(...before.items.map((i) => at(i.toTime)));
   const changed = await changeCoverageSettings(incidentId, { sweepWidthM: 40 });
   log(`step 6: sweep width 40 m (incident version ${changed.version})`);
   await waitFor(
@@ -145,7 +179,7 @@ try {
     60_000,
   );
   const after = await coverageSnapshot(incidentId);
-  const final = before.items.filter((i) => at(i.toTime) < changedAt - 5_000);
+  const final = before.items.filter((i) => at(i.toTime) < newest - 70_000);
   assert.ok(final.length > 0, 'there is earlier coverage to compare');
   for (const item of final) {
     const same = after.items.find((i) => i.itemId === item.itemId);
@@ -157,33 +191,44 @@ try {
 
   // Step 7: an uplink outage stops one searcher's coverage and the buffered reports fill the gap after the resume.
   const pausedAt = Date.now();
+  const statusesBefore = hub.commStatus.length; // only statuses after the pause count
   await pauseSearcher(runId, s4);
   log(`step 7: uplink of searcher 4 paused for ${outageSec} s`);
   await waitFor(
     'no-comms of searcher 4',
-    () => hub.commStatus.some((c) => c.participationId === s4 && c.commStatus !== 'ok'),
+    () =>
+      hub.commStatus
+        .slice(statusesBefore)
+        .some((c) => c.participationId === s4 && c.commStatus !== 'ok'),
     outageSec * 1000,
   );
-  const duringOutage = Math.max(...(await itemsOf(s4)).map((i) => at(i.toTime)));
-  assert.ok(duringOutage < pausedAt + 8_000, 'its coverage stops growing during the outage');
   await sleep(Math.max(0, outageSec * 1000 - (Date.now() - pausedAt)));
+  // Just before the resume: nothing of the outage reached coverage (the reports are buffered in the simulator).
+  const newestBefore = Math.max(...(await itemsOf(s4)).map((i) => at(i.toTime)));
+  assert.ok(newestBefore < pausedAt + 8_000, 'its coverage stops growing during the outage');
   const resumedAt = Date.now();
   await resumeSearcher(runId, s4);
+  const outagePoints = (points) =>
+    points.filter(
+      (p) => at(p.deviceTime) > pausedAt + 8_000 && at(p.deviceTime) < resumedAt - 2_000,
+    );
+  let seen = 'no outage point yet';
   await waitFor(
     'the buffered reports to fill the missing strip',
     async () => {
+      const points = outagePoints(await trackOf(s4));
+      if (points.length === 0) return undefined; // the buffered reports are not uploaded yet
       const items = await itemsOf(s4);
-      const covered = items.some(
-        (i) => at(i.fromTime) <= resumedAt - 5_000 && at(i.toTime) >= resumedAt,
-      );
-      const filled = (await trackOf(s4)).filter(
-        (p) => at(p.deviceTime) > pausedAt + 8_000 && at(p.deviceTime) < resumedAt - 2_000,
-      );
-      return covered && filled.length > 0 ? items : undefined;
+      // The strip walked during the outage is covered once the buffered reports arrive.
+      const covered = points.filter((p) => coveredBy(items, p)).length;
+      seen = `${covered} of ${points.length} outage points covered by ${items.length} items`;
+      return covered >= 0.8 * points.length ? items : undefined;
     },
     60_000,
-  );
-  log('step 7: after the resume the outage period is covered');
+  ).catch((error) => {
+    throw new Error(`${error.message} (last: ${seen})`);
+  });
+  log(`step 7: after the resume the strip walked during the outage is covered (${seen})`);
 
   assert.equal(hub.resync, 0, 'no stream.resync-required.v1 in a calm run');
   assert.deepEqual(
