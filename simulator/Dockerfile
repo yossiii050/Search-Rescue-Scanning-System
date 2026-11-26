@@ -5,6 +5,7 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 COPY global.json Directory.Build.props Directory.Packages.props .editorconfig ./
 COPY libs/hosting/src/ libs/hosting/src/
+COPY libs/messaging/src/ libs/messaging/src/
 COPY libs/contracts/src/ libs/contracts/src/
 COPY libs/authorization/src/ libs/authorization/src/
 COPY simulator/src/ simulator/src/

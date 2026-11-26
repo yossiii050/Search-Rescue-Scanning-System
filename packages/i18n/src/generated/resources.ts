@@ -21,10 +21,63 @@ export const languages: readonly LanguageInfo[] = [
   }
 ];
 
-export const namespaces: readonly string[] = ["app-shell","codes","common","map-rendering","panels"];
+export const namespaces: readonly string[] = ["administration","app-shell","auth","codes","common","map-rendering","panels"];
 
 export const resources: Record<string, Record<string, Record<string, unknown>>> = {
   "en": {
+    "administration": {
+      "navLink": "User administration",
+      "title": "User administration",
+      "search": {
+        "placeholder": "Search by name or phone…",
+        "label": "Search users",
+        "statusLabel": "Status",
+        "statusAll": "All statuses",
+        "submit": "Search"
+      },
+      "list": {
+        "loading": "Loading users…",
+        "empty": "No users match this search.",
+        "loadMore": "Load more",
+        "unavailable": "User administration is unavailable in offline fixture mode.",
+        "selectPrompt": "Select a user to view details and manage access."
+      },
+      "detail": {
+        "status": "Status",
+        "phone": "Phone",
+        "trustLevel": "Trust level",
+        "currentIncident": "Current incident",
+        "noIncident": "—",
+        "rolesTitle": "Global roles",
+        "saveRoles": "Save roles",
+        "rolesSaved": "Roles updated.",
+        "qualificationsTitle": "Qualifications",
+        "sensitiveBadge": "Sensitive",
+        "saveQualifications": "Save qualifications",
+        "qualificationsSaved": "Qualifications updated.",
+        "accountActionsTitle": "Account actions",
+        "block": "Block user",
+        "unblock": "Unblock user",
+        "blockedNotice": "User blocked.",
+        "unblockedNotice": "User unblocked.",
+        "resetTitle": "Reset credentials",
+        "temporaryPasswordLabel": "Temporary password",
+        "temporaryPasswordPlaceholder": "At least 8 characters",
+        "resetButton": "Reset credentials",
+        "resetDone": "Credentials reset. The user must set a new password on next sign-in.",
+        "reload": "Reload user",
+        "genericError": "The request could not be completed. Please try again."
+      },
+      "confirm": {
+        "cancel": "Cancel",
+        "blockTitle": "Block {{name}}?",
+        "blockBody": "Blocking {{name}} ends all active sessions immediately and prevents signing in until unblocked.",
+        "blockAction": "Confirm block",
+        "resetTitle": "Reset credentials for {{name}}?",
+        "resetBody": "Resetting credentials for {{name}} invalidates the current password, ends active sessions, and requires a new password at next sign-in.",
+        "resetAction": "Confirm reset"
+      }
+    },
     "app-shell": {
       "skipToContent": "Skip to content",
       "language": {
@@ -58,6 +111,26 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       "notFound": {
         "title": "Page not found",
         "backToList": "Back to incidents"
+      }
+    },
+    "auth": {
+      "loading": "Checking session…",
+      "redirecting": "Redirecting to sign in…",
+      "signIn": "Sign in",
+      "signOut": "Sign out",
+      "noAccess": {
+        "title": "No C2 access",
+        "body": "Your account is active, but it does not have permission to open the Command and Control map. Contact a system administrator if you need C2 access.",
+        "signedInAs": "Signed in as"
+      },
+      "revoked": {
+        "title": "Session ended",
+        "body": "Your session is no longer active. Sign in again to continue, or contact your administrator if access is unavailable.",
+        "idleBody": "Your session expired after a period of inactivity. Sign in again to continue."
+      },
+      "callbackError": {
+        "title": "Sign-in could not be completed",
+        "body": "The sign-in response could not be verified. Please try signing in again."
       }
     },
     "codes": {
@@ -140,11 +213,16 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         },
         "auth": {
           "invalid-credentials": "Invalid credentials"
+        },
+        "roles": {
+          "last-admin": "Cannot remove the last System Administrator"
         }
       },
       "roles": {
+        "system-administrator": "System Administrator",
         "c2-operator": "C2 Operator",
-        "incident-commander": "Incident Commander"
+        "incident-commander": "Incident Commander",
+        "exercise-controller": "Exercise Controller"
       },
       "scope": {
         "all": "All",
@@ -316,6 +394,59 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
     }
   },
   "he": {
+    "administration": {
+      "navLink": "ניהול משתמשים",
+      "title": "ניהול משתמשים",
+      "search": {
+        "placeholder": "חיפוש לפי שם או טלפון…",
+        "label": "חיפוש משתמשים",
+        "statusLabel": "סטטוס",
+        "statusAll": "כל הסטטוסים",
+        "submit": "חיפוש"
+      },
+      "list": {
+        "loading": "טוען משתמשים…",
+        "empty": "לא נמצאו משתמשים התואמים לחיפוש.",
+        "loadMore": "טען עוד",
+        "unavailable": "ניהול משתמשים אינו זמין במצב הדגמה מקומי.",
+        "selectPrompt": "בחר משתמש כדי לצפות בפרטים ולנהל הרשאות."
+      },
+      "detail": {
+        "status": "סטטוס",
+        "phone": "טלפון",
+        "trustLevel": "רמת אמון",
+        "currentIncident": "אירוע נוכחי",
+        "noIncident": "—",
+        "rolesTitle": "תפקידים גלובליים",
+        "saveRoles": "שמירת תפקידים",
+        "rolesSaved": "התפקידים עודכנו.",
+        "qualificationsTitle": "הכשרות",
+        "sensitiveBadge": "רגיש",
+        "saveQualifications": "שמירת הכשרות",
+        "qualificationsSaved": "ההכשרות עודכנו.",
+        "accountActionsTitle": "פעולות חשבון",
+        "block": "חסימת משתמש",
+        "unblock": "הסרת חסימה",
+        "blockedNotice": "המשתמש נחסם.",
+        "unblockedNotice": "חסימת המשתמש הוסרה.",
+        "resetTitle": "איפוס סיסמה",
+        "temporaryPasswordLabel": "סיסמה זמנית",
+        "temporaryPasswordPlaceholder": "לפחות 8 תווים",
+        "resetButton": "איפוס סיסמה",
+        "resetDone": "הסיסמה אופסה. המשתמש יידרש להגדיר סיסמה חדשה בהתחברות הבאה.",
+        "reload": "טעינת משתמש מחדש",
+        "genericError": "לא ניתן היה להשלים את הבקשה. נסה שוב."
+      },
+      "confirm": {
+        "cancel": "ביטול",
+        "blockTitle": "לחסום את {{name}}?",
+        "blockBody": "חסימת {{name}} תנתק מיד את כל ההפעלות הפעילות ותמנע התחברות עד להסרת החסימה.",
+        "blockAction": "אישור חסימה",
+        "resetTitle": "לאפס סיסמה עבור {{name}}?",
+        "resetBody": "איפוס הסיסמה עבור {{name}} יבטל את הסיסמה הנוכחית, ינתק הפעלות פעילות ויחייב הגדרת סיסמה חדשה בהתחברות הבאה.",
+        "resetAction": "אישור איפוס"
+      }
+    },
     "app-shell": {
       "skipToContent": "דלג לתוכן",
       "language": {
@@ -349,6 +480,26 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       "notFound": {
         "title": "הדף לא נמצא",
         "backToList": "חזרה לאירועים"
+      }
+    },
+    "auth": {
+      "loading": "בודק הפעלה…",
+      "redirecting": "מעביר למסך ההתחברות…",
+      "signIn": "התחברות",
+      "signOut": "התנתקות",
+      "noAccess": {
+        "title": "אין הרשאת גישה למערכת השו״ב",
+        "body": "החשבון שלך פעיל, אך אין לו הרשאה לפתוח את מפת השליטה והבקרה. פנה למנהל המערכת אם נדרשת לך גישה לשו״ב.",
+        "signedInAs": "מחובר כ-"
+      },
+      "revoked": {
+        "title": "ההפעלה הסתיימה",
+        "body": "ההפעלה שלך אינה פעילה עוד. התחבר מחדש כדי להמשיך, או פנה למנהל המערכת אם הגישה אינה זמינה.",
+        "idleBody": "תוקף ההפעלה פג לאחר חוסר פעילות. התחבר מחדש כדי להמשיך."
+      },
+      "callbackError": {
+        "title": "לא ניתן להשלים את ההתחברות",
+        "body": "לא ניתן היה לאמת את תשובת ההתחברות. נסה להתחבר שוב."
       }
     },
     "codes": {
@@ -431,11 +582,16 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         },
         "auth": {
           "invalid-credentials": "פרטי הכניסה שגויים"
+        },
+        "roles": {
+          "last-admin": "לא ניתן להסיר את מנהל המערכת האחרון"
         }
       },
       "roles": {
+        "system-administrator": "מנהל מערכת",
         "c2-operator": "מפעיל C2",
-        "incident-commander": "מפקד אירוע"
+        "incident-commander": "מפקד אירוע",
+        "exercise-controller": "בקר תרגיל"
       },
       "scope": {
         "all": "הכול",

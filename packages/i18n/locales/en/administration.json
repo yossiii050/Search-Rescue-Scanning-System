@@ -1,0 +1,53 @@
+{
+  "navLink": "User administration",
+  "title": "User administration",
+  "search": {
+    "placeholder": "Search by name or phone…",
+    "label": "Search users",
+    "statusLabel": "Status",
+    "statusAll": "All statuses",
+    "submit": "Search"
+  },
+  "list": {
+    "loading": "Loading users…",
+    "empty": "No users match this search.",
+    "loadMore": "Load more",
+    "unavailable": "User administration is unavailable in offline fixture mode.",
+    "selectPrompt": "Select a user to view details and manage access."
+  },
+  "detail": {
+    "status": "Status",
+    "phone": "Phone",
+    "trustLevel": "Trust level",
+    "currentIncident": "Current incident",
+    "noIncident": "—",
+    "rolesTitle": "Global roles",
+    "saveRoles": "Save roles",
+    "rolesSaved": "Roles updated.",
+    "qualificationsTitle": "Qualifications",
+    "sensitiveBadge": "Sensitive",
+    "saveQualifications": "Save qualifications",
+    "qualificationsSaved": "Qualifications updated.",
+    "accountActionsTitle": "Account actions",
+    "block": "Block user",
+    "unblock": "Unblock user",
+    "blockedNotice": "User blocked.",
+    "unblockedNotice": "User unblocked.",
+    "resetTitle": "Reset credentials",
+    "temporaryPasswordLabel": "Temporary password",
+    "temporaryPasswordPlaceholder": "At least 8 characters",
+    "resetButton": "Reset credentials",
+    "resetDone": "Credentials reset. The user must set a new password on next sign-in.",
+    "reload": "Reload user",
+    "genericError": "The request could not be completed. Please try again."
+  },
+  "confirm": {
+    "cancel": "Cancel",
+    "blockTitle": "Block {{name}}?",
+    "blockBody": "Blocking {{name}} ends all active sessions immediately and prevents signing in until unblocked.",
+    "blockAction": "Confirm block",
+    "resetTitle": "Reset credentials for {{name}}?",
+    "resetBody": "Resetting credentials for {{name}} invalidates the current password, ends active sessions, and requires a new password at next sign-in.",
+    "resetAction": "Confirm reset"
+  }
+}
