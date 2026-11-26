@@ -42,6 +42,8 @@ function describe(message: AnyLiveMessage): string {
       return `comm:${message.data.commStatus}`;
     case 'coverage.updated.v1':
       return `coverage:${message.data.upserted.length}`;
+    case 'coverage.gaps.v1':
+      return `gaps:${message.data.isEstimate}`;
     case 'participant.upserted.v1':
       return `participant:${message.data.displayName}`;
     case 'incident.updated.v1':

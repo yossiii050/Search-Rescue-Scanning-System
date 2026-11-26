@@ -27,9 +27,12 @@ function tsParamType(schema) {
   if (!schema) return 'string';
   if (schema.$ref) {
     const name = refName(schema.$ref);
-    if (name === 'Uuid' || name === 'Time' || name === 'Code') return 'string';
+    if (name === 'Uuid' || name === 'Time' || name === 'TimeInput' || name === 'Code')
+      return 'string';
     return name;
   }
+  // Repeatable query parameter: sent as `name=a&name=b` (OpenAPI style form, explode true).
+  if (schema.type === 'array') return `${tsParamType(schema.items)}[]`;
   if (schema.type === 'integer' || schema.type === 'number') return 'number';
   if (schema.type === 'boolean') return 'boolean';
   return 'string';

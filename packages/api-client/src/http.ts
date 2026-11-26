@@ -37,7 +37,7 @@ export class ApiError extends Error {
 export function buildUrl(
   baseUrl: string,
   path: string,
-  query?: Readonly<Record<string, string | number | boolean | undefined>>,
+  query?: Readonly<Record<string, string | number | boolean | readonly string[] | undefined>>,
 ): string {
   const trimmedBase = baseUrl.endsWith('/') ? baseUrl.slice(0, -1) : baseUrl;
   const normalizedPath = path.startsWith('/') ? path : `/${path}`;
@@ -45,7 +45,10 @@ export function buildUrl(
   if (query) {
     const params = new URLSearchParams();
     for (const [key, value] of Object.entries(query)) {
-      if (value !== undefined) params.set(key, String(value));
+      if (value === undefined) continue;
+      // A repeatable parameter is sent once per value (`name=a&name=b`).
+      if (Array.isArray(value)) for (const item of value) params.append(key, String(item));
+      else params.set(key, String(value));
     }
     const qs = params.toString();
     if (qs.length > 0) url += `?${qs}`;
@@ -58,7 +61,7 @@ export async function requestJson<TResponse>(
   method: string,
   path: string,
   options: {
-    query?: Readonly<Record<string, string | number | boolean | undefined>>;
+    query?: Readonly<Record<string, string | number | boolean | readonly string[] | undefined>>;
     body?: unknown;
     signal?: AbortSignal;
     expectNoContent?: boolean;

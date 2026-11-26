@@ -1,0 +1,9 @@
+{
+  "type": "urn:sar:reason:settings.out-of-range",
+  "status": 422,
+  "reasonCode": "settings.out-of-range",
+  "instance": "/v1/incidents/0b8f4f0a-5f0e-4c2b-9d7e-1a2b3c4d5e01/coverage-settings",
+  "data": {
+    "field": "sweepWidthM"
+  }
+}

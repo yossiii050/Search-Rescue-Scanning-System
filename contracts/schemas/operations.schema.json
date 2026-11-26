@@ -24,6 +24,11 @@
           "$ref": "common.schema.json#/$defs/Code",
           "x-classification": "Internal",
           "description": "`exercise` or `real`. When absent, the deployment default mode is used."
+        },
+        "coverageSettings": {
+          "$ref": "#/$defs/CoverageSettingsInput",
+          "x-classification": "Internal",
+          "description": "Initial coverage settings (ICD-004 section 1.6). Absent fields take the deployment defaults."
         }
       }
     },
@@ -216,6 +221,15 @@
         "settings": {
           "$ref": "#/$defs/IncidentTelemetrySettings",
           "x-classification": "Internal"
+        },
+        "coverageSettingsHistory": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/CoverageSettingsEntry"
+          },
+          "x-classification": "Internal",
+          "description": "All coverage settings versions in ascending `effectiveFrom` order; the first entry has `effectiveFrom` = `openedAt`. Optional in the v1 schema (additive); always sent by v0.2+ producers."
         }
       }
     },
@@ -309,6 +323,105 @@
           "x-classification": "Internal",
           "minimum": 1,
           "description": "ADR-0015."
+        }
+      }
+    },
+    "CoverageSettingsInput": {
+      "description": "Coverage settings of an incident (ICD-004 section 1.6; NFR-402, FR-612). All fields optional: an absent field keeps its current value (or the deployment default when opening). Allowed ranges are deployment configuration (initial values in ICD-004 section 1.6) and are enforced by the producer (`422 settings.out-of-range`); the schema only requires positive numbers.",
+      "type": "object",
+      "properties": {
+        "sweepWidthM": {
+          "type": "number",
+          "x-classification": "Internal",
+          "exclusiveMinimum": 0,
+          "description": "Incident default sweep width in meters (FR-601, FR-612). Initial default 20."
+        },
+        "rejectionAccuracyM": {
+          "type": "number",
+          "x-classification": "Internal",
+          "exclusiveMinimum": 0,
+          "description": "Reports with worse accuracy add no coverage (FR-603). Initial default 50; greater than `lowAccuracyThresholdM` (checked by the producer at runtime)."
+        },
+        "onFootSpeedThresholdKmh": {
+          "type": "number",
+          "x-classification": "Internal",
+          "exclusiveMinimum": 0,
+          "description": "On-foot speed limit (FR-604). Initial default 10."
+        },
+        "maxPlausibleSpeedKmh": {
+          "type": "number",
+          "x-classification": "Internal",
+          "exclusiveMinimum": 0,
+          "description": "Maximum plausible speed (FR-603). Initial default 150; greater than `onFootSpeedThresholdKmh` (checked by the producer at runtime)."
+        },
+        "gapTimeSec": {
+          "type": "number",
+          "x-classification": "Internal",
+          "exclusiveMinimum": 0,
+          "description": "Gap time (FR-606). Initial default 120."
+        },
+        "gapDistanceM": {
+          "type": "number",
+          "x-classification": "Internal",
+          "exclusiveMinimum": 0,
+          "description": "Gap distance in meters (FR-606). Initial default 100."
+        }
+      }
+    },
+    "CoverageSettingsEntry": {
+      "description": "One version of the coverage settings with the time it took effect (ICD-004 section 2.2). All fields required.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/CoverageSettingsInput"
+        },
+        {
+          "type": "object",
+          "required": [
+            "effectiveFrom",
+            "sweepWidthM",
+            "rejectionAccuracyM",
+            "onFootSpeedThresholdKmh",
+            "maxPlausibleSpeedKmh",
+            "gapTimeSec",
+            "gapDistanceM"
+          ],
+          "properties": {
+            "effectiveFrom": {
+              "$ref": "common.schema.json#/$defs/Time",
+              "x-classification": "Internal",
+              "description": "Server commit time of the change; the first entry equals `openedAt`."
+            }
+          }
+        }
+      ]
+    },
+    "ChangeCoverageSettingsRequest": {
+      "description": "Body of `PUT /v1/incidents/{incidentId}/coverage-settings` (ICD-004 section 1.6).",
+      "type": "object",
+      "required": ["settings", "expectedVersion"],
+      "properties": {
+        "settings": {
+          "$ref": "#/$defs/CoverageSettingsInput",
+          "x-classification": "Internal"
+        },
+        "expectedVersion": {
+          "type": "integer",
+          "x-classification": "Internal",
+          "minimum": 1,
+          "description": "Incident `version` (ADR-0015 rule 2)."
+        }
+      }
+    },
+    "SettingsOutOfRangeData": {
+      "description": "`data` member of the Problem Details of a `422 settings.out-of-range` (ICD-004 section 1.2, 1.6).",
+      "type": "object",
+      "required": ["field"],
+      "properties": {
+        "field": {
+          "type": "string",
+          "x-classification": "Internal",
+          "minLength": 1,
+          "description": "Name of the setting that is out of range or violates a cross-field rule, for example `sweepWidthM`."
         }
       }
     }

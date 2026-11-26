@@ -111,6 +111,21 @@ namespace Sar.Contracts;
     }
 
     /// <summary>
+    /// Body of `PUT /v1/incidents/{incidentId}/coverage-settings` (ICD-004 section 1.6).
+    /// </summary>
+    public sealed partial record ChangeCoverageSettingsRequest
+    {
+        [JsonPropertyName("settings")]
+        public required CoverageSettingsInput Settings { get; init; }
+
+        /// <summary>
+        /// Incident `version` (ADR-0015 rule 2).
+        /// </summary>
+        [JsonPropertyName("expectedVersion")]
+        public required long ExpectedVersion { get; init; }
+    }
+
+    /// <summary>
     /// Body of `POST /v1/participations/{participationId}/state` (ICD-004 section 1.4).
     /// </summary>
     public sealed partial record ChangeParticipationStateRequest
@@ -257,6 +272,65 @@ namespace Sar.Contracts;
     }
 
     /// <summary>
+    /// Uncovered part of the search area (ICD-002 section 5.7, FR-614). Always an estimate (FR-610).
+    /// </summary>
+    public sealed partial record CoverageGaps
+    {
+        /// <summary>
+        /// Search area minus all coverage, simplified (ADR-0018 rule 12). Absent when the whole search area is covered.
+        /// </summary>
+        [JsonPropertyName("uncovered")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public JsonElement? Uncovered { get; init; }
+
+        [JsonPropertyName("computedAt")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset ComputedAt { get; init; }
+
+        [JsonPropertyName("isEstimate")]
+        public required bool IsEstimate { get; init; }
+    }
+
+    public sealed partial record CoverageGapsUpdatedEvent
+    {
+        /// <summary>
+        /// Also the Nats-Msg-Id header.
+        /// </summary>
+        [JsonPropertyName("id")]
+        public required Guid Id { get; init; }
+
+        /// <summary>
+        /// For example `sar.telemetry.reports-accepted.v1`.
+        /// </summary>
+        [JsonPropertyName("type")]
+        public string Type { get; init; } = "sar.coverage.gaps-updated.v1";
+
+        [JsonPropertyName("source")]
+        public required string Source { get; init; }
+
+        [JsonPropertyName("time")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset Time { get; init; }
+
+        [JsonPropertyName("specversion")]
+        public string Specversion { get; init; } = "1.0";
+
+        [JsonPropertyName("incidentid")]
+        public required Guid Incidentid { get; init; }
+
+        [JsonPropertyName("streamseq")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public long? Streamseq { get; init; }
+
+        [JsonPropertyName("dataschema")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Dataschema { get; init; }
+
+        [JsonPropertyName("data")]
+        public required CoverageGaps Data { get; init; }
+    }
+
+    /// <summary>
     /// One swept-area item (ICD-002 section 5.3, ADR-0016).
     /// </summary>
     public sealed partial record CoverageItem
@@ -313,6 +387,13 @@ namespace Sar.Contracts;
         [JsonPropertyName("elevation")]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public JsonElement? Elevation { get; init; }
+
+        /// <summary>
+        /// Largest sweep width used in the item (FR-612). Added in ICD-002 v0.3.
+        /// </summary>
+        [JsonPropertyName("sweepWidthM")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public double? SweepWidthM { get; init; }
     }
 
     public sealed partial record CoveragePart
@@ -322,6 +403,103 @@ namespace Sar.Contracts;
 
         [JsonPropertyName("lowAccuracySharePct")]
         public required double LowAccuracySharePct { get; init; }
+    }
+
+    /// <summary>
+    /// One version of the coverage settings with the time it took effect (ICD-004 section 2.2). All fields required.
+    /// </summary>
+    public sealed partial record CoverageSettingsEntry
+    {
+        /// <summary>
+        /// Incident default sweep width in meters (FR-601, FR-612). Initial default 20.
+        /// </summary>
+        [JsonPropertyName("sweepWidthM")]
+        public required double SweepWidthM { get; init; }
+
+        /// <summary>
+        /// Reports with worse accuracy add no coverage (FR-603). Initial default 50; greater than `lowAccuracyThresholdM` (checked by the producer at runtime).
+        /// </summary>
+        [JsonPropertyName("rejectionAccuracyM")]
+        public required double RejectionAccuracyM { get; init; }
+
+        /// <summary>
+        /// On-foot speed limit (FR-604). Initial default 10.
+        /// </summary>
+        [JsonPropertyName("onFootSpeedThresholdKmh")]
+        public required double OnFootSpeedThresholdKmh { get; init; }
+
+        /// <summary>
+        /// Maximum plausible speed (FR-603). Initial default 150; greater than `onFootSpeedThresholdKmh` (checked by the producer at runtime).
+        /// </summary>
+        [JsonPropertyName("maxPlausibleSpeedKmh")]
+        public required double MaxPlausibleSpeedKmh { get; init; }
+
+        /// <summary>
+        /// Gap time (FR-606). Initial default 120.
+        /// </summary>
+        [JsonPropertyName("gapTimeSec")]
+        public required double GapTimeSec { get; init; }
+
+        /// <summary>
+        /// Gap distance in meters (FR-606). Initial default 100.
+        /// </summary>
+        [JsonPropertyName("gapDistanceM")]
+        public required double GapDistanceM { get; init; }
+
+        /// <summary>
+        /// Server commit time of the change; the first entry equals `openedAt`.
+        /// </summary>
+        [JsonPropertyName("effectiveFrom")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset EffectiveFrom { get; init; }
+    }
+
+    /// <summary>
+    /// Coverage settings of an incident (ICD-004 section 1.6; NFR-402, FR-612). All fields optional: an absent field keeps its current value (or the deployment default when opening). Allowed ranges are deployment configuration (initial values in ICD-004 section 1.6) and are enforced by the producer (`422 settings.out-of-range`); the schema only requires positive numbers.
+    /// </summary>
+    public sealed partial record CoverageSettingsInput
+    {
+        /// <summary>
+        /// Incident default sweep width in meters (FR-601, FR-612). Initial default 20.
+        /// </summary>
+        [JsonPropertyName("sweepWidthM")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public double? SweepWidthM { get; init; }
+
+        /// <summary>
+        /// Reports with worse accuracy add no coverage (FR-603). Initial default 50; greater than `lowAccuracyThresholdM` (checked by the producer at runtime).
+        /// </summary>
+        [JsonPropertyName("rejectionAccuracyM")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public double? RejectionAccuracyM { get; init; }
+
+        /// <summary>
+        /// On-foot speed limit (FR-604). Initial default 10.
+        /// </summary>
+        [JsonPropertyName("onFootSpeedThresholdKmh")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public double? OnFootSpeedThresholdKmh { get; init; }
+
+        /// <summary>
+        /// Maximum plausible speed (FR-603). Initial default 150; greater than `onFootSpeedThresholdKmh` (checked by the producer at runtime).
+        /// </summary>
+        [JsonPropertyName("maxPlausibleSpeedKmh")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public double? MaxPlausibleSpeedKmh { get; init; }
+
+        /// <summary>
+        /// Gap time (FR-606). Initial default 120.
+        /// </summary>
+        [JsonPropertyName("gapTimeSec")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public double? GapTimeSec { get; init; }
+
+        /// <summary>
+        /// Gap distance in meters (FR-606). Initial default 100.
+        /// </summary>
+        [JsonPropertyName("gapDistanceM")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public double? GapDistanceM { get; init; }
     }
 
     public sealed partial record CoverageSnapshot
@@ -334,6 +512,13 @@ namespace Sar.Contracts;
 
         [JsonPropertyName("stats")]
         public required CoverageStats Stats { get; init; }
+
+        /// <summary>
+        /// Omitted until the first gaps computation of the incident (ICD-002 section 4).
+        /// </summary>
+        [JsonPropertyName("gaps")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public CoverageGaps? Gaps { get; init; }
     }
 
     /// <summary>
@@ -987,6 +1172,13 @@ namespace Sar.Contracts;
 
         [JsonPropertyName("settings")]
         public required IncidentTelemetrySettings Settings { get; init; }
+
+        /// <summary>
+        /// All coverage settings versions in ascending `effectiveFrom` order; the first entry has `effectiveFrom` = `openedAt`. Optional in the v1 schema (additive); always sent by v0.2+ producers.
+        /// </summary>
+        [JsonPropertyName("coverageSettingsHistory")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public IReadOnlyList<CoverageSettingsEntry>? CoverageSettingsHistory { get; init; }
     }
 
     public sealed partial record IncidentUpdatedEvent
@@ -1103,6 +1295,42 @@ namespace Sar.Contracts;
 
         [JsonPropertyName("data")]
         public required CommStatusData Data { get; init; }
+
+        /// <summary>
+        /// Lowest producer sequence merged into this message (ICD-002 section 1). Only on merged messages; `fromSeq` &lt;= `seq`. Added in v0.2.
+        /// </summary>
+        [JsonPropertyName("fromSeq")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public long? FromSeq { get; init; }
+    }
+
+    /// <summary>
+    /// `coverage.gaps.v1` on stream `coverage`.
+    /// </summary>
+    public sealed partial record LiveMessageCoverageGaps : AnyLiveMessage
+    {
+        /// <summary>Discriminator value <c>coverage.gaps.v1</c>.</summary>
+        [JsonIgnore]
+        public const string TypeValue = "coverage.gaps.v1";
+
+        [JsonPropertyName("incidentId")]
+        public required Guid IncidentId { get; init; }
+
+        /// <summary>
+        /// `telemetry`, `coverage`, `operations`, or `control`.
+        /// </summary>
+        [JsonPropertyName("stream")]
+        public string Stream { get; init; } = "coverage";
+
+        [JsonPropertyName("seq")]
+        public required long Seq { get; init; }
+
+        [JsonPropertyName("time")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset Time { get; init; }
+
+        [JsonPropertyName("data")]
+        public required CoverageGaps Data { get; init; }
 
         /// <summary>
         /// Lowest producer sequence merged into this message (ICD-002 section 1). Only on merged messages; `fromSeq` &lt;= `seq`. Added in v0.2.
@@ -1439,6 +1667,13 @@ namespace Sar.Contracts;
         [JsonPropertyName("mode")]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string? Mode { get; init; }
+
+        /// <summary>
+        /// Initial coverage settings (ICD-004 section 1.6). Absent fields take the deployment defaults.
+        /// </summary>
+        [JsonPropertyName("coverageSettings")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public CoverageSettingsInput? CoverageSettings { get; init; }
     }
 
     public sealed partial record OperationsSnapshot
@@ -1544,6 +1779,21 @@ namespace Sar.Contracts;
         /// </summary>
         [JsonPropertyName("version")]
         public required long Version { get; init; }
+    }
+
+    /// <summary>
+    /// Raw track of one participation (ICD-002 section 4.2).
+    /// </summary>
+    public sealed partial record ParticipantTrack
+    {
+        [JsonPropertyName("participationId")]
+        public required Guid ParticipationId { get; init; }
+
+        /// <summary>
+        /// In ascending `deviceTime`.
+        /// </summary>
+        [JsonPropertyName("points")]
+        public required IReadOnlyList<TrackPoint> Points { get; init; }
     }
 
     /// <summary>
@@ -2212,6 +2462,18 @@ namespace Sar.Contracts;
         public double? RadiusM { get; init; }
     }
 
+    /// <summary>
+    /// `data` member of the Problem Details of a `422 settings.out-of-range` (ICD-004 section 1.2, 1.6).
+    /// </summary>
+    public sealed partial record SettingsOutOfRangeData
+    {
+        /// <summary>
+        /// Name of the setting that is out of range or violates a cross-field rule, for example `sweepWidthM`.
+        /// </summary>
+        [JsonPropertyName("field")]
+        public required string Field { get; init; }
+    }
+
     public sealed partial record SosPayload
     {
         [JsonPropertyName("text")]
@@ -2354,6 +2616,54 @@ namespace Sar.Contracts;
     }
 
     /// <summary>
+    /// One raw track point with its coverage status (ICD-002 section 4.2, FR-611).
+    /// </summary>
+    public sealed partial record TrackPoint
+    {
+        [JsonPropertyName("lat")]
+        public required double Lat { get; init; }
+
+        [JsonPropertyName("lon")]
+        public required double Lon { get; init; }
+
+        [JsonPropertyName("deviceTime")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset DeviceTime { get; init; }
+
+        [JsonPropertyName("horizontalAccuracyM")]
+        public required double HorizontalAccuracyM { get; init; }
+
+        /// <summary>
+        /// `used`, `low-accuracy`, `excluded-accuracy`, `excluded-jump`, `outside-window` (ADR-0018 rule 2). Open catalog.
+        /// </summary>
+        [JsonPropertyName("status")]
+        public required string Status { get; init; }
+
+        /// <summary>
+        /// Status of the segment from the previous kept point: `coverage`, `gap`, `over-foot-speed` (ADR-0018 rule 4). Absent on the first kept point and on excluded points. Open catalog.
+        /// </summary>
+        [JsonPropertyName("segmentFromPrevious")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? SegmentFromPrevious { get; init; }
+    }
+
+    /// <summary>
+    /// Response of `GET /v1/c2/incidents/{incidentId}/tracks` (ICD-002 section 4.2).
+    /// </summary>
+    public sealed partial record TracksResponse
+    {
+        [JsonPropertyName("tracks")]
+        public required IReadOnlyList<ParticipantTrack> Tracks { get; init; }
+
+        /// <summary>
+        /// Value to pass as `fromTime` on the next refresh.
+        /// </summary>
+        [JsonPropertyName("nextFromTime")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset NextFromTime { get; init; }
+    }
+
+    /// <summary>
     /// `data` member of the Problem Details of a `409 concurrency.version-conflict` (ICD-004 section 1.4, ADR-0015 rule 3).
     /// </summary>
     public sealed partial record VersionConflictData
@@ -2386,6 +2696,7 @@ namespace Sar.Contracts;
     [JsonDerivedType(typeof(LiveMessageParticipantUpserted), "participant.upserted.v1")]
     [JsonDerivedType(typeof(LiveMessageIncidentUpdated), "incident.updated.v1")]
     [JsonDerivedType(typeof(LiveMessageResyncRequired), "stream.resync-required.v1")]
+    [JsonDerivedType(typeof(LiveMessageCoverageGaps), "coverage.gaps.v1")]
     public abstract partial record AnyLiveMessage;
 
     /// <summary>

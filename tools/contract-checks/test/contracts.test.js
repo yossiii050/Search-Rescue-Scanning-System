@@ -169,13 +169,16 @@ test('provider specs expose the snapshot endpoints and afterSeq is optional (OQ-
       `../schemas/c2.schema.json#/$defs/${schema}`,
     );
   }
+  // Sprint 3 adds the raw-track endpoint (ICD-002 section 4.2).
   assert.deepEqual(Object.keys(spec('coverage').paths), [
     '/v1/c2/incidents/{incidentId}/coverage-snapshot',
+    '/v1/c2/incidents/{incidentId}/tracks',
   ]);
   // Sprint 2 adds the minimal operations API (ICD-004) next to the snapshot.
   assert.deepEqual(Object.keys(spec('operations').paths), [
     '/v1/c2/incidents/{incidentId}/operations-snapshot',
     '/v1/incidents',
+    '/v1/incidents/{incidentId}/coverage-settings',
     '/v1/incidents/{incidentId}/simulated-participations',
     '/v1/participations/{participationId}/state',
   ]);
