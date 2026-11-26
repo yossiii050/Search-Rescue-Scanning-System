@@ -6,7 +6,7 @@ namespace Sar.EdgeGateway.Api;
 
 /// <summary>
 /// Builds the YARP routes and clusters from validated <see cref="EdgeGatewayOptions"/>.
-/// Coverage snapshots are handled locally until Sprint 3 (ICD-002 section 1.1 rule 4).
+/// The coverage snapshot and raw tracks go to <c>coverage</c> (ICD-002 sections 4 and 4.2, S3-09).
 /// </summary>
 internal sealed class EdgeGatewayProxyConfigProvider : IProxyConfigProvider
 {
@@ -32,6 +32,20 @@ internal sealed class EdgeGatewayProxyConfigProvider : IProxyConfigProvider
                 ClusterId = "operations",
                 CorsPolicy = EdgeGatewayCorsExtensions.PolicyName,
                 Match = new RouteMatch { Path = "/v1/c2/incidents/{incidentId}/operations-snapshot" },
+            },
+            new()
+            {
+                RouteId = "c2-coverage-snapshot",
+                ClusterId = "coverage",
+                CorsPolicy = EdgeGatewayCorsExtensions.PolicyName,
+                Match = new RouteMatch { Path = "/v1/c2/incidents/{incidentId}/coverage-snapshot" },
+            },
+            new()
+            {
+                RouteId = "c2-coverage-tracks",
+                ClusterId = "coverage",
+                CorsPolicy = EdgeGatewayCorsExtensions.PolicyName,
+                Match = new RouteMatch { Path = "/v1/c2/incidents/{incidentId}/tracks" },
             },
             new()
             {
@@ -76,6 +90,7 @@ internal sealed class EdgeGatewayProxyConfigProvider : IProxyConfigProvider
             BuildCluster("operations", value.OperationsBaseUrl),
             BuildCluster("realtime-gateway", value.RealtimeGatewayBaseUrl),
             BuildCluster("simulator", value.SimulatorBaseUrl),
+            BuildCluster("coverage", value.CoverageBaseUrl),
         };
 
         _config = new InMemoryProxyConfig(routes, clusters);

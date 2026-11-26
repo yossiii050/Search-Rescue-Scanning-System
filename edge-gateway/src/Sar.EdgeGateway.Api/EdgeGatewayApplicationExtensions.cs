@@ -24,7 +24,6 @@ internal static class EdgeGatewayApplicationExtensions
         app.UseServiceDefaults();
         app.UseCors(EdgeGatewayCorsExtensions.PolicyName);
         app.UseWebSocketOriginCheck();
-        app.MapCoverageSnapshotUnavailable();
         app.MapReverseProxy();
         return app;
     }

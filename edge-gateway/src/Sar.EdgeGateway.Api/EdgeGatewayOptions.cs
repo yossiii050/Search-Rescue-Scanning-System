@@ -22,6 +22,19 @@ public sealed class EdgeGatewayOptions : IValidatableObject
     [Required]
     public string SimulatorBaseUrl { get; set; } = string.Empty;
 
+    /// <summary>
+    /// Default address of the <c>coverage</c> service: its Compose service name and container port,
+    /// the same pattern as the other upstreams. Used when <see cref="CoverageBaseUrl"/> is not configured.
+    /// </summary>
+    public const string DefaultCoverageBaseUrl = "http://coverage:8080";
+
+    /// <summary>
+    /// Base URL of the <c>coverage</c> service (coverage snapshot and raw tracks, ICD-002 sections 4 and 4.2).
+    /// Optional: defaults to <see cref="DefaultCoverageBaseUrl"/>; when set it must be an absolute http(s) URL.
+    /// </summary>
+    [Required]
+    public string CoverageBaseUrl { get; set; } = DefaultCoverageBaseUrl;
+
     [Required]
     [MinLength(1)]
     public string[] AllowedOrigins { get; set; } = [];
@@ -34,6 +47,7 @@ public sealed class EdgeGatewayOptions : IValidatableObject
             (nameof(OperationsBaseUrl), OperationsBaseUrl),
             (nameof(RealtimeGatewayBaseUrl), RealtimeGatewayBaseUrl),
             (nameof(SimulatorBaseUrl), SimulatorBaseUrl),
+            (nameof(CoverageBaseUrl), CoverageBaseUrl),
         })
         {
             if (!IsHttpUri(value))
