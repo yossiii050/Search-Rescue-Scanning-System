@@ -17,21 +17,60 @@ internal static class SimulatorEndpoints
         runs.MapGet("/{runId:guid}", (Guid runId, HttpContext http, RunManager manager) => Guard(http, () => Results.Ok(manager.Get(runId)))).DeclareCapability(Capabilities.SimulationManage);
         runs.MapPost("/{runId:guid}/searchers/{participationId:guid}/pause", (Guid runId, Guid participationId, HttpContext http, RunManager manager) => Guard(http, () => Results.Ok(manager.Pause(runId, participationId)))).DeclareCapability(Capabilities.SimulationManage);
         runs.MapPost("/{runId:guid}/searchers/{participationId:guid}/resume", (Guid runId, Guid participationId, HttpContext http, RunManager manager) => Guard(http, () => Results.Ok(manager.Resume(runId, participationId)))).DeclareCapability(Capabilities.SimulationManage);
+        runs.MapPost("/{runId:guid}/searchers/{participationId:guid}/speed-burst", (Guid runId, Guid participationId, HttpContext http, RunManager manager, CancellationToken ct) =>
+            GuardBodyAsync<SpeedBurstRequest>(http, body => Task.FromResult(Results.Ok(manager.SpeedBurst(runId, participationId, body))), ct)).DeclareCapability(Capabilities.SimulationManage);
+        runs.MapPost("/{runId:guid}/searchers/{participationId:guid}/jump", (Guid runId, Guid participationId, HttpContext http, RunManager manager, CancellationToken ct) =>
+            GuardBodyAsync<JumpRequest>(http, body => Task.FromResult(Results.Ok(manager.Jump(runId, participationId, body))), ct)).DeclareCapability(Capabilities.SimulationManage);
+        runs.MapPost("/{runId:guid}/searchers/{participationId:guid}/degrade-accuracy", (Guid runId, Guid participationId, HttpContext http, RunManager manager, CancellationToken ct) =>
+            GuardBodyAsync<DegradeAccuracyRequest>(http, body => Task.FromResult(Results.Ok(manager.DegradeAccuracy(runId, participationId, body))), ct)).DeclareCapability(Capabilities.SimulationManage);
+        runs.MapPost("/{runId:guid}/searchers/{participationId:guid}/state", (Guid runId, Guid participationId, HttpContext http, RunManager manager, CancellationToken ct) =>
+            GuardBodyAsync<SetSearcherStateRequest>(http, async body =>
+                Results.Ok(await manager.SetParticipationStateAsync(runId, participationId, body.EffectiveState ?? string.Empty, ct).ConfigureAwait(false)), ct)).DeclareCapability(Capabilities.SimulationManage);
         runs.MapPost("/{runId:guid}/stop", StopAsync).DeclareCapability(Capabilities.SimulationManage);
         return endpoints;
     }
 
     private static async Task<IResult> StartAsync(HttpContext http, RunManager manager, CancellationToken cancellationToken)
     {
+        return await GuardBodyAsync<StartRunRequest>(http, async request =>
+        {
+            var status = await manager.StartAsync(request, cancellationToken).ConfigureAwait(false);
+            return Results.Created($"/v1/simulator/runs/{status.RunId:D}", status);
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task<IResult> StopAsync(Guid runId, HttpContext http, RunManager manager, CancellationToken cancellationToken)
+    {
         if (CapabilityGuard.CheckHeldInAnyScope(http, Capabilities.SimulationManage) is { } denied)
         {
             return denied;
         }
 
-        StartRunRequest? request;
         try
         {
-            request = await http.Request.ReadFromJsonAsync<StartRunRequest>(Sar.Contracts.ContractJson.Options, cancellationToken).ConfigureAwait(false);
+            return Results.Ok(await manager.StopAsync(runId, cancellationToken).ConfigureAwait(false));
+        }
+        catch (ControlException error)
+        {
+            return Problem(error.Status, error.ReasonCode);
+        }
+    }
+
+    private static async Task<IResult> GuardBodyAsync<TRequest>(
+        HttpContext http,
+        Func<TRequest, Task<IResult>> action,
+        CancellationToken cancellationToken)
+        where TRequest : class
+    {
+        if (CapabilityGuard.CheckHeldInAnyScope(http, Capabilities.SimulationManage) is { } denied)
+        {
+            return denied;
+        }
+
+        TRequest? request;
+        try
+        {
+            request = await http.Request.ReadFromJsonAsync<TRequest>(Sar.Contracts.ContractJson.Options, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception error) when (error is System.Text.Json.JsonException or BadHttpRequestException or InvalidOperationException)
         {
@@ -45,25 +84,7 @@ internal static class SimulatorEndpoints
 
         try
         {
-            var status = await manager.StartAsync(request, cancellationToken).ConfigureAwait(false);
-            return Results.Created($"/v1/simulator/runs/{status.RunId:D}", status);
-        }
-        catch (ControlException error)
-        {
-            return Problem(error.Status, error.ReasonCode);
-        }
-    }
-
-    private static async Task<IResult> StopAsync(Guid runId, HttpContext http, RunManager manager, CancellationToken cancellationToken)
-    {
-        if (CapabilityGuard.CheckHeldInAnyScope(http, Capabilities.SimulationManage) is { } denied)
-        {
-            return denied;
-        }
-
-        try
-        {
-            return Results.Ok(await manager.StopAsync(runId, cancellationToken).ConfigureAwait(false));
+            return await action(request).ConfigureAwait(false);
         }
         catch (ControlException error)
         {

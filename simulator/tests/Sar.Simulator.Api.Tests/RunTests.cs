@@ -418,4 +418,137 @@ public sealed class RunTests : IClassFixture<SimulatorFactory>
         Assert.Equal(status, (int)list.StatusCode);
         Assert.Equal(status, (int)stop.StatusCode);
     }
+
+    [Fact]
+    public async Task Control_api_injections_and_participation_state_changes_work_per_searcher()
+    {
+        var incident = NewIncident(_factory);
+        var run = await StartAsync(new StartRunRequest
+        {
+            IncidentId = incident,
+            Count = 3,
+            Seed = 97,
+            Area = new RunArea { Lat = 31.77, Lon = 35.21, RadiusM = 400 },
+            Model = MovementModels.LaneSweep,
+            LaneSpacingM = 20,
+            SamplingIntervalSec = 0.05,
+            UploadIntervalSec = 0.08,
+        });
+
+        var (s1, s2, s3) = (run.Searchers[0].ParticipationId, run.Searchers[1].ParticipationId, run.Searchers[2].ParticipationId);
+        await WaitAsync(() => run.Searchers.All(s => _factory.Backend.Reports(s.ParticipationId).Count >= 2), "initial lane-sweep uploads");
+
+        // 1. Degrade accuracy on searcher 1 to 75 m for 0.35 s
+        using var degradeResp = await _factory.Controller().PostAsJsonAsync(
+            $"/v1/simulator/runs/{run.RunId:D}/searchers/{s1:D}/degrade-accuracy",
+            new DegradeAccuracyRequest { AccuracyM = 75, DurationSec = 0.35 },
+            ContractJson.Options);
+        Assert.Equal(HttpStatusCode.OK, degradeResp.StatusCode);
+
+        // 2. Speed burst on searcher 2 at 36 km/h (10 m/s) for 0.35 s
+        using var burstResp = await _factory.Controller().PostAsJsonAsync(
+            $"/v1/simulator/runs/{run.RunId:D}/searchers/{s2:D}/speed-burst",
+            new SpeedBurstRequest { SpeedKmh = 36, DurationSec = 0.35 },
+            ContractJson.Options);
+        Assert.Equal(HttpStatusCode.OK, burstResp.StatusCode);
+
+        // 3. Jump on searcher 3 by 400 m
+        using var jumpResp = await _factory.Controller().PostAsJsonAsync(
+            $"/v1/simulator/runs/{run.RunId:D}/searchers/{s3:D}/jump",
+            new JumpRequest { DistanceM = 400 },
+            ContractJson.Options);
+        Assert.Equal(HttpStatusCode.OK, jumpResp.StatusCode);
+
+        await WaitAsync(
+            () => _factory.Backend.Reports(s1).Any(r => Math.Abs(r.HorizontalAccuracyM - 75.0) < 1e-4)
+               && _factory.Backend.Reports(s2).Any(r => r.SpeedMps is > 9.5 and < 10.5)
+               && _factory.Backend.Reports(s3).Any(r => r.SpeedMps is > 100.0),
+            "injected reports to arrive");
+
+        // Wait for burst and degraded accuracy to expire and return to normal values
+        var countS1During = _factory.Backend.Reports(s1).Count;
+        var countS2During = _factory.Backend.Reports(s2).Count;
+        await WaitAsync(
+            () => _factory.Backend.Reports(s1).Skip(countS1During).Any(r => r.HorizontalAccuracyM <= 8.0)
+               && _factory.Backend.Reports(s2).Skip(countS2During).Any(r => r.SpeedMps is <= 1.6),
+            "injections to expire after duration");
+
+        // 4. Set searcher 1's participation state in operations to Paused, then back to Scanning
+        using var pauseStateResp = await _factory.Controller().PostAsJsonAsync(
+            $"/v1/simulator/runs/{run.RunId:D}/searchers/{s1:D}/state",
+            new SetSearcherStateRequest { TargetState = "paused" },
+            ContractJson.Options);
+        Assert.Equal(HttpStatusCode.OK, pauseStateResp.StatusCode);
+        var pausedRunStatus = await ReadAsync<RunStatus>(pauseStateResp);
+        Assert.Equal("paused", pausedRunStatus.Searchers.Single(s => s.ParticipationId == s1).ParticipationState);
+        Assert.Equal("paused", _factory.Backend.Participations().Single(p => p.ParticipationId == s1).State);
+
+        await Task.Delay(150);
+        var reportsWhenPaused = _factory.Backend.Reports(s1).Count;
+        await Task.Delay(200);
+        Assert.Equal(reportsWhenPaused, _factory.Backend.Reports(s1).Count); // no reports while participation is paused in operations
+
+        using var scanStateResp = await _factory.Controller().PostAsJsonAsync(
+            $"/v1/simulator/runs/{run.RunId:D}/searchers/{s1:D}/state",
+            new SetSearcherStateRequest { State = "scanning" },
+            ContractJson.Options);
+        Assert.Equal(HttpStatusCode.OK, scanStateResp.StatusCode);
+        Assert.Equal("scanning", _factory.Backend.Participations().Single(p => p.ParticipationId == s1).State);
+
+        await WaitAsync(() => _factory.Backend.Reports(s1).Count > reportsWhenPaused + 2, "uploads to resume after setting participation back to scanning");
+
+        await PostAsync($"/v1/simulator/runs/{run.RunId:D}/stop");
+    }
+
+    [Fact]
+    public async Task Control_api_rejects_invalid_injection_and_state_requests()
+    {
+        var incident = NewIncident(_factory);
+        var run = await StartAsync(Request(incident, count: 1));
+        var searcherId = run.Searchers[0].ParticipationId;
+
+        using var badModel = await _factory.Controller().PostAsJsonAsync(
+            "/v1/simulator/runs",
+            Request(incident, count: 1) with { Model = "teleport" },
+            ContractJson.Options);
+        Assert.Equal(HttpStatusCode.BadRequest, badModel.StatusCode);
+
+        using var badSpacing = await _factory.Controller().PostAsJsonAsync(
+            "/v1/simulator/runs",
+            Request(incident, count: 1) with { LaneSpacingM = -5 },
+            ContractJson.Options);
+        Assert.Equal(HttpStatusCode.BadRequest, badSpacing.StatusCode);
+
+        using var badBurst = await _factory.Controller().PostAsJsonAsync(
+            $"/v1/simulator/runs/{run.RunId:D}/searchers/{searcherId:D}/speed-burst",
+            new SpeedBurstRequest { SpeedKmh = -10, DurationSec = 5 },
+            ContractJson.Options);
+        Assert.Equal(HttpStatusCode.BadRequest, badBurst.StatusCode);
+
+        using var badJump = await _factory.Controller().PostAsJsonAsync(
+            $"/v1/simulator/runs/{run.RunId:D}/searchers/{searcherId:D}/jump",
+            new JumpRequest { DistanceM = 0 },
+            ContractJson.Options);
+        Assert.Equal(HttpStatusCode.BadRequest, badJump.StatusCode);
+
+        using var badAccuracy = await _factory.Controller().PostAsJsonAsync(
+            $"/v1/simulator/runs/{run.RunId:D}/searchers/{searcherId:D}/degrade-accuracy",
+            new DegradeAccuracyRequest { AccuracyM = 30, DurationSec = 0 },
+            ContractJson.Options);
+        Assert.Equal(HttpStatusCode.BadRequest, badAccuracy.StatusCode);
+
+        using var badState = await _factory.Controller().PostAsJsonAsync(
+            $"/v1/simulator/runs/{run.RunId:D}/searchers/{searcherId:D}/state",
+            new SetSearcherStateRequest { TargetState = "checked-out" },
+            ContractJson.Options);
+        Assert.Equal(HttpStatusCode.BadRequest, badState.StatusCode);
+
+        using var unknownSearcher = await _factory.Controller().PostAsJsonAsync(
+            $"/v1/simulator/runs/{run.RunId:D}/searchers/{Guid.NewGuid():D}/jump",
+            new JumpRequest { DistanceM = 100 },
+            ContractJson.Options);
+        Assert.Equal(HttpStatusCode.NotFound, unknownSearcher.StatusCode);
+
+        await PostAsync($"/v1/simulator/runs/{run.RunId:D}/stop");
+    }
 }

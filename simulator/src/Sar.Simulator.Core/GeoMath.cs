@@ -1,6 +1,6 @@
 namespace Sar.Simulator.Core;
 
-internal static class GeoMath
+public static class GeoMath
 {
     // IUGG mean WGS 84 Earth radius in meters.
     public const double EarthRadiusMeters = 6_371_008.8;
@@ -74,6 +74,28 @@ internal static class GeoMath
 
         // Guard against -0.0 or floating-point rounding reaching exactly 360.0.
         return normalized >= 360.0 || normalized == 0.0 ? 0.0 : normalized;
+    }
+
+    public static (double EastMeters, double NorthMeters) ToLocalMeters(GeoPoint origin, GeoPoint point)
+    {
+        var dLatRad = DegreesToRadians(point.Lat - origin.Lat);
+        var dLonRad = DegreesToRadians(point.Lon - origin.Lon);
+        var cosOriginLat = Math.Cos(DegreesToRadians(origin.Lat));
+
+        var northMeters = dLatRad * EarthRadiusMeters;
+        var eastMeters = dLonRad * EarthRadiusMeters * cosOriginLat;
+        return (eastMeters, northMeters);
+    }
+
+    public static GeoPoint FromLocalMeters(GeoPoint origin, double eastMeters, double northMeters)
+    {
+        var cosOriginLat = Math.Max(1e-12, Math.Cos(DegreesToRadians(origin.Lat)));
+        var dLatDeg = RadiansToDegrees(northMeters / EarthRadiusMeters);
+        var dLonDeg = RadiansToDegrees(eastMeters / (EarthRadiusMeters * cosOriginLat));
+
+        var latDeg = Math.Clamp(origin.Lat + dLatDeg, -90.0, 90.0);
+        var lonDeg = NormalizeLongitude(origin.Lon + dLonDeg);
+        return new GeoPoint(latDeg, lonDeg);
     }
 
     private static double NormalizeLongitude(double degrees)
