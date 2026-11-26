@@ -22,20 +22,47 @@ export function specOperations() {
   return operations;
 }
 
-/** A path with a random identifier for every parameter. */
-export const instantiate = (path) => path.replace(/\{[^}]+\}/g, () => crypto.randomUUID());
+/** The number of `operationId` entries of the specs: an independent count that the parsed operations must match. */
+export function specOperationCount() {
+  return specNames.reduce(
+    (sum, spec) =>
+      sum +
+      (readFileSync(`${specDir}${spec}.v1.yaml`, 'utf8').match(/^ {6}operationId:/gm) ?? []).length,
+    0,
+  );
+}
+
+/** A path with the given identifiers for its parameters (by name), a random one for the rest. */
+export const instantiate = (path, ids = {}) =>
+  path.replace(/\{([^}]+)\}/g, (_, name) => ids[name] ?? crypto.randomUUID());
 
 /**
- * The number of rows of the tables that a request could write, across the databases of the services. A rejected request must not change it.
- * (`security_events` and the identity read models are written by background jobs and are not part of it.)
+ * A fingerprint of the content of the tables a request could write, per database: the row count and a hash of every row (so an update is seen, and
+ * an insert and a delete cannot cancel each other). Background jobs write only `security_events`, the read models, and the processed-event tables,
+ * which are not part of it. A rejected request must not change it.
  */
 export async function stateOfDatabases() {
-  const statement =
-    "SELECT coalesce(sum(((xpath('/row/c/text()', query_to_xml(format('select count(*) as c from %I.%I', table_schema, table_name), false, true, '')))[1])::text::bigint), 0) FROM information_schema.tables WHERE table_type = 'BASE TABLE' AND table_name IN ('audit_entries', 'users', 'qualification_tags', 'incidents', 'participations', 'batches', 'reports')";
-  let total = 0;
-  for (const database of ['identity', 'operations', 'telemetry'])
-    total += Number((await sql(database, statement))[0][0]);
-  return total;
+  const tables = {
+    identity: ['users', 'audit_entries', 'qualification_tags', 'catalog_state', 'outbox'],
+    operations: ['incidents', 'participations', 'outbox'],
+    telemetry: ['batches', 'reports', 'participant_state', 'outbox'],
+  };
+  const state = {};
+  for (const [database, names] of Object.entries(tables))
+    for (const table of names) {
+      const schemas = await sql(
+        database,
+        `SELECT table_schema FROM information_schema.tables WHERE table_name = '${table}' AND table_schema NOT IN ('pg_catalog', 'information_schema')`,
+      );
+      for (const [schema] of schemas) {
+        const [[count, hash]] = await sql(
+          database,
+          `SELECT count(*), coalesce(md5(string_agg(md5(t::text), '' ORDER BY md5(t::text))), '') FROM ${schema}.${table} t`,
+        );
+        state[`${database}.${schema}.${table}`] = `${count}:${hash}`;
+      }
+    }
+  return state;
 }
 
 export function percentile(values, p) {

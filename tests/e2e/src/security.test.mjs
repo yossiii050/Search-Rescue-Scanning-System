@@ -3,9 +3,10 @@
 //  (b) how long a role assignment, a revocation, and a block take to reach a second session over REST and over the hub (NFR-104, p95 <= 10 s);
 //  (c) the logs of the services and the databases hold no credential and no token (NFR-602).
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { after, before, describe, it } from 'node:test';
+import { before, describe, it } from 'node:test';
 import { HubConnectionBuilder, LogLevel } from '@microsoft/signalr';
 import {
   apiAs,
@@ -16,12 +17,13 @@ import {
   seededAdmin,
   userIdOf,
 } from '@sar/demo/auth';
-import { edgeUrl, openIncident, sleep } from '@sar/demo/client';
+import { api, edgeUrl, openIncident, sleep } from '@sar/demo/client';
 import {
   databaseDumps,
   instantiate,
   SecretSet,
   serviceLogs,
+  specOperationCount,
   specOperations,
   statistics,
   stateOfDatabases,
@@ -52,6 +54,7 @@ async function login(username, pw) {
 
 let adminToken;
 let incident;
+let participation;
 
 before(async () => {
   const id = await userIdOf(seededAdmin.username);
@@ -61,6 +64,13 @@ before(async () => {
   adminToken = (await login(seededAdmin.username, seededAdmin.password)).access_token;
   incident = (await openIncident(`Security ${unique}`, 31.7683, 35.2137)).incidentId;
   secrets.add('registered user password', password);
+  // A real participation, so that a request that wrongly passed authorization would find its target and change something.
+  const created = await api('POST', `/v1/incidents/${incident}/simulated-participations`, {
+    requestId: crypto.randomUUID(),
+    displayName: 'Security target',
+  });
+  participation = created.participationId ?? created.id;
+  assert.ok(participation, 'a participation to aim at');
 });
 
 describe('(a) every endpoint of every spec', () => {
@@ -79,14 +89,23 @@ describe('(a) every endpoint of every spec', () => {
     const casual = (await login(casualName, password)).access_token;
     await apiAs(casual, 'GET', '/v1/me'); // provisions the profile before the state is measured
     const operations = specOperations();
-    assert.ok(operations.length >= 20, `the specs list ${operations.length} operations`);
+    assert.equal(
+      operations.length,
+      specOperationCount(),
+      'every operationId of the specs was parsed',
+    );
+    const ids = {
+      incidentId: incident,
+      participationId: participation,
+      userId: await userIdOf(casualName),
+    };
 
     const before = await stateOfDatabases();
     const failures = [];
     for (const { method, path } of operations) {
       const key = `${method} ${path}`;
       const body = ['POST', 'PUT', 'PATCH'].includes(method) ? {} : undefined;
-      const url = instantiate(path);
+      const url = instantiate(path, ids);
       const none = await apiAs(null, method, url, body);
       const malformed = await apiAs('not-a-token', method, url, body);
       const under = await apiAs(casual, method, url, body);
@@ -110,7 +129,11 @@ describe('(a) every endpoint of every spec', () => {
     }
 
     assert.deepEqual(failures, []);
-    assert.equal(await stateOfDatabases(), before, 'a rejected request changed a database');
+    assert.deepEqual(
+      await stateOfDatabases(),
+      before,
+      'a rejected request changed a table (its fingerprint differs)',
+    );
     console.log(
       `[security] (a) ${operations.length} operations of ${new Set(operations.map((o) => o.spec)).size} specs rejected without a token and with a Casual token; state unchanged`,
     );
@@ -169,7 +192,7 @@ describe('(b) permission propagation (NFR-104)', () => {
 
   it(`measures ${repetitions} repetitions of assignment, block, and revocation on REST and the hub`, async () => {
     const username = `propagation-${unique}`;
-    const userId = await registerUser(username, 'Propagation User', phone(), password);
+    const userId = await registerUser(username, `Propagation ${unique}`, phone(), password);
     const results = {
       assign: { rest: [], hub: [] },
       revoke: { rest: [], hub: [] },
@@ -188,7 +211,7 @@ describe('(b) permission propagation (NFR-104)', () => {
       let t0 = Date.now();
       assert.equal((await roleOf(userId, ['c2-operator'])).status, 200);
       const [assignRest, assignHub] = await Promise.all([
-        until(t0, async () => (await apiAs(session.access_token, 'GET', snapshot)).status !== 403),
+        until(t0, async () => (await apiAs(session.access_token, 'GET', snapshot)).status === 200),
         until(t0, () => subscribes(hub.connection)),
       ]);
       results.assign.rest.push(assignRest);
@@ -231,7 +254,12 @@ describe('(b) permission propagation (NFR-104)', () => {
       t0 = Date.now();
       assert.equal((await roleOf(userId, [])).status, 200);
       const [revokeRest, revokeHub] = await Promise.all([
-        until(t0, async () => (await apiAs(session.access_token, 'GET', snapshot)).status === 403),
+        until(
+          t0,
+          async () =>
+            (await apiAs(session.access_token, 'GET', snapshot)).reasonCode ===
+            'capability.missing',
+        ),
         until(t0, () => hub.state.closed),
       ]);
       results.revoke.rest.push(revokeRest);
@@ -259,7 +287,18 @@ describe('(b) permission propagation (NFR-104)', () => {
         fileURLToPath(
           new URL('../../../docs/performance/permission-propagation.json', import.meta.url),
         ),
-        `${JSON.stringify({ measuredAt: new Date().toISOString(), repetitions, budgetMs, summary }, null, 2)}\n`,
+        `${JSON.stringify(
+          {
+            measuredAt: new Date().toISOString(),
+            commit: execFileSync('git', ['rev-parse', '--short', 'HEAD']).toString().trim(),
+            environment: process.env.E2E_ENVIRONMENT ?? 'unspecified',
+            repetitions,
+            budgetMs,
+            summary,
+          },
+          null,
+          2,
+        )}\n`,
       );
     for (const [change, channels] of Object.entries(summary))
       for (const [channel, stats] of Object.entries(channels))
@@ -273,8 +312,23 @@ describe('(b) permission propagation (NFR-104)', () => {
 describe('(c) no credential or token in logs and databases (NFR-602)', () => {
   it('finds none in the logs of the services and in the data of the service databases', async () => {
     assert.ok(secrets.size > 20, `the scan knows ${secrets.size} secrets`);
+    // Positive control: the scan finds a planted secret, and the dump it reads really holds the data of this run.
+    const planted = new SecretSet();
+    const canary = `canary-${crypto.randomUUID()}`;
+    planted.add('planted', canary);
+    assert.deepEqual(
+      planted.findIn(`a log line with ${canary} inside`),
+      ['planted'],
+      'the scan finds a planted secret',
+    );
+    assert.deepEqual(planted.findIn('a clean log line'), [], 'no false positive');
+    const sources = [...(await serviceLogs()), ...(await databaseDumps())];
+    assert.ok(
+      sources.find((s) => s.source === 'database identity')?.text.includes(`Propagation ${unique}`),
+      "the identity dump holds this run's data",
+    );
     const findings = [];
-    for (const { source, text } of [...(await serviceLogs()), ...(await databaseDumps())]) {
+    for (const { source, text } of sources) {
       assert.ok(text.length > 0, `${source} is empty`);
       for (const label of secrets.findIn(text)) findings.push(`${label} in ${source}`);
     }
@@ -283,8 +337,4 @@ describe('(c) no credential or token in logs and databases (NFR-602)', () => {
       `[security] (c) ${secrets.size} credentials and token parts searched in the logs and databases: none found`,
     );
   });
-});
-
-after(() => {
-  // nothing to stop: the stack belongs to the caller
 });
