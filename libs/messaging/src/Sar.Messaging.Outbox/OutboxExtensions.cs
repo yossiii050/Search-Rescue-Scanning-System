@@ -37,6 +37,12 @@ public static class OutboxExtensions
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(envelope);
+        if (envelope.IncidentId == Guid.Empty && !EventSubjects.IsIncidentless(envelope.Type))
+        {
+            // Such an event can never be published; refuse it in the transaction of the change instead of blocking the relay forever.
+            throw new ArgumentException($"Event '{envelope.Type}' needs an incident id.", nameof(envelope));
+        }
+
         context.Set<OutboxMessage>().Add(new OutboxMessage
         {
             Id = envelope.Id,

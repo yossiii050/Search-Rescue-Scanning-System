@@ -112,7 +112,9 @@ internal sealed class KeycloakAdminClient(HttpClient http, IOptions<KeycloakOpti
             {
                 var status = response.StatusCode;
                 response.Dispose();
-                throw new KeycloakUnavailableException($"The Keycloak admin API answered {(int)status}.");
+                throw new KeycloakUnavailableException(status is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden
+                    ? $"The Keycloak admin API refused the service account ({(int)status}); check the client secret and the realm-management roles of identity-admin."
+                    : $"The Keycloak admin API answered {(int)status}.");
             }
 
             return response;

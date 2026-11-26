@@ -122,7 +122,8 @@ public sealed class ProvisioningJobsTests(InfrastructureFixture infra, KeycloakF
             await using var db = await Database.OpenAsync(connection);
             Assert.Equal(1, await db.ScalarAsync("SELECT count(*) FROM users WHERE 'system-administrator' = ANY(global_roles)"));
             Assert.Equal(1, await db.ScalarAsync("SELECT count(*) FROM audit_entries WHERE action = 'admin.seeded'"));
-            Assert.Equal(adminId, (await keycloak.FindUserIdAsync(username)));
+            Assert.Equal(adminId, await keycloak.FindUserIdAsync(username));
+            Assert.DoesNotContain(restarted.Logs, line => line.Contains(temporary, StringComparison.Ordinal) || line.Contains(keycloak.IdentityAdminClientSecret, StringComparison.Ordinal));
         }
 
         // NFR-602: the temporary password and the new password never reach a log line.

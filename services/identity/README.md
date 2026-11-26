@@ -50,3 +50,8 @@ dotnet test services/identity/Sar.Identity.sln
 ```
 
 Integration tests need PostgreSQL, NATS, and Keycloak: Testcontainers by default (the Compose images, `quay.io/keycloak/keycloak:26.4.0` with `deploy/keycloak/realm-sar.json` imported), or `SAR_TEST_POSTGRES`, `SAR_TEST_NATS_URL`, and `SAR_TEST_KEYCLOAK_URL` (including `/auth`) for servers that are already running.
+
+## Known limits
+
+- Reconciliation lists every Keycloak account on each run and filters by creation time here (the admin API has no created-since filter). Fine for one organization (ICD5-OP-1); revisit with the data-protection epic. An account without valid registration data is skipped and logged as a warning on every run it falls into the overlap window.
+- A `401` or `403` from the admin API (wrong secret, missing `realm-management` roles) is reported like an outage (`503 identity.keycloak-unavailable`); the log message names the cause.

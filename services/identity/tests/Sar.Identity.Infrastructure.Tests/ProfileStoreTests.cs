@@ -136,6 +136,30 @@ public sealed class ProfileStoreTests(InfrastructureFixture infra)
     }
 
     [Fact]
+    public async Task Seeding_survives_the_first_me_call_of_the_same_account_racing_it()
+    {
+        var connection = await NewDatabaseAsync();
+        var id = Guid.NewGuid();
+
+        var results = await Task.WhenAll(
+            Task.Run(async () =>
+            {
+                await using var db = Open(connection);
+                return (await Store(db).ProvisionAsync(NewProfile(id), CancellationToken.None)).Created;
+            }),
+            Task.Run(async () =>
+            {
+                await using var db = Open(connection);
+                return await Store(db).SeedAdministratorAsync(id, "Dana", "+972501234567", "system-administrator", CancellationToken.None);
+            }));
+
+        Assert.True(results[1]);
+        await using var read = Open(connection);
+        Assert.Equal(1, await read.Users.CountAsync());
+        Assert.True(await Store(read).AnyWithRoleAsync("system-administrator", CancellationToken.None));
+    }
+
+    [Fact]
     public async Task Seeding_does_nothing_when_an_administrator_exists()
     {
         var connection = await NewDatabaseAsync();

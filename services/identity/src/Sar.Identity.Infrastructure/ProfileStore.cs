@@ -51,6 +51,21 @@ internal sealed class ProfileStore(IdentityDbContext db, TimeProvider time) : IP
 
     public async Task<bool> SeedAdministratorAsync(Guid userId, string displayName, string phone, string role, CancellationToken cancellationToken)
     {
+        try
+        {
+            return await SeedOnceAsync(userId, displayName, phone, role, cancellationToken).ConfigureAwait(false);
+        }
+        catch (DbUpdateException error) when (error.InnerException is PostgresException { SqlState: UniqueViolation })
+        {
+            // The user's first /v1/me created the profile between our read and our insert (the advisory lock only orders seeders):
+            // nothing of the first attempt was committed, so a second attempt finds the profile and adds the role.
+            db.ChangeTracker.Clear();
+            return await SeedOnceAsync(userId, displayName, phone, role, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private async Task<bool> SeedOnceAsync(Guid userId, string displayName, string phone, string role, CancellationToken cancellationToken)
+    {
         // The advisory lock serializes instances that start at the same time: the second one sees the administrator of the first.
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
         await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({SeedLockKey})", cancellationToken).ConfigureAwait(false);
