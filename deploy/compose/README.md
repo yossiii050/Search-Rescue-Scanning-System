@@ -1,6 +1,6 @@
 # Docker Compose
 
-Local environment (ADR-0012 §5). Needs Docker Compose v2.30 or later (`--wait` with the one-shot `db-init` service; v5 was used). Three profiles:
+Local environment (ADR-0012 §5). Needs **Docker Compose v2.30 or later** (`--wait` with the one-shot `db-init` service; v5 was used). Three profiles:
 
 | Profile    | Starts                                                                                          |
 | ---------- | ----------------------------------------------------------------------------------------------- |
@@ -12,6 +12,12 @@ Local environment (ADR-0012 §5). Needs Docker Compose v2.30 or later (`--wait` 
 docker compose -f deploy/compose/compose.yaml --profile infra up -d             # infrastructure only
 docker compose -f deploy/compose/compose.yaml --profile full up -d --build --wait   # everything (first build takes minutes)
 ```
+
+### Windows notes
+
+- **Docker Desktop with WSL2:** Make sure Docker Desktop is running ("Engine running") with the WSL 2 backend enabled.
+- **`DOCKER_HOST` must be empty:** A set `DOCKER_HOST` environment variable prevents `docker compose` from reaching the Docker Desktop engine (`echo $env:DOCKER_HOST` in PowerShell / `echo "$DOCKER_HOST"` in Git Bash must be empty).
+- **Compose v2.30+:** Check `docker compose version` (`v2.30` or later, or `v5.x` in current Docker Desktop releases).
 
 | Service                  | Host port (all bind to 127.0.0.1) | Purpose                                                                           |
 | ------------------------ | --------------------------------- | --------------------------------------------------------------------------------- |
@@ -25,7 +31,12 @@ docker compose -f deploy/compose/compose.yaml --profile full up -d --build --wai
 
 **Development only.** The services run with `ASPNETCORE_ENVIRONMENT=Development` and the development authentication handler (D5, `libs/authorization`): anyone who can reach a service can act as the configured principals (`controller`, `simulator`). Published ports therefore bind to `127.0.0.1`. Never expose this environment to a network. The `c2-web` image has the token `dev:controller` baked in (`VITE_DEV_ACCESS_TOKEN`).
 
-Stop with `docker compose -f deploy/compose/compose.yaml --profile full down`; add `--volumes` to also drop the stored data. Default credentials are for local development only; override them through `.env` (see `.env.example`). The demo script and the smoke test are in [`tools/demo`](../../tools/demo/README.md); the demo runbook is [docs/runbooks/sprint-02-demo.md](../../docs/runbooks/sprint-02-demo.md).
+Stop with `docker compose -f deploy/compose/compose.yaml --profile full down`; add `--volumes` to also drop the stored data. Default credentials are for local development only; override them through `.env` (see `.env.example`).
+
+- Demo script and smoke test: [`tools/demo`](../../tools/demo/README.md)
+- Sprint 1 (recorded feed) and Sprint 2 (live feed) demo runbook: [docs/runbooks/sprint-02-demo.md](../../docs/runbooks/sprint-02-demo.md)
+- Restart and fault-isolation scenarios (S2-22, nightly workflow `.github/workflows/e2e-faults.yml`): [`tests/e2e`](../../tests/e2e/README.md)
+- NFR-101 location display latency report (S2-21, p50 = 656 ms, p95 = 946 ms ≤ 2 s at 50 searchers): [docs/performance/c2-latency.md](../../docs/performance/c2-latency.md)
 
 ## Verification record: S0-04 (re-verified in S2-20)
 
