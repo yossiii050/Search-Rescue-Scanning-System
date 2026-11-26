@@ -1,12 +1,14 @@
 # @sar/e2e
 
-End-to-end restart and fault-isolation scenarios on the Compose environment (S2-22, `docs/conventions/dotnet.md` §11 rule 7). They are not unit tests: they need the stack and take several minutes, so the script is called `e2e`, not `test`, and the Node CI does not run it.
+End-to-end restart and fault-isolation scenarios on the Compose environment (S2-22, `docs/conventions/dotnet.md` §11 rule 7). They are not unit tests: they need the stack and take several minutes, so the script is called `e2e`, not `test`, and the PR Node CI does not run it. In GitHub Actions they run nightly (`03:17 UTC`) and on demand via `workflow_dispatch` in [`.github/workflows/e2e-faults.yml`](../../.github/workflows/e2e-faults.yml). For interactive manual execution of the same fault steps in the browser, see the [Sprint 1 and Sprint 2 demo runbook](../../docs/runbooks/sprint-02-demo.md) (§3.5 and §3.6).
 
 ```bash
 docker compose -f deploy/compose/compose.yaml --profile services up -d --build --wait
 npm ci
 npm run e2e -w @sar/e2e
 ```
+
+On Windows, make sure Docker Desktop with the WSL 2 backend is running, `DOCKER_HOST` is empty (`echo $env:DOCKER_HOST` in PowerShell), and Docker Compose is v2.30 or later.
 
 Each scenario opens an incident, starts a seeded simulator run (8 searchers, one upload per second), connects a C2 client, and then disturbs the stack:
 
