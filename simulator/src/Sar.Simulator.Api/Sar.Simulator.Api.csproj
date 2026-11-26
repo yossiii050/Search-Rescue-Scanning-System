@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <!-- The simulator is a pure client of the public contracts (ADR-0011): no service project, no database, no bus. -->
+    <ProjectReference Include="..\Sar.Simulator.Core\Sar.Simulator.Core.csproj" />
+    <ProjectReference Include="..\..\..\libs\hosting\src\Sar.Hosting\Sar.Hosting.csproj" />
+    <ProjectReference Include="..\..\..\libs\authorization\src\Sar.Authorization\Sar.Authorization.csproj" />
+    <ProjectReference Include="..\..\..\libs\contracts\src\Sar.Contracts\Sar.Contracts.csproj" />
+  </ItemGroup>
+</Project>
