@@ -32,7 +32,6 @@ public class AggregateTests
     [Fact]
     public void Ac1_two_searchers_sweeping_the_same_strip_do_not_double_the_percentage()
     {
-        var one = Aggregate(Rect(-200, -10, 200, 10));
         var track = Walk(81, stepM: 5, stepSeconds: 4, startEast: -200);
         var itemsA = CoverageItems.Build(Guid.NewGuid(), Analyze(track), BucketSeconds);
         var itemsB = CoverageItems.Build(Guid.NewGuid(), Analyze(track.Select(p => p with { SourceId = "other" })), BucketSeconds);
@@ -44,7 +43,7 @@ public class AggregateTests
 
         Assert.Equal(single.Statistics().CoveredPct, both.Statistics().CoveredPct, 6);
         Assert.True(single.Statistics().CoveredPct > 1);
-        Assert.NotEmpty(one.Items);
+        Assert.NotEmpty(both.Items);
     }
 
     [Fact]
@@ -77,6 +76,57 @@ public class AggregateTests
             AssertSameArea(all, aggregate.All, $"all, seed {seed}, step {step}");
             AssertSameArea(normal, aggregate.Normal, $"normal, seed {seed}, step {step}");
         }
+    }
+
+    [Theory]
+    [MemberData(nameof(Seeds))]
+    public void Ac2_the_incremental_unions_also_equal_a_full_recomputation_for_real_buffered_items(int seed)
+    {
+        var random = new Random(seed * 31);
+        var aggregate = new CoverageAggregate(Circle500);
+        var participations = Enumerable.Range(0, 4).Select(_ => Guid.NewGuid()).ToArray();
+        var known = new HashSet<Guid>();
+
+        for (var step = 0; step < 25; step++)
+        {
+            // A rotated, round-capped walk (real engine output) for a random participation; sometimes a removal.
+            var heading = random.NextDouble() * 2 * Math.PI;
+            var startX = (random.NextDouble() * 600) - 300;
+            var startY = (random.NextDouble() * 600) - 300;
+            var points = Enumerable.Range(0, 12).Select(i =>
+                Point(i * 4, startX + (Math.Cos(heading) * i * 5), startY + (Math.Sin(heading) * i * 5), lowAccuracy: random.NextDouble() < 0.3, seq: i)).ToList();
+            var items = CoverageItems.Build(participations[random.Next(participations.Length)], Analyze(points), BucketSeconds);
+            var removed = known.Where(_ => random.NextDouble() < 0.1).ToList();
+
+            aggregate.Apply(items, removed);
+            foreach (var id in removed)
+            {
+                known.Remove(id);
+            }
+
+            foreach (var item in items)
+            {
+                known.Add(item.ItemId);
+            }
+
+            var (all, normal) = CoverageAggregate.Recompute(aggregate.Items);
+            AssertSameArea(all, aggregate.All, $"real all, seed {seed}, step {step}");
+            AssertSameArea(normal, aggregate.Normal, $"real normal, seed {seed}, step {step}");
+        }
+    }
+
+    [Fact]
+    public void Ac2_items_that_only_touch_the_changed_region_at_an_edge_or_a_corner_keep_the_union_exact()
+    {
+        var aggregate = Aggregate(Rect(0, 0, 100, 100), Rect(100, 0, 200, 100), Rect(200, 100, 300, 200));
+        // Adjacent along an edge, and touching at a corner: no double count, no sliver.
+        Assert.Equal(30000, aggregate.All.Area, 6);
+
+        aggregate.Apply([Rect(100, 0, 200, 100, id: aggregate.Items.Skip(1).First().ItemId)], []);
+        Assert.Equal(30000, aggregate.All.Area, 6);
+
+        aggregate.Apply([Rect(0, 0, 0, 0)], []); // degenerate item: no area, no exception
+        Assert.Equal(30000, aggregate.All.Area, 6);
     }
 
     public static IEnumerable<object[]> Seeds() => Enumerable.Range(1, 25).Select(s => new object[] { s });
@@ -221,7 +271,7 @@ public class AggregateTests
         var aggregate = Aggregate(Rect(-100, -100, 100, 100));
         var exact = aggregate.Gaps(simplifyToleranceM: 0);
         var simple = aggregate.Gaps();
-        Assert.True(DiscreteHausdorffDistance.Distance(exact, simple) <= TransportGeometry.GapsToleranceM + 1e-9);
+        Assert.True(DiscreteHausdorffDistance.Distance(exact, simple, 0.01) <= TransportGeometry.GapsToleranceM + 1e-9);
     }
 
     // AC 6: simplification (rule 15).
@@ -233,7 +283,7 @@ public class AggregateTests
         var item = Items(points).Select(i => i.Geometry).First();
 
         var simplified = TransportGeometry.Simplify(item);
-        Assert.True(DiscreteHausdorffDistance.Distance(item, simplified) <= TransportGeometry.ItemToleranceM + 1e-9);
+        Assert.True(DiscreteHausdorffDistance.Distance(item, simplified, 0.01) <= TransportGeometry.ItemToleranceM + 1e-9);
         Assert.True(simplified.NumPoints <= item.NumPoints);
         Assert.True(simplified.IsValid);
     }
@@ -254,7 +304,7 @@ public class AggregateTests
         // Back in the plane the result is within the tolerance plus the rounding (about 1 cm).
         var back = TransportGeometry.ToTransport(item, Projection).Copy();
         back.Apply(new ForwardFilter());
-        Assert.True(DiscreteHausdorffDistance.Distance(item, back) <= TransportGeometry.ItemToleranceM + 0.05);
+        Assert.True(DiscreteHausdorffDistance.Distance(item, back, 0.01) <= TransportGeometry.ItemToleranceM + 0.05);
     }
 
     private sealed class ForwardFilter : ICoordinateSequenceFilter
@@ -271,12 +321,15 @@ public class AggregateTests
         }
     }
 
-    // AC 7: FR-610.
+    // AC 7: FR-610. The type has no way to express "not an estimate"; the wire-level isEstimate is built in S3-06.
     [Fact]
-    public void Ac7_statistics_are_always_an_estimate()
+    public void Ac7_statistics_carry_the_estimate_flag_as_a_constant_that_cannot_be_false()
     {
-        Assert.True(CoverageStatistics.IsEstimate);
-        Assert.True(Aggregate(Rect(0, 0, 10, 10)).Statistics() is { } stats && CoverageStatistics.IsEstimate && stats.CoveredPct > 0);
+        var field = typeof(CoverageStatistics).GetField(nameof(CoverageStatistics.IsEstimate));
+        Assert.NotNull(field);
+        Assert.True(field.IsLiteral, "IsEstimate must be a compile-time constant");
+        Assert.True((bool)field.GetRawConstantValue()!);
+        Assert.DoesNotContain(typeof(CoverageStatistics).GetConstructors().SelectMany(c => c.GetParameters()), p => p.ParameterType == typeof(bool));
     }
 
     [Fact]
