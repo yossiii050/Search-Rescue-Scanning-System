@@ -29,11 +29,19 @@ public sealed class InvalidCursorException : Exception
     }
 }
 
+/// <summary>One record of the security event log (NFR-605, ADR-0019 rule 9). Never holds a credential, a token, or free text.</summary>
+public sealed record SecurityEventRecord(Guid EventId, DateTimeOffset Time, string Kind, Guid? UserId, string? ClientId, string? SourceAddress, string? ReasonCode, string? ExternalId = null);
+
+public sealed record SecurityEventFilter(Guid? UserId, string? Kind, DateTimeOffset? From, DateTimeOffset? To);
+
 /// <summary>Read side of the administration view (FR-114) and the audit trail (FR-115). Read-only projections.</summary>
 public interface IAdministrationQueries
 {
     /// <summary>Users whose display name or phone contains <paramref name="query"/> (substring, case-insensitive), optionally of one status, oldest registration first.</summary>
     Task<Page<UserProfile>> SearchUsersAsync(string? query, string? status, string? cursor, int limit, CancellationToken cancellationToken);
+
+    /// <summary>Security events, newest first (NFR-605).</summary>
+    Task<Page<SecurityEventRecord>> ListSecurityEventsAsync(SecurityEventFilter filter, string? cursor, int limit, CancellationToken cancellationToken);
 
     /// <summary>Audit entries, newest first.</summary>
     Task<Page<AuditRecord>> ListAuditAsync(AuditFilter filter, string? cursor, int limit, CancellationToken cancellationToken);

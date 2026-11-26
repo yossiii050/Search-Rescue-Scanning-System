@@ -39,6 +39,15 @@ Each change commits the profile (or catalog), one audit entry with old and new v
 
 Blocking the last active holder of a role-management capability is refused with `409 roles.last-admin` (OQ-031). Block, unblock, and role changes share one lock. The `security_events` table is created here for the `session-revoked` event; S4-08 adds the Keycloak event puller and `GET /v1/security-events`.
 
+## S4-08: security event log
+
+`SecurityEventJob` pulls the login events of Keycloak (`LOGIN`, `LOGIN_ERROR`, `CLIENT_LOGIN`, `CLIENT_LOGIN_ERROR`, `REFRESH_TOKEN_ERROR`, the two lockout events) every `Sar:Identity:SecurityEvents:Interval` (10 s) into `security_events` (kinds `login-succeeded`, `login-failed`, `login-locked`, `token-refresh-failed`; `session-revoked` is written by `identity` itself on block and credential reset). Each record has time, user if known, client, source address, and a catalog reason code; a wrong password and an unknown user share `login.invalid-credentials` (FR-102 AC 2). Only these fields are read from Keycloak: the event `details` (which can hold a login name), credentials, and tokens are never read, stored, or logged (NFR-602).
+
+- **Once per event:** the key is the Keycloak event id (a hash of its fields when Keycloak sends none) and the insert is `ON CONFLICT DO NOTHING`, so an overlap of `Sar:Identity:SecurityEvents:Overlap` (2 min) between pulls loses and duplicates nothing.
+- **Keycloak down:** the pull fails, the checkpoint stays, and the next successful pull reads the whole period again (Keycloak keeps events 7 days; the admin API filters by day, the exact cut is made here).
+- `GET /v1/security-events` (`audit.view`): filters `userId`, `kind`, `from`, `to`, cursor paging, newest first. Read-only; the table is append-only like the audit trail.
+- Rejections by `libs/authorization` are structured `Sar.Security` log records of every service, not table rows (ADR-0019 rule 11).
+
 ## Structure
 
 | Project                       | Role                                                                                                                                |
@@ -61,6 +70,7 @@ Blocking the last active holder of a role-management capability is refused with 
 | `Sar:Authorization:Bearer:*`                                                    | Yes in a deployment |                                 | Token validation (`Authority` is the realm issuer URL), see `libs/authorization/README.md`                                 |
 | `Sar:Identity:InitialAdministrator:Username`                                    | No                  | empty (no seeding)              | Login of the administrator to seed (FR-104). Set it on every new deployment                                                |
 | `Sar:Identity:InitialAdministrator:Phone` / `TemporaryPassword` / `DisplayName` | With a username     |                                 | E.164 phone, temporary password (at least 8 characters, from a secret, never logged), display name (default: the username) |
+| `Sar:Identity:SecurityEvents:Enabled` / `Interval` / `Overlap`                  | No                  | `true` / 10 s / 2 min           | The periodic pull of Keycloak login events                                                                                 |
 | `Sar:Identity:Reconciliation:Enabled` / `Interval` / `Overlap`                  | No                  | `true` / 5 min / 10 min         | The periodic provisioning of accounts that never called `identity`                                                         |
 
 ## Migrations and tests
