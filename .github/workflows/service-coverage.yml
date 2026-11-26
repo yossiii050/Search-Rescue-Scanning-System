@@ -1,0 +1,26 @@
+name: coverage
+
+# coverage service (S3-03, S3-04). Built from S3-04 on: the pure engine project and its tests.
+on:
+  pull_request:
+    paths:
+      - 'services/coverage/**'
+      - 'libs/**'
+      - 'contracts/**'
+      - 'Directory.*.props'
+      - 'global.json'
+      - '.editorconfig'
+      - '.github/workflows/service-coverage.yml'
+      - '.github/workflows/_dotnet-service.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  coverage:
+    uses: ./.github/workflows/_dotnet-service.yml
+    with:
+      path: services/coverage
+      solution: Sar.Coverage.sln
+      # The Dockerfile arrives with the service host (S3-03).
+      dockerfile: ''

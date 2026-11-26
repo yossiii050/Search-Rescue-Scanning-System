@@ -11,6 +11,8 @@ node_modules/
 dist/
 build/
 coverage/
+# The `coverage` service lives in services/coverage (test-coverage output is ignored elsewhere)
+!services/coverage/
 *.tsbuildinfo
 .expo/
 

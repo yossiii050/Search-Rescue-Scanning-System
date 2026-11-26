@@ -1,0 +1,23 @@
+# coverage
+
+Swept-area coverage of an incident (architecture §6.3, ADR-0018). **Sprint 3:** S3-04 (this pure engine), S3-05 (aggregates, statistics, gaps), S3-03 (service skeleton, read models, intake), S3-06 (processing cycle, events, snapshot), S3-07 (raw-track endpoint).
+
+## S3-04: coverage engine (`src/Sar.Coverage.Engine`)
+
+Pure geometry, no I/O, no `Sar.*` references; the only dependency is NetTopologySuite (BSD-3-Clause). ADR-0018 rules 1–9:
+
+| Rule | Type                                                                                      | Behavior                                                                                                                                                                                                                       |
+| ---- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1    | `IProjection`, `AeqdProjection`                                                           | Azimuthal Equidistant projection centered on the incident's projection origin. Spherical formulas with the Gaussian mean radius at the origin latitude: exact area scale at the origin, length error below about 0.4% over a few km |
+| 2, 3 | `TrackAnalyzer`                                                                           | Point statuses `used`, `low-accuracy`, `excluded-accuracy`, `excluded-jump`, `outside-window`; the jump rule uses the previous kept point and the next candidate                                                                |
+| 4    | `TrackAnalyzer`                                                                           | Segments between kept points: `coverage`, `gap` (time or distance), `over-foot-speed`; a segment is low-accuracy if either end is                                                                                             |
+| 5    | `CoverageSettingsHistory`                                                                 | Parameters in effect at the segment's start `deviceTime`                                                                                                                                                                       |
+| 6, 7 | `CoverageItems`, `ItemIds`                                                                | One item per `(participation, bucket, quality)`: union of the buffered coverable runs (round caps, 8 quadrant segments); a kept point without a coverable segment gives a disc of radius W/2; id = UUIDv5                       |
+| 8    | `DirtyRange`                                                                              | Buckets from the second kept point before a new point to the second kept point after it; a window change marks the overlapping buckets                                                                                         |
+| 9    | all of the above are pure functions of the point set, the settings history, and the windows | Arrival order never changes the result; shuffled-arrival and incremental-recompute property tests                                                                                                                              |
+
+Choices not spelled out in the ADR (recorded in OQ-023): a segment belongs to the bucket of its start time; without a previous kept point a point is never an impossible jump; two reports at the same time and place have speed 0, at the same time and another place an infinite speed; the gap rule is checked before the speed rule. Geometry is returned in the local plane; `CoverageItems.ToWgs84` converts to `[lon, lat]`. Rounding to 7 decimals and simplification for transport (rule 15) are S3-05.
+
+```bash
+dotnet test services/coverage/Sar.Coverage.sln
+```
