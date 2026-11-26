@@ -1,0 +1,2 @@
+# False positive: a JDBC URL with a host name and no credentials (removed in the next commit of the same PR).
+0b384210e33d41d54fc8bafecdacbbfd76498a7e:deploy/compose/compose.yaml:generic-api-key:101

@@ -1,0 +1,11 @@
+{
+  "name": "@sar/keycloak-check",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Static test of deploy/keycloak/realm-sar.json and a live check of a running Keycloak (S4-02).",
+  "type": "module",
+  "scripts": {
+    "test": "node --test src/realm.test.mjs",
+    "check:live": "node src/live-check.mjs"
+  }
+}
