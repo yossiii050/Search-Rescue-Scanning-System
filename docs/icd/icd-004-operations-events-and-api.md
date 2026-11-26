@@ -2,14 +2,21 @@
 
 | Field | Value |
 |---|---|
-| Version | Draft v0.1 (Sprint 2 subset) |
-| Date | 2026-11-25 |
+| Version | Draft v0.2 (Sprint 3 subset) |
+| Date | 2026-11-26 |
 | Provider | `operations` |
-| Consumers | Bus events: `telemetry`, `realtime-gateway`. API: `simulator`, demo tooling, later the C2 and the mobile app (through the edge gateway) |
+| Consumers | Bus events: `telemetry`, `coverage`, `realtime-gateway`. API: `simulator`, demo tooling, later the C2 and the mobile app (through the edge gateway) |
 | Spec | `contracts/openapi/operations.v1.yaml` (API, extends the existing snapshot spec); `contracts/asyncapi/bus-operations.v1.yaml` (events, new); shared schemas in `contracts/schemas/` |
-| Related | ADR-0002, ADR-0003, ADR-0004, ADR-0011, ADR-0013, ADR-0015, ADR-0016; ICD-001 §2.3, ICD-002 §4, §5.4, §5.5, ICD-003 §1, §4; FR-201, FR-202, FR-207, FR-307, FR-308, FR-513, FR-515, FR-516; NFR-104, NFR-402, NFR-803; architecture DD-4 |
+| Related | ADR-0002, ADR-0003, ADR-0004, ADR-0011, ADR-0013, ADR-0015, ADR-0016; ICD-001 §2.3, ICD-002 §4, §5.4, §5.5, ICD-003 §1, §4; ADR-0018; FR-201, FR-202, FR-207, FR-307, FR-308, FR-513, FR-515, FR-516, FR-601, FR-612; NFR-104, NFR-402, NFR-803; architecture DD-4 |
 
 This ICD resolves **DD-4a**: the `sar.operations.*` events that `telemetry` and `realtime-gateway` need in Sprint 2, and the minimal `operations` API needed to run an Exercise incident with simulated searchers. **DD-4b** (field real-time hub `/hubs/field`, alerts, teams, tasks, incident closure) is deferred to later revisions.
+
+### Change Log
+
+| Version | Date | Change |
+|---|---|---|
+| 0.1 | 2026-11-25 | Sprint 2 subset (DD-4a). |
+| 0.2 | 2026-11-26 | Sprint 3 planning (additive): per-incident coverage settings with history (§2.2, NFR-402, FR-612), optional initial values when opening an incident (§1.2), new endpoint to change them (§1.6), `coverage` added as a consumer. |
 
 Common conventions (time, coordinates, catalogs, errors, classification) follow the ICD README. Req. column rule: a field that is not marked optional is required.
 
@@ -24,6 +31,7 @@ Common conventions (time, coordinates, catalogs, errors, classification) follow 
 | `POST` | `/v1/incidents` | `incidents.create` | Open an incident (FR-201, FR-202, FR-207 AC 1). |
 | `GET` | `/v1/c2/incidents/{incidentId}/operations-snapshot` | `c2.view` | Operations snapshot (ICD-002 §4, unchanged). |
 | `POST` | `/v1/incidents/{incidentId}/simulated-participations` | `simulation.manage` (scope `E`) | Create a simulated participation (FR-513 AC 3, AC 5; ADR-0011 §4). |
+| `PUT` | `/v1/incidents/{incidentId}/coverage-settings` | `incidents.settings.edit` | Change the incident's coverage settings (FR-612, NFR-402). Added in v0.2. |
 | `POST` | `/v1/participations/{participationId}/state` | `simulation.manage` (scope `E`) for simulated participations; `scan.operate` on an owned participation (planned, mobile sprint) | Change the participation state (FR-307 subset). |
 
 No synchronous calls between services are introduced by this ICD (ADR-0002 rule 2).
@@ -37,10 +45,11 @@ Request `OpenIncidentRequest`:
 | `name` | string (1–200) | Yes | Pers | Incident name. |
 | `primaryReferencePoint` | `{ lat, lon }` | Yes | Pers | Location of the primary reference point (type, time, and source are completed later, FR-201 AC 3). |
 | `mode` | string | Optional | Int | `exercise` or `real`. When absent, the deployment's default mode is used. |
+| `coverageSettings` | `CoverageSettingsInput` | Optional | Int | Initial coverage settings (§1.6). Absent fields take the deployment defaults. Added in v0.2. |
 
 Processing:
 1. The incident is created in state `open`, with a new `incidentId`, `openedAt`, mode, and the default search area: a circle centered on the primary reference point with the configured default radius (FR-201 AC 1, FR-207 AC 1).
-2. Incident settings are initialized from the deployment defaults (NFR-402), see §2.2.
+2. Incident settings are initialized from the deployment defaults (NFR-402), see §2.2; coverage settings from `coverageSettings` where given. Values outside the allowed limits are rejected (`422 settings.out-of-range`).
 3. The incident and its `incident-updated` event are committed in one transaction (outbox, ADR-0003). The operations-stream sequence is assigned in the same transaction (§3).
 4. Recording the opening in the event log (FR-201 AC 4) is deferred until the Event Log module exists (Sprint 5).
 
@@ -50,6 +59,7 @@ Response `201 Created`: `IncidentSummary` (ICD-002 §5.5), `Location: /v1/incide
 |---|---|---|
 | `400` | `request.schema-invalid` | Missing name or reference point, or malformed body (FR-201 AC 2). |
 | `422` | `incident.mode-not-allowed` | The requested mode is not allowed by deployment configuration (FR-202 AC 1; v1 allows only `exercise`). |
+| `422` | `settings.out-of-range` | A coverage setting is outside its allowed limits (FR-612 AC 2). Problem Details include `field`. Added in v0.2. |
 
 ### 1.3 `POST /v1/incidents/{incidentId}/simulated-participations`
 
@@ -101,6 +111,32 @@ Response `200 OK`: `Participation` (§1.5).
 | `isSimulated` | boolean | Yes | Int | |
 | `version` | int | Yes | Int | ADR-0015. |
 
+### 1.6 `PUT /v1/incidents/{incidentId}/coverage-settings`
+
+Added in v0.2. Request `ChangeCoverageSettingsRequest`: `{ settings: CoverageSettingsInput, expectedVersion }` (incident `version`, ADR-0015).
+
+`CoverageSettingsInput` (all fields optional; an absent field keeps its current value):
+
+| Field | Type | Default (NFR-402 *initial*) | Allowed range (deployment configuration, initial) | Description |
+|---|---|---|---|---|
+| `sweepWidthM` | number | 20 | 2–200 | Incident default sweep width (FR-601, FR-612). |
+| `rejectionAccuracyM` | number | 50 | 5–500, and > `lowAccuracyThresholdM` | Reports with worse accuracy add no coverage (FR-603). |
+| `onFootSpeedThresholdKmh` | number | 10 | 2–50 | FR-604. |
+| `maxPlausibleSpeedKmh` | number | 150 | 20–1000, and > `onFootSpeedThresholdKmh` | FR-603. |
+| `gapTimeSec` | number | 120 | 10–3600 | FR-606. |
+| `gapDistanceM` | number | 100 | 5–5000 | FR-606. |
+
+Processing: the change is committed with a new entry in the coverage settings history, `effectiveFrom` = commit time (server), and the incident `version` is incremented. The change applies to coverage recorded after `effectiveFrom`; earlier coverage keeps its values (FR-612 AC 1). The `lowAccuracyThresholdM` stays in `IncidentTelemetrySettings` (§2.2): it is applied at ingestion by `telemetry`, and `coverage` uses each report's `lowAccuracy` flag (ADR-0018 rule 2). Changing telemetry settings is not part of v0.2.
+
+Response `200 OK`: `IncidentSummary` (ICD-002 §5.5).
+
+| Status | `reasonCode` | Meaning |
+|---|---|---|
+| `404` | `incident.not-found` | |
+| `409` | `concurrency.version-conflict` | As in §1.4. |
+| `422` | `settings.out-of-range` | As in §1.2. |
+| `422` | `incident.not-open` | |
+
 ---
 
 ## 2. Bus Events
@@ -119,7 +155,7 @@ Subject pattern: `sar.operations.<event-name>.<incidentId>`.
 
 ### 2.2 `sar.operations.incident-updated.v1`
 
-Published on every change to an incident (in Sprint 2: creation only). Consumers: `telemetry` (settings, closure), `realtime-gateway` (forwarded as ICD-002 `incident.updated.v1`).
+Published on every change to an incident (creation; coverage-settings change since v0.2). Consumers: `telemetry` (settings, closure), `coverage` (search area, coverage settings history, projection origin; ADR-0018), `realtime-gateway` (forwarded as ICD-002 `incident.updated.v1`).
 
 | Field | Type | Req. | Class | Description |
 |---|---|---|---|---|
@@ -127,6 +163,7 @@ Published on every change to an incident (in Sprint 2: creation only). Consumers
 | `openedAt` | time | Yes | Int | |
 | `closedAt` | time | Optional | Int | Present once the incident is closed (FR-214; not produced in Sprint 2). |
 | `settings` | `IncidentTelemetrySettings` | Yes | Int | See below. |
+| `coverageSettingsHistory` | array of `CoverageSettingsEntry` | Optional | Int | All coverage settings versions in ascending `effectiveFrom` order; the first entry has `effectiveFrom` = `openedAt`. Optional in the v1 schema (additive); always sent by v0.2+ producers. Added in v0.2. |
 
 `IncidentTelemetrySettings` (per-incident, NFR-402; FR-504):
 
@@ -140,13 +177,15 @@ Published on every change to an incident (in Sprint 2: creation only). Consumers
 | `lowBatteryPct` | number 0..100 | Yes | FR-510. Default 20. |
 | `criticalBatteryPct` | number 0..100 | Yes | FR-510. Default 10. |
 
-The device-side values (`samplingIntervalSec`, `uploadIntervalSec`, thresholds) reach devices through the ICD-001 downlink `config`; this event is how `telemetry` learns them. Coverage thresholds (rejection accuracy, speeds, gap time and distance) are added in the coverage sprint (additive).
+`CoverageSettingsEntry`: `effectiveFrom` (time) plus every field of `CoverageSettingsInput` (§1.6), all required. The history is self-contained (§2.1): a consumer never needs earlier events to know which values applied at a given time.
 
-Gateway mapping: `incident.updated.v1.data` = `incident`. `settings`, `openedAt`, and `closedAt` are not forwarded.
+The device-side values (`samplingIntervalSec`, `uploadIntervalSec`, thresholds) reach devices through the ICD-001 downlink `config`; this event is how `telemetry` learns them. Coverage thresholds are in `coverageSettingsHistory` (v0.2).
+
+Gateway mapping: `incident.updated.v1.data` = `incident`. `settings`, `coverageSettingsHistory`, `openedAt`, and `closedAt` are not forwarded.
 
 ### 2.3 `sar.operations.participation-upserted.v1`
 
-Published on every change to a participation. Consumers: `telemetry` (participation-to-incident mapping and collection windows, ICD-001 §2.3 rule 3, ICD-003 §4), `realtime-gateway` (forwarded as ICD-002 `participant.upserted.v1`).
+Published on every change to a participation. Consumers: `telemetry` (participation-to-incident mapping and collection windows, ICD-001 §2.3 rule 3, ICD-003 §4), `coverage` (windows that count as coverage, attribution; ADR-0018 rule 2), `realtime-gateway` (forwarded as ICD-002 `participant.upserted.v1`).
 
 | Field | Type | Req. | Class | Description |
 |---|---|---|---|---|
@@ -175,7 +214,7 @@ Gateway mapping: `participant.upserted.v1.data` = `ParticipantSummary` (ICD-002 
 ---
 
 ## 4. Planned (later revisions, DD-4b)
-Field real-time hub `/hubs/field`; incident edit and close commands; reference points; subjects (non-sensitive); teams and appointments; tasks and assignments; alerts and downlink queue events (`sar.operations.downlink-enqueued`, `sar.operations.alert-raised`); user participation flows (join, approval, check-out by the user); event-log entries.
+Field real-time hub `/hubs/field`; incident edit and close commands (other than coverage settings); telemetry settings changes; reference points; subjects (non-sensitive); teams and appointments; tasks and assignments; alerts and downlink queue events (`sar.operations.downlink-enqueued`, `sar.operations.alert-raised`); user participation flows (join, approval, check-out by the user); event-log entries.
 
 ## 5. Open Points
 
@@ -183,3 +222,4 @@ Field real-time hub `/hubs/field`; incident edit and close commands; reference p
 |---|---|---|
 | ICD4-OP-1 | `collectionWindows` grows with every Scanning/Paused toggle; size is bounded in practice but not by contract. | Measure in Sprint 2 simulator runs; if needed, add a compaction rule (additive) in a later revision. |
 | ICD4-OP-2 | Default search-area radius value. | Deployment configuration; initial value set in `operations` configuration (documented in its README) until the field-statistics question (SRS OQ-S6) gives a basis. |
+| ICD4-OP-3 | `collectionWindows` has no kind. Until safety tracking exists every window is a Scanning window, which `coverage` counts (ADR-0018 rule 2). | Add an optional `kind` (`scanning`, `safety`) to the window object (additive) in the revision that introduces safety tracking (FR-515); absent means `scanning`. |

@@ -2,12 +2,12 @@
  
 | Field | Value |
 |---|---|
-| Version | Draft v0.2 |
-| Date | 2026-11-25 |
+| Version | Draft v0.3 |
+| Date | 2026-11-26 |
 | Provider | `realtime-gateway` (live messages); `telemetry`, `coverage`, `operations` (snapshots), through the edge gateway |
 | Consumer | C2 web app |
 | Spec | `contracts/asyncapi/c2-realtime.v1.yaml` (live messages); snapshot endpoints in the provider specs `contracts/openapi/telemetry.v1.yaml`, `contracts/openapi/coverage.v1.yaml`, `contracts/openapi/operations.v1.yaml`; shared schemas in `contracts/schemas/c2.schema.json` |
-| Related | ADR-0005, ADR-0008, ADR-0009; ICD-003, ICD-004; FR-308, FR-511, FR-512, FR-601–611, FR-702, FR-703, FR-704, FR-708; NFR-101, NFR-104, NFR-105, NFR-702, NFR-801 |
+| Related | ADR-0005, ADR-0008, ADR-0009, ADR-0018; ICD-003, ICD-004; FR-308, FR-511, FR-512, FR-601–614, FR-702, FR-703, FR-704, FR-708; NFR-101, NFR-104, NFR-105, NFR-702, NFR-801 |
 
 ### Change Log
 
@@ -15,6 +15,7 @@
 |---|---|---|
 | 0.1 | 2026-11-25 | First draft. |
 | 0.2 | 2026-11-25 | Sprint 2 planning (all changes additive): merged messages carry `fromSeq` and the gateway flushes pending position batches before other messages of the same stream (§1, §3, §5.1); `subscribeIncident` returns `serverTime` and the client keeps a server-clock offset (§2.1, resolves OQ-014 part 1); client recovery policy (§1.1, resolves OQ-011); `MockFeed` rebases fixture times (§6, resolves OQ-014 part 2); operations-stream producer events defined in ICD-004. |
+| 0.3 | 2026-11-26 | Sprint 3 planning (all changes additive): coverage stream served by `coverage` (§1); optional `gaps` in the coverage snapshot (§4) and new message `coverage.gaps.v1` (§5.7, FR-614); raw-track endpoint (§4.2, FR-611); optional `sweepWidthM` on `CoverageItem` and message splitting rule (§5.3, ADR-0018); `serverTime` documented as optional in the v1 schema (§2, resolves OQ-017); fixture `coverage` snapshot stays optional (§6, resolves OQ-008). |
 
 The C2 keeps a live picture by loading a **snapshot** per stream and applying **live messages** in sequence. Live delivery is a speed channel; the snapshot is the recovery path (ADR-0005).
  
@@ -31,7 +32,7 @@ Live data for an incident is divided into **streams**. Each stream has a contigu
 | Stream | Producer | Content | Introduced |
 |---|---|---|---|
 | `telemetry` | `telemetry` | Participant positions and communication status | Sprint 2 (mocked in Sprint 1) |
-| `coverage` | `coverage` | Coverage changes and coverage statistics | Coverage sprint |
+| `coverage` | `coverage` | Coverage changes, coverage statistics, search-area gaps | Sprint 3 (ADR-0018) |
 | `operations` | `operations` | Participants, incident state, alerts (minimal subset in v0.1) | Sprint 2 (minimal; mocked in Sprint 1) |
  
 **Client algorithm (per stream):**
@@ -62,7 +63,7 @@ Client behavior (not a wire contract), recorded so that every C2 implementation 
  
 | Method | Arguments | Returns | Notes |
 |---|---|---|---|
-| `subscribeIncident` | `incidentId` | `{ streams: { telemetry: seq, coverage: seq, operations: seq }, serverTime }` (current sequence per stream; `serverTime` in strict form) | Adds the connection to the incident's C2 group. Rejected without `c2.view`. `serverTime` added in v0.2 (additive). |
+| `subscribeIncident` | `incidentId` | `{ streams: { telemetry: seq, coverage: seq, operations: seq }, serverTime }` (current sequence per stream; `serverTime` in strict form) | Adds the connection to the incident's C2 group. Rejected without `c2.view`. `serverTime` added in v0.2. It is **optional in the v1 schema** (a new required property would break ADR-0004 additivity); every v0.2+ server sends it, and a client that receives no `serverTime` uses offset 0 (§2.1). It becomes required in v2 (resolves OQ-017). |
 | `unsubscribeIncident` | `incidentId` | — | |
  
 **Server → client method**
@@ -100,10 +101,10 @@ Each provider owns the OpenAPI spec of its snapshot endpoint (contract-first); t
 | Stream | Endpoint (via edge gateway) | Response | Spec |
 |---|---|---|---|
 | `telemetry` | `GET /v1/c2/incidents/{incidentId}/telemetry-snapshot` | `{ asOfSeq, participants: [TelemetrySnapshotItem] }` | `telemetry.v1.yaml` |
-| `coverage` | `GET /v1/c2/incidents/{incidentId}/coverage-snapshot` | `{ asOfSeq, items: [CoverageItem], stats: CoverageStats }` | `coverage.v1.yaml` |
+| `coverage` | `GET /v1/c2/incidents/{incidentId}/coverage-snapshot` | `{ asOfSeq, items: [CoverageItem], stats: CoverageStats, gaps? }` | `coverage.v1.yaml` |
 | `operations` | `GET /v1/c2/incidents/{incidentId}/operations-snapshot` | `{ asOfSeq, incident: IncidentSummary, participants: [ParticipantSummary] }` | `operations.v1.yaml` |
 
-All snapshot response fields (`asOfSeq`, `participants`, `items`, `stats`, `incident`) are required.
+All snapshot response fields (`asOfSeq`, `participants`, `items`, `stats`, `incident`) are required. `gaps` (coverage snapshot, added in v0.3) is optional: the `CoverageGaps` object of §5.7, omitted until the first gaps computation of the incident.
 
 ### 4.1 `TelemetrySnapshotItem`
 
@@ -117,7 +118,34 @@ The item mirrors the live split between `participant.positions.v1` (section 5.1)
 | `sourceFlags` | string[] | Optional | Int | As in section 5.2. |
 | `position` | `ParticipantPosition` | Optional | Pers | Omitted until a first position has been accepted. |
 
-Raw tracks (FR-611) are loaded on demand through a separate endpoint (planned, ICD revision), not through the live feed.
+Raw tracks (FR-611) are loaded on demand through the endpoint in §4.2, not through the live feed.
+
+### 4.2 Raw Tracks (FR-611, FR-603 AC 3, FR-604 AC 2)
+
+Added in v0.3. Provider: `coverage` (it owns the exclusion statuses, ADR-0018 rule 16). Spec: `coverage.v1.yaml`. Capability: `c2.view`.
+
+`GET /v1/c2/incidents/{incidentId}/tracks?participationId={id}&fromTime={time}`
+
+| Parameter | Req. | Description |
+|---|---|---|
+| `participationId` | Optional, repeatable | Limits the result to these participations; all participations of the incident when absent. |
+| `fromTime` | Optional | Only points with `deviceTime` ≥ `fromTime` (input form, README "Time"). Used for incremental refresh. |
+
+Response `{ tracks: [ParticipantTrack], nextFromTime }`. `nextFromTime` (strict form) is the value to pass as `fromTime` on the next refresh: the server sets it early enough that points whose status may still change (ADR-0018 rules 3 and 8) are returned again. On refresh, the client replaces its stored points with `deviceTime` ≥ `fromTime`. Back-filled reports older than `fromTime` are not returned by an incremental refresh, so the client also does a full load (no `fromTime`) every 60 s while the view is on. Coverage itself is always corrected live (FR-607).
+
+`ParticipantTrack`: `{ participationId, points: [TrackPoint] }`, points in ascending `deviceTime`.
+
+`TrackPoint`:
+
+| Field | Type | Req. | Class | Description |
+|---|---|---|---|---|
+| `lat`, `lon` | number | Yes | Pers | |
+| `deviceTime` | time | Yes | Int | |
+| `horizontalAccuracyM` | number | Yes | Int | |
+| `status` | string | Yes | Int | `used`, `low-accuracy`, `excluded-accuracy`, `excluded-jump`, `outside-window` (ADR-0018 rule 2). Open catalog. |
+| `segmentFromPrevious` | string | Optional | Int | Status of the segment from the previous kept point: `coverage`, `gap`, `over-foot-speed` (ADR-0018 rule 4). Absent on the first kept point and on excluded points. |
+
+Client rule (MVP): the raw-track view is loaded when its toggle is turned on and refreshed every 10 s while it stays on. It shows flagged points and segments distinctly.
 
 ## 5. Message Types
 
@@ -169,9 +197,12 @@ Display rule: the C2 animates between received positions and never extrapolates 
 | `type` | string | Yes | Int | `area`; future `line`. |
 | `depth` | string | Yes | Int | `thorough`; future `shallow`. |
 | `quality` | string | Yes | Int | `normal` or `low-accuracy`. |
-| `geometry` | GeoJSON Polygon or MultiPolygon | Yes | Pers | |
+| `geometry` | GeoJSON Polygon or MultiPolygon | Yes | Pers | Simplified for transport (ADR-0018 rule 15). |
 | `fromTime`, `toTime` | time | Yes | Int | |
 | `elevation` | object | Optional | Pers | Reserved (FR-615). |
+| `sweepWidthM` | number | Optional | Int | Largest sweep width used in the item (FR-612). Added in v0.3. |
+
+Item lifecycle: the client keeps items by `itemId`. An upserted item replaces the stored item with the same id (items grow while their time bucket is current, and are recomputed on back-fill, FR-607). Producer event: `sar.coverage.updated.v1` (ICD-003 §3.6). One change of the producer may be split into several messages, each with its own `seq` and the current `stats` (ADR-0018 rule 14).
 
 `CoverageStats` (always an estimate, FR-605, FR-608, FR-610):
 
@@ -220,7 +251,19 @@ No `seq`. The client reloads that stream's snapshot.
 | `stream` | string | Yes | |
 | `reasonCode` | string | Yes | |
 
-### 5.7 Planned (later ICD revisions)
+### 5.7 `coverage.gaps.v1` (stream `coverage`)
+
+Added in v0.3 (FR-614). Producer event: `sar.coverage.gaps-updated.v1` (ICD-003 §3.7). Sent when the uncovered part of the search area changed, at most once every 5 s per incident. `data`: `CoverageGaps`.
+
+| Field | Type | Req. | Class | Description |
+|---|---|---|---|---|
+| `uncovered` | GeoJSON Polygon or MultiPolygon | Optional | Pers | Search area minus all coverage, simplified (ADR-0018 rule 12). Absent when the whole search area is covered. |
+| `computedAt` | time | Yes | Int | |
+| `isEstimate` | boolean | Yes | Int | Always `true` (FR-610). |
+
+A client that does not know this type ignores it (§1.1 rule 5).
+
+### 5.8 Planned (later ICD revisions)
 `alert.raised`, `alert.updated`, `task.upserted`, `team.upserted`, `reference-point.upserted`, `log.entry-added`, `subject.updated` (non-sensitive fields only; sensitive fields are fetched from `subject-vault` on demand, FR-1006).
 
 ---
@@ -238,7 +281,7 @@ In Sprint 1 there is no backend. The C2 reads a recorded feed:
 |---|---|---|---|
 | `fixtureVersion` | string | Yes | `"1"`. |
 | `incidentId` | uuid | Yes | |
-| `snapshots` | object | Yes | `telemetry` (Yes), `operations` (Yes), `coverage` (Optional; see OQ-008): snapshot bodies of section 4. |
+| `snapshots` | object | Yes | `telemetry` (Yes), `operations` (Yes), `coverage` (Optional): snapshot bodies of section 4. A fixture without a `coverage` snapshot makes the coverage stream `unavailable` in `MockFeed` (§1.1 rule 4); a fixture may contain one (resolves OQ-008). |
 | `messages` | array | Yes | Items in play order. |
 | `messages[].offsetMs` | int ≥ 0 | Yes | Milliseconds from playback start. |
 | `messages[].message` | `LiveMessage` | Yes | One of the known Sprint 1 types (section 5); real clients ignore unknown types. |
@@ -247,4 +290,4 @@ In Sprint 1 there is no backend. The C2 reads a recorded feed:
 | # | Point | Resolution plan |
 |---|---|---|
 | ICD2-OP-1 | Position batching window (500 ms) versus smoothness and NFR-101 | Validate in Sprint 1 performance check and Sprint 2 latency test (S2-21). |
-| ICD2-OP-2 | Coverage geometry size per message at growth capacity (NFR-202) | Decide simplification and tiling strategy in the coverage sprint ADR. |
+| ICD2-OP-2 | Coverage geometry size per message at growth capacity (NFR-202) | Resolved for MVP capacity by ADR-0018 rules 14–15. Growth capacity: revisit trigger in ADR-0018 Consequences (DD-3b). |

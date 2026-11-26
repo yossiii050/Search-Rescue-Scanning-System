@@ -2,14 +2,21 @@
  
 | Field | Value |
 |---|---|
-| Version | Draft v0.1 |
-| Date | 2026-11-25 |
+| Version | Draft v0.2 |
+| Date | 2026-11-26 |
 | Transport | NATS JetStream (ADR-0003) |
 | Producers | `telemetry`, `coverage` |
 | Consumers | `coverage`, `realtime-gateway`, `operations` |
 | Spec | `contracts/asyncapi/bus-telemetry.v1.yaml` |
-| Related | ADR-0003, ADR-0004, ADR-0005, ADR-0014; ICD-001, ICD-002; FR-506, FR-507, FR-508, FR-511, FR-601–609; NFR-801, NFR-802, NFR-803 |
+| Related | ADR-0003, ADR-0004, ADR-0005, ADR-0014, ADR-0018; ICD-001, ICD-002, ICD-004; FR-506, FR-507, FR-508, FR-511, FR-601–614; NFR-801, NFR-802, NFR-803 |
  
+### Change Log
+
+| Version | Date | Change |
+|---|---|---|
+| 0.1 | 2026-11-25 | First draft. |
+| 0.2 | 2026-11-26 | Sprint 3 planning (additive): coverage events detailed (§3.6), new event `sar.coverage.gaps-updated.v1` (§3.7), coverage-stream sequence (§3.8), §4 points to ICD-004. |
+
 ## 1. Envelope and Delivery
  
 Every event is a JSON message whose body follows the CloudEvents attribute model (ADR-0004):
@@ -83,9 +90,17 @@ Consumer: `operations` (delivery status, FR-509 AC 3).
  
 ### 3.6 `sar.coverage.updated.v1`
 Producer: `coverage`. Consumer: `realtime-gateway` (forwarded as ICD-002 `coverage.updated.v1`).
- 
-`data`: `upserted[]`, `removedItemIds[]`, `stats` (same shapes as ICD-002 §5.3).
- 
+
+`data`: `upserted[]`, `removedItemIds[]`, `stats` (same shapes as ICD-002 §5.3). At most one event per processing cycle per incident (at most one cycle per second); at most 500 items per event, a larger change is split into several events, each with its own `streamseq` and the current `stats` (ADR-0018 rule 14).
+
+### 3.7 `sar.coverage.gaps-updated.v1`
+Producer: `coverage`. Consumer: `realtime-gateway` (forwarded as ICD-002 `coverage.gaps.v1`). Added in v0.2 (FR-614).
+
+`data`: `CoverageGaps` (ICD-002 §5.7). Published when the uncovered part of the search area changed, at most once every 5 s per incident.
+
+### 3.8 Coverage-Stream Sequence
+`coverage` is the producer of the ICD-002 `coverage` stream. It assigns the per-incident `streamseq` to every event of §3.6 and §3.7 in the same database transaction as the change (outbox). The coverage snapshot returns `asOfSeq` = the highest sequence committed before the snapshot was read.
+
 ## 4. Dependencies on Planned Events
-`telemetry` needs, from `operations`, the participation-to-incident mapping and the collection windows (state changes, safety tracking, end of participation, incident closure) to apply ICD-001 §2.3 rules 3 without synchronous calls (NFR-803). These `sar.operations.*` events are specified in a later ICD before Sprint 2 implementation.
+`telemetry` needs, from `operations`, the participation-to-incident mapping and the collection windows (state changes, safety tracking, end of participation, incident closure) to apply ICD-001 §2.3 rules 3 without synchronous calls (NFR-803). These `sar.operations.*` events are specified in ICD-004. `coverage` consumes the same events for collection windows, attribution, the search area, and coverage settings (ICD-004 v0.2 §2.2, §2.3).
  

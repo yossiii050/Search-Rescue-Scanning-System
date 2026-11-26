@@ -3,9 +3,9 @@
 | Field | Value |
 |---|---|
 | Document | architecture.md |
-| Version | 0.9.2 (draft for Product Owner review) |
-| Status | Draft. All referenced ADRs (0001–0017) accepted 2026-11-25 |
-| Date | 2026-11-25 |
+| Version | 0.9.3 (draft for Product Owner review) |
+| Status | Draft. All referenced ADRs (0001–0018) accepted (0001–0017 on 2026-11-25, 0018 on 2026-11-26) |
+| Date | 2026-11-26 |
 | Product Owner | Yossi |
 | Related | `docs/vision.md` (v1.2), `docs/conops.md` (v1.2), `docs/srs.md` (v1.1), `docs/adr/`, `docs/icd/` |
  
@@ -16,6 +16,7 @@
 | 0.9 | 2026-11-25 | First complete draft. |
 | 0.9.1 | 2026-11-25 | Reference C2 workstation specification recorded (§1.4). Reference Android model kept open by Product Owner decision. Related-document versions updated. DD-8 linked to SRS OQ-S7. |
 | 0.9.2 | 2026-11-25 | Sprint 2 planning: DD-4 split into DD-4a (resolved by ICD-004) and DD-4b (deferred); development-only authentication recorded in §10 until the identity sprint; `edge-gateway` introduced minimally in Sprint 2 (§6.7); backlog references updated. |
+| 0.9.3 | 2026-11-26 | Sprint 3 planning: DD-3 resolved by ADR-0018 (§6.3, §8.5, §14); `coverage` keeps a working copy of tracks and serves raw tracks (§6.3); coverage settings owned by `operations` (ICD-004 v0.2). |
  
 ---
  
@@ -211,18 +212,19 @@ Modular monolith with five internal modules (Incident, Participation & Teams, Ta
  
 ### 6.3 `coverage`
 **Responsibilities**
-- Consume accepted reports; order by device time per participation.
+- Consume accepted reports into its own working copy of each track (idempotent); order by device time per participation.
 - Exclude outliers (accuracy, impossible speed), on-foot speed segments, and gaps; mark low-accuracy coverage.
 - Buffer tracks by the applicable sweep width (task or incident default, as recorded at the time) in a per-incident local metric projection with NetTopologySuite.
 - Store coverage items with type, depth, quality, attribution, and reserved elevation attributes.
 - Recompute affected segments when delayed reports arrive (back-fill).
 - Compute coverage % per task and per search area (overlap counted once), low-accuracy share, and search-area gaps.
-- Publish `sar.coverage.updated.v1`; serve the coverage snapshot.
-**Data owned:** coverage items, per-incident aggregates, coverage parameters history (sweep width changes).
+- Publish `sar.coverage.updated.v1` and `sar.coverage.gaps-updated.v1`; serve the coverage snapshot and raw tracks with exclusion statuses (FR-611).
+- Consume `sar.operations.*` events for collection windows, attribution, search area, and the coverage settings history (ICD-004 v0.2).
+**Data owned:** track working copy with point statuses, coverage items, per-incident aggregates (unions, statistics, gaps), read model of incidents (projection origin, search area, coverage settings history) and participations. The coverage settings themselves are owned by `operations` (ICD-004 v0.2 §1.6).
  
-**Satisfies:** FR-601–609, FR-612 (application), FR-614, FR-615 (extension point); NFR-105, NFR-401.
+**Satisfies:** FR-601–609, FR-611, FR-612 (application), FR-614, FR-615 (extension point); NFR-105, NFR-401, NFR-402 (coverage thresholds).
  
-The incremental algorithm (union strategy, simplification for transport) is a deferred decision for the coverage sprint (§14).
+The algorithm (projection, filtering, time-bucketed items with deterministic ids, incremental union clipped to the changed region, simplification for transport) is decided in ADR-0018.
  
 ### 6.4 `realtime-gateway`
 **Responsibilities**
@@ -408,7 +410,7 @@ sequenceDiagram
 2. All services reject the user on receipt; `realtime-gateway` closes their connections; short access-token lifetime bounds the window (FR-113 AC 1, NFR-104).
 3. `operations` (if the user is an active participant): ends access, stops telemetry collection (window closed), enqueues `user-blocked` + purge, keeps the user on the accountability list as "Blocked: not checked out" (FR-113 AC 4).
 ### 8.5 Delayed Data and Back-Fill
-Delayed reports pass the same pipeline (§8.1). `coverage` detects reports older than already-processed ones for the same participation, recomputes the affected track segments, and publishes `upserted` + `removedItemIds` (FR-506, FR-607). The C2 shows the corrected coverage without reload.
+Delayed reports pass the same pipeline (§8.1). `coverage` stores each delayed report in its track, marks the affected time buckets dirty, recomputes them on the next cycle, and publishes `upserted` + `removedItemIds` (FR-506, FR-607; ADR-0018 rules 7–9). The result does not depend on arrival order. The C2 shows the corrected coverage without reload.
  
 ---
  
@@ -540,7 +542,8 @@ Decisions not needed before Sprint 1. Each gets an ADR (or a recorded choice) wh
 |---|---|---|
 | DD-1 | Map tile and terrain data sources (hosted vs self-hosted PMTiles; DEM source) | Sprint 1 knowledge task (recorded here, ADR if self-hosting infrastructure is added). **Decided 2026-11-25 (Product Owner):** Sprint 1 and exercises use OpenFreeMap hosted vector tiles with a project-owned dark style and Mapterhorn hosted terrain tiles; self-hosted Israel PMTiles (with its own ADR) is required before any real incident, commercial operation, or offline use. Details and rationale in `docs/research/map-sources.md`; conditions in OQ-012 |
 | DD-2 | C2 supporting libraries: state management, component library, animation, test runner | Sprint 1 (conventions document). Proposed in `docs/conventions/c2-web.md` §12, pending Product Owner approval |
-| DD-3 | Coverage algorithm: incremental union strategy, simplification for transport, tiling at growth capacity | Coverage sprint |
+| DD-3 | Coverage algorithm: incremental union strategy, simplification for transport, tiling at growth capacity | **Resolved** 2026-11-26 for MVP capacity: ADR-0018. Growth capacity (compaction, tiling) split off as DD-3b. |
+| DD-3b | Coverage compaction and tiling at growth capacity (NFR-202, NFR-203) | When the ADR-0018 revisit trigger fires in a load run |
 | DD-4a | `sar.operations.*` events and minimal `operations` API needed by Sprint 2 | **Resolved** 2026-11-25: ICD-004 (OQ-016) |
 | DD-4b | Field real-time hub (`/hubs/field`), remaining `sar.operations.*` events (alerts, downlink, teams, tasks, closure) | Before the sprint that introduces them (ICD-004 revisions) |
 | DD-5 | Mobile map engine (for example MapLibre React Native) | Mobile sprint |
@@ -566,7 +569,7 @@ Decisions not needed before Sprint 1. Each gets an ADR (or a recorded choice) wh
 | AR-2 | Background location reliability on React Native (vision A-5, R-2) | Same spike; `LocationProvider` allows a native module |
 | AR-3 | `operations` grows too large | Architecture tests from the first commit; modules extractable (ADR-0002) |
 | AR-4 | Learning curve: NATS, PostGIS/NTS, MapLibre/deck.gl, React, React Native | Knowledge prerequisite tasks per sprint (vision §14) |
-| AR-5 | Coverage computation cost at growth capacity | Incremental algorithm decision (DD-3); load runs with the simulator (NFR-202) |
+| AR-5 | Coverage computation cost at growth capacity | ADR-0018 (bounded per-cycle work); load runs with the simulator (NFR-202); DD-3b on trigger |
 | AR-6 | Private-repository CI allowance | Linux-only GitHub Actions; iOS on Codemagic; monitor (ADR-0012) |
 | AR-7 | Reference Android model not yet selected (open by Product Owner decision) | Select before NFR-501/502 measurements in the mobile sprint (§1.4) |
 | AR-8 | FR-118 recovery channel missing in FR-101 | DD-8 / SRS OQ-S7 |
@@ -604,5 +607,5 @@ Decisions not needed before Sprint 1. Each gets an ADR (or a recorded choice) wh
 ## 17. Related Documents
 - ADR index: `docs/adr/README.md`
 - ICD index: `docs/icd/README.md`
-- Backlog: `docs/backlog/epics.md`, `docs/backlog/sprint-01.md`, `docs/backlog/sprint-02.md`
+- Backlog: `docs/backlog/epics.md`, `docs/backlog/sprint-01.md`, `docs/backlog/sprint-02.md`, `docs/backlog/sprint-03.md`
  
