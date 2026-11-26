@@ -28,4 +28,11 @@ public sealed class SimulatorOptions
 
     [Range(1, 100)]
     public int MaxRuns { get; set; } = 10;
+
+    /// <summary>
+    /// Seconds after a searcher started in which a downlink <c>stop</c> before its first accepted batch is read as "telemetry does not know
+    /// that the participation is scanning yet" (eventual consistency, OQ-019), not as the end of the collection. Later a <c>stop</c> ends it.
+    /// </summary>
+    [Range(0, 600)]
+    public int CollectionStartGraceSec { get; set; } = 30;
 }

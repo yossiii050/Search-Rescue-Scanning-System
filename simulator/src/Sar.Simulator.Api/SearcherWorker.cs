@@ -19,6 +19,8 @@ internal sealed partial class SearcherWorker
     private readonly TimeProvider _time;
     private readonly IRandomSource _random;
     private readonly ILogger _logger;
+    private readonly TimeSpan _startGrace;
+    private DateTimeOffset _startedAt;
     private readonly Lock _stateGate = new();
     private volatile bool _paused;
     private string _state = SearcherStates.Running;
@@ -28,8 +30,9 @@ internal sealed partial class SearcherWorker
     private TimeSpan _backoff;
     private DateTimeOffset _retryAt;
 
-    public SearcherWorker(SimulatedLocationSource source, string displayName, TimeProvider time, IRandomSource random, ILogger logger)
+    public SearcherWorker(SimulatedLocationSource source, string displayName, TimeProvider time, IRandomSource random, ILogger logger, TimeSpan startGrace)
     {
+        _startGrace = startGrace;
         _source = source;
         DisplayName = displayName;
         _time = time;
@@ -113,6 +116,7 @@ internal sealed partial class SearcherWorker
     public async Task RunAsync(CancellationToken cancellationToken)
     {
         var start = _time.GetUtcNow();
+        _startedAt = start;
         var nextSample = start;
         // The first uploads of 50 searchers do not leave together.
         var nextUpload = start + (_source.UploadInterval * _random.NextDouble());
@@ -164,6 +168,15 @@ internal sealed partial class SearcherWorker
             _lastReasonCode = null;
             if (string.Equals(_source.CollectionMode, "stop", StringComparison.Ordinal))
             {
+                if (Interlocked.Read(ref _uploaded) == 0 && _time.GetUtcNow() - _startedAt < _startGrace)
+                {
+                    // Telemetry has not learned that the participation is scanning yet (OQ-019): its window is still closed. The reports of
+                    // this batch were not stored; the searcher goes on and tries again.
+                    _lastReasonCode = "collection.pending";
+                    LogPending(ParticipationId);
+                    return InitialBackoff;
+                }
+
                 End(SearcherStates.Stopped); // the server tells the source to stop collecting (FR-515)
             }
 
@@ -207,6 +220,9 @@ internal sealed partial class SearcherWorker
         _retryAt = _time.GetUtcNow() + delay;
         return delay;
     }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Searcher {ParticipationId} was told to stop before telemetry knew it is scanning; trying again")]
+    private partial void LogPending(Guid participationId);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Searcher {ParticipationId} stops collecting: {ReasonCode}")]
     private partial void LogStopped(Guid participationId, string reasonCode);

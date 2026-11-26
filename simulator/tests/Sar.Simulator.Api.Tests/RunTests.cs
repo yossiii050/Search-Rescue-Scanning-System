@@ -324,6 +324,26 @@ public sealed class RunTests : IClassFixture<SimulatorFactory>
     }
 
     [Fact]
+    public async Task A_stop_before_telemetry_knows_the_participation_is_scanning_does_not_end_the_searcher()
+    {
+        _factory.Backend.StopAnswersBeforeScanning = 1; // OQ-019: the first upload meets a closed collection window
+        try
+        {
+            var run = await StartAsync(Request(NewIncident(_factory), count: 2));
+            var id = run.Searchers[0].ParticipationId;
+
+            await WaitAsync(() => _factory.Backend.Seqs(id).Count >= 3, "uploads once the window is open");
+
+            Assert.All((await GetAsync(run.RunId)).Searchers, s => Assert.Equal("running", s.State));
+            await PostAsync($"/v1/simulator/runs/{run.RunId:D}/stop");
+        }
+        finally
+        {
+            _factory.Backend.StopAnswersBeforeScanning = 0;
+        }
+    }
+
+    [Fact]
     public async Task More_runs_than_the_limit_are_refused()
     {
         var started = new List<Guid>();
