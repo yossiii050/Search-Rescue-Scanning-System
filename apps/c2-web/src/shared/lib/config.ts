@@ -20,14 +20,30 @@ type FeedAppConfig =
       devAccessToken?: string;
     };
 
+type AuthAppConfig =
+  | { kind: 'disabled' }
+  | {
+      kind: 'oidc';
+      authority: string;
+      clientId: string;
+      redirectUri: string;
+      postLogoutRedirectUri: string;
+      idleTimeoutMs: number;
+      pollIntervalMs: number;
+    };
+
 export interface AppConfig {
   /**
    * Where live incident data comes from (`mock` by default, or `live` for the SignalR + snapshot feed).
    * The choice is made once, in `main.tsx` (conventions §3 rule 1).
    */
   feed: FeedAppConfig;
+  auth: AuthAppConfig;
   map: MapConfig;
 }
+
+const DEFAULT_IDLE_TIMEOUT_MS = 8 * 60 * 60 * 1000; // 8 h (NFR-603 AC 1)
+const DEFAULT_POLL_INTERVAL_MS = 5000; // 5 s (S4-13 AC 3, NFR-104)
 
 type Env = Record<string, string | boolean | undefined>;
 
@@ -50,12 +66,13 @@ export function readConfig(env: Env = import.meta.env): AppConfig {
           ...(typeof env.VITE_INCIDENT_ID === 'string' && env.VITE_INCIDENT_ID !== ''
             ? { incidentId: env.VITE_INCIDENT_ID }
             : {}),
-          // Development only (D5): the token of the development authentication handler (`dev:<principal>`). Replaced by the
-          // OIDC login in the identity sprint; never set in a deployment.
+          // Development only (D5): the token of the development authentication handler (`dev:<principal>`).
           ...(typeof env.VITE_DEV_ACCESS_TOKEN === 'string' && env.VITE_DEV_ACCESS_TOKEN !== ''
             ? { devAccessToken: env.VITE_DEV_ACCESS_TOKEN }
             : {}),
         };
+
+  const auth = readAuthConfig(env, feed);
 
   const glyphsUrl = requiredUrl(env, 'VITE_MAP_GLYPHS');
   if (!glyphsUrl.includes('{fontstack}') || !glyphsUrl.includes('{range}')) {
@@ -65,12 +82,54 @@ export function readConfig(env: Env = import.meta.env): AppConfig {
   }
   return {
     feed,
+    auth,
     map: {
       vectorTileJsonUrl: requiredUrl(env, 'VITE_MAP_VECTOR_TILEJSON'),
       terrainTileJsonUrl: requiredUrl(env, 'VITE_MAP_TERRAIN_TILEJSON'),
       glyphsUrl,
     },
   };
+}
+
+function readAuthConfig(env: Env, feed: FeedAppConfig): AuthAppConfig {
+  const authority =
+    typeof env.VITE_OIDC_AUTHORITY === 'string' ? env.VITE_OIDC_AUTHORITY.trim() : '';
+  if (feed.kind !== 'live' || authority === '') {
+    return { kind: 'disabled' };
+  }
+  const clientId =
+    typeof env.VITE_OIDC_CLIENT_ID === 'string' && env.VITE_OIDC_CLIENT_ID.trim() !== ''
+      ? env.VITE_OIDC_CLIENT_ID.trim()
+      : 'c2-web';
+  const origin =
+    typeof globalThis.location?.origin === 'string' && globalThis.location.origin !== ''
+      ? globalThis.location.origin
+      : 'http://localhost:5173';
+  const redirectUri =
+    typeof env.VITE_OIDC_REDIRECT_URI === 'string' && env.VITE_OIDC_REDIRECT_URI.trim() !== ''
+      ? env.VITE_OIDC_REDIRECT_URI.trim()
+      : `${origin}/auth/callback`;
+  const postLogoutRedirectUri =
+    typeof env.VITE_OIDC_POST_LOGOUT_URI === 'string' && env.VITE_OIDC_POST_LOGOUT_URI.trim() !== ''
+      ? env.VITE_OIDC_POST_LOGOUT_URI.trim()
+      : `${origin}/`;
+  const idleTimeoutMs = positiveNumberOr(env.VITE_AUTH_IDLE_TIMEOUT_MS, DEFAULT_IDLE_TIMEOUT_MS);
+  const pollIntervalMs = positiveNumberOr(env.VITE_AUTH_POLL_INTERVAL_MS, DEFAULT_POLL_INTERVAL_MS);
+  return {
+    kind: 'oidc',
+    authority,
+    clientId,
+    redirectUri,
+    postLogoutRedirectUri,
+    idleTimeoutMs,
+    pollIntervalMs,
+  };
+}
+
+function positiveNumberOr(raw: string | boolean | undefined, fallback: number): number {
+  if (typeof raw !== 'string' || raw.trim() === '') return fallback;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
 }
 
 function readMockFixtureUrl(env: Env): string {

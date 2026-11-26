@@ -32,6 +32,7 @@
     "@sar/i18n": "0.0.0",
     "i18next": "27.2.9",
     "maplibre-gl": "5.24.1",
+    "oidc-client-ts": "3.2.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-i18next": "18.0.3",

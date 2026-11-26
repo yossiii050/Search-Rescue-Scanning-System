@@ -669,4 +669,41 @@ describe('HubFeed recovery policy and gateway restart reconnection (ICD-002 §1.
 
     unsubscribe();
   });
+
+  test('stops auto-reconnecting and notifies onSessionRevoked when hub closes with session.revoked (ICD-002 v0.5)', async () => {
+    const clock = createManualClock(Date.parse('2026-11-25T10:00:05.000Z'), () => 0.5);
+    const hub = new FakeHubServer();
+    const snapshots = createSnapshotStub();
+    const apiClient = createApiClient({ baseUrl: 'https://edge.test', fetch: snapshots.fetch });
+    let revokedCount = 0;
+    const feed = new HubFeed({
+      incidentId: INCIDENT_ID,
+      apiBaseUrl: 'https://edge.test',
+      hubUrl: 'https://edge.test/hubs/c2',
+      clock,
+      apiClient,
+      createConnection: hub.createConnection,
+      onSessionRevoked: () => {
+        revokedCount += 1;
+      },
+    });
+
+    const unsubscribe = feed.subscribe(() => undefined);
+    await flushMicrotasks(10);
+    expect(feed.getHealth().connection).toBe('connected');
+
+    hub.dropConnection(new Error('session.revoked'));
+    await flushMicrotasks(10);
+
+    expect(revokedCount).toBe(1);
+    expect(feed.getHealth().connection).toBe('disconnected');
+
+    // Advancing the clock does NOT reconnect after session.revoked
+    clock.advance(60_000);
+    await flushMicrotasks(10);
+    expect(hub.subscribeCalls).toHaveLength(1);
+    expect(feed.getHealth().connection).toBe('disconnected');
+
+    unsubscribe();
+  });
 });

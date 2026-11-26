@@ -67,6 +67,8 @@ export interface HubFeedOptions {
   hubUrl: string;
   clock: Clock;
   getAccessToken?: () => string | undefined | Promise<string | undefined>;
+  /** Called when the hub closes with `session.revoked` (ICD-002 v0.5 §2.2 rule 4). */
+  onSessionRevoked?: () => void;
   /** Internal test seam: override the generated API client. */
   apiClient?: SarApiClient;
   /** Internal test seam: override the SignalR connection factory. */
@@ -74,15 +76,13 @@ export interface HubFeedOptions {
 }
 
 /**
- * Live incident feed over SignalR (`/hubs/c2`) and generated OpenAPI snapshot clients (ICD-002 v0.4):
+ * Live incident feed over SignalR (`/hubs/c2`) and generated OpenAPI snapshot clients (ICD-002 v0.5):
  * - Serves `telemetry`, `operations`, and `coverage` streams through the unified client algorithm (§1).
  * - Per-stream sequencing with `fromSeq` and latest-by-`deviceTime` merged position updates (§1).
  * - Server clock offset computed from `subscribeIncident` midpoint and refined from live message `time` (§2.1).
  * - Recovery policy: 3 consecutive gap-resyncs → `failed`; exponential backoff (1 s doubling, 30 s cap,
  *   ±20% jitter) for `failed` streams and hub reconnections via injected `Clock` (§1.1, NFR-801).
- * - A stream is marked `unavailable` only when its snapshot returns `503` with `reasonCode`
- *   `stream.unavailable` (§1.1 rule 4, §2); its messages are ignored and it is not retried until the
- *   next hub (re)subscription.
+ * - On `session.revoked` close error, stops reconnecting and notifies `onSessionRevoked` (§2.2 rule 4).
  */
 export class HubFeed implements LiveIncidentFeed {
   private readonly incidentId: string;
@@ -90,6 +90,7 @@ export class HubFeed implements LiveIncidentFeed {
   private readonly clock: Clock;
   private readonly apiClient: SarApiClient;
   private readonly createConnection: HubConnectionFactory;
+  private readonly onSessionRevoked: (() => void) | undefined;
   private readonly serverClock = new ServerClockTracker();
 
   private readonly handlers = new Set<MessageHandler>();
@@ -108,6 +109,7 @@ export class HubFeed implements LiveIncidentFeed {
     this.incidentId = options.incidentId;
     this.hubUrl = options.hubUrl;
     this.clock = options.clock;
+    this.onSessionRevoked = options.onSessionRevoked;
     this.apiClient =
       options.apiClient ??
       createApiClient({
@@ -234,10 +236,14 @@ export class HubFeed implements LiveIncidentFeed {
       this.onWireMessage(raw);
     };
     connection.on('onMessage', onWire);
-    connection.onclose(() => {
+    connection.onclose((error) => {
       if (session !== this.session || !this.subscribed) return;
       if (this.activeConnection === connection) {
         this.activeConnection = undefined;
+      }
+      if (isSessionRevokedError(error)) {
+        this.handleRevoked();
+        return;
       }
       this.setConnectionStatus('reconnecting');
       this.scheduleHubReconnect(session);
@@ -275,15 +281,32 @@ export class HubFeed implements LiveIncidentFeed {
           this.triggerStreamResync(stream, false);
         }
       }
-    } catch {
+    } catch (error) {
       if (!this.subscribed || session !== this.session) return;
       if (this.activeConnection === connection) {
         this.activeConnection = undefined;
       }
       void connection.stop().catch(() => undefined);
+      if (isSessionRevokedError(error)) {
+        this.handleRevoked();
+        return;
+      }
       this.setConnectionStatus('reconnecting');
       this.scheduleHubReconnect(session);
     }
+  }
+
+  private handleRevoked(): void {
+    this.subscribed = false;
+    this.session += 1;
+    this.cancelHubRetry?.();
+    this.cancelHubRetry = undefined;
+    for (const stream of SERVED_STREAMS) {
+      this.streams[stream].cancelRetry?.();
+      this.streams[stream].cancelRetry = undefined;
+    }
+    this.setConnectionStatus('disconnected');
+    this.onSessionRevoked?.();
   }
 
   private scheduleHubReconnect(session: number): void {
@@ -660,4 +683,14 @@ function isStreamUnavailableApiError(error: unknown): boolean {
   return (
     error instanceof ApiError && error.status === 503 && error.reasonCode === 'stream.unavailable'
   );
+}
+
+function isSessionRevokedError(error: unknown): boolean {
+  if (error instanceof Error) {
+    return error.message.includes('session.revoked');
+  }
+  if (typeof error === 'string') {
+    return error.includes('session.revoked');
+  }
+  return false;
 }
