@@ -23,6 +23,20 @@ public sealed class FakeBackend : HttpMessageHandler
 
     public int? FailUploadStatus { get; set; }
 
+    /// <summary>Which transition to <c>scanning</c> (counted over all participations) answers 503.</summary>
+    public int? FailScanningAtCall { get; set; }
+
+    /// <summary>The downlink <c>collection.mode</c> the server answers with.</summary>
+    public string DownlinkMode { get; set; } = "scanning";
+
+    private int _scanningCalls;
+
+    public int ScanningCalls { get { lock (_gate) { return _scanningCalls; } } }
+    private int _checkOutsToFail;
+
+    /// <summary>The next <paramref name="count"/> check-outs answer 503.</summary>
+    public void FailNextCheckOuts(int count) { lock (_gate) { _checkOutsToFail = count; } }
+
     public void AddIncident(Guid id, string mode) { lock (_gate) { _incidentModes[id] = mode; } }
 
     /// <summary>The next <paramref name="count"/> uploads of the participation answer 503.</summary>
@@ -107,6 +121,17 @@ public sealed class FakeBackend : HttpMessageHandler
             return Problem(HttpStatusCode.NotFound, "participation.not-found");
         }
 
+        if (request.TargetState == "scanning" && FailScanningAtCall == ++_scanningCalls)
+        {
+            return Problem(HttpStatusCode.ServiceUnavailable, "dependency.unavailable");
+        }
+
+        if (request.TargetState == "checked-out" && _checkOutsToFail > 0)
+        {
+            _checkOutsToFail--;
+            return Problem(HttpStatusCode.ServiceUnavailable, "dependency.unavailable");
+        }
+
         if (current.Version != request.ExpectedVersion)
         {
             return Problem(HttpStatusCode.Conflict, "concurrency.version-conflict", new { currentVersion = current.Version });
@@ -157,7 +182,7 @@ public sealed class FakeBackend : HttpMessageHandler
             DuplicateCount = 0,
             Rejected = [],
             ServerTime = DateTimeOffset.UtcNow,
-            Downlink = new Downlink { Messages = [], Collection = new DownlinkCollection { Mode = "scanning" }, ConfigVersion = 1 },
+            Downlink = new Downlink { Messages = [], Collection = new DownlinkCollection { Mode = DownlinkMode }, ConfigVersion = 1 },
         });
     }
 

@@ -230,6 +230,131 @@ public sealed class RunTests : IClassFixture<SimulatorFactory>
         Assert.NotEqual(a, c);
     }
 
+    [Fact]
+    public async Task A_participation_created_but_not_yet_scanning_when_the_start_fails_is_checked_out_too()
+    {
+        var incident = NewIncident(_factory);
+        _factory.Backend.FailScanningAtCall = _factory.Backend.ScanningCalls + 2; // the second transition of this run to scanning fails after its creation succeeded
+
+        using var response = await _factory.Controller().PostAsJsonAsync("/v1/simulator/runs", Request(incident, count: 3), ContractJson.Options);
+        _factory.Backend.FailScanningAtCall = null;
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        var created = _factory.Backend.Participations().Where(p => p.IncidentId == incident).ToList();
+        Assert.NotEmpty(created);
+        Assert.All(created, p => Assert.Equal("checked-out", p.State)); // none is left joined or scanning
+    }
+
+    [Fact]
+    public async Task A_stop_that_could_not_check_out_everything_reports_it_and_stopping_again_finishes_the_job()
+    {
+        var incident = NewIncident(_factory);
+        var run = await StartAsync(Request(incident, count: 3));
+        _factory.Backend.FailNextCheckOuts(1000);
+
+        using var first = await PostAsync($"/v1/simulator/runs/{run.RunId:D}/stop");
+
+        var status = await ReadAsync<RunStatus>(first);
+        Assert.Equal("stopped", status.State);
+        Assert.Equal(["dependency.unavailable"], status.CheckOutFailures);
+        Assert.All(_factory.Backend.Participations().Where(p => p.IncidentId == incident), p => Assert.Equal("scanning", p.State));
+
+        _factory.Backend.FailNextCheckOuts(0);
+        using var second = await PostAsync($"/v1/simulator/runs/{run.RunId:D}/stop");
+
+        Assert.Null((await ReadAsync<RunStatus>(second)).CheckOutFailures);
+        Assert.All(_factory.Backend.Participations().Where(p => p.IncidentId == incident), p => Assert.Equal("checked-out", p.State));
+    }
+
+    [Fact]
+    public async Task A_non_retryable_400_marks_the_searcher_failed_without_retrying_forever()
+    {
+        _factory.Backend.FailUploadStatus = 400;
+        try
+        {
+            var run = await StartAsync(Request(NewIncident(_factory), count: 1));
+
+            await WaitAsync(() => GetAsync(run.RunId).Result.Searchers[0].State == "failed", "the searcher to fail");
+
+            Assert.Equal("upload.failed", (await GetAsync(run.RunId)).Searchers[0].LastReasonCode);
+            await PostAsync($"/v1/simulator/runs/{run.RunId:D}/stop");
+        }
+        finally
+        {
+            _factory.Backend.FailUploadStatus = null;
+        }
+    }
+
+    [Fact]
+    public async Task A_404_for_a_participation_telemetry_does_not_know_yet_is_retried_and_the_batch_is_kept()
+    {
+        _factory.Backend.FailUploadStatus = 404; // OQ-019: the participation event has not reached telemetry yet
+        var run = await StartAsync(Request(NewIncident(_factory), count: 1));
+        await WaitAsync(() => GetAsync(run.RunId).Result.Searchers[0].ConsecutiveFailures >= 1, "a failed attempt");
+        Assert.Equal("running", (await GetAsync(run.RunId)).Searchers[0].State);
+
+        _factory.Backend.FailUploadStatus = null;
+        var id = run.Searchers[0].ParticipationId;
+        await WaitAsync(() => _factory.Backend.Seqs(id).Count >= 3, "the kept batch to upload (backoff from 1 s)");
+
+        var seqs = _factory.Backend.Seqs(id);
+        Assert.Equal(Enumerable.Range(0, seqs.Count).Select(i => (long)i), seqs);
+        await PostAsync($"/v1/simulator/runs/{run.RunId:D}/stop");
+    }
+
+    [Fact]
+    public async Task A_downlink_stop_ends_the_collection_of_that_searcher()
+    {
+        _factory.Backend.DownlinkMode = "stop"; // FR-515
+        try
+        {
+            var run = await StartAsync(Request(NewIncident(_factory), count: 1));
+
+            await WaitAsync(() => GetAsync(run.RunId).Result.Searchers[0].State == "stopped", "the searcher to stop");
+
+            using var pause = await PostAsync($"/v1/simulator/runs/{run.RunId:D}/searchers/{run.Searchers[0].ParticipationId:D}/pause");
+            Assert.Equal("stopped", (await ReadAsync<RunStatus>(pause)).Searchers[0].State); // a stopped searcher is not paused again
+            await PostAsync($"/v1/simulator/runs/{run.RunId:D}/stop");
+        }
+        finally
+        {
+            _factory.Backend.DownlinkMode = "scanning";
+        }
+    }
+
+    [Fact]
+    public async Task More_runs_than_the_limit_are_refused()
+    {
+        var started = new List<Guid>();
+        try
+        {
+            HttpResponseMessage? refused = null;
+            for (var i = 0; i < 12 && refused is null; i++)
+            {
+                var response = await _factory.Controller().PostAsJsonAsync("/v1/simulator/runs", Request(NewIncident(_factory), count: 1), ContractJson.Options);
+                if (response.StatusCode == HttpStatusCode.Created)
+                {
+                    started.Add((await ReadAsync<RunStatus>(response)).RunId);
+                }
+                else
+                {
+                    refused = response;
+                }
+            }
+
+            Assert.NotNull(refused);
+            Assert.Equal(HttpStatusCode.TooManyRequests, refused.StatusCode);
+            Assert.Equal("simulation.too-many-runs", (await refused.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("reasonCode").GetString());
+        }
+        finally
+        {
+            foreach (var runId in started)
+            {
+                await PostAsync($"/v1/simulator/runs/{runId:D}/stop");
+            }
+        }
+    }
+
     [Theory]
     [InlineData(0, 400)]
     [InlineData(-1, 400)]
