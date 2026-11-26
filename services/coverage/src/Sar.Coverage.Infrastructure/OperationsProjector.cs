@@ -86,6 +86,10 @@ internal sealed partial class OperationsProjector(CoverageDbContext db, IOptions
             return; // older or equal version: ignore
         }
 
+        var searchAreaChanged = row.SearchRadiusM != data.Incident.SearchAreaShape.RadiusM
+            || row.ReferenceLat != data.Incident.PrimaryReferencePoint.Lat
+            || row.ReferenceLon != data.Incident.PrimaryReferencePoint.Lon
+            || row.SearchAreaShapeType != data.Incident.SearchAreaShape.Type;
         row.Mode = data.Incident.Mode;
         row.State = data.Incident.State;
         row.ReferenceLat = data.Incident.PrimaryReferencePoint.Lat;
@@ -97,6 +101,12 @@ internal sealed partial class OperationsProjector(CoverageDbContext db, IOptions
         row.ClosedAt = data.ClosedAt;
         row.Version = data.Incident.Version;
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        if (searchAreaChanged)
+        {
+            // The statistics and the gaps depend on the search area: the next cycle recomputes them.
+            await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE aggregates SET needs_refresh = true WHERE incident_id = {id}", cancellationToken).ConfigureAwait(false);
+        }
+
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
     }
 
@@ -163,7 +173,7 @@ internal sealed partial class OperationsProjector(CoverageDbContext db, IOptions
         }
 
         var buckets = DirtyRange.ForWindowChange(from, to, options.Value.BucketSeconds);
-        await DirtyBuckets.MarkAsync(db, row.IncidentId, row.Id, buckets, time.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+        await DirtyBuckets.MarkAsync(db, row.IncidentId, row.Id, buckets, time.GetUtcNow(), time.GetUtcNow(), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Records the event id; false when it was recorded before (a duplicate delivery).</summary>

@@ -23,7 +23,7 @@ internal static class TestEvents
         GapDistanceM = 100,
     };
 
-    public static EventEnvelope Incident(Guid incident, long version = 1, double lat = 31.01, double lon = 34.95, IReadOnlyList<CoverageSettingsEntry>? history = null, bool withHistory = true) => new()
+    public static EventEnvelope Incident(Guid incident, long version = 1, double lat = 31.01, double lon = 34.95, IReadOnlyList<CoverageSettingsEntry>? history = null, bool withHistory = true, double radiusM = 500) => new()
     {
         Id = Guid.NewGuid(),
         Type = "sar.operations.incident-updated.v1",
@@ -42,7 +42,7 @@ internal static class TestEvents
                     State = "open",
                     PrimaryReferencePoint = new LatLon { Lat = lat, Lon = lon },
                     SearchArea = Polygon,
-                    SearchAreaShape = new SearchAreaShape { Type = "circle", RadiusM = 500 },
+                    SearchAreaShape = new SearchAreaShape { Type = "circle", RadiusM = radiusM },
                     Version = version,
                 },
                 OpenedAt = T0,

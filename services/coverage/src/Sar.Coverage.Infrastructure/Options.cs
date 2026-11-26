@@ -27,4 +27,16 @@ public sealed class CoverageOptions
     /// <summary>Delay before an event that cannot be applied yet (its read model is not ready, or the database is unavailable) is redelivered.</summary>
     [Range(0.2, 300)]
     public double ConsumerRetryDelaySec { get; set; } = 3;
+
+    /// <summary>Interval of the processing cycle: at most one cycle per incident per interval (ADR-0018 rule 13; default 1 s).</summary>
+    [Range(0.02, 3600)]
+    public double CycleIntervalSec { get; set; } = 1;
+
+    /// <summary>Minimum time between two <c>gaps-updated</c> events of an incident (ADR-0018 rule 14; default 5 s).</summary>
+    [Range(0, 600)]
+    public double GapsIntervalSec { get; set; } = 5;
+
+    /// <summary>Items per <c>coverage.updated</c> event; a larger change is split (ADR-0018 rule 14).</summary>
+    [Range(1, 5000)]
+    public int MaxItemsPerEvent { get; set; } = 500;
 }

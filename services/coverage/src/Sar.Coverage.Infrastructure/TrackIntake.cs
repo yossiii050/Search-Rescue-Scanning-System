@@ -24,8 +24,6 @@ internal sealed partial class TrackIntake(CoverageDbContext db, IOptions<Coverag
 {
     public const string ReportsAccepted = "sar.telemetry.reports-accepted.v1";
 
-    private const int InitialNeighbors = 50;
-
     public async ValueTask HandleAsync(EventEnvelope envelope, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(envelope);
@@ -68,7 +66,7 @@ internal sealed partial class TrackIntake(CoverageDbContext db, IOptions<Coverag
             var buckets = incident is null || participation is null
                 ? await WholeTrackBucketsAsync(data.ParticipationId, cancellationToken).ConfigureAwait(false)
                 : await DirtyBucketsOfAsync(incident, participation, added, cancellationToken).ConfigureAwait(false);
-            await DirtyBuckets.MarkAsync(db, envelope.IncidentId, data.ParticipationId, buckets, time.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+            await DirtyBuckets.MarkAsync(db, envelope.IncidentId, data.ParticipationId, buckets, time.GetUtcNow(), data.Reports.Min(r => r.ReceivedAt), cancellationToken).ConfigureAwait(false);
         }
 
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
@@ -130,35 +128,11 @@ internal sealed partial class TrackIntake(CoverageDbContext db, IOptions<Coverag
         var first = added.Min();
         var last = added.Max();
         var bucketSeconds = options.Value.BucketSeconds;
-        var history = EngineMapping.History(incident);
-        var windows = EngineMapping.Windows(participation);
-        var projection = EngineMapping.Projection(incident);
+        var analysis = await TrackSlice.AnalyzeAsync(db, participation, incident, first, last, cancellationToken).ConfigureAwait(false);
 
-        for (var neighbors = InitialNeighbors; ; neighbors *= 4)
-        {
-            var before = await db.TrackPoints.AsNoTracking()
-                .Where(p => p.ParticipationId == participation.Id && p.DeviceTime < first)
-                .OrderByDescending(p => p.DeviceTime).ThenByDescending(p => p.Seq).Take(neighbors).ToListAsync(cancellationToken).ConfigureAwait(false);
-            var after = await db.TrackPoints.AsNoTracking()
-                .Where(p => p.ParticipationId == participation.Id && p.DeviceTime > last)
-                .OrderBy(p => p.DeviceTime).ThenBy(p => p.Seq).Take(neighbors).ToListAsync(cancellationToken).ConfigureAwait(false);
-            var middle = await db.TrackPoints.AsNoTracking()
-                .Where(p => p.ParticipationId == participation.Id && p.DeviceTime >= first && p.DeviceTime <= last)
-                .ToListAsync(cancellationToken).ConfigureAwait(false);
-
-            var analysis = TrackAnalyzer.Analyze(before.Concat(middle).Concat(after).Select(EngineMapping.ToInput), windows, history, projection);
-            var keptBefore = analysis.Points.Count(p => p.IsKept && p.DeviceTime < first);
-            var keptAfter = analysis.Points.Count(p => p.IsKept && p.DeviceTime > last);
-            var complete = (keptBefore >= 2 || before.Count < neighbors) && (keptAfter >= 2 || after.Count < neighbors);
-            if (!complete)
-            {
-                continue;
-            }
-
-            // From the start of the first point's range to the end of the last point's range, every bucket in between (a batch may span several).
-            var ends = DirtyRange.ForNewPoint(analysis, first, bucketSeconds).Concat(DirtyRange.ForNewPoint(analysis, last, bucketSeconds)).ToList();
-            return DirtyRange.ForWindowChange(ends.Min(), ends.Max(), bucketSeconds);
-        }
+        // From the start of the first point's range to the end of the last point's range, every bucket in between (a batch may span several).
+        var ends = DirtyRange.ForNewPoint(analysis, first, bucketSeconds).Concat(DirtyRange.ForNewPoint(analysis, last, bucketSeconds)).ToList();
+        return DirtyRange.ForWindowChange(ends.Min(), ends.Max(), bucketSeconds);
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Ignored event {EventId} of unknown type {EventType}")]

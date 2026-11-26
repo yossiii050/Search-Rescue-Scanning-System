@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Design;
 using Sar.Contracts;
+using Sar.Messaging.Outbox;
 
 namespace Sar.Coverage.Infrastructure;
 
@@ -16,6 +17,12 @@ internal sealed class CoverageDbContext(DbContextOptions<CoverageDbContext> opti
     public DbSet<TrackPointRow> TrackPoints => Set<TrackPointRow>();
 
     public DbSet<DirtyBucketRow> DirtyBuckets => Set<DirtyBucketRow>();
+
+    public DbSet<ItemRow> Items => Set<ItemRow>();
+
+    public DbSet<AggregateRow> Aggregates => Set<AggregateRow>();
+
+    public DbSet<CoverageSequenceRow> Sequences => Set<CoverageSequenceRow>();
 
     public DbSet<ProcessedEventRow> ProcessedEvents => Set<ProcessedEventRow>();
 
@@ -94,7 +101,50 @@ internal sealed class CoverageDbContext(DbContextOptions<CoverageDbContext> opti
             e.Property(x => x.BucketStart).HasColumnName("bucket_start");
             e.Property(x => x.IncidentId).HasColumnName("incident_id");
             e.Property(x => x.MarkedAt).HasColumnName("marked_at");
+            e.Property(x => x.Generation).HasColumnName("generation");
+            e.Property(x => x.ReceivedAt).HasColumnName("received_at");
             e.HasIndex(x => x.IncidentId);
+        });
+        modelBuilder.Entity<ItemRow>(e =>
+        {
+            e.ToTable("items");
+            e.HasKey(x => x.ItemId);
+            e.Property(x => x.ItemId).HasColumnName("item_id");
+            e.Property(x => x.IncidentId).HasColumnName("incident_id");
+            e.Property(x => x.ParticipationId).HasColumnName("participation_id");
+            e.Property(x => x.TeamId).HasColumnName("team_id");
+            e.Property(x => x.TaskId).HasColumnName("task_id");
+            e.Property(x => x.SourceType).HasColumnName("source_type").HasMaxLength(64);
+            e.Property(x => x.Quality).HasColumnName("quality").HasMaxLength(64);
+            e.Property(x => x.BucketStart).HasColumnName("bucket_start");
+            e.Property(x => x.FromTime).HasColumnName("from_time");
+            e.Property(x => x.ToTime).HasColumnName("to_time");
+            e.Property(x => x.SweepWidthM).HasColumnName("sweep_width_m");
+            e.Property(x => x.GeometryJson).HasColumnName("geometry").HasColumnType("jsonb");
+            e.Property(x => x.GeometryPlane).HasColumnName("geometry_plane");
+            e.HasIndex(x => x.IncidentId);
+            e.HasIndex(x => new { x.ParticipationId, x.BucketStart });
+        });
+        modelBuilder.Entity<AggregateRow>(e =>
+        {
+            e.ToTable("aggregates");
+            e.HasKey(x => x.IncidentId);
+            e.Property(x => x.IncidentId).HasColumnName("incident_id");
+            e.Property(x => x.CoveredPct).HasColumnName("covered_pct");
+            e.Property(x => x.LowAccuracySharePct).HasColumnName("low_accuracy_share_pct");
+            e.Property(x => x.SearchAreaKey).HasColumnName("search_area_key");
+            e.Property(x => x.GapsJson).HasColumnName("gaps").HasColumnType("jsonb");
+            e.Property(x => x.GapsComputedAt).HasColumnName("gaps_computed_at");
+            e.Property(x => x.GapsPublishedAt).HasColumnName("gaps_published_at");
+            e.Property(x => x.GapsDirty).HasColumnName("gaps_dirty");
+            e.Property(x => x.NeedsRefresh).HasColumnName("needs_refresh");
+        });
+        modelBuilder.Entity<CoverageSequenceRow>(e =>
+        {
+            e.ToTable("coverage_seq");
+            e.HasKey(x => x.IncidentId);
+            e.Property(x => x.IncidentId).HasColumnName("incident_id");
+            e.Property(x => x.LastSeq).HasColumnName("last_seq");
         });
         modelBuilder.Entity<ProcessedEventRow>(e =>
         {
@@ -110,6 +160,7 @@ internal sealed class CoverageDbContext(DbContextOptions<CoverageDbContext> opti
             e.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
             e.Property(x => x.InstanceId).HasColumnName("instance_id");
         });
+        modelBuilder.AddOutbox();
     }
 }
 

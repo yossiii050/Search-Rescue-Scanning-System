@@ -22,7 +22,12 @@ public sealed class CoverageFactory : WebApplicationFactory<Program>
             ["Sar:Coverage:Database:ConnectionString"] = connectionString,
             ["Sar:Coverage:Database:MigrateOnStartup"] = "true",
             ["Sar:Coverage:ConsumerRetryDelaySec"] = "0.5",
+            ["Sar:Coverage:CycleIntervalSec"] = "0.1",
+            ["Sar:Coverage:GapsIntervalSec"] = "0.5",
             ["Sar:Messaging:Url"] = natsUrl,
+            ["Sar:Authorization:Development:Enabled"] = "true",
+            ["Sar:Authorization:Development:Principals:viewer:0"] = "c2-operator",
+            ["Sar:Authorization:Development:Principals:casual:0"] = "casual",
         };
         foreach (var (key, value) in extra ?? [])
         {
