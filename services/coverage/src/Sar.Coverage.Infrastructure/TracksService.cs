@@ -10,6 +10,13 @@ namespace Sar.Coverage.Infrastructure;
 /// </summary>
 internal sealed class TracksService(CoverageDbContext db, TimeProvider time)
 {
+    /// <summary>
+    /// A participation whose last report was received longer ago than this does not hold <c>nextFromTime</c> back: otherwise one quiet participant
+    /// would pin the cursor and turn every incremental refresh into a full load. The tail of its track is corrected by the full load the C2 does
+    /// every 60 s (ICD-002 section 4.2).
+    /// </summary>
+    public static readonly TimeSpan CursorStaleAfter = TimeSpan.FromMinutes(5);
+
     /// <summary>The tracks, or <see langword="null"/> when the incident is unknown.</summary>
     /// <param name="incidentId">The incident.</param>
     /// <param name="participationIds">Limits the result to these participations; all of the incident when empty.</param>
@@ -63,11 +70,15 @@ internal sealed class TracksService(CoverageDbContext db, TimeProvider time)
 
             // Points whose status can still change when new reports arrive: the last two kept points and everything after them
             // (the jump rule looks at the next point, the segment rules at the next kept point; ADR-0018 rules 3, 4 and 8).
-            var kept = analysis.Points.Where(p => p.IsKept).ToList();
-            restart.Add(kept.Count >= 2 ? kept[^2].DeviceTime : analysis.Points[0].DeviceTime);
+            var lastReceived = await points.MaxAsync(p => p.ReceivedAt, cancellationToken).ConfigureAwait(false);
+            if (time.GetUtcNow() - lastReceived <= CursorStaleAfter)
+            {
+                var kept = analysis.Points.Where(p => p.IsKept).ToList();
+                restart.Add(kept.Count >= 2 ? kept[^2].DeviceTime : analysis.Points[0].DeviceTime);
+            }
         }
 
-        // With no points there is nothing to re-cover: the next refresh starts where this one did, or now.
+        // With nothing to re-cover (no points, or only quiet participations) the next refresh starts where this one did, or now.
         var next = restart.Count > 0 ? restart.Min() : fromTime ?? Truncate(time.GetUtcNow());
         return new TracksResponse { Tracks = tracks, NextFromTime = next };
     }

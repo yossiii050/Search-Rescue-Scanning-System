@@ -49,6 +49,11 @@ public sealed class TracksTests(InfrastructureFixture infra)
         return (response.StatusCode, text.Length == 0 ? default : JsonDocument.Parse(text).RootElement.Clone());
     }
 
+    /// <summary>The report as received just now: the cursor ignores participations that have been quiet for 5 minutes (CursorStaleAfter).</summary>
+    private static AcceptedReport Fresh(AcceptedReport report) => report with { ReceivedAt = DateTimeOffset.UtcNow };
+
+    private static string Time(DateTimeOffset value) => Uri.EscapeDataString(value.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", System.Globalization.CultureInfo.InvariantCulture));
+
     private static string TracksUrl(Guid incident, string query = "") => $"/v1/c2/incidents/{incident:D}/tracks{query}";
 
     private static JsonElement PointAt(JsonElement track, double secondsFromT0) =>
@@ -173,7 +178,7 @@ public sealed class TracksTests(InfrastructureFixture infra)
         await bus.PublishAsync(Reports(incident, participation, "sim-1", ScriptedTrack()));
         await WaitForPointsAsync(factory.ConnectionString, participation, 10);
 
-        var (status, body) = await GetAsync(factory, TracksUrl(incident, $"?fromTime={Uri.EscapeDataString(T0.AddSeconds(34).ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", System.Globalization.CultureInfo.InvariantCulture))}"));
+        var (status, body) = await GetAsync(factory, TracksUrl(incident, $"?fromTime={Time(T0.AddSeconds(34))}"));
 
         Assert.Equal(HttpStatusCode.OK, status);
         var track = Assert.Single(body.GetProperty("tracks").EnumerateArray());
@@ -192,9 +197,7 @@ public sealed class TracksTests(InfrastructureFixture infra)
         await using var _ = bus;
         await bus.PublishAsync(Reports(incident, participation, "sim-1", Report(1, 10), Report(2, 14)));
         await WaitForPointsAsync(factory.ConnectionString, participation, 2);
-        var later = T0.AddSeconds(500).ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", System.Globalization.CultureInfo.InvariantCulture);
-
-        var (status, body) = await GetAsync(factory, TracksUrl(incident, $"?fromTime={Uri.EscapeDataString(later)}"));
+        var (status, body) = await GetAsync(factory, TracksUrl(incident, $"?fromTime={Time(T0.AddSeconds(500))}"));
 
         Assert.Equal(HttpStatusCode.OK, status);
         Assert.Equal(0, body.GetProperty("tracks").GetArrayLength());
@@ -207,7 +210,7 @@ public sealed class TracksTests(InfrastructureFixture infra)
         await using var factory = await CoverageFactory.CreateAsync(infra, extra: IdleCycle);
         var (bus, incident, participation) = await SeedAsync(factory);
         await using var _ = bus;
-        await bus.PublishAsync(Reports(incident, participation, "sim-1", Report(1, 10, eastM: 0), Report(2, 14, eastM: 5), Report(3, 18, eastM: 5000)));
+        await bus.PublishAsync(Reports(incident, participation, "sim-1", Fresh(Report(1, 10, eastM: 0)), Fresh(Report(2, 14, eastM: 5)), Fresh(Report(3, 18, eastM: 5000))));
         await WaitForPointsAsync(factory.ConnectionString, participation, 3);
 
         // The last point looks like an impossible jump while no later point exists.
@@ -215,18 +218,18 @@ public sealed class TracksTests(InfrastructureFixture infra)
         var firstTrack = Assert.Single(first.GetProperty("tracks").EnumerateArray());
         Assert.Equal("excluded-jump", PointAt(firstTrack, 18).GetProperty("status").GetString());
         var next = first.GetProperty("nextFromTime").GetDateTimeOffset();
-        Assert.True(next <= T0.AddSeconds(14), "the refresh restarts at or before the last two kept points");
+        Assert.Equal(T0.AddSeconds(10), next); // the second-to-last kept point: everything from there on can still change
 
         // The next report shows that the track really moved there: the point is used.
-        await bus.PublishAsync(Reports(incident, participation, "sim-1", Report(4, 22, eastM: 5005)));
+        await bus.PublishAsync(Reports(incident, participation, "sim-1", Fresh(Report(4, 22, eastM: 5005))));
         await WaitForPointsAsync(factory.ConnectionString, participation, 4);
-        var (_, refreshed) = await GetAsync(factory, TracksUrl(incident, $"?fromTime={Uri.EscapeDataString(next.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", System.Globalization.CultureInfo.InvariantCulture))}"));
+        var (_, refreshed) = await GetAsync(factory, TracksUrl(incident, $"?fromTime={Time(next)}"));
 
         var track = Assert.Single(refreshed.GetProperty("tracks").EnumerateArray());
         var changed = PointAt(track, 18);
         Assert.Equal("used", changed.GetProperty("status").GetString());
         Assert.Equal("gap", Segment(changed));
-        Assert.True(track.GetProperty("points").GetArrayLength() >= 2); // at least the last two kept points and the new one
+        Assert.Equal([10d, 14d, 18d, 22d], track.GetProperty("points").EnumerateArray().Select(p => (p.GetProperty("deviceTime").GetDateTimeOffset() - T0).TotalSeconds));
     }
 
     // ---- AC 3: authorization; lookup; malformed requests ----
@@ -286,5 +289,89 @@ public sealed class TracksTests(InfrastructureFixture infra)
         Assert.Equal(0, a.GetProperty("tracks").GetArrayLength());
         var (_, all) = await GetAsync(factory, TracksUrl(incidentA));
         Assert.Equal(participationA, Assert.Single(all.GetProperty("tracks").EnumerateArray()).GetProperty("participationId").GetGuid());
+    }
+
+    // ---- the incremental cursor ----
+
+    [Fact]
+    public async Task Next_from_time_is_the_earliest_restart_of_the_participations_and_a_short_track_restarts_at_its_first_point()
+    {
+        await using var factory = await CoverageFactory.CreateAsync(infra, extra: IdleCycle);
+        var (bus, incident, first) = await SeedAsync(factory);
+        await using var _ = bus;
+        var second = Guid.NewGuid();
+        await bus.PublishAsync(Participation(incident, second, 1, [Window(T0.AddHours(-1))]));
+        await bus.PublishAsync(Reports(incident, first, "sim-1", Fresh(Report(1, 100)), Fresh(Report(2, 104)), Fresh(Report(3, 108)), Fresh(Report(4, 112))));
+        await bus.PublishAsync(Reports(incident, second, "sim-2", Fresh(Report(1, 40)), Fresh(Report(2, 44))));
+        await WaitForPointsAsync(factory.ConnectionString, first, 4);
+        await WaitForPointsAsync(factory.ConnectionString, second, 2);
+
+        var (_, both) = await GetAsync(factory, TracksUrl(incident));
+        var (_, onlyFirst) = await GetAsync(factory, TracksUrl(incident, $"?participationId={first}"));
+
+        Assert.Equal(T0.AddSeconds(40), both.GetProperty("nextFromTime").GetDateTimeOffset()); // the second participation has two kept points: its second-to-last is its first
+        Assert.Equal(T0.AddSeconds(108), onlyFirst.GetProperty("nextFromTime").GetDateTimeOffset()); // the second-to-last kept point of four
+    }
+
+    [Fact]
+    public async Task A_quiet_participation_does_not_pin_next_from_time()
+    {
+        await using var factory = await CoverageFactory.CreateAsync(infra, extra: IdleCycle);
+        var (bus, incident, quiet) = await SeedAsync(factory);
+        await using var _ = bus;
+        var active = Guid.NewGuid();
+        await bus.PublishAsync(Participation(incident, active, 1, [Window(T0.AddHours(-1))]));
+        var longAgo = DateTimeOffset.UtcNow.AddHours(-3);
+        await bus.PublishAsync(Reports(incident, quiet, "sim-q", Report(1, 10) with { ReceivedAt = longAgo }, Report(2, 14) with { ReceivedAt = longAgo }));
+        var now = DateTimeOffset.UtcNow;
+        await bus.PublishAsync(Reports(incident, active, "sim-a", Report(1, 600) with { ReceivedAt = now }, Report(2, 604) with { ReceivedAt = now }));
+        await WaitForPointsAsync(factory.ConnectionString, quiet, 2);
+        await WaitForPointsAsync(factory.ConnectionString, active, 2);
+
+        var (_, body) = await GetAsync(factory, TracksUrl(incident));
+
+        Assert.Equal(2, body.GetProperty("tracks").GetArrayLength()); // a full load still returns the quiet participation
+        Assert.Equal(T0.AddSeconds(600), body.GetProperty("nextFromTime").GetDateTimeOffset()); // but only the active one holds the cursor
+    }
+
+    // ---- query parsing ----
+
+    [Theory]
+    [InlineData("2026-11-25T08:00:30Z")]
+    [InlineData("2026-11-25T08:00:30.0000000Z")]
+    [InlineData("2026-11-25T10:00:30%2B02:00")]
+    [InlineData("2026-11-25T08:00:30.000%2B00:00")]
+    public async Task A_from_time_in_any_rfc_3339_precision_and_offset_is_accepted_and_read_as_utc(string fromTime)
+    {
+        await using var factory = await CoverageFactory.CreateAsync(infra, extra: IdleCycle);
+        var (bus, incident, participation) = await SeedAsync(factory);
+        await using var _ = bus;
+        await bus.PublishAsync(Reports(incident, participation, "sim-1", Report(1, 10), Report(2, 30), Report(3, 50)));
+        await WaitForPointsAsync(factory.ConnectionString, participation, 3);
+
+        var (status, body) = await GetAsync(factory, TracksUrl(incident, $"?fromTime={fromTime}"));
+
+        Assert.Equal(HttpStatusCode.OK, status);
+        var points = Assert.Single(body.GetProperty("tracks").EnumerateArray()).GetProperty("points");
+        Assert.Equal([30d, 50d], points.EnumerateArray().Select(p => (p.GetProperty("deviceTime").GetDateTimeOffset() - T0).TotalSeconds)); // 08:00:30 is inclusive
+    }
+
+    [Theory]
+    [InlineData("?fromTime=")]
+    [InlineData("?fromTime=2026-11-25T08:00:30")] // no offset: not an RFC 3339 date-time
+    [InlineData("?fromTime=2026-11-25")]
+    [InlineData("?fromTime=Tue,%2025%20Nov%202026%2008:00:30%20GMT")]
+    [InlineData("?fromTime=2026-11-25T08:00:30Z&fromTime=2026-11-25T08:00:31Z")]
+    [InlineData("?participationId=")]
+    public async Task A_from_time_that_is_not_one_rfc_3339_date_time_or_an_empty_id_is_400(string query)
+    {
+        await using var factory = await CoverageFactory.CreateAsync(infra, extra: IdleCycle);
+        var (bus, incident, _) = await SeedAsync(factory);
+        await using var _1 = bus;
+
+        var (status, body) = await GetAsync(factory, TracksUrl(incident, query));
+
+        Assert.Equal(HttpStatusCode.BadRequest, status);
+        Assert.Equal("request.schema-invalid", body.GetProperty("reasonCode").GetString());
     }
 }

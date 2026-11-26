@@ -7,6 +7,12 @@ namespace Sar.Coverage.Api;
 
 internal static class CoverageEndpoints
 {
+    // A date-time needs the offset (Z or +hh:mm): the framework would accept a time without one.
+    private static readonly System.Text.RegularExpressions.Regex Rfc3339 = new(
+        @"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$",
+        System.Text.RegularExpressions.RegexOptions.CultureInvariant | System.Text.RegularExpressions.RegexOptions.ExplicitCapture,
+        TimeSpan.FromSeconds(1));
+
     public static IEndpointRouteBuilder MapCoverageEndpoints(this IEndpointRouteBuilder endpoints)
     {
         // GET coverage snapshot (ICD-002 section 4, coverage.v1.yaml).
@@ -32,9 +38,10 @@ internal static class CoverageEndpoints
         }
 
         DateTimeOffset? fromTime = null;
-        if (http.Request.Query.TryGetValue("fromTime", out var raw) && raw.Count > 0)
+        if (http.Request.Query.TryGetValue("fromTime", out var raw))
         {
-            if (!DateTimeOffset.TryParse(raw[0], System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal | System.Globalization.DateTimeStyles.AdjustToUniversal, out var parsed) || !raw[0]!.Contains('T', StringComparison.Ordinal))
+            // One RFC 3339 date-time in any precision and offset (the TimeInput rule of the ICD README); a repeated, empty, or other form is invalid.
+            if (raw.Count != 1 || !Rfc3339.IsMatch(raw[0]!) || !DateTimeOffset.TryParse(raw[0], System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AdjustToUniversal, out var parsed))
             {
                 return Problem(400, "request.schema-invalid");
             }
