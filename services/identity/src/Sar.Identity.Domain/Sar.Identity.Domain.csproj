@@ -1,0 +1,3 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The domain depends on nothing but the BCL (docs/conventions/dotnet.md section 2 rule 2). -->
+</Project>

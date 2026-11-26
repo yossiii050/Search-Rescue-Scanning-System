@@ -1,0 +1,27 @@
+name: identity
+
+# identity service (S4-05). Integration tests start PostgreSQL, NATS, and Keycloak (realm sar imported) with Testcontainers.
+on:
+  pull_request:
+    paths:
+      - 'services/identity/**'
+      - 'libs/**'
+      - 'contracts/**'
+      - 'deploy/keycloak/realm-sar.json'
+      - 'Directory.*.props'
+      - 'global.json'
+      - '.editorconfig'
+      - '.github/workflows/service-identity.yml'
+      - '.github/workflows/_dotnet-service.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  identity:
+    uses: ./.github/workflows/_dotnet-service.yml
+    with:
+      path: services/identity
+      solution: Sar.Identity.sln
+      dockerfile: Dockerfile
+      context: .
