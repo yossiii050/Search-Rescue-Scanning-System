@@ -7,18 +7,14 @@
   "bin": {
     "sar-demo": "src/demo.mjs"
   },
+  "exports": {
+    "./client": "./src/client.mjs"
+  },
   "scripts": {
     "smoke": "node src/smoke.mjs"
   },
   "dependencies": {
-<<<<<<< HEAD
-    "@microsoft/signalr": "10.0.11"
-  },
-  "exports": {
-    "./client": "./src/client.mjs"
-=======
     "@microsoft/signalr": "10.0.11",
     "tough-cookie": "6.1.0"
->>>>>>> task/60-compose-demo
   }
 }
