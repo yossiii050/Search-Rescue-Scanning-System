@@ -42,6 +42,40 @@ public sealed class HubTests : IClassFixture<GatewayFactory>
             ContractJson.Options),
     };
 
+    private static readonly JsonElement Square = JsonSerializer.SerializeToElement(new { type = "Polygon", coordinates = new[] { new[] { new[] { 35.21, 31.77 }, new[] { 35.211, 31.77 }, new[] { 35.211, 31.771 }, new[] { 35.21, 31.77 } } } });
+
+    private static EventEnvelope CoverageUpdated(long seq, Guid incident) => new()
+    {
+        Id = Guid.NewGuid(),
+        Type = ConsumedEvents.CoverageUpdated,
+        Source = "coverage",
+        Time = T0,
+        IncidentId = incident,
+        StreamSeq = seq,
+        Data = JsonSerializer.SerializeToElement(
+            new CoverageUpdatedData
+            {
+                Upserted =
+                [
+                    new CoverageItem
+                    {
+                        ItemId = Guid.NewGuid(),
+                        ParticipationId = P1,
+                        SourceType = "simulator",
+                        Type = "area",
+                        Depth = "thorough",
+                        Quality = "normal",
+                        Geometry = Square,
+                        FromTime = T0,
+                        ToTime = T0.AddSeconds(30),
+                    },
+                ],
+                RemovedItemIds = [],
+                Stats = new CoverageStats { SearchArea = new CoveragePart { CoveredPct = 10, LowAccuracySharePct = 0 }, Tasks = [], IsEstimate = true },
+            },
+            ContractJson.Options),
+    };
+
     private static (HubConnection Connection, Channel<JsonElement> Messages) Listen(HubConnection connection)
     {
         var channel = Channel.CreateUnbounded<JsonElement>();
@@ -178,5 +212,87 @@ public sealed class HubTests : IClassFixture<GatewayFactory>
         Assert.StartsWith("realtime-gateway-telemetry-", telemetry.Durable, StringComparison.Ordinal);
         Assert.StartsWith("realtime-gateway-operations-", operations.Durable, StringComparison.Ordinal);
         Assert.NotNull(telemetry.InactiveThreshold);
+    }
+
+    // ---- the coverage stream (S3-08) ----
+
+    [Fact]
+    public async Task Coverage_events_reach_every_c2_connection_of_the_incident_as_identical_valid_messages_in_ascending_order()
+    {
+        await _factory.Bus.WaitForConsumerAsync("COVERAGE");
+        var incident = Guid.NewGuid();
+        var other = Guid.NewGuid();
+        var (first, firstMessages) = await SubscribedAsync(incident);
+        await using var firstConnection = first;
+        var (second, secondMessages) = await SubscribedAsync(incident);
+        await using var secondConnection = second;
+        var (outsider, outsiderMessages) = await SubscribedAsync(other);
+        await using var outsiderConnection = outsider;
+
+        await _factory.Bus.DeliverAsync("COVERAGE", CoverageUpdated(1, incident));
+        await _factory.Bus.DeliverAsync("COVERAGE", CoverageUpdated(2, incident));
+
+        var a = new List<JsonElement> { await NextAsync(firstMessages), await NextAsync(firstMessages) };
+        var b = new List<JsonElement> { await NextAsync(secondMessages), await NextAsync(secondMessages) };
+        Assert.Equal(a.Select(m => m.GetRawText()), b.Select(m => m.GetRawText())); // FR-708: the same bytes
+        Assert.Equal([1L, 2L], a.Select(m => m.GetProperty("seq").GetInt64()));
+        Assert.All(a, m =>
+        {
+            Assert.Equal("coverage.updated.v1", m.GetProperty("type").GetString());
+            Assert.Equal("coverage", m.GetProperty("stream").GetString());
+            var validation = ContractSchemas.Validate("c2", "AnyLiveMessage", m.GetRawText());
+            Assert.True(validation.IsValid, string.Join("; ", validation.Errors));
+        });
+        Assert.False(outsiderMessages.Reader.TryRead(out _)); // another incident's group gets nothing
+    }
+
+    [Fact]
+    public async Task Subscribe_returns_a_non_zero_coverage_sequence_once_coverage_exists()
+    {
+        await _factory.Bus.WaitForConsumerAsync("COVERAGE");
+        var incident = Guid.NewGuid();
+        await _factory.Bus.DeliverAsync("COVERAGE", CoverageUpdated(6, incident));
+        await using var connection = _factory.Connect("viewer");
+        await connection.StartAsync();
+
+        var result = await connection.InvokeAsync<JsonElement>("subscribeIncident", incident);
+
+        Assert.Equal(6, result.GetProperty("streams").GetProperty("coverage").GetInt64());
+        Assert.Equal(0, result.GetProperty("streams").GetProperty("operations").GetInt64());
+        Assert.True(ContractSchemas.Validate("c2", "SubscribeIncidentResult", result.GetRawText()).IsValid);
+    }
+
+    [Fact]
+    public async Task After_a_coverage_consumer_restart_the_subscribed_clients_get_resync_required_for_the_coverage_stream()
+    {
+        await _factory.Bus.WaitForConsumerAsync("COVERAGE");
+        var incident = Guid.NewGuid();
+        var (connection, messages) = await SubscribedAsync(incident);
+        await using var subscribed = connection;
+        // The consumer start of the gateway itself already asked the (then empty) subscribers; drain anything before the restart.
+        while (messages.Reader.TryRead(out _))
+        {
+        }
+
+        await _factory.Bus.RestartAsync("COVERAGE");
+
+        var resync = await NextAsync(messages);
+        Assert.Equal("stream.resync-required.v1", resync.GetProperty("type").GetString());
+        Assert.Equal("coverage", resync.GetProperty("data").GetProperty("stream").GetString());
+        Assert.Equal("stream.gap-detected", resync.GetProperty("data").GetProperty("reasonCode").GetString());
+        Assert.True(ContractSchemas.Validate("c2", "AnyLiveMessage", resync.GetRawText()).IsValid);
+    }
+
+    [Fact]
+    public async Task The_coverage_consumer_reads_the_coverage_stream_from_new_events_only()
+    {
+        await _factory.Bus.WaitForConsumerAsync("COVERAGE");
+
+        var options = _factory.Bus.OptionsOf("COVERAGE");
+
+        Assert.True(options.DeliverNewOnly); // ADR-0005 rule 8
+        Assert.Contains("sar.coverage.updated.*", options.FilterSubjects);
+        Assert.Contains("sar.coverage.gaps-updated.*", options.FilterSubjects);
+        Assert.StartsWith("realtime-gateway-coverage-", options.Durable, StringComparison.Ordinal);
     }
 }

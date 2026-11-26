@@ -21,12 +21,14 @@ builder.Services.AddValidatedOptions<GatewayOptions>(GatewayOptions.Section);
 builder.Services.AddSingleton(sp => new LiveFeedOptions { PositionBatchWindow = TimeSpan.FromMilliseconds(sp.GetRequiredService<IOptions<GatewayOptions>>().Value.PositionBatchWindowMs) });
 builder.Services.AddSingleton<LiveFeedPipeline>();
 
-// Two consumers of one type: AddHostedService would register the type only once.
+// Three consumers of one type: AddHostedService would register the type only once.
 var instance = Guid.NewGuid();
 builder.Services.AddSingleton<IHostedService>(sp => new BusConsumer(
     LiveStreams.Telemetry, StreamDefinition.Telemetry, ConsumedEvents.TelemetrySubjects, sp.GetRequiredService<IEventBus>(), sp.GetRequiredService<LiveFeedPipeline>(), instance));
 builder.Services.AddSingleton<IHostedService>(sp => new BusConsumer(
     LiveStreams.Operations, StreamDefinition.Operations, ConsumedEvents.OperationsSubjects, sp.GetRequiredService<IEventBus>(), sp.GetRequiredService<LiveFeedPipeline>(), instance));
+builder.Services.AddSingleton<IHostedService>(sp => new BusConsumer(
+    LiveStreams.Coverage, StreamDefinition.Coverage, ConsumedEvents.CoverageSubjects, sp.GetRequiredService<IEventBus>(), sp.GetRequiredService<LiveFeedPipeline>(), instance));
 
 var app = builder.Build();
 app.UseServiceDefaults();

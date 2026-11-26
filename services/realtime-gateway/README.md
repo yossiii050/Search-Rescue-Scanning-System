@@ -1,6 +1,6 @@
 # realtime-gateway
 
-Live feed from the backend to the C2 web app (architecture §6.4, ADR-0005, ICD-002). **Sprint 2 scope (S2-15):** the SignalR hub `/hubs/c2` with `subscribeIncident` and `unsubscribeIncident`, and the fan-out of `telemetry` and `operations` events as `onMessage(LiveMessage)` to every C2 connection of the incident. Positions are batched per incident (S2-16). The service is **stateless**: no database, no durable per-client state; the clients recover through the snapshot endpoints.
+Live feed from the backend to the C2 web app (architecture §6.4, ADR-0005, ICD-002). **Sprint 3 adds the `coverage` stream (S3-08); Sprint 2 scope (S2-15):** the SignalR hub `/hubs/c2` with `subscribeIncident` and `unsubscribeIncident`, and the fan-out of `telemetry` and `operations` events as `onMessage(LiveMessage)` to every C2 connection of the incident. Positions are batched per incident (S2-16). The service is **stateless**: no database, no durable per-client state; the clients recover through the snapshot endpoints.
 
 ## Structure
 
@@ -21,14 +21,16 @@ A connection must be authenticated; every hub method needs a capability (deny by
 
 ## Mapping (ICD-002 section 5)
 
-| Bus event (stream)                                  | Live message                                                                                   |
-| --------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `sar.telemetry.reports-accepted.v1` (`TELEMETRY`)   | `participant.positions.v1`, batched (section below)                                            |
-| `sar.telemetry.comm-status-changed.v1`              | `participant.comm-status.v1` with the participation's active source flags                      |
-| `sar.telemetry.source-flagged.v1`                   | `participant.comm-status.v1` when the status is known, otherwise absorbed (see OQ-020)         |
-| `sar.operations.incident-updated.v1` (`OPERATIONS`) | `incident.updated.v1` (the `IncidentSummary`)                                                  |
-| `sar.operations.participation-upserted.v1`          | `participant.upserted.v1` (list fields only, NFR-702)                                          |
-| any other event                                     | not forwarded. `coverage` has no messages in Sprint 2: its sequence is `0` and nothing is sent |
+| Bus event (stream)                                  | Live message                                                                           |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `sar.telemetry.reports-accepted.v1` (`TELEMETRY`)   | `participant.positions.v1`, batched (section below)                                    |
+| `sar.telemetry.comm-status-changed.v1`              | `participant.comm-status.v1` with the participation's active source flags              |
+| `sar.telemetry.source-flagged.v1`                   | `participant.comm-status.v1` when the status is known, otherwise absorbed (see OQ-020) |
+| `sar.operations.incident-updated.v1` (`OPERATIONS`) | `incident.updated.v1` (the `IncidentSummary`)                                          |
+| `sar.operations.participation-upserted.v1`          | `participant.upserted.v1` (list fields only, NFR-702)                                  |
+| `sar.coverage.updated.v1` (`COVERAGE`)              | `coverage.updated.v1` (the `CoverageUpdatedData` as it is; not batched, S3-08)         |
+| `sar.coverage.gaps-updated.v1`                      | `coverage.gaps.v1` (the `CoverageGaps` as it is; not batched, S3-08)                   |
+| any other event                                     | not forwarded                                                                          |
 
 `seq` is the producer's `streamseq`. An event whose sequence is not above the last one seen is a duplicate and is dropped. A skipped sequence sends `stream.resync-required.v1` (`reasonCode` `stream.gap-detected`) before the message. An event without a live message advances the stream, and the next message carries `fromSeq` so that the client sees no false gap.
 
@@ -38,7 +40,7 @@ Per incident, a `reports-accepted` event does not leave at once: the gateway kee
 
 ## Bus consumers (ADR-0005 rules 7 and 8)
 
-Each gateway instance has its own consumer per stream (`realtime-gateway-<stream>-<instance>`), starting at **new** events (`DeliverNewOnly`) and removed by the server after 10 minutes without a client. Every (re)start of a consumer, including the first and a reconnect after NATS was away, makes the gateway send `stream.resync-required.v1` for that stream to the incidents that have subscribers: events published while the consumer was away are lost to this instance. The consumer heals by itself, so the service starts and serves while NATS is down (NFR-803). Per incident and stream the gateway holds a few numbers in memory (last sequence seen, last comm status and flags per participation); a restart loses them harmlessly. `subscribeIncident` reports the highest sequence the gateway has received, which can be ahead of the last delivered message by one open batch (informational, OQ-020). The memory is bounded by incidents and participants since the start.
+Each gateway instance has its own consumer per stream (`realtime-gateway-<stream>-<instance>`), starting at **new** events (`DeliverNewOnly`) and removed by the server after 10 minutes without a client. Every (re)start of a consumer, including the first and a reconnect after NATS was away, makes the gateway send `stream.resync-required.v1` for that stream to the incidents that have subscribers: events published while the consumer was away are lost to this instance. The consumer heals by itself, so the service starts and serves while NATS is down (NFR-803). Per incident and stream the gateway holds a few numbers in memory (last sequence seen, last comm status and flags per participation); a restart loses them harmlessly. Three consumers run (`TELEMETRY`, `OPERATIONS`, `COVERAGE`). A restart of the gateway, or of its coverage consumer, sends `stream.resync-required.v1` (`stream.gap-detected`) for `coverage` to the subscribed incidents. Coverage messages are forwarded at once: `coverage` itself sends at most one per second per incident (ADR-0018 rule 13). `subscribeIncident` reports the highest sequence the gateway has received, which can be ahead of the last delivered message by one open batch (informational, OQ-020). The memory is bounded by incidents and participants since the start.
 
 ## Configuration
 

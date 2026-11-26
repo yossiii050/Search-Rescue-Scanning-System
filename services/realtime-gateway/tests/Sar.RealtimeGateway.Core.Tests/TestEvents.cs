@@ -57,6 +57,37 @@ internal static class TestEvents
                 Version = 3,
             });
 
+    private static readonly JsonElement Square = JsonSerializer.SerializeToElement(new { type = "Polygon", coordinates = new[] { new[] { new[] { 35.21, 31.77 }, new[] { 35.211, 31.77 }, new[] { 35.211, 31.771 }, new[] { 35.21, 31.77 } } } });
+
+    public static EventEnvelope CoverageUpdated(long? seq, Guid? itemId = null, params Guid[] removed) =>
+        Envelope(
+            ConsumedEvents.CoverageUpdated,
+            seq,
+            new CoverageUpdatedData
+            {
+                Upserted =
+                [
+                    new CoverageItem
+                    {
+                        ItemId = itemId ?? Guid.Parse("c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e07"),
+                        ParticipationId = P1,
+                        SourceType = "simulator",
+                        Type = "area",
+                        Depth = "thorough",
+                        Quality = "normal",
+                        Geometry = Square,
+                        FromTime = T0,
+                        ToTime = T0.AddSeconds(30),
+                        SweepWidthM = 20,
+                    },
+                ],
+                RemovedItemIds = removed,
+                Stats = new CoverageStats { SearchArea = new CoveragePart { CoveredPct = 12.5, LowAccuracySharePct = 3.1 }, Tasks = [], IsEstimate = true },
+            });
+
+    public static EventEnvelope CoverageGaps(long? seq) =>
+        Envelope(ConsumedEvents.CoverageGapsUpdated, seq, new CoverageGaps { Uncovered = Square, ComputedAt = T0.AddSeconds(5), IsEstimate = true });
+
     public static EventEnvelope Envelope<T>(string type, long? seq, T data) => new()
     {
         Id = Guid.NewGuid(),

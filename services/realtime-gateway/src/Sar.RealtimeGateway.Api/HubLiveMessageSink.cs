@@ -25,6 +25,7 @@ internal sealed class HubLiveMessageSink(IHubContext<C2Hub> hub) : ILiveMessageS
         LiveMessageIncidentUpdated m => m.IncidentId,
         LiveMessageParticipantUpserted m => m.IncidentId,
         LiveMessageCoverageUpdated m => m.IncidentId,
+        LiveMessageCoverageGaps m => m.IncidentId,
         LiveMessageResyncRequired m => m.IncidentId,
         _ => throw new ArgumentException($"Unknown live message {message.GetType().Name}.", nameof(message)),
     };

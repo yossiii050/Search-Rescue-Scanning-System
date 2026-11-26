@@ -13,6 +13,8 @@ public static class ConsumedEvents
     public const string SourceFlagged = "sar.telemetry.source-flagged.v1";
     public const string IncidentUpdated = "sar.operations.incident-updated.v1";
     public const string ParticipationUpserted = "sar.operations.participation-upserted.v1";
+    public const string CoverageUpdated = "sar.coverage.updated.v1";
+    public const string CoverageGapsUpdated = "sar.coverage.gaps-updated.v1";
 
     /// <summary>Subjects of the <c>TELEMETRY</c> stream the gateway reads.</summary>
     public static IReadOnlyList<string> TelemetrySubjects { get; } =
@@ -21,11 +23,15 @@ public static class ConsumedEvents
     /// <summary>Subjects of the <c>OPERATIONS</c> stream the gateway reads.</summary>
     public static IReadOnlyList<string> OperationsSubjects { get; } = ["sar.operations.incident-updated.*", "sar.operations.participation-upserted.*"];
 
+    /// <summary>Subjects of the <c>COVERAGE</c> stream the gateway reads (ICD-003 sections 3.6 and 3.7).</summary>
+    public static IReadOnlyList<string> CoverageSubjects { get; } = ["sar.coverage.updated.*", "sar.coverage.gaps-updated.*"];
+
     /// <summary>The live stream of an event type, or null for an event the gateway does not forward.</summary>
     public static string? StreamOf(string type) => type switch
     {
         ReportsAccepted or CommStatusChanged or SourceFlagged => LiveStreams.Telemetry,
         IncidentUpdated or ParticipationUpserted => LiveStreams.Operations,
+        CoverageUpdated or CoverageGapsUpdated => LiveStreams.Coverage,
         _ => null,
     };
 }
@@ -110,6 +116,24 @@ public static class LiveMessageMapper
             },
         };
     }
+
+    /// <summary>Forwarded as it is: the event data and the message data are the same <c>CoverageUpdatedData</c> (ICD-002 section 5.3, ICD-003 section 3.6).</summary>
+    public static LiveMessageCoverageUpdated CoverageUpdated(EventEnvelope envelope, long seq, DateTimeOffset now) => new()
+    {
+        IncidentId = envelope.IncidentId,
+        Seq = seq,
+        Time = now,
+        Data = Read<CoverageUpdatedData>(envelope),
+    };
+
+    /// <summary>Forwarded as it is: the event data and the message data are the same <c>CoverageGaps</c> (ICD-002 section 5.7, ICD-003 section 3.7).</summary>
+    public static LiveMessageCoverageGaps CoverageGaps(EventEnvelope envelope, long seq, DateTimeOffset now) => new()
+    {
+        IncidentId = envelope.IncidentId,
+        Seq = seq,
+        Time = now,
+        Data = Read<CoverageGaps>(envelope),
+    };
 
     public static LiveMessageResyncRequired Resync(Guid incidentId, string stream, string reasonCode, DateTimeOffset now) => new()
     {

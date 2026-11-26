@@ -456,4 +456,102 @@ public sealed class LiveFeedPipelineTests
 
         Assert.Empty(sink.Sent);
     }
+
+    // ---- the coverage stream (S3-08, ICD-002 sections 5.3 and 5.7) ----
+
+    [Fact]
+    public async Task Coverage_events_are_forwarded_at_once_as_coverage_messages_with_their_sequence_and_validate()
+    {
+        var (pipeline, sink) = Create();
+        var item = Guid.NewGuid();
+        var removed = Guid.NewGuid();
+
+        await pipeline.HandleAsync(CoverageUpdated(4, item, removed), default);
+        await pipeline.HandleAsync(CoverageGaps(5), default);
+
+        Assert.Equal(2, sink.Sent.Count); // not batched
+        var updated = Assert.IsType<LiveMessageCoverageUpdated>(sink.Sent[0]);
+        Assert.Equal((Incident, 4L, null), (updated.IncidentId, updated.Seq, updated.FromSeq));
+        Assert.Equal(item, Assert.Single(updated.Data.Upserted).ItemId);
+        Assert.Equal(removed, Assert.Single(updated.Data.RemovedItemIds));
+        Assert.Equal(12.5, updated.Data.Stats.SearchArea.CoveredPct);
+        var gaps = Assert.IsType<LiveMessageCoverageGaps>(sink.Sent[1]);
+        Assert.Equal(5, gaps.Seq);
+        Assert.True(gaps.Data.IsEstimate);
+        Assert.Equal("coverage.updated.v1", AssertValid(sink.Sent[0]).GetProperty("type").GetString());
+        Assert.Equal("coverage", AssertValid(sink.Sent[0]).GetProperty("stream").GetString());
+        Assert.Equal("coverage.gaps.v1", AssertValid(sink.Sent[1]).GetProperty("type").GetString());
+        Assert.Equal(5, pipeline.CurrentSeq(Incident, LiveStreams.Coverage));
+    }
+
+    [Fact]
+    public async Task Coverage_messages_leave_in_ascending_sequence_order_and_a_redelivery_is_dropped()
+    {
+        var (pipeline, sink) = Create();
+
+        await pipeline.HandleAsync(CoverageUpdated(1), default);
+        await pipeline.HandleAsync(CoverageUpdated(2), default);
+        await pipeline.HandleAsync(CoverageUpdated(2), default); // redelivery
+        await pipeline.HandleAsync(CoverageUpdated(1), default); // older
+        await pipeline.HandleAsync(CoverageGaps(3), default);
+
+        Assert.Equal([1L, 2L, 3L], sink.Sent.Select(m => m switch { LiveMessageCoverageUpdated u => u.Seq, LiveMessageCoverageGaps g => g.Seq, _ => -1 }));
+    }
+
+    [Fact]
+    public async Task A_skipped_coverage_sequence_sends_resync_required_for_the_coverage_stream_before_the_message()
+    {
+        var (pipeline, sink) = Create();
+        await pipeline.HandleAsync(CoverageUpdated(1), default);
+
+        await pipeline.HandleAsync(CoverageUpdated(4), default);
+
+        Assert.Equal(3, sink.Sent.Count);
+        var resync = Assert.IsType<LiveMessageResyncRequired>(sink.Sent[1]);
+        Assert.Equal(("coverage", "stream.gap-detected"), (resync.Data.Stream, resync.Data.ReasonCode));
+        Assert.Equal(4, Assert.IsType<LiveMessageCoverageUpdated>(sink.Sent[2]).Seq);
+        AssertValid(resync);
+    }
+
+    [Fact]
+    public async Task The_coverage_sequence_is_tracked_separately_from_the_other_streams_and_other_incidents()
+    {
+        var (pipeline, sink) = Create();
+        var other = Guid.Parse("22222222-2222-4222-8222-222222222222");
+
+        await pipeline.HandleAsync(CoverageUpdated(1), default);
+        await pipeline.HandleAsync(CommStatus(1, P1, "ok"), default); // sequence 1 of the telemetry stream: no gap
+        await pipeline.HandleAsync(CoverageUpdated(1) with { IncidentId = other }, default);
+
+        Assert.DoesNotContain(sink.Sent, m => m is LiveMessageResyncRequired);
+        Assert.Equal((1, 1, 0), (pipeline.CurrentSeq(Incident, LiveStreams.Coverage), pipeline.CurrentSeq(Incident, LiveStreams.Telemetry), pipeline.CurrentSeq(Incident, LiveStreams.Operations)));
+        Assert.Equal(1, pipeline.CurrentSeq(other, LiveStreams.Coverage));
+        Assert.Equal(0, pipeline.CurrentSeq(other, LiveStreams.Telemetry));
+    }
+
+    [Fact]
+    public async Task A_coverage_consumer_start_asks_the_subscribed_incidents_to_resync_only_the_coverage_stream()
+    {
+        var (pipeline, sink) = Create(Incident);
+        await pipeline.HandleAsync(CoverageUpdated(7), default);
+        sink.Sent.Clear();
+
+        await pipeline.OnConsumerStartedAsync(LiveStreams.Coverage, default);
+
+        var resync = Assert.IsType<LiveMessageResyncRequired>(Assert.Single(sink.Sent));
+        Assert.Equal(("coverage", "stream.gap-detected"), (resync.Data.Stream, resync.Data.ReasonCode));
+        // The tracking restarts: the next message is accepted whatever its sequence.
+        await pipeline.HandleAsync(CoverageUpdated(9), default);
+        Assert.IsType<LiveMessageCoverageUpdated>(sink.Sent[^1]);
+        Assert.Single(sink.Sent.OfType<LiveMessageResyncRequired>());
+    }
+
+    [Fact]
+    public async Task A_coverage_event_with_unreadable_data_throws_so_that_the_bus_redelivers_it()
+    {
+        var (pipeline, _) = Create();
+        var broken = CoverageUpdated(1) with { Data = System.Text.Json.JsonSerializer.SerializeToElement(new { unexpected = true }) };
+
+        await Assert.ThrowsAnyAsync<System.Text.Json.JsonException>(async () => await pipeline.HandleAsync(broken, default));
+    }
 }

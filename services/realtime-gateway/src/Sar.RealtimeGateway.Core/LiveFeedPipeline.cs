@@ -267,6 +267,13 @@ public sealed partial class LiveFeedPipeline(ILiveMessageSink sink, ISubscriptio
             case ConsumedEvents.ParticipationUpserted:
                 return LiveMessageMapper.ParticipantUpserted(envelope, seq, now);
 
+            // Coverage messages are not batched: the cycle of `coverage` already sends at most one per second per incident (ADR-0018 rule 13).
+            case ConsumedEvents.CoverageUpdated:
+                return LiveMessageMapper.CoverageUpdated(envelope, seq, now);
+
+            case ConsumedEvents.CoverageGapsUpdated:
+                return LiveMessageMapper.CoverageGaps(envelope, seq, now);
+
             default:
                 return null;
         }
@@ -280,6 +287,8 @@ public sealed partial class LiveFeedPipeline(ILiveMessageSink sink, ISubscriptio
                 LiveMessageCommStatus m => m with { FromSeq = from },
                 LiveMessageIncidentUpdated m => m with { FromSeq = from },
                 LiveMessageParticipantUpserted m => m with { FromSeq = from },
+                LiveMessageCoverageUpdated m => m with { FromSeq = from },
+                LiveMessageCoverageGaps m => m with { FromSeq = from },
                 _ => message,
             }
             : message;
