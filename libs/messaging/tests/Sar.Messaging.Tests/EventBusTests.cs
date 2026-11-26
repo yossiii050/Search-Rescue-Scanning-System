@@ -223,6 +223,33 @@ public sealed class EventBusTests(NatsFixture nats)
     }
 
     [Fact]
+    public async Task Consumer_that_delivers_new_events_only_skips_what_was_published_before_it_was_created()
+    {
+        await using var bus = nats.CreateBus();
+        var scope = Scope.New();
+        await bus.EnsureStreamsAsync([scope.Stream]);
+        await bus.PublishAsync(scope.Event(n: 1));
+        var started = Channel.CreateUnbounded<bool>();
+        await using var collector = new Collector(bus, scope.Consumer() with
+        {
+            DeliverNewOnly = true,
+            OnStarted = (restart, _) =>
+            {
+                started.Writer.TryWrite(restart);
+                return ValueTask.CompletedTask;
+            },
+        });
+        using var timeout = new CancellationTokenSource(Timeout);
+        Assert.False(await started.Reader.ReadAsync(timeout.Token)); // the first start is not a restart
+
+        var after = scope.Event(n: 2);
+        await bus.PublishAsync(after);
+
+        Assert.Equal(after.Id, (await collector.NextAsync()).Id);
+        Assert.True(await collector.NothingMoreAsync(TimeSpan.FromSeconds(1)), "the earlier event was delivered");
+    }
+
+    [Fact]
     public async Task Publishing_to_an_unreachable_server_throws_so_the_outbox_can_retry()
     {
         await using var bus = new NatsEventBus(

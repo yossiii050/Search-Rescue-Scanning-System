@@ -61,6 +61,13 @@ public sealed class DevelopmentAuthenticationHandler(
             name = auth["Bearer dev:".Length..];
         }
 
+        // Browsers cannot set headers on a WebSocket: the SignalR client sends the token as the access_token query parameter (hubs only).
+        if (string.IsNullOrEmpty(name) && Request.Path.StartsWithSegments("/hubs", StringComparison.OrdinalIgnoreCase)
+            && Request.Query["access_token"].FirstOrDefault() is { } queryToken && queryToken.StartsWith("dev:", StringComparison.Ordinal))
+        {
+            name = queryToken["dev:".Length..];
+        }
+
         if (string.IsNullOrEmpty(name))
         {
             return Task.FromResult(AuthenticateResult.NoResult());

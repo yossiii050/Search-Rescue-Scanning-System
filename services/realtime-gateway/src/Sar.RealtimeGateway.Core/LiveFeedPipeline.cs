@@ -1,0 +1,222 @@
+using System.Collections.Concurrent;
+using Microsoft.Extensions.Logging;
+using Sar.Contracts;
+using Sar.Messaging;
+using EventEnvelope = Sar.Messaging.EventEnvelope;
+
+namespace Sar.RealtimeGateway.Core;
+
+/// <summary>
+/// Turns producer events into live messages (ICD-002) and hands them to the sink. Holds only what it can rebuild: the last producer
+/// sequence seen per (incident, stream), and the last communication status and active source flags per participation. Clients recover
+/// through snapshots, so a restart loses nothing durable (ADR-0005: the gateway is stateless).
+/// <para>
+/// Sequencing: an event with a sequence at or below the last one seen is a duplicate and is dropped; a skipped sequence is a gap, and the
+/// subscribed clients get <c>stream.resync-required.v1</c> before the message. An event that has no live message (a source flag of a
+/// participation whose status is not known) still advances the stream: the next message carries <c>fromSeq</c> from it, so the client sees
+/// no false gap (ICD-002 section 1, merged messages).
+/// </para>
+/// </summary>
+public sealed partial class LiveFeedPipeline(ILiveMessageSink sink, ISubscriptionRegistry subscriptions, TimeProvider time, ILogger<LiveFeedPipeline> logger)
+{
+    private readonly ConcurrentDictionary<(Guid Incident, string Stream), StreamState> _streams = new();
+    private readonly ConcurrentDictionary<(Guid Incident, Guid Participation), ParticipantState> _participants = new();
+
+    /// <summary>The highest producer sequence seen for the stream since this instance started (0 when none): the <c>subscribeIncident</c> result.</summary>
+    public long CurrentSeq(Guid incidentId, string stream) =>
+        _streams.TryGetValue((incidentId, stream), out var state) ? Math.Max(0, Volatile.Read(ref state.LastSeenValue)) : 0;
+
+    /// <summary>Handles one event. Throws when the sink fails, so the bus redelivers the event.</summary>
+    public async ValueTask HandleAsync(EventEnvelope envelope, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(envelope);
+        if (ConsumedEvents.StreamOf(envelope.Type) is not { } stream)
+        {
+            return;
+        }
+
+        if (envelope.StreamSeq is not { } seq)
+        {
+            LogMissingSequence(envelope.Type, envelope.Id);
+            return;
+        }
+
+        var state = _streams.GetOrAdd((envelope.IncidentId, stream), _ => new StreamState());
+        await state.Lock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (state.LastSeen is { } last)
+            {
+                if (seq <= last)
+                {
+                    return; // a redelivery
+                }
+
+                if (seq > last + 1)
+                {
+                    LogGap(envelope.IncidentId, stream, last, seq);
+                    await SendResyncAsync(envelope.IncidentId, stream, cancellationToken).ConfigureAwait(false);
+                    state.AbsorbedFrom = null; // the skipped events are missing, not absorbed
+                }
+            }
+
+            var now = time.GetUtcNow();
+            var message = Map(envelope, seq, now);
+            if (message is null)
+            {
+                state.AbsorbedFrom ??= seq;
+            }
+            else
+            {
+                await sink.SendAsync(WithFromSeq(message, state.AbsorbedFrom, seq), cancellationToken).ConfigureAwait(false);
+                state.AbsorbedFrom = null;
+            }
+
+            state.LastSeen = seq;
+        }
+        finally
+        {
+            state.Lock.Release();
+        }
+    }
+
+    /// <summary>
+    /// The consumer of <paramref name="stream"/> was started or restarted: events may have been missed, so the sequence tracking starts again
+    /// and every subscribed client reloads the stream (ICD-002 section 1 step 4).
+    /// </summary>
+    public async ValueTask OnConsumerStartedAsync(string stream, CancellationToken cancellationToken)
+    {
+        var subscribed = subscriptions.SubscribedIncidents();
+        foreach (var incident in subscribed)
+        {
+            _streams.GetOrAdd((incident, stream), _ => new StreamState());
+        }
+
+        foreach (var (key, state) in _streams.Where(s => s.Key.Stream == stream).ToList())
+        {
+            await state.Lock.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                state.LastSeen = null;
+                state.AbsorbedFrom = null;
+                if (subscribed.Contains(key.Incident))
+                {
+                    await SendResyncAsync(key.Incident, stream, cancellationToken).ConfigureAwait(false);
+                }
+            }
+            finally
+            {
+                state.Lock.Release();
+            }
+        }
+
+        if (stream == LiveStreams.Telemetry)
+        {
+            _participants.Clear();
+        }
+    }
+
+    private AnyLiveMessage? Map(EventEnvelope envelope, long seq, DateTimeOffset now)
+    {
+        switch (envelope.Type)
+        {
+            case ConsumedEvents.ReportsAccepted:
+                return LiveMessageMapper.Positions(envelope, seq, now);
+
+            case ConsumedEvents.CommStatusChanged:
+                {
+                    var data = LiveMessageMapper.CommStatus(envelope);
+                    var participant = _participants.GetOrAdd((envelope.IncidentId, data.ParticipationId), _ => new ParticipantState());
+                    lock (participant)
+                    {
+                        participant.CommStatus = data.CommStatus;
+                        participant.LastDataReceivedAt = data.LastDataReceivedAt;
+                        return LiveMessageMapper.CommStatus(envelope.IncidentId, seq, now, data.ParticipationId, data.CommStatus, data.LastDataReceivedAt, participant.Flags());
+                    }
+                }
+
+            case ConsumedEvents.SourceFlagged:
+                {
+                    // The flags travel on the comm-status message (ICD-002 section 5.2). Without a known status there is nothing to attach them to:
+                    // the event is absorbed, and the snapshot carries the flags.
+                    var data = LiveMessageMapper.SourceFlag(envelope);
+                    var participant = _participants.GetOrAdd((envelope.IncidentId, data.ParticipationId), _ => new ParticipantState());
+                    lock (participant)
+                    {
+                        participant.SetFlag(data.Flag, data.Active);
+                        return participant is { CommStatus: { } status, LastDataReceivedAt: { } lastData }
+                            ? LiveMessageMapper.CommStatus(envelope.IncidentId, seq, now, data.ParticipationId, status, lastData, participant.Flags())
+                            : null;
+                    }
+                }
+
+            case ConsumedEvents.IncidentUpdated:
+                return LiveMessageMapper.IncidentUpdated(envelope, seq, now);
+
+            case ConsumedEvents.ParticipationUpserted:
+                return LiveMessageMapper.ParticipantUpserted(envelope, seq, now);
+
+            default:
+                return null;
+        }
+    }
+
+    private static AnyLiveMessage WithFromSeq(AnyLiveMessage message, long? absorbedFrom, long seq) =>
+        absorbedFrom is { } from && from < seq
+            ? message switch
+            {
+                LiveMessagePositions m => m with { FromSeq = from },
+                LiveMessageCommStatus m => m with { FromSeq = from },
+                LiveMessageIncidentUpdated m => m with { FromSeq = from },
+                LiveMessageParticipantUpserted m => m with { FromSeq = from },
+                _ => message,
+            }
+            : message;
+
+    private ValueTask SendResyncAsync(Guid incidentId, string stream, CancellationToken cancellationToken) =>
+        sink.SendAsync(LiveMessageMapper.Resync(incidentId, stream, ResyncReasons.GapDetected, time.GetUtcNow()), cancellationToken);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Event {EventType} {EventId} has no stream sequence and is not forwarded")]
+    private partial void LogMissingSequence(string eventType, Guid eventId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Gap on stream {Stream} of incident {IncidentId}: last {Last}, received {Received}; clients resync")]
+    private partial void LogGap(Guid incidentId, string stream, long last, long received);
+
+    private sealed class StreamState
+    {
+        public SemaphoreSlim Lock { get; } = new(1, 1);
+
+        public long LastSeenValue = -1;
+
+        public long? LastSeen
+        {
+            get => Volatile.Read(ref LastSeenValue) is var v && v >= 0 ? v : null;
+            set => Volatile.Write(ref LastSeenValue, value ?? -1);
+        }
+
+        public long? AbsorbedFrom { get; set; }
+    }
+
+    private sealed class ParticipantState
+    {
+        private readonly SortedSet<string> _flags = new(StringComparer.Ordinal);
+
+        public string? CommStatus { get; set; }
+
+        public DateTimeOffset? LastDataReceivedAt { get; set; }
+
+        public void SetFlag(string flag, bool active)
+        {
+            if (active)
+            {
+                _flags.Add(flag);
+            }
+            else
+            {
+                _flags.Remove(flag);
+            }
+        }
+
+        public IReadOnlyList<string> Flags() => [.. _flags];
+    }
+}

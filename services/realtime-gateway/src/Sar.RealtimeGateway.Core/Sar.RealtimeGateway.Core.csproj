@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <!-- The mapping core knows contracts and the event envelope only: no ASP.NET Core, SignalR or NATS client (docs/conventions/dotnet.md section 2). -->
+    <ProjectReference Include="..\..\..\..\libs\contracts\src\Sar.Contracts\Sar.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\..\libs\messaging\src\Sar.Messaging\Sar.Messaging.csproj" />
+  </ItemGroup>
+</Project>

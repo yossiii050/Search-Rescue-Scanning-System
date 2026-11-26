@@ -17,6 +17,19 @@ public sealed record EventConsumerOptions(string Stream, string Durable, IReadOn
 
     /// <summary>The server deletes the consumer after this long without a client (null: never). A consumer that is recreated starts from the beginning of the stream.</summary>
     public TimeSpan? InactiveThreshold { get; init; }
+
+    /// <summary>
+    /// Start at new events instead of the beginning of the stream, for a consumer that keeps no state and needs no history (the
+    /// <c>realtime-gateway</c>, ADR-0005 rule 8: every instance consumes independently and clients recover through snapshots).
+    /// Only applies when the consumer is created: an existing consumer keeps its position.
+    /// </summary>
+    public bool DeliverNewOnly { get; init; }
+
+    /// <summary>
+    /// Called each time the consumer has been (re)established, before events are delivered. <c>restart</c> is false for the first start
+    /// and true afterwards (the connection dropped or the server restarted), when events may have been missed.
+    /// </summary>
+    public Func<bool, CancellationToken, ValueTask>? OnStarted { get; init; }
 }
 
 /// <summary>

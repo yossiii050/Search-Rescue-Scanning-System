@@ -1,0 +1,26 @@
+name: realtime-gateway
+
+# realtime-gateway service (S2-15). The tests need no containers (the bus is replaced by an in-memory fake).
+on:
+  pull_request:
+    paths:
+      - 'services/realtime-gateway/**'
+      - 'libs/**'
+      - 'contracts/**'
+      - 'Directory.*.props'
+      - 'global.json'
+      - '.editorconfig'
+      - '.github/workflows/service-realtime-gateway.yml'
+      - '.github/workflows/_dotnet-service.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  realtime-gateway:
+    uses: ./.github/workflows/_dotnet-service.yml
+    with:
+      path: services/realtime-gateway
+      solution: Sar.RealtimeGateway.sln
+      dockerfile: Dockerfile
+      context: .

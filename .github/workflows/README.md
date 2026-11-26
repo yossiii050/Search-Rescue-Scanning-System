@@ -37,3 +37,4 @@ Once per-service workflows exist, make `ci.yml`'s `dotnet` job skip solutions th
 
 **Choice (S2-03):** `ci.yml` stays as the baseline that builds and tests every solution on every PR. Per-service workflows add the path-filtered image build and the per-service check name. A service that uses shared libraries passes `context: .` so its Dockerfile can copy them.
 | `service-telemetry.yml` | PR, paths of the service and `libs/**` | `telemetry` service: build, test (PostgreSQL and NATS in Testcontainers), image (context: repository root). |
+| `service-realtime-gateway.yml` | PR, paths of the service and `libs/**` | `realtime-gateway` service (S2-15): build, test (no containers: in-memory bus), image (context: repository root). |

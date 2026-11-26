@@ -69,4 +69,20 @@ public sealed class DevelopmentAuthenticationTests
             await app.StopAsync();
         }
     }
+
+    [Theory]
+    [InlineData("/hubs/probe?access_token=dev:ic", System.Net.HttpStatusCode.OK)] // a browser WebSocket cannot set headers: the SignalR client sends the token in the query string
+    [InlineData("/hubs/probe?access_token=dev:casual", System.Net.HttpStatusCode.Forbidden)] // authenticated, but the bundle has no c2.view
+    [InlineData("/hubs/probe?access_token=dev:nobody", System.Net.HttpStatusCode.Unauthorized)]
+    [InlineData("/hubs/probe?access_token=ic", System.Net.HttpStatusCode.Unauthorized)] // only the dev: form is accepted
+    [InlineData("/c2?access_token=dev:ic", System.Net.HttpStatusCode.Unauthorized)] // the query token is accepted on hub paths only
+    public async Task The_query_token_authenticates_hub_paths_only(string url, System.Net.HttpStatusCode expected)
+    {
+        await using var app = TestApp.Create("Development");
+        await app.StartAsync();
+
+        using var response = await app.GetTestServer().CreateClient().GetAsync(new Uri(url, UriKind.Relative));
+
+        Assert.Equal(expected, response.StatusCode);
+    }
 }
