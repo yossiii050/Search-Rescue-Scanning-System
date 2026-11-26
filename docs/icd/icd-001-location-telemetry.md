@@ -2,13 +2,20 @@
  
 | Field | Value |
 |---|---|
-| Version | Draft v0.1 |
-| Date | 2026-11-25 |
+| Version | Draft v0.2 |
+| Date | 2026-11-26 |
 | Provider | `telemetry` service (field ingress), through the edge gateway |
 | Consumers | Every location source: mobile app, simulator, future hardware via `source-gateway` (ADR-0011) |
 | Spec | `contracts/openapi/telemetry.v1.yaml` |
 | Related | ADR-0004, ADR-0005, ADR-0011, ADR-0014; FR-501–516, FR-1008, FR-1012; NFR-301–305, NFR-401–403, NFR-701, NFR-802 |
  
+### Change Log
+
+| Version | Date | Change |
+|---|---|---|
+| 0.1 | 2026-11-25 | First draft. |
+| 0.2 | 2026-11-26 | Sprint 3 planning (additive, resolves OQ-019): `404 participation.not-found` (retryable for a short time) and `409 batch.id-conflict` added to §2.6. |
+
 This contract **is** the scanner interface (ADR-0011). Every location source uses it unchanged, and `telemetry` processes reports identically regardless of source type (FR-501).
  
 ---
@@ -103,6 +110,8 @@ All optional fields may be omitted; a report without them is accepted (FR-502 AC
 | `400` | `batch.schema-invalid`, `batch.mixed-participation`, `batch.too-large` | Do not retry unchanged; log. Split or fix if possible. |
 | `401` | `auth.token-invalid` | Refresh token, retry. |
 | `403` | `participation.not-owned`, `participation.ended`, `user.blocked`, `incident.access-revoked` | Stop collection for that participation; process downlink pull (may contain purge). |
+| `404` | `participation.not-found` | The participation is not (yet) known to `telemetry`. Its read model is eventually consistent with `operations` (ICD-004), so a participation created moments ago may not be visible yet. Keep the batch buffered and retry with backoff for a short time (initially up to 60 s); after that, treat as `participation.ended`. Added in v0.2. |
+| `409` | `batch.id-conflict` | The `batchId` was already used for another participation. Do not retry unchanged; generate a new `batchId` for the batch. The original result of the other participation is never returned. Added in v0.2. |
 | `413` | `batch.too-large` | Split the batch. |
 | `429` | `rate.limited` | Retry after `Retry-After`. |
 | `5xx` / network error | — | Keep the batch buffered; retry with exponential backoff and jitter (NFR-304). |

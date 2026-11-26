@@ -23,7 +23,8 @@ Format: Context, Options, Decision, Consequences, Status. One file per decision:
 | [0015](0015-optimistic-concurrency-for-c2-operations.md) | Optimistic concurrency for C2 operations (records ConOps/SRS decision) | Accepted | 2026-11-25 |
 | [0016](0016-core-domain-data-model.md) | Core domain data model (records ConOps/SRS decision) | Accepted | 2026-11-25 |
 | [0017](0017-language-neutral-backend-and-frontend-localization.md) | Language-neutral backend; frontend localization (records ConOps/SRS decision) | Accepted | 2026-11-25 |
+| [0018](0018-coverage-computation-and-transport.md) | Coverage computation and transport (resolves DD-3) | Accepted | 2026-11-26 |
 
 ## Deferred Decisions
 
-Tracked in `docs/architecture.md` §14 (DD-1 to DD-16). Each becomes an ADR (or a recorded choice) when its sprint starts. Main items: map tile and terrain sources (DD-1), C2 supporting libraries (DD-2), coverage algorithm (DD-3), operations events and field hub (DD-4), mobile map engine (DD-5), mobile background-location implementation (DD-6), iOS build path if the spike fails (DD-7), FR-118 recovery channel (DD-8), production hosting, observability and secrets (DD-9, DD-10), Kubernetes (DD-11), source gateway (DD-12), offline local C2 (DD-13), backup (DD-14), end-to-end test tooling (DD-15), retention and pseudonymization (DD-16).
+Tracked in `docs/architecture.md` §14 (DD-1 to DD-16; DD-3 resolved by ADR-0018). Each becomes an ADR (or a recorded choice) when its sprint starts. Main items: map tile and terrain sources (DD-1), C2 supporting libraries (DD-2), operations events and field hub (DD-4), mobile map engine (DD-5), mobile background-location implementation (DD-6), iOS build path if the spike fails (DD-7), FR-118 recovery channel (DD-8), production hosting, observability and secrets (DD-9, DD-10), Kubernetes (DD-11), source gateway (DD-12), offline local C2 (DD-13), backup (DD-14), end-to-end test tooling (DD-15), retention and pseudonymization (DD-16).

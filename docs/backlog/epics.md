@@ -46,7 +46,7 @@ Follows the planned order in the project instructions: map with mock data → te
 | 0 (closing) | Repository skeleton with green CI; contracts for ICD-001–003 committed | E0 |
 | 1 | **3D C2 map with simulated searchers from a recorded feed**; iPhone/Android feasibility spike result | E1, E0 |
 | 2 | **Same map, live:** simulator → `telemetry` → `realtime-gateway` → C2; communication status; restart without data loss (see `sprint-02.md`) | E0 (.NET foundation), E2, E3, E4, E7 (minimal exercise incident and simulated participations, ICD-004) |
-| 3 | **Coverage:** swept areas, coverage %, gaps, raw tracks, back-fill after a simulated outage | E5 |
+| 3 | **Coverage:** swept areas, coverage %, gaps, raw tracks, back-fill after a simulated outage (plan: `sprint-03.md`, ADR-0018) | E5, E3 (scenario injection, lane model), E16 (NFR-105) |
 | 4 | **Login and roles:** Keycloak, `identity`, capability enforcement, administration screens | E6 |
 | 5 | **Incident management:** open/close incident, subjects with vault, reference points, search area, event log | E7, E11 |
 | 6 | **Participation, teams, tasking** (C2 side, with simulated participants) | E8, E9 |

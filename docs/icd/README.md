@@ -6,11 +6,13 @@ Each ICD describes one interface in prose. The machine-readable specifications i
  
 | ICD | Interface | Provider → Consumer | Spec | Status |
 |---|---|---|---|---|
-| [ICD-001](icd-001-location-telemetry.md) | Location telemetry: routine batches, priority events, downlink | Location sources (mobile, simulator, future) → `telemetry` | `contracts/openapi/telemetry.v1.yaml` | Draft v0.1 |
-| [ICD-002](icd-002-c2-realtime.md) | C2 real-time feed: snapshots and live messages | `realtime-gateway` (+ snapshot endpoints) → C2 web | `contracts/asyncapi/c2-realtime.v1.yaml`; snapshots: `contracts/openapi/telemetry.v1.yaml`, `contracts/openapi/coverage.v1.yaml`, `contracts/openapi/operations.v1.yaml` | Draft v0.2 |
-| [ICD-003](icd-003-telemetry-and-coverage-events.md) | Bus events: telemetry and coverage | `telemetry`, `coverage` → `coverage`, `realtime-gateway`, `operations` | `contracts/asyncapi/bus-telemetry.v1.yaml` | Draft v0.1 |
-| [ICD-004](icd-004-operations-events-and-api.md) | Operations bus events and minimal API (Sprint 2 subset) | `operations` → `telemetry`, `realtime-gateway` (events); simulator, demo tooling (API) | `contracts/openapi/operations.v1.yaml`, `contracts/asyncapi/bus-operations.v1.yaml` | Draft v0.1 |
+| [ICD-001](icd-001-location-telemetry.md) | Location telemetry: routine batches, priority events, downlink | Location sources (mobile, simulator, future) → `telemetry` | `contracts/openapi/telemetry.v1.yaml` | Draft v0.2 |
+| [ICD-002](icd-002-c2-realtime.md) | C2 real-time feed: snapshots and live messages | `realtime-gateway` (+ snapshot endpoints) → C2 web | `contracts/asyncapi/c2-realtime.v1.yaml`; snapshots: `contracts/openapi/telemetry.v1.yaml`, `contracts/openapi/coverage.v1.yaml`, `contracts/openapi/operations.v1.yaml` | Draft v0.3 |
+| [ICD-003](icd-003-telemetry-and-coverage-events.md) | Bus events: telemetry and coverage | `telemetry`, `coverage` → `coverage`, `realtime-gateway`, `operations` | `contracts/asyncapi/bus-telemetry.v1.yaml` | Draft v0.2 |
+| [ICD-004](icd-004-operations-events-and-api.md) | Operations bus events and minimal API (Sprint 3 subset) | `operations` → `telemetry`, `coverage`, `realtime-gateway` (events); simulator, demo tooling (API) | `contracts/openapi/operations.v1.yaml`, `contracts/asyncapi/bus-operations.v1.yaml` | Draft v0.2 |
  
+Sprint 3 (v0.2/v0.3 revisions): coverage settings (ICD-004), coverage stream, gaps and raw tracks (ICD-002, ICD-003), two new telemetry error codes (ICD-001); see ADR-0018.
+
 Planned: field real-time and field incident APIs (mobile ↔ `operations`), remaining `operations` C2 command API and bus events (ICD-004 revisions, DD-4b), identity API, simulator control API (internal to the demo tooling in Sprint 2; documented in the simulator README until an external client needs it).
  
 ## Common Conventions
