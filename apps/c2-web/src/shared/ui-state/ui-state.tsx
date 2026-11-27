@@ -28,6 +28,8 @@ export interface UiActions {
   select(target: string | undefined): void;
   /** Ask the map to frame a target (FR-711). The map decides how; a repeat request frames it again. */
   focus(target: string): void;
+  /** Clear incident-scoped UI state (selection and camera requests) when switching incidents (FR-710). */
+  resetForIncident(): void;
 }
 
 export interface UiStore {
@@ -62,6 +64,13 @@ export function createUiStore(): UiStore {
           cameraRequest: { target, id: (state.cameraRequest?.id ?? 0) + 1 },
         }));
       },
+      resetForIncident() {
+        store.setState((state) =>
+          state.selection === undefined && state.cameraRequest === undefined
+            ? state
+            : { ...state, selection: undefined, cameraRequest: undefined },
+        );
+      },
     },
   };
 }
@@ -86,6 +95,11 @@ export function useUiState<T>(selector: (state: UiState) => T): T {
 
 export function useUiActions(): UiActions {
   return useUiStore().actions;
+}
+
+/** Returns UI actions when inside a `UiStateProvider`, or `undefined` otherwise. */
+export function useOptionalUiActions(): UiActions | undefined {
+  return useContext(UiStoreContext)?.actions;
 }
 
 /** The camera target of the whole search area. */

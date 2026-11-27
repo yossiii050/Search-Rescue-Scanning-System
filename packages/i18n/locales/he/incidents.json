@@ -1,0 +1,49 @@
+{
+  "list": {
+    "newButton": "אירוע חדש",
+    "filterLabel": "סינון אירועים לפי מצב",
+    "filters": {
+      "all": "הכול",
+      "open": "פתוחים",
+      "closed": "סגורים"
+    },
+    "loading": "טוען אירועים…",
+    "empty": "אין אירועים התואמים לסינון הנוכחי.",
+    "columns": {
+      "name": "שם",
+      "id": "מזהה",
+      "mode": "מצב הפעלה",
+      "state": "סטטוס",
+      "openedAt": "נפתח",
+      "activeParticipants": "משתתפים פעילים"
+    }
+  },
+  "new": {
+    "title": "פתיחת אירוע חדש",
+    "hint": "הזינו שם ובחרו נקודה על המפה (או הזינו קואורדינטות) לפתיחת האירוע.",
+    "nameLabel": "שם האירוע",
+    "locationLabel": "נקודת ייחוס ראשית",
+    "pickOnMapHint": "לחצו על המפה או הזינו קו רוחב וקו אורך.",
+    "selectedPoint": "נקודה נבחרת: {{coords}}",
+    "latLabel": "קו רוחב",
+    "lonLabel": "קו אורך",
+    "typeLabel": "סוג אירוע",
+    "sensitivityLabel": "רגישות",
+    "submit": "פתח אירוע",
+    "submitting": "פותח…",
+    "cancel": "ביטול",
+    "errors": {
+      "nameRequired": "יש להזין שם אירוע.",
+      "nameTooLong": "שם האירוע יכול להכיל עד 200 תווים.",
+      "locationRequired": "יש לבחור מיקום תקין לנקודת הייחוס על המפה או להזין קואורדינטות."
+    }
+  },
+  "switcher": {
+    "label": "מעבר בין אירועים"
+  },
+  "errors": {
+    "conflictDetails": "שונה על ידי {{actor}} בשעה {{time}}. יש לרענן ולנסות שוב.",
+    "requestFailed": "הבקשה נכשלה (HTTP {{status}}).",
+    "unexpected": "אירעה שגיאה בלתי צפויה."
+  }
+}

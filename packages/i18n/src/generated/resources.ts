@@ -21,7 +21,7 @@ export const languages: readonly LanguageInfo[] = [
   }
 ];
 
-export const namespaces: readonly string[] = ["administration","app-shell","auth","codes","common","map-rendering","panels"];
+export const namespaces: readonly string[] = ["administration","app-shell","auth","codes","common","incidents","map-rendering","panels"];
 
 export const resources: Record<string, Record<string, Record<string, unknown>>> = {
   "en": {
@@ -529,6 +529,55 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
     },
     "common": {
       "appName": "SAR Coverage C2"
+    },
+    "incidents": {
+      "list": {
+        "newButton": "New incident",
+        "filterLabel": "Filter incidents by state",
+        "filters": {
+          "all": "All",
+          "open": "Open",
+          "closed": "Closed"
+        },
+        "loading": "Loading incidents…",
+        "empty": "No incidents match the current filter.",
+        "columns": {
+          "name": "Name",
+          "id": "Identifier",
+          "mode": "Mode",
+          "state": "State",
+          "openedAt": "Opened",
+          "activeParticipants": "Active participants"
+        }
+      },
+      "new": {
+        "title": "Open new incident",
+        "hint": "Provide a name and click a point on the map (or enter coordinates) to open the incident.",
+        "nameLabel": "Incident name",
+        "locationLabel": "Primary reference point",
+        "pickOnMapHint": "Click on the map or enter latitude and longitude.",
+        "selectedPoint": "Selected point: {{coords}}",
+        "latLabel": "Latitude",
+        "lonLabel": "Longitude",
+        "typeLabel": "Incident type",
+        "sensitivityLabel": "Sensitivity",
+        "submit": "Open incident",
+        "submitting": "Opening…",
+        "cancel": "Cancel",
+        "errors": {
+          "nameRequired": "Incident name is required.",
+          "nameTooLong": "Incident name must be at most 200 characters.",
+          "locationRequired": "Select a valid reference point location on the map or enter coordinates."
+        }
+      },
+      "switcher": {
+        "label": "Switch incident"
+      },
+      "errors": {
+        "conflictDetails": "Changed by {{actor}} at {{time}}. Reload and try again.",
+        "requestFailed": "Request failed (HTTP {{status}}).",
+        "unexpected": "An unexpected error occurred."
+      }
     },
     "map-rendering": {
       "title": "Map",
@@ -1131,6 +1180,55 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
     },
     "common": {
       "appName": "מרכז שליטה: כיסוי חיפוש"
+    },
+    "incidents": {
+      "list": {
+        "newButton": "אירוע חדש",
+        "filterLabel": "סינון אירועים לפי מצב",
+        "filters": {
+          "all": "הכול",
+          "open": "פתוחים",
+          "closed": "סגורים"
+        },
+        "loading": "טוען אירועים…",
+        "empty": "אין אירועים התואמים לסינון הנוכחי.",
+        "columns": {
+          "name": "שם",
+          "id": "מזהה",
+          "mode": "מצב הפעלה",
+          "state": "סטטוס",
+          "openedAt": "נפתח",
+          "activeParticipants": "משתתפים פעילים"
+        }
+      },
+      "new": {
+        "title": "פתיחת אירוע חדש",
+        "hint": "הזינו שם ובחרו נקודה על המפה (או הזינו קואורדינטות) לפתיחת האירוע.",
+        "nameLabel": "שם האירוע",
+        "locationLabel": "נקודת ייחוס ראשית",
+        "pickOnMapHint": "לחצו על המפה או הזינו קו רוחב וקו אורך.",
+        "selectedPoint": "נקודה נבחרת: {{coords}}",
+        "latLabel": "קו רוחב",
+        "lonLabel": "קו אורך",
+        "typeLabel": "סוג אירוע",
+        "sensitivityLabel": "רגישות",
+        "submit": "פתח אירוע",
+        "submitting": "פותח…",
+        "cancel": "ביטול",
+        "errors": {
+          "nameRequired": "יש להזין שם אירוע.",
+          "nameTooLong": "שם האירוע יכול להכיל עד 200 תווים.",
+          "locationRequired": "יש לבחור מיקום תקין לנקודת הייחוס על המפה או להזין קואורדינטות."
+        }
+      },
+      "switcher": {
+        "label": "מעבר בין אירועים"
+      },
+      "errors": {
+        "conflictDetails": "שונה על ידי {{actor}} בשעה {{time}}. יש לרענן ולנסות שוב.",
+        "requestFailed": "הבקשה נכשלה (HTTP {{status}}).",
+        "unexpected": "אירעה שגיאה בלתי צפויה."
+      }
     },
     "map-rendering": {
       "title": "מפה",

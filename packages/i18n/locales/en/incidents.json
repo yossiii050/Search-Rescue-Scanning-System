@@ -1,0 +1,49 @@
+{
+  "list": {
+    "newButton": "New incident",
+    "filterLabel": "Filter incidents by state",
+    "filters": {
+      "all": "All",
+      "open": "Open",
+      "closed": "Closed"
+    },
+    "loading": "Loading incidents…",
+    "empty": "No incidents match the current filter.",
+    "columns": {
+      "name": "Name",
+      "id": "Identifier",
+      "mode": "Mode",
+      "state": "State",
+      "openedAt": "Opened",
+      "activeParticipants": "Active participants"
+    }
+  },
+  "new": {
+    "title": "Open new incident",
+    "hint": "Provide a name and click a point on the map (or enter coordinates) to open the incident.",
+    "nameLabel": "Incident name",
+    "locationLabel": "Primary reference point",
+    "pickOnMapHint": "Click on the map or enter latitude and longitude.",
+    "selectedPoint": "Selected point: {{coords}}",
+    "latLabel": "Latitude",
+    "lonLabel": "Longitude",
+    "typeLabel": "Incident type",
+    "sensitivityLabel": "Sensitivity",
+    "submit": "Open incident",
+    "submitting": "Opening…",
+    "cancel": "Cancel",
+    "errors": {
+      "nameRequired": "Incident name is required.",
+      "nameTooLong": "Incident name must be at most 200 characters.",
+      "locationRequired": "Select a valid reference point location on the map or enter coordinates."
+    }
+  },
+  "switcher": {
+    "label": "Switch incident"
+  },
+  "errors": {
+    "conflictDetails": "Changed by {{actor}} at {{time}}. Reload and try again.",
+    "requestFailed": "Request failed (HTTP {{status}}).",
+    "unexpected": "An unexpected error occurred."
+  }
+}

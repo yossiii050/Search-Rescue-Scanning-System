@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { codeLabel } from '../../shared/lib/code-label';
 import { useIncidentSelector } from '../incident-state';
 import type { FeedHealth, FeedStreamStatus, StreamName } from '../live-feed';
 import { useFeedHealth } from './feed-health-context';
@@ -49,41 +50,48 @@ function deriveIndicatorState(
 
 /**
  * Compact connection and stream-health indicator in the C2 header (ICD-002 §1.1 rule 6, D4).
- * Ensures a disconnected, resyncing, or degraded feed is never presented as live.
+ * Ensures a disconnected, resyncing, or degraded feed is never presented as live, and surfaces
+ * translated hub subscription reason codes (ICD-002 §2.2 rule 3).
  */
 export function StreamHealthIndicator() {
   const { t } = useTranslation();
   const feedHealth = useFeedHealth();
   const storeStreams = useIncidentSelector((state) => state.streams);
   const state = deriveIndicatorState(feedHealth, storeStreams);
+  const hubErrorCode = feedHealth?.hubErrorCode;
 
   let label: string;
   let toneClass: string | undefined;
-  switch (state) {
-    case 'live':
-      label = t('app-shell:health.live');
-      toneClass = styles.live;
-      break;
-    case 'connecting':
-      label = t('app-shell:health.connecting');
-      toneClass = styles.warning;
-      break;
-    case 'reconnecting':
-      label = t('app-shell:health.reconnecting');
-      toneClass = styles.warning;
-      break;
-    case 'resyncing':
-      label = t('app-shell:health.resyncing');
-      toneClass = styles.warning;
-      break;
-    case 'disconnected':
-      label = t('app-shell:health.disconnected');
-      toneClass = styles.danger;
-      break;
-    case 'failed':
-      label = t('app-shell:health.failed');
-      toneClass = styles.danger;
-      break;
+  if (hubErrorCode) {
+    label = codeLabel(t, 'reasonCode', hubErrorCode);
+    toneClass = hubErrorCode === 'incident.lookup-unavailable' ? styles.warning : styles.danger;
+  } else {
+    switch (state) {
+      case 'live':
+        label = t('app-shell:health.live');
+        toneClass = styles.live;
+        break;
+      case 'connecting':
+        label = t('app-shell:health.connecting');
+        toneClass = styles.warning;
+        break;
+      case 'reconnecting':
+        label = t('app-shell:health.reconnecting');
+        toneClass = styles.warning;
+        break;
+      case 'resyncing':
+        label = t('app-shell:health.resyncing');
+        toneClass = styles.warning;
+        break;
+      case 'disconnected':
+        label = t('app-shell:health.disconnected');
+        toneClass = styles.danger;
+        break;
+      case 'failed':
+        label = t('app-shell:health.failed');
+        toneClass = styles.danger;
+        break;
+    }
   }
 
   return (

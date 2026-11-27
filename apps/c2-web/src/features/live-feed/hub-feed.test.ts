@@ -706,4 +706,67 @@ describe('HubFeed recovery policy and gateway restart reconnection (ICD-002 §1.
 
     unsubscribe();
   });
+
+  test('stops retrying and records hubErrorCode on incident.not-found (ICD-002 §2.2 rule 3)', async () => {
+    const clock = createManualClock(Date.parse('2026-11-25T10:00:05.000Z'), () => 0.5);
+    const hub = new FakeHubServer();
+    hub.onSubscribeHook = () => {
+      throw new Error(
+        'An unexpected error occurred invoking subscribeIncident: incident.not-found',
+      );
+    };
+    const snapshots = createSnapshotStub();
+    const apiClient = createApiClient({ baseUrl: 'https://edge.test', fetch: snapshots.fetch });
+    const feed = new HubFeed({
+      incidentId: INCIDENT_ID,
+      apiBaseUrl: 'https://edge.test',
+      hubUrl: 'https://edge.test/hubs/c2',
+      clock,
+      apiClient,
+      createConnection: hub.createConnection,
+    });
+
+    const unsubscribe = feed.subscribe(() => undefined);
+    await flushMicrotasks(10);
+    expect(feed.getHealth().connection).toBe('disconnected');
+    expect(feed.getHealth().hubErrorCode).toBe('incident.not-found');
+
+    clock.advance(60_000);
+    await flushMicrotasks(10);
+    expect(hub.subscribeCalls).toHaveLength(1);
+    unsubscribe();
+  });
+
+  test('records incident.lookup-unavailable and retries with backoff until lookup succeeds (ICD-002 §2.2 rule 3)', async () => {
+    const clock = createManualClock(Date.parse('2026-11-25T10:00:05.000Z'), () => 0.5);
+    const hub = new FakeHubServer();
+    let failOnce = true;
+    hub.onSubscribeHook = () => {
+      if (failOnce) {
+        failOnce = false;
+        throw new Error('incident.lookup-unavailable');
+      }
+    };
+    const snapshots = createSnapshotStub();
+    const apiClient = createApiClient({ baseUrl: 'https://edge.test', fetch: snapshots.fetch });
+    const feed = new HubFeed({
+      incidentId: INCIDENT_ID,
+      apiBaseUrl: 'https://edge.test',
+      hubUrl: 'https://edge.test/hubs/c2',
+      clock,
+      apiClient,
+      createConnection: hub.createConnection,
+    });
+
+    const unsubscribe = feed.subscribe(() => undefined);
+    await flushMicrotasks(10);
+    expect(feed.getHealth().connection).toBe('reconnecting');
+    expect(feed.getHealth().hubErrorCode).toBe('incident.lookup-unavailable');
+
+    clock.advance(1_000);
+    await flushMicrotasks(10);
+    expect(feed.getHealth().connection).toBe('connected');
+    expect(feed.getHealth().hubErrorCode).toBeUndefined();
+    unsubscribe();
+  });
 });
