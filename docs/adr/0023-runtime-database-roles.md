@@ -24,7 +24,7 @@
 
 **Option B.**
 
-1. Each service database has two roles: `<service>_owner` (owns the schema, runs migrations) and `<service>_app` (runtime). Both passwords come from `.env`; none is committed.
+1. Each service database that has append-only tables, and every new service from its first commit, has two roles: `<service>_owner` (owns the schema, runs migrations) and `<service>_app` (runtime). Both passwords come from `.env`; none is committed.
 2. The service runs migrations only when started with `--migrate` (or as a one-shot `migrate` container in Compose), connected as owner, and then exits. The long-running service connects as `<service>_app`.
 3. The owner grants `<service>_app` `SELECT, INSERT, UPDATE, DELETE` on ordinary tables and only `SELECT, INSERT` on append-only tables, plus `USAGE` on the sequences it needs. Default privileges are set by a migration so new tables follow the rule, and append-only tables revoke the extra rights explicitly in their own migration.
 4. Append-only tables keep triggers that refuse `UPDATE`, `DELETE`, and `TRUNCATE` (second line, also active for the owner unless disabled).

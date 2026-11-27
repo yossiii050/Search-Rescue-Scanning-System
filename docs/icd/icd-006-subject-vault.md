@@ -56,7 +56,7 @@ Request: `{ sensitiveBackground?, contacts, expectedVersion }` (`expectedVersion
 2. The incident must be open (`422 incident.not-open`, FR-214 AC 1).
 3. The change and the `sensitive-fields-changed` event (§2.2) are committed in one transaction (outbox, ADR-0003). `changedFields` lists the fields whose value differs from the stored one; a request that changes nothing stores nothing, publishes nothing, and returns the current state.
 
-Response `200`: `SensitiveSubjectData`.
+Response `200`: `SensitiveWriteResult` = `{ subjectId, incidentId, version, updatedAt, updatedBy }`, without the values, so that a write never serves as a read: reading needs `subjects.sensitive.view` and always writes an access record (FR-1006, FR-1007).
 
 ### 1.4 `GET /v1/subjects/{subjectId}/sensitive`
 

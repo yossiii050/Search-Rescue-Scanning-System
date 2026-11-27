@@ -57,7 +57,7 @@ Common conventions (time, coordinates, catalogs, errors, classification) follow 
 
 All mutating endpoints of v0.4 reject a change to a closed incident with `422 incident.not-open` (FR-214 AC 1). Capabilities with qualifier E (SRS Appendix A) are evaluated against the incident's `mode`.
 
-No synchronous calls between services are introduced by this ICD (ADR-0002 rule 2).
+Synchronous calls between services (ADR-0002 rule 2): only `realtime-gateway` → `GET /v1/incidents/{incidentId}`, on an incident-cache miss, with the `realtime-gateway` client credentials (v0.4, ICD-002 §2.2 rule 3). The gateway degrades to `incident.lookup-unavailable` when `operations` does not answer within 2 s.
 
 ### 1.2 `POST /v1/incidents`
 
@@ -244,12 +244,12 @@ Changing which point is primary is not part of v0.4.
 | `circumstances` | string (≤ 4000) | Optional | Pers | extended | Circumstances of disappearance. |
 | `hasPhoto` | boolean | Yes | Int | basic | |
 | `photoVersion` | int | Optional | Int | basic | Present when `hasPhoto`; used as `ETag`. |
-| `resolution` | `{ outcome, outcomeText?, resolvedAt, resolvedBy }` | Optional | Pers | basic | FR-210. `outcomeText` required when `outcome` is `other`. |
+| `resolution` | `{ outcome, outcomeText?, resolvedAt, resolvedBy }` | Optional | Pers | C2 only | FR-210. `outcomeText` required when `outcome` is `other`. Returned only to callers holding `c2.view` (A-SRS-18: outcomes reach only C2, the Incident Commander, and Team Leaders through FR-809). |
 | `version` | int | Yes | Int | basic | ADR-0015. |
 
 Tier rule (ADR-0022 rule 10): fields above the caller's tier are omitted, not masked (FR-1001 AC 1). The field-to-tier mapping is configuration (FR-1001 AC 2). Holders of `subjects.view.extended` get the extended tier; holders of only `subjects.view.basic` get the basic tier.
 
-`GET /v1/incidents/{incidentId}/subjects` response: `{ items: [Subject], allSubjectsResolved }`. `allSubjectsResolved` is true when the incident has at least one subject and every subject is resolved (FR-210 AC 3: the C2 prompts to end the search; nothing ends automatically).
+`GET /v1/incidents/{incidentId}/subjects` response: `{ items: [Subject], allSubjectsResolved? }` (`allSubjectsResolved` only for callers holding `c2.view`, like `resolution`). `allSubjectsResolved` is true when the incident has at least one subject and every subject is resolved (FR-210 AC 3: the C2 prompts to end the search; nothing ends automatically).
 
 `POST /v1/incidents/{incidentId}/subjects`: `{ displayLabel, firstName?, lastName?, age?, description?, clothing?, equipment?, circumstances?, requestId }`. At most 20 subjects per incident (configuration; FR-208 AC 3 requires 5; `422 subjects.limit-reached`). Response `201`: `Subject`. Log entry `subject-added`.
 
@@ -306,7 +306,7 @@ Last known position and last update time come from the telemetry snapshot, joine
 
 `POST /v1/incidents/{incidentId}/log/{entryId}/corrections`: `{ text, requestId }`. Response `201`: `LogEntry` of type `correction`, `correctsEntryId = entryId`. `404 log-entry.not-found` when the entry is not in that incident.
 
-Manual entries and corrections are allowed on closed incidents too (C2 notes after closure); every other v0.4 mutation is not.
+Manual entries and corrections are rejected on a closed incident with `422 incident.not-open`, like every other v0.4 mutation (FR-214 AC 1: any change to a closed incident is rejected).
 
 No endpoint edits or deletes entries (FR-904 AC 1).
 
@@ -321,7 +321,7 @@ No endpoint edits or deletes entries (FR-904 AC 1).
 | `404` | `incident.not-found`, `subject.not-found`, `reference-point.not-found`, `log-entry.not-found`, `photo.not-found` | |
 | `409` | `concurrency.version-conflict` | As in §1.4. |
 | `409` | `incident.accountability-not-empty` | §1.11. |
-| `413` | `photo.too-large` | Over 5 MB. |
+| `413` | `photo.too-large` | Over 5 MB. A body over the edge-gateway limit (6 MB) is rejected by the gateway with `413 request.too-large`. |
 | `415` | `photo.unsupported-type` | |
 | `422` | `incident.not-open` | The incident is closed. |
 | `422` | `incident.not-accepting-joins`, `incident.already-demobilizing` | §1.11, §1.13. |
@@ -352,7 +352,7 @@ Published on every change to an incident (creation; coverage-settings change sin
 
 | Field | Type | Req. | Class | Description |
 |---|---|---|---|---|
-| `incident` | `IncidentSummary` | Yes | Pers | ICD-002 §5.5, unchanged. |
+| `incident` | `IncidentSummary` | Yes | Pers | ICD-002 §5.5 (v0.6 adds optional `type` and `sensitivity`, always sent by v0.4+ producers). |
 | `openedAt` | time | Yes | Int | |
 | `closedAt` | time | Optional | Int | Present once the incident is closed (FR-214). Produced since v0.4. |
 | `searchEndedAt` | time | Optional | Int | Present once the search was ended (FR-211). Added in v0.4. |

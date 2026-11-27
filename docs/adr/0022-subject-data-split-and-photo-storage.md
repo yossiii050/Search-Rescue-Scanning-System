@@ -48,7 +48,7 @@
 9. Responses that carry sensitive fields are sent with `Cache-Control: no-store`. The C2 keeps them only while the panel is open (sprint-05 S5-16).
 
 ### Visibility tiers (FR-1001)
-10. The field-to-tier mapping is configuration in `operations` (initial mapping of FR-1001). Tier capabilities: `subjects.view.basic` (photo, first name, age, general description, display label, resolution), `subjects.view.extended` (also clothing, equipment, circumstances). `operations` builds every response and event per recipient tier; for bus events and C2 snapshots, which go only to services and C2 roles, it uses the extended tier. Field devices (Sprint 8) receive the tier of the user.
+10. The field-to-tier mapping is configuration in `operations` (initial mapping of FR-1001). Tier capabilities: `subjects.view.basic` (photo, first name, age, general description, display label, resolution), `subjects.view.extended` (also clothing, equipment, circumstances). `operations` builds every API response and snapshot at the caller's tier (every C2 role holds `subjects.view.extended`); bus events, which go only to services, carry the extended tier, and `realtime-gateway` forwards them only to C2 connections. Field devices (Sprint 8) receive the tier of the user. A subject's `resolution` (outcome) is returned only to holders of `c2.view` (A-SRS-18, FR-809).
 
 ### Photo
 11. One photo per subject, stored by `operations` behind `IPhotoStore`; implementation in MVP: a `subject_photos` table (`bytea`) in the `operations` database.
