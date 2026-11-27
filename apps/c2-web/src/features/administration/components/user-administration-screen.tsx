@@ -2,19 +2,27 @@ import type { QualificationTag, User } from '@sar/contracts';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { codeLabel } from '../../../shared/lib/code-label';
+import { RequireCapability } from '../../auth';
 import { describeApiError } from '../model/constants';
 import { useIdentityClient } from './administration-context';
 import styles from './administration.module.css';
+import { AuditTrailPanel } from './audit-trail-panel';
+import { QualificationCatalogPanel } from './qualification-catalog-panel';
 import { UserDetailPanel } from './user-detail-panel';
 
+type AdminTab = 'users' | 'catalog' | 'audit';
+
 /**
- * User administration screen (S4-14, FR-114 AC 1–2):
- * Searchable user list by partial name or phone with status filter, plus user detail management.
+ * Administration screen (S4-14, S4-15):
+ * - Users tab: searchable user list by partial name or phone with status filter and detail panel (FR-114).
+ * - Qualification catalog tab: add tags with sensitive flag, updating the assignment picker live (FR-109 AC 2).
+ * - Audit trail tab: filterable by actor, target, and time with old/new values (FR-115).
  */
 export function UserAdministrationScreen() {
   const { t } = useTranslation();
   const client = useIdentityClient();
 
+  const [activeTab, setActiveTab] = useState<AdminTab>('users');
   const [queryInput, setQueryInput] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [users, setUsers] = useState<User[]>([]);
@@ -118,114 +126,158 @@ export function UserAdministrationScreen() {
         {t('administration:title')}
       </h1>
 
-      <form className={styles.searchBar} onSubmit={handleSearch}>
-        <input
-          type="search"
-          className={styles.input}
-          aria-label={t('administration:search.label')}
-          placeholder={t('administration:search.placeholder')}
-          value={queryInput}
-          onChange={(e) => setQueryInput(e.target.value)}
-        />
-        <select
-          className={styles.select}
-          aria-label={t('administration:search.statusLabel')}
-          value={statusFilter}
-          onChange={(e) => {
-            const nextStatus = e.target.value;
-            setStatusFilter(nextStatus);
-            void loadUsers(queryInput, nextStatus);
-          }}
+      <div className={styles.tabBar} role="tablist" aria-label={t('administration:title')}>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'users'}
+          className={`${styles.tabButton} ${activeTab === 'users' ? styles.tabButtonActive : ''}`}
+          onClick={() => setActiveTab('users')}
         >
-          <option value="">{t('administration:search.statusAll')}</option>
-          <option value="active">{activeLabel}</option>
-          <option value="blocked">{blockedLabel}</option>
-        </select>
-        <button type="submit" className={styles.primaryButton} disabled={loading}>
-          {t('administration:search.submit')}
+          {t('administration:tabs.users')}
         </button>
-      </form>
+        <RequireCapability capability="qualifications.catalog.manage">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'catalog'}
+            className={`${styles.tabButton} ${activeTab === 'catalog' ? styles.tabButtonActive : ''}`}
+            onClick={() => setActiveTab('catalog')}
+          >
+            {t('administration:tabs.catalog')}
+          </button>
+        </RequireCapability>
+        <RequireCapability capability="audit.view">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'audit'}
+            className={`${styles.tabButton} ${activeTab === 'audit' ? styles.tabButtonActive : ''}`}
+            onClick={() => setActiveTab('audit')}
+          >
+            {t('administration:tabs.audit')}
+          </button>
+        </RequireCapability>
+      </div>
 
-      {errorMessage ? (
-        <div className={styles.alertError} role="alert">
-          {errorMessage}
-        </div>
-      ) : null}
+      {activeTab === 'catalog' ? (
+        <QualificationCatalogPanel catalog={catalog} onCatalogUpdated={setCatalog} />
+      ) : activeTab === 'audit' ? (
+        <AuditTrailPanel />
+      ) : (
+        <>
+          <form className={styles.searchBar} onSubmit={handleSearch}>
+            <input
+              type="search"
+              className={styles.input}
+              aria-label={t('administration:search.label')}
+              placeholder={t('administration:search.placeholder')}
+              value={queryInput}
+              onChange={(e) => setQueryInput(e.target.value)}
+            />
+            <select
+              className={styles.select}
+              aria-label={t('administration:search.statusLabel')}
+              value={statusFilter}
+              onChange={(e) => {
+                const nextStatus = e.target.value;
+                setStatusFilter(nextStatus);
+                void loadUsers(queryInput, nextStatus);
+              }}
+            >
+              <option value="">{t('administration:search.statusAll')}</option>
+              <option value="active">{activeLabel}</option>
+              <option value="blocked">{blockedLabel}</option>
+            </select>
+            <button type="submit" className={styles.primaryButton} disabled={loading}>
+              {t('administration:search.submit')}
+            </button>
+          </form>
 
-      <div className={styles.grid}>
-        <div className={styles.panel}>
-          {loading && users.length === 0 ? (
-            <p className={styles.muted} role="status">
-              {t('administration:list.loading')}
-            </p>
-          ) : users.length === 0 ? (
-            <p className={styles.muted} role="status">
-              {t('administration:list.empty')}
-            </p>
-          ) : (
-            <ul className={styles.list}>
-              {userRows.map(({ user, statusLabel, summaryLabel }) => (
-                <li key={user.userId}>
-                  <button
-                    type="button"
-                    className={`${styles.userRow} ${
-                      user.userId === selectedUserId ? styles.userRowSelected : ''
-                    }`}
-                    aria-pressed={user.userId === selectedUserId}
-                    onClick={() => setSelectedUserId(user.userId)}
-                  >
-                    <div className={styles.rowHeader}>
-                      <strong>
-                        <bdi>{user.displayName}</bdi>
-                      </strong>
-                      <span
-                        className={user.status === 'blocked' ? styles.badgeBlocked : styles.badge}
-                      >
-                        {statusLabel}
-                      </span>
-                    </div>
-                    <span className={styles.muted} dir="ltr">
-                      {user.phone}
-                    </span>
-                    <span className={styles.muted}>{summaryLabel}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-
-          {nextCursor ? (
-            <div className={styles.actions}>
-              <button
-                type="button"
-                className={styles.secondaryButton}
-                disabled={loading}
-                onClick={() => {
-                  void loadUsers(queryInput, statusFilter, nextCursor);
-                }}
-              >
-                {t('administration:list.loadMore')}
-              </button>
+          {errorMessage ? (
+            <div className={styles.alertError} role="alert">
+              {errorMessage}
             </div>
           ) : null}
-        </div>
 
-        <div>
-          {selectedUser ? (
-            <UserDetailPanel
-              key={`${selectedUser.userId}:${selectedUser.version}`}
-              user={selectedUser}
-              catalog={catalog}
-              onUserUpdated={handleUserUpdated}
-              onReloadUser={handleReloadUser}
-            />
-          ) : (
+          <div className={styles.grid}>
             <div className={styles.panel}>
-              <p className={styles.muted}>{t('administration:list.selectPrompt')}</p>
+              {loading && users.length === 0 ? (
+                <p className={styles.muted} role="status">
+                  {t('administration:list.loading')}
+                </p>
+              ) : users.length === 0 ? (
+                <p className={styles.muted} role="status">
+                  {t('administration:list.empty')}
+                </p>
+              ) : (
+                <ul className={styles.list}>
+                  {userRows.map(({ user, statusLabel, summaryLabel }) => (
+                    <li key={user.userId}>
+                      <button
+                        type="button"
+                        className={`${styles.userRow} ${
+                          user.userId === selectedUserId ? styles.userRowSelected : ''
+                        }`}
+                        aria-pressed={user.userId === selectedUserId}
+                        onClick={() => setSelectedUserId(user.userId)}
+                      >
+                        <div className={styles.rowHeader}>
+                          <strong>
+                            <bdi>{user.displayName}</bdi>
+                          </strong>
+                          <span
+                            className={
+                              user.status === 'blocked' ? styles.badgeBlocked : styles.badge
+                            }
+                          >
+                            {statusLabel}
+                          </span>
+                        </div>
+                        <span className={styles.muted} dir="ltr">
+                          {user.phone}
+                        </span>
+                        <span className={styles.muted}>{summaryLabel}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              {nextCursor ? (
+                <div className={styles.actions}>
+                  <button
+                    type="button"
+                    className={styles.secondaryButton}
+                    disabled={loading}
+                    onClick={() => {
+                      void loadUsers(queryInput, statusFilter, nextCursor);
+                    }}
+                  >
+                    {t('administration:list.loadMore')}
+                  </button>
+                </div>
+              ) : null}
             </div>
-          )}
-        </div>
-      </div>
+
+            <div>
+              {selectedUser ? (
+                <UserDetailPanel
+                  key={`${selectedUser.userId}:${selectedUser.version}`}
+                  user={selectedUser}
+                  catalog={catalog}
+                  onUserUpdated={handleUserUpdated}
+                  onReloadUser={handleReloadUser}
+                />
+              ) : (
+                <div className={styles.panel}>
+                  <p className={styles.muted}>{t('administration:list.selectPrompt')}</p>
+                </div>
+              )}
+            </div>
+          </div>
+        </>
+      )}
     </section>
   );
 }

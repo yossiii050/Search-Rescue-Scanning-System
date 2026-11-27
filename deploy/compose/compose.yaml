@@ -16,6 +16,11 @@ x-dotnet-service: &dotnet-service
     Sar__Authorization__Development__Enabled: 'true'
     Sar__Authorization__Development__Principals__controller__0: exercise-controller
     Sar__Authorization__Development__Principals__simulator__0: exercise-controller
+    # Bearer tokens of the Keycloak realm (S4-09). Services fetch the signing keys inside the network; the tokens carry the public issuer, the
+    # single origin of the edge gateway (tools and the C2 get their tokens through http://localhost:${EDGE_PORT}/auth).
+    Sar__Authorization__Bearer__Authority: http://keycloak:8080/auth/realms/sar
+    Sar__Authorization__Bearer__Issuer: http://localhost:${EDGE_PORT:-5000}/auth/realms/sar
+    Sar__Authorization__Bearer__RequireHttpsMetadata: 'false'
 
 x-healthcheck:
   &service-health # The runtime images have no curl: a bash TCP request reads the status line of the readiness probe.
@@ -142,7 +147,7 @@ services:
     entrypoint: ['/bin/sh', '-c']
     command:
       - |
-        for db in operations telemetry coverage; do
+        for db in operations telemetry coverage identity; do
           psql -h postgres -U ${POSTGRES_USER:-sar} -d ${POSTGRES_DB:-sar} -tAc "SELECT 1 FROM pg_database WHERE datname = '$$db'" | grep -q 1 \
             || psql -h postgres -U ${POSTGRES_USER:-sar} -d ${POSTGRES_DB:-sar} -c "CREATE DATABASE $$db"
         done
@@ -198,6 +203,31 @@ services:
       Sar__Coverage__BucketSeconds: '60'
     healthcheck: *service-health
 
+  # The identity service (Sprint 4, ADR-0007, ADR-0019): profiles, roles, qualifications, audit; seeds the initial administrator (FR-104).
+  # The administrator account and its temporary password are development defaults: Keycloak forces a password change at the first login.
+  identity:
+    <<: *dotnet-service
+    image: sar-identity
+    profiles: [services, full]
+    build:
+      context: ../..
+      dockerfile: services/identity/Dockerfile
+    depends_on:
+      db-init: { condition: service_completed_successfully }
+      nats: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
+    environment:
+      <<: *dotnet-env
+      Sar__Identity__Database__ConnectionString: Host=postgres;Port=5432;Database=identity;Username=${POSTGRES_USER:-sar};Password=${POSTGRES_PASSWORD:-sar_dev_password}
+      Sar__Identity__Database__MigrateOnStartup: 'true'
+      Sar__Identity__Keycloak__BaseUrl: http://keycloak:8080/auth
+      Sar__Identity__Keycloak__ClientSecret: ${IDENTITY_ADMIN_CLIENT_SECRET:-identity_admin_dev_secret}
+      Sar__Identity__InitialAdministrator__Username: ${SAR_ADMIN_USERNAME:-sar-admin}
+      Sar__Identity__InitialAdministrator__DisplayName: ${SAR_ADMIN_DISPLAY_NAME:-System Administrator}
+      Sar__Identity__InitialAdministrator__Phone: ${SAR_ADMIN_PHONE:-+972500000000}
+      Sar__Identity__InitialAdministrator__TemporaryPassword: ${SAR_ADMIN_TEMP_PASSWORD:-Admin-Temp-Pass-1}
+    healthcheck: *service-health
+
   realtime-gateway:
     <<: *dotnet-service
     image: sar-realtime-gateway
@@ -239,6 +269,8 @@ services:
       coverage: { condition: service_healthy }
       realtime-gateway: { condition: service_healthy }
       simulator: { condition: service_healthy }
+      identity: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
     environment:
       <<: *dotnet-env
       Sar__EdgeGateway__TelemetryBaseUrl: http://telemetry:8080
@@ -264,7 +296,8 @@ services:
         VITE_FEED: live
         VITE_API_BASE_URL: http://localhost:${EDGE_PORT:-5000}
         VITE_HUB_URL: http://localhost:${EDGE_PORT:-5000}/hubs/c2
-        VITE_DEV_ACCESS_TOKEN: dev:controller
+        VITE_OIDC_AUTHORITY: http://localhost:${EDGE_PORT:-5000}/auth/realms/sar
+        VITE_OIDC_CLIENT_ID: c2-web
     depends_on:
       edge-gateway: { condition: service_healthy }
     ports:

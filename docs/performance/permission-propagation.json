@@ -1,0 +1,51 @@
+{
+  "measuredAt": "2026-11-26T22:00:21.318Z",
+  "commit": "ba03773",
+  "environment": "one Linux host: infra in Docker (compose infra profile), 7 .NET services via dotnet run",
+  "repetitions": 50,
+  "budgetMs": 10000,
+  "summary": {
+    "assign": {
+      "rest": {
+        "n": 50,
+        "p50": 131,
+        "p95": 284,
+        "max": 288
+      },
+      "hub": {
+        "n": 50,
+        "p50": 122,
+        "p95": 274,
+        "max": 282
+      }
+    },
+    "revoke": {
+      "rest": {
+        "n": 50,
+        "p50": 237,
+        "p95": 248,
+        "max": 251
+      },
+      "hub": {
+        "n": 50,
+        "p50": 213,
+        "p95": 219,
+        "max": 263
+      }
+    },
+    "block": {
+      "rest": {
+        "n": 50,
+        "p50": 258,
+        "p95": 267,
+        "max": 316
+      },
+      "hub": {
+        "n": 50,
+        "p50": 237,
+        "p95": 287,
+        "max": 287
+      }
+    }
+  }
+}

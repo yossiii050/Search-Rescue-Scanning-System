@@ -76,6 +76,40 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "resetTitle": "Reset credentials for {{name}}?",
         "resetBody": "Resetting credentials for {{name}} invalidates the current password, ends active sessions, and requires a new password at next sign-in.",
         "resetAction": "Confirm reset"
+      },
+      "tabs": {
+        "users": "Users",
+        "catalog": "Qualification catalog",
+        "audit": "Audit trail"
+      },
+      "catalog": {
+        "title": "Qualification catalog",
+        "codeLabel": "Tag code (kebab-case)",
+        "codePlaceholder": "e.g. mountain-rescue",
+        "sensitiveLabel": "Sensitive qualification (restricted visibility)",
+        "addButton": "Add tag",
+        "addedNotice": "Tag added to the catalog.",
+        "empty": "No qualification tags in the catalog."
+      },
+      "audit": {
+        "title": "Audit trail",
+        "actorLabel": "Actor",
+        "actorPlaceholder": "Actor ID or system",
+        "targetLabel": "Target user",
+        "targetPlaceholder": "Target user ID",
+        "fromLabel": "From (UTC)",
+        "toLabel": "To (UTC)",
+        "filterButton": "Filter",
+        "loading": "Loading audit entries…",
+        "empty": "No audit entries match these filters.",
+        "loadMore": "Load more",
+        "colTime": "Time",
+        "colActor": "Actor",
+        "colAction": "Action",
+        "colTarget": "Target",
+        "colOldValue": "Old value",
+        "colNewValue": "New value",
+        "none": "—"
       }
     },
     "app-shell": {
@@ -134,6 +168,15 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       }
     },
     "codes": {
+      "action": {
+        "admin.seeded": "Initial administrator seeded",
+        "catalog.tag-added": "Qualification tag added",
+        "credentials.reset": "Credentials reset",
+        "qualifications.changed": "Qualifications changed",
+        "roles.changed": "Roles changed",
+        "user.blocked": "User blocked",
+        "user.unblocked": "User unblocked"
+      },
       "altitudeReference": {
         "msl": "Mean sea level",
         "ellipsoid": "Ellipsoid",
@@ -445,6 +488,40 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "resetTitle": "לאפס סיסמה עבור {{name}}?",
         "resetBody": "איפוס הסיסמה עבור {{name}} יבטל את הסיסמה הנוכחית, ינתק הפעלות פעילות ויחייב הגדרת סיסמה חדשה בהתחברות הבאה.",
         "resetAction": "אישור איפוס"
+      },
+      "tabs": {
+        "users": "משתמשים",
+        "catalog": "קטלוג הכשרות",
+        "audit": "יומן ביקורת"
+      },
+      "catalog": {
+        "title": "קטלוג הכשרות",
+        "codeLabel": "קוד תגית (kebab-case)",
+        "codePlaceholder": "לדוגמה mountain-rescue",
+        "sensitiveLabel": "הכשרה רגישה (צפייה מוגבלת)",
+        "addButton": "הוספת תגית",
+        "addedNotice": "התגית נוספה לקטלוג.",
+        "empty": "אין תגיות הכשרה בקטלוג."
+      },
+      "audit": {
+        "title": "יומן ביקורת",
+        "actorLabel": "מבצע",
+        "actorPlaceholder": "מזהה מבצע או system",
+        "targetLabel": "משתמש יעד",
+        "targetPlaceholder": "מזהה משתמש יעד",
+        "fromLabel": "מתאריך (UTC)",
+        "toLabel": "עד תאריך (UTC)",
+        "filterButton": "סינון",
+        "loading": "טוען רשומות ביקורת…",
+        "empty": "לא נמצאו רשומות ביקורת התואמות לסינון.",
+        "loadMore": "טען עוד",
+        "colTime": "זמן",
+        "colActor": "מבצע",
+        "colAction": "פעולה",
+        "colTarget": "יעד",
+        "colOldValue": "ערך קודם",
+        "colNewValue": "ערך חדש",
+        "none": "—"
       }
     },
     "app-shell": {
@@ -503,6 +580,15 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       }
     },
     "codes": {
+      "action": {
+        "admin.seeded": "יצירת מנהל מערכת ראשוני",
+        "catalog.tag-added": "הוספת תגית הכשרה לקטלוג",
+        "credentials.reset": "איפוס סיסמה",
+        "qualifications.changed": "שינוי הכשרות",
+        "roles.changed": "שינוי תפקידים",
+        "user.blocked": "חסימת משתמש",
+        "user.unblocked": "הסרת חסימת משתמש"
+      },
       "altitudeReference": {
         "msl": "מעל פני הים",
         "ellipsoid": "אליפסואיד",

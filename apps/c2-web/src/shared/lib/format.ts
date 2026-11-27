@@ -41,3 +41,13 @@ export function formatMetres(metres: number, language: string): string {
 export function formatCoordinates(lat: number, lon: number): string {
   return `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
 }
+
+/** Formats a UTC RFC 3339 timestamp in the user's local time zone (NFR-1003, conventions §6 rule 9). */
+export function formatDateTime(isoUtc: string, language: string): string {
+  const date = new Date(isoUtc);
+  if (Number.isNaN(date.getTime())) return isoUtc;
+  return new Intl.DateTimeFormat(language, {
+    dateStyle: 'short',
+    timeStyle: 'medium',
+  }).format(date);
+}

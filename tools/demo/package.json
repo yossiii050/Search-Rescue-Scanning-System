@@ -8,10 +8,12 @@
     "sar-demo": "src/demo.mjs"
   },
   "exports": {
-    "./client": "./src/client.mjs"
+    "./client": "./src/client.mjs",
+    "./auth": "./src/auth.mjs"
   },
   "scripts": {
     "smoke": "node src/smoke.mjs",
+    "login-demo": "node src/login-demo.mjs",
     "verify:coverage": "node src/verify-coverage.mjs"
   },
   "dependencies": {
