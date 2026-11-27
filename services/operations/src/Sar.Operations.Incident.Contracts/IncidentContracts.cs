@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Sar.Contracts;
 
 namespace Sar.Operations.Incident.Contracts;
@@ -13,6 +14,9 @@ public sealed record IncidentInfo(Guid IncidentId, string Mode, string State, In
 public interface IIncidentDirectory
 {
     Task<IncidentInfo?> FindAsync(Guid incidentId, CancellationToken cancellationToken);
+
+    /// <summary>The incident a reference point belongs to (the capability scope of a reference point command is its incident's mode).</summary>
+    Task<IncidentInfo?> FindByReferencePointAsync(Guid referencePointId, CancellationToken cancellationToken);
 }
 
 /// <summary>Result of opening an incident: the new incident, or a rejection with a status and a reason code (ICD-004 section 1.2).</summary>
@@ -68,6 +72,24 @@ public sealed record IncidentChangeResult(
         new(null, 422, IncidentReasonCodes.CatalogUnknownCode, null, new CatalogUnknownCodeData { Field = field, Value = value });
 }
 
+/// <summary>Outcome of a reference point command (ICD-004 section 1.9).</summary>
+public sealed record ReferencePointResult(
+    ReferencePoint? Point,
+    int Status,
+    string? ReasonCode,
+    VersionConflictData? Conflict = null,
+    CatalogUnknownCodeData? UnknownCode = null)
+{
+    public static ReferencePointResult Ok(ReferencePoint point, int status = 200) => new(point, status, null);
+
+    public static ReferencePointResult Rejected(int status, string reasonCode) => new(null, status, reasonCode);
+
+    public static ReferencePointResult VersionConflict(VersionConflictData conflict) => new(null, 409, IncidentReasonCodes.VersionConflict, conflict);
+
+    public static ReferencePointResult CodeUnknown(string field, string value) =>
+        new(null, 422, IncidentReasonCodes.CatalogUnknownCode, null, new CatalogUnknownCodeData { Field = field, Value = value });
+}
+
 /// <summary>A page of the incident list; items carry <c>activeParticipantCount = 0</c> until the API fills it from the Participation module.</summary>
 public sealed record IncidentListResult(IReadOnlyList<IncidentListItem> Items, string? NextCursor);
 
@@ -90,6 +112,18 @@ public interface IIncidentService
 
     /// <summary>Edits name, type, sensitivity (FR-204); the mode is never editable (FR-202 AC 2).</summary>
     Task<IncidentChangeResult> EditAsync(Guid incidentId, EditIncidentRequest request, string actor, CancellationToken cancellationToken);
+
+    /// <summary>The reference points of an incident (FR-205; the operations snapshot).</summary>
+    Task<IReadOnlyList<ReferencePoint>> GetReferencePointsAsync(Guid incidentId, CancellationToken cancellationToken);
+
+    /// <summary>Adds a reference point; it is never primary (FR-206). A repeated request id returns the original.</summary>
+    Task<ReferencePointResult> AddReferencePointAsync(Guid incidentId, CreateReferencePointRequest request, string actor, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Edits or moves a reference point (FR-206). <paramref name="body"/> is the raw request: a field set to <c>null</c> clears an optional field,
+    /// which a generated record cannot tell from an absent one. Moving the primary moves the search-area center (FR-206 AC 2).
+    /// </summary>
+    Task<ReferencePointResult> EditReferencePointAsync(Guid referencePointId, JsonElement body, string actor, CancellationToken cancellationToken);
 
     /// <summary>Changes the search-area radius (FR-207).</summary>
     Task<IncidentChangeResult> ChangeSearchAreaAsync(Guid incidentId, ChangeSearchAreaRequest request, string actor, CancellationToken cancellationToken);

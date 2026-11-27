@@ -15,10 +15,11 @@ namespace Sar.Operations.Incident;
 /// Opens incidents (FR-201 subset) and serves their summary. The incident, its stream sequence, and its
 /// <c>incident-updated</c> event are committed in one transaction (ADR-0003 rule 2, ICD-004 section 1.2).
 /// </summary>
-internal sealed class IncidentService(IncidentDbContext db, IOptions<IncidentOptions> options, IEventLog log, TimeProvider time) : IIncidentService, IIncidentDirectory
+internal sealed partial class IncidentService(IncidentDbContext db, IOptions<IncidentOptions> options, IEventLog log, TimeProvider time) : IIncidentService, IIncidentDirectory
 {
     public const string EventType = "sar.operations.incident-updated.v1";
     private const string OpenState = "open";
+    private const string PrimaryType = "ipp";
     private const string DefaultType = "other";
     private const string DefaultSensitivity = "standard";
     private readonly IncidentOptions _options = options.Value;
@@ -89,13 +90,29 @@ internal sealed class IncidentService(IncidentDbContext db, IOptions<IncidentOpt
         var seq = await OperationsSequence.NextAsync(db, record.Id, cancellationToken).ConfigureAwait(false);
         db.Incidents.Add(record);
         db.AddToOutbox(UpdatedEvent(record, seq, now), time);
+
+        // FR-205 AC 2: opening creates the primary reference point, type `ipp`; its event follows the incident's.
+        var primary = new ReferencePointRecord
+        {
+            Id = Guid.NewGuid(),
+            IncidentId = record.Id,
+            Type = PrimaryType,
+            Lat = record.ReferenceLat,
+            Lon = record.ReferenceLon,
+            IsPrimary = true,
+            ChangedAt = now,
+            ChangedBy = actor,
+            Version = 1,
+        };
+        db.ReferencePoints.Add(primary);
+        db.AddToOutbox(ReferencePointEvent(primary, await OperationsSequence.NextAsync(db, record.Id, cancellationToken).ConfigureAwait(false), now), time);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
         // FR-201 AC 4: the opening is recorded in the same transaction (ADR-0021 rule 2).
         await log.AppendAsync(
             db,
             new LogEntryDraft(
-                record.Id, actor, LogEntryTypes.IncidentOpened, [new LogRef { Kind = "incident", Id = record.Id }],
+                record.Id, actor, LogEntryTypes.IncidentOpened, [new LogRef { Kind = "incident", Id = record.Id }, new LogRef { Kind = "reference-point", Id = primary.Id }],
                 LogEntryDraft.DataOf(new { name = record.Name, mode = record.Mode, type = record.Type, sensitivity = record.Sensitivity, radiusM = record.SearchRadiusM })),
             cancellationToken).ConfigureAwait(false);
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
@@ -401,6 +418,12 @@ internal sealed class IncidentService(IncidentDbContext db, IOptions<IncidentOpt
     {
         var record = await db.Incidents.AsNoTracking().SingleOrDefaultAsync(i => i.Id == incidentId, cancellationToken).ConfigureAwait(false);
         return record is null ? null : ToSummary(record);
+    }
+
+    public async Task<IncidentInfo?> FindByReferencePointAsync(Guid referencePointId, CancellationToken cancellationToken)
+    {
+        var incidentId = await db.ReferencePoints.AsNoTracking().Where(r => r.Id == referencePointId).Select(r => (Guid?)r.IncidentId).SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        return incidentId is { } id ? await FindAsync(id, cancellationToken).ConfigureAwait(false) : null;
     }
 
     public async Task<IncidentInfo?> FindAsync(Guid incidentId, CancellationToken cancellationToken)
