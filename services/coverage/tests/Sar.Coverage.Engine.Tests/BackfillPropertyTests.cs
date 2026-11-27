@@ -144,7 +144,10 @@ public class BackfillPropertyTests
     [Fact]
     public void A_back_filled_bucket_keeps_its_item_id_and_an_emptied_item_disappears()
     {
-        var live = Walk(40, stepM: 2, stepSeconds: 4);
+        // The back-filled middle detours 6 m north, so the geometry really grows (a collinear fill adds no area once a run is one outline).
+        var live = Walk(40, stepM: 2, stepSeconds: 4)
+            .Select(p => p.Seq is >= 15 and <= 25 ? Point((p.DeviceTime - T0).TotalSeconds, p.Seq * 2.0, 6, seq: p.Seq) : p)
+            .ToList();
         var withoutMiddle = live.Where(p => p.Seq is < 15 or > 25).ToList();
 
         var before = ById(Items(withoutMiddle));

@@ -75,7 +75,9 @@ internal sealed class CoverageCycle(CoverageDbContext db, AggregateRegistry regi
         var removed = new List<Guid>();
         var processed = new List<DirtyBucketRow>();
 
-        foreach (var group in marks.GroupBy(m => m.ParticipationId))
+        // Phase 1 (sequential, the DbContext is not thread-safe): load what each dirty participation needs.
+        var loads = new List<(IGrouping<Guid, DirtyBucketRow> Group, ParticipationRow Participation, List<DateTimeOffset> Buckets, TrackAnalysis Analysis, string SourceType)>();
+        foreach (var group in marks.GroupBy(m => m.ParticipationId).OrderBy(g => g.Key))
         {
             // A participation whose read model has not arrived yet: its marks stay until it does.
             if (!participations.TryGetValue(group.Key, out var participation))
@@ -85,14 +87,33 @@ internal sealed class CoverageCycle(CoverageDbContext db, AggregateRegistry regi
 
             var buckets = group.Select(m => m.BucketStart).ToList();
             var analysis = await TrackSlice.AnalyzeAsync(db, participation, incident, buckets.Min(), buckets.Max().AddSeconds(bucketSeconds).AddTicks(-1), cancellationToken).ConfigureAwait(false);
-            var items = CoverageItems.Build(participation.Id, analysis, bucketSeconds, buckets.ToHashSet());
-            var existing = await db.Items.Where(i => i.ParticipationId == participation.Id && buckets.Contains(i.BucketStart)).ToListAsync(cancellationToken).ConfigureAwait(false);
             var sourceType = await db.TrackPoints.AsNoTracking().Where(p => p.ParticipationId == participation.Id)
                 .OrderByDescending(p => p.DeviceTime).Select(p => p.SourceType).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false) ?? "unknown";
+            loads.Add((group, participation, buckets, analysis, sourceType));
+        }
+
+        // Phase 2 (parallel, bounded, pure): build the items and their transport geometry of different participations at once.
+        // The result is indexed by participation order, so it does not depend on scheduling (S5-00, NFR-105).
+        var built = new (IReadOnlyList<EngineItem> Items, Dictionary<Guid, (string Json, JsonElement Element)> Transports)[loads.Count];
+        var parallel = new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Math.Min(Environment.ProcessorCount, options.Value.MaxCycleParallelism)), CancellationToken = cancellationToken };
+        await Parallel.ForAsync(0, loads.Count, parallel, (index, _) =>
+        {
+            var load = loads[index];
+            var items = CoverageItems.Build(load.Participation.Id, load.Analysis, bucketSeconds, load.Buckets.ToHashSet());
+            built[index] = (items, items.ToDictionary(i => i.ItemId, i => Transport(i, projection)));
+            return ValueTask.CompletedTask;
+        }).ConfigureAwait(false);
+
+        // Phase 3 (sequential, in participation order): compare with the stored items and stage the changes.
+        for (var index = 0; index < loads.Count; index++)
+        {
+            var (group, participation, buckets, _, sourceType) = loads[index];
+            var items = built[index].Items;
+            var existing = await db.Items.Where(i => i.ParticipationId == participation.Id && buckets.Contains(i.BucketStart)).ToListAsync(cancellationToken).ConfigureAwait(false);
 
             foreach (var item in items)
             {
-                var (geometryJson, geometry) = Transport(item, projection);
+                var (geometryJson, geometry) = built[index].Transports[item.ItemId];
                 var stored = existing.FirstOrDefault(r => r.ItemId == item.ItemId);
                 var plane = new WKBWriter().Write(item.Geometry);
                 if (stored is not null && Same(stored, item, geometryJson, participation, sourceType))
