@@ -85,9 +85,9 @@ public sealed class MeEndpointTests(InfrastructureFixture infra, KeycloakFixture
         var invalid = await bad.GetAsync("/v1/me");
 
         Assert.Equal(HttpStatusCode.Unauthorized, none.StatusCode);
-        Assert.Equal("auth.token-invalid", (await JsonAsync(none)).GetProperty("reasonCode").GetString());
+        Assert.Equal("auth.unauthenticated", (await JsonAsync(none)).GetProperty("reasonCode").GetString());
         Assert.Equal(HttpStatusCode.Unauthorized, invalid.StatusCode);
-        Assert.Equal("auth.token-invalid", (await JsonAsync(invalid)).GetProperty("reasonCode").GetString());
+        Assert.Equal("auth.unauthenticated", (await JsonAsync(invalid)).GetProperty("reasonCode").GetString());
     }
 
     [Fact]

@@ -3,17 +3,25 @@ using Sar.Authorization;
 using Sar.Hosting;
 using Sar.Messaging;
 using Sar.Operations.Api;
+using Sar.Operations.EventLog;
 using Sar.Operations.Incident;
 using Sar.Operations.Kernel;
 using Sar.Operations.Participation;
 
 var builder = WebApplication.CreateBuilder(args);
+if (args.Contains("--migrate", StringComparer.Ordinal))
+{
+    // Migrations run as the owner role (ADR-0023); the service itself runs as the runtime role.
+    builder.Configuration.UseOwnerConnectionForMigration("Sar:Operations:Database:ConnectionString", "Sar:Operations:Database:MigrationConnectionString");
+}
+
 builder.AddServiceDefaults("operations");
 builder.AddSarAuthorization();
 builder.Services.AddEventBus();
 builder.Services.AddOperationsKernel();
 builder.Services.AddIncidentModule();
 builder.Services.AddParticipationModule();
+builder.Services.AddEventLogModule();
 builder.Services.AddSarIdentityReadModel("operations-identity", sp => sp.GetRequiredService<IOptions<OperationsDatabaseOptions>>().Value.ConnectionString!);
 builder.Services.AddHostedService<StreamBootstrap>();
 builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database", tags: [HealthEndpointExtensions.ReadyTag]);

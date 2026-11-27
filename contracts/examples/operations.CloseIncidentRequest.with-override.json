@@ -1,0 +1,7 @@
+{
+  "outcome": "exercise",
+  "override": {
+    "reason": "Exercise ended, devices offline"
+  },
+  "expectedVersion": 5
+}

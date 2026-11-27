@@ -48,6 +48,7 @@ internal sealed class EdgeGatewayTestHarness : IAsyncDisposable
             var coverageUrl = await StartStubUpstreamAsync(apps, "coverage", enableWebSockets: false);
             var identityUrl = await StartStubUpstreamAsync(apps, "identity", enableWebSockets: false);
             var keycloakUrl = await StartStubUpstreamAsync(apps, "keycloak", enableWebSockets: false);
+            var subjectVaultUrl = await StartStubUpstreamAsync(apps, "subject-vault", enableWebSockets: false);
 
             var gatewayBuilder = WebApplication.CreateBuilder(new WebApplicationOptions
             {
@@ -66,6 +67,7 @@ internal sealed class EdgeGatewayTestHarness : IAsyncDisposable
                 ["Sar:EdgeGateway:CoverageBaseUrl"] = coverageUrl.ToString(),
                 ["Sar:EdgeGateway:IdentityBaseUrl"] = identityUrl.ToString(),
                 ["Sar:EdgeGateway:KeycloakBaseUrl"] = keycloakUrl.ToString(),
+                ["Sar:EdgeGateway:SubjectVaultBaseUrl"] = subjectVaultUrl.ToString(),
                 ["Sar:EdgeGateway:LoginRateLimitPerMinute"] = loginRateLimitPerMinute.ToString(System.Globalization.CultureInfo.InvariantCulture),
             };
             for (var i = 0; i < origins.Length; i++)

@@ -223,7 +223,7 @@ components:
           schema:
             $ref: ../schemas/common.schema.json#/$defs/Problem
     Unauthorized:
-      description: 'Refresh the token and retry. `reasonCode`: `auth.token-invalid`.'
+      description: 'Refresh the token and retry. `reasonCode`: `auth.unauthenticated`.'
       content:
         application/problem+json:
           schema:

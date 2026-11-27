@@ -64,6 +64,12 @@ channels:
         $ref: '#/components/messages/IncidentUpdated'
       resyncRequired:
         $ref: '#/components/messages/ResyncRequired'
+      logEntryAdded:
+        $ref: '#/components/messages/LogEntryAdded'
+      referencePointUpserted:
+        $ref: '#/components/messages/ReferencePointUpserted'
+      subjectUpdated:
+        $ref: '#/components/messages/SubjectUpdated'
   c2HubSubscribeReply:
     address: /hubs/c2#subscribeIncident/return
     title: Return value of subscribeIncident
@@ -105,6 +111,9 @@ operations:
       - $ref: '#/channels/c2Hub/messages/incidentUpdated'
       - $ref: '#/channels/c2Hub/messages/resyncRequired'
       - $ref: '#/channels/c2Hub/messages/coverageGaps'
+      - $ref: '#/channels/c2Hub/messages/logEntryAdded'
+      - $ref: '#/channels/c2Hub/messages/referencePointUpserted'
+      - $ref: '#/channels/c2Hub/messages/subjectUpdated'
 components:
   messages:
     SubscribeIncident:
@@ -170,3 +179,21 @@ components:
       title: Reload the stream snapshot (stream control, no seq)
       payload:
         $ref: ../schemas/c2.schema.json#/$defs/LiveMessageResyncRequired
+    SubjectUpdated:
+      name: subject.updated.v1
+      title: Subject, non-sensitive fields (stream operations)
+      summary: 'Recipients: `c2.view` (ICD-002 section 2.2 rule 6).'
+      payload:
+        $ref: ../schemas/c2.schema.json#/$defs/LiveMessageSubjectUpdated
+    ReferencePointUpserted:
+      name: reference-point.upserted.v1
+      title: Reference point (stream operations)
+      summary: 'Recipients: `c2.view` (ICD-002 section 2.2 rule 6).'
+      payload:
+        $ref: ../schemas/c2.schema.json#/$defs/LiveMessageReferencePointUpserted
+    LogEntryAdded:
+      name: log.entry-added.v1
+      title: 'Event log entry (stream operations, recipients: log.view)'
+      summary: 'Recipients: `log.view` (ICD-002 section 2.2 rule 6).'
+      payload:
+        $ref: ../schemas/c2.schema.json#/$defs/LiveMessageLogEntryAdded

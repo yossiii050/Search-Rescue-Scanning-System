@@ -26,6 +26,7 @@ internal static class EdgeGatewayApplicationExtensions
         app.UseCors(EdgeGatewayCorsExtensions.PolicyName);
         app.UseWebSocketOriginCheck();
         app.UseRateLimiter();
+        app.UsePhotoUploadLimit();
         app.MapReverseProxy();
         return app;
     }

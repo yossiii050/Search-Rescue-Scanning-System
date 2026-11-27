@@ -3,6 +3,8 @@
     <ProjectReference Include="..\Sar.Operations.Kernel\Sar.Operations.Kernel.csproj" />
     <ProjectReference Include="..\Sar.Operations.Incident\Sar.Operations.Incident.csproj" />
     <ProjectReference Include="..\Sar.Operations.Incident.Contracts\Sar.Operations.Incident.Contracts.csproj" />
+    <ProjectReference Include="..\Sar.Operations.EventLog\Sar.Operations.EventLog.csproj" />
+    <ProjectReference Include="..\Sar.Operations.EventLog.Contracts\Sar.Operations.EventLog.Contracts.csproj" />
     <ProjectReference Include="..\Sar.Operations.Participation\Sar.Operations.Participation.csproj" />
     <ProjectReference Include="..\Sar.Operations.Participation.Contracts\Sar.Operations.Participation.Contracts.csproj" />
     <ProjectReference Include="..\..\..\..\libs\hosting\src\Sar.Hosting\Sar.Hosting.csproj" />

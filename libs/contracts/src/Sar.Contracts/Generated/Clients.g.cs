@@ -239,6 +239,22 @@ public sealed class OperationsClient(HttpClient http)
     }
 
     /// <summary>
+    /// Incident list (GET /v1/incidents).
+    /// </summary>
+    public async Task<IncidentListPage> ListIncidentsAsync(string? state = null, string? cursor = null, long? limit = null, CancellationToken cancellationToken = default)
+    {
+        var queryParts = new List<string>();
+        if (state is not null) queryParts.Add($"state={Uri.EscapeDataString(state.ToString()!)}");
+        if (cursor is not null) queryParts.Add($"cursor={Uri.EscapeDataString(cursor.ToString()!)}");
+        if (limit is not null) queryParts.Add($"limit={Uri.EscapeDataString(limit.ToString()!)}");
+        var uri = $"/v1/incidents" + (queryParts.Count > 0 ? "?" + string.Join('&', queryParts) : string.Empty);
+        using var message = new HttpRequestMessage(HttpMethod.Get, new Uri(uri, UriKind.Relative));
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+        return (await response.Content.ReadFromJsonAsync<IncidentListPage>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    /// <summary>
     /// Open an incident (POST /v1/incidents).
     /// </summary>
     public async Task<IncidentSummary> OpenIncidentAsync(OpenIncidentRequest request, CancellationToken cancellationToken = default)
@@ -288,6 +304,299 @@ public sealed class OperationsClient(HttpClient http)
         using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
         await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
         return (await response.Content.ReadFromJsonAsync<Participation>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    /// <summary>
+    /// One incident (GET /v1/incidents/{incidentId}).
+    /// </summary>
+    public async Task<IncidentListItem> GetIncidentAsync(Guid incidentId, CancellationToken cancellationToken = default)
+    {
+        var uri = $"/v1/incidents/{Uri.EscapeDataString(incidentId.ToString()!)}";
+        using var message = new HttpRequestMessage(HttpMethod.Get, new Uri(uri, UriKind.Relative));
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+        return (await response.Content.ReadFromJsonAsync<IncidentListItem>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    /// <summary>
+    /// Edit name, type, sensitivity (PATCH /v1/incidents/{incidentId}).
+    /// </summary>
+    public async Task<IncidentSummary> EditIncidentAsync(Guid incidentId, EditIncidentRequest request, CancellationToken cancellationToken = default)
+    {
+        var uri = $"/v1/incidents/{Uri.EscapeDataString(incidentId.ToString()!)}";
+        using var message = new HttpRequestMessage(HttpMethod.Patch, new Uri(uri, UriKind.Relative));
+        message.Content = JsonContent.Create(request, options: ContractJson.Options);
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+        return (await response.Content.ReadFromJsonAsync<IncidentSummary>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    /// <summary>
+    /// Change the search-area radius (PUT /v1/incidents/{incidentId}/search-area).
+    /// </summary>
+    public async Task<IncidentSummary> ChangeSearchAreaAsync(Guid incidentId, ChangeSearchAreaRequest request, CancellationToken cancellationToken = default)
+    {
+        var uri = $"/v1/incidents/{Uri.EscapeDataString(incidentId.ToString()!)}/search-area";
+        using var message = new HttpRequestMessage(HttpMethod.Put, new Uri(uri, UriKind.Relative));
+        message.Content = JsonContent.Create(request, options: ContractJson.Options);
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+        return (await response.Content.ReadFromJsonAsync<IncidentSummary>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    /// <summary>
+    /// Catalog codes and search-area limits (GET /v1/catalogs).
+    /// </summary>
+    public async Task<Catalogs> GetCatalogsAsync(CancellationToken cancellationToken = default)
+    {
+        var uri = $"/v1/catalogs";
+        using var message = new HttpRequestMessage(HttpMethod.Get, new Uri(uri, UriKind.Relative));
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+        return (await response.Content.ReadFromJsonAsync<Catalogs>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    /// <summary>
+    /// Add a reference point (POST /v1/incidents/{incidentId}/reference-points).
+    /// </summary>
+    public async Task<ReferencePoint> AddReferencePointAsync(Guid incidentId, CreateReferencePointRequest request, CancellationToken cancellationToken = default)
+    {
+        var uri = $"/v1/incidents/{Uri.EscapeDataString(incidentId.ToString()!)}/reference-points";
+        using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(uri, UriKind.Relative));
+        message.Content = JsonContent.Create(request, options: ContractJson.Options);
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+        return (await response.Content.ReadFromJsonAsync<ReferencePoint>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    /// <summary>
+    /// Edit or move a reference point (PATCH /v1/reference-points/{referencePointId}).
+    /// </summary>
+    public async Task<ReferencePoint> EditReferencePointAsync(Guid referencePointId, EditReferencePointRequest request, CancellationToken cancellationToken = default)
+    {
+        var uri = $"/v1/reference-points/{Uri.EscapeDataString(referencePointId.ToString()!)}";
+        using var message = new HttpRequestMessage(HttpMethod.Patch, new Uri(uri, UriKind.Relative));
+        message.Content = JsonContent.Create(request, options: ContractJson.Options);
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+        return (await response.Content.ReadFromJsonAsync<ReferencePoint>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    /// <summary>
+    /// Subjects of the incident (GET /v1/incidents/{incidentId}/subjects).
+    /// </summary>
+    public async Task<SubjectList> ListSubjectsAsync(Guid incidentId, CancellationToken cancellationToken = default)
+    {
+        var uri = $"/v1/incidents/{Uri.EscapeDataString(incidentId.ToString()!)}/subjects";
+        using var message = new HttpRequestMessage(HttpMethod.Get, new Uri(uri, UriKind.Relative));
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+        return (await response.Content.ReadFromJsonAsync<SubjectList>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    /// <summary>
+    /// Add a subject (POST /v1/incidents/{incidentId}/subjects).
+    /// </summary>
+    public async Task<Subject> AddSubjectAsync(Guid incidentId, CreateSubjectRequest request, CancellationToken cancellationToken = default)
+    {
+        var uri = $"/v1/incidents/{Uri.EscapeDataString(incidentId.ToString()!)}/subjects";
+        using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(uri, UriKind.Relative));
+        message.Content = JsonContent.Create(request, options: ContractJson.Options);
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+        return (await response.Content.ReadFromJsonAsync<Subject>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    /// <summary>
+    /// Edit non-sensitive fields (PATCH /v1/subjects/{subjectId}).
+    /// </summary>
+    public async Task<Subject> EditSubjectAsync(Guid subjectId, EditSubjectRequest request, CancellationToken cancellationToken = default)
+    {
+        var uri = $"/v1/subjects/{Uri.EscapeDataString(subjectId.ToString()!)}";
+        using var message = new HttpRequestMessage(HttpMethod.Patch, new Uri(uri, UriKind.Relative));
+        message.Content = JsonContent.Create(request, options: ContractJson.Options);
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+        return (await response.Content.ReadFromJsonAsync<Subject>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    /// <summary>
+    /// Resolve a subject (POST /v1/subjects/{subjectId}/resolve).
+    /// </summary>
+    public async Task<Subject> ResolveSubjectAsync(Guid subjectId, ResolveSubjectRequest request, CancellationToken cancellationToken = default)
+    {
+        var uri = $"/v1/subjects/{Uri.EscapeDataString(subjectId.ToString()!)}/resolve";
+        using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(uri, UriKind.Relative));
+        message.Content = JsonContent.Create(request, options: ContractJson.Options);
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+        return (await response.Content.ReadFromJsonAsync<Subject>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    /// <summary>
+    /// Photo (JPEG) (GET /v1/subjects/{subjectId}/photo).
+    /// </summary>
+    public async Task GetSubjectPhotoAsync(Guid subjectId, CancellationToken cancellationToken = default)
+    {
+        var uri = $"/v1/subjects/{Uri.EscapeDataString(subjectId.ToString()!)}/photo";
+        using var message = new HttpRequestMessage(HttpMethod.Get, new Uri(uri, UriKind.Relative));
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Upload the photo (PUT /v1/subjects/{subjectId}/photo).
+    /// </summary>
+    public async Task<Subject> PutSubjectPhotoAsync(Guid subjectId, CancellationToken cancellationToken = default)
+    {
+        var uri = $"/v1/subjects/{Uri.EscapeDataString(subjectId.ToString()!)}/photo";
+        using var message = new HttpRequestMessage(HttpMethod.Put, new Uri(uri, UriKind.Relative));
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+        return (await response.Content.ReadFromJsonAsync<Subject>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    /// <summary>
+    /// Remove the photo (DELETE /v1/subjects/{subjectId}/photo).
+    /// </summary>
+    public async Task<Subject> DeleteSubjectPhotoAsync(Guid subjectId, CancellationToken cancellationToken = default)
+    {
+        var uri = $"/v1/subjects/{Uri.EscapeDataString(subjectId.ToString()!)}/photo";
+        using var message = new HttpRequestMessage(HttpMethod.Delete, new Uri(uri, UriKind.Relative));
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+        return (await response.Content.ReadFromJsonAsync<Subject>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    /// <summary>
+    /// End the search (POST /v1/incidents/{incidentId}/end-search).
+    /// </summary>
+    public async Task<IncidentSummary> EndSearchAsync(Guid incidentId, EndSearchRequest request, CancellationToken cancellationToken = default)
+    {
+        var uri = $"/v1/incidents/{Uri.EscapeDataString(incidentId.ToString()!)}/end-search";
+        using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(uri, UriKind.Relative));
+        message.Content = JsonContent.Create(request, options: ContractJson.Options);
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+        return (await response.Content.ReadFromJsonAsync<IncidentSummary>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    /// <summary>
+    /// Accountability list (GET /v1/incidents/{incidentId}/accountability).
+    /// </summary>
+    public async Task<AccountabilityList> GetAccountabilityAsync(Guid incidentId, CancellationToken cancellationToken = default)
+    {
+        var uri = $"/v1/incidents/{Uri.EscapeDataString(incidentId.ToString()!)}/accountability";
+        using var message = new HttpRequestMessage(HttpMethod.Get, new Uri(uri, UriKind.Relative));
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+        return (await response.Content.ReadFromJsonAsync<AccountabilityList>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    /// <summary>
+    /// Close the incident (POST /v1/incidents/{incidentId}/close).
+    /// </summary>
+    public async Task<IncidentSummary> CloseIncidentAsync(Guid incidentId, CloseIncidentRequest request, CancellationToken cancellationToken = default)
+    {
+        var uri = $"/v1/incidents/{Uri.EscapeDataString(incidentId.ToString()!)}/close";
+        using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(uri, UriKind.Relative));
+        message.Content = JsonContent.Create(request, options: ContractJson.Options);
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+        return (await response.Content.ReadFromJsonAsync<IncidentSummary>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    /// <summary>
+    /// Event log page (GET /v1/incidents/{incidentId}/log).
+    /// </summary>
+    public async Task<LogPage> GetLogAsync(Guid incidentId, IReadOnlyList<string>? type = null, string? actor = null, DateTimeOffset? from = null, DateTimeOffset? to = null, long? beforeSeq = null, long? limit = null, CancellationToken cancellationToken = default)
+    {
+        var queryParts = new List<string>();
+        if (type is not null) foreach (var item in type) queryParts.Add($"type={Uri.EscapeDataString(item.ToString()!)}");
+        if (actor is not null) queryParts.Add($"actor={Uri.EscapeDataString(actor.ToString()!)}");
+        if (from is not null) queryParts.Add($"from={Uri.EscapeDataString(from.Value.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", System.Globalization.CultureInfo.InvariantCulture))}");
+        if (to is not null) queryParts.Add($"to={Uri.EscapeDataString(to.Value.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", System.Globalization.CultureInfo.InvariantCulture))}");
+        if (beforeSeq is not null) queryParts.Add($"beforeSeq={Uri.EscapeDataString(beforeSeq.ToString()!)}");
+        if (limit is not null) queryParts.Add($"limit={Uri.EscapeDataString(limit.ToString()!)}");
+        var uri = $"/v1/incidents/{Uri.EscapeDataString(incidentId.ToString()!)}/log" + (queryParts.Count > 0 ? "?" + string.Join('&', queryParts) : string.Empty);
+        using var message = new HttpRequestMessage(HttpMethod.Get, new Uri(uri, UriKind.Relative));
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+        return (await response.Content.ReadFromJsonAsync<LogPage>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    /// <summary>
+    /// Manual entry (POST /v1/incidents/{incidentId}/log).
+    /// </summary>
+    public async Task<LogEntry> AddLogEntryAsync(Guid incidentId, CreateLogEntryRequest request, CancellationToken cancellationToken = default)
+    {
+        var uri = $"/v1/incidents/{Uri.EscapeDataString(incidentId.ToString()!)}/log";
+        using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(uri, UriKind.Relative));
+        message.Content = JsonContent.Create(request, options: ContractJson.Options);
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+        return (await response.Content.ReadFromJsonAsync<LogEntry>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    /// <summary>
+    /// Correct a log entry (POST /v1/incidents/{incidentId}/log/{entryId}/corrections).
+    /// </summary>
+    public async Task<LogEntry> CorrectLogEntryAsync(Guid incidentId, Guid entryId, CorrectLogEntryRequest request, CancellationToken cancellationToken = default)
+    {
+        var uri = $"/v1/incidents/{Uri.EscapeDataString(incidentId.ToString()!)}/log/{Uri.EscapeDataString(entryId.ToString()!)}/corrections";
+        using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(uri, UriKind.Relative));
+        message.Content = JsonContent.Create(request, options: ContractJson.Options);
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+        return (await response.Content.ReadFromJsonAsync<LogEntry>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
+    }
+}
+
+/// <summary>
+/// Subject Vault API: generated client of contracts/openapi/subject-vault.v1.yaml. Errors are thrown as SarApiException.
+/// </summary>
+public sealed class SubjectVaultClient(HttpClient http)
+{
+    private readonly HttpClient _http = http;
+
+    /// <summary>
+    /// Read the sensitive fields (GET /v1/subjects/{subjectId}/sensitive).
+    /// </summary>
+    public async Task<SensitiveSubjectData> GetSensitiveFieldsAsync(Guid subjectId, CancellationToken cancellationToken = default)
+    {
+        var uri = $"/v1/subjects/{Uri.EscapeDataString(subjectId.ToString()!)}/sensitive";
+        using var message = new HttpRequestMessage(HttpMethod.Get, new Uri(uri, UriKind.Relative));
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+        return (await response.Content.ReadFromJsonAsync<SensitiveSubjectData>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    /// <summary>
+    /// Replace the sensitive fields (PUT /v1/subjects/{subjectId}/sensitive).
+    /// </summary>
+    public async Task<SensitiveWriteResult> PutSensitiveFieldsAsync(Guid subjectId, PutSensitiveRequest request, CancellationToken cancellationToken = default)
+    {
+        var uri = $"/v1/subjects/{Uri.EscapeDataString(subjectId.ToString()!)}/sensitive";
+        using var message = new HttpRequestMessage(HttpMethod.Put, new Uri(uri, UriKind.Relative));
+        message.Content = JsonContent.Create(request, options: ContractJson.Options);
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+        return (await response.Content.ReadFromJsonAsync<SensitiveWriteResult>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    /// <summary>
+    /// Access record of one subject (GET /v1/subjects/{subjectId}/sensitive-access).
+    /// </summary>
+    public async Task<SensitiveAccessPage> ListSensitiveAccessAsync(Guid subjectId, string? cursor = null, long? limit = null, CancellationToken cancellationToken = default)
+    {
+        var queryParts = new List<string>();
+        if (cursor is not null) queryParts.Add($"cursor={Uri.EscapeDataString(cursor.ToString()!)}");
+        if (limit is not null) queryParts.Add($"limit={Uri.EscapeDataString(limit.ToString()!)}");
+        var uri = $"/v1/subjects/{Uri.EscapeDataString(subjectId.ToString()!)}/sensitive-access" + (queryParts.Count > 0 ? "?" + string.Join('&', queryParts) : string.Empty);
+        using var message = new HttpRequestMessage(HttpMethod.Get, new Uri(uri, UriKind.Relative));
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+        return (await response.Content.ReadFromJsonAsync<SensitiveAccessPage>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
     }
 }
 

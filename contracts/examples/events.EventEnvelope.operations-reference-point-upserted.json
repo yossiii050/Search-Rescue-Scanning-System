@@ -1,0 +1,23 @@
+{
+  "id": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+  "type": "sar.operations.reference-point-upserted.v1",
+  "source": "operations",
+  "time": "2026-11-27T09:00:00.000Z",
+  "specversion": "1.0",
+  "incidentid": "0b8f4f0a-5f0e-4c2b-9d7e-1a2b3c4d5e01",
+  "data": {
+    "referencePointId": "6d2e3f40-5b6c-4d7e-9f80-0b1c2d3e4f12",
+    "incidentId": "0b8f4f0a-5f0e-4c2b-9d7e-1a2b3c4d5e01",
+    "type": "pls",
+    "location": {
+      "lat": 31.012,
+      "lon": 34.951
+    },
+    "time": "2026-11-27T09:00:00.000Z",
+    "source": "mother, by phone",
+    "confidence": "medium",
+    "isPrimary": false,
+    "version": 1
+  },
+  "streamseq": 7
+}

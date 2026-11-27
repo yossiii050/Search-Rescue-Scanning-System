@@ -63,6 +63,25 @@ Raw JSON: [coverage-latency.json](coverage-latency.json) — 1,306 matched repor
 3. **Browser stage under software WebGL:** Stage 3 (`p50 = 2,769 ms`, `p95 = 3,339 ms`) reflects SwiftShader CPU rendering competing with `sar-coverage-1` on the same 2 vCPUs. On the reference workstation with a hardware GPU ([c2-rendering.md](c2-rendering.md)), frame times are ~7 ms.
 4. **Action:** Recorded as **OQ-028** in [`docs/open-questions.md`](../open-questions.md) so the engine optimization (run-level `LineString` buffering per ADR-0018 rule 6 and cycle concurrency) is scheduled and NFR-105 is re-measured.
 
+### 1.5 S5-00 (#172): engine fix and re-measurement
+
+Changes in `services/coverage` (OQ-028, ADR-0018 rule 6):
+
+1. `CoverageItems.Build` chains consecutive coverable segments of the same bucket, quality, and sweep width into one run and buffers each run once as a single `LineString` (previously one capsule per segment, united with `UnaryUnionOp`).
+2. `CoverageCycle` loads the data of the dirty participations sequentially, builds items and transport geometry of different participations in parallel (`Sar:Coverage:MaxCycleParallelism`, default 8, also capped by the processor count), and applies the results sequentially in participation-id order, so the output does not depend on scheduling.
+
+Engine-level measurement (`CycleCostBenchmark`, 50 searchers, one 60 s bucket of 60 reports each, 4-core CI-class container, no database or bus):
+
+| Construction | Time for 50 searchers |
+| --- | --- |
+| Per-segment capsules (previous) | 725 ms |
+| One buffer per run (new), sequential | 12 ms |
+| One buffer per run (new), parallel | 12 ms |
+
+The geometry equals the union of the per-segment capsules within 0.1 % of the item area (`RunBufferingTests`), and parallel and sequential builds are identical (`EqualsExact`).
+
+**Status of NFR-105 AC 1:** the full-stack p95 (report receipt to `coverage.updated.v1` and coverage % at 50 searchers on the reference Compose host) has **not been re-measured yet**. The Docker daemon is unavailable in the session that implemented S5-00. The measurement in section 3 must be re-run on the reference host and its table replaced before issue #172 is closed. The expected result follows from the engine cost above (the previous 18 s cycle was dominated by the capsule union).
+
 ## 2. Two-Hour Growth Check and 24-Hour Extrapolation (ADR-0018 DD-3b)
 
 ### 2.1 Method

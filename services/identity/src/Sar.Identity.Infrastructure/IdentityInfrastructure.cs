@@ -20,6 +20,12 @@ public sealed class IdentityDatabaseOptions
     [Required]
     public string? ConnectionString { get; set; }
 
+    /// <summary>Owner connection used only by <c>--migrate</c> (ADR-0023). When absent, <see cref="ConnectionString"/> is used for the migration too.</summary>
+    public string? MigrationConnectionString { get; set; }
+
+    /// <summary>Runtime role (ADR-0023) that receives its grants after the migrations; absent or not existing means no grants (tests, a database without roles).</summary>
+    public string? RuntimeRole { get; set; }
+
     /// <summary>Apply migrations when the service starts (development and tests). Deployments run <c>--migrate</c> instead.</summary>
     public bool MigrateOnStartup { get; set; }
 }

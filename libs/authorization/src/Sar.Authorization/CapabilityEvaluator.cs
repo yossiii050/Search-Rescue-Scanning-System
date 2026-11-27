@@ -17,12 +17,13 @@ public static class SarClaimTypes
 
 /// <summary>Outcome of an authorization check.</summary>
 /// <param name="Granted">True when the principal holds the capability in this scope.</param>
-/// <param name="Reason">Reason code when denied: <c>auth.token-invalid</c>, <c>auth.user-blocked</c>, <c>capability.missing</c>, or <c>capability.scope-not-satisfied</c>.</param>
-public readonly record struct AuthorizationDecision(bool Granted, string? Reason)
+/// <param name="Reason">Reason code when denied (ICD-005 section 1.9): <c>auth.unauthenticated</c>, <c>auth.user-blocked</c>, or <c>auth.capability-missing</c>.</param>
+/// <param name="RequiredScope">With <c>auth.capability-missing</c>: the scope (<c>exercise</c>) under which the caller holds the capability, when the target does not satisfy it; otherwise null.</param>
+public readonly record struct AuthorizationDecision(bool Granted, string? Reason, string? RequiredScope = null)
 {
     public static AuthorizationDecision Allow { get; } = new(true, null);
 
-    public static AuthorizationDecision Deny(string reason) => new(false, reason);
+    public static AuthorizationDecision Deny(string reason, string? requiredScope = null) => new(false, reason, requiredScope);
 }
 
 /// <summary>Decides whether a principal may perform an action (ADR-0013 rule 1: by capability, never by role).</summary>
@@ -71,15 +72,19 @@ public sealed class CapabilityEvaluator(IOptions<AuthorizationOptions> options) 
             }
         }
 
-        return AuthorizationDecision.Deny(held ? DenyReasons.ScopeNotSatisfied : DenyReasons.CapabilityMissing);
+        return held
+            ? AuthorizationDecision.Deny(DenyReasons.CapabilityMissing, DenyReasons.ExerciseScope)
+            : AuthorizationDecision.Deny(DenyReasons.CapabilityMissing);
     }
 }
 
 /// <summary>Reason codes of denials (no display text, ADR-0004 rule 7).</summary>
 public static class DenyReasons
 {
-    public const string Unauthenticated = "auth.token-invalid";
-    public const string CapabilityMissing = "capability.missing";
-    public const string ScopeNotSatisfied = "capability.scope-not-satisfied";
+    public const string Unauthenticated = "auth.unauthenticated";
+    public const string CapabilityMissing = "auth.capability-missing";
     public const string UserBlocked = "auth.user-blocked";
+
+    /// <summary>Value of <c>requiredScope</c> for a capability held only in Exercise incidents.</summary>
+    public const string ExerciseScope = "exercise";
 }

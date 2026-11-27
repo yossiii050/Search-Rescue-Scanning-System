@@ -20,6 +20,12 @@ public sealed record ParticipationResult(ParticipationModel? Participation, int 
     public static ParticipationResult VersionConflict(VersionConflictData data) => new(null, 409, ParticipationReasonCodes.VersionConflict, data);
 }
 
+/// <summary>Counts for the incident list (FR-216): participations not in a terminal state (<c>checked-out</c>, <c>rejected</c>, <c>removed</c>).</summary>
+public interface IParticipationCounts
+{
+    Task<IReadOnlyDictionary<Guid, int>> CountActiveAsync(IReadOnlyCollection<Guid> incidentIds, CancellationToken cancellationToken);
+}
+
 /// <summary>Use cases of the Participation module that the API exposes (simulated participations only in Sprint 2).</summary>
 public interface IParticipationService
 {

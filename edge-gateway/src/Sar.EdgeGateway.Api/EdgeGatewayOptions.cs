@@ -38,6 +38,17 @@ public sealed class EdgeGatewayOptions : IValidatableObject
     /// <summary>Default address of <c>identity</c> (Compose service name and container port).</summary>
     public const string DefaultIdentityBaseUrl = "http://identity:8080";
 
+    /// <summary>Default address of <c>subject-vault</c> (Compose service name and container port).</summary>
+    public const string DefaultSubjectVaultBaseUrl = "http://subject-vault:8080";
+
+    /// <summary>Base URL of <c>subject-vault</c> (sensitive subject fields and their access record; ICD-006, S5-13).</summary>
+    [Required]
+    public string SubjectVaultBaseUrl { get; set; } = DefaultSubjectVaultBaseUrl;
+
+    /// <summary>Largest request body of the subject photo upload route, in bytes (ADR-0022 rule 11: 5 MB photo plus overhead).</summary>
+    [Range(1, 100_000_000)]
+    public long PhotoUploadMaxBytes { get; set; } = 6 * 1024 * 1024;
+
     /// <summary>Default address of Keycloak (Compose service name and container port).</summary>
     public const string DefaultKeycloakBaseUrl = "http://keycloak:8080";
 
@@ -74,6 +85,7 @@ public sealed class EdgeGatewayOptions : IValidatableObject
             (nameof(CoverageBaseUrl), CoverageBaseUrl),
             (nameof(IdentityBaseUrl), IdentityBaseUrl),
             (nameof(KeycloakBaseUrl), KeycloakBaseUrl),
+            (nameof(SubjectVaultBaseUrl), SubjectVaultBaseUrl),
         })
         {
             if (!IsHttpUri(value))

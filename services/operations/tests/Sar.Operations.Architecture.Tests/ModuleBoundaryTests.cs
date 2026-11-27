@@ -97,6 +97,42 @@ public sealed class ModuleBoundaryTests
         Assert.Equal(["Sar.Operations.Api"], both);
     }
 
+    // ADR-0021 rule 1: other modules write the log only through IEventLog (the Event Log contracts), never its tables or types.
+    [Fact]
+    public void Only_the_event_log_module_touches_its_tables_and_implementation()
+    {
+        var violations = new List<string>();
+        foreach (var project in Directory.EnumerateDirectories(Path.Combine(ModuleBoundaryRules.ServiceRoot(), "src")).Where(d => !Path.GetFileName(d).StartsWith("Sar.Operations.EventLog", StringComparison.Ordinal)))
+        {
+            foreach (var file in Directory.EnumerateFiles(project, "*.*", SearchOption.AllDirectories).Where(f => (f.EndsWith(".cs", StringComparison.Ordinal) || f.EndsWith(".csproj", StringComparison.Ordinal)) && !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal) && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal)))
+            {
+                var text = File.ReadAllText(file);
+                if (text.Contains("EventLogDbContext", StringComparison.Ordinal) || text.Contains("LogEntryRow", StringComparison.Ordinal) || text.Contains("eventlog.", StringComparison.Ordinal) && !file.EndsWith("OperationsDatabase.cs", StringComparison.Ordinal) && !file.Contains("Tests", StringComparison.Ordinal))
+                {
+                    violations.Add(Path.GetRelativePath(ModuleBoundaryRules.ServiceRoot(), file));
+                }
+
+                if (file.EndsWith(".csproj", StringComparison.Ordinal) && Path.GetFileName(project) != "Sar.Operations.Api"
+                    && ModuleBoundaryRules.ProjectReferences(text).Contains("Sar.Operations.EventLog"))
+                {
+                    violations.Add($"{Path.GetFileName(file)} references the Event Log implementation");
+                }
+            }
+        }
+
+        Assert.Empty(violations);
+    }
+
+    [Fact]
+    public void The_event_log_module_references_other_modules_only_through_their_contracts()
+    {
+        var references = ModuleBoundaryRules.ProjectReferences(File.ReadAllText(Path.Combine(Src("Sar.Operations.EventLog"), "Sar.Operations.EventLog.csproj")));
+
+        Assert.DoesNotContain("Sar.Operations.Incident", references);
+        Assert.DoesNotContain("Sar.Operations.Participation", references);
+        Assert.DoesNotContain("Sar.Operations.Api", references);
+    }
+
     // ---- the rules catch violations (so a green test means something) ----
 
     [Fact]

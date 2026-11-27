@@ -93,7 +93,7 @@ public sealed class EndpointTests
         var (status, reason) = await SendAsync(app, HttpMethod.Post, "/incidents", "controller", mode);
 
         Assert.Equal(expected, status);
-        Assert.Equal(expected == HttpStatusCode.OK ? null : DenyReasons.ScopeNotSatisfied, reason);
+        Assert.Equal(expected == HttpStatusCode.OK ? null : DenyReasons.CapabilityMissing, reason);
     }
 
     [Fact]

@@ -124,7 +124,7 @@ public sealed class ParticipationApiTests(InfrastructureFixture infra)
         using var unrestricted = await factory.ClientFor("simadmin").PostAsync(Url($"/v1/incidents/{real:D}/simulated-participations"), Json(body));
 
         Assert.Equal(HttpStatusCode.Forbidden, controller.StatusCode);
-        Assert.Equal("capability.scope-not-satisfied", await ReasonOf(controller));
+        Assert.Equal("auth.capability-missing", await ReasonOf(controller));
         Assert.Equal(HttpStatusCode.UnprocessableEntity, unrestricted.StatusCode);
         Assert.Equal("incident.not-exercise", await ReasonOf(unrestricted));
         Assert.Empty(await EventsAsync(factory));
@@ -262,9 +262,9 @@ public sealed class ParticipationApiTests(InfrastructureFixture infra)
 
         // The losers rolled back their sequence numbers and events: incident, creation, and the one change, with no gap (ICD-004 section 3).
         var events = await EventsAsync(factory);
-        Assert.Equal([2L, 3L], events.Select(e => e.GetProperty("streamseq").GetInt64()));
+        Assert.Equal([3L, 4L], events.Select(e => e.GetProperty("streamseq").GetInt64())); // sequence 1 is the incident, 2 its log entry
         using var snapshot = await factory.ClientFor("viewer").GetAsync(Url($"/v1/c2/incidents/{incident:D}/operations-snapshot"));
-        Assert.Equal(3, JsonDocument.Parse(await snapshot.Content.ReadAsStringAsync()).RootElement.GetProperty("asOfSeq").GetInt64());
+        Assert.Equal(4, JsonDocument.Parse(await snapshot.Content.ReadAsStringAsync()).RootElement.GetProperty("asOfSeq").GetInt64());
     }
 
     [Fact]
@@ -375,7 +375,7 @@ public sealed class ParticipationApiTests(InfrastructureFixture infra)
         var events = await EventsAsync(factory);
 
         Assert.Equal(5, events.Count);
-        Assert.Equal(Enumerable.Range(2, 5).Select(i => (long)i), events.Select(e => e.GetProperty("streamseq").GetInt64()));
+        Assert.Equal(Enumerable.Range(3, 5).Select(i => (long)i), events.Select(e => e.GetProperty("streamseq").GetInt64()));
         foreach (var envelope in events)
         {
             // bus-operations.v1.yaml: the CloudEvents envelope, type and source constants, and the typed data.
@@ -419,7 +419,7 @@ public sealed class ParticipationApiTests(InfrastructureFixture infra)
         var contract = ContractSchemas.Validate("c2", "OperationsSnapshot", text);
         Assert.True(contract.IsValid, string.Join("; ", contract.Errors));
         var body = JsonDocument.Parse(text).RootElement;
-        Assert.Equal(4, body.GetProperty("asOfSeq").GetInt64()); // incident + 2 creations + 1 change
+        Assert.Equal(5, body.GetProperty("asOfSeq").GetInt64()); // incident + its log entry + 2 creations + 1 change
         var participants = body.GetProperty("participants").EnumerateArray().ToList();
         Assert.Equal(2, participants.Count);
         Assert.All(participants, p => Assert.True(p.GetProperty("isSimulated").GetBoolean()));
@@ -440,6 +440,6 @@ public sealed class ParticipationApiTests(InfrastructureFixture infra)
         var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement;
 
         Assert.Equal(0, body.GetProperty("participants").GetArrayLength());
-        Assert.Equal(1, body.GetProperty("asOfSeq").GetInt64());
+        Assert.Equal(2, body.GetProperty("asOfSeq").GetInt64()); // the incident of this test (incident + its log entry)
     }
 }

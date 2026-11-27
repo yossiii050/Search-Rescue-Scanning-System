@@ -1,0 +1,9 @@
+{
+  "incidentTypes": ["adult"],
+  "sensitivityLevels": ["standard"],
+  "referencePointTypes": ["ipp"],
+  "referencePointConfidences": ["low"],
+  "subjectOutcomes": ["other"],
+  "incidentOutcomes": ["other"],
+  "logEntryTypes": ["manual-entry"]
+}

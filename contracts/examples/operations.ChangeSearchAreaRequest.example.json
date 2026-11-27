@@ -1,0 +1,7 @@
+{
+  "shape": {
+    "type": "circle",
+    "radiusM": 1500
+  },
+  "expectedVersion": 2
+}

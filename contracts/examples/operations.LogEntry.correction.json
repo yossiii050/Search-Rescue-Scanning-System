@@ -1,0 +1,12 @@
+{
+  "entryId": "8e4f5061-6c7d-4e8f-a091-1c2d3e4f5a13",
+  "incidentId": "0b8f4f0a-5f0e-4c2b-9d7e-1a2b3c4d5e01",
+  "logSeq": 5,
+  "serverTime": "2026-11-27T09:00:00.000Z",
+  "actor": "client:simulator",
+  "type": "correction",
+  "refs": [],
+  "data": {},
+  "text": "Correction: the dog team returned at 09:40",
+  "correctsEntryId": "8e4f5061-6c7d-4e8f-a091-1c2d3e4f5a13"
+}

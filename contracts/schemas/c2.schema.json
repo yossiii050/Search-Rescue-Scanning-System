@@ -429,6 +429,16 @@
         "searchAreaShape": {
           "$ref": "#/$defs/SearchAreaShape",
           "x-classification": "Internal"
+        },
+        "type": {
+          "$ref": "common.schema.json#/$defs/Code",
+          "x-classification": "Internal",
+          "description": "Incident type code (FR-203). Optional in the v1 schema; always sent by v0.6+ producers."
+        },
+        "sensitivity": {
+          "$ref": "common.schema.json#/$defs/Code",
+          "x-classification": "Internal",
+          "description": "`standard` or `sensitive` (FR-203). Same rule."
         }
       }
     },
@@ -685,6 +695,15 @@
         },
         {
           "$ref": "#/$defs/LiveMessageCoverageGaps"
+        },
+        {
+          "$ref": "#/$defs/LiveMessageSubjectUpdated"
+        },
+        {
+          "$ref": "#/$defs/LiveMessageReferencePointUpserted"
+        },
+        {
+          "$ref": "#/$defs/LiveMessageLogEntryAdded"
         }
       ]
     },
@@ -788,6 +807,22 @@
             "$ref": "#/$defs/ParticipantSummary"
           },
           "x-classification": "Personal"
+        },
+        "subjects": {
+          "type": "array",
+          "items": {
+            "$ref": "operations.schema.json#/$defs/Subject"
+          },
+          "x-classification": "Personal",
+          "description": "Subjects at the caller's tier, never sensitive fields. Optional in the v1 schema; always sent by v0.6+ producers."
+        },
+        "referencePoints": {
+          "type": "array",
+          "items": {
+            "$ref": "operations.schema.json#/$defs/ReferencePoint"
+          },
+          "x-classification": "Personal",
+          "description": "Reference points. Same rule."
         }
       }
     },
@@ -1049,6 +1084,105 @@
           "description": "Value to pass as `fromTime` on the next refresh."
         }
       }
+    },
+    "LiveMessageSubjectUpdated": {
+      "description": "`subject.updated.v1` on stream `operations` (ICD-002 section 5.9). Recipients: `c2.view`.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/LiveMessage"
+        },
+        {
+          "type": "object",
+          "required": ["type", "stream", "data", "seq"],
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "subject.updated.v1",
+              "x-classification": "Public"
+            },
+            "stream": {
+              "type": "string",
+              "const": "operations",
+              "x-classification": "Public"
+            },
+            "data": {
+              "$ref": "operations.schema.json#/$defs/Subject",
+              "x-classification": "Personal"
+            },
+            "seq": {
+              "type": "integer",
+              "x-classification": "Internal",
+              "minimum": 0
+            }
+          }
+        }
+      ]
+    },
+    "LiveMessageReferencePointUpserted": {
+      "description": "`reference-point.upserted.v1` on stream `operations` (ICD-002 section 5.10). Recipients: `c2.view`.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/LiveMessage"
+        },
+        {
+          "type": "object",
+          "required": ["type", "stream", "data", "seq"],
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "reference-point.upserted.v1",
+              "x-classification": "Public"
+            },
+            "stream": {
+              "type": "string",
+              "const": "operations",
+              "x-classification": "Public"
+            },
+            "data": {
+              "$ref": "operations.schema.json#/$defs/ReferencePoint",
+              "x-classification": "Personal"
+            },
+            "seq": {
+              "type": "integer",
+              "x-classification": "Internal",
+              "minimum": 0
+            }
+          }
+        }
+      ]
+    },
+    "LiveMessageLogEntryAdded": {
+      "description": "`log.entry-added.v1` on stream `operations` (ICD-002 section 5.11). Recipients: `log.view`.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/LiveMessage"
+        },
+        {
+          "type": "object",
+          "required": ["type", "stream", "data", "seq"],
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "log.entry-added.v1",
+              "x-classification": "Public"
+            },
+            "stream": {
+              "type": "string",
+              "const": "operations",
+              "x-classification": "Public"
+            },
+            "data": {
+              "$ref": "operations.schema.json#/$defs/LogEntry",
+              "x-classification": "Personal"
+            },
+            "seq": {
+              "type": "integer",
+              "x-classification": "Internal",
+              "minimum": 0
+            }
+          }
+        }
+      ]
     }
   }
 }

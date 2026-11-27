@@ -75,26 +75,59 @@ public static class CoverageItems
             list.Add(part);
         }
 
+        // ADR-0018 rule 6: consecutive coverable segments of the same bucket, quality, and sweep width form one
+        // run, a single LineString buffered once (one buffer per run instead of one capsule per segment).
         var coveredByLine = new HashSet<AnalyzedPoint>(ReferenceEqualityComparer.Instance);
+        var run = new List<AnalyzedSegment>();
+
+        void FlushRun()
+        {
+            if (run.Count == 0)
+            {
+                return;
+            }
+
+            var coordinates = new Coordinate[run.Count + 1];
+            coordinates[0] = new Coordinate(run[0].From.X, run[0].From.Y);
+            for (var i = 0; i < run.Count; i++)
+            {
+                coordinates[i + 1] = new Coordinate(run[i].To.X, run[i].To.Y);
+            }
+
+            var width = run[0].SweepWidthM;
+            Add(
+                BucketStart(run[0].From.DeviceTime, bucketSeconds),
+                run[0].Quality,
+                new Part(Factory.CreateLineString(coordinates).Buffer(width / 2.0, QuadrantSegments), run[0].From.DeviceTime, run[^1].To.DeviceTime, width));
+            run.Clear();
+        }
+
         foreach (var segment in analysis.Segments)
         {
             if (segment.Status != SegmentStatus.Coverage || segment.LengthM <= 0)
             {
+                FlushRun();
                 continue;
             }
 
             coveredByLine.Add(segment.From);
             coveredByLine.Add(segment.To);
-            var line = Factory.CreateLineString(
-            [
-                new Coordinate(segment.From.X, segment.From.Y),
-                new Coordinate(segment.To.X, segment.To.Y),
-            ]);
-            Add(
-                BucketStart(segment.From.DeviceTime, bucketSeconds),
-                segment.Quality,
-                new Part(line.Buffer(segment.SweepWidthM / 2.0, QuadrantSegments), segment.From.DeviceTime, segment.To.DeviceTime, segment.SweepWidthM));
+            if (run.Count > 0)
+            {
+                var last = run[^1];
+                if (!ReferenceEquals(last.To, segment.From)
+                    || last.Quality != segment.Quality
+                    || last.SweepWidthM != segment.SweepWidthM
+                    || BucketStart(last.From.DeviceTime, bucketSeconds) != BucketStart(segment.From.DeviceTime, bucketSeconds))
+                {
+                    FlushRun();
+                }
+            }
+
+            run.Add(segment);
         }
+
+        FlushRun();
 
         var nextToVehicleSpeed = new HashSet<AnalyzedPoint>(ReferenceEqualityComparer.Instance);
         foreach (var segment in analysis.Segments)

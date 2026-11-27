@@ -29,6 +29,16 @@
           "$ref": "#/$defs/CoverageSettingsInput",
           "x-classification": "Internal",
           "description": "Initial coverage settings (ICD-004 section 1.6). Absent fields take the deployment defaults."
+        },
+        "type": {
+          "$ref": "common.schema.json#/$defs/Code",
+          "x-classification": "Internal",
+          "description": "Incident type code (ICD-004 section 1.8 catalog, FR-203). Default `other`. Added in v0.4."
+        },
+        "sensitivity": {
+          "$ref": "common.schema.json#/$defs/Code",
+          "x-classification": "Internal",
+          "description": "`standard` (default) or `sensitive` (FR-203 AC 2). Added in v0.4."
         }
       }
     },
@@ -216,7 +226,7 @@
         "closedAt": {
           "$ref": "common.schema.json#/$defs/Time",
           "x-classification": "Internal",
-          "description": "Present once the incident is closed (FR-214; not produced in Sprint 2)."
+          "description": "Present once the incident is closed (FR-214). Produced since ICD-004 v0.4."
         },
         "settings": {
           "$ref": "#/$defs/IncidentTelemetrySettings",
@@ -230,6 +240,16 @@
           },
           "x-classification": "Internal",
           "description": "All coverage settings versions in ascending `effectiveFrom` order; the first entry has `effectiveFrom` = `openedAt`. Optional in the v1 schema (additive); always sent by v0.2+ producers."
+        },
+        "searchEndedAt": {
+          "$ref": "common.schema.json#/$defs/Time",
+          "x-classification": "Internal",
+          "description": "Present once the search was ended (FR-211). Added in v0.4."
+        },
+        "outcome": {
+          "$ref": "common.schema.json#/$defs/Code",
+          "x-classification": "Internal",
+          "description": "Incident outcome code, present once closed. Added in v0.4."
         }
       }
     },
@@ -323,6 +343,17 @@
           "x-classification": "Internal",
           "minimum": 1,
           "description": "ADR-0015."
+        },
+        "endReason": {
+          "$ref": "common.schema.json#/$defs/Code",
+          "x-classification": "Internal",
+          "description": "Why the participation ended: `checked-out`, `incident-closed` (open catalog). Added in v0.4."
+        },
+        "createdBy": {
+          "type": "string",
+          "x-classification": "Internal",
+          "minLength": 1,
+          "description": "Actor identifier of the creator (OQ-034). Added in v0.4."
         }
       }
     },
@@ -422,6 +453,1011 @@
           "x-classification": "Internal",
           "minLength": 1,
           "description": "Name of the setting that is out of range or violates a cross-field rule, for example `sweepWidthM`."
+        }
+      }
+    },
+    "IncidentListItem": {
+      "description": "Item of `GET /v1/incidents` and response of `GET /v1/incidents/{incidentId}` (ICD-004 section 1.8).",
+      "type": "object",
+      "required": ["incident", "openedAt", "activeParticipantCount"],
+      "properties": {
+        "incident": {
+          "$ref": "c2.schema.json#/$defs/IncidentSummary",
+          "x-classification": "Personal"
+        },
+        "openedAt": {
+          "$ref": "common.schema.json#/$defs/Time",
+          "x-classification": "Internal"
+        },
+        "closedAt": {
+          "$ref": "common.schema.json#/$defs/Time",
+          "x-classification": "Internal"
+        },
+        "outcome": {
+          "$ref": "common.schema.json#/$defs/Code",
+          "x-classification": "Internal",
+          "description": "Incident outcome code once closed (FR-213)."
+        },
+        "activeParticipantCount": {
+          "type": "integer",
+          "x-classification": "Internal",
+          "minimum": 0,
+          "description": "Participations not in a terminal state (FR-216)."
+        }
+      }
+    },
+    "IncidentListPage": {
+      "description": "Response of `GET /v1/incidents`.",
+      "type": "object",
+      "required": ["items"],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/IncidentListItem"
+          },
+          "x-classification": "Personal"
+        },
+        "nextCursor": {
+          "type": "string",
+          "x-classification": "Internal",
+          "minLength": 1,
+          "description": "Opaque cursor of the next page; absent on the last page."
+        }
+      }
+    },
+    "EditIncidentRequest": {
+      "description": "Body of `PATCH /v1/incidents/{incidentId}` (ICD-004 section 1.8). At least one of `name`, `type`, `sensitivity`; `mode` is not editable (FR-202 AC 2).",
+      "type": "object",
+      "required": ["expectedVersion"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "x-classification": "Personal",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Incident name."
+        },
+        "type": {
+          "$ref": "common.schema.json#/$defs/Code",
+          "x-classification": "Internal",
+          "description": "Incident type code (catalog)."
+        },
+        "sensitivity": {
+          "$ref": "common.schema.json#/$defs/Code",
+          "x-classification": "Internal",
+          "description": "`standard` or `sensitive`."
+        },
+        "expectedVersion": {
+          "type": "integer",
+          "x-classification": "Internal",
+          "minimum": 0,
+          "description": "ADR-0015 rule 2: the version the caller last saw."
+        }
+      },
+      "additionalProperties": false,
+      "minProperties": 2
+    },
+    "ChangeSearchAreaRequest": {
+      "description": "Body of `PUT /v1/incidents/{incidentId}/search-area` (ICD-004 section 1.8).",
+      "type": "object",
+      "required": ["shape", "expectedVersion"],
+      "properties": {
+        "shape": {
+          "$ref": "c2.schema.json#/$defs/SearchAreaShape",
+          "x-classification": "Internal"
+        },
+        "expectedVersion": {
+          "type": "integer",
+          "x-classification": "Internal",
+          "minimum": 0,
+          "description": "ADR-0015 rule 2: the version the caller last saw."
+        }
+      }
+    },
+    "SearchAreaLimits": {
+      "description": "Search-area limits (deployment configuration).",
+      "type": "object",
+      "required": ["defaultRadiusM", "minRadiusM", "maxRadiusM"],
+      "properties": {
+        "defaultRadiusM": {
+          "type": "number",
+          "x-classification": "Internal",
+          "exclusiveMinimum": 0
+        },
+        "minRadiusM": {
+          "type": "number",
+          "x-classification": "Internal",
+          "exclusiveMinimum": 0
+        },
+        "maxRadiusM": {
+          "type": "number",
+          "x-classification": "Internal",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "Catalogs": {
+      "description": "Response of `GET /v1/catalogs`: codes only (ADR-0017). Every catalog is deployment configuration (NFR-1103).",
+      "type": "object",
+      "required": [
+        "incidentTypes",
+        "sensitivityLevels",
+        "referencePointTypes",
+        "referencePointConfidences",
+        "subjectOutcomes",
+        "incidentOutcomes",
+        "logEntryTypes",
+        "searchArea"
+      ],
+      "properties": {
+        "incidentTypes": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Internal"
+          },
+          "x-classification": "Internal"
+        },
+        "sensitivityLevels": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Internal"
+          },
+          "x-classification": "Internal"
+        },
+        "referencePointTypes": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Internal"
+          },
+          "x-classification": "Internal"
+        },
+        "referencePointConfidences": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Internal"
+          },
+          "x-classification": "Internal"
+        },
+        "subjectOutcomes": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Internal"
+          },
+          "x-classification": "Internal"
+        },
+        "incidentOutcomes": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Internal"
+          },
+          "x-classification": "Internal"
+        },
+        "logEntryTypes": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Internal"
+          },
+          "x-classification": "Internal"
+        },
+        "searchArea": {
+          "$ref": "#/$defs/SearchAreaLimits",
+          "x-classification": "Internal"
+        }
+      }
+    },
+    "CatalogUnknownCodeData": {
+      "description": "`data` of `422 catalog.unknown-code`.",
+      "type": "object",
+      "required": ["field", "value"],
+      "properties": {
+        "field": {
+          "type": "string",
+          "x-classification": "Internal",
+          "minLength": 1
+        },
+        "value": {
+          "type": "string",
+          "x-classification": "Personal"
+        }
+      }
+    },
+    "ReferencePoint": {
+      "description": "Reference point of an incident (ICD-004 section 1.9, FR-205).",
+      "type": "object",
+      "required": ["referencePointId", "incidentId", "type", "location", "isPrimary", "version"],
+      "properties": {
+        "referencePointId": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "x-classification": "Internal"
+        },
+        "incidentId": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "x-classification": "Internal"
+        },
+        "type": {
+          "$ref": "common.schema.json#/$defs/Code",
+          "x-classification": "Internal",
+          "description": "Catalog code (`ipp`, `pls`, `lkp`, ...)."
+        },
+        "location": {
+          "$ref": "c2.schema.json#/$defs/LatLon",
+          "x-classification": "Personal"
+        },
+        "time": {
+          "$ref": "common.schema.json#/$defs/Time",
+          "x-classification": "Internal",
+          "description": "When the subject was at this point, if known."
+        },
+        "source": {
+          "type": "string",
+          "x-classification": "Personal",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Free text, for example \"mother, by phone\"."
+        },
+        "confidence": {
+          "$ref": "common.schema.json#/$defs/Code",
+          "x-classification": "Internal",
+          "description": "`low`, `medium`, `high` (catalog)."
+        },
+        "isPrimary": {
+          "type": "boolean",
+          "x-classification": "Internal",
+          "description": "Exactly one per incident (FR-205)."
+        },
+        "version": {
+          "type": "integer",
+          "x-classification": "Internal",
+          "minimum": 0,
+          "description": "ADR-0015."
+        }
+      }
+    },
+    "CreateReferencePointRequest": {
+      "description": "Body of `POST /v1/incidents/{incidentId}/reference-points` (ICD-004 section 1.9). The new point is never primary.",
+      "type": "object",
+      "required": ["type", "location", "requestId"],
+      "properties": {
+        "type": {
+          "$ref": "common.schema.json#/$defs/Code",
+          "x-classification": "Internal"
+        },
+        "location": {
+          "$ref": "c2.schema.json#/$defs/LatLon",
+          "x-classification": "Personal"
+        },
+        "time": {
+          "$ref": "common.schema.json#/$defs/Time",
+          "x-classification": "Internal"
+        },
+        "source": {
+          "type": "string",
+          "x-classification": "Personal",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "confidence": {
+          "$ref": "common.schema.json#/$defs/Code",
+          "x-classification": "Internal"
+        },
+        "requestId": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "x-classification": "Internal",
+          "description": "Client-generated idempotency key; a repeated `requestId` returns the original result."
+        }
+      }
+    },
+    "EditReferencePointRequest": {
+      "description": "Body of `PATCH /v1/reference-points/{referencePointId}` (ICD-004 section 1.9). A field set to `null` clears an optional field.",
+      "type": "object",
+      "required": ["expectedVersion"],
+      "properties": {
+        "type": {
+          "$ref": "common.schema.json#/$defs/Code",
+          "x-classification": "Internal"
+        },
+        "location": {
+          "$ref": "c2.schema.json#/$defs/LatLon",
+          "x-classification": "Personal"
+        },
+        "time": {
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Time",
+              "x-classification": "Internal"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "x-classification": "Internal"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "type": "string",
+              "x-classification": "Personal",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "x-classification": "Personal"
+        },
+        "confidence": {
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Code",
+              "x-classification": "Internal"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "x-classification": "Internal"
+        },
+        "expectedVersion": {
+          "type": "integer",
+          "x-classification": "Internal",
+          "minimum": 0,
+          "description": "ADR-0015 rule 2: the version the caller last saw."
+        }
+      }
+    },
+    "SubjectResolution": {
+      "description": "Resolution of a subject (FR-210); returned only to callers holding `c2.view`.",
+      "type": "object",
+      "required": ["outcome", "resolvedAt", "resolvedBy"],
+      "properties": {
+        "outcome": {
+          "$ref": "common.schema.json#/$defs/Code",
+          "x-classification": "Internal",
+          "description": "Catalog code (`found-alive`, `found-deceased`, `other`)."
+        },
+        "outcomeText": {
+          "type": "string",
+          "x-classification": "Personal",
+          "minLength": 1,
+          "maxLength": 1000,
+          "description": "Required when `outcome` is `other`."
+        },
+        "resolvedAt": {
+          "$ref": "common.schema.json#/$defs/Time",
+          "x-classification": "Internal"
+        },
+        "resolvedBy": {
+          "type": "string",
+          "x-classification": "Internal",
+          "minLength": 1,
+          "description": "Actor identifier (ICD-005 section 1.8)."
+        }
+      }
+    },
+    "Subject": {
+      "description": "Non-sensitive fields of a subject (ICD-004 section 1.10, FR-208). Sensitive fields live only in `subject-vault` (ICD-006, ADR-0022). Fields above the caller's tier are omitted (FR-1001).",
+      "type": "object",
+      "required": ["subjectId", "incidentId", "displayLabel", "hasPhoto", "version"],
+      "properties": {
+        "subjectId": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "x-classification": "Internal"
+        },
+        "incidentId": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "x-classification": "Internal"
+        },
+        "displayLabel": {
+          "type": "string",
+          "x-classification": "Personal",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "\"Unknown\" is acceptable (FR-208 AC 2)."
+        },
+        "firstName": {
+          "type": "string",
+          "x-classification": "Personal",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "lastName": {
+          "type": "string",
+          "x-classification": "Personal",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Extended tier."
+        },
+        "age": {
+          "type": "integer",
+          "x-classification": "Personal",
+          "minimum": 0,
+          "maximum": 130
+        },
+        "description": {
+          "type": "string",
+          "x-classification": "Personal",
+          "maxLength": 2000,
+          "description": "General description."
+        },
+        "clothing": {
+          "type": "string",
+          "x-classification": "Personal",
+          "maxLength": 2000,
+          "description": "Extended tier."
+        },
+        "equipment": {
+          "type": "string",
+          "x-classification": "Personal",
+          "maxLength": 2000,
+          "description": "Extended tier."
+        },
+        "circumstances": {
+          "type": "string",
+          "x-classification": "Personal",
+          "maxLength": 4000,
+          "description": "Extended tier."
+        },
+        "hasPhoto": {
+          "type": "boolean",
+          "x-classification": "Internal"
+        },
+        "photoVersion": {
+          "type": "integer",
+          "x-classification": "Internal",
+          "minimum": 1,
+          "description": "Present when `hasPhoto`; used as `ETag`."
+        },
+        "resolution": {
+          "$ref": "#/$defs/SubjectResolution",
+          "x-classification": "Personal"
+        },
+        "version": {
+          "type": "integer",
+          "x-classification": "Internal",
+          "minimum": 0,
+          "description": "ADR-0015."
+        }
+      }
+    },
+    "CreateSubjectRequest": {
+      "description": "Body of `POST /v1/incidents/{incidentId}/subjects` (ICD-004 section 1.10).",
+      "type": "object",
+      "required": ["displayLabel", "requestId"],
+      "properties": {
+        "displayLabel": {
+          "type": "string",
+          "x-classification": "Personal",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "firstName": {
+          "type": "string",
+          "x-classification": "Personal",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "lastName": {
+          "type": "string",
+          "x-classification": "Personal",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "age": {
+          "type": "integer",
+          "x-classification": "Personal",
+          "minimum": 0,
+          "maximum": 130
+        },
+        "description": {
+          "type": "string",
+          "x-classification": "Personal",
+          "maxLength": 2000
+        },
+        "clothing": {
+          "type": "string",
+          "x-classification": "Personal",
+          "maxLength": 2000
+        },
+        "equipment": {
+          "type": "string",
+          "x-classification": "Personal",
+          "maxLength": 2000
+        },
+        "circumstances": {
+          "type": "string",
+          "x-classification": "Personal",
+          "maxLength": 4000
+        },
+        "requestId": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "x-classification": "Internal",
+          "description": "Client-generated idempotency key; a repeated `requestId` returns the original result."
+        }
+      }
+    },
+    "EditSubjectRequest": {
+      "description": "Body of `PATCH /v1/subjects/{subjectId}` (ICD-004 section 1.10). `null` clears an optional field.",
+      "type": "object",
+      "required": ["expectedVersion"],
+      "properties": {
+        "displayLabel": {
+          "type": "string",
+          "x-classification": "Personal",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "firstName": {
+          "anyOf": [
+            {
+              "type": "string",
+              "x-classification": "Personal",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "x-classification": "Personal"
+        },
+        "lastName": {
+          "anyOf": [
+            {
+              "type": "string",
+              "x-classification": "Personal",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "x-classification": "Personal"
+        },
+        "age": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "x-classification": "Personal",
+              "minimum": 0,
+              "maximum": 130
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "x-classification": "Personal"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string",
+              "x-classification": "Personal",
+              "maxLength": 2000
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "x-classification": "Personal"
+        },
+        "clothing": {
+          "anyOf": [
+            {
+              "type": "string",
+              "x-classification": "Personal",
+              "maxLength": 2000
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "x-classification": "Personal"
+        },
+        "equipment": {
+          "anyOf": [
+            {
+              "type": "string",
+              "x-classification": "Personal",
+              "maxLength": 2000
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "x-classification": "Personal"
+        },
+        "circumstances": {
+          "anyOf": [
+            {
+              "type": "string",
+              "x-classification": "Personal",
+              "maxLength": 4000
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "x-classification": "Personal"
+        },
+        "expectedVersion": {
+          "type": "integer",
+          "x-classification": "Internal",
+          "minimum": 0,
+          "description": "ADR-0015 rule 2: the version the caller last saw."
+        }
+      }
+    },
+    "ResolveSubjectRequest": {
+      "description": "Body of `POST /v1/subjects/{subjectId}/resolve` (ICD-004 section 1.10).",
+      "type": "object",
+      "required": ["outcome", "expectedVersion"],
+      "properties": {
+        "outcome": {
+          "$ref": "common.schema.json#/$defs/Code",
+          "x-classification": "Internal"
+        },
+        "outcomeText": {
+          "type": "string",
+          "x-classification": "Personal",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "expectedVersion": {
+          "type": "integer",
+          "x-classification": "Internal",
+          "minimum": 0,
+          "description": "ADR-0015 rule 2: the version the caller last saw."
+        }
+      },
+      "then": {
+        "required": ["outcomeText"],
+        "properties": {
+          "outcomeText": {
+            "type": "string",
+            "x-classification": "Personal"
+          }
+        }
+      },
+      "if": {
+        "required": ["outcome"],
+        "properties": {
+          "outcome": {
+            "const": "other",
+            "x-classification": "Internal"
+          }
+        }
+      }
+    },
+    "SubjectList": {
+      "description": "Response of `GET /v1/incidents/{incidentId}/subjects`.",
+      "type": "object",
+      "required": ["items"],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Subject"
+          },
+          "x-classification": "Personal"
+        },
+        "allSubjectsResolved": {
+          "type": "boolean",
+          "x-classification": "Internal",
+          "description": "Only for callers holding `c2.view`: true when the incident has at least one subject and every subject is resolved (FR-210 AC 3)."
+        }
+      }
+    },
+    "EndSearchRequest": {
+      "description": "Body of `POST /v1/incidents/{incidentId}/end-search` (ICD-004 section 1.11).",
+      "type": "object",
+      "required": ["expectedVersion"],
+      "properties": {
+        "expectedVersion": {
+          "type": "integer",
+          "x-classification": "Internal",
+          "minimum": 0,
+          "description": "ADR-0015 rule 2: the version the caller last saw."
+        }
+      }
+    },
+    "AccountabilityItem": {
+      "description": "Participation that is not accounted for (ICD-004 section 1.11, FR-212).",
+      "type": "object",
+      "required": ["participationId", "displayName", "state", "isSimulated"],
+      "properties": {
+        "participationId": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "x-classification": "Internal"
+        },
+        "displayName": {
+          "type": "string",
+          "x-classification": "Personal",
+          "minLength": 1
+        },
+        "state": {
+          "$ref": "common.schema.json#/$defs/Code",
+          "x-classification": "Internal"
+        },
+        "isSimulated": {
+          "type": "boolean",
+          "x-classification": "Internal"
+        },
+        "teamId": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "x-classification": "Internal"
+        },
+        "phone": {
+          "type": "string",
+          "x-classification": "Personal",
+          "minLength": 1,
+          "description": "Absent for simulated participations."
+        }
+      }
+    },
+    "AccountabilityList": {
+      "description": "Response of `GET /v1/incidents/{incidentId}/accountability`.",
+      "type": "object",
+      "required": ["items"],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AccountabilityItem"
+          },
+          "x-classification": "Personal"
+        }
+      }
+    },
+    "CloseOverride": {
+      "description": "Override of the accountability check (FR-213 AC 2).",
+      "type": "object",
+      "required": ["reason"],
+      "properties": {
+        "reason": {
+          "type": "string",
+          "x-classification": "Personal",
+          "minLength": 1,
+          "maxLength": 1000
+        }
+      }
+    },
+    "CloseIncidentRequest": {
+      "description": "Body of `POST /v1/incidents/{incidentId}/close` (ICD-004 section 1.11).",
+      "type": "object",
+      "required": ["outcome", "expectedVersion"],
+      "properties": {
+        "outcome": {
+          "$ref": "common.schema.json#/$defs/Code",
+          "x-classification": "Internal",
+          "description": "Incident outcome code (catalog)."
+        },
+        "outcomeText": {
+          "type": "string",
+          "x-classification": "Personal",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "override": {
+          "$ref": "#/$defs/CloseOverride",
+          "x-classification": "Personal"
+        },
+        "expectedVersion": {
+          "type": "integer",
+          "x-classification": "Internal",
+          "minimum": 0,
+          "description": "ADR-0015 rule 2: the version the caller last saw."
+        }
+      }
+    },
+    "UnaccountedParticipation": {
+      "description": "Entry of the accountability rejection.",
+      "type": "object",
+      "required": ["participationId", "displayName"],
+      "properties": {
+        "participationId": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "x-classification": "Internal"
+        },
+        "displayName": {
+          "type": "string",
+          "x-classification": "Personal",
+          "minLength": 1
+        }
+      }
+    },
+    "AccountabilityNotEmptyData": {
+      "description": "`data` of `409 incident.accountability-not-empty` (FR-213 AC 1).",
+      "type": "object",
+      "required": ["unaccounted"],
+      "properties": {
+        "unaccounted": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/UnaccountedParticipation"
+          },
+          "x-classification": "Personal"
+        }
+      }
+    },
+    "LogRef": {
+      "description": "Reference of a log entry (ICD-004 section 1.12).",
+      "type": "object",
+      "required": ["kind", "id"],
+      "properties": {
+        "kind": {
+          "$ref": "common.schema.json#/$defs/Code",
+          "x-classification": "Internal",
+          "description": "`incident`, `subject`, `reference-point`, `participation` (open catalog)."
+        },
+        "id": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "x-classification": "Internal"
+        }
+      }
+    },
+    "LogChange": {
+      "description": "One change in a log entry: field name with old and new value (non-sensitive values only).",
+      "type": "object",
+      "required": ["field"],
+      "properties": {
+        "field": {
+          "type": "string",
+          "x-classification": "Internal",
+          "minLength": 1
+        },
+        "old": {
+          "x-classification": "Personal",
+          "description": "Old value; absent when the field was empty."
+        },
+        "new": {
+          "x-classification": "Personal",
+          "description": "New value; absent when cleared."
+        }
+      }
+    },
+    "LogEntry": {
+      "description": "Entry of the append-only incident event log (ICD-004 section 1.12, ADR-0021).",
+      "type": "object",
+      "required": [
+        "entryId",
+        "incidentId",
+        "logSeq",
+        "serverTime",
+        "actor",
+        "type",
+        "refs",
+        "data"
+      ],
+      "properties": {
+        "entryId": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "x-classification": "Internal"
+        },
+        "incidentId": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "x-classification": "Internal"
+        },
+        "logSeq": {
+          "type": "integer",
+          "x-classification": "Internal",
+          "minimum": 1,
+          "description": "Contiguous per incident, from 1."
+        },
+        "serverTime": {
+          "$ref": "common.schema.json#/$defs/Time",
+          "x-classification": "Internal"
+        },
+        "actor": {
+          "type": "string",
+          "x-classification": "Internal",
+          "minLength": 1,
+          "description": "Actor identifier (ICD-005 section 1.8)."
+        },
+        "type": {
+          "$ref": "common.schema.json#/$defs/Code",
+          "x-classification": "Internal",
+          "description": "Open catalog (ICD-004 section 6)."
+        },
+        "refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LogRef"
+          },
+          "x-classification": "Internal"
+        },
+        "data": {
+          "type": "object",
+          "x-classification": "Personal",
+          "description": "Type-specific, codes and values only; never a Sensitive property (ICD-004 section 6)."
+        },
+        "text": {
+          "type": "string",
+          "x-classification": "Personal",
+          "minLength": 1,
+          "maxLength": 4000,
+          "description": "Manual entries and corrections."
+        },
+        "location": {
+          "$ref": "c2.schema.json#/$defs/LatLon",
+          "x-classification": "Personal"
+        },
+        "correctsEntryId": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "x-classification": "Internal"
+        }
+      }
+    },
+    "LogPage": {
+      "description": "Response of `GET /v1/incidents/{incidentId}/log`, newest first.",
+      "type": "object",
+      "required": ["items"],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LogEntry"
+          },
+          "x-classification": "Personal"
+        },
+        "nextBeforeSeq": {
+          "type": "integer",
+          "x-classification": "Internal",
+          "minimum": 1,
+          "description": "Pass as `beforeSeq` for the next page."
+        }
+      }
+    },
+    "CreateLogEntryRequest": {
+      "description": "Body of `POST /v1/incidents/{incidentId}/log` (ICD-004 section 1.12).",
+      "type": "object",
+      "required": ["text", "requestId"],
+      "properties": {
+        "text": {
+          "type": "string",
+          "x-classification": "Personal",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        "location": {
+          "$ref": "c2.schema.json#/$defs/LatLon",
+          "x-classification": "Personal"
+        },
+        "ref": {
+          "$ref": "#/$defs/LogRef",
+          "x-classification": "Internal"
+        },
+        "requestId": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "x-classification": "Internal",
+          "description": "Client-generated idempotency key; a repeated `requestId` returns the original result."
+        }
+      }
+    },
+    "CorrectLogEntryRequest": {
+      "description": "Body of `POST /v1/incidents/{incidentId}/log/{entryId}/corrections` (ICD-004 section 1.12).",
+      "type": "object",
+      "required": ["text", "requestId"],
+      "properties": {
+        "text": {
+          "type": "string",
+          "x-classification": "Personal",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        "requestId": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "x-classification": "Internal",
+          "description": "Client-generated idempotency key; a repeated `requestId` returns the original result."
         }
       }
     }

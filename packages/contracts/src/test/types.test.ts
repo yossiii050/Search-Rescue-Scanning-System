@@ -50,6 +50,12 @@ function describe(message: AnyLiveMessage): string {
       return `incident:${message.data.searchAreaShape.type}`;
     case 'stream.resync-required.v1':
       return `resync:${message.data.stream}`;
+    case 'subject.updated.v1':
+      return `subject:${message.data.displayLabel}`;
+    case 'reference-point.upserted.v1':
+      return `reference-point:${message.data.type}`;
+    case 'log.entry-added.v1':
+      return `log:${message.data.logSeq}`;
   }
 }
 

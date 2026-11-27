@@ -3,7 +3,7 @@ info:
   title: Bus Events, Operations
   version: 1.0.0
   description: |
-    NATS JetStream events of `operations` (ADR-0003), written from ICD-004 (Sprint 2 subset, DD-4a).
+    NATS JetStream events of `operations` (ADR-0003), written from ICD-004 (Sprint 2 subset, DD-4a; v0.4 adds `subject-upserted`, `reference-point-upserted`, `log-entry-appended`, and the consumed `sar.subject-vault.sensitive-fields-changed.v1`, see `bus-subject-vault.v1.yaml`).
 
     Envelope and delivery rules as in `bus-telemetry.v1.yaml` (ICD-003 section 1): CloudEvents
     attribute model, `Nats-Msg-Id` equal to the event `id`, transactional outbox, at-least-once
@@ -42,6 +42,30 @@ channels:
     messages:
       participationUpserted:
         $ref: '#/components/messages/ParticipationUpserted'
+  subjectUpserted:
+    address: 'sar.operations.subject-upserted.{incidentId}'
+    parameters:
+      incidentId:
+        description: Incident identifier.
+    messages:
+      subjectUpserted:
+        $ref: '#/components/messages/SubjectUpserted'
+  referencePointUpserted:
+    address: 'sar.operations.reference-point-upserted.{incidentId}'
+    parameters:
+      incidentId:
+        description: Incident identifier.
+    messages:
+      referencePointUpserted:
+        $ref: '#/components/messages/ReferencePointUpserted'
+  logEntryAppended:
+    address: 'sar.operations.log-entry-appended.{incidentId}'
+    parameters:
+      incidentId:
+        description: Incident identifier.
+    messages:
+      logEntryAppended:
+        $ref: '#/components/messages/LogEntryAppended'
 operations:
   publishIncidentUpdated:
     action: send
@@ -59,6 +83,30 @@ operations:
     description: 'Producer: `operations`. Consumers: `telemetry` (participation-to-incident mapping and collection windows, ICD-001 section 2.3 rule 3), `realtime-gateway` (forwarded as `participant.upserted.v1`, ICD-002 section 5.4).'
     messages:
       - $ref: '#/channels/participationUpserted/messages/participationUpserted'
+  publishSubjectUpserted:
+    action: send
+    channel:
+      $ref: '#/channels/subjectUpserted'
+    summary: Published on every change to a subject (creation, edit, photo change, resolution)
+    description: 'Producer: `operations`. Consumers: `subject-vault`, `realtime-gateway` (forwarded as `subject.updated.v1`).'
+    messages:
+      - $ref: '#/channels/subjectUpserted/messages/subjectUpserted'
+  publishReferencePointUpserted:
+    action: send
+    channel:
+      $ref: '#/channels/referencePointUpserted'
+    summary: Published on every change to a reference point (ICD-004 section 2
+    description: 'Producer: `operations`. Consumers: `realtime-gateway` (forwarded as `reference-point.upserted.v1`).'
+    messages:
+      - $ref: '#/channels/referencePointUpserted/messages/referencePointUpserted'
+  publishLogEntryAppended:
+    action: send
+    channel:
+      $ref: '#/channels/logEntryAppended'
+    summary: Published for every log entry (ICD-004 section 2
+    description: 'Producer: `operations`. Consumers: `realtime-gateway` (forwarded as `log.entry-added.v1`, only to holders of `log.view`).'
+    messages:
+      - $ref: '#/channels/logEntryAppended/messages/logEntryAppended'
 components:
   messages:
     IncidentUpdated:
@@ -73,6 +121,24 @@ components:
         $ref: '#/components/schemas/NatsHeaders'
       payload:
         $ref: '#/components/schemas/ParticipationUpsertedEvent'
+    SubjectUpserted:
+      name: sar.operations.subject-upserted.v1
+      headers:
+        $ref: '#/components/schemas/NatsHeaders'
+      payload:
+        $ref: '#/components/schemas/SubjectUpsertedEvent'
+    ReferencePointUpserted:
+      name: sar.operations.reference-point-upserted.v1
+      headers:
+        $ref: '#/components/schemas/NatsHeaders'
+      payload:
+        $ref: '#/components/schemas/ReferencePointUpsertedEvent'
+    LogEntryAppended:
+      name: sar.operations.log-entry-appended.v1
+      headers:
+        $ref: '#/components/schemas/NatsHeaders'
+      payload:
+        $ref: '#/components/schemas/LogEntryAppendedEvent'
   schemas:
     NatsHeaders:
       type: object
@@ -110,4 +176,46 @@ components:
               x-classification: Internal
             data:
               $ref: ../schemas/operations.schema.json#/$defs/ParticipationUpsertedData
+              x-classification: Personal
+    SubjectUpsertedEvent:
+      allOf:
+        - $ref: ../schemas/events.schema.json#/$defs/EventEnvelope
+        - type: object
+          properties:
+            type:
+              const: sar.operations.subject-upserted.v1
+              x-classification: Internal
+            source:
+              const: operations
+              x-classification: Internal
+            data:
+              $ref: ../schemas/operations.schema.json#/$defs/Subject
+              x-classification: Personal
+    ReferencePointUpsertedEvent:
+      allOf:
+        - $ref: ../schemas/events.schema.json#/$defs/EventEnvelope
+        - type: object
+          properties:
+            type:
+              const: sar.operations.reference-point-upserted.v1
+              x-classification: Internal
+            source:
+              const: operations
+              x-classification: Internal
+            data:
+              $ref: ../schemas/operations.schema.json#/$defs/ReferencePoint
+              x-classification: Personal
+    LogEntryAppendedEvent:
+      allOf:
+        - $ref: ../schemas/events.schema.json#/$defs/EventEnvelope
+        - type: object
+          properties:
+            type:
+              const: sar.operations.log-entry-appended.v1
+              x-classification: Internal
+            source:
+              const: operations
+              x-classification: Internal
+            data:
+              $ref: ../schemas/operations.schema.json#/$defs/LogEntry
               x-classification: Personal

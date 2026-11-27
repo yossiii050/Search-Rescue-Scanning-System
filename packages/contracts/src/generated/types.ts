@@ -319,7 +319,10 @@ export type AnyLiveMessage =
   | LiveMessageParticipantUpserted
   | LiveMessageIncidentUpdated
   | LiveMessageResyncRequired
-  | LiveMessageCoverageGaps;
+  | LiveMessageCoverageGaps
+  | LiveMessageSubjectUpdated
+  | LiveMessageReferencePointUpserted
+  | LiveMessageLogEntryAdded;
 /**
  * `coverage.gaps.v1` on stream `coverage`.
  *
@@ -330,6 +333,42 @@ export type LiveMessageCoverageGaps = LiveMessage & {
   type: "coverage.gaps.v1";
   stream: "coverage";
   data: CoverageGaps;
+  seq: number;
+};
+/**
+ * `subject.updated.v1` on stream `operations` (ICD-002 section 5.9). Recipients: `c2.view`.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "LiveMessageSubjectUpdated".
+ */
+export type LiveMessageSubjectUpdated = LiveMessage & {
+  type: "subject.updated.v1";
+  stream: "operations";
+  data: Subject;
+  seq: number;
+};
+/**
+ * `reference-point.upserted.v1` on stream `operations` (ICD-002 section 5.10). Recipients: `c2.view`.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "LiveMessageReferencePointUpserted".
+ */
+export type LiveMessageReferencePointUpserted = LiveMessage & {
+  type: "reference-point.upserted.v1";
+  stream: "operations";
+  data: ReferencePoint;
+  seq: number;
+};
+/**
+ * `log.entry-added.v1` on stream `operations` (ICD-002 section 5.11). Recipients: `log.view`.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "LiveMessageLogEntryAdded".
+ */
+export type LiveMessageLogEntryAdded = LiveMessage & {
+  type: "log.entry-added.v1";
+  stream: "operations";
+  data: LogEntry;
   seq: number;
 };
 /**
@@ -840,6 +879,8 @@ export interface IncidentSummary {
   searchArea: GeoJsonGeometry;
   version: number;
   searchAreaShape: SearchAreaShape;
+  type?: Code;
+  sensitivity?: Code;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -880,6 +921,137 @@ export interface CoverageGaps {
   uncovered?: GeoJsonAreaGeometry;
   computedAt: Time;
   isEstimate: true;
+}
+/**
+ * Non-sensitive fields of a subject (ICD-004 section 1.10, FR-208). Sensitive fields live only in `subject-vault` (ICD-006, ADR-0022). Fields above the caller's tier are omitted (FR-1001).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "Subject".
+ */
+export interface Subject {
+  subjectId: Uuid;
+  incidentId: Uuid;
+  /**
+   * "Unknown" is acceptable (FR-208 AC 2).
+   */
+  displayLabel: string;
+  firstName?: string;
+  /**
+   * Extended tier.
+   */
+  lastName?: string;
+  age?: number;
+  /**
+   * General description.
+   */
+  description?: string;
+  /**
+   * Extended tier.
+   */
+  clothing?: string;
+  /**
+   * Extended tier.
+   */
+  equipment?: string;
+  /**
+   * Extended tier.
+   */
+  circumstances?: string;
+  hasPhoto: boolean;
+  /**
+   * Present when `hasPhoto`; used as `ETag`.
+   */
+  photoVersion?: number;
+  resolution?: SubjectResolution;
+  /**
+   * ADR-0015.
+   */
+  version: number;
+}
+/**
+ * Resolution of a subject (FR-210); returned only to callers holding `c2.view`.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "SubjectResolution".
+ */
+export interface SubjectResolution {
+  outcome: Code;
+  /**
+   * Required when `outcome` is `other`.
+   */
+  outcomeText?: string;
+  resolvedAt: Time;
+  /**
+   * Actor identifier (ICD-005 section 1.8).
+   */
+  resolvedBy: string;
+}
+/**
+ * Reference point of an incident (ICD-004 section 1.9, FR-205).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "ReferencePoint".
+ */
+export interface ReferencePoint {
+  referencePointId: Uuid;
+  incidentId: Uuid;
+  type: Code;
+  location: LatLon;
+  time?: Time;
+  /**
+   * Free text, for example "mother, by phone".
+   */
+  source?: string;
+  confidence?: Code;
+  /**
+   * Exactly one per incident (FR-205).
+   */
+  isPrimary: boolean;
+  /**
+   * ADR-0015.
+   */
+  version: number;
+}
+/**
+ * Entry of the append-only incident event log (ICD-004 section 1.12, ADR-0021).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "LogEntry".
+ */
+export interface LogEntry {
+  entryId: Uuid;
+  incidentId: Uuid;
+  /**
+   * Contiguous per incident, from 1.
+   */
+  logSeq: number;
+  serverTime: Time;
+  /**
+   * Actor identifier (ICD-005 section 1.8).
+   */
+  actor: string;
+  type: Code;
+  refs: LogRef[];
+  /**
+   * Type-specific, codes and values only; never a Sensitive property (ICD-004 section 6).
+   */
+  data: Record<string, unknown>;
+  /**
+   * Manual entries and corrections.
+   */
+  text?: string;
+  location?: LatLon;
+  correctsEntryId?: Uuid;
+}
+/**
+ * Reference of a log entry (ICD-004 section 1.12).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "LogRef".
+ */
+export interface LogRef {
+  kind: Code;
+  id: Uuid;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -940,6 +1112,14 @@ export interface OperationsSnapshot {
   asOfSeq: number;
   incident: IncidentSummary;
   participants: ParticipantSummary[];
+  /**
+   * Subjects at the caller's tier, never sensitive fields. Optional in the v1 schema; always sent by v0.6+ producers.
+   */
+  subjects?: Subject[];
+  /**
+   * Reference points. Same rule.
+   */
+  referencePoints?: ReferencePoint[];
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -1090,6 +1270,8 @@ export interface OpenIncidentRequest {
   primaryReferencePoint: LatLon;
   mode?: Code;
   coverageSettings?: CoverageSettingsInput;
+  type?: Code;
+  sensitivity?: Code;
 }
 /**
  * Coverage settings of an incident (ICD-004 section 1.6; NFR-402, FR-612). All fields optional: an absent field keeps its current value (or the deployment default when opening). Allowed ranges are deployment configuration (initial values in ICD-004 section 1.6) and are enforced by the producer (`422 settings.out-of-range`); the schema only requires positive numbers.
@@ -1234,6 +1416,8 @@ export interface IncidentUpdatedData {
    * @minItems 1
    */
   coverageSettingsHistory?: [CoverageSettingsEntry, ...CoverageSettingsEntry[]];
+  searchEndedAt?: Time;
+  outcome?: Code;
 }
 /**
  * A period in which location collection was allowed (FR-515). An open window has no `to`.
@@ -1270,6 +1454,11 @@ export interface ParticipationUpsertedData {
    * ADR-0015.
    */
   version: number;
+  endReason?: Code;
+  /**
+   * Actor identifier of the creator (OQ-034). Added in v0.4.
+   */
+  createdBy?: string;
 }
 /**
  * Body of `PUT /v1/incidents/{incidentId}/coverage-settings` (ICD-004 section 1.6).
@@ -1295,6 +1484,335 @@ export interface SettingsOutOfRangeData {
    * Name of the setting that is out of range or violates a cross-field rule, for example `sweepWidthM`.
    */
   field: string;
+}
+/**
+ * Item of `GET /v1/incidents` and response of `GET /v1/incidents/{incidentId}` (ICD-004 section 1.8).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "IncidentListItem".
+ */
+export interface IncidentListItem {
+  incident: IncidentSummary;
+  openedAt: Time;
+  closedAt?: Time;
+  outcome?: Code;
+  /**
+   * Participations not in a terminal state (FR-216).
+   */
+  activeParticipantCount: number;
+}
+/**
+ * Response of `GET /v1/incidents`.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "IncidentListPage".
+ */
+export interface IncidentListPage {
+  items: IncidentListItem[];
+  /**
+   * Opaque cursor of the next page; absent on the last page.
+   */
+  nextCursor?: string;
+}
+/**
+ * Body of `PATCH /v1/incidents/{incidentId}` (ICD-004 section 1.8). At least one of `name`, `type`, `sensitivity`; `mode` is not editable (FR-202 AC 2).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "EditIncidentRequest".
+ */
+export interface EditIncidentRequest {
+  /**
+   * Incident name.
+   */
+  name?: string;
+  type?: Code;
+  sensitivity?: Code;
+  /**
+   * ADR-0015 rule 2: the version the caller last saw.
+   */
+  expectedVersion: number;
+}
+/**
+ * Body of `PUT /v1/incidents/{incidentId}/search-area` (ICD-004 section 1.8).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "ChangeSearchAreaRequest".
+ */
+export interface ChangeSearchAreaRequest {
+  shape: SearchAreaShape;
+  /**
+   * ADR-0015 rule 2: the version the caller last saw.
+   */
+  expectedVersion: number;
+}
+/**
+ * Search-area limits (deployment configuration).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "SearchAreaLimits".
+ */
+export interface SearchAreaLimits {
+  defaultRadiusM: number;
+  minRadiusM: number;
+  maxRadiusM: number;
+}
+/**
+ * Response of `GET /v1/catalogs`: codes only (ADR-0017). Every catalog is deployment configuration (NFR-1103).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "Catalogs".
+ */
+export interface Catalogs {
+  incidentTypes: Code[];
+  sensitivityLevels: Code[];
+  referencePointTypes: Code[];
+  referencePointConfidences: Code[];
+  subjectOutcomes: Code[];
+  incidentOutcomes: Code[];
+  logEntryTypes: Code[];
+  searchArea: SearchAreaLimits;
+}
+/**
+ * `data` of `422 catalog.unknown-code`.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "CatalogUnknownCodeData".
+ */
+export interface CatalogUnknownCodeData {
+  field: string;
+  value: string;
+}
+/**
+ * Body of `POST /v1/incidents/{incidentId}/reference-points` (ICD-004 section 1.9). The new point is never primary.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "CreateReferencePointRequest".
+ */
+export interface CreateReferencePointRequest {
+  type: Code;
+  location: LatLon;
+  time?: Time;
+  source?: string;
+  confidence?: Code;
+  requestId: Uuid;
+}
+/**
+ * Body of `PATCH /v1/reference-points/{referencePointId}` (ICD-004 section 1.9). A field set to `null` clears an optional field.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "EditReferencePointRequest".
+ */
+export interface EditReferencePointRequest {
+  type?: Code;
+  location?: LatLon;
+  time?: Time | null;
+  source?: string | null;
+  confidence?: Code | null;
+  /**
+   * ADR-0015 rule 2: the version the caller last saw.
+   */
+  expectedVersion: number;
+}
+/**
+ * Body of `POST /v1/incidents/{incidentId}/subjects` (ICD-004 section 1.10).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "CreateSubjectRequest".
+ */
+export interface CreateSubjectRequest {
+  displayLabel: string;
+  firstName?: string;
+  lastName?: string;
+  age?: number;
+  description?: string;
+  clothing?: string;
+  equipment?: string;
+  circumstances?: string;
+  requestId: Uuid;
+}
+/**
+ * Body of `PATCH /v1/subjects/{subjectId}` (ICD-004 section 1.10). `null` clears an optional field.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "EditSubjectRequest".
+ */
+export interface EditSubjectRequest {
+  displayLabel?: string;
+  firstName?: string | null;
+  lastName?: string | null;
+  age?: number | null;
+  description?: string | null;
+  clothing?: string | null;
+  equipment?: string | null;
+  circumstances?: string | null;
+  /**
+   * ADR-0015 rule 2: the version the caller last saw.
+   */
+  expectedVersion: number;
+}
+/**
+ * Body of `POST /v1/subjects/{subjectId}/resolve` (ICD-004 section 1.10).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "ResolveSubjectRequest".
+ */
+export interface ResolveSubjectRequest {
+  outcome: Code;
+  outcomeText?: string;
+  /**
+   * ADR-0015 rule 2: the version the caller last saw.
+   */
+  expectedVersion: number;
+}
+/**
+ * Response of `GET /v1/incidents/{incidentId}/subjects`.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "SubjectList".
+ */
+export interface SubjectList {
+  items: Subject[];
+  /**
+   * Only for callers holding `c2.view`: true when the incident has at least one subject and every subject is resolved (FR-210 AC 3).
+   */
+  allSubjectsResolved?: boolean;
+}
+/**
+ * Body of `POST /v1/incidents/{incidentId}/end-search` (ICD-004 section 1.11).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "EndSearchRequest".
+ */
+export interface EndSearchRequest {
+  /**
+   * ADR-0015 rule 2: the version the caller last saw.
+   */
+  expectedVersion: number;
+}
+/**
+ * Participation that is not accounted for (ICD-004 section 1.11, FR-212).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "AccountabilityItem".
+ */
+export interface AccountabilityItem {
+  participationId: Uuid;
+  displayName: string;
+  state: Code;
+  isSimulated: boolean;
+  teamId?: Uuid;
+  /**
+   * Absent for simulated participations.
+   */
+  phone?: string;
+}
+/**
+ * Response of `GET /v1/incidents/{incidentId}/accountability`.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "AccountabilityList".
+ */
+export interface AccountabilityList {
+  items: AccountabilityItem[];
+}
+/**
+ * Override of the accountability check (FR-213 AC 2).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "CloseOverride".
+ */
+export interface CloseOverride {
+  reason: string;
+}
+/**
+ * Body of `POST /v1/incidents/{incidentId}/close` (ICD-004 section 1.11).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "CloseIncidentRequest".
+ */
+export interface CloseIncidentRequest {
+  outcome: Code;
+  outcomeText?: string;
+  override?: CloseOverride;
+  /**
+   * ADR-0015 rule 2: the version the caller last saw.
+   */
+  expectedVersion: number;
+}
+/**
+ * Entry of the accountability rejection.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "UnaccountedParticipation".
+ */
+export interface UnaccountedParticipation {
+  participationId: Uuid;
+  displayName: string;
+}
+/**
+ * `data` of `409 incident.accountability-not-empty` (FR-213 AC 1).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "AccountabilityNotEmptyData".
+ */
+export interface AccountabilityNotEmptyData {
+  unaccounted: UnaccountedParticipation[];
+}
+/**
+ * One change in a log entry: field name with old and new value (non-sensitive values only).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "LogChange".
+ */
+export interface LogChange {
+  field: string;
+  /**
+   * Old value; absent when the field was empty.
+   */
+  old?: {
+    [k: string]: unknown | undefined;
+  };
+  /**
+   * New value; absent when cleared.
+   */
+  new?: {
+    [k: string]: unknown | undefined;
+  };
+}
+/**
+ * Response of `GET /v1/incidents/{incidentId}/log`, newest first.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "LogPage".
+ */
+export interface LogPage {
+  items: LogEntry[];
+  /**
+   * Pass as `beforeSeq` for the next page.
+   */
+  nextBeforeSeq?: number;
+}
+/**
+ * Body of `POST /v1/incidents/{incidentId}/log` (ICD-004 section 1.12).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "CreateLogEntryRequest".
+ */
+export interface CreateLogEntryRequest {
+  text: string;
+  location?: LatLon;
+  ref?: LogRef;
+  requestId: Uuid;
+}
+/**
+ * Body of `POST /v1/incidents/{incidentId}/log/{entryId}/corrections` (ICD-004 section 1.12).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "CorrectLogEntryRequest".
+ */
+export interface CorrectLogEntryRequest {
+  text: string;
+  requestId: Uuid;
 }
 /**
  * A qualification tag held by a user (ICD-005 section 1.2).

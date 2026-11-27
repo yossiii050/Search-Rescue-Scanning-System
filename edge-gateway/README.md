@@ -45,3 +45,7 @@ dotnet build edge-gateway/Sar.EdgeGateway.sln
 dotnet test edge-gateway/Sar.EdgeGateway.sln
 docker build -f edge-gateway/Dockerfile -t sar-edge-gateway .
 ```
+
+## Sprint 5 routes (S5-13)
+
+`/v1/catalogs`, `/v1/reference-points/**`, `/v1/subjects/**` (photo, resolve, edit) go to `operations`; `/v1/subjects/{id}/sensitive` and `/sensitive-access` go to `subject-vault` (`Sar:EdgeGateway:SubjectVaultBaseUrl`, default `http://subject-vault:8080`). `PUT /v1/subjects/{id}/photo` is limited to `Sar:EdgeGateway:PhotoUploadMaxBytes` (default 6 MB): a larger body is answered `413` with the reason code `request.too-large` at the gateway. Other routes keep the default limit.

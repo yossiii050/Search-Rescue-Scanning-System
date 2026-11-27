@@ -36,6 +36,10 @@ public sealed class CoverageOptions
     [Range(0, 600)]
     public double GapsIntervalSec { get; set; } = 5;
 
+    /// <summary>Upper bound of participations whose dirty buckets are recomputed in parallel within one cycle (also capped by the processor count; S5-00).</summary>
+    [Range(1, 64)]
+    public int MaxCycleParallelism { get; set; } = 8;
+
     /// <summary>Items per <c>coverage.updated</c> event; a larger change is split (ADR-0018 rule 14).</summary>
     [Range(1, 5000)]
     public int MaxItemsPerEvent { get; set; } = 500;

@@ -247,7 +247,7 @@ paths:
       operationId: blockUser
       summary: Block a user
       description: |
-        Requires `users.block` (FR-113). Disables the Keycloak account, revokes sessions and refresh tokens, publishes `user-blocked`.
+        Requires `users.block` (FR-113). `GET /v1/me` answers `404 user.not-found` for a service-client token and for an account without a valid display name or E.164 phone (OQ-030). Disables the Keycloak account, revokes sessions and refresh tokens, publishes `user-blocked`.
       parameters:
         - name: userId
           in: path
@@ -285,7 +285,7 @@ paths:
                 $ref: ../schemas/common.schema.json#/$defs/Problem
         '409':
           description: |
-            `concurrency.version-conflict` (ADR-0015 rule 3).
+            `concurrency.version-conflict` (ADR-0015 rule 3). Also `roles.last-admin`: the block would leave no active System Administrator (FR-108 AC 3, OQ-031).
           content:
             application/problem+json:
               schema:

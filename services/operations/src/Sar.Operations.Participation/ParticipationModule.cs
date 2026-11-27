@@ -16,6 +16,7 @@ public static class ParticipationModule
         services.AddScoped<ParticipationService>();
         services.AddScoped<IParticipationService>(sp => sp.GetRequiredService<ParticipationService>());
         services.AddScoped<IParticipantSnapshotSource>(sp => sp.GetRequiredService<ParticipationService>());
+        services.AddScoped<IParticipationCounts>(sp => sp.GetRequiredService<ParticipationService>());
         services.AddSingleton<IDatabaseMigration, ParticipationMigration>();
         services.AddOutboxRelay<ParticipationDbContext>();
         return services;

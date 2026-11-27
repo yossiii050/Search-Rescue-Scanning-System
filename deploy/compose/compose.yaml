@@ -135,6 +135,9 @@ services:
       start_period: 30s
 
   # One database per service on the shared instance (ADR-0002 rule 1, ADR-0006). Idempotent: creates what is missing.
+  # operations and identity have an owner role (runs the migrations) and a runtime role (runs the service, ADR-0023); the
+  # passwords below are development defaults. The tables of a database created before this change belong to another role:
+  # run `docker compose down -v` once.
   db-init:
     image: postgis/postgis:17-3.5
     profiles: [services, full]
@@ -147,25 +150,56 @@ services:
     entrypoint: ['/bin/sh', '-c']
     command:
       - |
-        for db in operations telemetry coverage identity; do
-          psql -h postgres -U ${POSTGRES_USER:-sar} -d ${POSTGRES_DB:-sar} -tAc "SELECT 1 FROM pg_database WHERE datname = '$$db'" | grep -q 1 \
-            || psql -h postgres -U ${POSTGRES_USER:-sar} -d ${POSTGRES_DB:-sar} -c "CREATE DATABASE $$db"
+        set -e
+        admin() { psql -h postgres -U ${POSTGRES_USER:-sar} -d ${POSTGRES_DB:-sar} -v ON_ERROR_STOP=1 "$$@"; }
+        role() {
+          admin -v name="$$1" -v pw="$$2" <<'SQL'
+        SELECT format('CREATE ROLE %I LOGIN', :'name') WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = :'name') \gexec
+        SELECT format('ALTER ROLE %I PASSWORD %L', :'name', :'pw') \gexec
+        SQL
+        }
+        for db in telemetry coverage; do
+          admin -tAc "SELECT 1 FROM pg_database WHERE datname = '$$db'" | grep -q 1 || admin -c "CREATE DATABASE $$db"
         done
+        setup_db() {
+          role "$$1_owner" "$$2"
+          role "$$1_app" "$$3"
+          admin -tAc "SELECT 1 FROM pg_database WHERE datname = '$$1'" | grep -q 1 || admin -c "CREATE DATABASE $$1 OWNER $$1_owner"
+          admin -c "ALTER DATABASE $$1 OWNER TO $$1_owner"
+          admin -c "REVOKE ALL ON DATABASE $$1 FROM PUBLIC"
+          admin -c "GRANT CONNECT ON DATABASE $$1 TO $$1_app"
+        }
+        setup_db operations '${OPERATIONS_DB_OWNER_PASSWORD:-operations_owner_dev_password}' '${OPERATIONS_DB_APP_PASSWORD:-operations_app_dev_password}'
+        setup_db identity '${IDENTITY_DB_OWNER_PASSWORD:-identity_owner_dev_password}' '${IDENTITY_DB_APP_PASSWORD:-identity_app_dev_password}'
+
+  # One-shot migration step of `operations` (ADR-0023): applies the migrations as the owner role, grants the runtime role, and exits.
+  operations-migrate:
+    image: sar-operations
+    profiles: [services, full]
+    build: &operations-build
+      context: ../..
+      dockerfile: services/operations/Dockerfile
+    command: ['--migrate']
+    restart: 'no'
+    depends_on:
+      db-init: { condition: service_completed_successfully }
+    environment:
+      <<: *dotnet-env
+      Sar__Operations__Database__ConnectionString: Host=postgres;Port=5432;Database=operations;Username=operations_app;Password=${OPERATIONS_DB_APP_PASSWORD:-operations_app_dev_password}
+      Sar__Operations__Database__MigrationConnectionString: Host=postgres;Port=5432;Database=operations;Username=operations_owner;Password=${OPERATIONS_DB_OWNER_PASSWORD:-operations_owner_dev_password}
+      Sar__Operations__Database__RuntimeRole: operations_app
 
   operations:
     <<: *dotnet-service
     image: sar-operations
     profiles: [services, full]
-    build:
-      context: ../..
-      dockerfile: services/operations/Dockerfile
+    build: *operations-build
     depends_on:
-      db-init: { condition: service_completed_successfully }
+      operations-migrate: { condition: service_completed_successfully }
       nats: { condition: service_healthy }
     environment:
       <<: *dotnet-env
-      Sar__Operations__Database__ConnectionString: Host=postgres;Port=5432;Database=operations;Username=${POSTGRES_USER:-sar};Password=${POSTGRES_PASSWORD:-sar_dev_password}
-      Sar__Operations__Database__MigrateOnStartup: 'true'
+      Sar__Operations__Database__ConnectionString: Host=postgres;Port=5432;Database=operations;Username=operations_app;Password=${OPERATIONS_DB_APP_PASSWORD:-operations_app_dev_password}
     healthcheck: *service-health
 
   telemetry:
@@ -205,21 +239,37 @@ services:
 
   # The identity service (Sprint 4, ADR-0007, ADR-0019): profiles, roles, qualifications, audit; seeds the initial administrator (FR-104).
   # The administrator account and its temporary password are development defaults: Keycloak forces a password change at the first login.
+  # One-shot migration step of `identity` (ADR-0023).
+  identity-migrate:
+    image: sar-identity
+    profiles: [services, full]
+    build: &identity-build
+      context: ../..
+      dockerfile: services/identity/Dockerfile
+    command: ['--migrate']
+    restart: 'no'
+    depends_on:
+      db-init: { condition: service_completed_successfully }
+    environment:
+      <<: *dotnet-env
+      Sar__Identity__Database__ConnectionString: Host=postgres;Port=5432;Database=identity;Username=identity_app;Password=${IDENTITY_DB_APP_PASSWORD:-identity_app_dev_password}
+      Sar__Identity__Database__MigrationConnectionString: Host=postgres;Port=5432;Database=identity;Username=identity_owner;Password=${IDENTITY_DB_OWNER_PASSWORD:-identity_owner_dev_password}
+      Sar__Identity__Database__RuntimeRole: identity_app
+      Sar__Identity__Keycloak__BaseUrl: http://keycloak:8080/auth
+      Sar__Identity__Keycloak__ClientSecret: ${IDENTITY_ADMIN_CLIENT_SECRET:-identity_admin_dev_secret}
+
   identity:
     <<: *dotnet-service
     image: sar-identity
     profiles: [services, full]
-    build:
-      context: ../..
-      dockerfile: services/identity/Dockerfile
+    build: *identity-build
     depends_on:
-      db-init: { condition: service_completed_successfully }
+      identity-migrate: { condition: service_completed_successfully }
       nats: { condition: service_healthy }
       keycloak: { condition: service_healthy }
     environment:
       <<: *dotnet-env
-      Sar__Identity__Database__ConnectionString: Host=postgres;Port=5432;Database=identity;Username=${POSTGRES_USER:-sar};Password=${POSTGRES_PASSWORD:-sar_dev_password}
-      Sar__Identity__Database__MigrateOnStartup: 'true'
+      Sar__Identity__Database__ConnectionString: Host=postgres;Port=5432;Database=identity;Username=identity_app;Password=${IDENTITY_DB_APP_PASSWORD:-identity_app_dev_password}
       Sar__Identity__Keycloak__BaseUrl: http://keycloak:8080/auth
       Sar__Identity__Keycloak__ClientSecret: ${IDENTITY_ADMIN_CLIENT_SECRET:-identity_admin_dev_secret}
       Sar__Identity__InitialAdministrator__Username: ${SAR_ADMIN_USERNAME:-sar-admin}

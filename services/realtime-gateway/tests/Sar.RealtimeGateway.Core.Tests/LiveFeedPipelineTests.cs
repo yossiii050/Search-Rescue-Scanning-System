@@ -484,6 +484,25 @@ public sealed class LiveFeedPipelineTests
         Assert.Equal(5, pipeline.CurrentSeq(Incident, LiveStreams.Coverage));
     }
 
+    /// <summary>Sprint 5 (ICD-004 v0.4): subject, reference point, and log events take operations-stream sequence numbers; until they are forwarded (S5-12) they are absorbed without a false gap.</summary>
+    [Fact]
+    public async Task Sprint_5_operations_events_are_absorbed_without_a_gap_and_the_next_message_covers_them()
+    {
+        var (pipeline, sink) = Create();
+        var participation = Guid.NewGuid();
+
+        await pipeline.HandleAsync(ParticipationUpserted(1, participation), default);
+        await pipeline.HandleAsync(Envelope(ConsumedEvents.LogEntryAppended, 2, new { }), default);
+        await pipeline.HandleAsync(Envelope(ConsumedEvents.SubjectUpserted, 3, new { }), default);
+        await pipeline.HandleAsync(Envelope(ConsumedEvents.ReferencePointUpserted, 4, new { }), default);
+        await pipeline.HandleAsync(ParticipationUpserted(5, participation), default);
+
+        Assert.DoesNotContain(sink.Sent, m => m is LiveMessageResyncRequired);
+        Assert.Equal(5, pipeline.CurrentSeq(Incident, LiveStreams.Operations));
+        var last = Assert.IsType<LiveMessageParticipantUpserted>(sink.Sent[^1]);
+        Assert.Equal((5L, 2L), (last.Seq, last.FromSeq));
+    }
+
     [Fact]
     public async Task Coverage_messages_leave_in_ascending_sequence_order_and_a_redelivery_is_dropped()
     {

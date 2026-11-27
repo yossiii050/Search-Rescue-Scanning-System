@@ -16,11 +16,13 @@ public interface IIncidentDirectory
 }
 
 /// <summary>Result of opening an incident: the new incident, or a rejection with a status and a reason code (ICD-004 section 1.2).</summary>
-public sealed record OpenIncidentResult(IncidentSummary? Incident, int Status, string? ReasonCode, SettingsOutOfRangeData? OutOfRange = null)
+public sealed record OpenIncidentResult(IncidentSummary? Incident, int Status, string? ReasonCode, SettingsOutOfRangeData? OutOfRange = null, CatalogUnknownCodeData? UnknownCode = null)
 {
     public static OpenIncidentResult Created(IncidentSummary incident) => new(incident, 201, null, null);
 
     public static OpenIncidentResult Rejected(int status, string reasonCode) => new(null, status, reasonCode, null);
+
+    public static OpenIncidentResult Rejected(int status, string reasonCode, CatalogUnknownCodeData unknownCode) => new(null, status, reasonCode, null, unknownCode);
 
     public static OpenIncidentResult SettingOutOfRange(string field) =>
         new(null, 422, IncidentReasonCodes.SettingsOutOfRange, new SettingsOutOfRangeData { Field = field });
@@ -48,13 +50,49 @@ public sealed record ChangeCoverageSettingsResult(
         new(null, 422, IncidentReasonCodes.SettingsOutOfRange, null, new SettingsOutOfRangeData { Field = field });
 }
 
+/// <summary>Outcome of a change to an incident: the updated incident, or a rejection (ICD-004 sections 1.8, 1.13).</summary>
+public sealed record IncidentChangeResult(
+    IncidentSummary? Incident,
+    int Status,
+    string? ReasonCode,
+    VersionConflictData? Conflict = null,
+    CatalogUnknownCodeData? UnknownCode = null)
+{
+    public static IncidentChangeResult Ok(IncidentSummary incident) => new(incident, 200, null);
+
+    public static IncidentChangeResult Rejected(int status, string reasonCode) => new(null, status, reasonCode);
+
+    public static IncidentChangeResult VersionConflict(VersionConflictData conflict) => new(null, 409, IncidentReasonCodes.VersionConflict, conflict);
+
+    public static IncidentChangeResult CodeUnknown(string field, string value) =>
+        new(null, 422, IncidentReasonCodes.CatalogUnknownCode, null, new CatalogUnknownCodeData { Field = field, Value = value });
+}
+
+/// <summary>A page of the incident list; items carry <c>activeParticipantCount = 0</c> until the API fills it from the Participation module.</summary>
+public sealed record IncidentListResult(IReadOnlyList<IncidentListItem> Items, string? NextCursor);
+
 /// <summary>Use cases of the Incident module that the API exposes.</summary>
 public interface IIncidentService
 {
     /// <summary>The mode the incident would get when the request names none (deployment default).</summary>
     string DefaultMode { get; }
 
-    Task<OpenIncidentResult> OpenAsync(OpenIncidentRequest request, CancellationToken cancellationToken);
+    Task<OpenIncidentResult> OpenAsync(OpenIncidentRequest request, string actor, CancellationToken cancellationToken);
+
+    /// <summary>The catalogs and search-area limits (ICD-004 section 1.8); <c>logEntryTypes</c> is empty here and filled by the API from the Event Log catalog.</summary>
+    Catalogs GetCatalogs();
+
+    /// <summary>The incident list, newest <c>openedAt</c> first (FR-216). <paramref name="state"/> is <c>open</c>, <c>closed</c>, or <see langword="null"/> for both; null result: the cursor is invalid.</summary>
+    Task<IncidentListResult?> ListAsync(string? state, string? cursor, int limit, CancellationToken cancellationToken);
+
+    /// <summary>One incident as a list item (FR-216 AC 2; the lookup of <c>realtime-gateway</c>).</summary>
+    Task<IncidentListItem?> GetAsync(Guid incidentId, CancellationToken cancellationToken);
+
+    /// <summary>Edits name, type, sensitivity (FR-204); the mode is never editable (FR-202 AC 2).</summary>
+    Task<IncidentChangeResult> EditAsync(Guid incidentId, EditIncidentRequest request, string actor, CancellationToken cancellationToken);
+
+    /// <summary>Changes the search-area radius (FR-207).</summary>
+    Task<IncidentChangeResult> ChangeSearchAreaAsync(Guid incidentId, ChangeSearchAreaRequest request, string actor, CancellationToken cancellationToken);
 
     Task<IncidentSummary?> GetSummaryAsync(Guid incidentId, CancellationToken cancellationToken);
 
@@ -72,4 +110,7 @@ public static class IncidentReasonCodes
     public const string NotOpen = "incident.not-open";
     public const string SettingsOutOfRange = "settings.out-of-range";
     public const string VersionConflict = "concurrency.version-conflict";
+    public const string CatalogUnknownCode = "catalog.unknown-code";
+    public const string SearchAreaOutOfRange = "search-area.out-of-range";
+    public const string SearchAreaShapeNotSupported = "search-area.shape-not-supported";
 }

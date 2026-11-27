@@ -1,0 +1,23 @@
+{
+  "participationId": "7d3f9c1e-2a4b-4e6f-8a9b-0c1d2e3f4a02",
+  "userId": "3a9d6c20-8b14-4d7e-b5f1-2e6a0c9d7b33",
+  "displayName": "Searcher 01",
+  "state": "checked-out",
+  "stateChangedAt": "2026-11-25T08:30:00.000Z",
+  "trustLevel": "trained",
+  "isSimulated": false,
+  "collectionWindows": [
+    {
+      "from": "2026-11-25T08:02:00.000Z",
+      "to": "2026-11-25T08:10:00.000Z"
+    },
+    {
+      "from": "2026-11-25T08:12:00.000Z",
+      "to": "2026-11-25T08:30:00.000Z"
+    }
+  ],
+  "endedAt": "2026-11-25T08:30:00.000Z",
+  "version": 5,
+  "endReason": "incident-closed",
+  "createdBy": "client:simulator"
+}

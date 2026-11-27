@@ -201,7 +201,7 @@ public sealed class AdministrationTests(InfrastructureFixture infra, KeycloakFix
         var catalog = await casual.Client.PostAsJsonAsync("/v1/qualifications", new { code = "x-tag", sensitive = false });
 
         Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
-        Assert.Equal("capability.missing", (await JsonAsync(forbidden)).GetProperty("reasonCode").GetString());
+        Assert.Equal("auth.capability-missing", (await JsonAsync(forbidden)).GetProperty("reasonCode").GetString());
         Assert.Equal(HttpStatusCode.Forbidden, garbage.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, unauthenticated.StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, qualifications.StatusCode);

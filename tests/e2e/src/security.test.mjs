@@ -128,10 +128,7 @@ describe('(a) every endpoint of every spec', () => {
       if (allowedForCasual.has(key)) {
         if (under.status === 401 || under.status === 403)
           failures.push(`${key} with a Casual token: ${under.status}`);
-      } else if (
-        under.status !== 403 ||
-        !['capability.missing', 'capability.scope-not-satisfied'].includes(under.reasonCode)
-      ) {
+      } else if (under.status !== 403 || under.reasonCode !== 'auth.capability-missing') {
         failures.push(`${key} with a Casual token: ${under.status} ${under.reasonCode ?? ''}`);
       }
     }
@@ -267,7 +264,7 @@ describe('(b) permission propagation (NFR-104)', () => {
           t0,
           async () =>
             (await apiAs(session.access_token, 'GET', snapshot)).reasonCode ===
-            'capability.missing',
+            'auth.capability-missing',
         ),
         until(t0, () => hub.state.closed),
       ]);

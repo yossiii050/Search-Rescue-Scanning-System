@@ -70,3 +70,45 @@ test('forwarded infra ports match the Compose defaults', () => {
     assert.ok(compose.includes(`:-${port}}`), `compose default port ${port} not found`);
   }
 });
+
+// S5-01 (OQ-027): the former authorization reason codes are no longer emitted anywhere (ICD-005 §1.9).
+test('no source file uses the former authorization reason codes', async () => {
+  const { readdirSync, statSync } = await import('node:fs');
+  const former = [
+    'auth.token' + '-invalid',
+    'capability' + '.missing',
+    'capability' + '.scope-not-satisfied',
+  ];
+  const skip = new Set(['node_modules', 'obj', 'bin', '.git', 'dist', 'coverage-report']);
+  const hits = [];
+  const walk = (dir) => {
+    for (const name of readdirSync(dir)) {
+      if (skip.has(name)) continue;
+      const full = join(dir, name);
+      if (statSync(full).isDirectory()) {
+        walk(full);
+      } else if (
+        /\.(cs|ts|tsx|mjs|js|json|yaml|yml|md)$/.test(name) &&
+        full !== fileURLToPath(import.meta.url)
+      ) {
+        const text = readFileSync(full, 'utf8');
+        for (const code of former) if (text.includes(code)) hits.push(`${full}: ${code}`);
+      }
+    }
+  };
+  for (const folder of [
+    'libs',
+    'services',
+    'tools',
+    'tests',
+    'contracts',
+    'apps',
+    'packages',
+    'edge-gateway',
+    'simulator',
+    'deploy',
+  ]) {
+    if (existsSync(path(folder))) walk(path(folder));
+  }
+  assert.deepEqual(hits, []);
+});

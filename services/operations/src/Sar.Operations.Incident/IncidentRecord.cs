@@ -20,6 +20,12 @@ internal sealed class IncidentRecord
     /// <summary>The search area is a circle around the reference point (FR-207); other shapes are an extension point.</summary>
     public double SearchRadiusM { get; set; }
 
+    /// <summary>Incident type code (FR-203), a catalog code.</summary>
+    public string Type { get; set; } = "other";
+
+    /// <summary><c>standard</c> or <c>sensitive</c> (FR-203 AC 2).</summary>
+    public string Sensitivity { get; set; } = "standard";
+
     public IncidentTelemetrySettings Settings { get; set; } = null!;
 
     public DateTimeOffset OpenedAt { get; set; }

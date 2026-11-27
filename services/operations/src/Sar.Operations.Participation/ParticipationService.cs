@@ -15,8 +15,21 @@ namespace Sar.Operations.Participation;
 /// Simulated participations (FR-513 AC 3, AC 5) and their state changes (FR-307 subset, ADR-0015). Every change commits the participation,
 /// its stream sequence, and its <c>participation-upserted</c> event in one transaction (ADR-0003 rule 2, ICD-004 section 2.3).
 /// </summary>
-internal sealed class ParticipationService(ParticipationDbContext db, IIncidentDirectory incidents, TimeProvider time) : IParticipationService, IParticipantSnapshotSource
+internal sealed class ParticipationService(ParticipationDbContext db, IIncidentDirectory incidents, TimeProvider time) : IParticipationService, IParticipantSnapshotSource, IParticipationCounts
 {
+    private static readonly string[] TerminalStates = ["checked-out", "rejected", "removed"];
+
+    public async Task<IReadOnlyDictionary<Guid, int>> CountActiveAsync(IReadOnlyCollection<Guid> incidentIds, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(incidentIds);
+        var ids = incidentIds.ToArray();
+        var counts = await db.Participations.AsNoTracking()
+            .Where(p => ids.Contains(p.IncidentId) && !TerminalStates.Contains(p.State))
+            .GroupBy(p => p.IncidentId).Select(g => new { g.Key, Count = g.Count() })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        return counts.ToDictionary(c => c.Key, c => c.Count);
+    }
+
     public const string EventType = "sar.operations.participation-upserted.v1";
     private const string TrainedLevel = "trained";
 

@@ -5,6 +5,12 @@ using Sar.Identity.Infrastructure;
 using Sar.Messaging;
 
 var builder = WebApplication.CreateBuilder(args);
+if (args.Contains("--migrate", StringComparer.Ordinal))
+{
+    // Migrations run as the owner role (ADR-0023); the service itself runs as the runtime role.
+    builder.Configuration.UseOwnerConnectionForMigration("Sar:Identity:Database:ConnectionString", "Sar:Identity:Database:MigrationConnectionString");
+}
+
 builder.AddServiceDefaults("identity");
 builder.AddSarAuthorization();
 builder.Services.AddEventBus();

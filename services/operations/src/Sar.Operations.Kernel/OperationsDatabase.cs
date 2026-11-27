@@ -17,6 +17,12 @@ public sealed class OperationsDatabaseOptions
     [Required]
     public string? ConnectionString { get; set; }
 
+    /// <summary>Owner connection used only by <c>--migrate</c> (ADR-0023). When absent, <see cref="ConnectionString"/> is used for the migration too.</summary>
+    public string? MigrationConnectionString { get; set; }
+
+    /// <summary>Runtime role (ADR-0023) that receives its grants after the migrations; absent or not existing means no grants (tests, a database without roles).</summary>
+    public string? RuntimeRole { get; set; }
+
     /// <summary>Apply migrations when the service starts (development and tests). Deployments run <c>--migrate</c> instead (docs/conventions/dotnet.md section 5).</summary>
     public bool MigrateOnStartup { get; set; }
 }
@@ -63,8 +69,15 @@ public static class OperationsDatabase
 }
 
 /// <summary>Applies the migrations of every module, in order. Used by <c>--migrate</c> and by <see cref="MigrateOnStartupService"/>.</summary>
-public sealed partial class DatabaseMigrator(IServiceScopeFactory scopes, IEnumerable<IDatabaseMigration> migrations, ILogger<DatabaseMigrator> logger)
+public sealed partial class DatabaseMigrator(
+    IServiceScopeFactory scopes, IEnumerable<IDatabaseMigration> migrations, IOptions<OperationsDatabaseOptions> options, ILogger<DatabaseMigrator> logger)
 {
+    /// <summary>Schemas of the modules (and <c>public</c>, which holds the identity read model) that the runtime role may use.</summary>
+    public static readonly IReadOnlyList<string> Schemas = ["public", OperationsSequence.Schema, "incident", "participation", "eventlog"];
+
+    /// <summary>Append-only tables, schema-qualified (ADR-0023 rule 5). The Event Log module owns `eventlog.entries` (ADR-0021 rule 6).</summary>
+    public static readonly IReadOnlyList<string> AppendOnlyTables = ["eventlog.entries"];
+
     public async Task RunAsync(CancellationToken cancellationToken)
     {
         await using var scope = scopes.CreateAsyncScope();
@@ -75,10 +88,19 @@ public sealed partial class DatabaseMigrator(IServiceScopeFactory scopes, IEnume
 
         var count = migrations.Count();
         LogMigrated(count);
+        var granted = await RuntimeRoleGrants.ApplyAsync(
+            options.Value.MigrationConnectionString ?? options.Value.ConnectionString!, options.Value.RuntimeRole, Schemas, AppendOnlyTables, cancellationToken).ConfigureAwait(false);
+        if (granted)
+        {
+            LogGranted(options.Value.RuntimeRole!);
+        }
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Database migrations applied ({Count} modules)")]
     private partial void LogMigrated(int count);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Runtime role {Role} granted")]
+    private partial void LogGranted(string role);
 }
 
 internal sealed class MigrateOnStartupService(DatabaseMigrator migrator, IOptions<OperationsDatabaseOptions> options) : IHostedService

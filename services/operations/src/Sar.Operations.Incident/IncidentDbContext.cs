@@ -29,6 +29,8 @@ internal sealed class IncidentDbContext(DbContextOptions<IncidentDbContext> opti
             e.Property(x => x.ReferenceLat).HasColumnName("reference_lat");
             e.Property(x => x.ReferenceLon).HasColumnName("reference_lon");
             e.Property(x => x.SearchRadiusM).HasColumnName("search_radius_m");
+            e.Property(x => x.Type).HasColumnName("type").HasMaxLength(64).HasDefaultValue("other");
+            e.Property(x => x.Sensitivity).HasColumnName("sensitivity").HasMaxLength(64).HasDefaultValue("standard");
             e.Property(x => x.OpenedAt).HasColumnName("opened_at");
             e.Property(x => x.Version).HasColumnName("version").IsConcurrencyToken();
             e.Property(x => x.ChangedAt).HasColumnName("changed_at");

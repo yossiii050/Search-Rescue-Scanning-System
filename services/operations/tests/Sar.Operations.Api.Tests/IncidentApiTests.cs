@@ -62,7 +62,7 @@ public sealed class IncidentApiTests(InfrastructureFixture infra)
         using var response = await client.PostAsync(new Uri("/v1/incidents", UriKind.Relative), Json(Valid("real")));
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-        Assert.Equal("capability.scope-not-satisfied", await ReasonOf(response));
+        Assert.Equal("auth.capability-missing", await ReasonOf(response));
     }
 
     [Fact]
@@ -75,7 +75,7 @@ public sealed class IncidentApiTests(InfrastructureFixture infra)
 
         Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, casual.StatusCode);
-        Assert.Equal("capability.missing", await ReasonOf(casual));
+        Assert.Equal("auth.capability-missing", await ReasonOf(casual));
     }
 
     [Fact]
@@ -101,7 +101,7 @@ public sealed class IncidentApiTests(InfrastructureFixture infra)
         using var response = await client.PostAsync(new Uri("/v1/incidents", UriKind.Relative), Json("not json"));
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-        Assert.Equal("capability.missing", await ReasonOf(response));
+        Assert.Equal("auth.capability-missing", await ReasonOf(response));
     }
 
     [Theory]
@@ -150,7 +150,7 @@ public sealed class IncidentApiTests(InfrastructureFixture infra)
     }
 
     [Fact]
-    public async Task Snapshot_of_a_new_incident_validates_against_the_contract_with_sequence_one_and_no_participants()
+    public async Task Snapshot_of_a_new_incident_validates_against_the_contract_with_its_sequence_and_no_participants()
     {
         await using var factory = await OperationsFactory.CreateAsync(infra);
         using var ic = factory.ClientFor("ic");
@@ -165,7 +165,7 @@ public sealed class IncidentApiTests(InfrastructureFixture infra)
         var contract = ContractSchemas.Validate("c2", "OperationsSnapshot", text);
         Assert.True(contract.IsValid, string.Join("; ", contract.Errors));
         var body = JsonDocument.Parse(text).RootElement;
-        Assert.Equal(1, body.GetProperty("asOfSeq").GetInt64());
+        Assert.Equal(2, body.GetProperty("asOfSeq").GetInt64()); // the incident update and its log entry (ICD-004 section 3)
         Assert.Equal(id, body.GetProperty("incident").GetProperty("incidentId").GetGuid());
         Assert.Equal(0, body.GetProperty("participants").GetArrayLength());
     }

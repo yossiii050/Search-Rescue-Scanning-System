@@ -13,6 +13,9 @@ public static class ConsumedEvents
     public const string SourceFlagged = "sar.telemetry.source-flagged.v1";
     public const string IncidentUpdated = "sar.operations.incident-updated.v1";
     public const string ParticipationUpserted = "sar.operations.participation-upserted.v1";
+    public const string SubjectUpserted = "sar.operations.subject-upserted.v1";
+    public const string ReferencePointUpserted = "sar.operations.reference-point-upserted.v1";
+    public const string LogEntryAppended = "sar.operations.log-entry-appended.v1";
     public const string CoverageUpdated = "sar.coverage.updated.v1";
     public const string CoverageGapsUpdated = "sar.coverage.gaps-updated.v1";
 
@@ -21,7 +24,12 @@ public static class ConsumedEvents
         ["sar.telemetry.reports-accepted.*", "sar.telemetry.comm-status-changed.*", "sar.telemetry.source-flagged.*"];
 
     /// <summary>Subjects of the <c>OPERATIONS</c> stream the gateway reads.</summary>
-    public static IReadOnlyList<string> OperationsSubjects { get; } = ["sar.operations.incident-updated.*", "sar.operations.participation-upserted.*"];
+    public static IReadOnlyList<string> OperationsSubjects { get; } = [
+        "sar.operations.incident-updated.*", "sar.operations.participation-upserted.*",
+        // Sprint 5 (ICD-004 v0.4): they carry operations-stream sequence numbers, so the gateway must see them to detect real gaps only.
+        // Until S5-12 forwards them as live messages they are absorbed (the sequence is tracked, nothing is sent).
+        "sar.operations.subject-upserted.*", "sar.operations.reference-point-upserted.*", "sar.operations.log-entry-appended.*",
+    ];
 
     /// <summary>Subjects of the <c>COVERAGE</c> stream the gateway reads (ICD-003 sections 3.6 and 3.7).</summary>
     public static IReadOnlyList<string> CoverageSubjects { get; } = ["sar.coverage.updated.*", "sar.coverage.gaps-updated.*"];
@@ -30,7 +38,7 @@ public static class ConsumedEvents
     public static string? StreamOf(string type) => type switch
     {
         ReportsAccepted or CommStatusChanged or SourceFlagged => LiveStreams.Telemetry,
-        IncidentUpdated or ParticipationUpserted => LiveStreams.Operations,
+        IncidentUpdated or ParticipationUpserted or SubjectUpserted or ReferencePointUpserted or LogEntryAppended => LiveStreams.Operations,
         CoverageUpdated or CoverageGapsUpdated => LiveStreams.Coverage,
         _ => null,
     };

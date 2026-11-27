@@ -1,0 +1,71 @@
+asyncapi: 3.0.0
+info:
+  title: Bus Events, Subject Vault
+  version: 1.0.0
+  description: |
+    NATS JetStream events of `subject-vault` (ADR-0003, ADR-0022), written from ICD-006 section 2.
+
+    Envelope and delivery as in `bus-telemetry.v1.yaml` (ICD-003 section 1): CloudEvents attribute
+    model, `Nats-Msg-Id` equal to the event `id`, transactional outbox, at-least-once delivery,
+    consumers idempotent by `id`. `source` is `subject-vault`; `incidentid` is always present.
+
+    Stream: `SUBJECT_VAULT` (`sar.subject-vault.>`, limits-based, max age 30 days). Subject pattern:
+    `sar.subject-vault.<event-name>.<incidentId>`. The events carry no value of a sensitive field.
+  contact:
+    name: Product Owner
+defaultContentType: application/json
+servers:
+  nats:
+    host: nats
+    protocol: nats
+    description: NATS server with JetStream enabled.
+channels:
+  sensitiveFieldsChanged:
+    address: 'sar.subject-vault.sensitive-fields-changed.{incidentId}'
+    parameters:
+      incidentId:
+        description: Incident identifier.
+    messages:
+      sensitiveFieldsChanged:
+        $ref: '#/components/messages/SensitiveFieldsChanged'
+operations:
+  publishSensitiveFieldsChanged:
+    action: send
+    channel:
+      $ref: '#/channels/sensitiveFieldsChanged'
+    summary: Published on every write that changed at least one sensitive field
+    description: 'Producer: `subject-vault`. Consumer: `operations` (log entry `subject-sensitive-fields-changed`, ICD-004 section 2.7). Field names only, never values.'
+    messages:
+      - $ref: '#/channels/sensitiveFieldsChanged/messages/sensitiveFieldsChanged'
+components:
+  messages:
+    SensitiveFieldsChanged:
+      name: sar.subject-vault.sensitive-fields-changed.v1
+      headers:
+        $ref: '#/components/schemas/NatsHeaders'
+      payload:
+        $ref: '#/components/schemas/SensitiveFieldsChangedEvent'
+  schemas:
+    NatsHeaders:
+      type: object
+      required: [Nats-Msg-Id]
+      properties:
+        Nats-Msg-Id:
+          type: string
+          format: uuid
+          x-classification: Internal
+          description: Equal to the event `id`; used by JetStream for de-duplication.
+    SensitiveFieldsChangedEvent:
+      allOf:
+        - $ref: ../schemas/events.schema.json#/$defs/EventEnvelope
+        - type: object
+          properties:
+            type:
+              const: sar.subject-vault.sensitive-fields-changed.v1
+              x-classification: Internal
+            source:
+              const: subject-vault
+              x-classification: Internal
+            data:
+              $ref: ../schemas/subject-vault.schema.json#/$defs/SensitiveFieldsChangedData
+              x-classification: Internal
