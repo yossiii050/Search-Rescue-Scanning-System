@@ -33,3 +33,33 @@ public sealed class IdentityReadModelRegistrationTests
         Assert.Equal("custom-1", overridden.GetRequiredService<IdentityConsumerOptions>().Durable);
     }
 }
+
+public sealed class UserAuthStateHoldsTests
+{
+    private static AuthorizationOptions Options()
+    {
+        var options = new AuthorizationOptions();
+        options.Bundles["role-a"] = [new CapabilityGrant { Capability = "c2.view" }];
+        options.Bundles["trained"] = [new CapabilityGrant { Capability = "tasks.respond" }];
+        return options;
+    }
+
+    private static UserAuthState State(string status = "active", string[]? roles = null, string[]? qualifications = null) =>
+        new(Guid.NewGuid(), 1, status, roles ?? [], qualifications ?? [], "Dana");
+
+    [Fact]
+    public void A_role_bundle_and_the_trust_level_bundle_grant()
+    {
+        Assert.True(State(roles: ["role-a"]).Holds(Options(), "c2.view"));
+        Assert.True(State(qualifications: ["trained"]).Holds(Options(), "tasks.respond"));
+        Assert.False(State().Holds(Options(), "c2.view"));
+        Assert.False(State(roles: ["unknown-role"]).Holds(Options(), "c2.view"));
+    }
+
+    [Fact]
+    public void A_blocked_user_holds_nothing()
+    {
+        Assert.False(State("blocked", roles: ["role-a"]).Holds(Options(), "c2.view"));
+        Assert.False(State("surprise", roles: ["role-a"]).Holds(Options(), "c2.view"));
+    }
+}

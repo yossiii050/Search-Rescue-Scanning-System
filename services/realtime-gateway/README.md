@@ -19,6 +19,12 @@ Live feed from the backend to the C2 web app (architecture §6.4, ADR-0005, ICD-
 
 A connection must be authenticated; every hub method needs a capability (deny by default, `libs/authorization`). In Development, the dev token travels as `access_token` in the query string of the hub URL (browsers cannot set WebSocket headers).
 
+## Authentication, visibility, and revocation (S4-10, ICD-002 section 2.2)
+
+- **Token:** the hub needs a valid Keycloak access token (`access_token` query parameter, validated like every service, `libs/authorization`); without one, with an invalid, expired, or foreign token, or for a blocked user, the negotiation is refused (`401`/`403`). The token is checked when connecting; an open connection outlives its token, and every reconnect presents a fresh one.
+- **Visibility (FR-119):** `subscribeIncident` needs `c2.view` (`capability.missing` otherwise) and an incident the gateway knows (`incident.not-found`): it reads every `incident-updated` event of the `OPERATIONS` stream from the beginning with a consumer of its own per instance (in memory, rebuilt at start). A subscription to an unknown incident waits up to `Sar:RealtimeGateway:IncidentLookupWaitMs` (3 s) for its event before `incident.not-found`, which covers an incident opened a moment ago and a gateway that is still replaying; an incident whose events aged out of the 30-day stream stays unknown (OQ-035). A C2 role subscribes to every existing incident without assignment. The checks run on every (re)subscription.
+- **Revocation:** a consumer of the `IDENTITY` stream per instance (from the beginning, `InactiveThreshold` 10 min) keeps an in-memory copy of the identity read model and, on `user-blocked` or a change after which a user who held `c2.view` no longer holds it (a Casual user who never held it keeps the connection through unrelated changes), closes every connection of that user (the lifetime manager writes a close message with the code `session.revoked` and aborts it); other users are not affected. The delay is the bus delivery time (well under the 1 s of ICD-002 and the 10 s of NFR-104).
+
 ## Mapping (ICD-002 section 5)
 
 | Bus event (stream)                                  | Live message                                                                           |

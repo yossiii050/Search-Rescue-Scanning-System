@@ -1,0 +1,33 @@
+name: e2e-security
+
+# Security end-to-end tests (S4-17) on the compose `services` profile built from source: every endpoint of every spec without a token and with an
+# under-privileged token, permission propagation (NFR-104, 50 repetitions, p95 <= 10 s), and the scan of logs and databases for credentials and
+# tokens (NFR-602). They take several minutes, so they run nightly and on demand, not on every pull request.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '41 3 * * *'
+
+permissions:
+  contents: read
+
+jobs:
+  security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci --workspace @sar/e2e --include-workspace-root
+      - name: Start the stack
+        run: docker compose -f deploy/compose/compose.yaml --profile services up -d --build --wait --wait-timeout 300
+      - name: Security tests
+        run: npm run e2e:security -w @sar/e2e
+      - name: Logs of the services on failure
+        if: failure()
+        run: docker compose -f deploy/compose/compose.yaml --profile services logs --no-color --tail 300
+      - name: Stop the stack
+        if: always()
+        run: docker compose -f deploy/compose/compose.yaml --profile services down --volumes

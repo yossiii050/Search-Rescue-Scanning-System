@@ -93,6 +93,7 @@ public sealed class HubTests : IClassFixture<GatewayFactory>
     {
         var (connection, messages) = Listen(_factory.Connect(principal));
         await connection.StartAsync();
+        await _factory.KnowAsync(incident);
         await connection.InvokeAsync<JsonElement>("subscribeIncident", incident);
         return (connection, messages);
     }
@@ -106,6 +107,7 @@ public sealed class HubTests : IClassFixture<GatewayFactory>
         await using var connection = _factory.Connect("viewer");
         await connection.StartAsync();
 
+        await _factory.KnowAsync(incident);
         var result = await connection.InvokeAsync<JsonElement>("subscribeIncident", incident);
 
         Assert.Equal(41, result.GetProperty("streams").GetProperty("telemetry").GetInt64());
@@ -284,6 +286,7 @@ public sealed class HubTests : IClassFixture<GatewayFactory>
         await using var connection = _factory.Connect("viewer");
         await connection.StartAsync();
 
+        await _factory.KnowAsync(incident);
         var result = await connection.InvokeAsync<JsonElement>("subscribeIncident", incident);
 
         Assert.Equal(6, result.GetProperty("streams").GetProperty("coverage").GetInt64());

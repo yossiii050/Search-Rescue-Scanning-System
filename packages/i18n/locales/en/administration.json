@@ -49,5 +49,39 @@
     "resetTitle": "Reset credentials for {{name}}?",
     "resetBody": "Resetting credentials for {{name}} invalidates the current password, ends active sessions, and requires a new password at next sign-in.",
     "resetAction": "Confirm reset"
+  },
+  "tabs": {
+    "users": "Users",
+    "catalog": "Qualification catalog",
+    "audit": "Audit trail"
+  },
+  "catalog": {
+    "title": "Qualification catalog",
+    "codeLabel": "Tag code (kebab-case)",
+    "codePlaceholder": "e.g. mountain-rescue",
+    "sensitiveLabel": "Sensitive qualification (restricted visibility)",
+    "addButton": "Add tag",
+    "addedNotice": "Tag added to the catalog.",
+    "empty": "No qualification tags in the catalog."
+  },
+  "audit": {
+    "title": "Audit trail",
+    "actorLabel": "Actor",
+    "actorPlaceholder": "Actor ID or system",
+    "targetLabel": "Target user",
+    "targetPlaceholder": "Target user ID",
+    "fromLabel": "From (UTC)",
+    "toLabel": "To (UTC)",
+    "filterButton": "Filter",
+    "loading": "Loading audit entries…",
+    "empty": "No audit entries match these filters.",
+    "loadMore": "Load more",
+    "colTime": "Time",
+    "colActor": "Actor",
+    "colAction": "Action",
+    "colTarget": "Target",
+    "colOldValue": "Old value",
+    "colNewValue": "New value",
+    "none": "—"
   }
 }

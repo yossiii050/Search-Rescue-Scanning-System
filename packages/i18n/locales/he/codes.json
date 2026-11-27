@@ -1,4 +1,13 @@
 {
+  "action": {
+    "admin.seeded": "יצירת מנהל מערכת ראשוני",
+    "catalog.tag-added": "הוספת תגית הכשרה לקטלוג",
+    "credentials.reset": "איפוס סיסמה",
+    "qualifications.changed": "שינוי הכשרות",
+    "roles.changed": "שינוי תפקידים",
+    "user.blocked": "חסימת משתמש",
+    "user.unblocked": "הסרת חסימת משתמש"
+  },
   "altitudeReference": {
     "msl": "מעל פני הים",
     "ellipsoid": "אליפסואיד",
