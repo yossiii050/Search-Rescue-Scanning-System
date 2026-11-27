@@ -8,6 +8,12 @@ using Sar.Operations.Kernel;
 using Sar.Operations.Participation;
 
 var builder = WebApplication.CreateBuilder(args);
+if (args.Contains("--migrate", StringComparer.Ordinal))
+{
+    // Migrations run as the owner role (ADR-0023); the service itself runs as the runtime role.
+    builder.Configuration.UseOwnerConnectionForMigration("Sar:Operations:Database:ConnectionString", "Sar:Operations:Database:MigrationConnectionString");
+}
+
 builder.AddServiceDefaults("operations");
 builder.AddSarAuthorization();
 builder.Services.AddEventBus();

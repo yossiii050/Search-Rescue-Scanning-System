@@ -3,18 +3,24 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Sar.Hosting;
 using Sar.Identity.Application;
 using Sar.Messaging;
 
 namespace Sar.Identity.Infrastructure;
 
 /// <summary>Applies the migrations: used by <c>--migrate</c> and at startup when configured.</summary>
-public sealed class DatabaseMigrator(IServiceScopeFactory scopes)
+public sealed class DatabaseMigrator(IServiceScopeFactory scopes, IOptions<IdentityDatabaseOptions> options)
 {
+    /// <summary>Append-only tables (FR-115 AC 2, ADR-0023 rule 5): the runtime role may only read and insert.</summary>
+    public static readonly IReadOnlyList<string> AppendOnlyTables = ["public.audit_entries", "public.security_events"];
+
     public async Task RunAsync(CancellationToken cancellationToken)
     {
         await using var scope = scopes.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<IdentityDbContext>().Database.MigrateAsync(cancellationToken).ConfigureAwait(false);
+        var context = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
+        await context.Database.MigrateAsync(cancellationToken).ConfigureAwait(false);
+        await RuntimeRoleGrants.ApplyAsync(options.Value.MigrationConnectionString ?? options.Value.ConnectionString!, options.Value.RuntimeRole, ["public"], AppendOnlyTables, cancellationToken).ConfigureAwait(false);
     }
 }
 
