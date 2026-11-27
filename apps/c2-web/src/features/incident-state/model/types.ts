@@ -6,6 +6,7 @@ import type {
   ParticipantPosition,
   ParticipantSummary,
   ReferencePoint,
+  Subject,
 } from '@sar/contracts';
 
 /**
@@ -29,7 +30,7 @@ export interface CoverageState {
   gaps?: CoverageGaps;
 }
 
-/** Everything the snapshots and deltas describe (no sequencing information). */
+/** Everything the snapshots and deltas describe (no sequencing information). Never holds sensitive subject fields (ADR-0022). */
 export interface IncidentData {
   incident: IncidentSummary | undefined;
   participants: Readonly<Record<string, Participant>>;
@@ -38,6 +39,10 @@ export interface IncidentData {
   referencePoints: Readonly<Record<string, ReferencePoint>>;
   /** Reference point ids in snapshot/arrival order. */
   referencePointIds: readonly string[];
+  /** Non-sensitive subject fields at caller's tier (ICD-002 §4.2, ADR-0022). */
+  subjects: Readonly<Record<string, Subject>>;
+  /** Subject ids in snapshot/arrival order. */
+  subjectIds: readonly string[];
   coverage: CoverageState | undefined;
 }
 
@@ -47,5 +52,7 @@ export const EMPTY_INCIDENT_DATA: IncidentData = {
   participantIds: [],
   referencePoints: {},
   referencePointIds: [],
+  subjects: {},
+  subjectIds: [],
   coverage: undefined,
 };

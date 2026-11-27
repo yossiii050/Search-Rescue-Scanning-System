@@ -98,11 +98,15 @@ export function applyOperationsSnapshot(
     (snapshot.referencePoints ?? []).map((rp) => [rp.referencePointId, rp]),
   );
   const referencePointIds = (snapshot.referencePoints ?? []).map((rp) => rp.referencePointId);
+  const subjects = Object.fromEntries((snapshot.subjects ?? []).map((s) => [s.subjectId, s]));
+  const subjectIds = (snapshot.subjects ?? []).map((s) => s.subjectId);
   return {
     ...withParticipants(data, next),
     incident: snapshot.incident,
     referencePoints,
     referencePointIds,
+    subjects,
+    subjectIds,
   };
 }
 
@@ -157,6 +161,17 @@ export function applyMessage(data: IncidentData, message: AnyLiveMessage): Incid
           ? data.referencePointIds
           : [...data.referencePointIds, rp.referencePointId];
       return { ...data, referencePoints, referencePointIds };
+    }
+    case 'subject.updated.v1': {
+      const subject = message.data;
+      const current = data.subjects[subject.subjectId];
+      if (current && subject.version < current.version) return data;
+      const subjects = { ...data.subjects, [subject.subjectId]: subject };
+      const subjectIds =
+        subject.subjectId in data.subjects
+          ? data.subjectIds
+          : [...data.subjectIds, subject.subjectId];
+      return { ...data, subjects, subjectIds };
     }
     case 'coverage.updated.v1': {
       const items = { ...data.coverage?.items };

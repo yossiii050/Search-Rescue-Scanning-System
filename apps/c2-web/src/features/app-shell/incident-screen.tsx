@@ -8,6 +8,7 @@ import {
   ParticipantDetails,
   ParticipantList,
   SearchAreaFocus,
+  SubjectsPanel,
 } from '../panels';
 import { MapView } from './map-view';
 import styles from './screens.module.css';
@@ -41,6 +42,7 @@ export function IncidentScreen() {
         </div>
         <aside className={styles.panels} aria-label={t('app-shell:incident.panels')}>
           <IncidentDetailsPanel />
+          <SubjectsPanel />
           <ReferencePointsPanel
             pickedLocation={pickedLocation}
             pickingOnMap={pickingOnMap}
