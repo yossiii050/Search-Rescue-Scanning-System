@@ -3,6 +3,7 @@ import type {
   CoverageItem,
   CoverageStats,
   IncidentSummary,
+  LogEntry,
   ReferencePoint,
   Subject,
 } from '@sar/contracts';
@@ -36,6 +37,12 @@ export const selectSubjects = (state: IncidentState): Readonly<Record<string, Su
   state.subjects;
 
 export const selectSubjectIds = (state: IncidentState): readonly string[] => state.subjectIds;
+
+export const selectLiveLogEntries = (state: IncidentState): readonly LogEntry[] =>
+  state.liveLogEntries;
+
+export const selectOperationsSnapshotCount = (state: IncidentState): number =>
+  state.operationsSnapshotCount;
 
 export const selectCoverage = (state: IncidentState): CoverageState | undefined => state.coverage;
 

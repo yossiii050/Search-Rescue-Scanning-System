@@ -107,6 +107,8 @@ export function applyOperationsSnapshot(
     referencePointIds,
     subjects,
     subjectIds,
+    liveLogEntries: [],
+    operationsSnapshotCount: data.operationsSnapshotCount + 1,
   };
 }
 
@@ -172,6 +174,13 @@ export function applyMessage(data: IncidentData, message: AnyLiveMessage): Incid
           ? data.subjectIds
           : [...data.subjectIds, subject.subjectId];
       return { ...data, subjects, subjectIds };
+    }
+    case 'log.entry-added.v1': {
+      const entry = message.data;
+      if (data.liveLogEntries.some((existing) => existing.entryId === entry.entryId)) {
+        return data;
+      }
+      return { ...data, liveLogEntries: [entry, ...data.liveLogEntries] };
     }
     case 'coverage.updated.v1': {
       const items = { ...data.coverage?.items };

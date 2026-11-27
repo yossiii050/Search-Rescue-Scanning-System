@@ -116,6 +116,8 @@ export function createIncidentStore(feed: LiveIncidentFeed): IncidentStore {
       referencePointIds,
       subjects,
       subjectIds,
+      liveLogEntries,
+      operationsSnapshotCount,
       coverage,
     } = store.getState();
     return {
@@ -126,6 +128,8 @@ export function createIncidentStore(feed: LiveIncidentFeed): IncidentStore {
       referencePointIds,
       subjects,
       subjectIds,
+      liveLogEntries,
+      operationsSnapshotCount,
       coverage,
     };
   };

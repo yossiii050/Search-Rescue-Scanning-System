@@ -351,4 +351,36 @@ describe('messages', () => {
     expect(stale).toBe(added);
     expect(stale.subjects['sub-1']?.displayLabel).toBe('Hiker A');
   });
+
+  test('log.entry-added.v1 appends live entries and deduplicates by entryId', () => {
+    const entry = {
+      entryId: 'log-1',
+      incidentId: INCIDENT_ID,
+      logSeq: 5,
+      serverTime: '2026-11-25T08:12:00.000Z',
+      actor: 'Commander Dana',
+      type: 'manual-entry',
+      refs: [],
+      data: {},
+      text: 'Team 1 reached ridge',
+    };
+    const added = applyMessage(loaded, {
+      type: 'log.entry-added.v1',
+      incidentId: INCIDENT_ID,
+      stream: 'operations',
+      seq: 15,
+      time: '2026-11-25T08:12:00.000Z',
+      data: entry,
+    });
+    expect(added.liveLogEntries).toEqual([entry]);
+    const duplicate = applyMessage(added, {
+      type: 'log.entry-added.v1',
+      incidentId: INCIDENT_ID,
+      stream: 'operations',
+      seq: 16,
+      time: '2026-11-25T08:12:01.000Z',
+      data: entry,
+    });
+    expect(duplicate).toBe(added);
+  });
 });

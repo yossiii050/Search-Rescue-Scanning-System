@@ -1,0 +1,54 @@
+{
+  "title": "יומן אירועים",
+  "loading": "טוען יומן אירועים…",
+  "empty": "אין רשומות התואמות לסינון הנוכחי.",
+  "loadOlder": "טעינת רשומות ישנות יותר",
+  "actions": {
+    "cancel": "ביטול",
+    "saving": "שומר…"
+  },
+  "filters": {
+    "label": "סינון יומן אירועים",
+    "actor": "מבצע",
+    "from": "מתאריך/שעה (UTC)",
+    "to": "עד תאריך/שעה (UTC)",
+    "clear": "ניקוי סינון"
+  },
+  "manual": {
+    "addButton": "הוספת רשומה",
+    "textLabel": "תוכן הרשומה",
+    "pickOnMap": "בחירת מיקום על המפה",
+    "pickingOnMap": "לחצו על המפה…",
+    "latLabel": "קו רוחב (אופציונלי)",
+    "lonLabel": "קו אורך (אופציונלי)",
+    "refKindLabel": "ישות קשורה (אופציונלי)",
+    "refIdLabel": "ישות",
+    "refNone": "ללא",
+    "refKinds": {
+      "subject": "נעדר",
+      "referencePoint": "נקודת ייחוס",
+      "participation": "משתתף"
+    },
+    "submit": "הוסף רשומה"
+  },
+  "correction": {
+    "button": "תיקון",
+    "label": "תיקון לרשומה #{{seq}}",
+    "submit": "הוסף תיקון"
+  },
+  "links": {
+    "correctsSeq": "מתקן את #{{seq}}",
+    "correctsId": "מתקן את {{id}}",
+    "correctedBy": "תוקן על ידי {{seqs}}"
+  },
+  "details": {
+    "changeItem": "{{field}}: {{oldValue}} ← {{newValue}}",
+    "sensitiveFields": "שדות רגישים שעודכנו: {{fields}}",
+    "sensitiveFieldsAt": "שדות רגישים שעודכנו: {{fields}} ({{time}})",
+    "closeOverridden": "{{reason}} — לא אותרו ביציאה: {{names}}"
+  },
+  "errors": {
+    "textRequired": "יש להזין תוכן לרשומה.",
+    "locationInvalid": "יש להזין קו רוחב (90- עד 90) וקו אורך (180- עד 180) תקינים."
+  }
+}

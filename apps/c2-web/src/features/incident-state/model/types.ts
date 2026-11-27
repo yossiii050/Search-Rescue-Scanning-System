@@ -3,6 +3,7 @@ import type {
   CoverageItem,
   CoverageStats,
   IncidentSummary,
+  LogEntry,
   ParticipantPosition,
   ParticipantSummary,
   ReferencePoint,
@@ -43,6 +44,10 @@ export interface IncidentData {
   subjects: Readonly<Record<string, Subject>>;
   /** Subject ids in snapshot/arrival order. */
   subjectIds: readonly string[];
+  /** Live log entries received since the latest operations snapshot (ICD-002 §5.11). */
+  liveLogEntries: readonly LogEntry[];
+  /** Monotonic count of applied operations snapshots; used by EventLogPanel to reload after resync. */
+  operationsSnapshotCount: number;
   coverage: CoverageState | undefined;
 }
 
@@ -54,5 +59,7 @@ export const EMPTY_INCIDENT_DATA: IncidentData = {
   referencePointIds: [],
   subjects: {},
   subjectIds: [],
+  liveLogEntries: [],
+  operationsSnapshotCount: 0,
   coverage: undefined,
 };

@@ -22,6 +22,8 @@ export {
   selectCoverageStreamStatus,
   selectIncident,
   selectIncidentLoadFailed,
+  selectLiveLogEntries,
+  selectOperationsSnapshotCount,
   selectParticipant,
   selectParticipantIds,
   selectReferencePointIds,

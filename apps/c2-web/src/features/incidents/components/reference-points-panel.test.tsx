@@ -42,6 +42,8 @@ function makeStore(
     referencePointIds: points.map((p) => p.referencePointId),
     subjects: {},
     subjectIds: [],
+    liveLogEntries: [],
+    operationsSnapshotCount: 0,
     coverage: undefined,
     streams: { telemetry: idle, operations: idle, coverage: idle },
   };

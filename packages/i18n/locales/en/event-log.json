@@ -1,0 +1,54 @@
+{
+  "title": "Event log",
+  "loading": "Loading event log…",
+  "empty": "No log entries match the current filters.",
+  "loadOlder": "Load older entries",
+  "actions": {
+    "cancel": "Cancel",
+    "saving": "Saving…"
+  },
+  "filters": {
+    "label": "Filter event log",
+    "actor": "Actor",
+    "from": "From (UTC)",
+    "to": "To (UTC)",
+    "clear": "Clear filters"
+  },
+  "manual": {
+    "addButton": "Add entry",
+    "textLabel": "Entry text",
+    "pickOnMap": "Pick location on map",
+    "pickingOnMap": "Click on the map…",
+    "latLabel": "Latitude (optional)",
+    "lonLabel": "Longitude (optional)",
+    "refKindLabel": "Related entity (optional)",
+    "refIdLabel": "Entity",
+    "refNone": "None",
+    "refKinds": {
+      "subject": "Subject",
+      "referencePoint": "Reference point",
+      "participation": "Participant"
+    },
+    "submit": "Add log entry"
+  },
+  "correction": {
+    "button": "Correct",
+    "label": "Correction for entry #{{seq}}",
+    "submit": "Append correction"
+  },
+  "links": {
+    "correctsSeq": "Corrects #{{seq}}",
+    "correctsId": "Corrects {{id}}",
+    "correctedBy": "Corrected by {{seqs}}"
+  },
+  "details": {
+    "changeItem": "{{field}}: {{oldValue}} → {{newValue}}",
+    "sensitiveFields": "Changed sensitive fields: {{fields}}",
+    "sensitiveFieldsAt": "Changed sensitive fields: {{fields}} ({{time}})",
+    "closeOverridden": "{{reason}} — Unaccounted: {{names}}"
+  },
+  "errors": {
+    "textRequired": "Entry text is required.",
+    "locationInvalid": "Enter valid latitude (-90 to 90) and longitude (-180 to 180)."
+  }
+}

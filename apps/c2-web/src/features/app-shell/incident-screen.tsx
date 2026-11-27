@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import { EventLogPanel } from '../event-log';
 import { IncidentDetailsPanel, IncidentSwitcher, ReferencePointsPanel } from '../incidents';
 import {
   CoverageSummary,
@@ -13,13 +14,18 @@ import {
 import { MapView } from './map-view';
 import styles from './screens.module.css';
 
+type MapPickTarget = 'reference-point' | 'event-log' | undefined;
+
 export function IncidentScreen() {
   const { t } = useTranslation();
   const { incidentId = '' } = useParams();
-  const [pickingOnMap, setPickingOnMap] = useState(false);
-  const [pickedLocation, setPickedLocation] = useState<{ lat: number; lon: number } | undefined>(
-    undefined,
-  );
+  const [pickTarget, setPickTarget] = useState<MapPickTarget>(undefined);
+  const [pickedRefLocation, setPickedRefLocation] = useState<
+    { lat: number; lon: number } | undefined
+  >(undefined);
+  const [pickedLogLocation, setPickedLogLocation] = useState<
+    { lat: number; lon: number } | undefined
+  >(undefined);
   return (
     <section className={styles.screen}>
       <div className={styles.titleRow}>
@@ -31,10 +37,11 @@ export function IncidentScreen() {
           <MapView
             key={incidentId}
             onMapClick={
-              pickingOnMap
+              pickTarget
                 ? (point) => {
-                    setPickedLocation(point);
-                    setPickingOnMap(false);
+                    if (pickTarget === 'reference-point') setPickedRefLocation(point);
+                    if (pickTarget === 'event-log') setPickedLogLocation(point);
+                    setPickTarget(undefined);
                   }
                 : undefined
             }
@@ -44,10 +51,22 @@ export function IncidentScreen() {
           <IncidentDetailsPanel />
           <SubjectsPanel />
           <ReferencePointsPanel
-            pickedLocation={pickedLocation}
-            pickingOnMap={pickingOnMap}
-            onTogglePickOnMap={() => setPickingOnMap((current) => !current)}
-            onClearPickedLocation={() => setPickedLocation(undefined)}
+            pickedLocation={pickedRefLocation}
+            pickingOnMap={pickTarget === 'reference-point'}
+            onTogglePickOnMap={() =>
+              setPickTarget((current) =>
+                current === 'reference-point' ? undefined : 'reference-point',
+              )
+            }
+            onClearPickedLocation={() => setPickedRefLocation(undefined)}
+          />
+          <EventLogPanel
+            pickedLocation={pickedLogLocation}
+            pickingOnMap={pickTarget === 'event-log'}
+            onTogglePickOnMap={() =>
+              setPickTarget((current) => (current === 'event-log' ? undefined : 'event-log'))
+            }
+            onClearPickedLocation={() => setPickedLogLocation(undefined)}
           />
           <CoverageSummary />
           <ParticipantDetails />
