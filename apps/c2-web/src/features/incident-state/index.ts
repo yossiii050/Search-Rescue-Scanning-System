@@ -26,6 +26,7 @@ export {
   selectOperationsSnapshotCount,
   selectParticipant,
   selectParticipantIds,
+  selectParticipants,
   selectReferencePointIds,
   selectReferencePoints,
   selectSubjectIds,

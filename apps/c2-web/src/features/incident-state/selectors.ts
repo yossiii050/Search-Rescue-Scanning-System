@@ -20,6 +20,9 @@ export const selectIncidentLoadFailed = (state: IncidentState): boolean =>
 export const selectParticipantIds = (state: IncidentState): readonly string[] =>
   state.participantIds;
 
+export const selectParticipants = (state: IncidentState): Readonly<Record<string, Participant>> =>
+  state.participants;
+
 /** A selector for one participant; it returns the same object until that participant changes. */
 export const selectParticipant =
   (participationId: string) =>

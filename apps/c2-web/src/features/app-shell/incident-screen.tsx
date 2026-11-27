@@ -2,7 +2,12 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { EventLogPanel } from '../event-log';
-import { IncidentDetailsPanel, IncidentSwitcher, ReferencePointsPanel } from '../incidents';
+import {
+  IncidentDetailsPanel,
+  IncidentLifecyclePanel,
+  IncidentSwitcher,
+  ReferencePointsPanel,
+} from '../incidents';
 import {
   CoverageSummary,
   LayerLegend,
@@ -26,6 +31,7 @@ export function IncidentScreen() {
   const [pickedLogLocation, setPickedLogLocation] = useState<
     { lat: number; lon: number } | undefined
   >(undefined);
+  const [endSearchRequested, setEndSearchRequested] = useState(false);
   return (
     <section className={styles.screen}>
       <div className={styles.titleRow}>
@@ -48,8 +54,12 @@ export function IncidentScreen() {
           />
         </div>
         <aside className={styles.panels} aria-label={t('app-shell:incident.panels')}>
+          <IncidentLifecyclePanel
+            endSearchRequested={endSearchRequested}
+            onDismissEndSearchRequest={() => setEndSearchRequested(false)}
+          />
           <IncidentDetailsPanel />
-          <SubjectsPanel />
+          <SubjectsPanel onPromptEndSearch={() => setEndSearchRequested(true)} />
           <ReferencePointsPanel
             pickedLocation={pickedRefLocation}
             pickingOnMap={pickTarget === 'reference-point'}
