@@ -277,4 +277,42 @@ describe('messages', () => {
     applyMessage(loaded, positionsMessage(1, position(P2, 31.7)));
     expect(loaded).toEqual(before);
   });
+
+  test('reference-point.upserted.v1 adds, updates, and ignores stale versions', () => {
+    const added = applyMessage(loaded, {
+      type: 'reference-point.upserted.v1',
+      incidentId: INCIDENT_ID,
+      stream: 'operations',
+      seq: 11,
+      time: '2026-11-25T08:08:00.000Z',
+      data: {
+        referencePointId: 'rp-1',
+        incidentId: INCIDENT_ID,
+        type: 'pls',
+        location: { lat: 31.02, lon: 34.96 },
+        isPrimary: false,
+        version: 2,
+      },
+    });
+    expect(added.referencePointIds).toEqual(['rp-1']);
+    expect(added.referencePoints['rp-1']?.version).toBe(2);
+
+    const stale = applyMessage(added, {
+      type: 'reference-point.upserted.v1',
+      incidentId: INCIDENT_ID,
+      stream: 'operations',
+      seq: 12,
+      time: '2026-11-25T08:09:00.000Z',
+      data: {
+        referencePointId: 'rp-1',
+        incidentId: INCIDENT_ID,
+        type: 'lkp',
+        location: { lat: 31.0, lon: 34.9 },
+        isPrimary: false,
+        version: 1,
+      },
+    });
+    expect(stale).toBe(added);
+    expect(stale.referencePoints['rp-1']?.type).toBe('pls');
+  });
 });

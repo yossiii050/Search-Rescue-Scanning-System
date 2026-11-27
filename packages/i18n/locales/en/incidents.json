@@ -41,6 +41,34 @@
   "switcher": {
     "label": "Switch incident"
   },
+  "details": {
+    "title": "Incident details",
+    "editButton": "Edit details",
+    "editAreaButton": "Edit search area",
+    "nameLabel": "Name",
+    "typeLabel": "Type",
+    "sensitivityLabel": "Sensitivity",
+    "radiusLabel": "Search area radius",
+    "radiusInputLabel": "Radius (metres)",
+    "radiusOutOfRange": "Radius must be between {{min}} and {{max}}.",
+    "none": "—",
+    "save": "Save",
+    "saveArea": "Update radius",
+    "saving": "Saving…",
+    "cancel": "Cancel"
+  },
+  "referencePoints": {
+    "title": "Reference points",
+    "addButton": "Add point",
+    "editButton": "Edit",
+    "typeLabel": "Point type",
+    "sourceLabel": "Source",
+    "confidenceLabel": "Confidence",
+    "primaryBadge": "Primary",
+    "pickOnMap": "Pick on map",
+    "pickingOnMap": "Click on the map…",
+    "submit": "Add reference point"
+  },
   "errors": {
     "conflictDetails": "Changed by {{actor}} at {{time}}. Reload and try again.",
     "requestFailed": "Request failed (HTTP {{status}}).",

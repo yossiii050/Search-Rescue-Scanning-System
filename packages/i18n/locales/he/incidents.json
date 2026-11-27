@@ -41,6 +41,34 @@
   "switcher": {
     "label": "מעבר בין אירועים"
   },
+  "details": {
+    "title": "פרטי אירוע",
+    "editButton": "עריכת פרטים",
+    "editAreaButton": "עריכת אזור חיפוש",
+    "nameLabel": "שם",
+    "typeLabel": "סוג",
+    "sensitivityLabel": "רגישות",
+    "radiusLabel": "רדיוס אזור חיפוש",
+    "radiusInputLabel": "רדיוס (מטרים)",
+    "radiusOutOfRange": "הרדיוס חייב להיות בין {{min}} ל-{{max}}.",
+    "none": "—",
+    "save": "שמירה",
+    "saveArea": "עדכון רדיוס",
+    "saving": "שומר…",
+    "cancel": "ביטול"
+  },
+  "referencePoints": {
+    "title": "נקודות ייחוס",
+    "addButton": "הוספת נקודה",
+    "editButton": "עריכה",
+    "typeLabel": "סוג נקודה",
+    "sourceLabel": "מקור",
+    "confidenceLabel": "רמת אמינות",
+    "primaryBadge": "ראשית",
+    "pickOnMap": "בחירה על המפה",
+    "pickingOnMap": "לחצו על המפה…",
+    "submit": "הוסף נקודת ייחוס"
+  },
   "errors": {
     "conflictDetails": "שונה על ידי {{actor}} בשעה {{time}}. יש לרענן ולנסות שוב.",
     "requestFailed": "הבקשה נכשלה (HTTP {{status}}).",

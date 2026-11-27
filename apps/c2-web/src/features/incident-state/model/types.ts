@@ -5,6 +5,7 @@ import type {
   IncidentSummary,
   ParticipantPosition,
   ParticipantSummary,
+  ReferencePoint,
 } from '@sar/contracts';
 
 /**
@@ -34,6 +35,9 @@ export interface IncidentData {
   participants: Readonly<Record<string, Participant>>;
   /** Ids in first-seen order; the array is replaced only when the set of participants changes. */
   participantIds: readonly string[];
+  referencePoints: Readonly<Record<string, ReferencePoint>>;
+  /** Reference point ids in snapshot/arrival order. */
+  referencePointIds: readonly string[];
   coverage: CoverageState | undefined;
 }
 
@@ -41,5 +45,7 @@ export const EMPTY_INCIDENT_DATA: IncidentData = {
   incident: undefined,
   participants: {},
   participantIds: [],
+  referencePoints: {},
+  referencePointIds: [],
   coverage: undefined,
 };

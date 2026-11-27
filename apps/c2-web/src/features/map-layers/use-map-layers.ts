@@ -3,6 +3,8 @@ import {
   selectCoverageGaps,
   selectCoverageItems,
   selectIncident,
+  selectReferencePointIds,
+  selectReferencePoints,
   useIncidentSelector,
   useRawTracksController,
   useRawTracksSelector,
@@ -63,6 +65,8 @@ export function useMapLayers(): readonly LayerDescriptor[] {
   const buildRawTracks = useMemo(() => createRawTracksLayerBuilder(), []);
   const input = useIncidentSelector(select);
   const incident = useIncidentSelector(selectIncident);
+  const referencePoints = useIncidentSelector(selectReferencePoints);
+  const referencePointIds = useIncidentSelector(selectReferencePointIds);
   const buildCoverage = useMemo(() => createCoverageLayerBuilder(), []);
   const coverageItems = useIncidentSelector(selectCoverageItems);
   const coverageGaps = useIncidentSelector(selectCoverageGaps);
@@ -96,8 +100,9 @@ export function useMapLayers(): readonly LayerDescriptor[] {
   );
   const gapsLayer = useMemo(() => coverageGapsLayerOf(coverageGaps), [coverageGaps]);
   const referencePointsLayer = useMemo(
-    () => (incident ? referencePointsLayerOf(incident) : undefined),
-    [incident],
+    () =>
+      incident ? referencePointsLayerOf(incident, referencePoints, referencePointIds) : undefined,
+    [incident, referencePoints, referencePointIds],
   );
 
   return useMemo(() => {

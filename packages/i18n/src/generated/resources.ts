@@ -573,6 +573,34 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       "switcher": {
         "label": "Switch incident"
       },
+      "details": {
+        "title": "Incident details",
+        "editButton": "Edit details",
+        "editAreaButton": "Edit search area",
+        "nameLabel": "Name",
+        "typeLabel": "Type",
+        "sensitivityLabel": "Sensitivity",
+        "radiusLabel": "Search area radius",
+        "radiusInputLabel": "Radius (metres)",
+        "radiusOutOfRange": "Radius must be between {{min}} and {{max}}.",
+        "none": "—",
+        "save": "Save",
+        "saveArea": "Update radius",
+        "saving": "Saving…",
+        "cancel": "Cancel"
+      },
+      "referencePoints": {
+        "title": "Reference points",
+        "addButton": "Add point",
+        "editButton": "Edit",
+        "typeLabel": "Point type",
+        "sourceLabel": "Source",
+        "confidenceLabel": "Confidence",
+        "primaryBadge": "Primary",
+        "pickOnMap": "Pick on map",
+        "pickingOnMap": "Click on the map…",
+        "submit": "Add reference point"
+      },
       "errors": {
         "conflictDetails": "Changed by {{actor}} at {{time}}. Reload and try again.",
         "requestFailed": "Request failed (HTTP {{status}}).",
@@ -596,6 +624,10 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "osm": "Base map data: © OpenStreetMap contributors (ODbL), schema © OpenMapTiles (CC BY 4.0), served by OpenFreeMap.",
         "terrain": "Terrain: Mapterhorn, produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. Over Israel at the highest zoom levels: ASTER GDEM, © METI and NASA.",
         "disclaimer": "The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30."
+      },
+      "edit": {
+        "moveReferencePoint": "Drag to move reference point ({{type}})",
+        "resizeSearchArea": "Drag to resize search area radius"
       },
       "error": {
         "unavailable": "The map cannot be displayed on this device. The participant list and the rest of the screen still work."
@@ -1224,6 +1256,34 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       "switcher": {
         "label": "מעבר בין אירועים"
       },
+      "details": {
+        "title": "פרטי אירוע",
+        "editButton": "עריכת פרטים",
+        "editAreaButton": "עריכת אזור חיפוש",
+        "nameLabel": "שם",
+        "typeLabel": "סוג",
+        "sensitivityLabel": "רגישות",
+        "radiusLabel": "רדיוס אזור חיפוש",
+        "radiusInputLabel": "רדיוס (מטרים)",
+        "radiusOutOfRange": "הרדיוס חייב להיות בין {{min}} ל-{{max}}.",
+        "none": "—",
+        "save": "שמירה",
+        "saveArea": "עדכון רדיוס",
+        "saving": "שומר…",
+        "cancel": "ביטול"
+      },
+      "referencePoints": {
+        "title": "נקודות ייחוס",
+        "addButton": "הוספת נקודה",
+        "editButton": "עריכה",
+        "typeLabel": "סוג נקודה",
+        "sourceLabel": "מקור",
+        "confidenceLabel": "רמת אמינות",
+        "primaryBadge": "ראשית",
+        "pickOnMap": "בחירה על המפה",
+        "pickingOnMap": "לחצו על המפה…",
+        "submit": "הוסף נקודת ייחוס"
+      },
       "errors": {
         "conflictDetails": "שונה על ידי {{actor}} בשעה {{time}}. יש לרענן ולנסות שוב.",
         "requestFailed": "הבקשה נכשלה (HTTP {{status}}).",
@@ -1247,6 +1307,10 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "osm": "נתוני מפת הבסיס: © תורמי OpenStreetMap (ODbL), סכמה © OpenMapTiles (CC BY 4.0), באמצעות OpenFreeMap.",
         "terrain": "Terrain: Mapterhorn, produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. Over Israel at the highest zoom levels: ASTER GDEM, © METI and NASA.",
         "disclaimer": "הארגונים האחראים על תוכנית קופרניקוס מכוח החוק או בהאצלה אינם נושאים בכל אחריות לכל שימוש ב-Copernicus WorldDEM-30."
+      },
+      "edit": {
+        "moveReferencePoint": "גרירה להזזת נקודת ייחוס ({{type}})",
+        "resizeSearchArea": "גרירה לשינוי רדיוס אזור החיפוש"
       },
       "error": {
         "unavailable": "לא ניתן להציג את המפה במכשיר זה. רשימת המשתתפים ושאר המסך ממשיכים לעבוד."

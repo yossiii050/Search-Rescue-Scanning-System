@@ -94,7 +94,16 @@ export function applyOperationsSnapshot(
       summary,
     };
   }
-  return { ...withParticipants(data, next), incident: snapshot.incident };
+  const referencePoints = Object.fromEntries(
+    (snapshot.referencePoints ?? []).map((rp) => [rp.referencePointId, rp]),
+  );
+  const referencePointIds = (snapshot.referencePoints ?? []).map((rp) => rp.referencePointId);
+  return {
+    ...withParticipants(data, next),
+    incident: snapshot.incident,
+    referencePoints,
+    referencePointIds,
+  };
 }
 
 export function applyCoverageSnapshot(
@@ -138,6 +147,17 @@ export function applyMessage(data: IncidentData, message: AnyLiveMessage): Incid
       }));
     case 'incident.updated.v1':
       return { ...data, incident: message.data };
+    case 'reference-point.upserted.v1': {
+      const rp = message.data;
+      const current = data.referencePoints[rp.referencePointId];
+      if (current && rp.version < current.version) return data;
+      const referencePoints = { ...data.referencePoints, [rp.referencePointId]: rp };
+      const referencePointIds =
+        rp.referencePointId in data.referencePoints
+          ? data.referencePointIds
+          : [...data.referencePointIds, rp.referencePointId];
+      return { ...data, referencePoints, referencePointIds };
+    }
     case 'coverage.updated.v1': {
       const items = { ...data.coverage?.items };
       for (const id of message.data.removedItemIds) delete items[id];

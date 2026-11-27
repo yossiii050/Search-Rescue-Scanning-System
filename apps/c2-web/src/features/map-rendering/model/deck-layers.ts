@@ -1,4 +1,10 @@
-import { IconLayer, PathLayer, ScatterplotLayer, SolidPolygonLayer } from '@deck.gl/layers';
+import {
+  IconLayer,
+  PathLayer,
+  ScatterplotLayer,
+  SolidPolygonLayer,
+  TextLayer,
+} from '@deck.gl/layers';
 import type { Layer } from '@deck.gl/core';
 import type {
   CoverageGapsLayerDescriptor,
@@ -165,21 +171,30 @@ export function buildSearchAreaLayers(
   ];
 }
 
+export interface ReferencePointLayerInput extends IconLayerInput {
+  /** Resolves a reference point type code into a localised short label (FR-206 AC 1, ADR-0017). */
+  typeLabel?: (typeCode: string) => string;
+}
+
+const REFERENCE_POINT_LABEL_SIZE_PX = 12;
+
 export function buildReferencePointLayers(
   descriptor: ReferencePointsLayerDescriptor,
-  { color, atlas, elevation }: IconLayerInput,
+  { color, atlas, elevation, typeLabel }: ReferencePointLayerInput,
 ): Layer[] {
   // Positions are worked out now, into new data: deck.gl evaluates accessors only when the data
   // changes, so a height read lazily would stay the one of the first frame (before the terrain loaded).
   const data = descriptor.points.map((point) => ({
     point,
+    label: point.type ? (typeLabel?.(point.type) ?? point.type) : '',
     position: [
       point.position[0],
       point.position[1],
       elevation(point.position[0], point.position[1]),
     ] as [number, number, number],
   }));
-  return [
+  const labelled = data.filter((item) => item.label.length > 0);
+  const layers: Layer[] = [
     new IconLayer<(typeof data)[number]>({
       id: 'reference-points-markers',
       data,
@@ -192,6 +207,26 @@ export function buildReferencePointLayers(
       iconMapping: atlas.mapping,
     }),
   ];
+  if (labelled.length > 0) {
+    layers.push(
+      new TextLayer<(typeof data)[number]>({
+        id: 'reference-points-labels',
+        data: labelled,
+        getPosition: (item) => item.position,
+        getText: (item) => item.label,
+        getColor: color('--map-label'),
+        outlineColor: color('--map-label-halo'),
+        outlineWidth: 2,
+        fontSettings: { sdf: true },
+        getSize: REFERENCE_POINT_LABEL_SIZE_PX,
+        sizeUnits: 'pixels',
+        getPixelOffset: [0, -18],
+        getTextAnchor: 'middle',
+        getAlignmentBaseline: 'bottom',
+      }),
+    );
+  }
+  return layers;
 }
 
 const COVERAGE_ALPHA = 96;

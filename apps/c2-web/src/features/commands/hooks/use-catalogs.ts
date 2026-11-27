@@ -54,7 +54,7 @@ export function useCatalogs(): Catalogs {
   const [catalogs, setCatalogs] = useState<Catalogs>(DEFAULT_CATALOGS);
 
   useEffect(() => {
-    if (!operations) return;
+    if (!operations || typeof operations.getCatalogs !== 'function') return;
     const controller = new AbortController();
     operations
       .getCatalogs({ signal: controller.signal })

@@ -1,4 +1,10 @@
-import type { CoverageGaps, CoverageItem, CoverageStats, IncidentSummary } from '@sar/contracts';
+import type {
+  CoverageGaps,
+  CoverageItem,
+  CoverageStats,
+  IncidentSummary,
+  ReferencePoint,
+} from '@sar/contracts';
 import type { FeedStreamStatus } from '../live-feed';
 import type { IncidentState } from './create-incident-store';
 import type { CoverageState, Participant } from './model/types';
@@ -17,6 +23,13 @@ export const selectParticipant =
   (participationId: string) =>
   (state: IncidentState): Participant | undefined =>
     state.participants[participationId];
+
+export const selectReferencePoints = (
+  state: IncidentState,
+): Readonly<Record<string, ReferencePoint>> => state.referencePoints;
+
+export const selectReferencePointIds = (state: IncidentState): readonly string[] =>
+  state.referencePointIds;
 
 export const selectCoverage = (state: IncidentState): CoverageState | undefined => state.coverage;
 
