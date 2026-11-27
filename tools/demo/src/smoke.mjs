@@ -24,7 +24,12 @@ const log = (message) => console.log(`[smoke] ${message}`);
 // calls without a token or with a token the services do not accept are rejected.
 {
   const name = `smoke-${Date.now().toString(36)}`;
-  const id = await registerUser(name, 'Smoke User', '+972501234599', 'Smoke-Pass-Correct-1');
+  const id = await registerUser(
+    name,
+    'Smoke User',
+    `+97253${String(Math.floor(1000000 + Math.random() * 8999999))}`,
+    'Smoke-Pass-Correct-1',
+  );
   const tokens = await pkceLogin(name, 'Smoke-Pass-Correct-1');
   assert.equal(
     decode(tokens.access_token).sub,

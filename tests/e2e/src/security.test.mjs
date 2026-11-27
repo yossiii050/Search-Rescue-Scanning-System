@@ -53,6 +53,14 @@ async function login(username, pw) {
 }
 
 let adminToken;
+let adminTokenAt = 0;
+
+/** The administrator's access token lives 5 minutes: it is renewed when it is older than 3. */
+async function renewAdminToken() {
+  if (Date.now() - adminTokenAt < 180_000) return;
+  adminToken = (await login(seededAdmin.username, seededAdmin.password)).access_token;
+  adminTokenAt = Date.now();
+}
 let incident;
 let participation;
 
@@ -61,7 +69,7 @@ before(async () => {
   assert.ok(id, 'the seeded administrator exists (run the stack first)');
   secrets.add('administrator password', seededAdmin.password);
   await completeFirstLogin(id, seededAdmin.password);
-  adminToken = (await login(seededAdmin.username, seededAdmin.password)).access_token;
+  await renewAdminToken();
   incident = (await openIncident(`Security ${unique}`, 31.7683, 35.2137)).incidentId;
   secrets.add('registered user password', password);
   // A real participation, so that a request that wrongly passed authorization would find its target and change something.
@@ -203,6 +211,7 @@ describe('(b) permission propagation (NFR-104)', () => {
 
     for (let i = 0; i < repetitions; i += 1) {
       const iterationStart = Date.now();
+      await renewAdminToken();
       // Assignment: a user without a role has a hub connection (it may connect, not subscribe) and a token.
       let session = await login(username, password);
       let hub = await connect(session.access_token);
