@@ -16,7 +16,7 @@ public static class EndpointExtensions
     /// <summary>
     /// Requires <paramref name="capability"/> on a minimal-API endpoint (ADR-0013 rule 1). Unauthenticated: <c>401</c>;
     /// authenticated without the capability or outside its scope: <c>403</c> with Problem Details
-    /// (<c>capability.missing</c> or <c>capability.scope-not-satisfied</c>), and a security event is logged (NFR-605).
+    /// (<c>auth.capability-missing</c>, with <c>requiredScope</c> when only the scope is missing), and a security event is logged (NFR-605).
     /// </summary>
     /// <param name="builder">The endpoint.</param>
     /// <param name="capability">Capability name (see <see cref="Capabilities"/>).</param>
@@ -75,6 +75,15 @@ public static class CapabilityGuard
         var status = decision.Reason == DenyReasons.Unauthenticated ? StatusCodes.Status401Unauthorized : StatusCodes.Status403Forbidden;
         var problem = new ProblemDetails { Status = status };
         problem.Extensions["reasonCode"] = decision.Reason;
+        if (decision.Reason == DenyReasons.CapabilityMissing)
+        {
+            problem.Extensions["capability"] = capability;
+            if (decision.RequiredScope is not null)
+            {
+                problem.Extensions["requiredScope"] = decision.RequiredScope;
+            }
+        }
+
         return Results.Problem(problem);
     }
 
@@ -98,7 +107,11 @@ public static class CapabilityGuard
         SecurityLog.Denied(logger, SubjectOf(http), SourceOf(http), capability, reason);
         var status = reason == DenyReasons.Unauthenticated ? StatusCodes.Status401Unauthorized : StatusCodes.Status403Forbidden;
         var problem = new ProblemDetails { Status = status };
-        problem.Extensions["reasonCode"] = reason == DenyReasons.ScopeNotSatisfied ? DenyReasons.CapabilityMissing : reason;
+        problem.Extensions["reasonCode"] = reason;
+        if (reason == DenyReasons.CapabilityMissing)
+        {
+            problem.Extensions["capability"] = capability;
+        }
         return Results.Problem(problem);
     }
 

@@ -124,7 +124,7 @@ public sealed class ParticipationApiTests(InfrastructureFixture infra)
         using var unrestricted = await factory.ClientFor("simadmin").PostAsync(Url($"/v1/incidents/{real:D}/simulated-participations"), Json(body));
 
         Assert.Equal(HttpStatusCode.Forbidden, controller.StatusCode);
-        Assert.Equal("capability.scope-not-satisfied", await ReasonOf(controller));
+        Assert.Equal("auth.capability-missing", await ReasonOf(controller));
         Assert.Equal(HttpStatusCode.UnprocessableEntity, unrestricted.StatusCode);
         Assert.Equal("incident.not-exercise", await ReasonOf(unrestricted));
         Assert.Empty(await EventsAsync(factory));

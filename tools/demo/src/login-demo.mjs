@@ -141,7 +141,7 @@ const rejected = await apiAs(casual, 'POST', '/v1/incidents', {
   primaryReferencePoint: { lat: 31, lon: 35 },
 });
 assert.equal(rejected.status, 403);
-assert.equal(rejected.reasonCode, 'capability.missing');
+assert.equal(rejected.reasonCode, 'auth.capability-missing');
 assert.equal((await apiAs(null, 'GET', '/v1/me')).status, 401);
 log(6, `Casual token on POST /v1/incidents: 403 ${rejected.reasonCode}; no token: 401`);
 console.log(
@@ -151,7 +151,7 @@ console.log(
   `  curl -s -X POST ${edgeUrl}/auth/realms/sar/protocol/openid-connect/token -d grant_type=password -d client_id=field-test -d username=${casualName} -d password='<password>'`,
 );
 console.log(
-  `  curl -i -X POST ${edgeUrl}/v1/incidents -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{"name":"x","mode":"exercise","primaryReferencePoint":{"lat":31,"lon":35}}'   # 403 capability.missing`,
+  `  curl -i -X POST ${edgeUrl}/v1/incidents -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{"name":"x","mode":"exercise","primaryReferencePoint":{"lat":31,"lon":35}}'   # 403 auth.capability-missing`,
 );
 console.log(`  curl -i ${edgeUrl}/v1/me   # 401 without a token\n`);
 

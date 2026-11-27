@@ -75,7 +75,7 @@ public sealed class HubAuthenticationTests : IAsyncLifetime
         var a = await viewer.InvokeAsync<JsonElement>("subscribeIncident", first);
         var b = await viewer.InvokeAsync<JsonElement>("subscribeIncident", second);
 
-        Assert.Contains("capability.missing", denied.Message, StringComparison.Ordinal);
+        Assert.Contains("auth.capability-missing", denied.Message, StringComparison.Ordinal);
         Assert.True(ContractSchemas.Validate("c2", "SubscribeIncidentResult", a.GetRawText()).IsValid);
         Assert.True(ContractSchemas.Validate("c2", "SubscribeIncidentResult", b.GetRawText()).IsValid);
     }

@@ -125,7 +125,7 @@ public sealed class HubTests : IClassFixture<GatewayFactory>
         await outsider.StartAsync();
 
         var denied = await Assert.ThrowsAsync<HubException>(() => outsider.InvokeAsync<JsonElement>("subscribeIncident", Incident));
-        Assert.Contains("capability.missing", denied.Message, StringComparison.Ordinal);
+        Assert.Contains("auth.capability-missing", denied.Message, StringComparison.Ordinal);
 
         await using var anonymous = _factory.Connect(null);
         await Assert.ThrowsAnyAsync<Exception>(async () =>

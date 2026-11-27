@@ -140,7 +140,7 @@ public sealed class BearerTests : IDisposable
 
         await StateAsync(2, ["c2-operator"]); // FR-107 AC 2: the next request, no new login
         var closed = await GetAsync("/close", Token());
-        Assert.Equal((HttpStatusCode.Forbidden, "capability.missing"), (closed.Status, closed.Reason));
+        Assert.Equal((HttpStatusCode.Forbidden, "auth.capability-missing"), (closed.Status, closed.Reason));
         Assert.Equal(HttpStatusCode.OK, (await GetAsync("/c2", Token())).Status);
     }
 
@@ -177,7 +177,7 @@ public sealed class BearerTests : IDisposable
     {
         var result = await GetAsync("/c2", Token(subject: Guid.NewGuid()));
 
-        Assert.Equal((HttpStatusCode.Forbidden, "capability.missing"), (result.Status, result.Reason));
+        Assert.Equal((HttpStatusCode.Forbidden, "auth.capability-missing"), (result.Status, result.Reason));
     }
 
     [Fact]
@@ -188,7 +188,7 @@ public sealed class BearerTests : IDisposable
 
         Assert.Equal(HttpStatusCode.OK, (await GetAsync("/incidents", token, "exercise", HttpMethod.Post)).Status);
         var real = await GetAsync("/incidents", token, "real", HttpMethod.Post);
-        Assert.Equal((HttpStatusCode.Forbidden, "capability.scope-not-satisfied"), (real.Status, real.Reason));
+        Assert.Equal((HttpStatusCode.Forbidden, "auth.capability-missing"), (real.Status, real.Reason));
     }
 
     [Fact]

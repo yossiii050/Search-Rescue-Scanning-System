@@ -298,13 +298,13 @@ components:
         remains only in the `Development` environment and in tests.
   responses:
     Unauthorized:
-      description: 'Refresh the token and retry. `reasonCode`: `auth.token-invalid`.'
+      description: 'Refresh the token and retry. `reasonCode`: `auth.unauthenticated`.'
       content:
         application/problem+json:
           schema:
             $ref: ../schemas/common.schema.json#/$defs/Problem
     Forbidden:
-      description: 'Missing `c2.view` or no access to the incident. `reasonCode`, for example `capability.missing`.'
+      description: 'Missing `c2.view` or no access to the incident. `reasonCode`, for example `auth.capability-missing`.'
       content:
         application/problem+json:
           schema:

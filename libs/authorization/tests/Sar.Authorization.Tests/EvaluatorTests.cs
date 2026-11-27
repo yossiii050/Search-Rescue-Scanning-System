@@ -72,7 +72,8 @@ public sealed class EvaluatorTests
         var decision = Evaluator().Evaluate(User("exercise-only"), Capabilities.SimulationManage, IncidentScope.Of(mode));
 
         Assert.False(decision.Granted);
-        Assert.Equal(DenyReasons.ScopeNotSatisfied, decision.Reason);
+        Assert.Equal(DenyReasons.CapabilityMissing, decision.Reason);
+        Assert.Equal(DenyReasons.ExerciseScope, decision.RequiredScope);
     }
 
     [Fact]

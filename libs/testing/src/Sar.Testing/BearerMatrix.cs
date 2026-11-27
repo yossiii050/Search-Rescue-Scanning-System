@@ -117,7 +117,7 @@ public static partial class BearerMatrix
             await CheckAsync(client, route, "not-a-jwt", [HttpStatusCode.Unauthorized], null, "malformed token", violations);
             await CheckAsync(client, route, tokens.User(unknown, TimeSpan.FromMinutes(-5)), [HttpStatusCode.Unauthorized], null, "expired token", violations);
             await CheckAsync(client, route, stranger.User(unknown), [HttpStatusCode.Unauthorized], null, "token of another issuer", violations);
-            await CheckAsync(client, route, tokens.User(unknown), [HttpStatusCode.Forbidden], ["capability.missing", "capability.scope-not-satisfied"], "unknown user", violations);
+            await CheckAsync(client, route, tokens.User(unknown), [HttpStatusCode.Forbidden], ["auth.capability-missing"], "unknown user", violations);
             await CheckAsync(client, route, tokens.User(blocked), [HttpStatusCode.Forbidden], ["auth.user-blocked"], "blocked user", violations);
         }
 
@@ -254,13 +254,13 @@ public static partial class BearerMatrix
             violations.Add($"{step}: still {(int)last.Status} {last.Reason} after 10 s");
         }
 
-        await ExpectAsync("unknown user", r => r.Status == HttpStatusCode.Forbidden && r.Reason == "capability.missing");
+        await ExpectAsync("unknown user", r => r.Status == HttpStatusCode.Forbidden && r.Reason == "auth.capability-missing");
         await IdentityEventPublisher.PublishUserAsync(natsUrl, user, 1, roles: [role]);
         await ExpectAsync("role assigned", r => r.Status != HttpStatusCode.Forbidden && r.Status != HttpStatusCode.Unauthorized);
         await IdentityEventPublisher.PublishUserAsync(natsUrl, user, 2, status: "blocked", roles: [role]);
         await ExpectAsync("blocked", r => r.Status == HttpStatusCode.Forbidden && r.Reason == "auth.user-blocked");
         await IdentityEventPublisher.PublishUserAsync(natsUrl, user, 3, roles: []);
-        await ExpectAsync("role revoked", r => r.Status == HttpStatusCode.Forbidden && r.Reason == "capability.missing");
+        await ExpectAsync("role revoked", r => r.Status == HttpStatusCode.Forbidden && r.Reason == "auth.capability-missing");
         await IdentityEventPublisher.PublishUserAsync(natsUrl, user, 4, roles: [role]);
         await ExpectAsync("role assigned again", r => r.Status != HttpStatusCode.Forbidden && r.Status != HttpStatusCode.Unauthorized);
         return violations;

@@ -62,7 +62,7 @@ public sealed class IncidentApiTests(InfrastructureFixture infra)
         using var response = await client.PostAsync(new Uri("/v1/incidents", UriKind.Relative), Json(Valid("real")));
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-        Assert.Equal("capability.scope-not-satisfied", await ReasonOf(response));
+        Assert.Equal("auth.capability-missing", await ReasonOf(response));
     }
 
     [Fact]
@@ -75,7 +75,7 @@ public sealed class IncidentApiTests(InfrastructureFixture infra)
 
         Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, casual.StatusCode);
-        Assert.Equal("capability.missing", await ReasonOf(casual));
+        Assert.Equal("auth.capability-missing", await ReasonOf(casual));
     }
 
     [Fact]
@@ -101,7 +101,7 @@ public sealed class IncidentApiTests(InfrastructureFixture infra)
         using var response = await client.PostAsync(new Uri("/v1/incidents", UriKind.Relative), Json("not json"));
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-        Assert.Equal("capability.missing", await ReasonOf(response));
+        Assert.Equal("auth.capability-missing", await ReasonOf(response));
     }
 
     [Theory]

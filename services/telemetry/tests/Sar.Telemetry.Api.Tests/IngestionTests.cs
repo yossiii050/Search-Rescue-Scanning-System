@@ -515,12 +515,12 @@ public sealed class IngestionTests(InfrastructureFixture infra)
 
         Assert.Equal(HttpStatusCode.OK, (await Send(TestEvents.OwnerId.ToString(), realParticipation)).Status); // the owner uploads for its participation
         Assert.Equal((HttpStatusCode.Forbidden, "participation.not-owned"), await Send(TestEvents.StrangerId.ToString(), realParticipation));
-        Assert.Equal((HttpStatusCode.Forbidden, "capability.missing"), await Send("simulator", realParticipation)); // the simulator never uploads for a real participation
+        Assert.Equal((HttpStatusCode.Forbidden, "auth.capability-missing"), await Send("simulator", realParticipation)); // the simulator never uploads for a real participation
         Assert.Equal(HttpStatusCode.OK, (await Send("simulator", simulated)).Status);
-        Assert.Equal((HttpStatusCode.Forbidden, "capability.missing"), await Send(TestEvents.OwnerId.ToString(), simulated)); // a user cannot upload for a simulated one
-        Assert.Equal((HttpStatusCode.Forbidden, "capability.scope-not-satisfied"), await Send("simulator", simulatedInReal)); // simulation only in Exercise incidents
-        Assert.Equal((HttpStatusCode.Forbidden, "capability.missing"), await Send("viewer", simulated));
-        Assert.Equal((HttpStatusCode.Unauthorized, "auth.token-invalid"), await Send(null, simulated));
+        Assert.Equal((HttpStatusCode.Forbidden, "auth.capability-missing"), await Send(TestEvents.OwnerId.ToString(), simulated)); // a user cannot upload for a simulated one
+        Assert.Equal((HttpStatusCode.Forbidden, "auth.capability-missing"), await Send("simulator", simulatedInReal)); // simulation only in Exercise incidents
+        Assert.Equal((HttpStatusCode.Forbidden, "auth.capability-missing"), await Send("viewer", simulated));
+        Assert.Equal((HttpStatusCode.Unauthorized, "auth.unauthenticated"), await Send(null, simulated));
         Assert.Equal((HttpStatusCode.NotFound, "participation.not-found"), await Send("simulator", Guid.NewGuid()));
     }
 }
