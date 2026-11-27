@@ -2,10 +2,10 @@
 
 | Field | Value |
 |---|---|
-| Version | Draft v0.1 (Sprint 4) |
-| Date | 2026-11-26 |
+| Version | Draft v0.2 (Sprint 5 planning) |
+| Date | 2026-11-27 |
 | Provider | `identity` |
-| Consumers | API: C2 web (through the edge gateway), later the mobile app; demo tooling. Bus events: every service that checks capabilities (`operations`, `telemetry`, `coverage`, `realtime-gateway`, later `subject-vault`) through `libs/authorization` |
+| Consumers | API: C2 web (through the edge gateway), later the mobile app; demo tooling. Bus events: every service that checks capabilities (`operations`, `telemetry`, `coverage`, `realtime-gateway`, `subject-vault`) through `libs/authorization` |
 | Spec | `contracts/openapi/identity.v1.yaml` (API); `contracts/asyncapi/bus-identity.v1.yaml` (events); shared schemas in `contracts/schemas/identity.schema.json` |
 | Related | ADR-0003, ADR-0004, ADR-0007, ADR-0013, ADR-0015, ADR-0017, ADR-0019; FR-101, FR-104–117, FR-119, FR-1003; NFR-104, NFR-602–605; SRS Appendix A |
 
@@ -14,6 +14,7 @@
 | Version | Date | Change |
 |---|---|---|
 | 0.1 | 2026-11-26 | First draft (Sprint 4 planning). |
+| 0.2 | 2026-11-27 | Sprint 5 planning (no wire change except an optional Problem Details field): security event kinds and reason codes listed (§1.6, resolves OQ-033); `/v1/me` for service clients and incomplete accounts (§1.9, resolves OQ-030); `roles.last-admin` also on block (§1.9, resolves OQ-031); `auth.capability-missing` covers scope failures with optional `requiredScope`, and every service emits the §1.9 codes (resolves OQ-027); `realtime-gateway` service client and `subject-vault` consumer (§3). |
 
 Common conventions (time, catalogs, errors, classification, authentication) follow the ICD README. Req. column rule: a field that is not marked optional is required.
 
@@ -98,11 +99,18 @@ There is no endpoint that edits or deletes an audit entry or a security event (F
 |---|---|---|---|---|
 | `eventId` | uuid | Yes | Int | |
 | `time` | Time | Yes | Int | |
-| `kind` | string | Yes | Int | ADR-0019 rule 9. |
+| `kind` | string | Yes | Int | ADR-0019 rule 9. Catalog below. |
 | `userId` | uuid | Optional | Int | When known. |
 | `clientId` | string | Optional | Int | |
 | `sourceAddress` | string | Optional | Pers | Client IP address. |
 | `reasonCode` | string | Optional | Int | For failures (Keycloak error code mapped to a catalog code). |
+
+Catalogs (open; v0.2, OQ-033). The C2 has Hebrew and English text for every code (`packages/i18n`).
+
+| Field | Codes |
+|---|---|
+| `kind` | `login-succeeded`, `login-failed`, `login-locked`, `session-revoked`, `token-refresh-failed` |
+| `reasonCode` | `login.invalid-credentials`, `login.user-disabled`, `login.user-locked`, `login.invalid-client`, `login.rejected`, `token.refresh-rejected`, `user.blocked`, `credentials.reset` |
 
 ### 1.7 Visibility of Sensitive Tags (FR-1003)
 
@@ -117,15 +125,15 @@ Used in `AuditEntry.actor`, and in `changedBy` of every API (ICD-004 v0.3 §1.4)
 | Status | `reasonCode` | Meaning |
 |---|---|---|
 | `401` | `auth.unauthenticated` | Missing, invalid, or expired token. |
-| `403` | `auth.capability-missing` | Problem Details include `capability`. |
+| `403` | `auth.capability-missing` | Problem Details include `capability`, and `requiredScope` (`exercise`, later `own-team`) when the caller holds the capability only with a scope that the target does not satisfy (v0.2; replaces the former `capability.scope-not-satisfied`). |
 | `403` | `auth.user-blocked` | Caller is blocked. |
-| `404` | `user.not-found` | |
+| `404` | `user.not-found` | Also returned by `GET /v1/me` for a service-client token and for an account without a valid display name or E.164 phone; nothing is provisioned (v0.2, OQ-030). |
 | `409` | `concurrency.version-conflict` | ADR-0015 rule 3, with `currentVersion`, `changedAt`, `changedBy`. |
-| `409` | `roles.last-admin` | The change would leave no System Administrator (FR-108 AC 3). |
+| `409` | `roles.last-admin` | The change would leave no active System Administrator (FR-108 AC 3): a role change, or a block of the last active System Administrator (v0.2, OQ-031). |
 | `422` | `roles.unknown-code`, `qualifications.unknown-code`, `qualifications.code-exists` | Problem Details include `field` and `value`. |
 | `503` | `identity.keycloak-unavailable` | A mutation needs Keycloak and Keycloak is down; nothing was changed. |
 
-The same `401` and `403` codes are used by every service (`libs/authorization`).
+The same `401` and `403` codes are used by every service (`libs/authorization`). Former codes `auth.token-invalid`, `capability.missing`, and `capability.scope-not-satisfied` are no longer emitted (v0.2, OQ-027).
 
 ---
 
@@ -179,7 +187,7 @@ Implemented once in `libs/authorization`; each service stores it in its own data
 2. Effective capabilities (FR-107) = union of the bundles of `globalRoles`, the bundle of `trustLevel`, and active incident-scoped appointments (none until Sprint 6). Bundles come from service configuration generated from SRS Appendix A (one shared file in `libs/authorization`, checked by a test against the Appendix table).
 3. Qualifier E: the capability applies only to incidents whose `mode` is `exercise` (each service already holds incident mode in its operations read model; a service without incident context applies E capabilities only to non-incident operations, of which there are none in v1). Qualifier T: own-team scope, evaluated from appointments once they exist.
 4. A `sub` missing from the read model, or with `status = blocked`, has no capabilities.
-5. Service clients (`client:<clientId>`) get capabilities from configuration (for example `simulator`: `simulation.manage`, `incidents.create` scoped E, `incidents.settings.edit` scoped E), never from the read model.
+5. Service clients (`client:<clientId>`) get capabilities from configuration (for example `simulator`: `simulation.manage`, `incidents.create` scoped E, `incidents.settings.edit` scoped E; `realtime-gateway`: `incidents.view`, for the incident lookup of ICD-002 §2.2 rule 3, v0.2), never from the read model. Each service client is a confidential client in realm `sar` with a secret from `.env`.
 6. NFR-104 budget for permission, role, and block changes (10 s p95): outbox publish ≤ 1 s, consumer apply ≤ 1 s; the remaining budget covers client polling of `/v1/me` (5 s) in the C2.
 
 ## 4. Open Points

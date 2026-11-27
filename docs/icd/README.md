@@ -7,16 +7,19 @@ Each ICD describes one interface in prose. The machine-readable specifications i
 | ICD | Interface | Provider → Consumer | Spec | Status |
 |---|---|---|---|---|
 | [ICD-001](icd-001-location-telemetry.md) | Location telemetry: routine batches, priority events, downlink | Location sources (mobile, simulator, future) → `telemetry` | `contracts/openapi/telemetry.v1.yaml` | Draft v0.2 |
-| [ICD-002](icd-002-c2-realtime.md) | C2 real-time feed: snapshots and live messages | `realtime-gateway` (+ snapshot endpoints) → C2 web | `contracts/asyncapi/c2-realtime.v1.yaml`; snapshots: `contracts/openapi/telemetry.v1.yaml`, `contracts/openapi/coverage.v1.yaml`, `contracts/openapi/operations.v1.yaml` | Draft v0.5 |
+| [ICD-002](icd-002-c2-realtime.md) | C2 real-time feed: snapshots and live messages | `realtime-gateway` (+ snapshot endpoints) → C2 web | `contracts/asyncapi/c2-realtime.v1.yaml`; snapshots: `contracts/openapi/telemetry.v1.yaml`, `contracts/openapi/coverage.v1.yaml`, `contracts/openapi/operations.v1.yaml` | Draft v0.6 |
 | [ICD-003](icd-003-telemetry-and-coverage-events.md) | Bus events: telemetry and coverage | `telemetry`, `coverage` → `coverage`, `realtime-gateway`, `operations` | `contracts/asyncapi/bus-telemetry.v1.yaml` | Draft v0.2 |
-| [ICD-004](icd-004-operations-events-and-api.md) | Operations bus events and minimal API (Sprint 3 subset) | `operations` → `telemetry`, `coverage`, `realtime-gateway` (events); simulator, demo tooling (API) | `contracts/openapi/operations.v1.yaml`, `contracts/asyncapi/bus-operations.v1.yaml` | Draft v0.3 |
-| [ICD-005](icd-005-identity-api-and-events.md) | Identity API and events | `identity` → C2 web, demo tooling (API); every capability-checking service (events) | `contracts/openapi/identity.v1.yaml`, `contracts/asyncapi/bus-identity.v1.yaml` | Draft v0.1 |
+| [ICD-004](icd-004-operations-events-and-api.md) | Operations bus events and API (Sprint 5 subset: incidents, reference points, subjects, lifecycle, event log) | `operations` → `telemetry`, `coverage`, `realtime-gateway`, `subject-vault` (events); C2 web, `realtime-gateway`, simulator, demo tooling (API) | `contracts/openapi/operations.v1.yaml`, `contracts/asyncapi/bus-operations.v1.yaml` | Draft v0.4 |
+| [ICD-005](icd-005-identity-api-and-events.md) | Identity API and events | `identity` → C2 web, demo tooling (API); every capability-checking service (events) | `contracts/openapi/identity.v1.yaml`, `contracts/asyncapi/bus-identity.v1.yaml` | Draft v0.2 |
+| [ICD-006](icd-006-subject-vault.md) | Subject vault API and events (sensitive subject fields) | `subject-vault` → C2 web (API); `operations` (events) | `contracts/openapi/subject-vault.v1.yaml`, `contracts/asyncapi/bus-subject-vault.v1.yaml` | Draft v0.1 |
  
 Sprint 3 (v0.2/v0.3 revisions): coverage settings (ICD-004), coverage stream, gaps and raw tracks (ICD-002, ICD-003), two new telemetry error codes (ICD-001); see ADR-0018.
 
 Sprint 4 (ICD-005 v0.1, ICD-002 v0.5, ICD-004 v0.3): identity API and events, hub authentication and revocation, actor identifiers; see ADR-0019.
 
-Planned: field real-time and field incident APIs (mobile ↔ `operations`), remaining `operations` C2 command API and bus events (ICD-004 revisions, DD-4b), simulator control API (internal to the demo tooling in Sprint 2; documented in the simulator README until an external client needs it).
+Sprint 5 (ICD-004 v0.4, ICD-002 v0.6, ICD-005 v0.2, ICD-006 v0.1): incident management, reference points, subjects and photo, event log, sensitive subject data, gateway incident lookup, shared authorization codes; see ADR-0021, ADR-0022, ADR-0023.
+
+Planned: field real-time and field incident APIs (mobile ↔ `operations`), remaining `operations` C2 command API and bus events (teams, tasks, alerts; ICD-004 revisions, DD-4b), simulator control API (internal to the demo tooling in Sprint 2; documented in the simulator README until an external client needs it).
  
 ## Common Conventions
  
@@ -42,8 +45,9 @@ Applied across all contracts and checked by `tools/contract-checks` in CI.
 1. **Identifiers** (UUIDs, `sourceId`, `itemId`, `batchId`, `eventId`, `messageId`, sequence numbers) are Internal.
 2. **High-water mark.** An object or array property is classified at the highest class of any property it contains, recursively. A record with coordinates is therefore Personal, and snapshot and fixture containers are Personal. The check follows `$ref` (by path or `$id`; an unresolved `$ref` is an error) and every applicator keyword (`properties`, `items`, `allOf`, `oneOf`, `anyOf`, `additionalProperties`, `patternProperties`, `if`/`then`/`else`, ...), and counts the class declared on each nested subschema.
 3. **Time fields are Internal everywhere.** A containing record is Personal when it also holds coordinates.
-4. **Incident data.** `IncidentSummary.name`, `primaryReferencePoint`, and `searchArea` are Personal, because incident names often contain the subject's name and the location is linked to the subject (for example near the subject's home). The other `IncidentSummary` fields are Internal.
+4. **Incident data.** `IncidentSummary.name`, `primaryReferencePoint`, and `searchArea` are Personal, because incident names often contain the subject's name and the location is linked to the subject (for example near the subject's home). The other `IncidentSummary` fields are Internal. Reference point locations and sources are Personal.
 5. **Type-specific payloads** have one schema per type (`oneOf` discriminated by `type`), so each type carries its own class. Priority events: `sos` and `critical-finding` text Personal, `subject-found` text Sensitive. Downlink: payloads are Internal by default; the free text of a `critical-broadcast` is Personal.
+6. **Subject data (v0.4/ICD-006).** Non-sensitive subject fields, the photo, log `data`, `text`, and `location` are Personal. Sensitive background and contacts are Sensitive and appear only in `subject-vault` schemas; a contract check fails if a Sensitive property appears in `Subject`, `ReferencePoint`, `LogEntry`, the operations snapshot, or `sensitive-fields-changed`.
 
 ## Terms
  

@@ -3,9 +3,9 @@
 | Field | Value |
 |---|---|
 | Document | architecture.md |
-| Version | 0.9.4 (draft for Product Owner review) |
-| Status | Draft. All referenced ADRs (0001–0020) accepted (0001–0017 on 2026-11-25, 0018–0020 on 2026-11-26) |
-| Date | 2026-11-26 |
+| Version | 0.9.5 (draft for Product Owner review) |
+| Status | Draft. All referenced ADRs (0001–0023) accepted (0001–0017 on 2026-11-25, 0018–0020 on 2026-11-26, 0021–0023 on 2026-11-27) |
+| Date | 2026-11-27 |
 | Product Owner | Yossi |
 | Related | `docs/vision.md` (v1.2), `docs/conops.md` (v1.2), `docs/srs.md` (v1.1), `docs/adr/`, `docs/icd/` |
  
@@ -18,6 +18,7 @@
 | 0.9.2 | 2026-11-25 | Sprint 2 planning: DD-4 split into DD-4a (resolved by ICD-004) and DD-4b (deferred); development-only authentication recorded in §10 until the identity sprint; `edge-gateway` introduced minimally in Sprint 2 (§6.7); backlog references updated. |
 | 0.9.3 | 2026-11-26 | Sprint 3 planning: DD-3 resolved by ADR-0018 (§6.3, §8.5, §14); `coverage` keeps a working copy of tracks and serves raw tracks (§6.3); coverage settings owned by `operations` (ICD-004 v0.2). |
 | 0.9.4 | 2026-11-26 | Sprint 4 planning: `identity` provisioning, events, and security event log (§6.5, ADR-0019, ICD-005); C2 module diagram aligned with the conventions, `auth` and `administration` features added (§7.1, resolves OQ-009); development-only authentication limited to `Development` and tests (§10); DD-2 accepted, DD-8 deferred with FR-118 (§14); ADR-0018 rules 4 and 6 amended by ADR-0020. |
+| 0.9.5 | 2026-11-27 | Sprint 5 planning: Event Log and Subject modules of `operations` (§6.2, ADR-0021); `subject-vault` data path, read model, and access record (§6.6, ADR-0022); `realtime-gateway` incident lookup and per-message recipient capability (§6.4, OQ-035); photo storage and runtime database roles (§9.1, §9.5, ADR-0022, ADR-0023); DD-3b input from OQ-029 (§14). |
  
 ---
  
@@ -196,7 +197,7 @@ Every service: .NET 10, own database (ADR-0006), own folder, solution, Dockerfil
 **Satisfies:** FR-501, FR-502, FR-504 (server side), FR-506, FR-507, FR-508 (server side), FR-509 (downlink paths), FR-510 (server side), FR-511, FR-512 (server side), FR-515 (enforcement), FR-516, FR-214 AC 3–4, FR-611 (data); NFR-301 (server side), NFR-302, NFR-304, NFR-401, NFR-403, NFR-801, NFR-802, NFR-803, NFR-1101.
  
 ### 6.2 `operations`
-Modular monolith with five internal modules (Incident, Participation & Teams, Tasking, Alerts & Messaging, Event Log) plus the data-protection policy. Modules are separate projects with public interfaces; architecture tests prevent cross-module table access (ADR-0002).
+Modular monolith with six internal modules (Incident, Subject, Participation & Teams, Tasking, Alerts & Messaging, Event Log) plus the data-protection policy. The Subject module (Sprint 5) holds the non-sensitive subject fields, the photo store, and the visibility-tier policy for subject fields (ADR-0022). The Event Log module records every change in the transaction of that change, through `IEventLog` (ADR-0021). Modules are separate projects with public interfaces; architecture tests prevent cross-module table access (ADR-0002).
  
 **Responsibilities**
 - Incident lifecycle, subjects (non-sensitive fields), reference points, search area, accountability, closure.
@@ -207,7 +208,7 @@ Modular monolith with five internal modules (Incident, Participation & Teams, Ta
 - Kill-switch and purge orchestration; visibility-tier policy for incident data.
 - Optimistic concurrency for all C2 commands (ADR-0015).
 - Publishes `sar.operations.*` events (participation windows, state changes, alerts); serves the C2 operations snapshot.
-**Data owned:** incidents, non-sensitive subject data, reference points, participations, teams, appointments, tasks, alerts, downlink queues, event log.
+**Data owned:** incidents, non-sensitive subject data and photos, reference points, participations, teams, appointments, tasks, alerts, downlink queues, event log.
  
 **Satisfies:** FR-103 (participation check), FR-112 (appointments), FR-201–217, FR-301–320, FR-401–412, FR-509 (queues and status), FR-801–819, FR-901–910, FR-1001–1005 (incident data policy), FR-1008–1011 (orchestration); NFR-104, NFR-203, NFR-901 (backend part).
  
@@ -233,6 +234,8 @@ The algorithm (projection, filtering, time-bucketed items with deterministic ids
 - Subscribe to NATS; map events to live messages; batch positions (500 ms window).
 - Apply per-recipient filtering before sending: C2 receives the whole incident; a Team Leader only their team; a searcher only their own data.
 - Close connections of blocked or removed users on the corresponding events.
+- Send a message type that needs a capability beyond `c2.view` (the event log: `log.view`) only to holders, without false gaps (ICD-002 §2.2 rule 6).
+- Learn incidents from `incident-updated` events, and look up an unknown incident in `operations` with its own client credentials (ICD-002 §2.2 rule 3, OQ-035); the cache is in memory only.
 - Stateless: no durable storage; scales out without a backplane (ADR-0005).
 **Satisfies:** FR-703 (delivery), FR-708, FR-509 AC 1 (push path), FR-1005 (live data), FR-113 AC 1 (connection close); NFR-101, NFR-103 (push path), NFR-104, NFR-202, NFR-702.
  
@@ -248,9 +251,11 @@ The algorithm (projection, filtering, time-bucketed items with deterministic ids
  
 ### 6.6 `subject-vault`
 **Responsibilities**
-- Store and serve sensitive subject fields (sensitive background, contacts) by subject ID.
-- Require `subjects.sensitive.view` on every read; record every sensitive read (P2).
-- Separate database credentials; no other service reads its storage.
+- Store and serve sensitive subject fields (sensitive background, contacts) by subject ID; the C2 calls it directly through the edge gateway, never through `operations` (ADR-0022, ICD-006).
+- Keep a read model of incidents (mode, state) and subjects (subject → incident) from `sar.operations.*`, and the identity read model; wait up to 2 s for a subject it does not know yet.
+- Require `subjects.sensitive.view` on every read and `subjects.manage` on every write; reject writes on closed incidents; record every sensitive read in an append-only access record (FR-1007).
+- Publish `sar.subject-vault.sensitive-fields-changed.v1` with field names only; `operations` turns it into the log entry (FR-209 AC 2).
+- Separate database and runtime role (ADR-0023); no other service reads its storage.
 **Satisfies:** FR-1006, FR-1007, FR-1001 (sensitive tier), FR-209 AC 2 (no sensitive values in the log).
  
 ### 6.7 `edge-gateway`
@@ -283,6 +288,7 @@ flowchart TB
     LOG[event-log]
     AUTH[auth<br/>OIDC session, capabilities]
     ADMIN[administration<br/>users, catalog, audit]
+    INC[incidents<br/>list, open, edit, lifecycle]
     UIS[shared/ui-state<br/>selection, camera, layer visibility]
   end
   FEED --> STATE
@@ -294,6 +300,8 @@ flowchart TB
   ALERTS --> CMDS
   LOG --> CMDS
   ADMIN --> CMDS
+  STATE --> INC
+  INC --> CMDS
   SHELL -. callbacks .-> MAPR
   AUTH --> FEED
   AUTH --> CMDS
@@ -308,12 +316,13 @@ Map commands are not issued by `map-rendering`: `app-shell` wires map callbacks 
 | `incident-state` | Client-side state built from snapshots and deltas | FR-708, FR-710 |
 | `map-layers` | Engine-neutral view models for every map layer | FR-702 |
 | `map-rendering` | Only module importing MapLibre/deck.gl: terrain, dark style, layers, animation, drawing tools, camera focus | FR-701, FR-703, FR-707, FR-711; NFR-106 |
-| `panels` | Participant details, subject panel, task panel, commander summary, participant and team lists | FR-308, FR-315, FR-704, FR-705, FR-706 |
+| `panels` | Participant details, subject panel and subject form (sensitive section from `subject-vault`, Sprint 5), task panel, commander summary, participant and team lists | FR-208–210, FR-308, FR-315, FR-704, FR-705, FR-706 |
 | `alerts` | Critical overlay (DOM layer above the map), warning panel, info toasts, cross-incident indicator | FR-801–805, FR-710; NFR-107 |
 | `commands` | Generated API client; optimistic-concurrency handling and conflict notices | FR-709 |
 | `event-log` | Log view, filters, manual entries | FR-901–906 |
 | `auth` | OIDC Authorization Code + PKCE session, token refresh, logout, idle expiry, `/v1/me` capability store, capability gating, `session.revoked` handling (Sprint 4) | FR-102, FR-103 AC 1, FR-105 AC 4, FR-119 AC 2; NFR-603 |
 | `administration` | User search and detail, roles, qualifications, block, credential reset, qualification catalog, audit trail (Sprint 4) | FR-108–110, FR-113–115, FR-117 |
+| `incidents` | Incident list, opening, switching, details editing, end search, accountability, close dialogs (Sprint 5); map editing results arrive from `map-rendering` through `app-shell` callbacks | FR-201–207, FR-211–214, FR-216, FR-710 |
 | `shared/ui-state` | Cross-feature UI state (not a feature; importable by all) | FR-702, FR-707 |
  
 Incident management, tasking, team, and administration screens are added as feature modules in their sprints, following the same structure.
@@ -438,7 +447,7 @@ Delayed reports pass the same pipeline (§8.1). `coverage` stores each delayed r
 |---|---|---|
 | Users (domain), roles, qualifications, admin audit | `identity` | identity-db |
 | Credentials, sessions | Keycloak | keycloak-db |
-| Incidents, non-sensitive subject fields, reference points, participations, teams, tasks, alerts, downlink queues, event log | `operations` | operations-db |
+| Incidents, non-sensitive subject fields, subject photos, reference points, participations, teams, tasks, alerts, downlink queues, event log | `operations` | operations-db |
 | Sensitive subject fields, sensitive-access record | `subject-vault` | vault-db |
 | Location reports, priority-event receipts, source state | `telemetry` | telemetry-db |
 | Coverage items and statistics | `coverage` | coverage-db |
@@ -456,6 +465,8 @@ No service reads another service's database. Data needed elsewhere travels as ev
 - All times UTC; device time and receive time both stored for telemetry.
 ### 9.4 Retention
 All incident data is retained after closure; no deletion function in MVP (FR-1011). Retention periods and pseudonymization are P3 and require legal review (CON-SRS-1, OQ-S4). Telemetry partitions make future retention policies cheap to apply.
+### 9.5 Database Roles
+Each service database has an owner role (migrations only, `--migrate`) and a runtime role used by the running service. Append-only tables (identity audit and security events, operations event log, vault access record) grant the runtime role only `SELECT, INSERT` and keep refusing triggers (ADR-0023).
  
 ---
  
@@ -559,7 +570,7 @@ Decisions not needed before Sprint 1. Each gets an ADR (or a recorded choice) wh
 | DD-1 | Map tile and terrain data sources (hosted vs self-hosted PMTiles; DEM source) | Sprint 1 knowledge task (recorded here, ADR if self-hosting infrastructure is added). **Decided 2026-11-25 (Product Owner):** Sprint 1 and exercises use OpenFreeMap hosted vector tiles with a project-owned dark style and Mapterhorn hosted terrain tiles; self-hosted Israel PMTiles (with its own ADR) is required before any real incident, commercial operation, or offline use. Details and rationale in `docs/research/map-sources.md`; conditions in OQ-012 |
 | DD-2 | C2 supporting libraries: state management, component library, animation, test runner | **Decided** 2026-11-26 (Sprint 4 planning): `docs/conventions/c2-web.md` §12 as implemented in Sprints 1–3 |
 | DD-3 | Coverage algorithm: incremental union strategy, simplification for transport, tiling at growth capacity | **Resolved** 2026-11-26 for MVP capacity: ADR-0018. Growth capacity (compaction, tiling) split off as DD-3b. |
-| DD-3b | Coverage compaction and tiling at growth capacity (NFR-202, NFR-203) | When the ADR-0018 revisit trigger fires in a load run |
+| DD-3b | Coverage compaction and tiling at growth capacity (NFR-202, NFR-203) | When the ADR-0018 revisit trigger fires in a load run. Input (OQ-029, 2026-11-26): a 24-hour extrapolation of a 2-hour 50-searcher run exceeds the 5 MB compressed trigger; decide before the 24-hour verification campaign (E16, NFR-203) |
 | DD-4a | `sar.operations.*` events and minimal `operations` API needed by Sprint 2 | **Resolved** 2026-11-25: ICD-004 (OQ-016) |
 | DD-4b | Field real-time hub (`/hubs/field`), remaining `sar.operations.*` events (alerts, downlink, teams, tasks, closure) | Before the sprint that introduces them (ICD-004 revisions) |
 | DD-5 | Mobile map engine (for example MapLibre React Native) | Mobile sprint |
@@ -623,5 +634,5 @@ Decisions not needed before Sprint 1. Each gets an ADR (or a recorded choice) wh
 ## 17. Related Documents
 - ADR index: `docs/adr/README.md`
 - ICD index: `docs/icd/README.md`
-- Backlog: `docs/backlog/epics.md`, `docs/backlog/sprint-01.md`, `docs/backlog/sprint-02.md`, `docs/backlog/sprint-03.md`
+- Backlog: `docs/backlog/epics.md`, `docs/backlog/sprint-01.md` to `docs/backlog/sprint-05.md`
  
