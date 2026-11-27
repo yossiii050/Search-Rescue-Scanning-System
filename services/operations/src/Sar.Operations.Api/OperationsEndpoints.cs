@@ -18,6 +18,13 @@ internal static class OperationsEndpoints
         // so the handler checks the capability itself after parsing (the endpoint only declares it).
         endpoints.MapPost("/v1/incidents", OpenIncidentAsync).DeclareCapability(Capabilities.IncidentsCreate);
 
+        // Sprint 5 (ICD-004 v0.4 section 1.8): list, lookup, edit, search area, catalogs.
+        endpoints.MapGet("/v1/incidents", ListIncidentsAsync).RequireCapability(Capabilities.IncidentsView);
+        endpoints.MapGet("/v1/incidents/{incidentId:guid}", GetIncidentAsync).RequireCapability(Capabilities.IncidentsView);
+        endpoints.MapPatch("/v1/incidents/{incidentId:guid}", EditIncidentAsync).DeclareCapability(Capabilities.IncidentsEdit);
+        endpoints.MapPut("/v1/incidents/{incidentId:guid}/search-area", ChangeSearchAreaAsync).DeclareCapability(Capabilities.IncidentsSearchareaEdit);
+        endpoints.MapGet("/v1/catalogs", GetCatalogs).RequireCapability(Capabilities.C2View);
+
         // ICD-004 sections 1.3 and 1.4: simulated participations and their state (capability simulation.manage, scope E).
         endpoints.MapPost("/v1/incidents/{incidentId:guid}/simulated-participations", CreateSimulatedParticipationAsync).DeclareCapability(Capabilities.SimulationManage);
         endpoints.MapPost("/v1/participations/{participationId:guid}/state", ChangeParticipationStateAsync).DeclareCapability(Capabilities.SimulationManage);
@@ -111,6 +118,129 @@ internal static class OperationsEndpoints
         return true;
     }
 
+    private static async Task<IResult> ListIncidentsAsync(
+        HttpContext http, IIncidentService incidents, IParticipationCounts counts, CancellationToken cancellationToken)
+    {
+        var q = http.Request.Query;
+        var state = q["state"].FirstOrDefault();
+        var limitText = q["limit"].FirstOrDefault();
+        var limit = 50;
+        if ((state is not null and not "open" and not "closed")
+            || (limitText is not null && (!int.TryParse(limitText, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out limit) || limit is < 1 or > 100)))
+        {
+            return Problem(400, IncidentReasonCodes.SchemaInvalid);
+        }
+
+        var page = await incidents.ListAsync(state, q["cursor"].FirstOrDefault(), limit, cancellationToken).ConfigureAwait(false);
+        if (page is null)
+        {
+            return Problem(400, IncidentReasonCodes.SchemaInvalid);
+        }
+
+        var active = await counts.CountActiveAsync([.. page.Items.Select(i => i.Incident.IncidentId)], cancellationToken).ConfigureAwait(false);
+        var items = page.Items.Select(i => i with { ActiveParticipantCount = active.GetValueOrDefault(i.Incident.IncidentId) }).ToList();
+        return Results.Json(new IncidentListPage { Items = items, NextCursor = page.NextCursor }, ContractJson.Options);
+    }
+
+    private static async Task<IResult> GetIncidentAsync(Guid incidentId, IIncidentService incidents, IParticipationCounts counts, CancellationToken cancellationToken)
+    {
+        var item = await incidents.GetAsync(incidentId, cancellationToken).ConfigureAwait(false);
+        if (item is null)
+        {
+            return Problem(404, IncidentReasonCodes.NotFound);
+        }
+
+        var active = await counts.CountActiveAsync([incidentId], cancellationToken).ConfigureAwait(false);
+        return Results.Json(item with { ActiveParticipantCount = active.GetValueOrDefault(incidentId) }, ContractJson.Options);
+    }
+
+    private static IResult GetCatalogs(IIncidentService incidents) =>
+        Results.Json(incidents.GetCatalogs() with { LogEntryTypes = [.. LogEntryTypes.All] }, ContractJson.Options);
+
+    private static async Task<IResult> EditIncidentAsync(
+        Guid incidentId, HttpContext http, IIncidentService incidents, Sar.Operations.Incident.Contracts.IIncidentDirectory directory, CancellationToken cancellationToken)
+    {
+        if (CapabilityGuard.CheckHeldInAnyScope(http, Capabilities.IncidentsEdit) is { } early)
+        {
+            return early;
+        }
+
+        // The mode is never editable (FR-202 AC 2) and unknown fields are refused: a body naming `mode` is a schema error.
+        var request = await ReadStrictAsync<EditIncidentRequest>(http, ["name", "type", "sensitivity", "expectedVersion"], cancellationToken).ConfigureAwait(false);
+        if (request is null || (request.Name is null && request.Type is null && request.Sensitivity is null))
+        {
+            return Problem(400, IncidentReasonCodes.SchemaInvalid);
+        }
+
+        return await ChangeIncidentAsync(incidentId, http, directory, Capabilities.IncidentsEdit,
+            actor => incidents.EditAsync(incidentId, request, actor, cancellationToken), cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task<IResult> ChangeSearchAreaAsync(
+        Guid incidentId, HttpContext http, IIncidentService incidents, Sar.Operations.Incident.Contracts.IIncidentDirectory directory, CancellationToken cancellationToken)
+    {
+        if (CapabilityGuard.CheckHeldInAnyScope(http, Capabilities.IncidentsSearchareaEdit) is { } early)
+        {
+            return early;
+        }
+
+        var request = await ReadAsync<ChangeSearchAreaRequest>(http, cancellationToken).ConfigureAwait(false);
+        if (request?.Shape is null)
+        {
+            return Problem(400, IncidentReasonCodes.SchemaInvalid);
+        }
+
+        return await ChangeIncidentAsync(incidentId, http, directory, Capabilities.IncidentsSearchareaEdit,
+            actor => incidents.ChangeSearchAreaAsync(incidentId, request, actor, cancellationToken), cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Common tail of the incident changes: 404, then the capability in the incident's mode scope, then the change and its answer.</summary>
+    private static async Task<IResult> ChangeIncidentAsync(
+        Guid incidentId, HttpContext http, Sar.Operations.Incident.Contracts.IIncidentDirectory directory, string capability,
+        Func<string, Task<IncidentChangeResult>> change, CancellationToken cancellationToken)
+    {
+        var incident = await directory.FindAsync(incidentId, cancellationToken).ConfigureAwait(false);
+        if (incident is null)
+        {
+            return Problem(404, IncidentReasonCodes.NotFound);
+        }
+
+        if (CapabilityGuard.Check(http, capability, IncidentScope.Of(incident.Mode)) is { } denied)
+        {
+            return denied;
+        }
+
+        var result = await change(ActorIdentity.Of(http.User) ?? "unknown").ConfigureAwait(false);
+        if (result.Incident is not null)
+        {
+            return Results.Json(result.Incident, ContractJson.Options);
+        }
+
+        return result.Conflict is not null ? Problem(result.Status, result.ReasonCode!, ("data", result.Conflict))
+            : result.UnknownCode is not null ? Problem(result.Status, result.ReasonCode!, ("data", result.UnknownCode))
+            : Problem(result.Status, result.ReasonCode!);
+    }
+
+    /// <summary>Reads a JSON object body and rejects any property outside <paramref name="allowed"/> (null when malformed or when a property is not allowed).</summary>
+    private static async Task<T?> ReadStrictAsync<T>(HttpContext http, string[] allowed, CancellationToken cancellationToken)
+        where T : class
+    {
+        try
+        {
+            using var document = await JsonDocument.ParseAsync(http.Request.Body, cancellationToken: cancellationToken).ConfigureAwait(false);
+            if (document.RootElement.ValueKind != JsonValueKind.Object || document.RootElement.EnumerateObject().Any(p => !allowed.Contains(p.Name, StringComparer.Ordinal)))
+            {
+                return null;
+            }
+
+            return document.RootElement.Deserialize<T>(ContractJson.Options);
+        }
+        catch (Exception error) when (error is JsonException or InvalidOperationException or BadHttpRequestException)
+        {
+            return null;
+        }
+    }
+
     private static async Task<IResult> OpenIncidentAsync(HttpContext http, IIncidentService incidents, CancellationToken cancellationToken)
     {
         // 401 or 403 before the body is read; the scoped check follows once the requested mode is known.
@@ -139,9 +269,10 @@ internal static class OperationsEndpoints
             return denied;
         }
 
-        var result = await incidents.OpenAsync(request, cancellationToken).ConfigureAwait(false);
+        var result = await incidents.OpenAsync(request, ActorIdentity.Of(http.User) ?? "unknown", cancellationToken).ConfigureAwait(false);
         return result.Incident is null
-            ? result.OutOfRange is null ? Problem(result.Status, result.ReasonCode!) : Problem(result.Status, result.ReasonCode!, ("data", result.OutOfRange))
+            ? result.UnknownCode is not null ? Problem(result.Status, result.ReasonCode!, ("data", result.UnknownCode))
+            : result.OutOfRange is null ? Problem(result.Status, result.ReasonCode!) : Problem(result.Status, result.ReasonCode!, ("data", result.OutOfRange))
             : Results.Created($"/v1/incidents/{result.Incident.IncidentId:D}", result.Incident);
     }
 

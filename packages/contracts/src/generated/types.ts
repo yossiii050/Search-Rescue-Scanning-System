@@ -1270,6 +1270,8 @@ export interface OpenIncidentRequest {
   primaryReferencePoint: LatLon;
   mode?: Code;
   coverageSettings?: CoverageSettingsInput;
+  type?: Code;
+  sensitivity?: Code;
 }
 /**
  * Coverage settings of an incident (ICD-004 section 1.6; NFR-402, FR-612). All fields optional: an absent field keeps its current value (or the deployment default when opening). Allowed ranges are deployment configuration (initial values in ICD-004 section 1.6) and are enforced by the producer (`422 settings.out-of-range`); the schema only requires positive numbers.

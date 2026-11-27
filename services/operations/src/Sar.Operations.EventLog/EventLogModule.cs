@@ -14,7 +14,7 @@ public static class EventLogModule
         ArgumentNullException.ThrowIfNull(services);
         services.AddDbContext<EventLogDbContext>(OperationsDatabase.Configure(EventLogDbContext.Schema));
         services.AddScoped<EventLogService>();
-        services.AddScoped<IEventLog>(sp => sp.GetRequiredService<EventLogService>());
+        services.AddScoped<IEventLog, EventLogAppender>();
         services.AddScoped<IEventLogService>(sp => sp.GetRequiredService<EventLogService>());
         services.AddSingleton<IDatabaseMigration, EventLogMigration>();
         services.AddOutboxRelay<EventLogDbContext>();

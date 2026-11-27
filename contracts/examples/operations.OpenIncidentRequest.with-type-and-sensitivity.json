@@ -1,0 +1,10 @@
+{
+  "name": "Exercise Negev 1",
+  "primaryReferencePoint": {
+    "lat": 31.01,
+    "lon": 34.95
+  },
+  "mode": "exercise",
+  "type": "child",
+  "sensitivity": "sensitive"
+}

@@ -73,7 +73,7 @@ public sealed class CoverageSettingsTests(InfrastructureFixture infra)
             return new EventListener(bus, "ops-settings-" + Guid.NewGuid().ToString("N")[..8]);
         }
 
-        /// <summary>The next event of the incident whose stream sequence is <paramref name="seq"/>.</summary>
+        /// <summary>The next event of the incident whose stream sequence is <paramref name="seq"/>. Every incident change takes two sequence numbers: its event and its log entry (ICD-004 section 3), so the n-th change is sequence 2n-1.</summary>
         public async Task<EventEnvelope> NextAsync(Guid incidentId, long seq)
         {
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
@@ -223,8 +223,8 @@ public sealed class CoverageSettingsTests(InfrastructureFixture infra)
         Assert.Equal(3, (await ReadAsync(second)).GetProperty("version").GetInt64());
 
         var h1 = Data(await events.NextAsync(id, 1)).CoverageSettingsHistory!;
-        var h2 = Data(await events.NextAsync(id, 2)).CoverageSettingsHistory!;
-        var h3 = Data(await events.NextAsync(id, 3)).CoverageSettingsHistory!;
+        var h2 = Data(await events.NextAsync(id, 3)).CoverageSettingsHistory!;
+        var h3 = Data(await events.NextAsync(id, 5)).CoverageSettingsHistory!;
 
         Assert.Equal([1, 2, 3], new[] { h1.Count, h2.Count, h3.Count });
         Assert.Equal(h1[0], h2[0]);
@@ -251,7 +251,7 @@ public sealed class CoverageSettingsTests(InfrastructureFixture infra)
         Assert.Equal(HttpStatusCode.OK, first.StatusCode);
         Assert.Equal(HttpStatusCode.OK, second.StatusCode);
         Assert.Equal(3, await VersionAsync(client, id));
-        var latest = Data(await events.NextAsync(id, 3)).CoverageSettingsHistory![^1];
+        var latest = Data(await events.NextAsync(id, 5)).CoverageSettingsHistory![^1];
         Assert.Equal((40, 250), (latest.SweepWidthM, latest.GapDistanceM)); // the second change kept the first one's width
     }
 
@@ -266,7 +266,7 @@ public sealed class CoverageSettingsTests(InfrastructureFixture infra)
         using var response = await PutAsync(client, id, "{}", 1);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var history = Data(await events.NextAsync(id, 2)).CoverageSettingsHistory!;
+        var history = Data(await events.NextAsync(id, 3)).CoverageSettingsHistory!;
         Assert.Equal(2, history.Count);
         Assert.Equal(history[0].SweepWidthM, history[1].SweepWidthM);
     }
@@ -289,7 +289,7 @@ public sealed class CoverageSettingsTests(InfrastructureFixture infra)
         using var response = await PutAsync(client, id, """{"sweepWidthM":30}""", 1);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var data = Data(await events.NextAsync(id, 2));
+        var data = Data(await events.NextAsync(id, 3));
         Assert.Equal(2, data.CoverageSettingsHistory!.Count);
         Assert.Equal(data.OpenedAt, data.CoverageSettingsHistory[0].EffectiveFrom);
         Assert.Equal(20, data.CoverageSettingsHistory[0].SweepWidthM);

@@ -2589,6 +2589,20 @@ namespace Sar.Contracts;
         [JsonPropertyName("coverageSettings")]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public CoverageSettingsInput? CoverageSettings { get; init; }
+
+        /// <summary>
+        /// Incident type code (ICD-004 section 1.8 catalog, FR-203). Default `other`. Added in v0.4.
+        /// </summary>
+        [JsonPropertyName("type")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Type { get; init; }
+
+        /// <summary>
+        /// `standard` (default) or `sensitive` (FR-203 AC 2). Added in v0.4.
+        /// </summary>
+        [JsonPropertyName("sensitivity")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Sensitivity { get; init; }
     }
 
     public sealed partial record OperationsSnapshot

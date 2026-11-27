@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using Sar.Contracts;
 using Sar.Messaging;
 using Sar.Messaging.Outbox;
+using Sar.Operations.EventLog.Contracts;
 using Sar.Operations.Incident.Contracts;
 using Sar.Operations.Kernel;
 using EventEnvelope = Sar.Messaging.EventEnvelope;
@@ -14,15 +15,17 @@ namespace Sar.Operations.Incident;
 /// Opens incidents (FR-201 subset) and serves their summary. The incident, its stream sequence, and its
 /// <c>incident-updated</c> event are committed in one transaction (ADR-0003 rule 2, ICD-004 section 1.2).
 /// </summary>
-internal sealed class IncidentService(IncidentDbContext db, IOptions<IncidentOptions> options, TimeProvider time) : IIncidentService, IIncidentDirectory
+internal sealed class IncidentService(IncidentDbContext db, IOptions<IncidentOptions> options, IEventLog log, TimeProvider time) : IIncidentService, IIncidentDirectory
 {
     public const string EventType = "sar.operations.incident-updated.v1";
     private const string OpenState = "open";
+    private const string DefaultType = "other";
+    private const string DefaultSensitivity = "standard";
     private readonly IncidentOptions _options = options.Value;
 
     public string DefaultMode => _options.DefaultMode;
 
-    public async Task<OpenIncidentResult> OpenAsync(OpenIncidentRequest request, CancellationToken cancellationToken)
+    public async Task<OpenIncidentResult> OpenAsync(OpenIncidentRequest request, string actor, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
 
@@ -42,9 +45,24 @@ internal sealed class IncidentService(IncidentDbContext db, IOptions<IncidentOpt
             return OpenIncidentResult.Rejected(422, IncidentReasonCodes.ModeNotAllowed);
         }
 
+        // FR-203: type and sensitivity are catalog codes (defaults `other` and `standard`).
+        var type = request.Type ?? DefaultType;
+        var sensitivity = request.Sensitivity ?? DefaultSensitivity;
+        if (!_options.Catalogs.IncidentTypes.Contains(type, StringComparer.Ordinal))
+        {
+            return OpenIncidentResult.Rejected(422, IncidentReasonCodes.CatalogUnknownCode, new CatalogUnknownCodeData { Field = "type", Value = type });
+        }
+
+        if (!_options.Catalogs.SensitivityLevels.Contains(sensitivity, StringComparer.Ordinal))
+        {
+            return OpenIncidentResult.Rejected(422, IncidentReasonCodes.CatalogUnknownCode, new CatalogUnknownCodeData { Field = "sensitivity", Value = sensitivity });
+        }
+
         var now = Truncate(time.GetUtcNow());
         var record = new IncidentRecord
         {
+            Type = type,
+            Sensitivity = sensitivity,
             Id = Guid.NewGuid(),
             Name = name,
             Mode = mode,
@@ -72,6 +90,14 @@ internal sealed class IncidentService(IncidentDbContext db, IOptions<IncidentOpt
         db.Incidents.Add(record);
         db.AddToOutbox(UpdatedEvent(record, seq, now), time);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+
+        // FR-201 AC 4: the opening is recorded in the same transaction (ADR-0021 rule 2).
+        await log.AppendAsync(
+            db,
+            new LogEntryDraft(
+                record.Id, actor, LogEntryTypes.IncidentOpened, [new LogRef { Kind = "incident", Id = record.Id }],
+                LogEntryDraft.DataOf(new { name = record.Name, mode = record.Mode, type = record.Type, sensitivity = record.Sensitivity, radiusM = record.SearchRadiusM })),
+            cancellationToken).ConfigureAwait(false);
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
 
         return OpenIncidentResult.Created(ToSummary(record));
@@ -119,6 +145,10 @@ internal sealed class IncidentService(IncidentDbContext db, IOptions<IncidentOpt
             var seq = await OperationsSequence.NextAsync(db, record.Id, cancellationToken).ConfigureAwait(false);
             db.AddToOutbox(UpdatedEvent(record, seq, now, history: record.CoverageSettingsHistory), time);
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            await log.AppendAsync(
+                db,
+                new LogEntryDraft(record.Id, changedBy, LogEntryTypes.CoverageSettingsChanged, [new LogRef { Kind = "incident", Id = record.Id }], LogEntryDraft.ChangesData(CoverageChanges(history[^1], record.CoverageSettingsHistory[^1]))),
+                cancellationToken).ConfigureAwait(false);
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         }
         catch (DbUpdateConcurrencyException)
@@ -130,6 +160,241 @@ internal sealed class IncidentService(IncidentDbContext db, IOptions<IncidentOpt
         }
 
         return ChangeCoverageSettingsResult.Ok(ToSummary(record));
+    }
+
+    public Catalogs GetCatalogs()
+    {
+        var c = _options.Catalogs;
+        return new Catalogs
+        {
+            IncidentTypes = c.IncidentTypes,
+            SensitivityLevels = c.SensitivityLevels,
+            ReferencePointTypes = c.ReferencePointTypes,
+            ReferencePointConfidences = c.ReferencePointConfidences,
+            SubjectOutcomes = c.SubjectOutcomes,
+            IncidentOutcomes = c.IncidentOutcomes,
+            LogEntryTypes = [],
+            SearchArea = new SearchAreaLimits { DefaultRadiusM = _options.DefaultSearchRadiusM, MinRadiusM = c.MinRadiusM, MaxRadiusM = c.MaxRadiusM },
+        };
+    }
+
+    public async Task<IncidentListResult?> ListAsync(string? state, string? cursor, int limit, CancellationToken cancellationToken)
+    {
+        var rows = db.Incidents.AsNoTracking().AsQueryable();
+        if (state is not null)
+        {
+            rows = rows.Where(i => i.State == state);
+        }
+
+        if (cursor is not null)
+        {
+            if (!TryDecodeCursor(cursor, out var openedAt, out var id))
+            {
+                return null;
+            }
+
+            rows = rows.Where(i => i.OpenedAt < openedAt || (i.OpenedAt == openedAt && i.Id.CompareTo(id) < 0));
+        }
+
+        var page = await rows.OrderByDescending(i => i.OpenedAt).ThenByDescending(i => i.Id).Take(limit + 1).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var items = page.Take(limit).Select(ToListItem).ToList();
+        return new IncidentListResult(items, page.Count > limit ? EncodeCursor(page[limit - 1]) : null);
+    }
+
+    public async Task<IncidentListItem?> GetAsync(Guid incidentId, CancellationToken cancellationToken)
+    {
+        var record = await db.Incidents.AsNoTracking().SingleOrDefaultAsync(i => i.Id == incidentId, cancellationToken).ConfigureAwait(false);
+        return record is null ? null : ToListItem(record);
+    }
+
+    public async Task<IncidentChangeResult> EditAsync(Guid incidentId, EditIncidentRequest request, string actor, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var record = await db.Incidents.SingleOrDefaultAsync(i => i.Id == incidentId, cancellationToken).ConfigureAwait(false);
+        if (record is null)
+        {
+            return IncidentChangeResult.Rejected(404, IncidentReasonCodes.NotFound);
+        }
+
+        var name = request.Name?.Trim();
+        if (request.Name is not null && (string.IsNullOrEmpty(name) || name.Length > 200))
+        {
+            return IncidentChangeResult.Rejected(400, IncidentReasonCodes.SchemaInvalid);
+        }
+
+        if (record.Version != request.ExpectedVersion)
+        {
+            return IncidentChangeResult.VersionConflict(Conflict(record));
+        }
+
+        if (!string.Equals(record.State, OpenState, StringComparison.Ordinal))
+        {
+            return IncidentChangeResult.Rejected(422, IncidentReasonCodes.NotOpen);
+        }
+
+        if (request.Type is not null && !_options.Catalogs.IncidentTypes.Contains(request.Type, StringComparer.Ordinal))
+        {
+            return IncidentChangeResult.CodeUnknown("type", request.Type);
+        }
+
+        if (request.Sensitivity is not null && !_options.Catalogs.SensitivityLevels.Contains(request.Sensitivity, StringComparer.Ordinal))
+        {
+            return IncidentChangeResult.CodeUnknown("sensitivity", request.Sensitivity);
+        }
+
+        var changes = new List<(string Field, object? Old, object? New)>();
+        if (name is not null && name != record.Name)
+        {
+            changes.Add(("name", record.Name, name));
+            record.Name = name;
+        }
+
+        if (request.Type is not null && request.Type != record.Type)
+        {
+            changes.Add(("type", record.Type, request.Type));
+            record.Type = request.Type;
+        }
+
+        if (request.Sensitivity is not null && request.Sensitivity != record.Sensitivity)
+        {
+            changes.Add(("sensitivity", record.Sensitivity, request.Sensitivity));
+            record.Sensitivity = request.Sensitivity;
+        }
+
+        if (changes.Count == 0)
+        {
+            return IncidentChangeResult.Ok(ToSummary(record)); // nothing changed: no new version, no event, no entry
+        }
+
+        return await CommitChangeAsync(record, actor, LogEntryTypes.IncidentDetailsChanged, changes, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<IncidentChangeResult> ChangeSearchAreaAsync(Guid incidentId, ChangeSearchAreaRequest request, string actor, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var record = await db.Incidents.SingleOrDefaultAsync(i => i.Id == incidentId, cancellationToken).ConfigureAwait(false);
+        if (record is null)
+        {
+            return IncidentChangeResult.Rejected(404, IncidentReasonCodes.NotFound);
+        }
+
+        if (request.Shape is null)
+        {
+            return IncidentChangeResult.Rejected(400, IncidentReasonCodes.SchemaInvalid);
+        }
+
+        if (record.Version != request.ExpectedVersion)
+        {
+            return IncidentChangeResult.VersionConflict(Conflict(record));
+        }
+
+        if (!string.Equals(record.State, OpenState, StringComparison.Ordinal))
+        {
+            return IncidentChangeResult.Rejected(422, IncidentReasonCodes.NotOpen);
+        }
+
+        // FR-207 AC 4: other shapes are an extension point; the MVP supports the circle.
+        if (!string.Equals(request.Shape.Type, "circle", StringComparison.Ordinal))
+        {
+            return IncidentChangeResult.Rejected(422, IncidentReasonCodes.SearchAreaShapeNotSupported);
+        }
+
+        var radius = request.Shape.RadiusM;
+        if (radius is not { } r || !double.IsFinite(r) || r < _options.Catalogs.MinRadiusM || r > _options.Catalogs.MaxRadiusM)
+        {
+            return IncidentChangeResult.Rejected(422, IncidentReasonCodes.SearchAreaOutOfRange);
+        }
+
+        if (r == record.SearchRadiusM)
+        {
+            return IncidentChangeResult.Ok(ToSummary(record));
+        }
+
+        var old = record.SearchRadiusM;
+        record.SearchRadiusM = r;
+        return await CommitChangeAsync(record, actor, LogEntryTypes.SearchAreaChanged, [("radiusM", old, r)], cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Increments the version and commits the change, its stream sequence, its <c>incident-updated</c> event, and its log entry in one transaction.</summary>
+    private async Task<IncidentChangeResult> CommitChangeAsync(
+        IncidentRecord record, string actor, string logType, IReadOnlyList<(string Field, object? Old, object? New)> changes, CancellationToken cancellationToken)
+    {
+        var now = Truncate(time.GetUtcNow());
+        record.ChangedAt = now;
+        record.ChangedBy = actor;
+        record.Version++;
+        try
+        {
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+            var seq = await OperationsSequence.NextAsync(db, record.Id, cancellationToken).ConfigureAwait(false);
+            db.AddToOutbox(UpdatedEvent(record, seq, now), time);
+            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            await log.AppendAsync(
+                db,
+                new LogEntryDraft(record.Id, actor, logType, [new LogRef { Kind = "incident", Id = record.Id }], LogEntryDraft.ChangesData([.. changes])),
+                cancellationToken).ConfigureAwait(false);
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            db.ChangeTracker.Clear();
+            var current = await db.Incidents.AsNoTracking().SingleAsync(i => i.Id == record.Id, cancellationToken).ConfigureAwait(false);
+            return IncidentChangeResult.VersionConflict(Conflict(current));
+        }
+
+        return IncidentChangeResult.Ok(ToSummary(record));
+    }
+
+    private static string EncodeCursor(IncidentRecord last) =>
+        Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes($"{last.OpenedAt.UtcTicks}|{last.Id:N}"));
+
+    private static bool TryDecodeCursor(string cursor, out DateTimeOffset openedAt, out Guid id)
+    {
+        openedAt = default;
+        id = default;
+        try
+        {
+            var parts = System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(cursor)).Split('|');
+            if (parts.Length != 2 || !long.TryParse(parts[0], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var ticks) || !Guid.TryParseExact(parts[1], "N", out id))
+            {
+                return false;
+            }
+
+            openedAt = new DateTimeOffset(ticks, TimeSpan.Zero);
+            return true;
+        }
+        catch (Exception error) when (error is FormatException or ArgumentOutOfRangeException)
+        {
+            return false;
+        }
+    }
+
+    private static IncidentListItem ToListItem(IncidentRecord r) => new()
+    {
+        Incident = ToSummary(r),
+        OpenedAt = r.OpenedAt,
+        ActiveParticipantCount = 0,
+    };
+
+    /// <summary>The changed coverage setting fields between two history entries (old and new values).</summary>
+    private static (string Field, object? Old, object? New)[] CoverageChanges(CoverageSettingsEntry before, CoverageSettingsEntry after)
+    {
+        var changes = new List<(string, object?, object?)>();
+        void Add(string field, double a, double b)
+        {
+            if (a != b)
+            {
+                changes.Add((field, a, b));
+            }
+        }
+
+        Add("sweepWidthM", before.SweepWidthM, after.SweepWidthM);
+        Add("rejectionAccuracyM", before.RejectionAccuracyM, after.RejectionAccuracyM);
+        Add("onFootSpeedThresholdKmh", before.OnFootSpeedThresholdKmh, after.OnFootSpeedThresholdKmh);
+        Add("maxPlausibleSpeedKmh", before.MaxPlausibleSpeedKmh, after.MaxPlausibleSpeedKmh);
+        Add("gapTimeSec", before.GapTimeSec, after.GapTimeSec);
+        Add("gapDistanceM", before.GapDistanceM, after.GapDistanceM);
+        return [.. changes];
     }
 
     public async Task<IncidentSummary?> GetSummaryAsync(Guid incidentId, CancellationToken cancellationToken)
@@ -190,6 +455,8 @@ internal sealed class IncidentService(IncidentDbContext db, IOptions<IncidentOpt
         PrimaryReferencePoint = new LatLon { Lat = r.ReferenceLat, Lon = r.ReferenceLon },
         SearchArea = SearchArea.Circle(r.ReferenceLat, r.ReferenceLon, r.SearchRadiusM),
         SearchAreaShape = new SearchAreaShape { Type = "circle", RadiusM = r.SearchRadiusM },
+        Type = r.Type,
+        Sensitivity = r.Sensitivity,
         Version = r.Version,
     };
 

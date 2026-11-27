@@ -73,8 +73,9 @@ public sealed class EventLogTests(InfrastructureFixture infra)
         using var client = factory.ClientFor("ic");
         var page = await PageAsync(client, incident);
 
-        Assert.Equal([5L, 4, 3, 2, 1], page.Items.Select(e => e.LogSeq));
-        Assert.All(page.Items, e =>
+        // Entry 1 is the opening of the incident (FR-201 AC 4).
+        Assert.Equal([6L, 5, 4, 3, 2, 1], page.Items.Select(e => e.LogSeq));
+        Assert.All(page.Items.Where(e => e.LogSeq > 1), e =>
         {
             Assert.True(e.ServerTime > before);
             Assert.StartsWith("actor-", e.Actor, StringComparison.Ordinal);
@@ -99,8 +100,8 @@ public sealed class EventLogTests(InfrastructureFixture infra)
 
         var page = await PageAsync(client, incident);
 
-        Assert.Equal([2L, 1], page.Items.Select(e => e.LogSeq));
-        Assert.Equal(["subject-changed", "subject-added"], page.Items.Select(e => e.Type));
+        Assert.Equal([3L, 2, 1], page.Items.Select(e => e.LogSeq));
+        Assert.Equal(["subject-changed", "subject-added", "incident-opened"], page.Items.Select(e => e.Type));
     }
 
     [Fact]
@@ -126,7 +127,7 @@ public sealed class EventLogTests(InfrastructureFixture infra)
 
         using var client = factory.ClientFor("ic");
         var page = await PageAsync(client, incident, "?limit=100");
-        Assert.Equal(Enumerable.Range(1, 20).Select(i => (long)i).Reverse(), page.Items.Select(e => e.LogSeq));
+        Assert.Equal(Enumerable.Range(1, 21).Select(i => (long)i).Reverse(), page.Items.Select(e => e.LogSeq));
     }
 
     // AC 6: filters combine (FR-905 AC 2), paging walks the whole log.
@@ -147,8 +148,8 @@ public sealed class EventLogTests(InfrastructureFixture infra)
 
         Assert.Equal(4, (await PageAsync(client, incident, "?type=subject-added&type=subject-changed")).Items.Count);
         Assert.Equal(3, (await PageAsync(client, incident, "?actor=alice&type=subject-added&type=subject-changed")).Items.Count);
-        Assert.Equal([5L], (await PageAsync(client, incident, $"?actor=alice&type=subject-added&from={Uri.EscapeDataString(cut.ToString("O"))}")).Items.Select(e => e.LogSeq));
-        Assert.Equal([1L], (await PageAsync(client, incident, $"?type=subject-added&actor=alice&to={Uri.EscapeDataString(cut.ToString("O"))}")).Items.Select(e => e.LogSeq).Order());
+        Assert.Equal([6L], (await PageAsync(client, incident, $"?actor=alice&type=subject-added&from={Uri.EscapeDataString(cut.ToString("O"))}")).Items.Select(e => e.LogSeq));
+        Assert.Equal([2L], (await PageAsync(client, incident, $"?type=subject-added&actor=alice&to={Uri.EscapeDataString(cut.ToString("O"))}")).Items.Select(e => e.LogSeq).Order());
 
         var seen = new List<long>();
         long? before = null;
@@ -160,7 +161,7 @@ public sealed class EventLogTests(InfrastructureFixture infra)
         }
         while (before is not null);
 
-        Assert.Equal([5L, 4, 3, 2, 1], seen);
+        Assert.Equal([6L, 5, 4, 3, 2, 1], seen);
     }
 
     [Theory]
@@ -236,7 +237,7 @@ public sealed class EventLogTests(InfrastructureFixture infra)
         Assert.Equal(request.Ref.Id, Assert.Single(entry.Refs).Id);
         Assert.Contains("viewer", entry.Actor, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(entry.EntryId, (await again.Content.ReadFromJsonAsync<LogEntry>(Json))!.EntryId);
-        Assert.Single((await PageAsync(client, incident)).Items);
+        Assert.Single((await PageAsync(client, incident)).Items, e => e.Type == "manual-entry");
     }
 
     [Theory]
@@ -272,7 +273,7 @@ public sealed class EventLogTests(InfrastructureFixture infra)
         Assert.Equal("correction", correction.Type);
         Assert.Equal(original.EntryId, correction.CorrectsEntryId);
         var page = await PageAsync(client, incident);
-        Assert.Equal([correction.EntryId, original.EntryId], page.Items.Select(e => e.EntryId));
+        Assert.Equal([correction.EntryId, original.EntryId], page.Items.Take(2).Select(e => e.EntryId));
         Assert.Equal("Returned 09:30", page.Items[1].Text);
 
         // A correction can itself be corrected.
@@ -295,7 +296,7 @@ public sealed class EventLogTests(InfrastructureFixture infra)
         Assert.Equal(HttpStatusCode.NotFound, other.StatusCode);
         Assert.Equal("log-entry.not-found", await ReasonOf(other));
         Assert.Equal("log-entry.not-found", await ReasonOf(unknown));
-        Assert.Empty((await PageAsync(client, two)).Items);
+        Assert.Equal("incident-opened", Assert.Single((await PageAsync(client, two)).Items).Type); // only its own opening
     }
 
     // FR-215 AC 1: nothing is shared between incidents.
@@ -310,8 +311,8 @@ public sealed class EventLogTests(InfrastructureFixture infra)
         await RecordAsync(factory, two, "subject-added", "b");
         using var client = factory.ClientFor("ic");
 
-        Assert.Equal([2L, 1], (await PageAsync(client, one)).Items.Select(e => e.LogSeq));
-        Assert.Equal([1L], (await PageAsync(client, two)).Items.Select(e => e.LogSeq));
+        Assert.Equal([3L, 2, 1], (await PageAsync(client, one)).Items.Select(e => e.LogSeq));
+        Assert.Equal([2L, 1], (await PageAsync(client, two)).Items.Select(e => e.LogSeq));
     }
 
     // FR-214 AC 1.
@@ -335,7 +336,7 @@ public sealed class EventLogTests(InfrastructureFixture infra)
         Assert.Equal(HttpStatusCode.UnprocessableEntity, manual.StatusCode);
         Assert.Equal("incident.not-open", await ReasonOf(manual));
         Assert.Equal("incident.not-open", await ReasonOf(correction));
-        Assert.Single((await PageAsync(client, incident)).Items); // reading stays possible (FR-1011)
+        Assert.Equal(2, (await PageAsync(client, incident)).Items.Count); // reading stays possible (FR-1011)
     }
 
     // AC 2: FR-904 AC 1.
@@ -356,7 +357,7 @@ public sealed class EventLogTests(InfrastructureFixture infra)
             Assert.Contains(response.StatusCode, new[] { HttpStatusCode.NotFound, HttpStatusCode.MethodNotAllowed });
         }
 
-        Assert.Single((await PageAsync(client, incident)).Items);
+        Assert.Equal(2, (await PageAsync(client, incident)).Items.Count);
     }
 
     [Fact]

@@ -150,7 +150,7 @@ public sealed class IncidentApiTests(InfrastructureFixture infra)
     }
 
     [Fact]
-    public async Task Snapshot_of_a_new_incident_validates_against_the_contract_with_sequence_one_and_no_participants()
+    public async Task Snapshot_of_a_new_incident_validates_against_the_contract_with_its_sequence_and_no_participants()
     {
         await using var factory = await OperationsFactory.CreateAsync(infra);
         using var ic = factory.ClientFor("ic");
@@ -165,7 +165,7 @@ public sealed class IncidentApiTests(InfrastructureFixture infra)
         var contract = ContractSchemas.Validate("c2", "OperationsSnapshot", text);
         Assert.True(contract.IsValid, string.Join("; ", contract.Errors));
         var body = JsonDocument.Parse(text).RootElement;
-        Assert.Equal(1, body.GetProperty("asOfSeq").GetInt64());
+        Assert.Equal(2, body.GetProperty("asOfSeq").GetInt64()); // the incident update and its log entry (ICD-004 section 3)
         Assert.Equal(id, body.GetProperty("incident").GetProperty("incidentId").GetGuid());
         Assert.Equal(0, body.GetProperty("participants").GetArrayLength());
     }

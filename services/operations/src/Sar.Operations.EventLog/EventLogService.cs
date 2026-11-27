@@ -16,19 +16,12 @@ namespace Sar.Operations.EventLog;
 /// The Event Log module (ADR-0021): appends entries inside the caller's transaction, serves the paged and filtered read API, and records manual
 /// entries and corrections. No code path updates or deletes an entry.
 /// </summary>
-internal sealed class EventLogService(EventLogDbContext db, IIncidentDirectory incidents, TimeProvider time) : IEventLog, IEventLogService
+internal sealed class EventLogService(EventLogDbContext db, IIncidentDirectory incidents, TimeProvider time) : IEventLogService
 {
     public const string AppendedEventType = "sar.operations.log-entry-appended.v1";
     private const string OpenState = "open";
 
-    public Task<LogEntry> AppendAsync(DbContext unitOfWork, LogEntryDraft draft, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(unitOfWork);
-        ArgumentNullException.ThrowIfNull(draft);
-        return AppendAsync(unitOfWork, draft, time, cancellationToken);
-    }
-
-    internal static async Task<LogEntry> AppendAsync(DbContext unitOfWork, LogEntryDraft draft, TimeProvider time, CancellationToken cancellationToken)
+    internal static async Task<LogEntry> AppendInTransactionAsync(DbContext unitOfWork, LogEntryDraft draft, TimeProvider time, CancellationToken cancellationToken)
     {
         var transaction = unitOfWork.Database.CurrentTransaction
             ?? throw new InvalidOperationException("A log entry must be appended inside the transaction of the change it records (ADR-0021 rule 2).");
@@ -250,4 +243,18 @@ internal sealed class EventLogService(EventLogDbContext db, IIncidentDirectory i
 
     private static DateTimeOffset Truncate(DateTimeOffset value) =>
         new(value.UtcTicks - (value.UtcTicks % TimeSpan.TicksPerMillisecond), TimeSpan.Zero);
+}
+
+/// <summary>
+/// The public append interface (<see cref="IEventLog"/>). It has no dependency on other modules, so the modules that record
+/// (Incident, Participation, ...) can depend on it without a cycle with <see cref="EventLogService"/>, which looks incidents up.
+/// </summary>
+internal sealed class EventLogAppender(TimeProvider time) : IEventLog
+{
+    public Task<LogEntry> AppendAsync(DbContext unitOfWork, LogEntryDraft draft, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(unitOfWork);
+        ArgumentNullException.ThrowIfNull(draft);
+        return EventLogService.AppendInTransactionAsync(unitOfWork, draft, time, cancellationToken);
+    }
 }

@@ -2804,6 +2804,16 @@ export const schemas: object[] = [
             "$ref": "#/$defs/CoverageSettingsInput",
             "x-classification": "Internal",
             "description": "Initial coverage settings (ICD-004 section 1.6). Absent fields take the deployment defaults."
+          },
+          "type": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Internal",
+            "description": "Incident type code (ICD-004 section 1.8 catalog, FR-203). Default `other`. Added in v0.4."
+          },
+          "sensitivity": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Internal",
+            "description": "`standard` (default) or `sensitive` (FR-203 AC 2). Added in v0.4."
           }
         }
       },
