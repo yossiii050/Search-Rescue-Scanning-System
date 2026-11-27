@@ -97,6 +97,65 @@ export async function requestJson<TResponse>(
   return (await response.json()) as TResponse;
 }
 
+export async function requestBinaryUpload<TResponse>(
+  config: ApiClientConfig,
+  method: string,
+  path: string,
+  body: Blob,
+  contentType: string,
+  options: { signal?: AbortSignal } = {},
+): Promise<TResponse> {
+  const fetchFn: FetchLike = config.fetch ?? ((input, init) => globalThis.fetch(input, init));
+  const headers: Record<string, string> = {
+    Accept: 'application/json, application/problem+json',
+    'Content-Type': contentType,
+  };
+  if (config.getAccessToken) {
+    const token = await config.getAccessToken();
+    if (token) headers.Authorization = `Bearer ${token}`;
+  }
+  const init: RequestInit = {
+    method,
+    headers,
+    body,
+    ...(options.signal !== undefined ? { signal: options.signal } : {}),
+  };
+  const response = await fetchFn(buildUrl(config.baseUrl, path), init);
+  if (!response.ok) {
+    const problem = await tryParseProblem(response);
+    throw new ApiError(response.status, problem);
+  }
+  return (await response.json()) as TResponse;
+}
+
+export async function requestBinaryDownload(
+  config: ApiClientConfig,
+  method: string,
+  path: string,
+  accept: string,
+  options: { signal?: AbortSignal } = {},
+): Promise<Blob> {
+  const fetchFn: FetchLike = config.fetch ?? ((input, init) => globalThis.fetch(input, init));
+  const headers: Record<string, string> = {
+    Accept: `${accept}, application/problem+json`,
+  };
+  if (config.getAccessToken) {
+    const token = await config.getAccessToken();
+    if (token) headers.Authorization = `Bearer ${token}`;
+  }
+  const init: RequestInit = {
+    method,
+    headers,
+    ...(options.signal !== undefined ? { signal: options.signal } : {}),
+  };
+  const response = await fetchFn(buildUrl(config.baseUrl, path), init);
+  if (!response.ok) {
+    const problem = await tryParseProblem(response);
+    throw new ApiError(response.status, problem);
+  }
+  return response.blob();
+}
+
 async function tryParseProblem(response: Response): Promise<Problem | undefined> {
   try {
     const parsed: unknown = await response.json();

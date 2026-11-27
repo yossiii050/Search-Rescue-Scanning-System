@@ -12,7 +12,16 @@ const here = dirname(fileURLToPath(import.meta.url));
 const pkgRoot = join(here, '..');
 const schemaDir = join(pkgRoot, '..', '..', 'contracts', 'schemas');
 const outDir = join(pkgRoot, 'src', 'generated');
-const FILES = ['common', 'location', 'downlink', 'c2', 'events', 'operations', 'identity'];
+const FILES = [
+  'common',
+  'location',
+  'downlink',
+  'c2',
+  'events',
+  'operations',
+  'identity',
+  'subject-vault',
+];
 
 const sources = FILES.map((name) =>
   JSON.parse(readFileSync(join(schemaDir, `${name}.schema.json`), 'utf8')),
@@ -30,7 +39,7 @@ sources.forEach((schema, i) => {
 
 const DATA_KEYS = new Set(['example', 'examples', 'default', 'enum', 'const']);
 const NAME_MAPS = new Set(['properties', '$defs', 'patternProperties', 'dependentSchemas']);
-const REF_FILE = /^[a-z0-9]+\.schema\.json#/;
+const REF_FILE = /^[a-z0-9-]+\.schema\.json#/;
 
 // x-classification and siblings of $ref are irrelevant for types and make the generator emit
 // numbered duplicates (Position1, ...). A $ref becomes a pure reference to the merged namespace.

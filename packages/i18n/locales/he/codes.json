@@ -29,9 +29,20 @@
     "lost-contact": "איבוד קשר",
     "probably-battery-depleted": "סוללה ככל הנראה התרוקנה"
   },
+  "confidence": {
+    "low": "נמוכה",
+    "medium": "בינונית",
+    "high": "גבוהה"
+  },
   "depth": {
     "thorough": "יסודי",
     "shallow": "שטחי"
+  },
+  "endReason": {
+    "checked-out": "סיים ויצא",
+    "incident-closed": "האירוע נסגר",
+    "removed": "הוסר",
+    "blocked": "נחסם"
   },
   "flag": {
     "clock-skew": "סטיית שעון",
@@ -40,9 +51,52 @@
   "globalRoles": {
     "c2-operator": "מפעיל C2"
   },
+  "incidentOutcomes": {
+    "found-alive": "נמצא חי",
+    "found-deceased": "נמצא ללא רוח חיים",
+    "stopped-without-finding": "הופסק ללא ממצא",
+    "false-alarm": "התראת שווא",
+    "exercise": "תרגיל",
+    "other": "אחר"
+  },
+  "incidentTypes": {
+    "adult": "מבוגר",
+    "child": "ילד",
+    "elderly-dementia": "קשיש / דמנציה",
+    "other": "אחר"
+  },
   "kind": {
+    "incident": "אירוע",
+    "subject": "נעדר",
+    "reference-point": "נקודת ייחוס",
+    "participation": "משתתף",
+    "login-succeeded": "כניסה הצליחה",
     "login-failed": "כניסה נכשלה",
-    "session-revoked": "ההתחברות בוטלה"
+    "login-locked": "כניסה ננעלה",
+    "session-revoked": "ההתחברות בוטלה",
+    "token-refresh-failed": "רענון אסימון נכשל"
+  },
+  "logEntryTypes": {
+    "incident-opened": "פתיחת אירוע",
+    "incident-details-changed": "עדכון פרטי אירוע",
+    "search-area-changed": "שינוי אזור חיפוש",
+    "coverage-settings-changed": "שינוי הגדרות כיסוי",
+    "search-ended": "סיום חיפוש",
+    "incident-closed": "סגירת אירוע",
+    "incident-close-overridden": "עקיפת חסימת סגירת אירוע",
+    "reference-point-added": "הוספת נקודת ייחוס",
+    "reference-point-changed": "עדכון נקודת ייחוס",
+    "reference-point-moved": "הזזת נקודת ייחוס",
+    "subject-added": "הוספת נעדר",
+    "subject-changed": "עדכון פרטי נעדר",
+    "subject-photo-changed": "עדכון תמונת נעדר",
+    "subject-photo-removed": "הסרת תמונת נעדר",
+    "subject-sensitive-fields-changed": "עדכון שדות רגישים של נעדר",
+    "subject-resolved": "עדכון תוצאת נעדר",
+    "participation-created": "הצטרפות משתתף",
+    "participation-state-changed": "שינוי מצב משתתף",
+    "manual-entry": "רשומה ידנית",
+    "correction": "תיקון"
   },
   "mode": {
     "exercise": "תרגיל",
@@ -50,6 +104,14 @@
     "scanning": "סריקה",
     "safety": "מעקב בטיחות",
     "stop": "עצירה"
+  },
+  "outcome": {
+    "found-alive": "נמצא חי",
+    "found-deceased": "נמצא ללא רוח חיים",
+    "stopped-without-finding": "הופסק ללא ממצא",
+    "false-alarm": "התראת שווא",
+    "exercise": "תרגיל",
+    "other": "אחר"
   },
   "platform": {
     "android": "Android",
@@ -76,21 +138,98 @@
     "low-accuracy": "דיוק נמוך"
   },
   "reasonCode": {
+    "auth": {
+      "unauthenticated": "נדרשת התחברות או שההתחברות פגה",
+      "capability-missing": "אין לך הרשאה לפעולה זו",
+      "user-blocked": "החשבון חסום",
+      "invalid-credentials": "פרטי הכניסה שגויים"
+    },
+    "catalog": {
+      "unknown-code": "קוד קטלוג לא מוכר"
+    },
     "concurrency": {
       "version-conflict": "הנתונים שונו בינתיים על ידי גורם אחר, יש לרענן ולנסות שוב"
     },
-    "stream": {
-      "gap-detected": "זוהתה פרצה ברצף, טוען מחדש"
+    "credentials": {
+      "reset": "איפוס סיסמה"
+    },
+    "incident": {
+      "not-found": "האירוע לא נמצא",
+      "lookup-unavailable": "בדיקת האירוע אינה זמינה זמנית, מנסה שוב",
+      "mode-not-allowed": "מצב אירוע זה אינו מותר בתצורה הנוכחית",
+      "not-open": "האירוע סגור ומוצג לקריאה בלבד",
+      "not-exercise": "פעולה זו מותרת רק באירוע תרגיל",
+      "not-accepting-joins": "האירוע בפירוק כוחות ואינו מקבל מצטרפים חדשים",
+      "already-demobilizing": "החיפוש כבר הסתיים",
+      "accountability-not-empty": "לא ניתן לסגור כל עוד יש משתתפים שלא ביצעו יציאה"
+    },
+    "log-entry": {
+      "not-found": "רשומת היומן לא נמצאה"
+    },
+    "login": {
+      "invalid-credentials": "פרטי הכניסה שגויים",
+      "user-disabled": "חשבון המשתמש מושבת",
+      "user-locked": "חשבון המשתמש נעול זמנית",
+      "invalid-client": "לקוח לא תקין",
+      "rejected": "הכניסה נדחתה"
+    },
+    "participation": {
+      "not-found": "ההשתתפות לא נמצאה",
+      "transition-not-allowed": "מעבר המצב אינו מותר"
+    },
+    "photo": {
+      "not-found": "התמונה לא נמצאה",
+      "too-large": "התמונה חורגת ממגבלת 5 MB",
+      "unsupported-type": "פורמט תמונה לא נתמך (יש להשתמש ב-JPEG, PNG או WebP)",
+      "undecodable": "לא ניתן לפענח את קובץ התמונה"
+    },
+    "reference-point": {
+      "not-found": "נקודת הייחוס לא נמצאה"
+    },
+    "request": {
+      "schema-invalid": "שדות חובה חסרים או לא תקינים",
+      "too-large": "גודל הבקשה חורג מהמותר"
+    },
+    "roles": {
+      "last-admin": "לא ניתן להסיר את מנהל המערכת האחרון"
+    },
+    "search-area": {
+      "out-of-range": "רדיוס אזור החיפוש מחוץ לטווח המותר",
+      "shape-not-supported": "צורת אזור החיפוש אינה נתמכת"
     },
     "settings": {
       "out-of-range": "הגדרה מחוץ לטווח המותר"
     },
-    "auth": {
-      "invalid-credentials": "פרטי הכניסה שגויים"
+    "stream": {
+      "gap-detected": "זוהתה פרצה ברצף, טוען מחדש"
     },
-    "roles": {
-      "last-admin": "לא ניתן להסיר את מנהל המערכת האחרון"
+    "subject": {
+      "not-found": "הנעדר לא נמצא",
+      "already-resolved": "לנעדר כבר נקבעה תוצאה",
+      "outcome-text-required": "יש להזין פירוט בעת בחירת אחר"
+    },
+    "subjects": {
+      "limit-reached": "הגעת למספר הנעדרים המרבי באירוע זה"
+    },
+    "token": {
+      "refresh-rejected": "רענון האסימון נדחה"
+    },
+    "user": {
+      "blocked": "המשתמש נחסם"
     }
+  },
+  "referencePointConfidences": {
+    "low": "נמוכה",
+    "medium": "בינונית",
+    "high": "גבוהה"
+  },
+  "referencePointTypes": {
+    "ipp": "IPP (נקודת תכנון ראשונית)",
+    "pls": "PLS (נקודה בה נראה לאחרונה)",
+    "lkp": "LKP (מיקום ידוע אחרון)",
+    "family-report": "דיווח משפחה",
+    "verified-finding": "ממצא מאומת",
+    "other": "אחר"
   },
   "roles": {
     "system-administrator": "מנהל מערכת",
@@ -107,6 +246,14 @@
     "gap": "פער במסלול",
     "over-foot-speed": "מהיר ממהירות הליכה"
   },
+  "sensitivity": {
+    "standard": "רגיל",
+    "sensitive": "רגיש"
+  },
+  "sensitivityLevels": {
+    "standard": "רגיל",
+    "sensitive": "רגיש"
+  },
   "source": {
     "identity": "זהות"
   },
@@ -116,9 +263,15 @@
   },
   "state": {
     "open": "פתוח",
-    "scanning": "סורק",
+    "closed": "סגור",
+    "pending-approval": "ממתין לאישור",
+    "awaiting-team": "ממתין לצוות",
     "joined": "הצטרף",
-    "checked-out": "סיים ויצא"
+    "scanning": "סורק",
+    "paused": "מושהה",
+    "checked-out": "סיים ויצא",
+    "removed": "הוסר",
+    "rejected": "נדחה"
   },
   "status": {
     "received": "התקבל",
@@ -135,6 +288,14 @@
     "coverage": "כיסוי",
     "operations": "תפעול",
     "telemetry": "טלמטריה"
+  },
+  "subStatus": {
+    "demobilizing": "בפירוק כוחות"
+  },
+  "subjectOutcomes": {
+    "found-alive": "נמצא חי",
+    "found-deceased": "נמצא ללא רוח חיים",
+    "other": "אחר"
   },
   "targetState": {
     "scanning": "סורק"
@@ -165,6 +326,35 @@
     "purge-incident-data": "מחיקת נתוני אירוע",
     "check-out-confirmed": "יציאה אושרה",
     "priority-event-resolved": "אירוע עדיפות טופל",
-    "user-blocked": "משתמש נחסם"
+    "user-blocked": "משתמש נחסם",
+    "adult": "מבוגר",
+    "child": "ילד",
+    "elderly-dementia": "קשיש / דמנציה",
+    "other": "אחר",
+    "ipp": "IPP",
+    "pls": "PLS",
+    "lkp": "LKP",
+    "family-report": "דיווח משפחה",
+    "verified-finding": "ממצא מאומת",
+    "incident-opened": "פתיחת אירוע",
+    "incident-details-changed": "עדכון פרטי אירוע",
+    "search-area-changed": "שינוי אזור חיפוש",
+    "coverage-settings-changed": "שינוי הגדרות כיסוי",
+    "search-ended": "סיום חיפוש",
+    "incident-closed": "סגירת אירוע",
+    "incident-close-overridden": "עקיפת חסימת סגירת אירוע",
+    "reference-point-added": "הוספת נקודת ייחוס",
+    "reference-point-changed": "עדכון נקודת ייחוס",
+    "reference-point-moved": "הזזת נקודת ייחוס",
+    "subject-added": "הוספת נעדר",
+    "subject-changed": "עדכון פרטי נעדר",
+    "subject-photo-changed": "עדכון תמונת נעדר",
+    "subject-photo-removed": "הסרת תמונת נעדר",
+    "subject-sensitive-fields-changed": "עדכון שדות רגישים של נעדר",
+    "subject-resolved": "עדכון תוצאת נעדר",
+    "participation-created": "הצטרפות משתתף",
+    "participation-state-changed": "שינוי מצב משתתף",
+    "manual-entry": "רשומה ידנית",
+    "correction": "תיקון"
   }
 }

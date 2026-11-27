@@ -22,6 +22,10 @@ const pascal = (name) =>
   name
     .replace(/(^|[-_])(\w)/g, (_, __, c) => c.toUpperCase())
     .replace(/^\w/, (c) => c.toUpperCase());
+const camel = (name) => {
+  const p = pascal(name);
+  return p.charAt(0).toLowerCase() + p.slice(1);
+};
 
 function tsParamType(schema) {
   if (!schema) return 'string';
@@ -40,12 +44,14 @@ function tsParamType(schema) {
 
 const contractImports = new Set();
 const clientDefs = [];
+let usesBinaryUpload = false;
+let usesBinaryDownload = false;
 
 for (const file of specs) {
   const spec = parse(readFileSync(join(openapiDir, file), 'utf8'));
   const comps = spec.components ?? {};
-  const serviceKey = file.replace(/\.v1\.ya?ml$/, '');
-  const servicePascal = pascal(serviceKey);
+  const serviceKey = camel(file.replace(/\.v1\.ya?ml$/, ''));
+  const servicePascal = pascal(file.replace(/\.v1\.ya?ml$/, ''));
   const methods = [];
 
   for (const [path, item] of Object.entries(spec.paths ?? {})) {
@@ -57,20 +63,32 @@ for (const file of specs) {
         .filter((p) => p && p.in !== 'header');
       const pathParams = params.filter((p) => p.in === 'path');
       const queryParams = params.filter((p) => p.in === 'query');
-      const bodySchema = op.requestBody?.content?.['application/json']?.schema;
+      const reqContent = op.requestBody?.content ?? {};
+      const bodySchema = reqContent['application/json']?.schema;
       const bodyType = bodySchema?.$ref ? refName(bodySchema.$ref) : undefined;
+      const binaryReqTypes = Object.entries(reqContent)
+        .filter(([, v]) => v?.schema?.type === 'string' && v?.schema?.format === 'binary')
+        .map(([mediaType]) => mediaType);
+      const isBinaryUpload = !bodyType && binaryReqTypes.length > 0;
       if (bodyType) contractImports.add(bodyType);
 
       const okCode = Object.keys(op.responses ?? {}).find((c) => c.startsWith('2'));
-      const okSchema = okCode
-        ? op.responses[okCode]?.content?.['application/json']?.schema
-        : undefined;
+      const okContent = okCode ? (op.responses[okCode]?.content ?? {}) : {};
+      const okSchema = okContent['application/json']?.schema;
       const responseType = okSchema?.$ref ? refName(okSchema.$ref) : undefined;
+      const binaryRespEntry = Object.entries(okContent).find(
+        ([, v]) => v?.schema?.type === 'string' && v?.schema?.format === 'binary',
+      );
+      const isBinaryDownload = !responseType && binaryRespEntry !== undefined;
       if (responseType) contractImports.add(responseType);
 
       const args = [];
       for (const p of pathParams) args.push(`${p.name}: ${tsParamType(p.schema)}`);
       if (bodyType) args.push(`body: ${bodyType}`);
+      if (isBinaryUpload) {
+        args.push('body: Blob');
+        args.push('contentType: string');
+      }
       if (queryParams.length > 0) {
         const qFields = queryParams
           .map((q) => `${q.name}${q.required ? '' : '?'}: ${tsParamType(q.schema)}`)
@@ -81,12 +99,25 @@ for (const file of specs) {
       args.push('options?: RequestOptions');
 
       const routeTemplate = path.replace(/\{(\w+)\}/g, (_, n) => `\${encodeURIComponent(${n})}`);
-      const retType = responseType ? `Promise<${responseType}>` : 'Promise<void>';
-      const reqOpts = [];
-      if (queryParams.length > 0) reqOpts.push('...(query ? { query } : {})');
-      if (bodyType) reqOpts.push('body');
-      reqOpts.push('...(options?.signal ? { signal: options.signal } : {})');
-      if (!responseType) reqOpts.push('expectNoContent: true');
+      let retType;
+      let body;
+      if (isBinaryUpload) {
+        usesBinaryUpload = true;
+        retType = responseType ? `Promise<${responseType}>` : 'Promise<void>';
+        body = `return requestBinaryUpload<${responseType ?? 'void'}>(config, '${method.toUpperCase()}', \`${routeTemplate}\`, body, contentType, { ...(options?.signal ? { signal: options.signal } : {}) });`;
+      } else if (isBinaryDownload) {
+        usesBinaryDownload = true;
+        retType = 'Promise<Blob>';
+        body = `return requestBinaryDownload(config, '${method.toUpperCase()}', \`${routeTemplate}\`, '${binaryRespEntry[0]}', { ...(options?.signal ? { signal: options.signal } : {}) });`;
+      } else {
+        retType = responseType ? `Promise<${responseType}>` : 'Promise<void>';
+        const reqOpts = [];
+        if (queryParams.length > 0) reqOpts.push('...(query ? { query } : {})');
+        if (bodyType) reqOpts.push('body');
+        reqOpts.push('...(options?.signal ? { signal: options.signal } : {})');
+        if (!responseType) reqOpts.push('expectNoContent: true');
+        body = `return requestJson<${responseType ?? 'void'}>(config, '${method.toUpperCase()}', \`${routeTemplate}\`, { ${reqOpts.join(', ')} });`;
+      }
 
       methods.push({
         name: op.operationId,
@@ -94,7 +125,7 @@ for (const file of specs) {
         httpMethod: method.toUpperCase(),
         path,
         signature: `${op.operationId}(${args.join(', ')}): ${retType}`,
-        body: `return requestJson<${responseType ?? 'void'}>(config, '${method.toUpperCase()}', \`${routeTemplate}\`, { ${reqOpts.join(', ')} });`,
+        body,
       });
     }
   }
@@ -109,13 +140,20 @@ for (const file of specs) {
 }
 
 const sortedImports = [...contractImports].sort();
+const httpImports = [
+  ...(usesBinaryDownload ? ['requestBinaryDownload'] : []),
+  ...(usesBinaryUpload ? ['requestBinaryUpload'] : []),
+  'requestJson',
+  'type ApiClientConfig',
+  'type RequestOptions',
+];
 
 let ts = `/* Generated by scripts/generate.mjs from contracts/openapi. Do not edit. */
 
 import type {
 ${sortedImports.map((name) => `  ${name},`).join('\n')}
 } from '@sar/contracts';
-import { requestJson, type ApiClientConfig, type RequestOptions } from '../http.js';
+import { ${httpImports.join(', ')} } from '../http.js';
 `;
 
 for (const client of clientDefs) {

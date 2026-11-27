@@ -198,9 +198,20 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "lost-contact": "Lost contact",
         "probably-battery-depleted": "Battery probably depleted"
       },
+      "confidence": {
+        "low": "Low",
+        "medium": "Medium",
+        "high": "High"
+      },
       "depth": {
         "thorough": "Thorough",
         "shallow": "Shallow"
+      },
+      "endReason": {
+        "checked-out": "Checked out",
+        "incident-closed": "Incident closed",
+        "removed": "Removed",
+        "blocked": "Blocked"
       },
       "flag": {
         "clock-skew": "Clock skew",
@@ -209,9 +220,52 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       "globalRoles": {
         "c2-operator": "C2 Operator"
       },
+      "incidentOutcomes": {
+        "found-alive": "Found alive",
+        "found-deceased": "Found deceased",
+        "stopped-without-finding": "Stopped without finding",
+        "false-alarm": "False alarm",
+        "exercise": "Exercise",
+        "other": "Other"
+      },
+      "incidentTypes": {
+        "adult": "Adult",
+        "child": "Child",
+        "elderly-dementia": "Elderly / Dementia",
+        "other": "Other"
+      },
       "kind": {
+        "incident": "Incident",
+        "subject": "Subject",
+        "reference-point": "Reference point",
+        "participation": "Participant",
+        "login-succeeded": "Login succeeded",
         "login-failed": "Login failed",
-        "session-revoked": "Session revoked"
+        "login-locked": "Login locked",
+        "session-revoked": "Session revoked",
+        "token-refresh-failed": "Token refresh failed"
+      },
+      "logEntryTypes": {
+        "incident-opened": "Incident opened",
+        "incident-details-changed": "Incident details changed",
+        "search-area-changed": "Search area changed",
+        "coverage-settings-changed": "Coverage settings changed",
+        "search-ended": "Search ended",
+        "incident-closed": "Incident closed",
+        "incident-close-overridden": "Incident close overridden",
+        "reference-point-added": "Reference point added",
+        "reference-point-changed": "Reference point changed",
+        "reference-point-moved": "Reference point moved",
+        "subject-added": "Subject added",
+        "subject-changed": "Subject changed",
+        "subject-photo-changed": "Subject photo updated",
+        "subject-photo-removed": "Subject photo removed",
+        "subject-sensitive-fields-changed": "Sensitive subject fields changed",
+        "subject-resolved": "Subject resolved",
+        "participation-created": "Participant joined",
+        "participation-state-changed": "Participant state changed",
+        "manual-entry": "Manual entry",
+        "correction": "Correction"
       },
       "mode": {
         "exercise": "Exercise",
@@ -219,6 +273,14 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "scanning": "Scanning",
         "safety": "Safety tracking",
         "stop": "Stop"
+      },
+      "outcome": {
+        "found-alive": "Found alive",
+        "found-deceased": "Found deceased",
+        "stopped-without-finding": "Stopped without finding",
+        "false-alarm": "False alarm",
+        "exercise": "Exercise",
+        "other": "Other"
       },
       "platform": {
         "android": "Android",
@@ -245,21 +307,98 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "low-accuracy": "Low accuracy"
       },
       "reasonCode": {
+        "auth": {
+          "unauthenticated": "Sign in required or session expired",
+          "capability-missing": "You do not have permission for this action",
+          "user-blocked": "Account is blocked",
+          "invalid-credentials": "Invalid credentials"
+        },
+        "catalog": {
+          "unknown-code": "Unknown catalog code"
+        },
         "concurrency": {
           "version-conflict": "Changed by someone else in the meantime, reload and try again"
         },
-        "stream": {
-          "gap-detected": "A gap in the sequence was detected, reloading"
+        "credentials": {
+          "reset": "Credentials reset"
+        },
+        "incident": {
+          "not-found": "Incident not found",
+          "lookup-unavailable": "Incident lookup temporarily unavailable, retrying",
+          "mode-not-allowed": "This incident mode is not allowed in the current configuration",
+          "not-open": "This incident is closed and read-only",
+          "not-exercise": "This action is only allowed in Exercise incidents",
+          "not-accepting-joins": "This incident is demobilizing and not accepting new joins",
+          "already-demobilizing": "The search has already been ended",
+          "accountability-not-empty": "Cannot close while participants have not checked out"
+        },
+        "log-entry": {
+          "not-found": "Log entry not found"
+        },
+        "login": {
+          "invalid-credentials": "Invalid credentials",
+          "user-disabled": "User account is disabled",
+          "user-locked": "User account is temporarily locked",
+          "invalid-client": "Invalid client",
+          "rejected": "Login rejected"
+        },
+        "participation": {
+          "not-found": "Participation not found",
+          "transition-not-allowed": "Participation state transition is not allowed"
+        },
+        "photo": {
+          "not-found": "Photo not found",
+          "too-large": "Photo exceeds the 5 MB limit",
+          "unsupported-type": "Unsupported photo format (use JPEG, PNG, or WebP)",
+          "undecodable": "Photo could not be decoded"
+        },
+        "reference-point": {
+          "not-found": "Reference point not found"
+        },
+        "request": {
+          "schema-invalid": "Invalid or missing required fields",
+          "too-large": "Request exceeds the maximum allowed size"
+        },
+        "roles": {
+          "last-admin": "Cannot remove the last System Administrator"
+        },
+        "search-area": {
+          "out-of-range": "Search-area radius is outside the allowed range",
+          "shape-not-supported": "Search-area shape is not supported"
         },
         "settings": {
           "out-of-range": "A setting is outside its allowed range"
         },
-        "auth": {
-          "invalid-credentials": "Invalid credentials"
+        "stream": {
+          "gap-detected": "A gap in the sequence was detected, reloading"
         },
-        "roles": {
-          "last-admin": "Cannot remove the last System Administrator"
+        "subject": {
+          "not-found": "Subject not found",
+          "already-resolved": "Subject is already resolved",
+          "outcome-text-required": "Specify outcome details when choosing Other"
+        },
+        "subjects": {
+          "limit-reached": "Maximum number of subjects for this incident reached"
+        },
+        "token": {
+          "refresh-rejected": "Token refresh rejected"
+        },
+        "user": {
+          "blocked": "User blocked"
         }
+      },
+      "referencePointConfidences": {
+        "low": "Low",
+        "medium": "Medium",
+        "high": "High"
+      },
+      "referencePointTypes": {
+        "ipp": "IPP (Initial Planning Point)",
+        "pls": "PLS (Point Last Seen)",
+        "lkp": "LKP (Last Known Position)",
+        "family-report": "Family report",
+        "verified-finding": "Verified finding",
+        "other": "Other"
       },
       "roles": {
         "system-administrator": "System Administrator",
@@ -276,6 +415,14 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "gap": "Gap in the track",
         "over-foot-speed": "Faster than on-foot speed"
       },
+      "sensitivity": {
+        "standard": "Standard",
+        "sensitive": "Sensitive"
+      },
+      "sensitivityLevels": {
+        "standard": "Standard",
+        "sensitive": "Sensitive"
+      },
       "source": {
         "identity": "Identity"
       },
@@ -285,9 +432,15 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       },
       "state": {
         "open": "Open",
-        "scanning": "Scanning",
+        "closed": "Closed",
+        "pending-approval": "Pending approval",
+        "awaiting-team": "Awaiting team",
         "joined": "Joined",
-        "checked-out": "Checked out"
+        "scanning": "Scanning",
+        "paused": "Paused",
+        "checked-out": "Checked out",
+        "removed": "Removed",
+        "rejected": "Rejected"
       },
       "status": {
         "received": "Received",
@@ -304,6 +457,14 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "coverage": "Coverage",
         "operations": "Operations",
         "telemetry": "Telemetry"
+      },
+      "subStatus": {
+        "demobilizing": "Demobilizing"
+      },
+      "subjectOutcomes": {
+        "found-alive": "Found alive",
+        "found-deceased": "Found deceased",
+        "other": "Other"
       },
       "targetState": {
         "scanning": "Scanning"
@@ -334,7 +495,36 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "purge-incident-data": "Purge incident data",
         "check-out-confirmed": "Check-out confirmed",
         "priority-event-resolved": "Priority event resolved",
-        "user-blocked": "User blocked"
+        "user-blocked": "User blocked",
+        "adult": "Adult",
+        "child": "Child",
+        "elderly-dementia": "Elderly / Dementia",
+        "other": "Other",
+        "ipp": "IPP",
+        "pls": "PLS",
+        "lkp": "LKP",
+        "family-report": "Family report",
+        "verified-finding": "Verified finding",
+        "incident-opened": "Incident opened",
+        "incident-details-changed": "Incident details changed",
+        "search-area-changed": "Search area changed",
+        "coverage-settings-changed": "Coverage settings changed",
+        "search-ended": "Search ended",
+        "incident-closed": "Incident closed",
+        "incident-close-overridden": "Incident close overridden",
+        "reference-point-added": "Reference point added",
+        "reference-point-changed": "Reference point changed",
+        "reference-point-moved": "Reference point moved",
+        "subject-added": "Subject added",
+        "subject-changed": "Subject changed",
+        "subject-photo-changed": "Subject photo updated",
+        "subject-photo-removed": "Subject photo removed",
+        "subject-sensitive-fields-changed": "Sensitive subject fields changed",
+        "subject-resolved": "Subject resolved",
+        "participation-created": "Participant joined",
+        "participation-state-changed": "Participant state changed",
+        "manual-entry": "Manual entry",
+        "correction": "Correction"
       }
     },
     "common": {
@@ -610,9 +800,20 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "lost-contact": "איבוד קשר",
         "probably-battery-depleted": "סוללה ככל הנראה התרוקנה"
       },
+      "confidence": {
+        "low": "נמוכה",
+        "medium": "בינונית",
+        "high": "גבוהה"
+      },
       "depth": {
         "thorough": "יסודי",
         "shallow": "שטחי"
+      },
+      "endReason": {
+        "checked-out": "סיים ויצא",
+        "incident-closed": "האירוע נסגר",
+        "removed": "הוסר",
+        "blocked": "נחסם"
       },
       "flag": {
         "clock-skew": "סטיית שעון",
@@ -621,9 +822,52 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       "globalRoles": {
         "c2-operator": "מפעיל C2"
       },
+      "incidentOutcomes": {
+        "found-alive": "נמצא חי",
+        "found-deceased": "נמצא ללא רוח חיים",
+        "stopped-without-finding": "הופסק ללא ממצא",
+        "false-alarm": "התראת שווא",
+        "exercise": "תרגיל",
+        "other": "אחר"
+      },
+      "incidentTypes": {
+        "adult": "מבוגר",
+        "child": "ילד",
+        "elderly-dementia": "קשיש / דמנציה",
+        "other": "אחר"
+      },
       "kind": {
+        "incident": "אירוע",
+        "subject": "נעדר",
+        "reference-point": "נקודת ייחוס",
+        "participation": "משתתף",
+        "login-succeeded": "כניסה הצליחה",
         "login-failed": "כניסה נכשלה",
-        "session-revoked": "ההתחברות בוטלה"
+        "login-locked": "כניסה ננעלה",
+        "session-revoked": "ההתחברות בוטלה",
+        "token-refresh-failed": "רענון אסימון נכשל"
+      },
+      "logEntryTypes": {
+        "incident-opened": "פתיחת אירוע",
+        "incident-details-changed": "עדכון פרטי אירוע",
+        "search-area-changed": "שינוי אזור חיפוש",
+        "coverage-settings-changed": "שינוי הגדרות כיסוי",
+        "search-ended": "סיום חיפוש",
+        "incident-closed": "סגירת אירוע",
+        "incident-close-overridden": "עקיפת חסימת סגירת אירוע",
+        "reference-point-added": "הוספת נקודת ייחוס",
+        "reference-point-changed": "עדכון נקודת ייחוס",
+        "reference-point-moved": "הזזת נקודת ייחוס",
+        "subject-added": "הוספת נעדר",
+        "subject-changed": "עדכון פרטי נעדר",
+        "subject-photo-changed": "עדכון תמונת נעדר",
+        "subject-photo-removed": "הסרת תמונת נעדר",
+        "subject-sensitive-fields-changed": "עדכון שדות רגישים של נעדר",
+        "subject-resolved": "עדכון תוצאת נעדר",
+        "participation-created": "הצטרפות משתתף",
+        "participation-state-changed": "שינוי מצב משתתף",
+        "manual-entry": "רשומה ידנית",
+        "correction": "תיקון"
       },
       "mode": {
         "exercise": "תרגיל",
@@ -631,6 +875,14 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "scanning": "סריקה",
         "safety": "מעקב בטיחות",
         "stop": "עצירה"
+      },
+      "outcome": {
+        "found-alive": "נמצא חי",
+        "found-deceased": "נמצא ללא רוח חיים",
+        "stopped-without-finding": "הופסק ללא ממצא",
+        "false-alarm": "התראת שווא",
+        "exercise": "תרגיל",
+        "other": "אחר"
       },
       "platform": {
         "android": "Android",
@@ -657,21 +909,98 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "low-accuracy": "דיוק נמוך"
       },
       "reasonCode": {
+        "auth": {
+          "unauthenticated": "נדרשת התחברות או שההתחברות פגה",
+          "capability-missing": "אין לך הרשאה לפעולה זו",
+          "user-blocked": "החשבון חסום",
+          "invalid-credentials": "פרטי הכניסה שגויים"
+        },
+        "catalog": {
+          "unknown-code": "קוד קטלוג לא מוכר"
+        },
         "concurrency": {
           "version-conflict": "הנתונים שונו בינתיים על ידי גורם אחר, יש לרענן ולנסות שוב"
         },
-        "stream": {
-          "gap-detected": "זוהתה פרצה ברצף, טוען מחדש"
+        "credentials": {
+          "reset": "איפוס סיסמה"
+        },
+        "incident": {
+          "not-found": "האירוע לא נמצא",
+          "lookup-unavailable": "בדיקת האירוע אינה זמינה זמנית, מנסה שוב",
+          "mode-not-allowed": "מצב אירוע זה אינו מותר בתצורה הנוכחית",
+          "not-open": "האירוע סגור ומוצג לקריאה בלבד",
+          "not-exercise": "פעולה זו מותרת רק באירוע תרגיל",
+          "not-accepting-joins": "האירוע בפירוק כוחות ואינו מקבל מצטרפים חדשים",
+          "already-demobilizing": "החיפוש כבר הסתיים",
+          "accountability-not-empty": "לא ניתן לסגור כל עוד יש משתתפים שלא ביצעו יציאה"
+        },
+        "log-entry": {
+          "not-found": "רשומת היומן לא נמצאה"
+        },
+        "login": {
+          "invalid-credentials": "פרטי הכניסה שגויים",
+          "user-disabled": "חשבון המשתמש מושבת",
+          "user-locked": "חשבון המשתמש נעול זמנית",
+          "invalid-client": "לקוח לא תקין",
+          "rejected": "הכניסה נדחתה"
+        },
+        "participation": {
+          "not-found": "ההשתתפות לא נמצאה",
+          "transition-not-allowed": "מעבר המצב אינו מותר"
+        },
+        "photo": {
+          "not-found": "התמונה לא נמצאה",
+          "too-large": "התמונה חורגת ממגבלת 5 MB",
+          "unsupported-type": "פורמט תמונה לא נתמך (יש להשתמש ב-JPEG, PNG או WebP)",
+          "undecodable": "לא ניתן לפענח את קובץ התמונה"
+        },
+        "reference-point": {
+          "not-found": "נקודת הייחוס לא נמצאה"
+        },
+        "request": {
+          "schema-invalid": "שדות חובה חסרים או לא תקינים",
+          "too-large": "גודל הבקשה חורג מהמותר"
+        },
+        "roles": {
+          "last-admin": "לא ניתן להסיר את מנהל המערכת האחרון"
+        },
+        "search-area": {
+          "out-of-range": "רדיוס אזור החיפוש מחוץ לטווח המותר",
+          "shape-not-supported": "צורת אזור החיפוש אינה נתמכת"
         },
         "settings": {
           "out-of-range": "הגדרה מחוץ לטווח המותר"
         },
-        "auth": {
-          "invalid-credentials": "פרטי הכניסה שגויים"
+        "stream": {
+          "gap-detected": "זוהתה פרצה ברצף, טוען מחדש"
         },
-        "roles": {
-          "last-admin": "לא ניתן להסיר את מנהל המערכת האחרון"
+        "subject": {
+          "not-found": "הנעדר לא נמצא",
+          "already-resolved": "לנעדר כבר נקבעה תוצאה",
+          "outcome-text-required": "יש להזין פירוט בעת בחירת אחר"
+        },
+        "subjects": {
+          "limit-reached": "הגעת למספר הנעדרים המרבי באירוע זה"
+        },
+        "token": {
+          "refresh-rejected": "רענון האסימון נדחה"
+        },
+        "user": {
+          "blocked": "המשתמש נחסם"
         }
+      },
+      "referencePointConfidences": {
+        "low": "נמוכה",
+        "medium": "בינונית",
+        "high": "גבוהה"
+      },
+      "referencePointTypes": {
+        "ipp": "IPP (נקודת תכנון ראשונית)",
+        "pls": "PLS (נקודה בה נראה לאחרונה)",
+        "lkp": "LKP (מיקום ידוע אחרון)",
+        "family-report": "דיווח משפחה",
+        "verified-finding": "ממצא מאומת",
+        "other": "אחר"
       },
       "roles": {
         "system-administrator": "מנהל מערכת",
@@ -688,6 +1017,14 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "gap": "פער במסלול",
         "over-foot-speed": "מהיר ממהירות הליכה"
       },
+      "sensitivity": {
+        "standard": "רגיל",
+        "sensitive": "רגיש"
+      },
+      "sensitivityLevels": {
+        "standard": "רגיל",
+        "sensitive": "רגיש"
+      },
       "source": {
         "identity": "זהות"
       },
@@ -697,9 +1034,15 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       },
       "state": {
         "open": "פתוח",
-        "scanning": "סורק",
+        "closed": "סגור",
+        "pending-approval": "ממתין לאישור",
+        "awaiting-team": "ממתין לצוות",
         "joined": "הצטרף",
-        "checked-out": "סיים ויצא"
+        "scanning": "סורק",
+        "paused": "מושהה",
+        "checked-out": "סיים ויצא",
+        "removed": "הוסר",
+        "rejected": "נדחה"
       },
       "status": {
         "received": "התקבל",
@@ -716,6 +1059,14 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "coverage": "כיסוי",
         "operations": "תפעול",
         "telemetry": "טלמטריה"
+      },
+      "subStatus": {
+        "demobilizing": "בפירוק כוחות"
+      },
+      "subjectOutcomes": {
+        "found-alive": "נמצא חי",
+        "found-deceased": "נמצא ללא רוח חיים",
+        "other": "אחר"
       },
       "targetState": {
         "scanning": "סורק"
@@ -746,7 +1097,36 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "purge-incident-data": "מחיקת נתוני אירוע",
         "check-out-confirmed": "יציאה אושרה",
         "priority-event-resolved": "אירוע עדיפות טופל",
-        "user-blocked": "משתמש נחסם"
+        "user-blocked": "משתמש נחסם",
+        "adult": "מבוגר",
+        "child": "ילד",
+        "elderly-dementia": "קשיש / דמנציה",
+        "other": "אחר",
+        "ipp": "IPP",
+        "pls": "PLS",
+        "lkp": "LKP",
+        "family-report": "דיווח משפחה",
+        "verified-finding": "ממצא מאומת",
+        "incident-opened": "פתיחת אירוע",
+        "incident-details-changed": "עדכון פרטי אירוע",
+        "search-area-changed": "שינוי אזור חיפוש",
+        "coverage-settings-changed": "שינוי הגדרות כיסוי",
+        "search-ended": "סיום חיפוש",
+        "incident-closed": "סגירת אירוע",
+        "incident-close-overridden": "עקיפת חסימת סגירת אירוע",
+        "reference-point-added": "הוספת נקודת ייחוס",
+        "reference-point-changed": "עדכון נקודת ייחוס",
+        "reference-point-moved": "הזזת נקודת ייחוס",
+        "subject-added": "הוספת נעדר",
+        "subject-changed": "עדכון פרטי נעדר",
+        "subject-photo-changed": "עדכון תמונת נעדר",
+        "subject-photo-removed": "הסרת תמונת נעדר",
+        "subject-sensitive-fields-changed": "עדכון שדות רגישים של נעדר",
+        "subject-resolved": "עדכון תוצאת נעדר",
+        "participation-created": "הצטרפות משתתף",
+        "participation-state-changed": "שינוי מצב משתתף",
+        "manual-entry": "רשומה ידנית",
+        "correction": "תיקון"
       }
     },
     "common": {
