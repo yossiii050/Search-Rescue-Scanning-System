@@ -23,6 +23,8 @@ public sealed partial class ExampleRoundTripTests
     public static IEnumerable<object[]> ValidExamples() =>
         Directory.GetFiles(ExamplesDir(), "*.json")
             .Where(f => !f.EndsWith(".invalid.json", StringComparison.Ordinal))
+            // An explicit null ("clear this field") cannot be told from an absent field by a generated record; PATCH handlers read the raw body.
+            .Where(f => !f.Contains(".null-clears.", StringComparison.Ordinal))
             .Select(f => Path.GetFileName(f))
             .Order(StringComparer.Ordinal)
             .Select(f => new object[] { f });

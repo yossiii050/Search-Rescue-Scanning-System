@@ -42,7 +42,9 @@ const parentPath = (path) => path.slice(0, path.lastIndexOf('/'));
 // keys are real names there.
 const NAME_MAPS =
   /\/(properties|\$defs|definitions|paths|responses|content|components|schemas|parameters|securitySchemes|channels|operations|messages|servers)$/;
-const isNameMap = (path) => NAME_MAPS.test(path);
+// A path item is a map of HTTP methods: adding a method to an existing path is additive (S5-02).
+const PATH_ITEM = /^#\/paths\/[^/]+$/;
+const isNameMap = (path) => NAME_MAPS.test(path) || PATH_ITEM.test(path);
 
 /** @returns {string[]} breaking changes found when going from `oldDoc` to `newDoc` */
 export function diffContracts(oldDoc, newDoc) {

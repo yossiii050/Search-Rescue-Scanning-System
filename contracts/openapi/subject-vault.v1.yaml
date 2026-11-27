@@ -1,0 +1,161 @@
+openapi: 3.1.0
+info:
+  title: Subject Vault API
+  version: 1.0.0
+  summary: Sensitive subject fields and their access record.
+  description: |
+    Provider-owned contract of `subject-vault` (ICD-006, ADR-0022). Sensitive subject fields exist only here
+    and never in `operations`, the live feed, or the event log (FR-1006). Errors are RFC 9457 Problem Details
+    with a machine-readable `reasonCode` (ADR-0004).
+servers:
+  - url: /
+    description: Through the edge gateway
+tags:
+  - name: Sensitive
+    description: Sensitive subject fields (ICD-006 section 1)
+security:
+  - bearerAuth: []
+paths:
+  /v1/subjects/{subjectId}/sensitive:
+    get:
+      tags:
+        - Sensitive
+      operationId: getSensitiveFields
+      summary: Read the sensitive fields
+      description: 'Writes one access record (FR-1007 AC 1); allowed on closed incidents (FR-1011). `Cache-Control: no-store`. Requires `subjects.sensitive.view`.'
+      parameters:
+        - name: subjectId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/subject-vault.schema.json#/$defs/SensitiveSubjectData
+        '401': &id002
+          $ref: '#/components/responses/Unauthorized'
+        '403': &id003
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: 'Not found. `reasonCode`: `subject.not-found`.'
+          content: &id001
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+    put:
+      tags:
+        - Sensitive
+      operationId: putSensitiveFields
+      summary: Replace the sensitive fields
+      description: FR-208 AC 1, FR-209. The response carries no values. Requires `subjects.manage`.
+      parameters:
+        - name: subjectId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/subject-vault.schema.json#/$defs/PutSensitiveRequest
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/subject-vault.schema.json#/$defs/SensitiveWriteResult
+        '400':
+          description: 'Malformed body. `reasonCode`: `request.schema-invalid`.'
+          content: *id001
+        '401': *id002
+        '403': *id003
+        '404':
+          description: 'Not found. `reasonCode`: `subject.not-found`.'
+          content: *id001
+        '409':
+          description: '`expectedVersion` differs from the current version. `reasonCode`: `concurrency.version-conflict`.'
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - $ref: ../schemas/common.schema.json#/$defs/Problem
+                  - type: object
+                    properties:
+                      data:
+                        $ref: ../schemas/operations.schema.json#/$defs/VersionConflictData
+                        x-classification: Internal
+        '422':
+          description: '`incident.not-open`: the incident is closed (FR-214 AC 1).'
+          content: *id001
+  /v1/subjects/{subjectId}/sensitive-access:
+    get:
+      tags:
+        - Sensitive
+      operationId: listSensitiveAccess
+      summary: Access record of one subject
+      description: Newest first (FR-1007). Requires `subjects.sensitive.audit`.
+      parameters:
+        - name: subjectId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/subject-vault.schema.json#/$defs/SensitiveAccessPage
+        '401': *id002
+        '403': *id003
+        '404':
+          description: 'Not found. `reasonCode`: `subject.not-found`.'
+          content: *id001
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: |
+        OIDC access token of the Keycloak realm `sar` (ADR-0007). The development-only scheme
+        remains only in the `Development` environment and in tests.
+  responses:
+    Unauthorized:
+      description: 'Refresh the token and retry. `reasonCode`: `auth.unauthenticated`.'
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Problem
+    Forbidden:
+      description: 'Missing `c2.view` or no access to the incident. `reasonCode`, for example `auth.capability-missing`.'
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Problem
+    NotFound:
+      description: Unknown incident. `reasonCode`, for example `incident.not-found`.
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Problem

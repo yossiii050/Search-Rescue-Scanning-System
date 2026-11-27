@@ -151,3 +151,12 @@ test('an optional parameter, a new path, a new response, and oneOf alternatives 
   next.paths['/v1/a'].post.operationId = 'doIt';
   assert.deepEqual(diffContracts(old, next), []);
 });
+
+test('adding an HTTP method to an existing path is additive, removing one is breaking', () => {
+  const before = { paths: { '/v1/things': { post: { operationId: 'create' } } } };
+  const added = {
+    paths: { '/v1/things': { post: { operationId: 'create' }, get: { operationId: 'list' } } },
+  };
+  assert.deepEqual(diffContracts(before, added), []);
+  assert.equal(diffContracts(added, before).length, 1);
+});

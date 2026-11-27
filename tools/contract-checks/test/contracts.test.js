@@ -175,13 +175,17 @@ test('provider specs expose the snapshot endpoints and afterSeq is optional (OQ-
     '/v1/c2/incidents/{incidentId}/tracks',
   ]);
   // Sprint 2 adds the minimal operations API (ICD-004) next to the snapshot.
-  assert.deepEqual(Object.keys(spec('operations').paths), [
+  // Sprint 5 (ICD-004 v0.4) adds paths; the Sprint 2 and 3 paths stay (additive changes only).
+  const operationsPaths = Object.keys(spec('operations').paths);
+  for (const path of [
     '/v1/c2/incidents/{incidentId}/operations-snapshot',
     '/v1/incidents',
     '/v1/incidents/{incidentId}/coverage-settings',
     '/v1/incidents/{incidentId}/simulated-participations',
     '/v1/participations/{participationId}/state',
-  ]);
+  ]) {
+    assert.ok(operationsPaths.includes(path), `${path} must stay`);
+  }
   const pull = spec('telemetry').paths['/v1/telemetry/downlink'].get.parameters;
   assert.equal(pull.find((p) => p.name === 'afterSeq').required, false);
   assert.equal(pull.find((p) => p.name === 'participationId').required, true);

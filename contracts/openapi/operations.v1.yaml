@@ -4,8 +4,8 @@ info:
   version: 1.0.0
   summary: Operations snapshot for the C2.
   description: |
-    Provider-owned contract of `operations` (ICD-002 section 4, ICD-004). It contains the C2
-    snapshot endpoint and the minimal Sprint 2 API: open an incident, create a simulated
+    Provider-owned contract of `operations` (ICD-002 section 4, ICD-004 up to v0.4). It contains the C2
+    snapshot endpoint, the minimal Sprint 2 API, and the Sprint 5 incident-management endpoints (incident list, lookup, edit, search area, catalogs, reference points, subjects and photo, end search, accountability, close, event log): open an incident, create a simulated
     participation, change a participation state. Further endpoints are added by later sprints
     (additive changes within v1). The response schema of the snapshot is shared with the live feed
     (`c2.schema.json`).
@@ -20,6 +20,14 @@ tags:
     description: Incident commands (ICD-004)
   - name: Participations
     description: Participation commands (ICD-004)
+  - name: ReferencePoints
+    description: Reference points (ICD-004 section 1.9)
+  - name: Subjects
+    description: Subjects and photos (ICD-004 section 1.10)
+  - name: Lifecycle
+    description: End search, accountability, close (ICD-004 section 1.11)
+  - name: EventLog
+    description: Incident event log (ICD-004 section 1.12)
 security:
   - bearerAuth: []
 paths:
@@ -52,6 +60,46 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
   /v1/incidents:
+    get:
+      tags:
+        - Incidents
+      operationId: listIncidents
+      summary: Incident list
+      description: Newest `openedAt` first (FR-216). Requires `incidents.view`.
+      parameters:
+        - name: state
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - open
+              - closed
+          description: Both when absent.
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/operations.schema.json#/$defs/IncidentListPage
+        '401': &id001
+          $ref: '#/components/responses/Unauthorized'
+        '403': &id002
+          $ref: '#/components/responses/Forbidden'
     post:
       tags: [Incidents]
       operationId: openIncident
@@ -288,6 +336,757 @@ paths:
             application/problem+json:
               schema:
                 $ref: ../schemas/common.schema.json#/$defs/Problem
+  /v1/incidents/{incidentId}:
+    get:
+      tags:
+        - Incidents
+      operationId: getIncident
+      summary: One incident
+      description: FR-216 AC 2; also the lookup of `realtime-gateway` on a cache miss (ICD-002 section 2.2 rule 3). Requires `incidents.view`.
+      parameters:
+        - name: incidentId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/operations.schema.json#/$defs/IncidentListItem
+        '401': *id001
+        '403': *id002
+        '404':
+          description: 'Not found. `reasonCode`: `incident.not-found`.'
+          content: &id003
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+    patch:
+      tags:
+        - Incidents
+      operationId: editIncident
+      summary: Edit name, type, sensitivity
+      description: 'FR-204. `mode` is not editable (FR-202 AC 2): a body containing `mode` is `400 request.schema-invalid`. Requires `incidents.edit`.'
+      parameters:
+        - name: incidentId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/operations.schema.json#/$defs/EditIncidentRequest
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/c2.schema.json#/$defs/IncidentSummary
+        '400':
+          description: 'Malformed body. `reasonCode`: `request.schema-invalid`.'
+          content: *id003
+        '401': *id001
+        '403': *id002
+        '404':
+          description: 'Not found. `reasonCode`: `incident.not-found`.'
+          content: *id003
+        '409':
+          description: '`expectedVersion` differs from the current version. `reasonCode`: `concurrency.version-conflict`; the Problem `data` member carries `VersionConflictData` (ADR-0015 rule 3).'
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - $ref: ../schemas/common.schema.json#/$defs/Problem
+                  - type: object
+                    properties:
+                      data:
+                        $ref: ../schemas/operations.schema.json#/$defs/VersionConflictData
+                        x-classification: Internal
+        '422':
+          description: '`incident.not-open`: the incident is closed (FR-214 AC 1). Or `catalog.unknown-code` (`data`: `CatalogUnknownCodeData`).'
+          content: *id003
+  /v1/incidents/{incidentId}/search-area:
+    put:
+      tags:
+        - Incidents
+      operationId: changeSearchArea
+      summary: Change the search-area radius
+      description: FR-207. Requires `incidents.searcharea.edit`.
+      parameters:
+        - name: incidentId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/operations.schema.json#/$defs/ChangeSearchAreaRequest
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/c2.schema.json#/$defs/IncidentSummary
+        '400':
+          description: 'Malformed body. `reasonCode`: `request.schema-invalid`.'
+          content: *id003
+        '401': *id001
+        '403': *id002
+        '404':
+          description: 'Not found. `reasonCode`: `incident.not-found`.'
+          content: *id003
+        '409':
+          description: '`expectedVersion` differs from the current version. `reasonCode`: `concurrency.version-conflict`; the Problem `data` member carries `VersionConflictData` (ADR-0015 rule 3).'
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - $ref: ../schemas/common.schema.json#/$defs/Problem
+                  - type: object
+                    properties:
+                      data:
+                        $ref: ../schemas/operations.schema.json#/$defs/VersionConflictData
+                        x-classification: Internal
+        '422':
+          description: '`incident.not-open`: the incident is closed (FR-214 AC 1). `search-area.out-of-range`; `search-area.shape-not-supported` (FR-207 AC 4).'
+          content: *id003
+  /v1/catalogs:
+    get:
+      tags:
+        - Incidents
+      operationId: getCatalogs
+      summary: Catalog codes and search-area limits
+      description: Codes only (ADR-0017). Requires `c2.view`.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/operations.schema.json#/$defs/Catalogs
+        '401': *id001
+        '403': *id002
+  /v1/incidents/{incidentId}/reference-points:
+    post:
+      tags:
+        - ReferencePoints
+      operationId: addReferencePoint
+      summary: Add a reference point
+      description: FR-206. Idempotent by `requestId`. Requires `incidents.refpoints.manage`.
+      parameters:
+        - name: incidentId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/operations.schema.json#/$defs/CreateReferencePointRequest
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/operations.schema.json#/$defs/ReferencePoint
+        '400':
+          description: 'Malformed body. `reasonCode`: `request.schema-invalid`.'
+          content: *id003
+        '401': *id001
+        '403': *id002
+        '404':
+          description: 'Not found. `reasonCode`: `incident.not-found`.'
+          content: *id003
+        '422':
+          description: '`incident.not-open`: the incident is closed (FR-214 AC 1). Or `catalog.unknown-code`.'
+          content: *id003
+  /v1/reference-points/{referencePointId}:
+    patch:
+      tags:
+        - ReferencePoints
+      operationId: editReferencePoint
+      summary: Edit or move a reference point
+      description: FR-206. Moving the primary moves the search-area center and publishes `incident-updated` in the same transaction. Requires `incidents.refpoints.manage`.
+      parameters:
+        - name: referencePointId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/operations.schema.json#/$defs/EditReferencePointRequest
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/operations.schema.json#/$defs/ReferencePoint
+        '400':
+          description: 'Malformed body. `reasonCode`: `request.schema-invalid`.'
+          content: *id003
+        '401': *id001
+        '403': *id002
+        '404':
+          description: 'Not found. `reasonCode`: `reference-point.not-found`.'
+          content: *id003
+        '409':
+          description: '`expectedVersion` differs from the current version. `reasonCode`: `concurrency.version-conflict`; the Problem `data` member carries `VersionConflictData` (ADR-0015 rule 3).'
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - $ref: ../schemas/common.schema.json#/$defs/Problem
+                  - type: object
+                    properties:
+                      data:
+                        $ref: ../schemas/operations.schema.json#/$defs/VersionConflictData
+                        x-classification: Internal
+        '422':
+          description: '`incident.not-open`: the incident is closed (FR-214 AC 1). Or `catalog.unknown-code`.'
+          content: *id003
+  /v1/incidents/{incidentId}/subjects:
+    get:
+      tags:
+        - Subjects
+      operationId: listSubjects
+      summary: Subjects of the incident
+      description: Filtered by tier (FR-1001). Requires `subjects.view.basic`.
+      parameters:
+        - name: incidentId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/operations.schema.json#/$defs/SubjectList
+        '401': *id001
+        '403': *id002
+        '404':
+          description: 'Not found. `reasonCode`: `incident.not-found`.'
+          content: *id003
+    post:
+      tags:
+        - Subjects
+      operationId: addSubject
+      summary: Add a subject
+      description: FR-208. At most 20 per incident. Requires `subjects.manage`.
+      parameters:
+        - name: incidentId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/operations.schema.json#/$defs/CreateSubjectRequest
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/operations.schema.json#/$defs/Subject
+        '400':
+          description: 'Malformed body. `reasonCode`: `request.schema-invalid`.'
+          content: *id003
+        '401': *id001
+        '403': *id002
+        '404':
+          description: 'Not found. `reasonCode`: `incident.not-found`.'
+          content: *id003
+        '422':
+          description: '`incident.not-open`: the incident is closed (FR-214 AC 1). Or `subjects.limit-reached`.'
+          content: *id003
+  /v1/subjects/{subjectId}:
+    patch:
+      tags:
+        - Subjects
+      operationId: editSubject
+      summary: Edit non-sensitive fields
+      description: FR-209. Requires `subjects.manage`.
+      parameters:
+        - name: subjectId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/operations.schema.json#/$defs/EditSubjectRequest
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/operations.schema.json#/$defs/Subject
+        '400':
+          description: 'Malformed body. `reasonCode`: `request.schema-invalid`.'
+          content: *id003
+        '401': *id001
+        '403': *id002
+        '404':
+          description: 'Not found. `reasonCode`: `subject.not-found`.'
+          content: *id003
+        '409':
+          description: '`expectedVersion` differs from the current version. `reasonCode`: `concurrency.version-conflict`; the Problem `data` member carries `VersionConflictData` (ADR-0015 rule 3).'
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - $ref: ../schemas/common.schema.json#/$defs/Problem
+                  - type: object
+                    properties:
+                      data:
+                        $ref: ../schemas/operations.schema.json#/$defs/VersionConflictData
+                        x-classification: Internal
+        '422':
+          description: '`incident.not-open`: the incident is closed (FR-214 AC 1).'
+          content: *id003
+  /v1/subjects/{subjectId}/resolve:
+    post:
+      tags:
+        - Subjects
+      operationId: resolveSubject
+      summary: Resolve a subject
+      description: FR-210. Requires `subjects.resolve`.
+      parameters:
+        - name: subjectId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/operations.schema.json#/$defs/ResolveSubjectRequest
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/operations.schema.json#/$defs/Subject
+        '400':
+          description: 'Malformed body. `reasonCode`: `request.schema-invalid`.'
+          content: *id003
+        '401': *id001
+        '403': *id002
+        '404':
+          description: 'Not found. `reasonCode`: `subject.not-found`.'
+          content: *id003
+        '409':
+          description: '`expectedVersion` differs from the current version. `reasonCode`: `concurrency.version-conflict`; the Problem `data` member carries `VersionConflictData` (ADR-0015 rule 3).'
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - $ref: ../schemas/common.schema.json#/$defs/Problem
+                  - type: object
+                    properties:
+                      data:
+                        $ref: ../schemas/operations.schema.json#/$defs/VersionConflictData
+                        x-classification: Internal
+        '422':
+          description: '`incident.not-open`: the incident is closed (FR-214 AC 1). `subject.already-resolved`; `subject.outcome-text-required`; `catalog.unknown-code`.'
+          content: *id003
+  /v1/subjects/{subjectId}/photo:
+    put:
+      tags:
+        - Subjects
+      operationId: putSubjectPhoto
+      summary: Upload the photo
+      description: At most 5 MB; re-encoded to JPEG, at most 1024 px, metadata removed (ADR-0022 rules 11-13). Requires `subjects.manage`.
+      parameters:
+        - name: subjectId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+      requestBody:
+        required: true
+        content:
+          image/jpeg:
+            schema:
+              type: string
+              format: binary
+          image/png:
+            schema:
+              type: string
+              format: binary
+          image/webp:
+            schema:
+              type: string
+              format: binary
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/operations.schema.json#/$defs/Subject
+        '401': *id001
+        '403': *id002
+        '404':
+          description: 'Not found. `reasonCode`: `subject.not-found`.'
+          content: *id003
+        '413':
+          description: '`photo.too-large` (over 5 MB).'
+          content: *id003
+        '415':
+          description: '`photo.unsupported-type`.'
+          content: *id003
+        '422':
+          description: '`incident.not-open`: the incident is closed (FR-214 AC 1). `photo.undecodable`.'
+          content: *id003
+    delete:
+      tags:
+        - Subjects
+      operationId: deleteSubjectPhoto
+      summary: Remove the photo
+      description: Requires `subjects.manage`.
+      parameters:
+        - name: subjectId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/operations.schema.json#/$defs/Subject
+        '401': *id001
+        '403': *id002
+        '404':
+          description: 'Not found. `reasonCode`: `subject.not-found`.'
+          content: *id003
+        '422':
+          description: '`incident.not-open`: the incident is closed (FR-214 AC 1).'
+          content: *id003
+    get:
+      tags:
+        - Subjects
+      operationId: getSubjectPhoto
+      summary: Photo (JPEG)
+      description: Requires `subjects.view.basic`. `ETag` = `photoVersion`.
+      parameters:
+        - name: subjectId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+      responses:
+        '200':
+          description: JPEG image.
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: '`photo.not-found` or `subject.not-found`.'
+          content: *id003
+  /v1/incidents/{incidentId}/end-search:
+    post:
+      tags:
+        - Lifecycle
+      operationId: endSearch
+      summary: End the search
+      description: 'FR-211 subset: `subStatus = demobilizing`; new joins are rejected. Requires `incidents.endsearch`.'
+      parameters:
+        - name: incidentId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/operations.schema.json#/$defs/EndSearchRequest
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/c2.schema.json#/$defs/IncidentSummary
+        '400':
+          description: 'Malformed body. `reasonCode`: `request.schema-invalid`.'
+          content: *id003
+        '401': *id001
+        '403': *id002
+        '404':
+          description: 'Not found. `reasonCode`: `incident.not-found`.'
+          content: *id003
+        '409':
+          description: '`expectedVersion` differs from the current version. `reasonCode`: `concurrency.version-conflict`; the Problem `data` member carries `VersionConflictData` (ADR-0015 rule 3).'
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - $ref: ../schemas/common.schema.json#/$defs/Problem
+                  - type: object
+                    properties:
+                      data:
+                        $ref: ../schemas/operations.schema.json#/$defs/VersionConflictData
+                        x-classification: Internal
+        '422':
+          description: '`incident.not-open`: the incident is closed (FR-214 AC 1). `incident.already-demobilizing`.'
+          content: *id003
+  /v1/incidents/{incidentId}/accountability:
+    get:
+      tags:
+        - Lifecycle
+      operationId: getAccountability
+      summary: Accountability list
+      description: 'FR-212: every participation not in a terminal state. Requires `accountability.view`.'
+      parameters:
+        - name: incidentId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/operations.schema.json#/$defs/AccountabilityList
+        '401': *id001
+        '403': *id002
+        '404':
+          description: 'Not found. `reasonCode`: `incident.not-found`.'
+          content: *id003
+  /v1/incidents/{incidentId}/close:
+    post:
+      tags:
+        - Lifecycle
+      operationId: closeIncident
+      summary: Close the incident
+      description: 'FR-213, FR-214. Without `override` a non-empty accountability list is `409 incident.accountability-not-empty` (`data`: `AccountabilityNotEmptyData`). With `override` the caller needs `incidents.close.override`. Requires `incidents.close`.'
+      parameters:
+        - name: incidentId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/operations.schema.json#/$defs/CloseIncidentRequest
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/c2.schema.json#/$defs/IncidentSummary
+        '400':
+          description: 'Malformed body. `reasonCode`: `request.schema-invalid`.'
+          content: *id003
+        '401': *id001
+        '403': *id002
+        '404':
+          description: 'Not found. `reasonCode`: `incident.not-found`.'
+          content: *id003
+        '409':
+          description: '`concurrency.version-conflict` (`data`: `VersionConflictData`) or `incident.accountability-not-empty` (`data`: `AccountabilityNotEmptyData`).'
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - $ref: ../schemas/common.schema.json#/$defs/Problem
+                  - type: object
+                    properties:
+                      data:
+                        $ref: ../schemas/operations.schema.json#/$defs/AccountabilityNotEmptyData
+                        x-classification: Personal
+        '422':
+          description: '`incident.not-open`: the incident is closed (FR-214 AC 1). `catalog.unknown-code`.'
+          content: *id003
+  /v1/incidents/{incidentId}/log:
+    get:
+      tags:
+        - EventLog
+      operationId: getLog
+      summary: Event log page
+      description: FR-901, FR-905, FR-906. Filters combine with AND (`type` values with OR); newest first. Requires `log.view`.
+      parameters:
+        - name: incidentId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+        - name: type
+          in: query
+          required: false
+          schema:
+            type: array
+            items:
+              type: string
+        - name: actor
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: from
+          in: query
+          required: false
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/TimeInput
+        - name: to
+          in: query
+          required: false
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/TimeInput
+        - name: beforeSeq
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 100
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/operations.schema.json#/$defs/LogPage
+        '401': *id001
+        '403': *id002
+        '404':
+          description: 'Not found. `reasonCode`: `incident.not-found`.'
+          content: *id003
+    post:
+      tags:
+        - EventLog
+      operationId: addLogEntry
+      summary: Manual entry
+      description: FR-903. Requires `log.write`.
+      parameters:
+        - name: incidentId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/operations.schema.json#/$defs/CreateLogEntryRequest
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/operations.schema.json#/$defs/LogEntry
+        '400':
+          description: 'Malformed body. `reasonCode`: `request.schema-invalid`.'
+          content: *id003
+        '401': *id001
+        '403': *id002
+        '404':
+          description: 'Not found. `reasonCode`: `incident.not-found`.'
+          content: *id003
+        '422':
+          description: '`incident.not-open`: the incident is closed (FR-214 AC 1).'
+          content: *id003
+  /v1/incidents/{incidentId}/log/{entryId}/corrections:
+    post:
+      tags:
+        - EventLog
+      operationId: correctLogEntry
+      summary: Correct a log entry
+      description: 'FR-904 AC 2: appends a `correction` entry; the original is never changed. Requires `log.write`.'
+      parameters:
+        - name: incidentId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+        - name: entryId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/operations.schema.json#/$defs/CorrectLogEntryRequest
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/operations.schema.json#/$defs/LogEntry
+        '400':
+          description: 'Malformed body. `reasonCode`: `request.schema-invalid`.'
+          content: *id003
+        '401': *id001
+        '403': *id002
+        '404':
+          description: 'Not found. `reasonCode`: `log-entry.not-found`.'
+          content: *id003
+        '422':
+          description: '`incident.not-open`: the incident is closed (FR-214 AC 1).'
+          content: *id003
 components:
   securitySchemes:
     bearerAuth:

@@ -1,0 +1,12 @@
+{
+  "sensitiveBackground": "Fictional background",
+  "contacts": [
+    {
+      "name": "Fictional Parent",
+      "relation": "mother",
+      "phone": "+972500000001",
+      "notes": "Fictional exercise data"
+    }
+  ],
+  "expectedVersion": 0
+}

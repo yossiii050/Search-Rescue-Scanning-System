@@ -21,6 +21,7 @@ dotnet test libs/contracts/Sar.Contracts.sln
 
 - **Time (OQ-007):** every `date-time` property uses `ContractTimeConverter`: any RFC 3339 input (any precision and offset) is normalized to UTC milliseconds; output is always `yyyy-MM-ddTHH:mm:ss.fffZ`; out-of-range values are rejected.
 - **Not generated:** validation keywords (ranges, patterns, `dependentRequired`), `if/then` rules, and non-string `const` values (for example `isEstimate`). The JSON Schemas and `npm run lint -w @sar/contract-checks` enforce them; generated models do not.
+- **Explicit null:** `PATCH` bodies where `null` clears a field (`EditSubjectRequest`, `EditReferencePointRequest`) cannot be told from an absent field by a generated record; servers read those bodies as raw JSON, and their examples are named `*.null-clears.json` and skipped by the round-trip test.
 - **Pass-through:** GeoJSON geometry, `Position`, and free-form objects are `JsonElement`.
 - **Not supported yet:** the `Content-Encoding: gzip` header of the upload endpoints (the generated client sends uncompressed JSON), unknown live message types (deserialization fails; the C2 is not a .NET client).
 - **Round trip:** `ExampleRoundTripTests` deserializes and re-serializes every valid file in `contracts/examples/` and compares the documents.

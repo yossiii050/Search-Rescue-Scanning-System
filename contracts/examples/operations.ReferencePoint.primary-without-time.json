@@ -1,0 +1,11 @@
+{
+  "referencePointId": "6d2e3f40-5b6c-4d7e-9f80-0b1c2d3e4f12",
+  "incidentId": "0b8f4f0a-5f0e-4c2b-9d7e-1a2b3c4d5e01",
+  "type": "ipp",
+  "location": {
+    "lat": 31.012,
+    "lon": 34.951
+  },
+  "isPrimary": true,
+  "version": 1
+}

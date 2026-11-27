@@ -1,0 +1,12 @@
+{
+  "text": "Dog team returned",
+  "location": {
+    "lat": 31.01,
+    "lon": 34.95
+  },
+  "ref": {
+    "kind": "participation",
+    "id": "7d3f9c1e-2a4b-4e6f-8a9b-0c1d2e3f4a02"
+  },
+  "requestId": "9f506172-7d8e-4f90-b1a2-2d3e4f5a6b14"
+}

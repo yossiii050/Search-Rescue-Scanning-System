@@ -86,6 +86,53 @@ namespace Sar.Contracts;
     }
 
     /// <summary>
+    /// Participation that is not accounted for (ICD-004 section 1.11, FR-212).
+    /// </summary>
+    public sealed partial record AccountabilityItem
+    {
+        [JsonPropertyName("participationId")]
+        public required Guid ParticipationId { get; init; }
+
+        [JsonPropertyName("displayName")]
+        public required string DisplayName { get; init; }
+
+        [JsonPropertyName("state")]
+        public required string State { get; init; }
+
+        [JsonPropertyName("isSimulated")]
+        public required bool IsSimulated { get; init; }
+
+        [JsonPropertyName("teamId")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public Guid? TeamId { get; init; }
+
+        /// <summary>
+        /// Absent for simulated participations.
+        /// </summary>
+        [JsonPropertyName("phone")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Phone { get; init; }
+    }
+
+    /// <summary>
+    /// Response of `GET /v1/incidents/{incidentId}/accountability`.
+    /// </summary>
+    public sealed partial record AccountabilityList
+    {
+        [JsonPropertyName("items")]
+        public required IReadOnlyList<AccountabilityItem> Items { get; init; }
+    }
+
+    /// <summary>
+    /// `data` of `409 incident.accountability-not-empty` (FR-213 AC 1).
+    /// </summary>
+    public sealed partial record AccountabilityNotEmptyData
+    {
+        [JsonPropertyName("unaccounted")]
+        public required IReadOnlyList<UnaccountedParticipation> Unaccounted { get; init; }
+    }
+
+    /// <summary>
     /// An append-only administrative audit entry (FR-115, ICD-005 section 1.5).
     /// </summary>
     public sealed partial record AuditEntry
@@ -203,6 +250,48 @@ namespace Sar.Contracts;
     }
 
     /// <summary>
+    /// Response of `GET /v1/catalogs`: codes only (ADR-0017). Every catalog is deployment configuration (NFR-1103).
+    /// </summary>
+    public sealed partial record Catalogs
+    {
+        [JsonPropertyName("incidentTypes")]
+        public required IReadOnlyList<string> IncidentTypes { get; init; }
+
+        [JsonPropertyName("sensitivityLevels")]
+        public required IReadOnlyList<string> SensitivityLevels { get; init; }
+
+        [JsonPropertyName("referencePointTypes")]
+        public required IReadOnlyList<string> ReferencePointTypes { get; init; }
+
+        [JsonPropertyName("referencePointConfidences")]
+        public required IReadOnlyList<string> ReferencePointConfidences { get; init; }
+
+        [JsonPropertyName("subjectOutcomes")]
+        public required IReadOnlyList<string> SubjectOutcomes { get; init; }
+
+        [JsonPropertyName("incidentOutcomes")]
+        public required IReadOnlyList<string> IncidentOutcomes { get; init; }
+
+        [JsonPropertyName("logEntryTypes")]
+        public required IReadOnlyList<string> LogEntryTypes { get; init; }
+
+        [JsonPropertyName("searchArea")]
+        public required SearchAreaLimits SearchArea { get; init; }
+    }
+
+    /// <summary>
+    /// `data` of `422 catalog.unknown-code`.
+    /// </summary>
+    public sealed partial record CatalogUnknownCodeData
+    {
+        [JsonPropertyName("field")]
+        public required string Field { get; init; }
+
+        [JsonPropertyName("value")]
+        public required string Value { get; init; }
+    }
+
+    /// <summary>
     /// Body of `PUT /v1/incidents/{incidentId}/coverage-settings` (ICD-004 section 1.6).
     /// </summary>
     public sealed partial record ChangeCoverageSettingsRequest
@@ -230,6 +319,21 @@ namespace Sar.Contracts;
 
         /// <summary>
         /// Optimistic concurrency (ADR-0015 rule 2).
+        /// </summary>
+        [JsonPropertyName("expectedVersion")]
+        public required long ExpectedVersion { get; init; }
+    }
+
+    /// <summary>
+    /// Body of `PUT /v1/incidents/{incidentId}/search-area` (ICD-004 section 1.8).
+    /// </summary>
+    public sealed partial record ChangeSearchAreaRequest
+    {
+        [JsonPropertyName("shape")]
+        public required SearchAreaShape Shape { get; init; }
+
+        /// <summary>
+        /// ADR-0015 rule 2: the version the caller last saw.
         /// </summary>
         [JsonPropertyName("expectedVersion")]
         public required long ExpectedVersion { get; init; }
@@ -265,6 +369,41 @@ namespace Sar.Contracts;
         [JsonPropertyName("osVersion")]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string? OsVersion { get; init; }
+    }
+
+    /// <summary>
+    /// Body of `POST /v1/incidents/{incidentId}/close` (ICD-004 section 1.11).
+    /// </summary>
+    public sealed partial record CloseIncidentRequest
+    {
+        /// <summary>
+        /// Incident outcome code (catalog).
+        /// </summary>
+        [JsonPropertyName("outcome")]
+        public required string Outcome { get; init; }
+
+        [JsonPropertyName("outcomeText")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? OutcomeText { get; init; }
+
+        [JsonPropertyName("override")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public CloseOverride? Override { get; init; }
+
+        /// <summary>
+        /// ADR-0015 rule 2: the version the caller last saw.
+        /// </summary>
+        [JsonPropertyName("expectedVersion")]
+        public required long ExpectedVersion { get; init; }
+    }
+
+    /// <summary>
+    /// Override of the accountability check (FR-213 AC 2).
+    /// </summary>
+    public sealed partial record CloseOverride
+    {
+        [JsonPropertyName("reason")]
+        public required string Reason { get; init; }
     }
 
     /// <summary>
@@ -361,6 +500,45 @@ namespace Sar.Contracts;
         [JsonPropertyName("sourceFlags")]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public IReadOnlyList<string>? SourceFlags { get; init; }
+    }
+
+    /// <summary>
+    /// Contact person of a subject (ICD-006 section 1.2).
+    /// </summary>
+    public sealed partial record Contact
+    {
+        [JsonPropertyName("name")]
+        public required string Name { get; init; }
+
+        [JsonPropertyName("relation")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Relation { get; init; }
+
+        /// <summary>
+        /// E.164.
+        /// </summary>
+        [JsonPropertyName("phone")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Phone { get; init; }
+
+        [JsonPropertyName("notes")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Notes { get; init; }
+    }
+
+    /// <summary>
+    /// Body of `POST /v1/incidents/{incidentId}/log/{entryId}/corrections` (ICD-004 section 1.12).
+    /// </summary>
+    public sealed partial record CorrectLogEntryRequest
+    {
+        [JsonPropertyName("text")]
+        public required string Text { get; init; }
+
+        /// <summary>
+        /// Client-generated idempotency key; a repeated `requestId` returns the original result.
+        /// </summary>
+        [JsonPropertyName("requestId")]
+        public required Guid RequestId { get; init; }
     }
 
     /// <summary>
@@ -680,6 +858,29 @@ namespace Sar.Contracts;
     }
 
     /// <summary>
+    /// Body of `POST /v1/incidents/{incidentId}/log` (ICD-004 section 1.12).
+    /// </summary>
+    public sealed partial record CreateLogEntryRequest
+    {
+        [JsonPropertyName("text")]
+        public required string Text { get; init; }
+
+        [JsonPropertyName("location")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public LatLon? Location { get; init; }
+
+        [JsonPropertyName("ref")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public LogRef? Ref { get; init; }
+
+        /// <summary>
+        /// Client-generated idempotency key; a repeated `requestId` returns the original result.
+        /// </summary>
+        [JsonPropertyName("requestId")]
+        public required Guid RequestId { get; init; }
+    }
+
+    /// <summary>
     /// Body of `POST /v1/qualifications` (FR-109 AC 2).
     /// </summary>
     public sealed partial record CreateQualificationRequest
@@ -698,6 +899,37 @@ namespace Sar.Contracts;
     }
 
     /// <summary>
+    /// Body of `POST /v1/incidents/{incidentId}/reference-points` (ICD-004 section 1.9). The new point is never primary.
+    /// </summary>
+    public sealed partial record CreateReferencePointRequest
+    {
+        [JsonPropertyName("type")]
+        public required string Type { get; init; }
+
+        [JsonPropertyName("location")]
+        public required LatLon Location { get; init; }
+
+        [JsonPropertyName("time")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public DateTimeOffset? Time { get; init; }
+
+        [JsonPropertyName("source")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Source { get; init; }
+
+        [JsonPropertyName("confidence")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Confidence { get; init; }
+
+        /// <summary>
+        /// Client-generated idempotency key; a repeated `requestId` returns the original result.
+        /// </summary>
+        [JsonPropertyName("requestId")]
+        public required Guid RequestId { get; init; }
+    }
+
+    /// <summary>
     /// Body of `POST /v1/incidents/{incidentId}/simulated-participations` (ICD-004 section 1.3).
     /// </summary>
     public sealed partial record CreateSimulatedParticipationRequest
@@ -707,6 +939,49 @@ namespace Sar.Contracts;
         /// </summary>
         [JsonPropertyName("displayName")]
         public required string DisplayName { get; init; }
+
+        /// <summary>
+        /// Client-generated idempotency key; a repeated `requestId` returns the original result.
+        /// </summary>
+        [JsonPropertyName("requestId")]
+        public required Guid RequestId { get; init; }
+    }
+
+    /// <summary>
+    /// Body of `POST /v1/incidents/{incidentId}/subjects` (ICD-004 section 1.10).
+    /// </summary>
+    public sealed partial record CreateSubjectRequest
+    {
+        [JsonPropertyName("displayLabel")]
+        public required string DisplayLabel { get; init; }
+
+        [JsonPropertyName("firstName")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? FirstName { get; init; }
+
+        [JsonPropertyName("lastName")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? LastName { get; init; }
+
+        [JsonPropertyName("age")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public long? Age { get; init; }
+
+        [JsonPropertyName("description")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Description { get; init; }
+
+        [JsonPropertyName("clothing")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Clothing { get; init; }
+
+        [JsonPropertyName("equipment")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Equipment { get; init; }
+
+        [JsonPropertyName("circumstances")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Circumstances { get; init; }
 
         /// <summary>
         /// Client-generated idempotency key; a repeated `requestId` returns the original result.
@@ -1118,6 +1393,127 @@ namespace Sar.Contracts;
     }
 
     /// <summary>
+    /// Body of `PATCH /v1/incidents/{incidentId}` (ICD-004 section 1.8). At least one of `name`, `type`, `sensitivity`; `mode` is not editable (FR-202 AC 2).
+    /// </summary>
+    public sealed partial record EditIncidentRequest
+    {
+        /// <summary>
+        /// Incident name.
+        /// </summary>
+        [JsonPropertyName("name")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Name { get; init; }
+
+        /// <summary>
+        /// Incident type code (catalog).
+        /// </summary>
+        [JsonPropertyName("type")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Type { get; init; }
+
+        /// <summary>
+        /// `standard` or `sensitive`.
+        /// </summary>
+        [JsonPropertyName("sensitivity")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Sensitivity { get; init; }
+
+        /// <summary>
+        /// ADR-0015 rule 2: the version the caller last saw.
+        /// </summary>
+        [JsonPropertyName("expectedVersion")]
+        public required long ExpectedVersion { get; init; }
+    }
+
+    /// <summary>
+    /// Body of `PATCH /v1/reference-points/{referencePointId}` (ICD-004 section 1.9). A field set to `null` clears an optional field.
+    /// </summary>
+    public sealed partial record EditReferencePointRequest
+    {
+        [JsonPropertyName("type")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Type { get; init; }
+
+        [JsonPropertyName("location")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public LatLon? Location { get; init; }
+
+        [JsonPropertyName("time")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public JsonElement? Time { get; init; }
+
+        [JsonPropertyName("source")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public JsonElement? Source { get; init; }
+
+        [JsonPropertyName("confidence")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public JsonElement? Confidence { get; init; }
+
+        /// <summary>
+        /// ADR-0015 rule 2: the version the caller last saw.
+        /// </summary>
+        [JsonPropertyName("expectedVersion")]
+        public required long ExpectedVersion { get; init; }
+    }
+
+    /// <summary>
+    /// Body of `PATCH /v1/subjects/{subjectId}` (ICD-004 section 1.10). `null` clears an optional field.
+    /// </summary>
+    public sealed partial record EditSubjectRequest
+    {
+        [JsonPropertyName("displayLabel")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? DisplayLabel { get; init; }
+
+        [JsonPropertyName("firstName")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public JsonElement? FirstName { get; init; }
+
+        [JsonPropertyName("lastName")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public JsonElement? LastName { get; init; }
+
+        [JsonPropertyName("age")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public JsonElement? Age { get; init; }
+
+        [JsonPropertyName("description")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public JsonElement? Description { get; init; }
+
+        [JsonPropertyName("clothing")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public JsonElement? Clothing { get; init; }
+
+        [JsonPropertyName("equipment")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public JsonElement? Equipment { get; init; }
+
+        [JsonPropertyName("circumstances")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public JsonElement? Circumstances { get; init; }
+
+        /// <summary>
+        /// ADR-0015 rule 2: the version the caller last saw.
+        /// </summary>
+        [JsonPropertyName("expectedVersion")]
+        public required long ExpectedVersion { get; init; }
+    }
+
+    /// <summary>
+    /// Body of `POST /v1/incidents/{incidentId}/end-search` (ICD-004 section 1.11).
+    /// </summary>
+    public sealed partial record EndSearchRequest
+    {
+        /// <summary>
+        /// ADR-0015 rule 2: the version the caller last saw.
+        /// </summary>
+        [JsonPropertyName("expectedVersion")]
+        public required long ExpectedVersion { get; init; }
+    }
+
+    /// <summary>
     /// CloudEvents attribute model (ADR-0004 rule 2, ICD-003 section 1).
     /// </summary>
     public sealed partial record EventEnvelope
@@ -1223,6 +1619,53 @@ namespace Sar.Contracts;
     }
 
     /// <summary>
+    /// Item of `GET /v1/incidents` and response of `GET /v1/incidents/{incidentId}` (ICD-004 section 1.8).
+    /// </summary>
+    public sealed partial record IncidentListItem
+    {
+        [JsonPropertyName("incident")]
+        public required IncidentSummary Incident { get; init; }
+
+        [JsonPropertyName("openedAt")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset OpenedAt { get; init; }
+
+        [JsonPropertyName("closedAt")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public DateTimeOffset? ClosedAt { get; init; }
+
+        /// <summary>
+        /// Incident outcome code once closed (FR-213).
+        /// </summary>
+        [JsonPropertyName("outcome")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Outcome { get; init; }
+
+        /// <summary>
+        /// Participations not in a terminal state (FR-216).
+        /// </summary>
+        [JsonPropertyName("activeParticipantCount")]
+        public required long ActiveParticipantCount { get; init; }
+    }
+
+    /// <summary>
+    /// Response of `GET /v1/incidents`.
+    /// </summary>
+    public sealed partial record IncidentListPage
+    {
+        [JsonPropertyName("items")]
+        public required IReadOnlyList<IncidentListItem> Items { get; init; }
+
+        /// <summary>
+        /// Opaque cursor of the next page; absent on the last page.
+        /// </summary>
+        [JsonPropertyName("nextCursor")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? NextCursor { get; init; }
+    }
+
+    /// <summary>
     /// Incident header (ICD-002 section 5.5).
     /// </summary>
     public sealed partial record IncidentSummary
@@ -1260,6 +1703,20 @@ namespace Sar.Contracts;
 
         [JsonPropertyName("searchAreaShape")]
         public required SearchAreaShape SearchAreaShape { get; init; }
+
+        /// <summary>
+        /// Incident type code (FR-203). Optional in the v1 schema; always sent by v0.6+ producers.
+        /// </summary>
+        [JsonPropertyName("type")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Type { get; init; }
+
+        /// <summary>
+        /// `standard` or `sensitive` (FR-203). Same rule.
+        /// </summary>
+        [JsonPropertyName("sensitivity")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Sensitivity { get; init; }
     }
 
     /// <summary>
@@ -1323,7 +1780,7 @@ namespace Sar.Contracts;
         public required DateTimeOffset OpenedAt { get; init; }
 
         /// <summary>
-        /// Present once the incident is closed (FR-214; not produced in Sprint 2).
+        /// Present once the incident is closed (FR-214). Produced since ICD-004 v0.4.
         /// </summary>
         [JsonPropertyName("closedAt")]
         [JsonConverter(typeof(ContractTimeConverter))]
@@ -1339,6 +1796,21 @@ namespace Sar.Contracts;
         [JsonPropertyName("coverageSettingsHistory")]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public IReadOnlyList<CoverageSettingsEntry>? CoverageSettingsHistory { get; init; }
+
+        /// <summary>
+        /// Present once the search was ended (FR-211). Added in v0.4.
+        /// </summary>
+        [JsonPropertyName("searchEndedAt")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public DateTimeOffset? SearchEndedAt { get; init; }
+
+        /// <summary>
+        /// Incident outcome code, present once closed. Added in v0.4.
+        /// </summary>
+        [JsonPropertyName("outcome")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Outcome { get; init; }
     }
 
     public sealed partial record IncidentUpdatedEvent
@@ -1573,6 +2045,42 @@ namespace Sar.Contracts;
     }
 
     /// <summary>
+    /// `log.entry-added.v1` on stream `operations` (ICD-002 section 5.11). Recipients: `log.view`.
+    /// </summary>
+    public sealed partial record LiveMessageLogEntryAdded : AnyLiveMessage
+    {
+        /// <summary>Discriminator value <c>log.entry-added.v1</c>.</summary>
+        [JsonIgnore]
+        public const string TypeValue = "log.entry-added.v1";
+
+        [JsonPropertyName("incidentId")]
+        public required Guid IncidentId { get; init; }
+
+        /// <summary>
+        /// `telemetry`, `coverage`, `operations`, or `control`.
+        /// </summary>
+        [JsonPropertyName("stream")]
+        public string Stream { get; init; } = "operations";
+
+        [JsonPropertyName("seq")]
+        public required long Seq { get; init; }
+
+        [JsonPropertyName("time")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset Time { get; init; }
+
+        [JsonPropertyName("data")]
+        public required LogEntry Data { get; init; }
+
+        /// <summary>
+        /// Lowest producer sequence merged into this message (ICD-002 section 1). Only on merged messages; `fromSeq` &lt;= `seq`. Added in v0.2.
+        /// </summary>
+        [JsonPropertyName("fromSeq")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public long? FromSeq { get; init; }
+    }
+
+    /// <summary>
     /// `participant.upserted.v1` on stream `operations`.
     /// </summary>
     public sealed partial record LiveMessageParticipantUpserted : AnyLiveMessage
@@ -1645,6 +2153,42 @@ namespace Sar.Contracts;
     }
 
     /// <summary>
+    /// `reference-point.upserted.v1` on stream `operations` (ICD-002 section 5.10). Recipients: `c2.view`.
+    /// </summary>
+    public sealed partial record LiveMessageReferencePointUpserted : AnyLiveMessage
+    {
+        /// <summary>Discriminator value <c>reference-point.upserted.v1</c>.</summary>
+        [JsonIgnore]
+        public const string TypeValue = "reference-point.upserted.v1";
+
+        [JsonPropertyName("incidentId")]
+        public required Guid IncidentId { get; init; }
+
+        /// <summary>
+        /// `telemetry`, `coverage`, `operations`, or `control`.
+        /// </summary>
+        [JsonPropertyName("stream")]
+        public string Stream { get; init; } = "operations";
+
+        [JsonPropertyName("seq")]
+        public required long Seq { get; init; }
+
+        [JsonPropertyName("time")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset Time { get; init; }
+
+        [JsonPropertyName("data")]
+        public required ReferencePoint Data { get; init; }
+
+        /// <summary>
+        /// Lowest producer sequence merged into this message (ICD-002 section 1). Only on merged messages; `fromSeq` &lt;= `seq`. Added in v0.2.
+        /// </summary>
+        [JsonPropertyName("fromSeq")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public long? FromSeq { get; init; }
+    }
+
+    /// <summary>
     /// `stream.resync-required.v1` on stream `control`.
     /// </summary>
     public sealed partial record LiveMessageResyncRequired : AnyLiveMessage
@@ -1675,6 +2219,42 @@ namespace Sar.Contracts;
 
         [JsonPropertyName("data")]
         public required ResyncData Data { get; init; }
+
+        /// <summary>
+        /// Lowest producer sequence merged into this message (ICD-002 section 1). Only on merged messages; `fromSeq` &lt;= `seq`. Added in v0.2.
+        /// </summary>
+        [JsonPropertyName("fromSeq")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public long? FromSeq { get; init; }
+    }
+
+    /// <summary>
+    /// `subject.updated.v1` on stream `operations` (ICD-002 section 5.9). Recipients: `c2.view`.
+    /// </summary>
+    public sealed partial record LiveMessageSubjectUpdated : AnyLiveMessage
+    {
+        /// <summary>Discriminator value <c>subject.updated.v1</c>.</summary>
+        [JsonIgnore]
+        public const string TypeValue = "subject.updated.v1";
+
+        [JsonPropertyName("incidentId")]
+        public required Guid IncidentId { get; init; }
+
+        /// <summary>
+        /// `telemetry`, `coverage`, `operations`, or `control`.
+        /// </summary>
+        [JsonPropertyName("stream")]
+        public string Stream { get; init; } = "operations";
+
+        [JsonPropertyName("seq")]
+        public required long Seq { get; init; }
+
+        [JsonPropertyName("time")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset Time { get; init; }
+
+        [JsonPropertyName("data")]
+        public required Subject Data { get; init; }
 
         /// <summary>
         /// Lowest producer sequence merged into this message (ICD-002 section 1). Only on merged messages; `fromSeq` &lt;= `seq`. Added in v0.2.
@@ -1787,6 +2367,157 @@ namespace Sar.Contracts;
     }
 
     /// <summary>
+    /// One change in a log entry: field name with old and new value (non-sensitive values only).
+    /// </summary>
+    public sealed partial record LogChange
+    {
+        [JsonPropertyName("field")]
+        public required string Field { get; init; }
+
+        /// <summary>
+        /// Old value; absent when the field was empty.
+        /// </summary>
+        [JsonPropertyName("old")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public JsonElement? Old { get; init; }
+
+        /// <summary>
+        /// New value; absent when cleared.
+        /// </summary>
+        [JsonPropertyName("new")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public JsonElement? New { get; init; }
+    }
+
+    /// <summary>
+    /// Entry of the append-only incident event log (ICD-004 section 1.12, ADR-0021).
+    /// </summary>
+    public sealed partial record LogEntry
+    {
+        [JsonPropertyName("entryId")]
+        public required Guid EntryId { get; init; }
+
+        [JsonPropertyName("incidentId")]
+        public required Guid IncidentId { get; init; }
+
+        /// <summary>
+        /// Contiguous per incident, from 1.
+        /// </summary>
+        [JsonPropertyName("logSeq")]
+        public required long LogSeq { get; init; }
+
+        [JsonPropertyName("serverTime")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset ServerTime { get; init; }
+
+        /// <summary>
+        /// Actor identifier (ICD-005 section 1.8).
+        /// </summary>
+        [JsonPropertyName("actor")]
+        public required string Actor { get; init; }
+
+        /// <summary>
+        /// Open catalog (ICD-004 section 6).
+        /// </summary>
+        [JsonPropertyName("type")]
+        public required string Type { get; init; }
+
+        [JsonPropertyName("refs")]
+        public required IReadOnlyList<LogRef> Refs { get; init; }
+
+        /// <summary>
+        /// Type-specific, codes and values only; never a Sensitive property (ICD-004 section 6).
+        /// </summary>
+        [JsonPropertyName("data")]
+        public required JsonElement Data { get; init; }
+
+        /// <summary>
+        /// Manual entries and corrections.
+        /// </summary>
+        [JsonPropertyName("text")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Text { get; init; }
+
+        [JsonPropertyName("location")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public LatLon? Location { get; init; }
+
+        [JsonPropertyName("correctsEntryId")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public Guid? CorrectsEntryId { get; init; }
+    }
+
+    public sealed partial record LogEntryAppendedEvent
+    {
+        /// <summary>
+        /// Also the Nats-Msg-Id header.
+        /// </summary>
+        [JsonPropertyName("id")]
+        public required Guid Id { get; init; }
+
+        /// <summary>
+        /// For example `sar.telemetry.reports-accepted.v1`.
+        /// </summary>
+        [JsonPropertyName("type")]
+        public string Type { get; init; } = "sar.operations.log-entry-appended.v1";
+
+        [JsonPropertyName("source")]
+        public string Source { get; init; } = "operations";
+
+        [JsonPropertyName("time")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset Time { get; init; }
+
+        [JsonPropertyName("specversion")]
+        public string Specversion { get; init; } = "1.0";
+
+        [JsonPropertyName("incidentid")]
+        public required Guid Incidentid { get; init; }
+
+        [JsonPropertyName("streamseq")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public long? Streamseq { get; init; }
+
+        [JsonPropertyName("dataschema")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Dataschema { get; init; }
+
+        [JsonPropertyName("data")]
+        public required LogEntry Data { get; init; }
+    }
+
+    /// <summary>
+    /// Response of `GET /v1/incidents/{incidentId}/log`, newest first.
+    /// </summary>
+    public sealed partial record LogPage
+    {
+        [JsonPropertyName("items")]
+        public required IReadOnlyList<LogEntry> Items { get; init; }
+
+        /// <summary>
+        /// Pass as `beforeSeq` for the next page.
+        /// </summary>
+        [JsonPropertyName("nextBeforeSeq")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public long? NextBeforeSeq { get; init; }
+    }
+
+    /// <summary>
+    /// Reference of a log entry (ICD-004 section 1.12).
+    /// </summary>
+    public sealed partial record LogRef
+    {
+        /// <summary>
+        /// `incident`, `subject`, `reference-point`, `participation` (open catalog).
+        /// </summary>
+        [JsonPropertyName("kind")]
+        public required string Kind { get; init; }
+
+        [JsonPropertyName("id")]
+        public required Guid Id { get; init; }
+    }
+
+    /// <summary>
     /// Response of `GET /v1/me` (ICD-005 section 1.3).
     /// </summary>
     public sealed partial record Me
@@ -1870,6 +2601,20 @@ namespace Sar.Contracts;
 
         [JsonPropertyName("participants")]
         public required IReadOnlyList<ParticipantSummary> Participants { get; init; }
+
+        /// <summary>
+        /// Subjects at the caller's tier, never sensitive fields. Optional in the v1 schema; always sent by v0.6+ producers.
+        /// </summary>
+        [JsonPropertyName("subjects")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public IReadOnlyList<Subject>? Subjects { get; init; }
+
+        /// <summary>
+        /// Reference points. Same rule.
+        /// </summary>
+        [JsonPropertyName("referencePoints")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public IReadOnlyList<ReferencePoint>? ReferencePoints { get; init; }
     }
 
     /// <summary>
@@ -2086,6 +2831,20 @@ namespace Sar.Contracts;
         /// </summary>
         [JsonPropertyName("version")]
         public required long Version { get; init; }
+
+        /// <summary>
+        /// Why the participation ended: `checked-out`, `incident-closed` (open catalog). Added in v0.4.
+        /// </summary>
+        [JsonPropertyName("endReason")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? EndReason { get; init; }
+
+        /// <summary>
+        /// Actor identifier of the creator (OQ-034). Added in v0.4.
+        /// </summary>
+        [JsonPropertyName("createdBy")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? CreatedBy { get; init; }
     }
 
     public sealed partial record ParticipationUpsertedEvent
@@ -2556,6 +3315,25 @@ namespace Sar.Contracts;
     }
 
     /// <summary>
+    /// Body of `PUT /v1/subjects/{subjectId}/sensitive` (ICD-006 section 1.3). Replaces both fields.
+    /// </summary>
+    public sealed partial record PutSensitiveRequest
+    {
+        [JsonPropertyName("sensitiveBackground")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? SensitiveBackground { get; init; }
+
+        [JsonPropertyName("contacts")]
+        public required IReadOnlyList<Contact> Contacts { get; init; }
+
+        /// <summary>
+        /// ADR-0015 rule 2: the version the caller last saw.
+        /// </summary>
+        [JsonPropertyName("expectedVersion")]
+        public required long ExpectedVersion { get; init; }
+    }
+
+    /// <summary>
     /// The qualification catalog; also the data of `qualification-catalog-changed`.
     /// </summary>
     public sealed partial record QualificationCatalog
@@ -2627,6 +3405,100 @@ namespace Sar.Contracts;
 
         [JsonPropertyName("sensitive")]
         public required bool Sensitive { get; init; }
+    }
+
+    /// <summary>
+    /// Reference point of an incident (ICD-004 section 1.9, FR-205).
+    /// </summary>
+    public sealed partial record ReferencePoint
+    {
+        [JsonPropertyName("referencePointId")]
+        public required Guid ReferencePointId { get; init; }
+
+        [JsonPropertyName("incidentId")]
+        public required Guid IncidentId { get; init; }
+
+        /// <summary>
+        /// Catalog code (`ipp`, `pls`, `lkp`, ...).
+        /// </summary>
+        [JsonPropertyName("type")]
+        public required string Type { get; init; }
+
+        [JsonPropertyName("location")]
+        public required LatLon Location { get; init; }
+
+        /// <summary>
+        /// When the subject was at this point, if known.
+        /// </summary>
+        [JsonPropertyName("time")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public DateTimeOffset? Time { get; init; }
+
+        /// <summary>
+        /// Free text, for example "mother, by phone".
+        /// </summary>
+        [JsonPropertyName("source")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Source { get; init; }
+
+        /// <summary>
+        /// `low`, `medium`, `high` (catalog).
+        /// </summary>
+        [JsonPropertyName("confidence")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Confidence { get; init; }
+
+        /// <summary>
+        /// Exactly one per incident (FR-205).
+        /// </summary>
+        [JsonPropertyName("isPrimary")]
+        public required bool IsPrimary { get; init; }
+
+        /// <summary>
+        /// ADR-0015.
+        /// </summary>
+        [JsonPropertyName("version")]
+        public required long Version { get; init; }
+    }
+
+    public sealed partial record ReferencePointUpsertedEvent
+    {
+        /// <summary>
+        /// Also the Nats-Msg-Id header.
+        /// </summary>
+        [JsonPropertyName("id")]
+        public required Guid Id { get; init; }
+
+        /// <summary>
+        /// For example `sar.telemetry.reports-accepted.v1`.
+        /// </summary>
+        [JsonPropertyName("type")]
+        public string Type { get; init; } = "sar.operations.reference-point-upserted.v1";
+
+        [JsonPropertyName("source")]
+        public string Source { get; init; } = "operations";
+
+        [JsonPropertyName("time")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset Time { get; init; }
+
+        [JsonPropertyName("specversion")]
+        public string Specversion { get; init; } = "1.0";
+
+        [JsonPropertyName("incidentid")]
+        public required Guid Incidentid { get; init; }
+
+        [JsonPropertyName("streamseq")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public long? Streamseq { get; init; }
+
+        [JsonPropertyName("dataschema")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Dataschema { get; init; }
+
+        [JsonPropertyName("data")]
+        public required ReferencePoint Data { get; init; }
     }
 
     public sealed partial record RejectedReport
@@ -2731,6 +3603,25 @@ namespace Sar.Contracts;
         public required ReportsAcceptedData Data { get; init; }
     }
 
+    /// <summary>
+    /// Body of `POST /v1/subjects/{subjectId}/resolve` (ICD-004 section 1.10).
+    /// </summary>
+    public sealed partial record ResolveSubjectRequest
+    {
+        [JsonPropertyName("outcome")]
+        public required string Outcome { get; init; }
+
+        [JsonPropertyName("outcomeText")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? OutcomeText { get; init; }
+
+        /// <summary>
+        /// ADR-0015 rule 2: the version the caller last saw.
+        /// </summary>
+        [JsonPropertyName("expectedVersion")]
+        public required long ExpectedVersion { get; init; }
+    }
+
     public sealed partial record ResyncData
     {
         [JsonPropertyName("stream")]
@@ -2738,6 +3629,21 @@ namespace Sar.Contracts;
 
         [JsonPropertyName("reasonCode")]
         public required string ReasonCode { get; init; }
+    }
+
+    /// <summary>
+    /// Search-area limits (deployment configuration).
+    /// </summary>
+    public sealed partial record SearchAreaLimits
+    {
+        [JsonPropertyName("defaultRadiusM")]
+        public required double DefaultRadiusM { get; init; }
+
+        [JsonPropertyName("minRadiusM")]
+        public required double MinRadiusM { get; init; }
+
+        [JsonPropertyName("maxRadiusM")]
+        public required double MaxRadiusM { get; init; }
     }
 
     /// <summary>
@@ -2811,6 +3717,181 @@ namespace Sar.Contracts;
         [JsonPropertyName("nextCursor")]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string? NextCursor { get; init; }
+    }
+
+    /// <summary>
+    /// Response of `GET /v1/subjects/{subjectId}/sensitive-access`, newest first.
+    /// </summary>
+    public sealed partial record SensitiveAccessPage
+    {
+        [JsonPropertyName("items")]
+        public required IReadOnlyList<SensitiveAccessRecord> Items { get; init; }
+
+        [JsonPropertyName("nextCursor")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? NextCursor { get; init; }
+    }
+
+    /// <summary>
+    /// Append-only record of one read of sensitive fields (FR-1007).
+    /// </summary>
+    public sealed partial record SensitiveAccessRecord
+    {
+        [JsonPropertyName("recordId")]
+        public required Guid RecordId { get; init; }
+
+        [JsonPropertyName("subjectId")]
+        public required Guid SubjectId { get; init; }
+
+        [JsonPropertyName("incidentId")]
+        public required Guid IncidentId { get; init; }
+
+        /// <summary>
+        /// Actor identifier (ICD-005 section 1.8).
+        /// </summary>
+        [JsonPropertyName("actor")]
+        public required string Actor { get; init; }
+
+        [JsonPropertyName("time")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset Time { get; init; }
+    }
+
+    /// <summary>
+    /// `data` of `sar.subject-vault.sensitive-fields-changed.v1` (ICD-006 section 2.2). Carries no value of a sensitive field (ADR-0022 rule 7).
+    /// </summary>
+    public sealed partial record SensitiveFieldsChangedData
+    {
+        [JsonPropertyName("subjectId")]
+        public required Guid SubjectId { get; init; }
+
+        [JsonPropertyName("incidentId")]
+        public required Guid IncidentId { get; init; }
+
+        /// <summary>
+        /// `sensitiveBackground`, `contacts` (open catalog).
+        /// </summary>
+        [JsonPropertyName("changedFields")]
+        public required IReadOnlyList<string> ChangedFields { get; init; }
+
+        /// <summary>
+        /// Actor identifier (ICD-005 section 1.8).
+        /// </summary>
+        [JsonPropertyName("actor")]
+        public required string Actor { get; init; }
+
+        [JsonPropertyName("occurredAt")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset OccurredAt { get; init; }
+
+        [JsonPropertyName("version")]
+        public required long Version { get; init; }
+    }
+
+    public sealed partial record SensitiveFieldsChangedEvent
+    {
+        /// <summary>
+        /// Also the Nats-Msg-Id header.
+        /// </summary>
+        [JsonPropertyName("id")]
+        public required Guid Id { get; init; }
+
+        /// <summary>
+        /// For example `sar.telemetry.reports-accepted.v1`.
+        /// </summary>
+        [JsonPropertyName("type")]
+        public string Type { get; init; } = "sar.subject-vault.sensitive-fields-changed.v1";
+
+        [JsonPropertyName("source")]
+        public string Source { get; init; } = "subject-vault";
+
+        [JsonPropertyName("time")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset Time { get; init; }
+
+        [JsonPropertyName("specversion")]
+        public string Specversion { get; init; } = "1.0";
+
+        [JsonPropertyName("incidentid")]
+        public required Guid Incidentid { get; init; }
+
+        [JsonPropertyName("streamseq")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public long? Streamseq { get; init; }
+
+        [JsonPropertyName("dataschema")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Dataschema { get; init; }
+
+        [JsonPropertyName("data")]
+        public required SensitiveFieldsChangedData Data { get; init; }
+    }
+
+    /// <summary>
+    /// Sensitive fields of a subject (ICD-006 section 1.2). `Cache-Control: no-store`.
+    /// </summary>
+    public sealed partial record SensitiveSubjectData
+    {
+        [JsonPropertyName("subjectId")]
+        public required Guid SubjectId { get; init; }
+
+        [JsonPropertyName("incidentId")]
+        public required Guid IncidentId { get; init; }
+
+        /// <summary>
+        /// Medical and mental background (FR-208 AC 1).
+        /// </summary>
+        [JsonPropertyName("sensitiveBackground")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? SensitiveBackground { get; init; }
+
+        [JsonPropertyName("contacts")]
+        public required IReadOnlyList<Contact> Contacts { get; init; }
+
+        /// <summary>
+        /// ADR-0015; 0 when nothing was stored yet.
+        /// </summary>
+        [JsonPropertyName("version")]
+        public required long Version { get; init; }
+
+        [JsonPropertyName("updatedAt")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public DateTimeOffset? UpdatedAt { get; init; }
+
+        /// <summary>
+        /// Actor identifier (ICD-005 section 1.8).
+        /// </summary>
+        [JsonPropertyName("updatedBy")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? UpdatedBy { get; init; }
+    }
+
+    /// <summary>
+    /// Response of the write: no values, so that a write never serves as a read.
+    /// </summary>
+    public sealed partial record SensitiveWriteResult
+    {
+        [JsonPropertyName("subjectId")]
+        public required Guid SubjectId { get; init; }
+
+        [JsonPropertyName("incidentId")]
+        public required Guid IncidentId { get; init; }
+
+        [JsonPropertyName("version")]
+        public required long Version { get; init; }
+
+        [JsonPropertyName("updatedAt")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public DateTimeOffset? UpdatedAt { get; init; }
+
+        /// <summary>
+        /// Actor identifier (ICD-005 section 1.8).
+        /// </summary>
+        [JsonPropertyName("updatedBy")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? UpdatedBy { get; init; }
     }
 
     /// <summary>
@@ -2905,6 +3986,87 @@ namespace Sar.Contracts;
         public required long Operations { get; init; }
     }
 
+    /// <summary>
+    /// Non-sensitive fields of a subject (ICD-004 section 1.10, FR-208). Sensitive fields live only in `subject-vault` (ICD-006, ADR-0022). Fields above the caller's tier are omitted (FR-1001).
+    /// </summary>
+    public sealed partial record Subject
+    {
+        [JsonPropertyName("subjectId")]
+        public required Guid SubjectId { get; init; }
+
+        [JsonPropertyName("incidentId")]
+        public required Guid IncidentId { get; init; }
+
+        /// <summary>
+        /// "Unknown" is acceptable (FR-208 AC 2).
+        /// </summary>
+        [JsonPropertyName("displayLabel")]
+        public required string DisplayLabel { get; init; }
+
+        [JsonPropertyName("firstName")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? FirstName { get; init; }
+
+        /// <summary>
+        /// Extended tier.
+        /// </summary>
+        [JsonPropertyName("lastName")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? LastName { get; init; }
+
+        [JsonPropertyName("age")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public long? Age { get; init; }
+
+        /// <summary>
+        /// General description.
+        /// </summary>
+        [JsonPropertyName("description")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Description { get; init; }
+
+        /// <summary>
+        /// Extended tier.
+        /// </summary>
+        [JsonPropertyName("clothing")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Clothing { get; init; }
+
+        /// <summary>
+        /// Extended tier.
+        /// </summary>
+        [JsonPropertyName("equipment")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Equipment { get; init; }
+
+        /// <summary>
+        /// Extended tier.
+        /// </summary>
+        [JsonPropertyName("circumstances")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Circumstances { get; init; }
+
+        [JsonPropertyName("hasPhoto")]
+        public required bool HasPhoto { get; init; }
+
+        /// <summary>
+        /// Present when `hasPhoto`; used as `ETag`.
+        /// </summary>
+        [JsonPropertyName("photoVersion")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public long? PhotoVersion { get; init; }
+
+        [JsonPropertyName("resolution")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public SubjectResolution? Resolution { get; init; }
+
+        /// <summary>
+        /// ADR-0015.
+        /// </summary>
+        [JsonPropertyName("version")]
+        public required long Version { get; init; }
+    }
+
     public sealed partial record SubjectFoundPayload
     {
         /// <summary>
@@ -2913,6 +4075,90 @@ namespace Sar.Contracts;
         [JsonPropertyName("text")]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string? Text { get; init; }
+    }
+
+    /// <summary>
+    /// Response of `GET /v1/incidents/{incidentId}/subjects`.
+    /// </summary>
+    public sealed partial record SubjectList
+    {
+        [JsonPropertyName("items")]
+        public required IReadOnlyList<Subject> Items { get; init; }
+
+        /// <summary>
+        /// Only for callers holding `c2.view`: true when the incident has at least one subject and every subject is resolved (FR-210 AC 3).
+        /// </summary>
+        [JsonPropertyName("allSubjectsResolved")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public bool? AllSubjectsResolved { get; init; }
+    }
+
+    /// <summary>
+    /// Resolution of a subject (FR-210); returned only to callers holding `c2.view`.
+    /// </summary>
+    public sealed partial record SubjectResolution
+    {
+        /// <summary>
+        /// Catalog code (`found-alive`, `found-deceased`, `other`).
+        /// </summary>
+        [JsonPropertyName("outcome")]
+        public required string Outcome { get; init; }
+
+        /// <summary>
+        /// Required when `outcome` is `other`.
+        /// </summary>
+        [JsonPropertyName("outcomeText")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? OutcomeText { get; init; }
+
+        [JsonPropertyName("resolvedAt")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset ResolvedAt { get; init; }
+
+        /// <summary>
+        /// Actor identifier (ICD-005 section 1.8).
+        /// </summary>
+        [JsonPropertyName("resolvedBy")]
+        public required string ResolvedBy { get; init; }
+    }
+
+    public sealed partial record SubjectUpsertedEvent
+    {
+        /// <summary>
+        /// Also the Nats-Msg-Id header.
+        /// </summary>
+        [JsonPropertyName("id")]
+        public required Guid Id { get; init; }
+
+        /// <summary>
+        /// For example `sar.telemetry.reports-accepted.v1`.
+        /// </summary>
+        [JsonPropertyName("type")]
+        public string Type { get; init; } = "sar.operations.subject-upserted.v1";
+
+        [JsonPropertyName("source")]
+        public string Source { get; init; } = "operations";
+
+        [JsonPropertyName("time")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset Time { get; init; }
+
+        [JsonPropertyName("specversion")]
+        public string Specversion { get; init; } = "1.0";
+
+        [JsonPropertyName("incidentid")]
+        public required Guid Incidentid { get; init; }
+
+        [JsonPropertyName("streamseq")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public long? Streamseq { get; init; }
+
+        [JsonPropertyName("dataschema")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Dataschema { get; init; }
+
+        [JsonPropertyName("data")]
+        public required Subject Data { get; init; }
     }
 
     public sealed partial record SubscribeIncidentResult
@@ -3012,6 +4258,18 @@ namespace Sar.Contracts;
         [JsonPropertyName("nextFromTime")]
         [JsonConverter(typeof(ContractTimeConverter))]
         public required DateTimeOffset NextFromTime { get; init; }
+    }
+
+    /// <summary>
+    /// Entry of the accountability rejection.
+    /// </summary>
+    public sealed partial record UnaccountedParticipation
+    {
+        [JsonPropertyName("participationId")]
+        public required Guid ParticipationId { get; init; }
+
+        [JsonPropertyName("displayName")]
+        public required string DisplayName { get; init; }
     }
 
     /// <summary>
@@ -3395,6 +4653,9 @@ namespace Sar.Contracts;
     [JsonDerivedType(typeof(LiveMessageIncidentUpdated), "incident.updated.v1")]
     [JsonDerivedType(typeof(LiveMessageResyncRequired), "stream.resync-required.v1")]
     [JsonDerivedType(typeof(LiveMessageCoverageGaps), "coverage.gaps.v1")]
+    [JsonDerivedType(typeof(LiveMessageSubjectUpdated), "subject.updated.v1")]
+    [JsonDerivedType(typeof(LiveMessageReferencePointUpserted), "reference-point.upserted.v1")]
+    [JsonDerivedType(typeof(LiveMessageLogEntryAdded), "log.entry-added.v1")]
     public abstract partial record AnyLiveMessage;
 
     /// <summary>
