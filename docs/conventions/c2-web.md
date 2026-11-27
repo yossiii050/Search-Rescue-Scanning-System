@@ -77,6 +77,7 @@ This table is the **import graph**: "may import" means a module may have an `imp
 | `panels` | `incident-state`, `map-layers` (legend and descriptor types, never `map-rendering`), `commands` |
 | `alerts` | `incident-state`, `commands` |
 | `event-log` | `incident-state`, `commands` |
+| `incidents` | `incident-state`, `commands` (Sprint 5) |
 | `commands` | `@sar/api-client` |
 | `app-shell` | every feature, `packages/i18n` |
 

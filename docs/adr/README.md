@@ -26,6 +26,9 @@ Format: Context, Options, Decision, Consequences, Status. One file per decision:
 | [0018](0018-coverage-computation-and-transport.md) | Coverage computation and transport (resolves DD-3) | Accepted (rules 4 and 6 amended by ADR-0020) | 2026-11-26 |
 | [0019](0019-user-provisioning-and-security-event-log.md) | User provisioning and security event log | Accepted | 2026-11-26 |
 | [0020](0020-coverage-discs-and-window-bridging.md) | Coverage discs for isolated points and segments across collection windows (amends ADR-0018) | Accepted | 2026-11-26 |
+| [0021](0021-incident-event-log.md) | Incident event log | Accepted | 2026-11-27 |
+| [0022](0022-subject-data-split-and-photo-storage.md) | Subject data split and photo storage | Accepted | 2026-11-27 |
+| [0023](0023-runtime-database-roles.md) | Runtime database roles (resolves OQ-032) | Accepted | 2026-11-27 |
 
 ## Deferred Decisions
 

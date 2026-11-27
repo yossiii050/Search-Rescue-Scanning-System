@@ -2,12 +2,12 @@
 
 | Field | Value |
 |---|---|
-| Version | Draft v0.3 (Sprint 4 subset) |
-| Date | 2026-11-26 |
+| Version | Draft v0.4 (Sprint 5 subset) |
+| Date | 2026-11-27 |
 | Provider | `operations` |
-| Consumers | Bus events: `telemetry`, `coverage`, `realtime-gateway`. API: `simulator`, demo tooling, later the C2 and the mobile app (through the edge gateway) |
+| Consumers | Bus events: `telemetry`, `coverage`, `realtime-gateway`, `subject-vault` (v0.4). API: C2 web (v0.4), `realtime-gateway` (incident lookup, v0.4), `simulator`, demo tooling, later the mobile app (through the edge gateway) |
 | Spec | `contracts/openapi/operations.v1.yaml` (API, extends the existing snapshot spec); `contracts/asyncapi/bus-operations.v1.yaml` (events, new); shared schemas in `contracts/schemas/` |
-| Related | ADR-0002, ADR-0003, ADR-0004, ADR-0011, ADR-0013, ADR-0015, ADR-0016; ICD-001 §2.3, ICD-002 §4, §5.4, §5.5, ICD-003 §1, §4; ADR-0018; FR-201, FR-202, FR-207, FR-307, FR-308, FR-513, FR-515, FR-516, FR-601, FR-612; NFR-104, NFR-402, NFR-803; architecture DD-4 |
+| Related | ADR-0002, ADR-0003, ADR-0004, ADR-0011, ADR-0013, ADR-0015, ADR-0016, ADR-0021, ADR-0022, ADR-0023; ICD-006; ICD-001 §2.3, ICD-002 §4, §5.4, §5.5, ICD-003 §1, §4; ADR-0018; FR-201–216, FR-705, FR-707, FR-901–906, FR-1001, FR-1011, FR-307, FR-308, FR-513, FR-515, FR-516, FR-601, FR-612; NFR-104, NFR-402, NFR-803; architecture DD-4 |
 
 This ICD resolves **DD-4a**: the `sar.operations.*` events that `telemetry` and `realtime-gateway` need in Sprint 2, and the minimal `operations` API needed to run an Exercise incident with simulated searchers. **DD-4b** (field real-time hub `/hubs/field`, alerts, teams, tasks, incident closure) is deferred to later revisions.
 
@@ -18,6 +18,7 @@ This ICD resolves **DD-4a**: the `sar.operations.*` events that `telemetry` and 
 | 0.1 | 2026-11-25 | Sprint 2 subset (DD-4a). |
 | 0.2 | 2026-11-26 | Sprint 3 planning (additive): per-incident coverage settings with history (§2.2, NFR-402, FR-612), optional initial values when opening an incident (§1.2), new endpoint to change them (§1.6), `coverage` added as a consumer. |
 | 0.3 | 2026-11-26 | Sprint 4 planning (no wire change): actor identifiers for `changedBy` (§1.7, ICD-005 §1.8; resolves the open item of OQ-017); bearer authentication with Keycloak tokens on every endpoint; `401`/`403` reason codes shared with ICD-005 §1.9. |
+| 0.4 | 2026-11-27 | Sprint 5 planning (all changes additive): incident list, lookup, edit, search area, catalogs (§1.8); reference points (§1.9); subjects with visibility tiers and photo (§1.10, ADR-0022); end search, accountability, close (§1.11); event log API (§1.12, ADR-0021); effects on existing endpoints and the actor of simulated participations (§1.13, OQ-034); `incident-updated` produces `closedAt` and adds lifecycle fields, `participation-upserted` adds `endReason` (§2.2, §2.3); new events `subject-upserted`, `reference-point-upserted`, `log-entry-appended` (§2.4–§2.6); log entry type catalog (§6). Opening is now recorded in the log (§1.2 step 4). |
 
 Common conventions (time, coordinates, catalogs, errors, classification) follow the ICD README. Req. column rule: a field that is not marked optional is required.
 
@@ -34,6 +35,27 @@ Common conventions (time, coordinates, catalogs, errors, classification) follow 
 | `POST` | `/v1/incidents/{incidentId}/simulated-participations` | `simulation.manage` (scope `E`) | Create a simulated participation (FR-513 AC 3, AC 5; ADR-0011 §4). |
 | `PUT` | `/v1/incidents/{incidentId}/coverage-settings` | `incidents.settings.edit` | Change the incident's coverage settings (FR-612, NFR-402). Added in v0.2. |
 | `POST` | `/v1/participations/{participationId}/state` | `simulation.manage` (scope `E`) for simulated participations; `scan.operate` on an owned participation (planned, mobile sprint) | Change the participation state (FR-307 subset). |
+| `GET` | `/v1/incidents` | `incidents.view` | Incident list (FR-216). v0.4, §1.8. |
+| `GET` | `/v1/incidents/{incidentId}` | `incidents.view` | One incident (FR-216 AC 2; lookup by `realtime-gateway`, ICD-002 §2.2 rule 3). v0.4. |
+| `PATCH` | `/v1/incidents/{incidentId}` | `incidents.edit` | Edit name, type, sensitivity (FR-204). v0.4. |
+| `PUT` | `/v1/incidents/{incidentId}/search-area` | `incidents.searcharea.edit` | Change the search-area radius (FR-207). v0.4. |
+| `GET` | `/v1/catalogs` | `c2.view` | Catalog codes and search-area limits (FR-203, FR-205). v0.4. |
+| `POST` | `/v1/incidents/{incidentId}/reference-points` | `incidents.refpoints.manage` | Add a reference point (FR-206). v0.4, §1.9. |
+| `PATCH` | `/v1/reference-points/{referencePointId}` | `incidents.refpoints.manage` | Edit or move a reference point (FR-206). v0.4. |
+| `POST` | `/v1/incidents/{incidentId}/subjects` | `subjects.manage` | Add a subject (FR-208). v0.4, §1.10. |
+| `GET` | `/v1/incidents/{incidentId}/subjects` | `subjects.view.basic` | Subjects of the incident, filtered by tier (FR-1001). v0.4. |
+| `PATCH` | `/v1/subjects/{subjectId}` | `subjects.manage` | Edit non-sensitive fields (FR-209). v0.4. |
+| `POST` | `/v1/subjects/{subjectId}/resolve` | `subjects.resolve` | Resolve a subject (FR-210). v0.4. |
+| `PUT`, `DELETE` | `/v1/subjects/{subjectId}/photo` | `subjects.manage` | Upload or remove the photo (FR-208, ADR-0022 rules 11–13). v0.4. |
+| `GET` | `/v1/subjects/{subjectId}/photo` | `subjects.view.basic` | Photo (JPEG). v0.4. |
+| `POST` | `/v1/incidents/{incidentId}/end-search` | `incidents.endsearch` | End the search (FR-211 subset). v0.4, §1.11. |
+| `GET` | `/v1/incidents/{incidentId}/accountability` | `accountability.view` | Accountability list (FR-212 subset). v0.4. |
+| `POST` | `/v1/incidents/{incidentId}/close` | `incidents.close`; `incidents.close.override` with an override | Close the incident (FR-213, FR-214). v0.4. |
+| `GET` | `/v1/incidents/{incidentId}/log` | `log.view` | Event log page (FR-901, FR-905, FR-906). v0.4, §1.12. |
+| `POST` | `/v1/incidents/{incidentId}/log` | `log.write` | Manual entry (FR-903). v0.4. |
+| `POST` | `/v1/incidents/{incidentId}/log/{entryId}/corrections` | `log.write` | Correction (FR-904 AC 2). v0.4. |
+
+All mutating endpoints of v0.4 reject a change to a closed incident with `422 incident.not-open` (FR-214 AC 1). Capabilities with qualifier E (SRS Appendix A) are evaluated against the incident's `mode`.
 
 No synchronous calls between services are introduced by this ICD (ADR-0002 rule 2).
 
@@ -46,13 +68,15 @@ Request `OpenIncidentRequest`:
 | `name` | string (1–200) | Yes | Pers | Incident name. |
 | `primaryReferencePoint` | `{ lat, lon }` | Yes | Pers | Location of the primary reference point (type, time, and source are completed later, FR-201 AC 3). |
 | `mode` | string | Optional | Int | `exercise` or `real`. When absent, the deployment's default mode is used. |
+| `type` | string | Optional | Int | Incident type code (§1.8 catalogs, FR-203). Default `other`. Added in v0.4. |
+| `sensitivity` | string | Optional | Int | `standard` (default) or `sensitive` (FR-203 AC 2). Added in v0.4. |
 | `coverageSettings` | `CoverageSettingsInput` | Optional | Int | Initial coverage settings (§1.6). Absent fields take the deployment defaults. Added in v0.2. |
 
 Processing:
 1. The incident is created in state `open`, with a new `incidentId`, `openedAt`, mode, and the default search area: a circle centered on the primary reference point with the configured default radius (FR-201 AC 1, FR-207 AC 1).
 2. Incident settings are initialized from the deployment defaults (NFR-402), see §2.2; coverage settings from `coverageSettings` where given. Values outside the allowed limits are rejected (`422 settings.out-of-range`).
 3. The incident and its `incident-updated` event are committed in one transaction (outbox, ADR-0003). The operations-stream sequence is assigned in the same transaction (§3).
-4. Recording the opening in the event log (FR-201 AC 4) is deferred until the Event Log module exists (Sprint 5).
+4. The opening is recorded in the event log in the same transaction (`incident-opened`, FR-201 AC 4; ADR-0021 rule 2). Since v0.4.
 
 Response `201 Created`: `IncidentSummary` (ICD-002 §5.5), `Location: /v1/incidents/{incidentId}`.
 
@@ -145,6 +169,169 @@ Response `200 OK`: `IncidentSummary` (ICD-002 §5.5).
 - `changedBy` (in 409 Problem Details, ADR-0015 rule 3, and wherever a change records its author) is an optional non-empty string holding an **actor identifier** (ICD-005 §1.8): the token `sub` for a user, `client:<clientId>` for a service client (for example `client:simulator`), `system` for actions the service takes itself. The schema type is unchanged.
 - Every endpoint requires `Authorization: Bearer <access token>` from realm `sar` (ADR-0007). Authentication and authorization failures use the shared codes `401 auth.unauthenticated`, `403 auth.capability-missing`, `403 auth.user-blocked` (ICD-005 §1.9). Capability scope qualifier E is evaluated against the incident's `mode` (ICD-005 §3 rule 3).
 
+### 1.8 Incident List, Lookup, Edit, Search Area, Catalogs (v0.4)
+
+`IncidentListItem` (response of `GET /v1/incidents` items and of `GET /v1/incidents/{incidentId}`):
+
+| Field | Type | Req. | Class | Description |
+|---|---|---|---|---|
+| `incident` | `IncidentSummary` | Yes | Pers | ICD-002 §5.5 (v0.6 adds `type`, `sensitivity`). |
+| `openedAt` | time | Yes | Int | |
+| `closedAt` | time | Optional | Int | |
+| `outcome` | string | Optional | Int | Incident outcome code, once closed (FR-213). |
+| `activeParticipantCount` | int ≥ 0 | Yes | Int | Participations not in a terminal state (FR-216). |
+
+`GET /v1/incidents?state=open|closed&cursor=&limit=`: newest `openedAt` first; `state` optional (both when absent); `limit` 1–100, default 50. Response `{ items: [IncidentListItem], nextCursor? }`.
+
+`PATCH /v1/incidents/{incidentId}`, request `EditIncidentRequest`: `{ name?, type?, sensitivity?, expectedVersion }` (at least one field). `mode` is not editable (FR-202 AC 2): a body containing `mode` is rejected with `400 request.schema-invalid`. Log entry `incident-details-changed` with `changes` old and new (FR-204 AC 2). Response `200`: `IncidentSummary`.
+
+`PUT /v1/incidents/{incidentId}/search-area`, request `{ shape: { type: "circle", radiusM }, expectedVersion }`. `radiusM` must lie in the configured limits (initial 50–50,000 m; `422 search-area.out-of-range`); another `type` is `422 search-area.shape-not-supported` in MVP (FR-207 AC 4). Log entry `search-area-changed`. Response `200`: `IncidentSummary`.
+
+`GET /v1/catalogs` response (codes only, ADR-0017; the C2 resolves labels in `packages/i18n` and shows an unknown code as is):
+
+| Field | Type | Description |
+|---|---|---|
+| `incidentTypes` | string[] | Initial `adult`, `child`, `elderly-dementia`, `other` (FR-203 AC 1). |
+| `sensitivityLevels` | string[] | `standard`, `sensitive`. |
+| `referencePointTypes` | string[] | Initial `ipp`, `pls`, `lkp`, `family-report`, `verified-finding`, `other` (FR-205 AC 1). |
+| `referencePointConfidences` | string[] | Initial `low`, `medium`, `high`. |
+| `subjectOutcomes` | string[] | `found-alive`, `found-deceased`, `other` (FR-210). |
+| `incidentOutcomes` | string[] | `found-alive`, `found-deceased`, `stopped-without-finding`, `false-alarm`, `exercise`, `other` (FR-213). |
+| `logEntryTypes` | string[] | §6. |
+| `searchArea` | `{ defaultRadiusM, minRadiusM, maxRadiusM }` | Deployment configuration (FR-207 AC 1, ICD4-OP-2). |
+
+All catalogs are deployment configuration (NFR-1103); adding a code needs no code change. Every catalog field in a request is validated against the current catalog (`422 catalog.unknown-code` with `field` and `value`).
+
+### 1.9 Reference Points (v0.4)
+
+`ReferencePoint`:
+
+| Field | Type | Req. | Class | Description |
+|---|---|---|---|---|
+| `referencePointId` | uuid | Yes | Int | |
+| `incidentId` | uuid | Yes | Int | |
+| `type` | string | Yes | Int | §1.8 catalog. |
+| `location` | `{ lat, lon }` | Yes | Pers | |
+| `time` | time | Optional | Int | When the subject was at this point, if known. |
+| `source` | string | Optional | Pers | Free text, 1–200 (for example "mother, by phone"). |
+| `confidence` | string | Optional | Int | §1.8 catalog. |
+| `isPrimary` | boolean | Yes | Int | Exactly one per incident (FR-205). |
+| `version` | int | Yes | Int | ADR-0015, per reference point. |
+
+Opening an incident creates its primary reference point with type `ipp` (FR-205 AC 2); its id appears in the operations snapshot (ICD-002 v0.6 §4).
+
+`POST /v1/incidents/{incidentId}/reference-points`: `{ type, location, time?, source?, confidence?, requestId }` (idempotent by `requestId`); the new point is never primary. Response `201`: `ReferencePoint`. Log entry `reference-point-added`.
+
+`PATCH /v1/reference-points/{referencePointId}`: `{ type?, location?, time?, source?, confidence?, expectedVersion }`; a field set to `null` clears an optional field. Moving the primary (a new `location`) moves the search-area center and increments the incident `version` in the same transaction, publishing both `reference-point-upserted` and `incident-updated` (FR-206 AC 2). Tasks and recorded coverage are not changed (FR-206 AC 3); `coverage` keeps its projection origin (ADR-0018 rule 1). Log entry `reference-point-moved` (location changed) or `reference-point-changed` (other fields). Response `200`: `ReferencePoint`.
+
+Changing which point is primary is not part of v0.4.
+
+### 1.10 Subjects (v0.4)
+
+`Subject` (non-sensitive fields only; sensitive fields are in `subject-vault`, ICD-006, ADR-0022):
+
+| Field | Type | Req. | Class | Tier (FR-1001 initial) | Description |
+|---|---|---|---|---|---|
+| `subjectId` | uuid | Yes | Int | basic | |
+| `incidentId` | uuid | Yes | Int | basic | |
+| `displayLabel` | string (1–100) | Yes | Pers | basic | "Unknown" is acceptable (FR-208 AC 2). |
+| `firstName` | string | Optional | Pers | basic | |
+| `lastName` | string | Optional | Pers | extended | |
+| `age` | int 0–130 | Optional | Pers | basic | |
+| `description` | string (≤ 2000) | Optional | Pers | basic | General description. |
+| `clothing` | string (≤ 2000) | Optional | Pers | extended | |
+| `equipment` | string (≤ 2000) | Optional | Pers | extended | |
+| `circumstances` | string (≤ 4000) | Optional | Pers | extended | Circumstances of disappearance. |
+| `hasPhoto` | boolean | Yes | Int | basic | |
+| `photoVersion` | int | Optional | Int | basic | Present when `hasPhoto`; used as `ETag`. |
+| `resolution` | `{ outcome, outcomeText?, resolvedAt, resolvedBy }` | Optional | Pers | basic | FR-210. `outcomeText` required when `outcome` is `other`. |
+| `version` | int | Yes | Int | basic | ADR-0015. |
+
+Tier rule (ADR-0022 rule 10): fields above the caller's tier are omitted, not masked (FR-1001 AC 1). The field-to-tier mapping is configuration (FR-1001 AC 2). Holders of `subjects.view.extended` get the extended tier; holders of only `subjects.view.basic` get the basic tier.
+
+`GET /v1/incidents/{incidentId}/subjects` response: `{ items: [Subject], allSubjectsResolved }`. `allSubjectsResolved` is true when the incident has at least one subject and every subject is resolved (FR-210 AC 3: the C2 prompts to end the search; nothing ends automatically).
+
+`POST /v1/incidents/{incidentId}/subjects`: `{ displayLabel, firstName?, lastName?, age?, description?, clothing?, equipment?, circumstances?, requestId }`. At most 20 subjects per incident (configuration; FR-208 AC 3 requires 5; `422 subjects.limit-reached`). Response `201`: `Subject`. Log entry `subject-added`.
+
+`PATCH /v1/subjects/{subjectId}`: any of the editable fields, `null` clears, plus `expectedVersion`. Log entry `subject-changed` with old and new values (all non-sensitive). Response `200`: `Subject`.
+
+`POST /v1/subjects/{subjectId}/resolve`: `{ outcome, outcomeText?, expectedVersion }`. A resolved subject cannot be resolved again (`422 subject.already-resolved`); a mistaken resolution is corrected by a log correction and a later revision (not v0.4). Tasks and participations are not affected (FR-210 AC 2). Log entry `subject-resolved`.
+
+Photo endpoints: ADR-0022 rules 11–13. `PUT` body is the raw image (`Content-Type` `image/jpeg`, `image/png`, or `image/webp`), at most 5 MB, with `If-Match` optional; response `200`: `Subject`. `GET` returns `image/jpeg`. `DELETE` response `200`: `Subject`. Log entries `subject-photo-changed`, `subject-photo-removed`.
+
+### 1.11 End Search, Accountability, Close (v0.4)
+
+`POST /v1/incidents/{incidentId}/end-search`: `{ expectedVersion }`. The incident stays `open` with `subStatus = demobilizing` (FR-211). Effects in v0.4: new simulated participations are rejected (`422 incident.not-accepting-joins`, FR-211 AC 3); telemetry continues for participations that have not checked out (FR-211 AC 4). Closing or suspending tasks (AC 1, Sprint 6) and the "search ended" critical broadcast (AC 2, Sprint 7) are added by later revisions as part of this same transaction. A second call is `422 incident.already-demobilizing`. Log entry `search-ended`. Response `200`: `IncidentSummary`.
+
+`GET /v1/incidents/{incidentId}/accountability` response `{ items: [AccountabilityItem] }`, every participation not in a terminal state (`checked-out`, `rejected`), in v0.4 (FR-212 AC 1, AC 3):
+
+| Field | Type | Req. | Class | Description |
+|---|---|---|---|---|
+| `participationId` | uuid | Yes | Int | |
+| `displayName` | string | Yes | Pers | |
+| `state` | string | Yes | Int | |
+| `isSimulated` | boolean | Yes | Int | |
+| `teamId` | uuid | Optional | Int | From Sprint 6. |
+| `phone` | string | Optional | Pers | Absent for simulated participations; from the identity read model for user participations (mobile sprint). |
+
+Last known position and last update time come from the telemetry snapshot, joined in the C2 by `participationId` (no synchronous call between services, ADR-0002 rule 2). "Accounted for" marking of removed or blocked users (FR-212 AC 2) comes with removal in Sprint 6.
+
+`POST /v1/incidents/{incidentId}/close`: `{ outcome, outcomeText?, override?: { reason }, expectedVersion }`.
+1. Without `override`, a non-empty accountability list rejects the close with `409 incident.accountability-not-empty`; Problem Details include `unaccounted: [{ participationId, displayName }]` (FR-213 AC 1).
+2. With `override`, the caller needs `incidents.close.override`, and `reason` must be 1–1000 characters (`400 request.schema-invalid` otherwise, FR-213 AC 2).
+3. On success: `state = closed`, `closedAt` = commit time, `outcome` stored; every non-terminal participation moves to `checked-out` with `endReason = incident-closed` and `endedAt = closedAt` (FR-214); all in one transaction with `incident-updated` and the `participation-upserted` events. Log entries `incident-closed` and, with override, `incident-close-overridden` with the reason and the unaccounted list (FR-213 AC 3).
+4. Response `200`: `IncidentSummary`.
+
+### 1.12 Event Log API (v0.4, ADR-0021)
+
+`LogEntry`:
+
+| Field | Type | Req. | Class | Description |
+|---|---|---|---|---|
+| `entryId` | uuid | Yes | Int | |
+| `incidentId` | uuid | Yes | Int | |
+| `logSeq` | int64 | Yes | Int | Contiguous per incident, from 1. |
+| `serverTime` | time | Yes | Int | |
+| `actor` | string | Yes | Int | Actor identifier (ICD-005 §1.8). |
+| `type` | string | Yes | Int | §6. |
+| `refs` | array of `{ kind, id }` | Yes | Int | May be empty. `kind`: `incident`, `subject`, `reference-point`, `participation` (open catalog). |
+| `data` | object | Yes | Pers | Type-specific (§6). Codes and values only. Never contains a Sensitive property (contract check). |
+| `text` | string (1–4000) | Optional | Pers | Manual entries and corrections. |
+| `location` | `{ lat, lon }` | Optional | Pers | Manual entries. |
+| `correctsEntryId` | uuid | Optional | Int | Corrections. |
+
+`GET /v1/incidents/{incidentId}/log?type=&type=&actor=&from=&to=&beforeSeq=&limit=`: filters combine with AND (`type` values with OR); `beforeSeq` pages backwards; `limit` 1–200, default 100. Response `{ items: [LogEntry], nextBeforeSeq? }`, newest first. Without `log.view`: `403 auth.capability-missing` (FR-906 AC 1).
+
+`POST /v1/incidents/{incidentId}/log`: `{ text, location?, ref?: { kind, id }, requestId }`. Response `201`: `LogEntry` of type `manual-entry`.
+
+`POST /v1/incidents/{incidentId}/log/{entryId}/corrections`: `{ text, requestId }`. Response `201`: `LogEntry` of type `correction`, `correctsEntryId = entryId`. `404 log-entry.not-found` when the entry is not in that incident.
+
+Manual entries and corrections are allowed on closed incidents too (C2 notes after closure); every other v0.4 mutation is not.
+
+No endpoint edits or deletes entries (FR-904 AC 1).
+
+### 1.13 Effects on Existing Endpoints and Additional Errors (v0.4)
+
+- `POST /v1/incidents/{incidentId}/simulated-participations`: `422 incident.not-accepting-joins` while `subStatus = demobilizing`. The created participation records the caller's actor identifier (for the simulator, `client:simulator`), not a fixed label (resolves OQ-034). Log entry `participation-created`.
+- `POST /v1/participations/{participationId}/state`: log entry `participation-state-changed` with old and new state.
+- `PUT /v1/incidents/{incidentId}/coverage-settings`: log entry `coverage-settings-changed` with old and new values.
+
+| Status | `reasonCode` | Meaning |
+|---|---|---|
+| `404` | `incident.not-found`, `subject.not-found`, `reference-point.not-found`, `log-entry.not-found`, `photo.not-found` | |
+| `409` | `concurrency.version-conflict` | As in §1.4. |
+| `409` | `incident.accountability-not-empty` | §1.11. |
+| `413` | `photo.too-large` | Over 5 MB. |
+| `415` | `photo.unsupported-type` | |
+| `422` | `incident.not-open` | The incident is closed. |
+| `422` | `incident.not-accepting-joins`, `incident.already-demobilizing` | §1.11, §1.13. |
+| `422` | `catalog.unknown-code` | Problem Details include `field`, `value`. |
+| `422` | `search-area.out-of-range`, `search-area.shape-not-supported` | §1.8. |
+| `422` | `subjects.limit-reached`, `subject.already-resolved`, `subject.outcome-text-required` | §1.10. |
+| `422` | `photo.undecodable` | The image cannot be decoded. |
+
+---
+
 ## 2. Bus Events
 
 ### 2.1 Envelope, Stream, and Delivery
@@ -161,13 +348,15 @@ Subject pattern: `sar.operations.<event-name>.<incidentId>`.
 
 ### 2.2 `sar.operations.incident-updated.v1`
 
-Published on every change to an incident (creation; coverage-settings change since v0.2). Consumers: `telemetry` (settings, closure), `coverage` (search area, coverage settings history, projection origin; ADR-0018), `realtime-gateway` (forwarded as ICD-002 `incident.updated.v1`).
+Published on every change to an incident (creation; coverage-settings change since v0.2; edit, search area, primary reference point move, end search, close since v0.4). Consumers: `telemetry` (settings, closure), `coverage` (search area, coverage settings history, projection origin; ADR-0018), `realtime-gateway` (forwarded as ICD-002 `incident.updated.v1`; incident cache, ICD-002 §2.2 rule 3), `subject-vault` (mode, state, `closedAt`; ADR-0022 rule 4, v0.4).
 
 | Field | Type | Req. | Class | Description |
 |---|---|---|---|---|
 | `incident` | `IncidentSummary` | Yes | Pers | ICD-002 §5.5, unchanged. |
 | `openedAt` | time | Yes | Int | |
-| `closedAt` | time | Optional | Int | Present once the incident is closed (FR-214; not produced in Sprint 2). |
+| `closedAt` | time | Optional | Int | Present once the incident is closed (FR-214). Produced since v0.4. |
+| `searchEndedAt` | time | Optional | Int | Present once the search was ended (FR-211). Added in v0.4. |
+| `outcome` | string | Optional | Int | Incident outcome code (§1.8), present once closed. Added in v0.4. |
 | `settings` | `IncidentTelemetrySettings` | Yes | Int | See below. |
 | `coverageSettingsHistory` | array of `CoverageSettingsEntry` | Optional | Int | All coverage settings versions in ascending `effectiveFrom` order; the first entry has `effectiveFrom` = `openedAt`. Optional in the v1 schema (additive); always sent by v0.2+ producers. Added in v0.2. |
 
@@ -187,7 +376,7 @@ Published on every change to an incident (creation; coverage-settings change sin
 
 The device-side values (`samplingIntervalSec`, `uploadIntervalSec`, thresholds) reach devices through the ICD-001 downlink `config`; this event is how `telemetry` learns them. Coverage thresholds are in `coverageSettingsHistory` (v0.2).
 
-Gateway mapping: `incident.updated.v1.data` = `incident`. `settings`, `coverageSettingsHistory`, `openedAt`, and `closedAt` are not forwarded.
+Gateway mapping: `incident.updated.v1.data` = `incident`. `settings`, `coverageSettingsHistory`, `openedAt`, `closedAt`, `searchEndedAt`, and `outcome` are not forwarded; the C2 reads them through `GET /v1/incidents/{incidentId}` (§1.8). `IncidentSummary.state` is `closed` once closed and `subStatus` is `demobilizing` after the end of search.
 
 ### 2.3 `sar.operations.participation-upserted.v1`
 
@@ -205,27 +394,74 @@ Published on every change to a participation. Consumers: `telemetry` (participat
 | `isSimulated` | boolean | Yes | Int | |
 | `collectionWindows` | array of `{ from, to? }` | Yes | Int | All periods, in ascending order, in which location collection was allowed (FR-515): Scanning in Sprint 2; safety tracking added later. An open window has no `to`. Empty when collection was never allowed. |
 | `endedAt` | time | Optional | Int | Time of check-out, removal, or block (FR-516). Reports with `deviceTime` after it are rejected. |
+| `endReason` | string | Optional | Int | Why the participation ended: `checked-out`, `incident-closed` (open catalog; later `removed`, `blocked`). Added in v0.4. |
+| `createdBy` | string | Optional | Int | Actor identifier of the creator (§1.13, OQ-034). Added in v0.4. |
 | `version` | int | Yes | Int | ADR-0015. |
 
 `telemetry` rule: a report is inside the collection window when `deviceTime` falls in some `[from, to)` of `collectionWindows` and is not after `endedAt`. This replaces the planned "collection window events" of ICD-003 §4.
 
 Gateway mapping: `participant.upserted.v1.data` = `ParticipantSummary` (ICD-002 §5.4) built from `participationId`, `displayName`, `state`, `trustLevel`, `teamId`, `isSimulated`, `taskId`, `version`. `userId`, `stateChangedAt`, `collectionWindows`, and `endedAt` are not forwarded (NFR-702).
 
+### 2.4 `sar.operations.subject-upserted.v1` (v0.4)
+
+Published on every change to a subject (creation, edit, photo change, resolution). Data: `Subject` (§1.10) at the **extended** tier (ADR-0022 rule 10), never sensitive fields. Consumers: `subject-vault` (subject → incident mapping, ADR-0022 rule 4), `realtime-gateway` (forwarded as ICD-002 `subject.updated.v1`).
+
+### 2.5 `sar.operations.reference-point-upserted.v1` (v0.4)
+
+Published on every change to a reference point. Data: `ReferencePoint` (§1.9). Consumer: `realtime-gateway` (forwarded as ICD-002 `reference-point.upserted.v1`). `coverage` and `telemetry` do not consume it; the search area travels on `incident-updated`.
+
+### 2.6 `sar.operations.log-entry-appended.v1` (v0.4)
+
+Published for every log entry (ADR-0021 rule 9). Data: `LogEntry` (§1.12). Consumer: `realtime-gateway` (forwarded as ICD-002 `log.entry-added.v1`, only to holders of `log.view`). Retention of the `OPERATIONS` stream (§2.1) does not bound the log: the log is read from the API.
+
+### 2.7 Consumed Events (v0.4)
+
+`operations` consumes `sar.subject-vault.sensitive-fields-changed.v1` (ICD-006 §2) and appends a `subject-sensitive-fields-changed` log entry with `data = { changedFields, occurredAt }` (ADR-0021 rule 7). Idempotent by event `id`.
+
 ---
 
 ## 3. Operations Live-Stream Sequence
 
-`operations` is the producer of the ICD-002 `operations` stream. It assigns the per-incident sequence (`streamseq`) to every event that maps to a C2 live message (§2.2, §2.3), in the same database transaction as the change. The operations snapshot returns `asOfSeq` = the highest sequence committed before the snapshot was read, so snapshot and live messages are consistent (ICD-002 §1).
+`operations` is the producer of the ICD-002 `operations` stream. It assigns the per-incident sequence (`streamseq`) to every event that maps to a C2 live message (§2.2–§2.6), in the same database transaction as the change. `logSeq` (§1.12) is a separate sequence, used only for log paging. The operations snapshot returns `asOfSeq` = the highest sequence committed before the snapshot was read, so snapshot and live messages are consistent (ICD-002 §1).
 
 ---
 
 ## 4. Planned (later revisions, DD-4b)
-Field real-time hub `/hubs/field`; incident edit and close commands (other than coverage settings); telemetry settings changes; reference points; subjects (non-sensitive); teams and appointments; tasks and assignments; alerts and downlink queue events (`sar.operations.downlink-enqueued`, `sar.operations.alert-raised`); user participation flows (join, approval, check-out by the user); event-log entries.
+Field real-time hub `/hubs/field`; telemetry settings changes; teams and appointments; tasks and assignments (with the end-search hook of §1.11); alerts and downlink queue events (`sar.operations.downlink-enqueued`, `sar.operations.alert-raised`; with the "search ended" broadcast of §1.11); user participation flows (join, approval, check-out by the user, removal, accountability marking); changing the primary reference point; exports.
 
 ## 5. Open Points
 
 | # | Point | Resolution plan |
 |---|---|---|
 | ICD4-OP-1 | `collectionWindows` grows with every Scanning/Paused toggle; size is bounded in practice but not by contract. | Measure in Sprint 2 simulator runs; if needed, add a compaction rule (additive) in a later revision. |
-| ICD4-OP-2 | Default search-area radius value. | Deployment configuration; initial value set in `operations` configuration (documented in its README) until the field-statistics question (SRS OQ-S6) gives a basis. |
+| ICD4-OP-2 | Default search-area radius value. | Deployment configuration; initial value set in `operations` configuration (documented in its README) until the field-statistics question (SRS OQ-S6) gives a basis. Exposed by `GET /v1/catalogs` since v0.4. |
 | ICD4-OP-3 | `collectionWindows` has no kind. Until safety tracking exists every window is a Scanning window, which `coverage` counts (ADR-0018 rule 2). | Add an optional `kind` (`scanning`, `safety`) to the window object (additive) in the revision that introduces safety tracking (FR-515); absent means `scanning`. |
+| ICD4-OP-4 | Correcting a mistaken subject resolution (§1.10). | v0.4 allows only a log correction; an "unresolve" command is added if the review asks for it. |
+
+## 6. Log Entry Types (v0.4)
+
+Open catalog (ADR-0021 rule 10). `data` fields per type; `changes` is `[{ field, old?, new? }]`.
+
+| Type | Refs | `data` | SRS |
+|---|---|---|---|
+| `incident-opened` | incident, reference-point (primary) | `{ name, mode, type, sensitivity, radiusM }` | FR-201 AC 4 |
+| `incident-details-changed` | incident | `{ changes }` (name, type, sensitivity) | FR-204 AC 2 |
+| `search-area-changed` | incident | `{ changes }` (radiusM, center) | FR-206 AC 2, FR-207 |
+| `coverage-settings-changed` | incident | `{ changes }` | FR-612 |
+| `search-ended` | incident | `{}` | FR-211 AC 5 |
+| `incident-closed` | incident | `{ outcome, outcomeText? }` | FR-213 AC 3 |
+| `incident-close-overridden` | incident, participation (each unaccounted) | `{ reason, unaccounted: [{ participationId, displayName }] }` | FR-213 AC 3 |
+| `reference-point-added` | reference-point | `{ type, location, isPrimary }` | FR-206 AC 4 |
+| `reference-point-changed` | reference-point | `{ changes }` | FR-206 AC 4 |
+| `reference-point-moved` | reference-point | `{ changes }` (location) | FR-206 AC 4 |
+| `subject-added` | subject | `{ displayLabel }` | FR-902 |
+| `subject-changed` | subject | `{ changes }` (non-sensitive fields only) | FR-209 AC 2 |
+| `subject-photo-changed`, `subject-photo-removed` | subject | `{}` | FR-902 |
+| `subject-sensitive-fields-changed` | subject | `{ changedFields, occurredAt }`, names only | FR-209 AC 2 |
+| `subject-resolved` | subject | `{ outcome, outcomeText? }` | FR-210 AC 4 |
+| `participation-created` | participation | `{ displayName, isSimulated }` | FR-902 |
+| `participation-state-changed` | participation | `{ changes }` (state) | FR-902 |
+| `manual-entry` | optional one | `{}` (`text`, `location` in the entry) | FR-903 |
+| `correction` | the corrected entry's refs | `{}` (`text`, `correctsEntryId` in the entry) | FR-904 AC 2 |
+
+Later sprints add their types (teams, tasks, alerts, broadcasts, removals, disconnects, exports, FR-902).

@@ -2,12 +2,12 @@
  
 | Field | Value |
 |---|---|
-| Version | Draft v0.5 |
-| Date | 2026-11-26 |
+| Version | Draft v0.6 |
+| Date | 2026-11-27 |
 | Provider | `realtime-gateway` (live messages); `telemetry`, `coverage`, `operations` (snapshots), through the edge gateway |
 | Consumer | C2 web app |
 | Spec | `contracts/asyncapi/c2-realtime.v1.yaml` (live messages); snapshot endpoints in the provider specs `contracts/openapi/telemetry.v1.yaml`, `contracts/openapi/coverage.v1.yaml`, `contracts/openapi/operations.v1.yaml`; shared schemas in `contracts/schemas/c2.schema.json` |
-| Related | ADR-0005, ADR-0008, ADR-0009, ADR-0018; ICD-003, ICD-004; FR-308, FR-511, FR-512, FR-601–614, FR-702, FR-703, FR-704, FR-708; NFR-101, NFR-104, NFR-105, NFR-702, NFR-801; ADR-0007, ADR-0019, ICD-005 (v0.5) |
+| Related | ADR-0005, ADR-0008, ADR-0009, ADR-0018; ICD-003, ICD-004; FR-308, FR-511, FR-512, FR-601–614, FR-702, FR-703, FR-704, FR-708; NFR-101, NFR-104, NFR-105, NFR-702, NFR-801; ADR-0007, ADR-0019, ICD-005 (v0.5); ADR-0021, ADR-0022, FR-205, FR-206, FR-705, FR-901, FR-905, FR-906, FR-1001, FR-1006 (v0.6) |
 
 ### Change Log
 
@@ -18,6 +18,7 @@
 | 0.3 | 2026-11-26 | Sprint 3 planning (all changes additive): coverage stream served by `coverage` (§1); optional `gaps` in the coverage snapshot (§4) and new message `coverage.gaps.v1` (§5.7, FR-614); raw-track endpoint (§4.2, FR-611); optional `sweepWidthM` on `CoverageItem` and message splitting rule (§5.3, ADR-0018); `serverTime` documented as optional in the v1 schema (§2, resolves OQ-017); fixture `coverage` snapshot stays optional (§6, resolves OQ-008). |
 | 0.4 | 2026-11-26 | Clarifications from Sprint 2 implementation (resolves OQ-020, no wire change): the `subscribeIncident` sequences are informational (§2); a stream is unavailable only by its snapshot response (§1.1 rule 4); source-flag changes travel on `participant.comm-status.v1` (§5.2); `reasonCode` catalog of `stream.resync-required.v1` (§5.6). |
 | 0.5 | 2026-11-26 | Sprint 4 planning (additive): hub authentication with the Keycloak access token, re-validation, and FR-119 incident visibility (§2.2); connection close with reason `session.revoked` when the user is blocked or loses `c2.view` (§2.2, FR-113 AC 1; resolves OQ-020 (d)); `ICD2-OP-1` closed, 500 ms batching kept (§7, OQ-024). |
+| 0.6 | 2026-11-27 | Sprint 5 planning (additive): incident lookup on a cache miss with the `realtime-gateway` client (§2.2 rule 3, resolves OQ-035); per-message recipient capability (§2.2 rule 6); `IncidentSummary` adds `type`, `sensitivity` (§5.5); operations snapshot adds `subjects` and `referencePoints` (§4); new messages `subject.updated.v1`, `reference-point.upserted.v1`, `log.entry-added.v1` (§5.9–§5.11). |
 
 The C2 keeps a live picture by loading a **snapshot** per stream and applying **live messages** in sequence. Live delivery is a speed channel; the snapshot is the recovery path (ADR-0005).
  
@@ -86,9 +87,10 @@ Displayed durations based on server times ("time since last update", FR-511 AC 5
 
 1. **Token.** The client passes the Keycloak access token with the SignalR `accessTokenFactory` (sent as the `access_token` query parameter on the WebSocket upgrade, because browsers cannot set headers there). The gateway validates it like every service (`libs/authorization`, ICD-005 §3). The edge gateway never logs the query string (NFR-602).
 2. **Expiry.** The token is checked at connection time. An established connection stays open past the token's expiry; the client refreshes its token and, on every reconnect, presents the fresh one. Revocation does not wait for expiry (rule 4).
-3. **Visibility (FR-119).** `subscribeIncident` requires `c2.view` and an existing incident; a user with a C2 role may subscribe to every incident without assignment (FR-119 AC 1). Rejections are hub errors with `reasonCode` `auth.capability-missing` or `incident.not-found`. The checks run again on every (re)subscription.
+3. **Visibility (FR-119).** `subscribeIncident` requires `c2.view` and an existing incident; a user with a C2 role may subscribe to every incident without assignment (FR-119 AC 1). Rejections are hub errors with `reasonCode` `auth.capability-missing` or `incident.not-found`. The checks run again on every (re)subscription. The gateway knows incidents from the `incident-updated` events it consumes; for an incident it does not know, it asks `operations` (`GET /v1/incidents/{incidentId}`, ICD-004 §1.8) with its own client credentials (client `realtime-gateway`, ICD-005 v0.2 §3 rule 5) and caches the answer. Only a `404` from `operations` yields `incident.not-found`; `operations` unavailable yields `incident.lookup-unavailable` and the client retries. Since v0.6 (OQ-035).
 4. **Revocation.** When the gateway receives `sar.identity.user-blocked.v1`, or a `UserAuthState` in which the user no longer holds `c2.view`, it closes every connection of that user within 1 s with a SignalR close error whose message is the code `session.revoked` (open catalog). The client must not reconnect automatically after `session.revoked`; it goes to the login page and shows the general notice (FR-113 AC 2).
 5. Revocation affects only that user's connections (FR-113 AC 1: other users unaffected).
+6. **Recipient capability (v0.6).** A message type may require a capability beyond `c2.view` (§5 "Recipients"). The gateway sends such a message only to connections whose user currently holds it, evaluated per message from the identity read model. A connection that does not receive a message must not see a false gap: the next message of that stream sent to that connection carries `fromSeq` covering the skipped sequences (§1), the same mechanism as absorbed source-flag events (§5.2). In v0.6 only `log.entry-added.v1` requires a capability (`log.view`); every C2 role holds it (SRS Appendix A), so in practice no C2 connection skips it.
 
 ## 3. `LiveMessage` Envelope
 
@@ -112,9 +114,9 @@ Each provider owns the OpenAPI spec of its snapshot endpoint (contract-first); t
 |---|---|---|---|
 | `telemetry` | `GET /v1/c2/incidents/{incidentId}/telemetry-snapshot` | `{ asOfSeq, participants: [TelemetrySnapshotItem] }` | `telemetry.v1.yaml` |
 | `coverage` | `GET /v1/c2/incidents/{incidentId}/coverage-snapshot` | `{ asOfSeq, items: [CoverageItem], stats: CoverageStats, gaps? }` | `coverage.v1.yaml` |
-| `operations` | `GET /v1/c2/incidents/{incidentId}/operations-snapshot` | `{ asOfSeq, incident: IncidentSummary, participants: [ParticipantSummary] }` | `operations.v1.yaml` |
+| `operations` | `GET /v1/c2/incidents/{incidentId}/operations-snapshot` | `{ asOfSeq, incident: IncidentSummary, participants: [ParticipantSummary], subjects?: [Subject], referencePoints?: [ReferencePoint] }` | `operations.v1.yaml` |
 
-All snapshot response fields (`asOfSeq`, `participants`, `items`, `stats`, `incident`) are required. `gaps` (coverage snapshot, added in v0.3) is optional: the `CoverageGaps` object of §5.7, omitted until the first gaps computation of the incident.
+All snapshot response fields (`asOfSeq`, `participants`, `items`, `stats`, `incident`) are required. `gaps` (coverage snapshot, added in v0.3) is optional: the `CoverageGaps` object of §5.7, omitted until the first gaps computation of the incident. `subjects` and `referencePoints` (operations snapshot, added in v0.6) are optional in the v1 schema and always sent by v0.6+ producers: `Subject` (ICD-004 §1.10, at the caller's tier, never sensitive fields) and `ReferencePoint` (ICD-004 §1.9). The event log is not part of the snapshot (§5.11).
 
 ### 4.1 `TelemetrySnapshotItem`
 
@@ -253,7 +255,11 @@ Item lifecycle: the client keeps items by `itemId`. An upserted item replaces th
 | `primaryReferencePoint` | `{ lat, lon }` | Yes | Pers | Location linked to the subject. |
 | `searchArea` | GeoJSON geometry | Yes | Pers | For rendering. For a circle the server emits a Polygon approximation with 64 vertices; coverage percentages are computed against the exact shape. |
 | `searchAreaShape` | `{ type, radiusM? }` | Yes | Int | Exact shape (FR-207). `type` is an open catalog; MVP value `circle`, centered on `primaryReferencePoint`; future `polygon`, `sector` (FR-207 AC 4). `radiusM` (meters, > 0) is required when `type` is `circle` (validated by the schema and at runtime). |
+| `type` | string | Optional | Int | Incident type code (FR-203). Optional in the v1 schema; always sent by v0.6+ producers. |
+| `sensitivity` | string | Optional | Int | `standard` or `sensitive` (FR-203). Same rule. |
 | `version` | int | Yes | Int | ADR-0015. |
+
+`state` values: `open`, `closed`. `subStatus`: `demobilizing` (FR-211), absent otherwise.
 
 ### 5.6 `stream.resync-required.v1` (stream `control`)
 No `seq`. The client reloads that stream's snapshot.
@@ -276,7 +282,21 @@ Added in v0.3 (FR-614). Producer event: `sar.coverage.gaps-updated.v1` (ICD-003 
 A client that does not know this type ignores it (§1.1 rule 5).
 
 ### 5.8 Planned (later ICD revisions)
-`alert.raised`, `alert.updated`, `task.upserted`, `team.upserted`, `reference-point.upserted`, `log.entry-added`, `subject.updated` (non-sensitive fields only; sensitive fields are fetched from `subject-vault` on demand, FR-1006).
+`alert.raised`, `alert.updated`, `task.upserted`, `team.upserted`.
+
+### 5.9 `subject.updated.v1` (stream `operations`, v0.6)
+
+`data`: `Subject` (ICD-004 §1.10), non-sensitive fields only; sensitive fields are fetched from `subject-vault` on demand (ICD-006, FR-1006). Producer event: `sar.operations.subject-upserted.v1` (ICD-004 §2.4). The client keeps subjects by `subjectId` and replaces on higher `version`. The photo itself is loaded from `GET /v1/subjects/{subjectId}/photo` when `photoVersion` changes. Recipients: `c2.view`.
+
+### 5.10 `reference-point.upserted.v1` (stream `operations`, v0.6)
+
+`data`: `ReferencePoint` (ICD-004 §1.9). Producer event: `sar.operations.reference-point-upserted.v1` (ICD-004 §2.5). Kept by `referencePointId`, replaced on higher `version`. A move of the primary point is followed by `incident.updated.v1` with the new search area. Recipients: `c2.view`.
+
+### 5.11 `log.entry-added.v1` (stream `operations`, v0.6)
+
+`data`: `LogEntry` (ICD-004 §1.12). Producer event: `sar.operations.log-entry-appended.v1` (ICD-004 §2.6). **Recipients: `log.view`** (§2.2 rule 6, FR-906).
+
+Client rule: the log panel loads the newest page with `GET /v1/incidents/{incidentId}/log` and then shows live entries whose `logSeq` is higher than the newest loaded one; entries are ordered by `logSeq`. After an `operations` stream resync the client reloads the newest page as well. The live message never carries more than the API returns.
 
 ---
 
