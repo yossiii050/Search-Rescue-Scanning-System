@@ -73,10 +73,10 @@ public sealed partial class DatabaseMigrator(
     IServiceScopeFactory scopes, IEnumerable<IDatabaseMigration> migrations, IOptions<OperationsDatabaseOptions> options, ILogger<DatabaseMigrator> logger)
 {
     /// <summary>Schemas of the modules (and <c>public</c>, which holds the identity read model) that the runtime role may use.</summary>
-    public static readonly IReadOnlyList<string> Schemas = ["public", OperationsSequence.Schema, "incident", "participation"];
+    public static readonly IReadOnlyList<string> Schemas = ["public", OperationsSequence.Schema, "incident", "participation", "eventlog"];
 
-    /// <summary>Append-only tables, schema-qualified (ADR-0023 rule 5). The event log of S5-04 adds its table here.</summary>
-    public static readonly IReadOnlyList<string> AppendOnlyTables = [];
+    /// <summary>Append-only tables, schema-qualified (ADR-0023 rule 5). The Event Log module owns `eventlog.entries` (ADR-0021 rule 6).</summary>
+    public static readonly IReadOnlyList<string> AppendOnlyTables = ["eventlog.entries"];
 
     public async Task RunAsync(CancellationToken cancellationToken)
     {

@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using Sar.Authorization;
 using Sar.Contracts;
+using Sar.Operations.EventLog.Contracts;
 using Sar.Operations.Incident.Contracts;
 using Sar.Operations.Kernel;
 using Sar.Operations.Participation.Contracts;
@@ -26,7 +27,88 @@ internal static class OperationsEndpoints
 
         // GET operations snapshot (ICD-002 section 4).
         endpoints.MapGet("/v1/c2/incidents/{incidentId:guid}/operations-snapshot", GetSnapshotAsync).RequireCapability(Capabilities.C2View);
+
+        // Event log (ICD-004 section 1.12, ADR-0021): read, manual entry, correction. Nothing edits or deletes an entry (FR-904 AC 1).
+        endpoints.MapGet("/v1/incidents/{incidentId:guid}/log", GetLogAsync).RequireCapability(Capabilities.LogView);
+        endpoints.MapPost("/v1/incidents/{incidentId:guid}/log", AddLogEntryAsync).RequireCapability(Capabilities.LogWrite);
+        endpoints.MapPost("/v1/incidents/{incidentId:guid}/log/{entryId:guid}/corrections", CorrectLogEntryAsync).RequireCapability(Capabilities.LogWrite);
         return endpoints;
+    }
+
+    private static async Task<IResult> GetLogAsync(Guid incidentId, HttpContext http, IEventLogService log, CancellationToken cancellationToken)
+    {
+        var q = http.Request.Query;
+        if (!TryParseTime(q["from"], out var from) || !TryParseTime(q["to"], out var to)
+            || !TryParseLong(q["beforeSeq"], 1, long.MaxValue, out var before) || !TryParseLong(q["limit"], 1, 200, out var limit))
+        {
+            return Problem(400, IncidentReasonCodes.SchemaInvalid);
+        }
+
+        var query = new LogQuery([.. q["type"].Where(t => !string.IsNullOrWhiteSpace(t)).Select(t => t!)], q["actor"].FirstOrDefault(), from, to, before, (int)(limit ?? 100));
+        return ToResult(await log.GetPageAsync(incidentId, query, cancellationToken).ConfigureAwait(false));
+    }
+
+    private static async Task<IResult> AddLogEntryAsync(Guid incidentId, HttpContext http, IEventLogService log, CancellationToken cancellationToken)
+    {
+        var request = await ReadAsync<CreateLogEntryRequest>(http, cancellationToken).ConfigureAwait(false);
+        if (request is null)
+        {
+            return Problem(400, IncidentReasonCodes.SchemaInvalid);
+        }
+
+        var actor = ActorIdentity.Of(http.User) ?? "unknown";
+        return ToResult(await log.AddManualAsync(incidentId, request, actor, cancellationToken).ConfigureAwait(false), $"/v1/incidents/{incidentId:D}/log");
+    }
+
+    private static async Task<IResult> CorrectLogEntryAsync(Guid incidentId, Guid entryId, HttpContext http, IEventLogService log, CancellationToken cancellationToken)
+    {
+        var request = await ReadAsync<CorrectLogEntryRequest>(http, cancellationToken).ConfigureAwait(false);
+        if (request is null)
+        {
+            return Problem(400, IncidentReasonCodes.SchemaInvalid);
+        }
+
+        var actor = ActorIdentity.Of(http.User) ?? "unknown";
+        return ToResult(await log.CorrectAsync(incidentId, entryId, request, actor, cancellationToken).ConfigureAwait(false), $"/v1/incidents/{incidentId:D}/log");
+    }
+
+    private static IResult ToResult<T>(LogResult<T> result, string? createdAt = null) where T : class =>
+        result.Value is null
+            ? Problem(result.Status, result.ReasonCode!)
+            : result.Status == 201 ? Results.Created(createdAt, result.Value) : Results.Json(result.Value, ContractJson.Options);
+
+    private static bool TryParseTime(string? text, out DateTimeOffset? value)
+    {
+        value = null;
+        if (string.IsNullOrEmpty(text))
+        {
+            return true;
+        }
+
+        if (!DateTimeOffset.TryParse(text, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal | System.Globalization.DateTimeStyles.AdjustToUniversal, out var parsed))
+        {
+            return false;
+        }
+
+        value = parsed;
+        return true;
+    }
+
+    private static bool TryParseLong(string? text, long min, long max, out long? value)
+    {
+        value = null;
+        if (string.IsNullOrEmpty(text))
+        {
+            return true;
+        }
+
+        if (!long.TryParse(text, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var parsed) || parsed < min || parsed > max)
+        {
+            return false;
+        }
+
+        value = parsed;
+        return true;
     }
 
     private static async Task<IResult> OpenIncidentAsync(HttpContext http, IIncidentService incidents, CancellationToken cancellationToken)
