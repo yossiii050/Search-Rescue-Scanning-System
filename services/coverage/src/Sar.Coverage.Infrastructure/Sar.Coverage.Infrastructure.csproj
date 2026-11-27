@@ -9,6 +9,8 @@
     <ProjectReference Include="..\..\..\..\libs\messaging\src\Sar.Messaging\Sar.Messaging.csproj" />
     <ProjectReference Include="..\..\..\..\libs\messaging\src\Sar.Messaging.Outbox\Sar.Messaging.Outbox.csproj" />
     <ProjectReference Include="..\..\..\..\libs\hosting\src\Sar.Hosting\Sar.Hosting.csproj" />
+    <!-- The identity read model schema (S4-09): the migration applies IdentityReadModelSchema.CreateSql. -->
+    <ProjectReference Include="..\..\..\..\libs\authorization\src\Sar.Authorization\Sar.Authorization.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Sar.Coverage.Api" />

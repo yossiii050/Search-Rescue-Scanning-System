@@ -238,7 +238,7 @@ public sealed class ParticipationApiTests(InfrastructureFixture infra)
         Assert.Equal("concurrency.version-conflict", problem.GetProperty("reasonCode").GetString());
         var data = problem.GetProperty("data");
         Assert.Equal(2, data.GetProperty("currentVersion").GetInt32());
-        Assert.Equal("controller", data.GetProperty("changedBy").GetString());
+        Assert.Equal("dev:controller", data.GetProperty("changedBy").GetString());
         Assert.True(ContractSchemas.Validate("operations", "VersionConflictData", data.GetRawText()).IsValid);
         Assert.True(ContractSchemas.Validate("common", "Problem", text).IsValid);
     }

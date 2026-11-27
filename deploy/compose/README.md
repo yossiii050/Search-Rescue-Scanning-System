@@ -2,11 +2,11 @@
 
 Local environment (ADR-0012 §5). Needs **Docker Compose v2.30 or later** (`--wait` with the one-shot `db-init` service; v5 was used). Three profiles:
 
-| Profile    | Starts                                                                                                             |
-| ---------- | ------------------------------------------------------------------------------------------------------------------ |
-| `infra`    | PostgreSQL (PostGIS), NATS (JetStream), Aspire Dashboard                                                           |
-| `services` | `infra` plus `operations`, `telemetry`, `coverage`, `realtime-gateway`, `simulator`, `edge-gateway` (S2-20, S3-16) |
-| `full`     | `services` plus the C2 web app (`c2-web`, nginx serving the production build)                                      |
+| Profile    | Starts                                                                                                                                |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `infra`    | PostgreSQL (PostGIS), NATS (JetStream), Aspire Dashboard, Keycloak (realm `sar`) and its database                                     |
+| `services` | `infra` plus `operations`, `telemetry`, `coverage`, `identity`, `realtime-gateway`, `simulator`, `edge-gateway` (S2-20, S3-16, S4-16) |
+| `full`     | `services` plus the C2 web app (`c2-web`, nginx serving the production build)                                                         |
 
 ```bash
 docker compose -f deploy/compose/compose.yaml --profile infra up -d             # infrastructure only
@@ -19,17 +19,20 @@ docker compose -f deploy/compose/compose.yaml --profile full up -d --build --wai
 - **`DOCKER_HOST` must be empty:** A set `DOCKER_HOST` environment variable prevents `docker compose` from reaching the Docker Desktop engine (`echo $env:DOCKER_HOST` in PowerShell / `echo "$DOCKER_HOST"` in Git Bash must be empty).
 - **Compose v2.30+:** Check `docker compose version` (`v2.30` or later, or `v5.x` in current Docker Desktop releases).
 
-| Service                  | Host port (all bind to 127.0.0.1) | Purpose                                                                                       |
-| ------------------------ | --------------------------------- | --------------------------------------------------------------------------------------------- |
-| postgres (PostGIS)       | 5432                              | Databases: `sar` (default), `operations`, `telemetry`, `coverage` (one per service, ADR-0006) |
-| nats (JetStream enabled) | 4222, 8222 (monitoring)           | Event bus (ADR-0003)                                                                          |
-| aspire-dashboard         | 18888 (UI), 4317 (OTLP gRPC)      | Logs, traces, metrics (ADR-0012 §7); the services export to it                                |
-| edge-gateway             | 5000                              | The one origin of the C2: REST, snapshots, simulator control API, `/hubs/c2`                  |
-| c2-web (`full` only)     | 5173                              | The C2 (live feed, development token baked in)                                                |
+| Service                  | Host port (all bind to 127.0.0.1) | Purpose                                                                                                   |
+| ------------------------ | --------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| postgres (PostGIS)       | 5432                              | Databases: `sar` (default), `operations`, `telemetry`, `coverage`, `identity` (one per service, ADR-0006) |
+| nats (JetStream enabled) | 4222, 8222 (monitoring)           | Event bus (ADR-0003)                                                                                      |
+| aspire-dashboard         | 18888 (UI), 4317 (OTLP gRPC)      | Logs, traces, metrics (ADR-0012 §7); the services export to it                                            |
+| edge-gateway             | 5000                              | The one origin of the C2: REST, snapshots, simulator control API, `/hubs/c2`                              |
+| keycloak                 | 8081 (served under `/auth`)       | Login (ADR-0007); the admin API for the demo script. Reach it through the edge gateway at `/auth`         |
+| c2-web (`full` only)     | 5173                              | The C2 (live feed, OIDC login with the Keycloak realm)                                                    |
 
 `operations`, `telemetry`, `coverage`, `realtime-gateway` and `simulator` publish no host port: reach them through the edge gateway. Startup order follows health: `db-init` (creates the databases, idempotent) and NATS, then `operations`, `telemetry` and `coverage` (they migrate their database at startup), then `realtime-gateway` and `simulator`, then `edge-gateway`, then `c2-web`. The health checks call `/health/ready` with a bash TCP request, because the runtime images have no `curl`.
 
-**Development only.** The services run with `ASPNETCORE_ENVIRONMENT=Development` and the development authentication handler (D5, `libs/authorization`): anyone who can reach a service can act as the configured principals (`controller`, `simulator`). Published ports therefore bind to `127.0.0.1`. Never expose this environment to a network. The `c2-web` image has the token `dev:controller` baked in (`VITE_DEV_ACCESS_TOKEN`).
+**Login and roles (Sprint 4).** `identity` seeds the first System Administrator from `SAR_ADMIN_USERNAME` (default `sar-admin`), `SAR_ADMIN_PHONE`, and `SAR_ADMIN_TEMP_PASSWORD` (default `Admin-Temp-Pass-1`); Keycloak forces a password change at the first login. The services validate the access tokens of the realm (`Sar__Authorization__Bearer__*`: the signing keys are fetched inside the network at `http://keycloak:8080`, the tokens carry the public issuer `http://localhost:${EDGE_PORT}/auth/realms/sar`), so **get tokens through the edge gateway origin**, not from port 8081. The development principals stay enabled for the simulator and the demo tools until S4-12 moves them to client credentials. The login demo (`tools/demo/src/login-demo.mjs`) and the PKCE smoke login need the `field-test` client of the realm, which exists only in the development realm file.
+
+**Development only.** The services run with `ASPNETCORE_ENVIRONMENT=Development` and the development authentication handler (D5, `libs/authorization`): anyone who can reach a service can act as the configured principals (`controller`, `simulator`). Published ports therefore bind to `127.0.0.1`. Never expose this environment to a network. The `c2-web` image points at the realm for login (`VITE_OIDC_AUTHORITY`, `VITE_OIDC_CLIENT_ID`); no token is baked in.
 
 Stop with `docker compose -f deploy/compose/compose.yaml --profile full down`; add `--volumes` to also drop the stored data. Default credentials are for local development only; override them through `.env` (see `.env.example`).
 

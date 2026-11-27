@@ -52,11 +52,18 @@ public sealed class TelemetryFactory : WebApplicationFactory<Program>
 
     public string ConnectionString => _settings["Sar:Telemetry:Database:ConnectionString"]!;
 
+    /// <summary>Tokens the service trusts instead of a Keycloak (bearer tests, S4-09). Set before the first request.</summary>
+    public TestTokenIssuer? Tokens { get; set; }
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
         builder.UseEnvironment("Development");
         builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(_settings));
+        if (Tokens is not null)
+        {
+            builder.ConfigureServices(Tokens.Trust);
+        }
         if (_time is not null)
         {
             builder.ConfigureServices(services => services.Replace(ServiceDescriptor.Singleton(_time)));

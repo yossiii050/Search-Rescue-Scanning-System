@@ -4,10 +4,13 @@
     <IsTestProject>false</IsTestProject>
   </PropertyGroup>
   <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
     <PackageReference Include="xunit" />
     <PackageReference Include="JsonSchema.Net" />
     <PackageReference Include="Npgsql" />
     <PackageReference Include="Testcontainers.Nats" />
     <PackageReference Include="Testcontainers.PostgreSql" />
+    <ProjectReference Include="..\..\..\authorization\src\Sar.Authorization\Sar.Authorization.csproj" />
   </ItemGroup>
 </Project>

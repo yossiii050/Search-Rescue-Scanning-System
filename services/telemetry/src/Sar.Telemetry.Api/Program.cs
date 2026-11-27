@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Options;
 using Sar.Authorization;
 using Sar.Hosting;
 using Sar.Messaging;
@@ -10,6 +11,7 @@ builder.AddSarAuthorization();
 builder.Services.AddRequestDecompression(); // ICD-001: field upload endpoints accept gzip bodies (ADR-0004 rule 9)
 builder.Services.AddEventBus();
 builder.Services.AddTelemetryInfrastructure();
+builder.Services.AddSarIdentityReadModel("telemetry-identity", sp => sp.GetRequiredService<IOptions<TelemetryDatabaseOptions>>().Value.ConnectionString!);
 
 var app = builder.Build();
 

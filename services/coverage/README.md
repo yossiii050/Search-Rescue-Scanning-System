@@ -38,6 +38,10 @@ Swept-area coverage of an incident (architecture §6.3, ADR-0018). **Sprint 3:**
 - A participation whose last report was received more than 5 minutes ago does not hold `nextFromTime` back (`CursorStaleAfter`): one quiet participant would otherwise pin the cursor and turn every refresh into a full load; its tail is corrected by the full load every 60 s. `fromTime` is one RFC 3339 date-time with an offset (`Z` or `+02:00`, any fractional precision); in a URL a `+` must be sent as `%2B`. Changes of the collection windows or of the settings change statuses retroactively and are shown by the next full load.
 - Not limited yet: a full load returns every point of the incident (2 hours of 50 searchers is a large response); the C2 loads it only while the raw-track toggle is on. Incident visibility (FR-119) arrives with the identity work (OQ-020 (d)).
 
+## Authentication (S4-09)
+
+Requests carry a bearer access token of the Keycloak realm `sar` (`Sar:Authorization:Bearer:Authority` is the realm issuer URL; see `libs/authorization/README.md`). The service keeps the identity read model of ICD-005 section 3 in its own database (`Sar:Coverage:Database`, table `identity_users`, created by the migration `IdentityReadModel`) and consumes the `IDENTITY` stream with the durable consumer `coverage-identity` (`Sar:Authorization:IdentityConsumer:Durable` overrides the name). A role change or a block published by `identity` decides the user's next request, without a new token (NFR-104); a user the read model does not know has no capabilities. The development handler stays available in `Development` and tests only. Every endpoint of `contracts/openapi/coverage.v1.yaml` is covered by the table-driven `BearerTests` (no token, malformed, expired, foreign issuer, unknown user, blocked user).
+
 ## Configuration
 
 | Key (environment variable `Sar__...`) | Required | Default | Description |

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Options;
 using OpenTelemetry.Metrics;
 using Sar.Authorization;
 using Sar.Coverage.Api;
@@ -11,6 +12,7 @@ builder.AddSarAuthorization();
 builder.Services.AddEventBus();
 builder.Services.ConfigureOpenTelemetryMeterProvider(metrics => metrics.AddMeter(CoverageMetrics.MeterName)); // NFR-105 latency metric
 builder.Services.AddCoverageInfrastructure();
+builder.Services.AddSarIdentityReadModel("coverage-identity", sp => sp.GetRequiredService<IOptions<CoverageDatabaseOptions>>().Value.ConnectionString!);
 
 var app = builder.Build();
 

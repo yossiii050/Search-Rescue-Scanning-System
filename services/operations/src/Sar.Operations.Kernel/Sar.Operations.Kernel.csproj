@@ -6,5 +6,7 @@
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
     <ProjectReference Include="..\..\..\..\libs\contracts\src\Sar.Contracts\Sar.Contracts.csproj" />
     <ProjectReference Include="..\..\..\..\libs\hosting\src\Sar.Hosting\Sar.Hosting.csproj" />
+    <!-- The identity read model schema (S4-09): the migration applies IdentityReadModelSchema.CreateSql. -->
+    <ProjectReference Include="..\..\..\..\libs\authorization\src\Sar.Authorization\Sar.Authorization.csproj" />
   </ItemGroup>
 </Project>
