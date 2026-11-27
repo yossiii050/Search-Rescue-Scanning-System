@@ -1,4 +1,4 @@
-using System.Net.Http.Headers;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Sar.Authorization;
 using Sar.Contracts;
@@ -9,13 +9,17 @@ var builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults("simulator");
 builder.AddSarAuthorization();
 builder.Services.AddValidatedOptions<SimulatorOptions>(SimulatorOptions.Section);
+builder.Services.TryAddSingleton(TimeProvider.System);
 
 // The simulator is a client of the public contracts: operations for participations, telemetry for uploads (ADR-0011 section 4).
-builder.Services.AddTransient<ServicePrincipalHandler>();
+// Authenticates with OAuth2 client credentials and refreshes tokens before expiry (S4-12, ADR-0007).
+builder.Services.AddHttpClient(ClientCredentialsTokenProvider.HttpClientName);
+builder.Services.AddSingleton<ClientCredentialsTokenProvider>();
+builder.Services.AddTransient<ClientCredentialsHandler>();
 builder.Services.AddHttpClient<OperationsClient>((sp, client) => client.BaseAddress = new Uri(sp.GetRequiredService<IOptions<SimulatorOptions>>().Value.OperationsBaseUrl!))
-    .AddHttpMessageHandler<ServicePrincipalHandler>();
+    .AddHttpMessageHandler<ClientCredentialsHandler>();
 builder.Services.AddHttpClient<TelemetryClient>((sp, client) => client.BaseAddress = new Uri(sp.GetRequiredService<IOptions<SimulatorOptions>>().Value.TelemetryBaseUrl!))
-    .AddHttpMessageHandler<ServicePrincipalHandler>();
+    .AddHttpMessageHandler<ClientCredentialsHandler>();
 builder.Services.AddSingleton<RunManager>();
 
 var app = builder.Build();
@@ -27,18 +31,3 @@ await app.RunAsync();
 
 /// <summary>Entry point type, public so that endpoint tests can start the service.</summary>
 public partial class Program;
-
-/// <summary>Adds the development principal header to calls of the simulator (D5); replaced by a client-credentials token in the identity sprint.</summary>
-internal sealed class ServicePrincipalHandler(IOptions<SimulatorOptions> options) : DelegatingHandler
-{
-    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-    {
-        if (!string.IsNullOrEmpty(options.Value.ServicePrincipal))
-        {
-            request.Headers.Remove("X-Dev-Principal");
-            request.Headers.Add("X-Dev-Principal", options.Value.ServicePrincipal);
-        }
-
-        return base.SendAsync(request, cancellationToken);
-    }
-}

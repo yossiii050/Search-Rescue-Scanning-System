@@ -28,11 +28,15 @@ node tools/demo/src/demo.mjs pause 4                   # step 7: pause one searc
 
 `open` and `start` do the two steps of `up` separately. The last incident and run are remembered in `tools/demo/.last-run.json` (git-ignored).
 
-| Variable            | Default                 | Meaning                                     |
-| ------------------- | ----------------------- | ------------------------------------------- |
-| `SAR_EDGE_URL`      | `http://localhost:5000` | Edge gateway                                |
-| `SAR_C2_URL`        | `http://localhost:5173` | Only used to print the link to the C2       |
-| `SAR_DEV_PRINCIPAL` | `controller`            | Development principal (Exercise Controller) |
+| Variable                  | Default                                                                  | Meaning                                                                          |
+| ------------------------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
+| `SAR_EDGE_URL`            | `http://localhost:5000`                                                  | Edge gateway                                                                     |
+| `SAR_C2_URL`              | `http://localhost:5173`                                                  | Only used to print the link to the C2                                            |
+| `SAR_SIMULATOR_CLIENT_ID` | `simulator`                                                              | Confidential OAuth2 client ID for simulator and exercise mutations (S4-12)       |
+| `SIMULATOR_CLIENT_SECRET` | `simulator_dev_secret` (dev default; also `SAR_SIMULATOR_CLIENT_SECRET`) | OAuth2 client secret for the `simulator` client                                  |
+| `SAR_SIMULATOR_TOKEN_URL` | `${SAR_EDGE_URL}/auth/realms/sar/protocol/openid-connect/token`          | OAuth2 token endpoint                                                            |
+| `SAR_C2_TOKEN`            | _(unset)_                                                                | Optional bearer token for C2 read views (`c2.view`); falls back to dev principal |
+| `SAR_DEV_PRINCIPAL`       | `controller`                                                             | Development principal for C2 read views when `SAR_C2_TOKEN` is unset             |
 
 ## Login and roles demo (S4-16)
 
