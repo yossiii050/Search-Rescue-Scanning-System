@@ -79,14 +79,22 @@ public sealed class EdgeGatewayRoutingTests
             "identity-audit", "identity-me", "identity-qualifications", "identity-security-events", "identity-users",
             "keycloak", "keycloak-login-form", "keycloak-token",
         };
-        Assert.Equal(expected, actual.Where(route => !identityAndAuthRouteIds.Contains(route.RouteId)).ToArray());
+        // S5-13 adds the Sprint 5 routes (catalogs, reference points, subjects, the subject vault); every earlier route is unchanged.
+        var sprint5RouteIds = new[]
+        {
+            "operations-catalogs-api", "operations-reference-points-api", "operations-subjects-api", "subject-vault-sensitive", "subject-vault-sensitive-access",
+        };
+        Assert.Equal(expected, actual.Where(route => !identityAndAuthRouteIds.Contains(route.RouteId) && !sprint5RouteIds.Contains(route.RouteId)).ToArray());
+        Assert.Equal(
+            sprint5RouteIds.Order(StringComparer.Ordinal).ToArray(),
+            actual.Select(route => route.RouteId).Where(sprint5RouteIds.Contains).ToArray());
         Assert.Equal(
             identityAndAuthRouteIds.Order(StringComparer.Ordinal).ToArray(),
             actual.Select(route => route.RouteId).Where(identityAndAuthRouteIds.Contains).ToArray());
         Assert.All(config.Routes, route => Assert.Equal(EdgeGatewayCorsExtensions.PolicyName, route.CorsPolicy));
 
         Assert.Equal(
-            ["coverage", "identity", "keycloak", "operations", "realtime-gateway", "simulator", "telemetry"],
+            ["coverage", "identity", "keycloak", "operations", "realtime-gateway", "simulator", "subject-vault", "telemetry"],
             config.Clusters.Select(cluster => cluster.ClusterId).Order(StringComparer.Ordinal).ToArray());
     }
 
@@ -309,5 +317,82 @@ public sealed class EdgeGatewayRoutingTests
         }
 
         return dir?.FullName ?? throw new DirectoryNotFoundException("Could not locate repository root.");
+    }
+
+    private const string SubjectId = "44444444-4444-4444-8444-444444444444";
+    private const string ReferencePointId = "55555555-5555-4555-8555-555555555555";
+
+    /// <summary>S5-13 AC 1: every new route reaches its service through the single origin, with method, path, query, and the bearer token unchanged.</summary>
+    [Theory]
+    [InlineData("GET", "/v1/incidents?state=open&limit=20", "operations")]
+    [InlineData("GET", $"/v1/incidents/{IncidentId}", "operations")]
+    [InlineData("PATCH", $"/v1/incidents/{IncidentId}", "operations")]
+    [InlineData("PUT", $"/v1/incidents/{IncidentId}/search-area", "operations")]
+    [InlineData("GET", "/v1/catalogs", "operations")]
+    [InlineData("POST", $"/v1/incidents/{IncidentId}/reference-points", "operations")]
+    [InlineData("PATCH", $"/v1/reference-points/{ReferencePointId}", "operations")]
+    [InlineData("GET", $"/v1/incidents/{IncidentId}/subjects", "operations")]
+    [InlineData("POST", $"/v1/incidents/{IncidentId}/subjects", "operations")]
+    [InlineData("PATCH", $"/v1/subjects/{SubjectId}", "operations")]
+    [InlineData("POST", $"/v1/subjects/{SubjectId}/resolve", "operations")]
+    [InlineData("PUT", $"/v1/subjects/{SubjectId}/photo", "operations")]
+    [InlineData("GET", $"/v1/subjects/{SubjectId}/photo", "operations")]
+    [InlineData("DELETE", $"/v1/subjects/{SubjectId}/photo", "operations")]
+    [InlineData("POST", $"/v1/incidents/{IncidentId}/end-search", "operations")]
+    [InlineData("GET", $"/v1/incidents/{IncidentId}/accountability", "operations")]
+    [InlineData("POST", $"/v1/incidents/{IncidentId}/close", "operations")]
+    [InlineData("GET", $"/v1/incidents/{IncidentId}/log?type=a&type=b&limit=50", "operations")]
+    [InlineData("POST", $"/v1/incidents/{IncidentId}/log", "operations")]
+    [InlineData("POST", $"/v1/incidents/{IncidentId}/log/{ReferencePointId}/corrections", "operations")]
+    [InlineData("GET", $"/v1/subjects/{SubjectId}/sensitive", "subject-vault")]
+    [InlineData("PUT", $"/v1/subjects/{SubjectId}/sensitive", "subject-vault")]
+    [InlineData("GET", $"/v1/subjects/{SubjectId}/sensitive-access?limit=10", "subject-vault")]
+    public async Task Sprint_5_endpoints_are_reached_through_the_single_origin(string method, string pathAndQuery, string expectedUpstream)
+    {
+        await using var harness = await EdgeGatewayTestHarness.StartAsync();
+        using var client = harness.CreateHttpClient();
+        using var request = new HttpRequestMessage(new HttpMethod(method), pathAndQuery);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", "header.payload.signature");
+
+        using var response = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(expectedUpstream, body.GetProperty("upstream").GetString());
+        Assert.Equal(method, body.GetProperty("method").GetString());
+        Assert.Equal(pathAndQuery, body.GetProperty("path").GetString() + body.GetProperty("query").GetString());
+        Assert.Equal("Bearer header.payload.signature", body.GetProperty("authorization").GetString());
+    }
+
+    /// <summary>S5-13 AC 3: a photo over 6 MB is rejected at the gateway with 413 and <c>request.too-large</c>; a smaller one passes; other routes keep the default limit.</summary>
+    [Fact]
+    public async Task A_photo_upload_over_the_limit_is_rejected_at_the_gateway()
+    {
+        await using var harness = await EdgeGatewayTestHarness.StartAsync();
+        using var client = harness.CreateHttpClient();
+        var path = $"/v1/subjects/{SubjectId}/photo";
+
+        using var tooLarge = new HttpRequestMessage(HttpMethod.Put, path) { Content = new ByteArrayContent(new byte[(6 * 1024 * 1024) + 1]) };
+        using var rejected = await client.SendAsync(tooLarge);
+        using var fits = new HttpRequestMessage(HttpMethod.Put, path) { Content = new ByteArrayContent(new byte[(6 * 1024 * 1024) - 1024]) };
+        using var accepted = await client.SendAsync(fits);
+
+        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, rejected.StatusCode);
+        Assert.Equal("application/problem+json", rejected.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("request.too-large", (await rejected.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("reasonCode").GetString());
+        Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
+        Assert.Equal("operations", (await accepted.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("upstream").GetString());
+    }
+
+    [Fact]
+    public async Task The_photo_limit_applies_to_the_photo_route_only()
+    {
+        await using var harness = await EdgeGatewayTestHarness.StartAsync();
+        using var client = harness.CreateHttpClient();
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"/v1/incidents/{IncidentId}/log") { Content = new ByteArrayContent(new byte[7 * 1024 * 1024]) };
+        using var response = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 }

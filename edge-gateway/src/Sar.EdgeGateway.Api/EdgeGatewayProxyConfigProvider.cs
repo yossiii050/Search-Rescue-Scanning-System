@@ -71,6 +71,41 @@ internal sealed class EdgeGatewayProxyConfigProvider : IProxyConfigProvider
             },
             new()
             {
+                RouteId = "operations-catalogs-api",
+                ClusterId = "operations",
+                CorsPolicy = EdgeGatewayCorsExtensions.PolicyName,
+                Match = new RouteMatch { Path = "/v1/catalogs" },
+            },
+            new()
+            {
+                RouteId = "operations-reference-points-api",
+                ClusterId = "operations",
+                CorsPolicy = EdgeGatewayCorsExtensions.PolicyName,
+                Match = new RouteMatch { Path = "/v1/reference-points/{**catch-all}" },
+            },
+            new()
+            {
+                RouteId = "subject-vault-sensitive",
+                ClusterId = "subject-vault",
+                CorsPolicy = EdgeGatewayCorsExtensions.PolicyName,
+                Match = new RouteMatch { Path = "/v1/subjects/{subjectId}/sensitive" },
+            },
+            new()
+            {
+                RouteId = "subject-vault-sensitive-access",
+                ClusterId = "subject-vault",
+                CorsPolicy = EdgeGatewayCorsExtensions.PolicyName,
+                Match = new RouteMatch { Path = "/v1/subjects/{subjectId}/sensitive-access" },
+            },
+            new()
+            {
+                RouteId = "operations-subjects-api",
+                ClusterId = "operations",
+                CorsPolicy = EdgeGatewayCorsExtensions.PolicyName,
+                Match = new RouteMatch { Path = "/v1/subjects/{**catch-all}" },
+            },
+            new()
+            {
                 RouteId = "simulator-api",
                 ClusterId = "simulator",
                 CorsPolicy = EdgeGatewayCorsExtensions.PolicyName,
@@ -156,6 +191,7 @@ internal sealed class EdgeGatewayProxyConfigProvider : IProxyConfigProvider
             BuildCluster("coverage", value.CoverageBaseUrl),
             BuildCluster("identity", value.IdentityBaseUrl),
             BuildCluster("keycloak", value.KeycloakBaseUrl),
+            BuildCluster("subject-vault", value.SubjectVaultBaseUrl),
         };
 
         _config = new InMemoryProxyConfig(routes, clusters);
