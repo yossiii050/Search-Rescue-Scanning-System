@@ -106,6 +106,34 @@ internal sealed class EdgeGatewayProxyConfigProvider : IProxyConfigProvider
             },
             new()
             {
+                RouteId = "operations-teams-api",
+                ClusterId = "operations",
+                CorsPolicy = EdgeGatewayCorsExtensions.PolicyName,
+                Match = new RouteMatch { Path = "/v1/teams/{**catch-all}" },
+            },
+            new()
+            {
+                RouteId = "operations-team-invitations-api",
+                ClusterId = "operations",
+                CorsPolicy = EdgeGatewayCorsExtensions.PolicyName,
+                Match = new RouteMatch { Path = "/v1/team-invitations/{**catch-all}" },
+            },
+            new()
+            {
+                RouteId = "operations-tasks-api",
+                ClusterId = "operations",
+                CorsPolicy = EdgeGatewayCorsExtensions.PolicyName,
+                Match = new RouteMatch { Path = "/v1/tasks/{**catch-all}" },
+            },
+            new()
+            {
+                RouteId = "operations-assignments-api",
+                ClusterId = "operations",
+                CorsPolicy = EdgeGatewayCorsExtensions.PolicyName,
+                Match = new RouteMatch { Path = "/v1/assignments/{**catch-all}" },
+            },
+            new()
+            {
                 RouteId = "simulator-api",
                 ClusterId = "simulator",
                 CorsPolicy = EdgeGatewayCorsExtensions.PolicyName,
