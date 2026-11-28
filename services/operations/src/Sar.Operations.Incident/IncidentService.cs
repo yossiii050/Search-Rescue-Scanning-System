@@ -193,6 +193,8 @@ internal sealed partial class IncidentService(IncidentDbContext db, IOptions<Inc
             IncidentOutcomes = c.IncidentOutcomes,
             LogEntryTypes = [],
             SearchArea = new SearchAreaLimits { DefaultRadiusM = _options.DefaultSearchRadiusM, MinRadiusM = c.MinRadiusM, MaxRadiusM = c.MaxRadiusM },
+            TaskTypes = c.TaskTypes,
+            TaskSweepWidthM = new TaskSweepWidthLimits { MinM = _options.Coverage.SweepWidthM.Min, MaxM = _options.Coverage.SweepWidthM.Max },
         };
     }
 
@@ -432,7 +434,11 @@ internal sealed partial class IncidentService(IncidentDbContext db, IOptions<Inc
     public async Task<IncidentInfo?> FindAsync(Guid incidentId, CancellationToken cancellationToken)
     {
         var record = await db.Incidents.AsNoTracking().SingleOrDefaultAsync(i => i.Id == incidentId, cancellationToken).ConfigureAwait(false);
-        return record is null ? null : new IncidentInfo(record.Id, record.Mode, record.State, record.Settings, record.SearchEndedAt is not null);
+        return record is null
+            ? null
+            : new IncidentInfo(record.Id, record.Mode, record.State, record.Settings, record.SearchEndedAt is not null,
+                record.CoverageSettingsHistory.Count > 0 ? record.CoverageSettingsHistory[^1].SweepWidthM : _options.Coverage.SweepWidthM.Default,
+                record.ReferenceLat, record.ReferenceLon, record.SearchRadiusM);
     }
 
     private IncidentTelemetrySettings DefaultSettings() => new()
