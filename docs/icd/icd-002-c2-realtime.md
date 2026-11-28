@@ -2,12 +2,12 @@
  
 | Field | Value |
 |---|---|
-| Version | Draft v0.6 |
-| Date | 2026-11-27 |
+| Version | Draft v0.7 |
+| Date | 2026-11-28 |
 | Provider | `realtime-gateway` (live messages); `telemetry`, `coverage`, `operations` (snapshots), through the edge gateway |
 | Consumer | C2 web app |
 | Spec | `contracts/asyncapi/c2-realtime.v1.yaml` (live messages); snapshot endpoints in the provider specs `contracts/openapi/telemetry.v1.yaml`, `contracts/openapi/coverage.v1.yaml`, `contracts/openapi/operations.v1.yaml`; shared schemas in `contracts/schemas/c2.schema.json` |
-| Related | ADR-0005, ADR-0008, ADR-0009, ADR-0018; ICD-003, ICD-004; FR-308, FR-511, FR-512, FR-601–614, FR-702, FR-703, FR-704, FR-708; NFR-101, NFR-104, NFR-105, NFR-702, NFR-801; ADR-0007, ADR-0019, ICD-005 (v0.5); ADR-0021, ADR-0022, FR-205, FR-206, FR-705, FR-901, FR-905, FR-906, FR-1001, FR-1006 (v0.6) |
+| Related | ADR-0005, ADR-0008, ADR-0009, ADR-0018; ICD-003, ICD-004; FR-308, FR-511, FR-512, FR-601–614, FR-702, FR-703, FR-704, FR-708; NFR-101, NFR-104, NFR-105, NFR-702, NFR-801; ADR-0007, ADR-0019, ICD-005 (v0.5); ADR-0021, ADR-0022, FR-205, FR-206, FR-705, FR-901, FR-905, FR-906, FR-1001, FR-1006 (v0.6); ADR-0024, FR-305–315, FR-401–412, FR-608 (v0.7) |
 
 ### Change Log
 
@@ -19,6 +19,7 @@
 | 0.4 | 2026-11-26 | Clarifications from Sprint 2 implementation (resolves OQ-020, no wire change): the `subscribeIncident` sequences are informational (§2); a stream is unavailable only by its snapshot response (§1.1 rule 4); source-flag changes travel on `participant.comm-status.v1` (§5.2); `reasonCode` catalog of `stream.resync-required.v1` (§5.6). |
 | 0.5 | 2026-11-26 | Sprint 4 planning (additive): hub authentication with the Keycloak access token, re-validation, and FR-119 incident visibility (§2.2); connection close with reason `session.revoked` when the user is blocked or loses `c2.view` (§2.2, FR-113 AC 1; resolves OQ-020 (d)); `ICD2-OP-1` closed, 500 ms batching kept (§7, OQ-024). |
 | 0.6 | 2026-11-27 | Sprint 5 planning (additive): incident lookup on a cache miss with the `realtime-gateway` client (§2.2 rule 3, resolves OQ-035); per-message recipient capability (§2.2 rule 6); `IncidentSummary` adds `type`, `sensitivity` (§5.5); operations snapshot adds `subjects` and `referencePoints` (§4); new messages `subject.updated.v1`, `reference-point.upserted.v1`, `log.entry-added.v1` (§5.9–§5.11). |
+| 0.7 | 2026-11-28 | Sprint 6 planning (additive, ADR-0024): operations snapshot adds `teams` and `tasks` (§4); `ParticipantSummary` adds `qualifications`, `endReason`, `isAccountedFor`, and produces `teamId`, `taskId` (§5.4); `CoverageItem` produces `teamId`, `taskId` and `CoverageStats.tasks` is filled (§5.3, ADR-0024 rule 17); new messages `team.upserted.v1`, `task.upserted.v1` (§5.12, §5.13). |
 
 The C2 keeps a live picture by loading a **snapshot** per stream and applying **live messages** in sequence. Live delivery is a speed channel; the snapshot is the recovery path (ADR-0005).
  
@@ -114,9 +115,9 @@ Each provider owns the OpenAPI spec of its snapshot endpoint (contract-first); t
 |---|---|---|---|
 | `telemetry` | `GET /v1/c2/incidents/{incidentId}/telemetry-snapshot` | `{ asOfSeq, participants: [TelemetrySnapshotItem] }` | `telemetry.v1.yaml` |
 | `coverage` | `GET /v1/c2/incidents/{incidentId}/coverage-snapshot` | `{ asOfSeq, items: [CoverageItem], stats: CoverageStats, gaps? }` | `coverage.v1.yaml` |
-| `operations` | `GET /v1/c2/incidents/{incidentId}/operations-snapshot` | `{ asOfSeq, incident: IncidentSummary, participants: [ParticipantSummary], subjects?: [Subject], referencePoints?: [ReferencePoint] }` | `operations.v1.yaml` |
+| `operations` | `GET /v1/c2/incidents/{incidentId}/operations-snapshot` | `{ asOfSeq, incident: IncidentSummary, participants: [ParticipantSummary], subjects?: [Subject], referencePoints?: [ReferencePoint], teams?: [Team], tasks?: [Task] }` | `operations.v1.yaml` |
 
-All snapshot response fields (`asOfSeq`, `participants`, `items`, `stats`, `incident`) are required. `gaps` (coverage snapshot, added in v0.3) is optional: the `CoverageGaps` object of §5.7, omitted until the first gaps computation of the incident. `subjects` and `referencePoints` (operations snapshot, added in v0.6) are optional in the v1 schema and always sent by v0.6+ producers: `Subject` (ICD-004 §1.10, at the caller's tier, never sensitive fields) and `ReferencePoint` (ICD-004 §1.9). The event log is not part of the snapshot (§5.11).
+All snapshot response fields (`asOfSeq`, `participants`, `items`, `stats`, `incident`) are required. `gaps` (coverage snapshot, added in v0.3) is optional: the `CoverageGaps` object of §5.7, omitted until the first gaps computation of the incident. `subjects` and `referencePoints` (operations snapshot, added in v0.6) are optional in the v1 schema and always sent by v0.6+ producers: `Subject` (ICD-004 §1.10, at the caller's tier, never sensitive fields) and `ReferencePoint` (ICD-004 §1.9). `teams` and `tasks` (added in v0.7) are optional in the v1 schema and always sent by v0.7+ producers: `Team` (ICD-004 §1.15) and every task of the incident, including closed and suspended ones, `Task` (ICD-004 §1.16). The event log is not part of the snapshot (§5.11).
 
 ### 4.1 `TelemetrySnapshotItem`
 
@@ -223,12 +224,12 @@ Item lifecycle: the client keeps items by `itemId`. An upserted item replaces th
 | Field | Type | Req. | Description |
 |---|---|---|---|
 | `searchArea` | `{ coveredPct, lowAccuracySharePct }` | Yes | Both fields required. |
-| `tasks` | `[{ taskId, coveredPct, lowAccuracySharePct }]` | Yes | All fields of an entry required. |
+| `tasks` | `[{ taskId, coveredPct, lowAccuracySharePct }]` | Yes | All fields of an entry required. Filled from v0.7 for every task with area geometry (ADR-0024 rule 17). |
 | `isEstimate` | boolean | Yes | Always `true`. |
 
 ### 5.4 `participant.upserted.v1` (stream `operations`, minimal in v0.1)
 
-`data`: `ParticipantSummary`. Producer event: `sar.operations.participation-upserted.v1` (ICD-004 §2.3). Phone numbers, qualifications, and other participant details are loaded on selection through a details endpoint (planned), not broadcast (NFR-702).
+`data`: `ParticipantSummary`. Producer event: `sar.operations.participation-upserted.v1` (ICD-004 §2.3). Phone numbers and other personal participant details are loaded on selection through a details endpoint (planned), not broadcast (NFR-702). Qualification codes are broadcast from v0.7 (Int, needed for the FR-308 AC 2 filter).
 
 | Field | Type | Req. | Class | Description |
 |---|---|---|---|---|
@@ -239,6 +240,9 @@ Item lifecycle: the client keeps items by `itemId`. An upserted item replaces th
 | `teamId` | uuid | Optional | Int | |
 | `isSimulated` | boolean | Yes | Int | FR-308 AC 3. |
 | `taskId` | uuid | Optional | Int | |
+| `qualifications` | string[] | Optional | Int | v0.7; always sent by v0.7+ (empty when none). |
+| `endReason` | string | Optional | Int | v0.7. ICD-004 §2.3. |
+| `isAccountedFor` | boolean | Optional | Int | v0.7. `true` once a removed participation is marked accounted for (FR-212 AC 2). |
 | `version` | int | Yes | Int | ADR-0015. |
 
 ### 5.5 `incident.updated.v1` (stream `operations`, minimal in v0.1)
@@ -282,7 +286,7 @@ Added in v0.3 (FR-614). Producer event: `sar.coverage.gaps-updated.v1` (ICD-003 
 A client that does not know this type ignores it (§1.1 rule 5).
 
 ### 5.8 Planned (later ICD revisions)
-`alert.raised`, `alert.updated`, `task.upserted`, `team.upserted`.
+`alert.raised`, `alert.updated`.
 
 ### 5.9 `subject.updated.v1` (stream `operations`, v0.6)
 
@@ -297,6 +301,14 @@ A client that does not know this type ignores it (§1.1 rule 5).
 `data`: `LogEntry` (ICD-004 §1.12). Producer event: `sar.operations.log-entry-appended.v1` (ICD-004 §2.6). **Recipients: `log.view`** (§2.2 rule 6, FR-906).
 
 Client rule: the log panel loads the newest page with `GET /v1/incidents/{incidentId}/log` and then shows live entries whose `logSeq` is higher than the newest loaded one; entries are ordered by `logSeq`. After an `operations` stream resync the client reloads the newest page as well. The live message never carries more than the API returns.
+
+### 5.12 `team.upserted.v1` (stream `operations`, v0.7)
+
+`data`: `Team` (ICD-004 §1.15). Producer event: `sar.operations.team-upserted.v1` (ICD-004 §2.8). Kept by `teamId`, replaced on higher `version`. Members are derived on the client from `ParticipantSummary.teamId`. Recipients: `c2.view`.
+
+### 5.13 `task.upserted.v1` (stream `operations`, v0.7)
+
+`data`: `Task` (ICD-004 §1.16) with its assignments. Producer event: `sar.operations.task-upserted.v1` (ICD-004 §2.9). Kept by `taskId`, replaced on higher `version`. Per-task coverage comes from `CoverageStats.tasks` on the coverage stream, joined by `taskId`. Recipients: `c2.view`.
 
 ---
 

@@ -3,9 +3,9 @@
 | Field | Value |
 |---|---|
 | Document | architecture.md |
-| Version | 0.9.5 (draft for Product Owner review) |
-| Status | Draft. All referenced ADRs (0001–0023) accepted (0001–0017 on 2026-11-25, 0018–0020 on 2026-11-26, 0021–0023 on 2026-11-27) |
-| Date | 2026-11-27 |
+| Version | 0.9.6 (draft for Product Owner review) |
+| Status | Draft. ADRs 0001–0023 accepted (0001–0017 on 2026-11-25, 0018–0020 on 2026-11-26, 0021–0023 on 2026-11-27); ADR-0024 proposed (2026-11-28, architect on Product Owner delegation) |
+| Date | 2026-11-28 |
 | Product Owner | Yossi |
 | Related | `docs/vision.md` (v1.2), `docs/conops.md` (v1.2), `docs/srs.md` (v1.1), `docs/adr/`, `docs/icd/` |
  
@@ -19,6 +19,7 @@
 | 0.9.3 | 2026-11-26 | Sprint 3 planning: DD-3 resolved by ADR-0018 (§6.3, §8.5, §14); `coverage` keeps a working copy of tracks and serves raw tracks (§6.3); coverage settings owned by `operations` (ICD-004 v0.2). |
 | 0.9.4 | 2026-11-26 | Sprint 4 planning: `identity` provisioning, events, and security event log (§6.5, ADR-0019, ICD-005); C2 module diagram aligned with the conventions, `auth` and `administration` features added (§7.1, resolves OQ-009); development-only authentication limited to `Development` and tests (§10); DD-2 accepted, DD-8 deferred with FR-118 (§14); ADR-0018 rules 4 and 6 amended by ADR-0020. |
 | 0.9.5 | 2026-11-27 | Sprint 5 planning: Event Log and Subject modules of `operations` (§6.2, ADR-0021); `subject-vault` data path, read model, and access record (§6.6, ADR-0022); `realtime-gateway` incident lookup and per-message recipient capability (§6.4, OQ-035); photo storage and runtime database roles (§9.1, §9.5, ADR-0022, ADR-0023); DD-3b input from OQ-029 (§14). |
+| 0.9.6 | 2026-11-28 | Sprint 6 planning: teams and tasking model of `operations` (§6.2, ADR-0024), new Tasking module; `coverage` consumes task events and computes per-task statistics (§6.3); `operations` consumes coverage task statistics; DD-4b narrowed: teams and tasks events resolved by ICD-004 v0.5, field hub, alerts and downlink remain (§14). |
  
 ---
  
@@ -197,7 +198,7 @@ Every service: .NET 10, own database (ADR-0006), own folder, solution, Dockerfil
 **Satisfies:** FR-501, FR-502, FR-504 (server side), FR-506, FR-507, FR-508 (server side), FR-509 (downlink paths), FR-510 (server side), FR-511, FR-512 (server side), FR-515 (enforcement), FR-516, FR-214 AC 3–4, FR-611 (data); NFR-301 (server side), NFR-302, NFR-304, NFR-401, NFR-403, NFR-801, NFR-802, NFR-803, NFR-1101.
  
 ### 6.2 `operations`
-Modular monolith with six internal modules (Incident, Subject, Participation & Teams, Tasking, Alerts & Messaging, Event Log) plus the data-protection policy. The Subject module (Sprint 5) holds the non-sensitive subject fields, the photo store, and the visibility-tier policy for subject fields (ADR-0022). The Event Log module records every change in the transaction of that change, through `IEventLog` (ADR-0021). Modules are separate projects with public interfaces; architecture tests prevent cross-module table access (ADR-0002).
+Modular monolith with six internal modules (Incident, Subject, Participation & Teams, Tasking, Alerts & Messaging, Event Log) plus the data-protection policy. The Subject module (Sprint 5) holds the non-sensitive subject fields, the photo store, and the visibility-tier policy for subject fields (ADR-0022). The Event Log module records every change in the transaction of that change, through `IEventLog` (ADR-0021). Modules are separate projects with public interfaces; architecture tests prevent cross-module table access (ADR-0002). The Participation & Teams module holds participations, teams, appointments, and invitations; the Tasking module (Sprint 6) holds tasks and their assignments and derives task state and the C2 queue from them (ADR-0024).
  
 **Responsibilities**
 - Incident lifecycle, subjects (non-sensitive fields), reference points, search area, accountability, closure.
@@ -572,7 +573,7 @@ Decisions not needed before Sprint 1. Each gets an ADR (or a recorded choice) wh
 | DD-3 | Coverage algorithm: incremental union strategy, simplification for transport, tiling at growth capacity | **Resolved** 2026-11-26 for MVP capacity: ADR-0018. Growth capacity (compaction, tiling) split off as DD-3b. |
 | DD-3b | Coverage compaction and tiling at growth capacity (NFR-202, NFR-203) | When the ADR-0018 revisit trigger fires in a load run. Input (OQ-029, 2026-11-26): a 24-hour extrapolation of a 2-hour 50-searcher run exceeds the 5 MB compressed trigger; decide before the 24-hour verification campaign (E16, NFR-203) |
 | DD-4a | `sar.operations.*` events and minimal `operations` API needed by Sprint 2 | **Resolved** 2026-11-25: ICD-004 (OQ-016) |
-| DD-4b | Field real-time hub (`/hubs/field`), remaining `sar.operations.*` events (alerts, downlink, teams, tasks, closure) | Before the sprint that introduces them (ICD-004 revisions) |
+| DD-4b | Field real-time hub (`/hubs/field`), remaining `sar.operations.*` events (alerts, downlink) | Before the sprint that introduces them (ICD-004 revisions). Closure resolved by ICD-004 v0.4 (Sprint 5); teams, tasks, and assignments by ICD-004 v0.5 and ADR-0024 (Sprint 6) |
 | DD-5 | Mobile map engine (for example MapLibre React Native) | Mobile sprint |
 | DD-6 | Mobile background-location implementation (expo-location vs custom native module) | Result of the iPhone/Android spike |
 | DD-7 | iOS build path if the spike fails (Mac + paid account, CON-5/CON-6 revision) | Before the mobile sprint |
