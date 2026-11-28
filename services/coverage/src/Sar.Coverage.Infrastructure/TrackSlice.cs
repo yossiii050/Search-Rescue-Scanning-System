@@ -19,7 +19,8 @@ internal static class TrackSlice
         IncidentRow incident,
         DateTimeOffset from,
         DateTimeOffset to,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Func<DateTimeOffset, Attribution>? attribution = null)
     {
         var history = EngineMapping.History(incident);
         var windows = EngineMapping.Windows(participation);
@@ -37,7 +38,7 @@ internal static class TrackSlice
                 .Where(p => p.ParticipationId == participation.Id && p.DeviceTime >= from && p.DeviceTime <= to)
                 .ToListAsync(cancellationToken).ConfigureAwait(false);
 
-            var analysis = TrackAnalyzer.Analyze(before.Concat(middle).Concat(after).Select(EngineMapping.ToInput), windows, history, projection);
+            var analysis = TrackAnalyzer.Analyze(before.Concat(middle).Concat(after).Select(EngineMapping.ToInput), windows, history, projection, attribution);
             var keptBefore = analysis.Points.Count(p => p.IsKept && p.DeviceTime < from);
             var keptAfter = analysis.Points.Count(p => p.IsKept && p.DeviceTime > to);
             if ((keptBefore >= 2 || before.Count < neighbors) && (keptAfter >= 2 || after.Count < neighbors))

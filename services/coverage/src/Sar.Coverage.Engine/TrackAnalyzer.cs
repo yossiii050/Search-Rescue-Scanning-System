@@ -11,7 +11,8 @@ public static class TrackAnalyzer
         IEnumerable<TrackPointInput> points,
         IReadOnlyList<CollectionWindow> windows,
         CoverageSettingsHistory history,
-        IProjection projection)
+        IProjection projection,
+        Func<DateTimeOffset, Attribution>? attribution = null)
     {
         ArgumentNullException.ThrowIfNull(points);
         ArgumentNullException.ThrowIfNull(windows);
@@ -28,6 +29,7 @@ public static class TrackAnalyzer
         var n = ordered.Length;
         var xy = new (double X, double Y)[n];
         var parameters = new CoverageParameters[n];
+        var attributions = new Attribution[n];
         var status = new string[n];
         var windowIndex = new int[n];
         var candidates = new List<int>(n);
@@ -37,6 +39,12 @@ public static class TrackAnalyzer
             var p = ordered[i];
             xy[i] = projection.Forward(p.Latitude, p.Longitude);
             parameters[i] = history.At(p.DeviceTime);
+            attributions[i] = attribution?.Invoke(p.DeviceTime) ?? Attribution.None;
+            if (attributions[i].SweepWidthM is { } taskWidth)
+            {
+                // ADR-0024 rule 17: the sweep width of the task in effect at the start of a segment replaces the incident default.
+                parameters[i] = parameters[i] with { SweepWidthM = taskWidth };
+            }
 
             windowIndex[i] = FindWindow(windows, p.DeviceTime);
             if (windowIndex[i] < 0)
@@ -111,7 +119,7 @@ public static class TrackAnalyzer
         for (var i = 0; i < n; i++)
         {
             analyzedPoints[i] = new AnalyzedPoint(
-                ordered[i], xy[i].X, xy[i].Y, status[i], segmentStatus[i], parameters[i].SweepWidthM);
+                ordered[i], xy[i].X, xy[i].Y, status[i], segmentStatus[i], parameters[i].SweepWidthM, attributions[i].TeamId, attributions[i].TaskId);
         }
 
         var analyzedSegments = segments
@@ -123,7 +131,9 @@ public static class TrackAnalyzer
                     ? CoverageQuality.LowAccuracy
                     : CoverageQuality.Normal,
                 s.Length,
-                parameters[s.From].SweepWidthM))
+                parameters[s.From].SweepWidthM,
+                attributions[s.From].TeamId,
+                attributions[s.From].TaskId))
             .ToArray();
 
         return new TrackAnalysis(analyzedPoints, analyzedSegments);

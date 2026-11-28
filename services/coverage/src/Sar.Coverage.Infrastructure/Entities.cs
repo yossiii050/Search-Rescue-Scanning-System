@@ -56,8 +56,33 @@ internal sealed class ParticipationRow
 
     public DateTimeOffset? EndedAt { get; set; }
 
+    /// <summary>The team and task of the participation over time, effective from the event time (ADR-0024 rule 17, FR-313 AC 2).</summary>
+    public List<AttributionEntry> AttributionHistory { get; set; } = [];
+
     public long Version { get; set; }
 }
+
+/// <summary>One change of a participation's team or task (the entry in effect at a time is the latest one at or before it).</summary>
+public sealed record AttributionEntry(DateTimeOffset From, Guid? TeamId, Guid? TaskId);
+
+/// <summary>Read model of a task, built from <c>sar.operations.task-upserted.v1</c> (ICD-004 section 2.9, ADR-0024 rule 17).</summary>
+internal sealed class TaskRow
+{
+    public Guid Id { get; set; }
+
+    public Guid IncidentId { get; set; }
+
+    /// <summary>The current area (GeoJSON Polygon, WGS 84), or null for a task without area geometry; such a task has no statistics.</summary>
+    public string? GeometryJson { get; set; }
+
+    /// <summary>The sweep width over time, effective from the event time; recorded segments keep the width of their start (FR-410 AC 2).</summary>
+    public List<SweepWidthEntry> SweepWidthHistory { get; set; } = [];
+
+    public long Version { get; set; }
+}
+
+/// <summary>A task sweep width and the time it took effect.</summary>
+public sealed record SweepWidthEntry(DateTimeOffset From, double SweepWidthM);
 
 /// <summary>The track working copy: one accepted report (ADR-0018 rule 2). Idempotent by <c>(SourceId, Seq)</c>.</summary>
 internal sealed class TrackPointRow
@@ -159,6 +184,9 @@ internal sealed class AggregateRow
 
     /// <summary>The search area changed: statistics and gaps are recomputed in the next cycle.</summary>
     public bool NeedsRefresh { get; set; }
+
+    /// <summary>The latest per-task statistics (JSON array of <c>{ taskId, coveredPct, lowAccuracySharePct }</c>, ICD-002 section 5.3); empty when there are none.</summary>
+    public string TaskStatsJson { get; set; } = "[]";
 }
 
 /// <summary>Highest sequence of the <c>coverage</c> stream per incident (ICD-002 section 1, ICD-003 section 3.8).</summary>

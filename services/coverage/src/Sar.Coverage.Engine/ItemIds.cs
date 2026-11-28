@@ -3,17 +3,23 @@ using System.Text;
 
 namespace Sar.Coverage.Engine;
 
-/// <summary>Deterministic item identifiers (ADR-0018 rule 7): UUIDv5 of (participationId, bucketStart, quality).</summary>
+/// <summary>Deterministic item identifiers (ADR-0018 rule 7): UUIDv5 of (participationId, bucketStart, quality), plus team and task when the segments were attributed to them (ADR-0024 rule 17).</summary>
 public static class ItemIds
 {
     /// <summary>Fixed namespace of coverage item ids. Never change it: ids must stay stable across versions.</summary>
     public static readonly Guid Namespace = new("6f8e1d52-3c0a-5b7e-9a41-2d6c8b0f4e13");
 
-    public static Guid ForItem(Guid participationId, DateTimeOffset bucketStart, string quality)
+    public static Guid ForItem(Guid participationId, DateTimeOffset bucketStart, string quality, Guid? teamId = null, Guid? taskId = null)
     {
         var name = string.Create(
             System.Globalization.CultureInfo.InvariantCulture,
             $"{participationId:D}|{bucketStart.ToUnixTimeSeconds()}|{quality}");
+        if (teamId is not null || taskId is not null)
+        {
+            // ADR-0024 rule 17: items are split by the attribution at the segment start; without any the id is unchanged (ADR-0018 rule 7).
+            name = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{name}|{teamId:D}|{taskId:D}");
+        }
+
         return V5(Namespace, name);
     }
 
