@@ -222,6 +222,17 @@
     "subjects": {
       "limit-reached": "Maximum number of subjects for this incident reached"
     },
+    "team": {
+      "not-found": "Team not found",
+      "name-taken": "A team with this name already exists in the incident",
+      "leader-not-qualified": "Selected participant is not Team Leader qualified",
+      "leader-already-appointed": "This team already has a Team Leader; confirm replacement to change",
+      "member-of-other-team": "Participant is already a member of a team",
+      "invitation-pending": "An invitation for this participant is already pending"
+    },
+    "team-invitation": {
+      "not-found": "Team invitation not found"
+    },
     "token": {
       "refresh-rejected": "Token refresh rejected"
     },
