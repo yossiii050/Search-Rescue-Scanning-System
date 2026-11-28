@@ -186,7 +186,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "mountain-rescue": "Mountain rescue",
         "trained": "Trained",
         "firearm-licence": "Firearm licence",
-        "tl-qualified": "Team Leader qualified"
+        "tl-qualified": "Team Leader qualified",
+        "partially-completed": "Partially completed",
+        "completed": "Completed"
       },
       "codes": {
         "trained": "Trained",
@@ -243,7 +245,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "login-failed": "Login failed",
         "login-locked": "Login locked",
         "session-revoked": "Session revoked",
-        "token-refresh-failed": "Token refresh failed"
+        "token-refresh-failed": "Token refresh failed",
+        "team": "Team"
       },
       "logEntryTypes": {
         "incident-opened": "Incident opened",
@@ -280,7 +283,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "stopped-without-finding": "Stopped without finding",
         "false-alarm": "False alarm",
         "exercise": "Exercise",
-        "other": "Other"
+        "other": "Other",
+        "completed": "Completed",
+        "partially-completed": "Partially completed"
       },
       "platform": {
         "android": "Android",
@@ -440,7 +445,10 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "paused": "Paused",
         "checked-out": "Checked out",
         "removed": "Removed",
-        "rejected": "Rejected"
+        "rejected": "Rejected",
+        "reported": "Reported",
+        "created": "Created",
+        "suspended": "Suspended"
       },
       "status": {
         "received": "Received",
@@ -524,7 +532,25 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "participation-created": "Participant joined",
         "participation-state-changed": "Participant state changed",
         "manual-entry": "Manual entry",
-        "correction": "Correction"
+        "correction": "Correction",
+        "area-scan": "Area scan"
+      },
+      "reason": {
+        "partial-outcome": "Partial outcome",
+        "unassigned": "Unassigned"
+      },
+      "supervisionMode": {
+        "team-leader": "Team Leader",
+        "c2": "Supervised by C2"
+      },
+      "qualifications": {
+        "medical": "Medical"
+      },
+      "taskTypes": {
+        "area-scan": "Area scan"
+      },
+      "detail": {
+        "self-intersection": "The area crosses itself"
       }
     },
     "common": {
@@ -778,9 +804,17 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       "participants": {
         "title": "Participants",
         "empty": "No participants yet.",
+        "noMatch": "No participants match the current filters.",
         "simulated": "Simulated",
         "noPosition": "No position yet",
-        "noData": "No data yet"
+        "noData": "No data yet",
+        "filterState": "Filter by state",
+        "allStates": "All states",
+        "awaitingTeamGroup": "Awaiting team ({{count}})",
+        "teamPlaceholder": "Team: {{team}}",
+        "noTeam": "No team",
+        "battery": "Battery {{value}}",
+        "batteryCritical": "Battery critical"
       },
       "details": {
         "region": "Participant details",
@@ -1035,7 +1069,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "mountain-rescue": "חילוץ הרים",
         "trained": "מיומן",
         "firearm-licence": "רישיון נשק",
-        "tl-qualified": "מוסמך ראש צוות"
+        "tl-qualified": "מוסמך ראש צוות",
+        "partially-completed": "הושלמה חלקית",
+        "completed": "הושלמה"
       },
       "codes": {
         "trained": "מיומן",
@@ -1092,7 +1128,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "login-failed": "כניסה נכשלה",
         "login-locked": "כניסה ננעלה",
         "session-revoked": "ההתחברות בוטלה",
-        "token-refresh-failed": "רענון אסימון נכשל"
+        "token-refresh-failed": "רענון אסימון נכשל",
+        "team": "צוות"
       },
       "logEntryTypes": {
         "incident-opened": "פתיחת אירוע",
@@ -1129,7 +1166,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "stopped-without-finding": "הופסק ללא ממצא",
         "false-alarm": "התראת שווא",
         "exercise": "תרגיל",
-        "other": "אחר"
+        "other": "אחר",
+        "completed": "הושלמה",
+        "partially-completed": "הושלמה חלקית"
       },
       "platform": {
         "android": "Android",
@@ -1289,7 +1328,10 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "paused": "מושהה",
         "checked-out": "סיים ויצא",
         "removed": "הוסר",
-        "rejected": "נדחה"
+        "rejected": "נדחה",
+        "reported": "דווחה",
+        "created": "נוצרה",
+        "suspended": "הושעתה"
       },
       "status": {
         "received": "התקבל",
@@ -1373,7 +1415,25 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "participation-created": "הצטרפות משתתף",
         "participation-state-changed": "שינוי מצב משתתף",
         "manual-entry": "רשומה ידנית",
-        "correction": "תיקון"
+        "correction": "תיקון",
+        "area-scan": "סריקת שטח"
+      },
+      "reason": {
+        "partial-outcome": "תוצאה חלקית",
+        "unassigned": "ללא הקצאה"
+      },
+      "supervisionMode": {
+        "team-leader": "ראש צוות",
+        "c2": "בפיקוח מפקדה"
+      },
+      "qualifications": {
+        "medical": "רפואי"
+      },
+      "taskTypes": {
+        "area-scan": "סריקת שטח"
+      },
+      "detail": {
+        "self-intersection": "השטח חוצה את עצמו"
       }
     },
     "common": {
@@ -1627,9 +1687,17 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       "participants": {
         "title": "משתתפים",
         "empty": "אין עדיין משתתפים.",
+        "noMatch": "אין משתתפים התואמים לסינון הנוכחי.",
         "simulated": "מדומה",
         "noPosition": "אין עדיין מיקום",
-        "noData": "אין עדיין נתונים"
+        "noData": "אין עדיין נתונים",
+        "filterState": "סינון לפי מצב",
+        "allStates": "כל המצבים",
+        "awaitingTeamGroup": "ממתינים לצוות ({{count}})",
+        "teamPlaceholder": "צוות: {{team}}",
+        "noTeam": "ללא צוות",
+        "battery": "סוללה {{value}}",
+        "batteryCritical": "סוללה קריטית"
       },
       "details": {
         "region": "פרטי משתתף",

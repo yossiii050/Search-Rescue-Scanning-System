@@ -35,9 +35,17 @@
   "participants": {
     "title": "Participants",
     "empty": "No participants yet.",
+    "noMatch": "No participants match the current filters.",
     "simulated": "Simulated",
     "noPosition": "No position yet",
-    "noData": "No data yet"
+    "noData": "No data yet",
+    "filterState": "Filter by state",
+    "allStates": "All states",
+    "awaitingTeamGroup": "Awaiting team ({{count}})",
+    "teamPlaceholder": "Team: {{team}}",
+    "noTeam": "No team",
+    "battery": "Battery {{value}}",
+    "batteryCritical": "Battery critical"
   },
   "details": {
     "region": "Participant details",

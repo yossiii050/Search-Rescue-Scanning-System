@@ -35,9 +35,17 @@
   "participants": {
     "title": "משתתפים",
     "empty": "אין עדיין משתתפים.",
+    "noMatch": "אין משתתפים התואמים לסינון הנוכחי.",
     "simulated": "מדומה",
     "noPosition": "אין עדיין מיקום",
-    "noData": "אין עדיין נתונים"
+    "noData": "אין עדיין נתונים",
+    "filterState": "סינון לפי מצב",
+    "allStates": "כל המצבים",
+    "awaitingTeamGroup": "ממתינים לצוות ({{count}})",
+    "teamPlaceholder": "צוות: {{team}}",
+    "noTeam": "ללא צוות",
+    "battery": "סוללה {{value}}",
+    "batteryCritical": "סוללה קריטית"
   },
   "details": {
     "region": "פרטי משתתף",
