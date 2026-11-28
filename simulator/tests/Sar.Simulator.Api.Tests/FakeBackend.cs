@@ -11,6 +11,7 @@ namespace Sar.Simulator.Api.Tests;
 /// </summary>
 public sealed class FakeBackend : HttpMessageHandler
 {
+    private static readonly JsonElement AreaElement = JsonSerializer.SerializeToElement(new { type = "Polygon", coordinates = new[] { new[] { new[] { 35.2, 31.7 }, new[] { 35.3, 31.7 }, new[] { 35.3, 31.8 }, new[] { 35.2, 31.7 } } } });
     private readonly Lock _gate = new();
     private readonly Dictionary<Guid, string> _incidentModes = [];
     private readonly Dictionary<Guid, Participation> _participations = [];
@@ -50,6 +51,87 @@ public sealed class FakeBackend : HttpMessageHandler
     /// <summary>The next <paramref name="count"/> uploads of the participation answer 503.</summary>
     public void FailNextUploads(Guid participation, int count) { lock (_gate) { _failuresToInject[participation] = count; } }
 
+    // ---- S6-09: teams, tasks, and the answers of the simulated field ----
+
+    private readonly List<Team> _teams = [];
+    private readonly List<IncidentTask> _tasks = [];
+    private readonly List<string> _answers = [];
+    private readonly Dictionary<Guid, Guid> _taskOf = [];
+
+    /// <summary>The teams and tasks the operations snapshot shows.</summary>
+    public void SetWorld(IEnumerable<Team> teams, IEnumerable<IncidentTask> tasks)
+    {
+        lock (_gate)
+        {
+            _teams.Clear();
+            _teams.AddRange(teams);
+            _tasks.Clear();
+            _tasks.AddRange(tasks);
+        }
+    }
+
+    /// <summary>The participation works on the task (what <c>operations</c> sets when an assignment is accepted).</summary>
+    public void SetTask(Guid participation, Guid? task)
+    {
+        lock (_gate)
+        {
+            if (task is { } id)
+            {
+                _taskOf[participation] = id;
+            }
+            else
+            {
+                _taskOf.Remove(participation);
+            }
+
+            _participations[participation] = _participations[participation] with { Version = _participations[participation].Version + 1 };
+        }
+    }
+
+    /// <summary>The answers received, as <c>kind:id:detail</c> lines (invitation, assignment, outcome).</summary>
+    public IReadOnlyList<string> Answers() { lock (_gate) { return [.. _answers]; } }
+
+    public void SetState(Guid participation, string state)
+    {
+        lock (_gate)
+        {
+            _participations[participation] = _participations[participation] with { State = state, Version = _participations[participation].Version + 1 };
+        }
+    }
+
+    private HttpResponseMessage Snapshot(Guid incident)
+    {
+        var participants = _participations.Values.Where(p => p.IncidentId == incident).Select(p => new ParticipantSummary
+        {
+            ParticipationId = p.ParticipationId,
+            DisplayName = p.DisplayName,
+            State = p.State,
+            TrustLevel = p.TrustLevel,
+            IsSimulated = true,
+            TeamId = p.TeamId,
+            TaskId = _taskOf.TryGetValue(p.ParticipationId, out var task) ? task : null,
+            Version = p.Version,
+        }).ToList();
+        return Json(HttpStatusCode.OK, new OperationsSnapshot
+        {
+            AsOfSeq = 1,
+            Incident = new IncidentSummary
+            {
+                IncidentId = incident,
+                Name = "Exercise",
+                Mode = "exercise",
+                State = "open",
+                PrimaryReferencePoint = new LatLon { Lat = 31.77, Lon = 35.21 },
+                SearchArea = AreaElement,
+                SearchAreaShape = new SearchAreaShape { Type = "circle", RadiusM = 500 },
+                Version = 1,
+            },
+            Participants = participants,
+            Teams = [.. _teams],
+            Tasks = [.. _tasks],
+        });
+    }
+
     public IReadOnlyList<Participation> Participations() { lock (_gate) { return [.. _participations.Values]; } }
 
     public IReadOnlyList<long> Seqs(Guid participation) { lock (_gate) { return [.. _reports.Where(r => r.Participation == participation).Select(r => r.Seq)]; } }
@@ -77,6 +159,27 @@ public sealed class FakeBackend : HttpMessageHandler
             if (request.Method == HttpMethod.Post && segments is ["v1", "participations", var participation, "state"])
             {
                 return ChangeState(Guid.Parse(participation), JsonSerializer.Deserialize<ChangeParticipationStateRequest>(body!, ContractJson.Options)!);
+            }
+
+            if (request.Method == HttpMethod.Get && segments is ["v1", "c2", "incidents", var snapshotIncident, "operations-snapshot"])
+            {
+                return Snapshot(Guid.Parse(snapshotIncident));
+            }
+
+            if (request.Method == HttpMethod.Post && segments is ["v1", "team-invitations", var invitation, "response"])
+            {
+                var answer = JsonSerializer.Deserialize<RespondToInvitationRequest>(body!, ContractJson.Options)!;
+                _answers.Add($"invitation:{invitation}:{(answer.Accept ? "accept" : "decline")}");
+                return Json(HttpStatusCode.OK, _teams.First(team => team.Invitations.Any(i => i.InvitationId == Guid.Parse(invitation))));
+            }
+
+            if (request.Method == HttpMethod.Post && segments is ["v1", "assignments", var assignment, var action] && action is "response" or "outcome")
+            {
+                var task = _tasks.First(x => x.Assignments.Any(a => a.AssignmentId == Guid.Parse(assignment)));
+                _answers.Add(action == "response"
+                    ? $"assignment:{assignment}:{(JsonSerializer.Deserialize<RespondToAssignmentRequest>(body!, ContractJson.Options)!.Accept ? "accept" : "reject")}"
+                    : $"outcome:{assignment}:{JsonSerializer.Deserialize<ReportOutcomeRequest>(body!, ContractJson.Options)!.Outcome}");
+                return Json(HttpStatusCode.OK, task);
             }
 
             if (request.Method == HttpMethod.Post && segments is ["v1", "telemetry", "batches"])
@@ -117,8 +220,9 @@ public sealed class FakeBackend : HttpMessageHandler
             ParticipationId = Guid.NewGuid(),
             IncidentId = incident,
             DisplayName = request.DisplayName,
-            State = "joined",
-            TrustLevel = "trained",
+            State = request.TrustLevel == "casual" ? "pending-approval" : "joined",
+            TrustLevel = request.TrustLevel ?? "trained",
+            Qualifications = request.Qualifications,
             IsSimulated = true,
             Version = 1,
         };

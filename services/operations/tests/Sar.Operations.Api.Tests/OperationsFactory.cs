@@ -31,6 +31,7 @@ public sealed class OperationsFactory : WebApplicationFactory<Program>
             ["Sar:Authorization:Development:Principals:viewer:0"] = "c2-operator",
             ["Sar:Authorization:Development:Principals:controller:0"] = "exercise-controller",
             ["Sar:Authorization:Development:Principals:casual:0"] = "casual",
+            ["Sar:Authorization:Development:Principals:sim:0"] = "simulator-client",
         };
         foreach (var (key, value) in extra ?? [])
         {

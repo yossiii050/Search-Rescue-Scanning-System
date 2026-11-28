@@ -534,4 +534,21 @@ public sealed class TaskAssignmentTests(InfrastructureFixture infra)
         await PublishAsync(10, 61);
         await WaitForAsync(61);
     }
+
+    [Theory]
+    [InlineData("sim", HttpStatusCode.OK)] // S6-09, OQ-040: the simulated field reads the snapshot of an Exercise incident
+    [InlineData("viewer", HttpStatusCode.OK)]
+    [InlineData("casual", HttpStatusCode.Forbidden)]
+    [InlineData(null, HttpStatusCode.Unauthorized)]
+    public async Task The_operations_snapshot_needs_c2_view_in_the_scope_of_the_incident_mode(string? principal, HttpStatusCode expected)
+    {
+        await using var env = await StartAsync();
+        using var client = env.Factory.ClientFor(principal);
+
+        using var response = await client.GetAsync(Url($"/v1/c2/incidents/{env.Incident}/operations-snapshot"));
+
+        Assert.Equal(expected, response.StatusCode);
+        using var unknown = await client.GetAsync(Url($"/v1/c2/incidents/{Guid.NewGuid()}/operations-snapshot"));
+        Assert.Equal(principal is null ? HttpStatusCode.Unauthorized : expected == HttpStatusCode.OK ? HttpStatusCode.NotFound : HttpStatusCode.Forbidden, unknown.StatusCode);
+    }
 }
