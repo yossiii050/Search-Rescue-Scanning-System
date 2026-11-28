@@ -56,6 +56,10 @@ function describe(message: AnyLiveMessage): string {
       return `reference-point:${message.data.type}`;
     case 'log.entry-added.v1':
       return `log:${message.data.logSeq}`;
+    case 'team.upserted.v1':
+      return `team:${message.data.name}`;
+    case 'task.upserted.v1':
+      return `task:${message.data.assignments.length}`;
   }
 }
 

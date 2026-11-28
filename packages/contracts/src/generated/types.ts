@@ -322,7 +322,9 @@ export type AnyLiveMessage =
   | LiveMessageCoverageGaps
   | LiveMessageSubjectUpdated
   | LiveMessageReferencePointUpserted
-  | LiveMessageLogEntryAdded;
+  | LiveMessageLogEntryAdded
+  | LiveMessageTeamUpserted
+  | LiveMessageTaskUpserted;
 /**
  * `coverage.gaps.v1` on stream `coverage`.
  *
@@ -369,6 +371,30 @@ export type LiveMessageLogEntryAdded = LiveMessage & {
   type: "log.entry-added.v1";
   stream: "operations";
   data: LogEntry;
+  seq: number;
+};
+/**
+ * `team.upserted.v1` on stream `operations` (ICD-002 section 5.12). Recipients: `c2.view`.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "LiveMessageTeamUpserted".
+ */
+export type LiveMessageTeamUpserted = LiveMessage & {
+  type: "team.upserted.v1";
+  stream: "operations";
+  data: Team;
+  seq: number;
+};
+/**
+ * `task.upserted.v1` on stream `operations` (ICD-002 section 5.13). Recipients: `c2.view`.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "LiveMessageTaskUpserted".
+ */
+export type LiveMessageTaskUpserted = LiveMessage & {
+  type: "task.upserted.v1";
+  stream: "operations";
+  data: IncidentTask;
   seq: number;
 };
 /**
@@ -845,7 +871,7 @@ export interface CoverageUpdatedData {
   stats: CoverageStats;
 }
 /**
- * Participant row for lists (ICD-002 section 5.4). Phone numbers and qualifications are not broadcast (NFR-702).
+ * Participant row for lists (ICD-002 section 5.4). Phone numbers are not broadcast (NFR-702); qualification codes are (v0.7).
  *
  * This interface was referenced by `Contracts`'s JSON-Schema
  * via the `definition` "ParticipantSummary".
@@ -862,6 +888,15 @@ export interface ParticipantSummary {
    * Aggregate version for optimistic concurrency (ADR-0015).
    */
   version: number;
+  /**
+   * v0.7; always sent by v0.7+ (empty when none).
+   */
+  qualifications?: Code[];
+  endReason?: Code;
+  /**
+   * v0.7. `true` once a removed participation is marked accounted for (FR-212 AC 2).
+   */
+  isAccountedFor?: boolean;
 }
 /**
  * Incident header (ICD-002 section 5.5).
@@ -1054,6 +1089,140 @@ export interface LogRef {
   id: Uuid;
 }
 /**
+ * Team as returned by the operations API and carried by `team-upserted` (ICD-004 section 1.15). Members are the participations whose `teamId` is the team.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "Team".
+ */
+export interface Team {
+  teamId: Uuid;
+  incidentId: Uuid;
+  /**
+   * Unique per incident, case-insensitive.
+   */
+  name: string;
+  leaderParticipationId?: Uuid;
+  supervisionMode: Code;
+  leaderMissingSince?: Time;
+  invitations: TeamInvitation[];
+  createdAt: Time;
+  /**
+   * ADR-0015.
+   */
+  version: number;
+}
+/**
+ * Pending invitation of a team (ICD-004 section 1.15).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "TeamInvitation".
+ */
+export interface TeamInvitation {
+  invitationId: Uuid;
+  participationId: Uuid;
+  /**
+   * Actor identifier.
+   */
+  invitedBy: string;
+  invitedAt: Time;
+}
+/**
+ * Task as returned by the operations API and carried by `task-upserted` (ICD-004 section 1.16).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "IncidentTask".
+ */
+export interface IncidentTask {
+  taskId: Uuid;
+  incidentId: Uuid;
+  name: string;
+  type: Code;
+  geometry?: GeoJsonGeometry;
+  sweepWidthM: number;
+  instructions?: string;
+  state: Code;
+  /**
+   * FR-401 AC 3 warning.
+   */
+  extendsBeyondSearchArea: boolean;
+  queue?: TaskQueue;
+  /**
+   * Ended assignments stay in the list.
+   */
+  assignments: Assignment[];
+  createdAt: Time;
+  /**
+   * Actor identifier.
+   */
+  createdBy: string;
+  closedAt?: Time;
+  suspendedAt?: Time;
+  suspendReason?: string;
+  /**
+   * ADR-0015. Every assignment command carries it (FR-403 AC 3).
+   */
+  version: number;
+}
+/**
+ * Queue entry of a task (ADR-0024 rule 13, FR-409).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "TaskQueue".
+ */
+export interface TaskQueue {
+  reason: Code;
+  since: Time;
+}
+/**
+ * Assignment inside a task (ICD-004 section 1.17).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "Assignment".
+ */
+export interface Assignment {
+  assignmentId: Uuid;
+  assignee: AssignmentAssignee;
+  state: Code;
+  assignedAt: Time;
+  /**
+   * Actor identifier.
+   */
+  assignedBy: string;
+  respondedAt?: Time;
+  rejectReason?: string;
+  outcome?: AssignmentOutcome;
+  endedAt?: Time;
+  endReason?: Code;
+}
+/**
+ * Assignee of an assignment.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "AssignmentAssignee".
+ */
+export interface AssignmentAssignee {
+  kind: Code;
+  id: Uuid;
+}
+/**
+ * Outcome of an assignment (FR-408).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "AssignmentOutcome".
+ */
+export interface AssignmentOutcome {
+  code: Code;
+  /**
+   * Required for `partially-completed` and `not-completed`.
+   */
+  reason?: string;
+  /**
+   * From the coverage read model (ADR-0024 rule 14); absent when unknown.
+   */
+  coveredPct?: number;
+  reportedAt: Time;
+}
+/**
  * This interface was referenced by `Contracts`'s JSON-Schema
  * via the `definition` "SubscribeIncidentResult".
  */
@@ -1120,6 +1289,14 @@ export interface OperationsSnapshot {
    * Reference points. Same rule.
    */
   referencePoints?: ReferencePoint[];
+  /**
+   * v0.7. Optional in the v1 schema; always sent by v0.7+ producers.
+   */
+  teams?: Team[];
+  /**
+   * v0.7. Every task of the incident, including closed and suspended. Same rule.
+   */
+  tasks?: IncidentTask[];
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -1317,6 +1494,11 @@ export interface CreateSimulatedParticipationRequest {
    */
   displayName: string;
   requestId: Uuid;
+  trustLevel?: Code;
+  /**
+   * v0.5. Qualification codes (ICD-005 catalog); default empty. Unknown codes are accepted as given.
+   */
+  qualifications?: Code[];
 }
 /**
  * Body of `POST /v1/participations/{participationId}/state` (ICD-004 section 1.4).
@@ -1348,6 +1530,28 @@ export interface Participation {
    * Aggregate version (ADR-0015).
    */
   version: number;
+  /**
+   * v0.5. Always sent by v0.5+ producers (empty when none).
+   */
+  qualifications?: Code[];
+  teamId?: Uuid;
+  taskId?: Uuid;
+  endReason?: Code;
+  accountedFor?: ParticipationAccountedFor;
+}
+/**
+ * `accountedFor` of a removed participation (ICD-004 section 1.5).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "ParticipationAccountedFor".
+ */
+export interface ParticipationAccountedFor {
+  note: string;
+  /**
+   * Actor identifier.
+   */
+  by: string;
+  at: Time;
 }
 /**
  * `data` member of the Problem Details of a `409 concurrency.version-conflict` (ICD-004 section 1.4, ADR-0015 rule 3).
@@ -1459,6 +1663,24 @@ export interface ParticipationUpsertedData {
    * Actor identifier of the creator (OQ-034). Added in v0.4.
    */
   createdBy?: string;
+  /**
+   * v0.5.
+   */
+  qualifications?: Code[];
+  accountedFor?: ParticipationAccountedForEvent;
+}
+/**
+ * `accountedFor` as published on the bus; the note stays in `operations` (ICD-004 section 2.3).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "ParticipationAccountedForEvent".
+ */
+export interface ParticipationAccountedForEvent {
+  /**
+   * Actor identifier.
+   */
+  by: string;
+  at: Time;
 }
 /**
  * Body of `PUT /v1/incidents/{incidentId}/coverage-settings` (ICD-004 section 1.6).
@@ -1571,6 +1793,21 @@ export interface Catalogs {
   incidentOutcomes: Code[];
   logEntryTypes: Code[];
   searchArea: SearchAreaLimits;
+  /**
+   * v0.5. Initial `area-scan` (FR-402 AC 1). Optional in the v1 schema, always sent by v0.5+ producers.
+   */
+  taskTypes?: Code[];
+  taskSweepWidthM?: TaskSweepWidthLimits;
+}
+/**
+ * Allowed task sweep width in metres (FR-401 AC 2).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "TaskSweepWidthLimits".
+ */
+export interface TaskSweepWidthLimits {
+  minM: number;
+  maxM: number;
 }
 /**
  * `data` of `422 catalog.unknown-code`.
@@ -1705,6 +1942,7 @@ export interface AccountabilityItem {
    * Absent for simulated participations.
    */
   phone?: string;
+  endReason?: Code;
 }
 /**
  * Response of `GET /v1/incidents/{incidentId}/accountability`.
@@ -1813,6 +2051,272 @@ export interface CreateLogEntryRequest {
 export interface CorrectLogEntryRequest {
   text: string;
   requestId: Uuid;
+}
+/**
+ * Body of `POST /v1/participations/{participationId}/approve` (ICD-004 section 1.14).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "ApproveParticipationRequest".
+ */
+export interface ApproveParticipationRequest {
+  /**
+   * ADR-0015 rule 2: the version the caller last saw.
+   */
+  expectedVersion: number;
+}
+/**
+ * Body of `POST /v1/participations/{participationId}/reject` (section 1.14).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "RejectParticipationRequest".
+ */
+export interface RejectParticipationRequest {
+  reason?: string;
+  /**
+   * ADR-0015 rule 2: the version the caller last saw.
+   */
+  expectedVersion: number;
+}
+/**
+ * Body of `POST /v1/participations/{participationId}/release` (section 1.14).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "ReleaseParticipationRequest".
+ */
+export interface ReleaseParticipationRequest {
+  /**
+   * ADR-0015 rule 2: the version the caller last saw.
+   */
+  expectedVersion: number;
+}
+/**
+ * Body of `POST /v1/participations/{participationId}/remove` (section 1.14).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "RemoveParticipationRequest".
+ */
+export interface RemoveParticipationRequest {
+  /**
+   * Stored in the log only.
+   */
+  reason?: string;
+  /**
+   * ADR-0015 rule 2: the version the caller last saw.
+   */
+  expectedVersion: number;
+}
+/**
+ * Body of `POST /v1/participations/{participationId}/accounted-for` (section 1.14, FR-212 AC 2).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "MarkAccountedForRequest".
+ */
+export interface MarkAccountedForRequest {
+  note: string;
+  /**
+   * ADR-0015 rule 2: the version the caller last saw.
+   */
+  expectedVersion: number;
+}
+/**
+ * Body of `PUT /v1/participations/{participationId}/team` (section 1.15, FR-313). `teamId` null removes the participation from its team.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "ChangeParticipationTeamRequest".
+ */
+export interface ChangeParticipationTeamRequest {
+  teamId: Uuid | null;
+  /**
+   * ADR-0015 rule 2: the version the caller last saw.
+   */
+  expectedVersion: number;
+}
+/**
+ * Body of `POST /v1/incidents/{incidentId}/teams` (section 1.15).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "CreateTeamRequest".
+ */
+export interface CreateTeamRequest {
+  name: string;
+  requestId: Uuid;
+}
+/**
+ * Body of `PATCH /v1/teams/{teamId}` (section 1.15). At least one of `name`, `supervisionMode`.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "EditTeamRequest".
+ */
+export interface EditTeamRequest {
+  name?: string;
+  supervisionMode?: Code;
+  /**
+   * ADR-0015 rule 2: the version the caller last saw.
+   */
+  expectedVersion: number;
+}
+/**
+ * Body of `PUT /v1/teams/{teamId}/leader` (section 1.15).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "AppointLeaderRequest".
+ */
+export interface AppointLeaderRequest {
+  participationId: Uuid;
+  /**
+   * Required `true` to replace an existing leader (FR-309 AC 2).
+   */
+  replace?: boolean;
+  /**
+   * ADR-0015 rule 2: the version the caller last saw.
+   */
+  expectedVersion: number;
+}
+/**
+ * Body of `POST /v1/teams/{teamId}/invitations` (section 1.15).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "InviteToTeamRequest".
+ */
+export interface InviteToTeamRequest {
+  participationId: Uuid;
+  /**
+   * ADR-0015 rule 2: the version the caller last saw.
+   */
+  expectedVersion: number;
+}
+/**
+ * Body of `POST /v1/team-invitations/{invitationId}/response` (section 1.15).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "RespondToInvitationRequest".
+ */
+export interface RespondToInvitationRequest {
+  accept: boolean;
+  /**
+   * ADR-0015 rule 2: the version the caller last saw.
+   */
+  expectedVersion: number;
+}
+/**
+ * Body of `POST /v1/incidents/{incidentId}/tasks` (section 1.16).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "CreateTaskRequest".
+ */
+export interface CreateTaskRequest {
+  name: string;
+  type: Code;
+  geometry?: GeoJsonGeometry;
+  sweepWidthM?: number;
+  instructions?: string;
+  requestId: Uuid;
+}
+/**
+ * Body of `PATCH /v1/tasks/{taskId}` (section 1.16, FR-410). At least one field besides `expectedVersion`.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "EditTaskRequest".
+ */
+export interface EditTaskRequest {
+  name?: string;
+  geometry?: GeoJsonGeometry;
+  sweepWidthM?: number;
+  instructions?: string;
+  /**
+   * ADR-0015 rule 2: the version the caller last saw.
+   */
+  expectedVersion: number;
+}
+/**
+ * Body of `POST /v1/tasks/{taskId}/close` (section 1.16).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "CloseTaskRequest".
+ */
+export interface CloseTaskRequest {
+  /**
+   * ADR-0015 rule 2: the version the caller last saw.
+   */
+  expectedVersion: number;
+}
+/**
+ * Body of `POST /v1/tasks/{taskId}/suspend` (section 1.16).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "SuspendTaskRequest".
+ */
+export interface SuspendTaskRequest {
+  reason?: string;
+  /**
+   * ADR-0015 rule 2: the version the caller last saw.
+   */
+  expectedVersion: number;
+}
+/**
+ * Body of `POST /v1/tasks/{taskId}/assignments` (section 1.17).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "AssignTaskRequest".
+ */
+export interface AssignTaskRequest {
+  assignee: AssignmentAssignee;
+  /**
+   * ADR-0015 rule 2: the version the caller last saw.
+   */
+  expectedVersion: number;
+}
+/**
+ * Body of `POST /v1/assignments/{assignmentId}/cancel` (section 1.17); `expectedVersion` is the task version.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "CancelAssignmentRequest".
+ */
+export interface CancelAssignmentRequest {
+  /**
+   * ADR-0015 rule 2: the version the caller last saw.
+   */
+  expectedVersion: number;
+}
+/**
+ * Body of `POST /v1/assignments/{assignmentId}/response` (section 1.17); `expectedVersion` is the task version.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "RespondToAssignmentRequest".
+ */
+export interface RespondToAssignmentRequest {
+  accept: boolean;
+  reason?: string;
+  /**
+   * ADR-0015 rule 2: the version the caller last saw.
+   */
+  expectedVersion: number;
+}
+/**
+ * Body of `POST /v1/assignments/{assignmentId}/outcome` (section 1.17); `expectedVersion` is the task version.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "ReportOutcomeRequest".
+ */
+export interface ReportOutcomeRequest {
+  outcome: Code;
+  /**
+   * Required for `partially-completed` and `not-completed` (checked by the service).
+   */
+  reason?: string;
+  /**
+   * ADR-0015 rule 2: the version the caller last saw.
+   */
+  expectedVersion: number;
+}
+/**
+ * `data` of `422 task.geometry-invalid` (section 1.16).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "TaskGeometryInvalidData".
+ */
+export interface TaskGeometryInvalidData {
+  detail: Code;
 }
 /**
  * A qualification tag held by a user (ICD-005 section 1.2).

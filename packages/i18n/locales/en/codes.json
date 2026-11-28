@@ -17,7 +17,9 @@
     "mountain-rescue": "Mountain rescue",
     "trained": "Trained",
     "firearm-licence": "Firearm licence",
-    "tl-qualified": "Team Leader qualified"
+    "tl-qualified": "Team Leader qualified",
+    "partially-completed": "Partially completed",
+    "completed": "Completed"
   },
   "codes": {
     "trained": "Trained",
@@ -74,7 +76,8 @@
     "login-failed": "Login failed",
     "login-locked": "Login locked",
     "session-revoked": "Session revoked",
-    "token-refresh-failed": "Token refresh failed"
+    "token-refresh-failed": "Token refresh failed",
+    "team": "Team"
   },
   "logEntryTypes": {
     "incident-opened": "Incident opened",
@@ -111,7 +114,9 @@
     "stopped-without-finding": "Stopped without finding",
     "false-alarm": "False alarm",
     "exercise": "Exercise",
-    "other": "Other"
+    "other": "Other",
+    "completed": "Completed",
+    "partially-completed": "Partially completed"
   },
   "platform": {
     "android": "Android",
@@ -271,7 +276,10 @@
     "paused": "Paused",
     "checked-out": "Checked out",
     "removed": "Removed",
-    "rejected": "Rejected"
+    "rejected": "Rejected",
+    "reported": "Reported",
+    "created": "Created",
+    "suspended": "Suspended"
   },
   "status": {
     "received": "Received",
@@ -355,6 +363,24 @@
     "participation-created": "Participant joined",
     "participation-state-changed": "Participant state changed",
     "manual-entry": "Manual entry",
-    "correction": "Correction"
+    "correction": "Correction",
+    "area-scan": "Area scan"
+  },
+  "reason": {
+    "partial-outcome": "Partial outcome",
+    "unassigned": "Unassigned"
+  },
+  "supervisionMode": {
+    "team-leader": "Team Leader",
+    "c2": "Supervised by C2"
+  },
+  "qualifications": {
+    "medical": "Medical"
+  },
+  "taskTypes": {
+    "area-scan": "Area scan"
+  },
+  "detail": {
+    "self-intersection": "The area crosses itself"
   }
 }

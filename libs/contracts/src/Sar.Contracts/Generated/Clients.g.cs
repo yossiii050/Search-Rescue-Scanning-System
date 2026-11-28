@@ -550,6 +550,253 @@ public sealed class OperationsClient(HttpClient http)
         await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
         return (await response.Content.ReadFromJsonAsync<LogEntry>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
     }
+
+    /// <summary>
+    /// Approve a pending participation (POST /v1/participations/{participationId}/approve).
+    /// </summary>
+    public async Task<Participation> ApproveParticipationAsync(Guid participationId, ApproveParticipationRequest request, CancellationToken cancellationToken = default)
+    {
+        var uri = $"/v1/participations/{Uri.EscapeDataString(participationId.ToString()!)}/approve";
+        using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(uri, UriKind.Relative));
+        message.Content = JsonContent.Create(request, options: ContractJson.Options);
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+        return (await response.Content.ReadFromJsonAsync<Participation>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    /// <summary>
+    /// Reject a pending participation (POST /v1/participations/{participationId}/reject).
+    /// </summary>
+    public async Task<Participation> RejectParticipationAsync(Guid participationId, RejectParticipationRequest request, CancellationToken cancellationToken = default)
+    {
+        var uri = $"/v1/participations/{Uri.EscapeDataString(participationId.ToString()!)}/reject";
+        using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(uri, UriKind.Relative));
+        message.Content = JsonContent.Create(request, options: ContractJson.Options);
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+        return (await response.Content.ReadFromJsonAsync<Participation>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    /// <summary>
+    /// Release a participation (POST /v1/participations/{participationId}/release).
+    /// </summary>
+    public async Task<Participation> ReleaseParticipationAsync(Guid participationId, ReleaseParticipationRequest request, CancellationToken cancellationToken = default)
+    {
+        var uri = $"/v1/participations/{Uri.EscapeDataString(participationId.ToString()!)}/release";
+        using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(uri, UriKind.Relative));
+        message.Content = JsonContent.Create(request, options: ContractJson.Options);
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+        return (await response.Content.ReadFromJsonAsync<Participation>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    /// <summary>
+    /// Remove a participation (POST /v1/participations/{participationId}/remove).
+    /// </summary>
+    public async Task<Participation> RemoveParticipationAsync(Guid participationId, RemoveParticipationRequest request, CancellationToken cancellationToken = default)
+    {
+        var uri = $"/v1/participations/{Uri.EscapeDataString(participationId.ToString()!)}/remove";
+        using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(uri, UriKind.Relative));
+        message.Content = JsonContent.Create(request, options: ContractJson.Options);
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+        return (await response.Content.ReadFromJsonAsync<Participation>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    /// <summary>
+    /// Mark a removed participation accounted for (POST /v1/participations/{participationId}/accounted-for).
+    /// </summary>
+    public async Task<Participation> MarkParticipationAccountedForAsync(Guid participationId, MarkAccountedForRequest request, CancellationToken cancellationToken = default)
+    {
+        var uri = $"/v1/participations/{Uri.EscapeDataString(participationId.ToString()!)}/accounted-for";
+        using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(uri, UriKind.Relative));
+        message.Content = JsonContent.Create(request, options: ContractJson.Options);
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+        return (await response.Content.ReadFromJsonAsync<Participation>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    /// <summary>
+    /// Move a participation into, between, or out of teams (PUT /v1/participations/{participationId}/team).
+    /// </summary>
+    public async Task<Participation> ChangeParticipationTeamAsync(Guid participationId, ChangeParticipationTeamRequest request, CancellationToken cancellationToken = default)
+    {
+        var uri = $"/v1/participations/{Uri.EscapeDataString(participationId.ToString()!)}/team";
+        using var message = new HttpRequestMessage(HttpMethod.Put, new Uri(uri, UriKind.Relative));
+        message.Content = JsonContent.Create(request, options: ContractJson.Options);
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+        return (await response.Content.ReadFromJsonAsync<Participation>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    /// <summary>
+    /// Create a team (POST /v1/incidents/{incidentId}/teams).
+    /// </summary>
+    public async Task<Team> CreateTeamAsync(Guid incidentId, CreateTeamRequest request, CancellationToken cancellationToken = default)
+    {
+        var uri = $"/v1/incidents/{Uri.EscapeDataString(incidentId.ToString()!)}/teams";
+        using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(uri, UriKind.Relative));
+        message.Content = JsonContent.Create(request, options: ContractJson.Options);
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+        return (await response.Content.ReadFromJsonAsync<Team>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    /// <summary>
+    /// Rename a team or set its supervision mode (PATCH /v1/teams/{teamId}).
+    /// </summary>
+    public async Task<Team> EditTeamAsync(Guid teamId, EditTeamRequest request, CancellationToken cancellationToken = default)
+    {
+        var uri = $"/v1/teams/{Uri.EscapeDataString(teamId.ToString()!)}";
+        using var message = new HttpRequestMessage(HttpMethod.Patch, new Uri(uri, UriKind.Relative));
+        message.Content = JsonContent.Create(request, options: ContractJson.Options);
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+        return (await response.Content.ReadFromJsonAsync<Team>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    /// <summary>
+    /// Appoint or replace the Team Leader (PUT /v1/teams/{teamId}/leader).
+    /// </summary>
+    public async Task<Team> AppointTeamLeaderAsync(Guid teamId, AppointLeaderRequest request, CancellationToken cancellationToken = default)
+    {
+        var uri = $"/v1/teams/{Uri.EscapeDataString(teamId.ToString()!)}/leader";
+        using var message = new HttpRequestMessage(HttpMethod.Put, new Uri(uri, UriKind.Relative));
+        message.Content = JsonContent.Create(request, options: ContractJson.Options);
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+        return (await response.Content.ReadFromJsonAsync<Team>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    /// <summary>
+    /// Invite a participation to a team (POST /v1/teams/{teamId}/invitations).
+    /// </summary>
+    public async Task<Team> InviteToTeamAsync(Guid teamId, InviteToTeamRequest request, CancellationToken cancellationToken = default)
+    {
+        var uri = $"/v1/teams/{Uri.EscapeDataString(teamId.ToString()!)}/invitations";
+        using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(uri, UriKind.Relative));
+        message.Content = JsonContent.Create(request, options: ContractJson.Options);
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+        return (await response.Content.ReadFromJsonAsync<Team>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    /// <summary>
+    /// Accept or decline a team invitation (POST /v1/team-invitations/{invitationId}/response).
+    /// </summary>
+    public async Task<Team> RespondToTeamInvitationAsync(Guid invitationId, RespondToInvitationRequest request, CancellationToken cancellationToken = default)
+    {
+        var uri = $"/v1/team-invitations/{Uri.EscapeDataString(invitationId.ToString()!)}/response";
+        using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(uri, UriKind.Relative));
+        message.Content = JsonContent.Create(request, options: ContractJson.Options);
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+        return (await response.Content.ReadFromJsonAsync<Team>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    /// <summary>
+    /// Create a task (POST /v1/incidents/{incidentId}/tasks).
+    /// </summary>
+    public async Task<IncidentTask> CreateTaskAsync(Guid incidentId, CreateTaskRequest request, CancellationToken cancellationToken = default)
+    {
+        var uri = $"/v1/incidents/{Uri.EscapeDataString(incidentId.ToString()!)}/tasks";
+        using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(uri, UriKind.Relative));
+        message.Content = JsonContent.Create(request, options: ContractJson.Options);
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+        return (await response.Content.ReadFromJsonAsync<IncidentTask>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    /// <summary>
+    /// Re-task: name, geometry, sweep width, instructions (PATCH /v1/tasks/{taskId}).
+    /// </summary>
+    public async Task<IncidentTask> EditTaskAsync(Guid taskId, EditTaskRequest request, CancellationToken cancellationToken = default)
+    {
+        var uri = $"/v1/tasks/{Uri.EscapeDataString(taskId.ToString()!)}";
+        using var message = new HttpRequestMessage(HttpMethod.Patch, new Uri(uri, UriKind.Relative));
+        message.Content = JsonContent.Create(request, options: ContractJson.Options);
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+        return (await response.Content.ReadFromJsonAsync<IncidentTask>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    /// <summary>
+    /// Close a reported task (POST /v1/tasks/{taskId}/close).
+    /// </summary>
+    public async Task<IncidentTask> CloseTaskAsync(Guid taskId, CloseTaskRequest request, CancellationToken cancellationToken = default)
+    {
+        var uri = $"/v1/tasks/{Uri.EscapeDataString(taskId.ToString()!)}/close";
+        using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(uri, UriKind.Relative));
+        message.Content = JsonContent.Create(request, options: ContractJson.Options);
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+        return (await response.Content.ReadFromJsonAsync<IncidentTask>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    /// <summary>
+    /// Suspend a task (POST /v1/tasks/{taskId}/suspend).
+    /// </summary>
+    public async Task<IncidentTask> SuspendTaskAsync(Guid taskId, SuspendTaskRequest request, CancellationToken cancellationToken = default)
+    {
+        var uri = $"/v1/tasks/{Uri.EscapeDataString(taskId.ToString()!)}/suspend";
+        using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(uri, UriKind.Relative));
+        message.Content = JsonContent.Create(request, options: ContractJson.Options);
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+        return (await response.Content.ReadFromJsonAsync<IncidentTask>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    /// <summary>
+    /// Assign a task to a team or a participation (POST /v1/tasks/{taskId}/assignments).
+    /// </summary>
+    public async Task<IncidentTask> AssignTaskAsync(Guid taskId, AssignTaskRequest request, CancellationToken cancellationToken = default)
+    {
+        var uri = $"/v1/tasks/{Uri.EscapeDataString(taskId.ToString()!)}/assignments";
+        using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(uri, UriKind.Relative));
+        message.Content = JsonContent.Create(request, options: ContractJson.Options);
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+        return (await response.Content.ReadFromJsonAsync<IncidentTask>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    /// <summary>
+    /// Cancel an assignment (POST /v1/assignments/{assignmentId}/cancel).
+    /// </summary>
+    public async Task<IncidentTask> CancelAssignmentAsync(Guid assignmentId, CancelAssignmentRequest request, CancellationToken cancellationToken = default)
+    {
+        var uri = $"/v1/assignments/{Uri.EscapeDataString(assignmentId.ToString()!)}/cancel";
+        using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(uri, UriKind.Relative));
+        message.Content = JsonContent.Create(request, options: ContractJson.Options);
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+        return (await response.Content.ReadFromJsonAsync<IncidentTask>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    /// <summary>
+    /// Accept or reject an assignment (POST /v1/assignments/{assignmentId}/response).
+    /// </summary>
+    public async Task<IncidentTask> RespondToAssignmentAsync(Guid assignmentId, RespondToAssignmentRequest request, CancellationToken cancellationToken = default)
+    {
+        var uri = $"/v1/assignments/{Uri.EscapeDataString(assignmentId.ToString()!)}/response";
+        using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(uri, UriKind.Relative));
+        message.Content = JsonContent.Create(request, options: ContractJson.Options);
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+        return (await response.Content.ReadFromJsonAsync<IncidentTask>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    /// <summary>
+    /// Report the outcome of an assignment (POST /v1/assignments/{assignmentId}/outcome).
+    /// </summary>
+    public async Task<IncidentTask> ReportAssignmentOutcomeAsync(Guid assignmentId, ReportOutcomeRequest request, CancellationToken cancellationToken = default)
+    {
+        var uri = $"/v1/assignments/{Uri.EscapeDataString(assignmentId.ToString()!)}/outcome";
+        using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(uri, UriKind.Relative));
+        message.Content = JsonContent.Create(request, options: ContractJson.Options);
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+        return (await response.Content.ReadFromJsonAsync<IncidentTask>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
+    }
 }
 
 /// <summary>

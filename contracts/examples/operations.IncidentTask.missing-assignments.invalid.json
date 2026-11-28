@@ -1,0 +1,29 @@
+{
+  "taskId": "9d1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e51",
+  "incidentId": "0b8f4f0a-5f0e-4c2b-9d7e-1a2b3c4d5e01",
+  "name": "North ridge",
+  "type": "area-scan",
+  "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+      [
+        [34.95, 31.01],
+        [34.952, 31.01],
+        [34.952, 31.012],
+        [34.95, 31.012],
+        [34.95, 31.01]
+      ]
+    ]
+  },
+  "sweepWidthM": 30,
+  "instructions": "Scan the ridge line",
+  "state": "reported",
+  "extendsBeyondSearchArea": false,
+  "queue": {
+    "reason": "partial-outcome",
+    "since": "2026-11-28T09:00:00.000Z"
+  },
+  "createdAt": "2026-11-28T09:00:00.000Z",
+  "createdBy": "user-1",
+  "version": 6
+}

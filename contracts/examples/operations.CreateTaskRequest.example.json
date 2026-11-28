@@ -1,0 +1,19 @@
+{
+  "name": "North ridge",
+  "type": "area-scan",
+  "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+      [
+        [34.95, 31.01],
+        [34.952, 31.01],
+        [34.952, 31.012],
+        [34.95, 31.012],
+        [34.95, 31.01]
+      ]
+    ]
+  },
+  "sweepWidthM": 30,
+  "instructions": "Scan the ridge line",
+  "requestId": "5f1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e71"
+}

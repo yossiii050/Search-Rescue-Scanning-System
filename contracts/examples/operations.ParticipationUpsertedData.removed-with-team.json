@@ -1,0 +1,19 @@
+{
+  "participationId": "3a1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e21",
+  "displayName": "Searcher Casual 1",
+  "state": "removed",
+  "stateChangedAt": "2026-11-28T09:00:00.000Z",
+  "trustLevel": "casual",
+  "teamId": "7b1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e31",
+  "taskId": "9d1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e51",
+  "qualifications": ["medical"],
+  "accountedFor": {
+    "by": "client:simulator",
+    "at": "2026-11-28T09:00:00.000Z"
+  },
+  "isSimulated": true,
+  "collectionWindows": [],
+  "endedAt": "2026-11-28T09:00:00.000Z",
+  "endReason": "removed",
+  "version": 8
+}
