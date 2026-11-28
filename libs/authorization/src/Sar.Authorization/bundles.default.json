@@ -459,9 +459,15 @@
       {
         "Capability": "scan.operate"
       }
+    ],
+    "gateway-client": [
+      {
+        "Capability": "incidents.view"
+      }
     ]
   },
   "ServiceClients": {
-    "simulator": ["simulator-client"]
+    "simulator": ["simulator-client"],
+    "realtime-gateway": ["gateway-client"]
   }
 }

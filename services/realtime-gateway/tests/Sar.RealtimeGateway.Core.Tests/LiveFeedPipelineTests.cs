@@ -484,23 +484,29 @@ public sealed class LiveFeedPipelineTests
         Assert.Equal(5, pipeline.CurrentSeq(Incident, LiveStreams.Coverage));
     }
 
-    /// <summary>Sprint 5 (ICD-004 v0.4): subject, reference point, and log events take operations-stream sequence numbers; until they are forwarded (S5-12) they are absorbed without a false gap.</summary>
+    /// <summary>Sprint 5 (ICD-004 v0.4, ICD-002 section 5.9 to 5.11): the new operations events are forwarded as live messages with their stream sequence.</summary>
     [Fact]
-    public async Task Sprint_5_operations_events_are_absorbed_without_a_gap_and_the_next_message_covers_them()
+    public async Task Sprint_5_operations_events_are_forwarded_in_sequence_without_a_gap()
     {
         var (pipeline, sink) = Create();
         var participation = Guid.NewGuid();
+        var subject = new { subjectId = Guid.NewGuid(), incidentId = Incident, displayLabel = "Unknown", hasPhoto = false, version = 1 };
+        var point = new { referencePointId = Guid.NewGuid(), incidentId = Incident, type = "pls", location = new { lat = 31.0, lon = 34.9 }, isPrimary = false, version = 1 };
+        var entry = new { entryId = Guid.NewGuid(), incidentId = Incident, logSeq = 1, serverTime = T0, actor = "dev:ic", type = "subject-added", refs = Array.Empty<object>(), data = new { } };
 
         await pipeline.HandleAsync(ParticipationUpserted(1, participation), default);
-        await pipeline.HandleAsync(Envelope(ConsumedEvents.LogEntryAppended, 2, new { }), default);
-        await pipeline.HandleAsync(Envelope(ConsumedEvents.SubjectUpserted, 3, new { }), default);
-        await pipeline.HandleAsync(Envelope(ConsumedEvents.ReferencePointUpserted, 4, new { }), default);
+        await pipeline.HandleAsync(Envelope(ConsumedEvents.LogEntryAppended, 2, entry), default);
+        await pipeline.HandleAsync(Envelope(ConsumedEvents.SubjectUpserted, 3, subject), default);
+        await pipeline.HandleAsync(Envelope(ConsumedEvents.ReferencePointUpserted, 4, point), default);
         await pipeline.HandleAsync(ParticipationUpserted(5, participation), default);
 
         Assert.DoesNotContain(sink.Sent, m => m is LiveMessageResyncRequired);
         Assert.Equal(5, pipeline.CurrentSeq(Incident, LiveStreams.Operations));
-        var last = Assert.IsType<LiveMessageParticipantUpserted>(sink.Sent[^1]);
-        Assert.Equal((5L, 2L), (last.Seq, last.FromSeq));
+        Assert.Equal(
+            ["participant.upserted.v1", "log.entry-added.v1", "subject.updated.v1", "reference-point.upserted.v1", "participant.upserted.v1"],
+            sink.Sent.Select(m => AssertValid(m).GetProperty("type").GetString()));
+        // The log message goes to the holders of log.view only: the next message everybody gets covers its sequence number (ICD-002 section 2.2 rule 6).
+        Assert.Equal((3L, 2L), (((LiveMessageSubjectUpdated)sink.Sent[2]).Seq, ((LiveMessageSubjectUpdated)sink.Sent[2]).FromSeq));
     }
 
     [Fact]

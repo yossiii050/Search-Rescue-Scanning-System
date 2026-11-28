@@ -143,6 +143,9 @@ public sealed class GatewayFactory : WebApplicationFactory<Program>
     /// <summary>Makes the gateway know the incident (FR-119: a subscription needs an existing incident).</summary>
     public ValueTask KnowAsync(Guid incidentId) => Bus.DeliverIncidentAsync(incidentId);
 
+    /// <summary>Extra configuration of a test, applied after the defaults.</summary>
+    public Action<Dictionary<string, string?>>? Configure { get; set; }
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
@@ -152,15 +155,22 @@ public sealed class GatewayFactory : WebApplicationFactory<Program>
             builder.ConfigureServices(Tokens.Trust);
         }
 
-        builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>(Tokens is null ? [] : Sar.Testing.TestTokenIssuer.Settings)
+        builder.ConfigureAppConfiguration((_, config) =>
         {
-            ["Sar:Messaging:Url"] = "nats://127.0.0.1:1", // not used: the bus is replaced
-            ["Sar:RealtimeGateway:PositionBatchWindowMs"] = "50",
-            ["Sar:RealtimeGateway:IncidentLookupWaitMs"] = "1500",
-            ["Sar:Authorization:Development:Enabled"] = Tokens is null ? "true" : "false",
-            ["Sar:Authorization:Development:Principals:viewer:0"] = "c2-operator",
-            ["Sar:Authorization:Development:Principals:outsider:0"] = "trained",
-        }));
+            var settings = new Dictionary<string, string?>(Tokens is null ? [] : Sar.Testing.TestTokenIssuer.Settings)
+            {
+                ["Sar:Messaging:Url"] = "nats://127.0.0.1:1", // not used: the bus is replaced
+                ["Sar:RealtimeGateway:PositionBatchWindowMs"] = "50",
+                ["Sar:RealtimeGateway:IncidentLookupWaitMs"] = "1500",
+                ["Sar:Authorization:Development:Enabled"] = Tokens is null ? "true" : "false",
+                ["Sar:Authorization:Development:Principals:viewer:0"] = "c2-operator",
+                ["Sar:Authorization:Development:Principals:outsider:0"] = "trained",
+                // A bundle that may watch an incident but not read its log (FR-906): the recipients rule of ICD-002 section 2.2 rule 6.
+                ["Sar:Authorization:Bundles:c2-no-log:0:Capability"] = "c2.view",
+            };
+            Configure?.Invoke(settings);
+            config.AddInMemoryCollection(settings);
+        });
         builder.ConfigureServices(services => services.Replace(ServiceDescriptor.Singleton<IEventBus>(Bus)));
     }
 
