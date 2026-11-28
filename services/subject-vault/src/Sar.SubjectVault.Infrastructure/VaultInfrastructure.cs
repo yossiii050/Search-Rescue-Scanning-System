@@ -36,11 +36,11 @@ public static class VaultInfrastructure
 
 /// <summary>
 /// Applies the migrations as the owner role and then grants the runtime role (ADR-0023). Used by <c>--migrate</c> and at startup when configured.
-/// The vault has no append-only table yet; the access record of S5-11 adds its table to <see cref="AppendOnlyTables"/>.
+/// The access record (FR-1007) is append-only: the runtime role may only read and insert it.
 /// </summary>
 public sealed class DatabaseMigrator(IServiceScopeFactory scopes, IOptions<VaultDatabaseOptions> options)
 {
-    public static readonly IReadOnlyList<string> AppendOnlyTables = [];
+    public static readonly IReadOnlyList<string> AppendOnlyTables = ["public.sensitive_access"];
 
     public async Task RunAsync(CancellationToken cancellationToken)
     {

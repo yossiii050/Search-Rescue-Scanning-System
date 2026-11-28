@@ -16,6 +16,8 @@ Sensitive subject data (S5-10, ADR-0022, ICD-006, FR-208 AC 1, FR-209, FR-214, F
 - `GET /v1/subjects/{subjectId}/sensitive`: `subjects.sensitive.view`. A subject never written reads as empty with `version = 0`. `Cache-Control: no-store`. Allowed on a closed incident (FR-1011).
 - `PUT /v1/subjects/{subjectId}/sensitive`: `subjects.manage`. Replaces both fields; `expectedVersion` (0 for the first write) gives optimistic concurrency (ADR-0015). The response carries no value. A request that changes nothing stores and publishes nothing. A closed incident is `422 incident.not-open`.
 
+- `GET /v1/subjects/{subjectId}/sensitive-access?cursor=&limit=`: `subjects.sensitive.audit` (S5-11, FR-1007). Every successful read of the sensitive fields appended one record (user, subject, incident, time) in the same request; a write, a rejected read, and a read of an unknown subject write none. Newest first, paged by the record sequence (`limit` 1 to 200, default 50). The table is append-only: triggers refuse `UPDATE`, `DELETE`, and `TRUNCATE` for every role, and the runtime role has `SELECT, INSERT` only (ADR-0023).
+
 ## Data flow
 
 - **Read model** from `OPERATIONS` (`incident-updated`, `subject-upserted`): `incidents` (mode, state, `closedAt`, version) and `subjects` (subject id, incident id, version) only; the highest version per aggregate wins, so redelivery and reordering are harmless. The durable consumer is named after the identity of this database (`instance` table): a new, empty database replays the stream.

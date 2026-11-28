@@ -15,6 +15,7 @@ internal static class VaultEndpoints
     public static IEndpointRouteBuilder MapVaultEndpoints(this IEndpointRouteBuilder endpoints)
     {
         endpoints.MapGet("/v1/subjects/{subjectId:guid}/sensitive", GetAsync).DeclareCapability(Capabilities.SubjectsSensitiveView);
+        endpoints.MapGet("/v1/subjects/{subjectId:guid}/sensitive-access", ListAccessAsync).DeclareCapability(Capabilities.SubjectsSensitiveAudit);
         endpoints.MapPut("/v1/subjects/{subjectId:guid}/sensitive", PutAsync).DeclareCapability(Capabilities.SubjectsManage);
         return endpoints;
     }
@@ -38,9 +39,38 @@ internal static class VaultEndpoints
             return denied;
         }
 
-        var data = await service.ReadAsync(subject, cancellationToken).ConfigureAwait(false);
+        var data = await service.ReadAsync(subject, ActorIdentity.Of(http.User) ?? "unknown", cancellationToken).ConfigureAwait(false);
         http.Response.Headers.CacheControl = "no-store";
         return Results.Json(data, ContractJson.Options);
+    }
+
+    private static async Task<IResult> ListAccessAsync(Guid subjectId, HttpContext http, SensitiveService service, CancellationToken cancellationToken)
+    {
+        if (CapabilityGuard.CheckHeldInAnyScope(http, Capabilities.SubjectsSensitiveAudit) is { } early)
+        {
+            return early;
+        }
+
+        var limitText = http.Request.Query["limit"].FirstOrDefault();
+        var limit = 50;
+        if (limitText is not null && (!int.TryParse(limitText, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out limit) || limit is < 1 or > 200))
+        {
+            return Problem(400, "request.schema-invalid");
+        }
+
+        var subject = await service.FindAsync(subjectId, cancellationToken).ConfigureAwait(false);
+        if (subject is null)
+        {
+            return Problem(404, "subject.not-found");
+        }
+
+        if (CapabilityGuard.Check(http, Capabilities.SubjectsSensitiveAudit, IncidentScope.Of(subject.Mode)) is { } denied)
+        {
+            return denied;
+        }
+
+        var page = await service.ListAccessAsync(subjectId, http.Request.Query["cursor"].FirstOrDefault(), limit, cancellationToken).ConfigureAwait(false);
+        return page is null ? Problem(400, "request.schema-invalid") : Results.Json(page, ContractJson.Options);
     }
 
     private static async Task<IResult> PutAsync(Guid subjectId, HttpContext http, SensitiveService service, CancellationToken cancellationToken)

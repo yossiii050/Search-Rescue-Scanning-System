@@ -76,9 +76,14 @@ internal sealed partial class SensitiveService
     }
 
     /// <summary>The sensitive fields; a subject never written has no contacts, no background, and version 0 (ICD-006 section 1.2).</summary>
-    public async Task<SensitiveSubjectData> ReadAsync(SubjectContext subject, CancellationToken cancellationToken)
+    public async Task<SensitiveSubjectData> ReadAsync(SubjectContext subject, string actor, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(subject);
+
+        // FR-1007 AC 1: every successful read of sensitive fields writes one record (who, which subject, when) in the same request, before the data is returned.
+        _db.Access.Add(new AccessRow { RecordId = Guid.NewGuid(), SubjectId = subject.SubjectId, IncidentId = subject.IncidentId, Actor = actor, Time = Truncate(_time.GetUtcNow()) });
+        await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+
         var row = await _db.Sensitive.AsNoTracking().SingleOrDefaultAsync(s => s.SubjectId == subject.SubjectId, cancellationToken).ConfigureAwait(false);
         return row is null
             ? new SensitiveSubjectData { SubjectId = subject.SubjectId, IncidentId = subject.IncidentId, Contacts = [], Version = 0 }
@@ -184,6 +189,20 @@ internal sealed partial class SensitiveService
 
         // The response carries no value: a write never serves as a read (ICD-006 section 1.3).
         return VaultResult.Ok(new SensitiveWriteResult { SubjectId = subject.SubjectId, IncidentId = subject.IncidentId, Version = row.Version, UpdatedAt = now, UpdatedBy = actor });
+    }
+
+    /// <summary>The access record of one subject, newest first, with keyset paging by the sequence of the record (FR-1007; ICD-006 section 1.5). A null result: the cursor is invalid.</summary>
+    public async Task<SensitiveAccessPage?> ListAccessAsync(Guid subjectId, string? cursor, int limit, CancellationToken cancellationToken)
+    {
+        long before = long.MaxValue;
+        if (cursor is not null && !long.TryParse(cursor, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out before))
+        {
+            return null;
+        }
+
+        var rows = await _db.Access.AsNoTracking().Where(a => a.SubjectId == subjectId && a.Seq < before).OrderByDescending(a => a.Seq).Take(limit + 1).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var items = rows.Take(limit).Select(a => new SensitiveAccessRecord { RecordId = a.RecordId, SubjectId = a.SubjectId, IncidentId = a.IncidentId, Actor = a.Actor, Time = a.Time }).ToList();
+        return new SensitiveAccessPage { Items = items, NextCursor = rows.Count > limit ? rows[limit - 1].Seq.ToString(System.Globalization.CultureInfo.InvariantCulture) : null };
     }
 
     private async Task<bool> IncidentOpenAsync(Guid incidentId, CancellationToken cancellationToken) =>
