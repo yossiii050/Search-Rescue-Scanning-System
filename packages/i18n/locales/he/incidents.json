@@ -69,6 +69,43 @@
     "pickingOnMap": "לחצו על המפה…",
     "submit": "הוסף נקודת ייחוס"
   },
+  "lifecycle": {
+    "title": "מצב האירוע",
+    "closedReadOnly": "האירוע סגור ופתוח לצפייה בלבד.",
+    "endSearch": {
+      "button": "סיום חיפוש",
+      "title": "סיום חיפוש ותחילת קיפול כוחות",
+      "warning": "הסורקים הפעילים בשטח יעברו למצב מעקב בטיחות עד לאישור יציאה.",
+      "confirm": "אישור סיום חיפוש",
+      "submitting": "מסיים חיפוש…"
+    },
+    "accountability": {
+      "title": "בקרת כוחות — משתתפים שטרם יצאו",
+      "refresh": "רענון",
+      "loading": "טוען רשימת בקרת כוחות…",
+      "allAccounted": "כל המשתתפים יצאו ודווחו.",
+      "simulated": "מדומה",
+      "phone": "טלפון",
+      "team": "צוות",
+      "lastPosition": "מיקום אחרון",
+      "lastUpdate": "עדכון אחרון"
+    },
+    "close": {
+      "button": "סגירת אירוע",
+      "title": "סגירת אירוע",
+      "outcomeLabel": "תוצאת האירוע",
+      "outcomeTextLabel": "פירוט תוצאה",
+      "unaccountedHeading": "משתתפים שטרם יצאו ומונעים סגירה:",
+      "overrideCheckbox": "עקיפת בדיקת בקרת כוחות",
+      "overrideReasonLabel": "סיבת עקיפה (חובה)",
+      "submit": "סגירת אירוע",
+      "submitting": "סוגר…",
+      "errors": {
+        "outcomeTextRequired": "יש להזין פירוט כאשר נבחרה תוצאה מסוג אחר.",
+        "overrideReasonRequired": "יש להזין סיבת עקיפה (1–1000 תווים)."
+      }
+    }
+  },
   "errors": {
     "conflictDetails": "שונה על ידי {{actor}} בשעה {{time}}. יש לרענן ולנסות שוב.",
     "requestFailed": "הבקשה נכשלה (HTTP {{status}}).",

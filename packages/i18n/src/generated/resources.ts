@@ -655,6 +655,43 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "pickingOnMap": "Click on the map…",
         "submit": "Add reference point"
       },
+      "lifecycle": {
+        "title": "Incident status",
+        "closedReadOnly": "This incident is closed and read-only.",
+        "endSearch": {
+          "button": "End search",
+          "title": "End search and start demobilisation",
+          "warning": "Active field searchers will switch to safety-tracking mode until checked out.",
+          "confirm": "Confirm end search",
+          "submitting": "Ending search…"
+        },
+        "accountability": {
+          "title": "Accountability — unaccounted participants",
+          "refresh": "Refresh",
+          "loading": "Loading accountability list…",
+          "allAccounted": "All participants are accounted for.",
+          "simulated": "Simulated",
+          "phone": "Phone",
+          "team": "Team",
+          "lastPosition": "Last position",
+          "lastUpdate": "Last update"
+        },
+        "close": {
+          "button": "Close incident",
+          "title": "Close incident",
+          "outcomeLabel": "Incident outcome",
+          "outcomeTextLabel": "Outcome details",
+          "unaccountedHeading": "Unaccounted participants blocking close:",
+          "overrideCheckbox": "Override accountability check",
+          "overrideReasonLabel": "Override reason (required)",
+          "submit": "Close incident",
+          "submitting": "Closing…",
+          "errors": {
+            "outcomeTextRequired": "Outcome details are required when choosing Other.",
+            "overrideReasonRequired": "An override reason (1–1000 characters) is required."
+          }
+        }
+      },
       "errors": {
         "conflictDetails": "Changed by {{actor}} at {{time}}. Reload and try again.",
         "requestFailed": "Request failed (HTTP {{status}}).",
@@ -1449,6 +1486,43 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "pickOnMap": "בחירה על המפה",
         "pickingOnMap": "לחצו על המפה…",
         "submit": "הוסף נקודת ייחוס"
+      },
+      "lifecycle": {
+        "title": "מצב האירוע",
+        "closedReadOnly": "האירוע סגור ופתוח לצפייה בלבד.",
+        "endSearch": {
+          "button": "סיום חיפוש",
+          "title": "סיום חיפוש ותחילת קיפול כוחות",
+          "warning": "הסורקים הפעילים בשטח יעברו למצב מעקב בטיחות עד לאישור יציאה.",
+          "confirm": "אישור סיום חיפוש",
+          "submitting": "מסיים חיפוש…"
+        },
+        "accountability": {
+          "title": "בקרת כוחות — משתתפים שטרם יצאו",
+          "refresh": "רענון",
+          "loading": "טוען רשימת בקרת כוחות…",
+          "allAccounted": "כל המשתתפים יצאו ודווחו.",
+          "simulated": "מדומה",
+          "phone": "טלפון",
+          "team": "צוות",
+          "lastPosition": "מיקום אחרון",
+          "lastUpdate": "עדכון אחרון"
+        },
+        "close": {
+          "button": "סגירת אירוע",
+          "title": "סגירת אירוע",
+          "outcomeLabel": "תוצאת האירוע",
+          "outcomeTextLabel": "פירוט תוצאה",
+          "unaccountedHeading": "משתתפים שטרם יצאו ומונעים סגירה:",
+          "overrideCheckbox": "עקיפת בדיקת בקרת כוחות",
+          "overrideReasonLabel": "סיבת עקיפה (חובה)",
+          "submit": "סגירת אירוע",
+          "submitting": "סוגר…",
+          "errors": {
+            "outcomeTextRequired": "יש להזין פירוט כאשר נבחרה תוצאה מסוג אחר.",
+            "overrideReasonRequired": "יש להזין סיבת עקיפה (1–1000 תווים)."
+          }
+        }
       },
       "errors": {
         "conflictDetails": "שונה על ידי {{actor}} בשעה {{time}}. יש לרענן ולנסות שוב.",
