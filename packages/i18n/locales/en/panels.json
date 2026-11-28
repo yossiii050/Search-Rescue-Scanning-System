@@ -69,5 +69,63 @@
     "loading": "Loading coverage…",
     "failed": "Coverage could not be loaded.",
     "empty": "No coverage recorded yet."
+  },
+  "subjects": {
+    "title": "Subjects",
+    "addButton": "Add subject",
+    "editButton": "Edit",
+    "empty": "No subjects recorded yet.",
+    "unresolved": "Unresolved",
+    "photoAlt": "Photo of {{name}}",
+    "noPhoto": "No photo",
+    "removePhoto": "Remove photo",
+    "fictionalDataNotice": "Do not enter real personal details during exercises or demos — use fictional data only.",
+    "allResolvedPrompt": "All subjects are resolved. You can now end the search.",
+    "endSearchAction": "End search",
+    "save": "Save",
+    "saving": "Saving…",
+    "cancel": "Cancel",
+    "fields": {
+      "displayLabel": "Display label",
+      "displayLabelPlaceholder": "e.g. Unknown",
+      "firstName": "First name",
+      "lastName": "Last name",
+      "age": "Age",
+      "description": "Description",
+      "clothing": "Clothing",
+      "equipment": "Equipment",
+      "circumstances": "Circumstances",
+      "photo": "Photo (JPEG, PNG, or WebP, up to 5 MB)"
+    },
+    "resolve": {
+      "button": "Resolve",
+      "outcomeLabel": "Outcome",
+      "outcomeTextLabel": "Outcome details",
+      "submit": "Confirm resolution"
+    },
+    "sensitive": {
+      "title": "Sensitive details",
+      "showButton": "Show sensitive details",
+      "hideButton": "Hide sensitive details",
+      "editButton": "Edit sensitive details",
+      "loading": "Loading sensitive details…",
+      "backgroundLabel": "Medical and mental background",
+      "contactsLabel": "Family / emergency contacts",
+      "none": "None recorded.",
+      "noContacts": "No contacts recorded.",
+      "addContact": "Add contact",
+      "removeContact": "Remove contact",
+      "contactName": "Contact name",
+      "contactRelation": "Relation",
+      "contactPhone": "Phone (E.164)",
+      "contactNotes": "Notes"
+    },
+    "errors": {
+      "displayLabelRequired": "Display label is required.",
+      "ageInvalid": "Age must be a whole number between 0 and 130.",
+      "photoType": "Photo must be a JPEG, PNG, or WebP image.",
+      "photoTooLarge": "Photo must be 5 MB or smaller.",
+      "outcomeTextRequired": "Outcome details are required when choosing Other."
+    }
   }
 }

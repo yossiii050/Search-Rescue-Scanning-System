@@ -1,7 +1,14 @@
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { readConfig } from '../../shared/lib/config';
-import { selectIncident, useIncidentSelector, useIncidentStateReader } from '../incident-state';
+import { useHasCapability } from '../auth';
+import { describeCommandError, useOperationsClient } from '../commands';
+import {
+  selectIncident,
+  useIncidentResync,
+  useIncidentSelector,
+  useIncidentStateReader,
+} from '../incident-state';
 import { useMapLayers } from '../map-layers';
 import { participantTarget, useUiActions, useUiState } from '../../shared/ui-state/ui-state';
 import { resolveFocus } from './focus-target';
@@ -13,16 +20,29 @@ const MapCanvas = lazy(() =>
   import('../map-rendering').then((module) => ({ default: module.MapCanvas })),
 );
 
+export interface MapViewProps {
+  /** Optional map-click coordinate picker callback (e.g. placing a new reference point). */
+  onMapClick?: ((point: { lat: number; lon: number }) => void) | undefined;
+}
+
 /**
  * The map of the open incident. Connects the incident state to `map-rendering` (conventions §2.2):
  * the first camera comes from the incident, the sources from configuration.
  */
-export function MapView() {
-  const { t } = useTranslation();
+export function MapView({ onMapClick }: MapViewProps = {}) {
+  const { t, i18n } = useTranslation();
+  const language = i18n.resolvedLanguage ?? i18n.language;
   const incident = useIncidentSelector(selectIncident);
+  const resync = useIncidentResync();
+  const operations = useOperationsClient();
+  const scopeMode =
+    incident?.mode === 'exercise' ? 'exercise' : incident?.mode === 'real' ? 'real' : undefined;
+  const hasRefPointCap = useHasCapability('incidents.refpoints.manage', scopeMode);
+  const hasSearchAreaCap = useHasCapability('incidents.searcharea.edit', scopeMode);
   const sources = useMemo(() => readConfig().map, []);
   const layers = useMapLayers();
   const { select } = useUiActions();
+  const [editError, setEditError] = useState<string | undefined>(undefined);
   // The camera is the user's after the first view: later incident updates must not move it.
   const [initialView] = useState(() => (incident ? initialViewFor(incident) : undefined));
   // A request made before this map existed (an earlier incident) is not replayed on it.
@@ -39,24 +59,82 @@ export function MapView() {
         : undefined,
     [request, requestAtMount, readState],
   );
-  if (!initialView) return null;
+
+  const handleReferencePointMove = useCallback(
+    (referencePointId: string, location: { lat: number; lon: number }) => {
+      if (!operations) return;
+      const point = readState().referencePoints[referencePointId];
+      if (!point) return;
+      setEditError(undefined);
+      void operations
+        .editReferencePoint(referencePointId, {
+          location,
+          expectedVersion: point.version,
+        })
+        .catch((error: unknown) => {
+          const info = describeCommandError(error, t, language);
+          setEditError(info.message);
+          if (info.isConflict) resync('operations');
+        });
+    },
+    [operations, readState, t, language, resync],
+  );
+
+  const handleSearchAreaRadiusChange = useCallback(
+    (radiusM: number) => {
+      if (!operations) return;
+      const current = readState().incident;
+      if (!current) return;
+      setEditError(undefined);
+      void operations
+        .changeSearchArea(current.incidentId, {
+          shape: { type: 'circle', radiusM },
+          expectedVersion: current.version,
+        })
+        .catch((error: unknown) => {
+          const info = describeCommandError(error, t, language);
+          setEditError(info.message);
+          if (info.isConflict) resync('operations');
+        });
+    },
+    [operations, readState, t, language, resync],
+  );
+
+  if (!initialView || !incident) return null;
+
+  const isClosed = incident.state === 'closed';
+  const canMoveReferencePoints = !isClosed && Boolean(operations) && hasRefPointCap;
+  const canEditSearchArea = !isClosed && Boolean(operations) && hasSearchAreaCap;
+
   return (
-    <Suspense
-      fallback={
-        <p className={styles.mapStatus} role="status">
-          {t('app-shell:incident.mapLoading')}
-        </p>
-      }
-    >
-      <MapCanvas
-        sources={sources}
-        initialView={initialView}
-        layers={layers}
-        focus={focus}
-        onSelect={(participationId) => {
-          select(participationId === undefined ? undefined : participantTarget(participationId));
-        }}
-      />
-    </Suspense>
+    <div className={styles.mapWrap}>
+      {editError ? (
+        <div role="alert" className={styles.mapAlert}>
+          {editError}
+        </div>
+      ) : null}
+      <Suspense
+        fallback={
+          <p className={styles.mapStatus} role="status">
+            {t('app-shell:incident.mapLoading')}
+          </p>
+        }
+      >
+        <MapCanvas
+          sources={sources}
+          initialView={initialView}
+          layers={layers}
+          focus={focus}
+          onSelect={(participationId) => {
+            select(participationId === undefined ? undefined : participantTarget(participationId));
+          }}
+          {...(onMapClick ? { onMapClick } : {})}
+          canMoveReferencePoints={canMoveReferencePoints}
+          canEditSearchArea={canEditSearchArea}
+          onReferencePointMove={handleReferencePointMove}
+          onSearchAreaRadiusChange={handleSearchAreaRadiusChange}
+        />
+      </Suspense>
+    </div>
   );
 }

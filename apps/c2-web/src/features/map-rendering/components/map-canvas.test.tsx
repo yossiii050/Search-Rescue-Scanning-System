@@ -10,11 +10,17 @@ const engine = vi.hoisted(() => ({
   mapProps: {} as Record<string, unknown>,
   navigation: {} as Record<string, unknown>,
   attribution: {} as Record<string, unknown>,
+  markers: [] as Record<string, unknown>[],
 }));
 vi.mock('react-map-gl/maplibre', () => ({
   Map: (props: Record<string, unknown> & { children?: ReactNode }) => {
     engine.mapProps = props;
+    engine.markers = [];
     return <div data-map>{props.children}</div>;
+  },
+  Marker: (props: Record<string, unknown> & { children?: ReactNode }) => {
+    engine.markers.push(props);
+    return <div data-marker>{props.children}</div>;
   },
   NavigationControl: (props: Record<string, unknown>) => {
     engine.navigation = props;
@@ -210,5 +216,81 @@ describe('MapCanvas: failure', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     act(() => onError({ error: new Error('Failed to initialize WebGL') }));
     expect(screen.getByRole('alert')).toHaveTextContent('cannot be displayed');
+  });
+});
+
+describe('MapCanvas: drag editing emits one command on release (S5-15 AC 2)', () => {
+  test('dragging a reference point across multiple frames calls onReferencePointMove once on drag end', () => {
+    const onMove = vi.fn();
+    const onResize = vi.fn();
+    renderWithLocale(
+      <MapCanvas
+        sources={sources}
+        initialView={initialView}
+        layers={[
+          {
+            kind: 'reference-points',
+            id: 'reference-points',
+            points: [
+              {
+                id: 'rp-1',
+                position: [34.95, 31.01],
+                shape: 'diamond',
+                colorToken: '--map-reference-point',
+                type: 'ipp',
+                isPrimary: true,
+              },
+            ],
+          },
+          {
+            kind: 'search-area',
+            id: 'search-area',
+            rings: [],
+            colorToken: '--map-search-area',
+            center: [34.95, 31.01],
+            radiusM: 500,
+          },
+        ]}
+        canMoveReferencePoints
+        canEditSearchArea
+        onReferencePointMove={onMove}
+        onSearchAreaRadiusChange={onResize}
+      />,
+      { lang: 'en' },
+    );
+
+    expect(engine.markers).toHaveLength(2);
+    const refMarker = engine.markers[0] as {
+      onDrag: (e: { lngLat: { lng: number; lat: number } }) => void;
+      onDragEnd: (e: { lngLat: { lng: number; lat: number } }) => void;
+    };
+    act(() => {
+      refMarker.onDrag({ lngLat: { lng: 34.96, lat: 31.02 } });
+      refMarker.onDrag({ lngLat: { lng: 34.97, lat: 31.03 } });
+      refMarker.onDrag({ lngLat: { lng: 34.98, lat: 31.04 } });
+    });
+    expect(onMove).not.toHaveBeenCalled();
+
+    act(() => {
+      refMarker.onDragEnd({ lngLat: { lng: 34.98, lat: 31.04 } });
+    });
+    expect(onMove).toHaveBeenCalledTimes(1);
+    expect(onMove).toHaveBeenCalledWith('rp-1', { lat: 31.04, lon: 34.98 });
+
+    const radiusMarker = engine.markers[1] as {
+      onDrag: (e: { lngLat: { lng: number; lat: number } }) => void;
+      onDragEnd: (e: { lngLat: { lng: number; lat: number } }) => void;
+    };
+    act(() => {
+      radiusMarker.onDrag({ lngLat: { lng: 34.96, lat: 31.01 } });
+      radiusMarker.onDrag({ lngLat: { lng: 34.97, lat: 31.01 } });
+    });
+    expect(onResize).not.toHaveBeenCalled();
+
+    act(() => {
+      radiusMarker.onDragEnd({ lngLat: { lng: 34.97, lat: 31.01 } });
+    });
+    expect(onResize).toHaveBeenCalledTimes(1);
+    expect(onResize.mock.calls[0]?.[0]).toBeGreaterThan(1000);
   });
 });

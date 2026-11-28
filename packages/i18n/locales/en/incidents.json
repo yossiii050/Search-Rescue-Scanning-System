@@ -41,6 +41,71 @@
   "switcher": {
     "label": "Switch incident"
   },
+  "details": {
+    "title": "Incident details",
+    "editButton": "Edit details",
+    "editAreaButton": "Edit search area",
+    "nameLabel": "Name",
+    "typeLabel": "Type",
+    "sensitivityLabel": "Sensitivity",
+    "radiusLabel": "Search area radius",
+    "radiusInputLabel": "Radius (metres)",
+    "radiusOutOfRange": "Radius must be between {{min}} and {{max}}.",
+    "none": "—",
+    "save": "Save",
+    "saveArea": "Update radius",
+    "saving": "Saving…",
+    "cancel": "Cancel"
+  },
+  "referencePoints": {
+    "title": "Reference points",
+    "addButton": "Add point",
+    "editButton": "Edit",
+    "typeLabel": "Point type",
+    "sourceLabel": "Source",
+    "confidenceLabel": "Confidence",
+    "primaryBadge": "Primary",
+    "pickOnMap": "Pick on map",
+    "pickingOnMap": "Click on the map…",
+    "submit": "Add reference point"
+  },
+  "lifecycle": {
+    "title": "Incident status",
+    "closedReadOnly": "This incident is closed and read-only.",
+    "endSearch": {
+      "button": "End search",
+      "title": "End search and start demobilisation",
+      "warning": "Active field searchers will switch to safety-tracking mode until checked out.",
+      "confirm": "Confirm end search",
+      "submitting": "Ending search…"
+    },
+    "accountability": {
+      "title": "Accountability — unaccounted participants",
+      "refresh": "Refresh",
+      "loading": "Loading accountability list…",
+      "allAccounted": "All participants are accounted for.",
+      "simulated": "Simulated",
+      "phone": "Phone",
+      "team": "Team",
+      "lastPosition": "Last position",
+      "lastUpdate": "Last update"
+    },
+    "close": {
+      "button": "Close incident",
+      "title": "Close incident",
+      "outcomeLabel": "Incident outcome",
+      "outcomeTextLabel": "Outcome details",
+      "unaccountedHeading": "Unaccounted participants blocking close:",
+      "overrideCheckbox": "Override accountability check",
+      "overrideReasonLabel": "Override reason (required)",
+      "submit": "Close incident",
+      "submitting": "Closing…",
+      "errors": {
+        "outcomeTextRequired": "Outcome details are required when choosing Other.",
+        "overrideReasonRequired": "An override reason (1–1000 characters) is required."
+      }
+    }
+  },
   "errors": {
     "conflictDetails": "Changed by {{actor}} at {{time}}. Reload and try again.",
     "requestFailed": "Request failed (HTTP {{status}}).",

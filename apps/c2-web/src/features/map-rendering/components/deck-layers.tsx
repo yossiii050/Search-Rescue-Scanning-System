@@ -1,8 +1,10 @@
 import { MapboxOverlay } from '@deck.gl/mapbox';
 import { useEffect, useMemo, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useControl, useMap } from 'react-map-gl/maplibre';
 import type { Layer } from '@deck.gl/core';
 import type { Clock } from '../../../shared/lib/clock';
+import { codeLabel } from '../../../shared/lib/code-label';
 import { readTokenRgba } from '../../../shared/styles/token-color';
 import type {
   LayerDescriptor,
@@ -37,6 +39,8 @@ export function DeckLayers({
   /** Called with the participant a click picked, or `undefined` for a click on bare map. */
   onSelect?: ((participationId: string | undefined) => void) | undefined;
 }) {
+  const { t, i18n } = useTranslation();
+  const language = i18n.resolvedLanguage ?? i18n.language;
   const overlay = useControl<MapboxOverlay>(
     // A stencil buffer lets overlapping coverage polygons be drawn as one area (see `stencilOnce` in deck-layers).
     () =>
@@ -148,8 +152,12 @@ export function DeckLayers({
             }
             case 'reference-points':
               return iconAtlas
-                ? still(layer, () =>
-                    buildReferencePointLayers(layer, { ...area, atlas: iconAtlas }),
+                ? stillBy(`${layer.id}:${language}`, layer, () =>
+                    buildReferencePointLayers(layer, {
+                      ...area,
+                      atlas: iconAtlas,
+                      typeLabel: (code) => codeLabel(t, 'type', code),
+                    }),
                   )
                 : [];
             case 'participants':
@@ -180,7 +188,7 @@ export function DeckLayers({
     return () => {
       map?.off('idle', redraw);
     };
-  }, [layers, animator, clock, overlay, map]);
+  }, [layers, animator, clock, overlay, map, t, language]);
 
   useEffect(
     () => () => {

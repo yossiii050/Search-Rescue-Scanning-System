@@ -108,8 +108,30 @@ export function createIncidentStore(feed: LiveIncidentFeed): IncidentStore {
   };
 
   const dataOf = (): IncidentData => {
-    const { incident, participants, participantIds, coverage } = store.getState();
-    return { incident, participants, participantIds, coverage };
+    const {
+      incident,
+      participants,
+      participantIds,
+      referencePoints,
+      referencePointIds,
+      subjects,
+      subjectIds,
+      liveLogEntries,
+      operationsSnapshotCount,
+      coverage,
+    } = store.getState();
+    return {
+      incident,
+      participants,
+      participantIds,
+      referencePoints,
+      referencePointIds,
+      subjects,
+      subjectIds,
+      liveLogEntries,
+      operationsSnapshotCount,
+      coverage,
+    };
   };
 
   const setStatus = (stream: StreamName, status: StreamStatus) => {

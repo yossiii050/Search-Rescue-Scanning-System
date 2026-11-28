@@ -73,8 +73,60 @@ describe('reference points layer', () => {
           position: [34.7, 31.5],
           shape: 'diamond',
           colorToken: '--map-reference-point',
+          type: 'ipp',
+          isPrimary: true,
         },
       ],
     });
+  });
+
+  test('maps every incident reference point with distinct shapes and type codes (FR-206 AC 1)', () => {
+    const incident = incidentSummary('x', 'exercise');
+    const layer = referencePointsLayerOf(
+      incident,
+      {
+        rp1: {
+          referencePointId: 'rp1',
+          incidentId: incident.incidentId,
+          type: 'ipp',
+          location: { lat: 31.5, lon: 34.7 },
+          isPrimary: true,
+          version: 1,
+        },
+        rp2: {
+          referencePointId: 'rp2',
+          incidentId: incident.incidentId,
+          type: 'pls',
+          location: { lat: 31.51, lon: 34.71 },
+          isPrimary: false,
+          version: 1,
+        },
+        rp3: {
+          referencePointId: 'rp3',
+          incidentId: incident.incidentId,
+          type: 'verified-finding',
+          location: { lat: 31.52, lon: 34.72 },
+          isPrimary: false,
+          version: 1,
+        },
+      },
+      ['rp1', 'rp2', 'rp3'],
+    );
+    expect(layer.points.map((p) => ({ id: p.id, type: p.type, shape: p.shape }))).toEqual([
+      { id: 'rp1', type: 'ipp', shape: 'diamond' },
+      { id: 'rp2', type: 'pls', shape: 'triangle' },
+      { id: 'rp3', type: 'verified-finding', shape: 'cross' },
+    ]);
+  });
+
+  test('circle search area exposes center and radiusM for map resize handles', () => {
+    const incident = {
+      ...incidentSummary('x', 'exercise'),
+      primaryReferencePoint: { lat: 31.5, lon: 34.7 },
+      searchAreaShape: { type: 'circle', radiusM: 1200 },
+    };
+    const layer = searchAreaLayerOf(incident);
+    expect(layer.center).toEqual([34.7, 31.5]);
+    expect(layer.radiusM).toBe(1200);
   });
 });

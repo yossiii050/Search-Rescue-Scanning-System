@@ -34,6 +34,12 @@ export function createStaticIncidentStore(
         : incidentSummary(incidentId, incident === 'unknown-mode' ? 'rehearsal' : incident),
     participants: Object.fromEntries(participants.map((p) => [p.participationId, p])),
     participantIds: participants.map((p) => p.participationId),
+    referencePoints: {},
+    referencePointIds: [],
+    subjects: {},
+    subjectIds: [],
+    liveLogEntries: [],
+    operationsSnapshotCount: 0,
     coverage: undefined,
     streams: {
       telemetry: idle,

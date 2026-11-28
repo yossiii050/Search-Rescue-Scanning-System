@@ -1,4 +1,12 @@
-import type { CoverageGaps, CoverageItem, CoverageStats, IncidentSummary } from '@sar/contracts';
+import type {
+  CoverageGaps,
+  CoverageItem,
+  CoverageStats,
+  IncidentSummary,
+  LogEntry,
+  ReferencePoint,
+  Subject,
+} from '@sar/contracts';
 import type { FeedStreamStatus } from '../live-feed';
 import type { IncidentState } from './create-incident-store';
 import type { CoverageState, Participant } from './model/types';
@@ -12,11 +20,32 @@ export const selectIncidentLoadFailed = (state: IncidentState): boolean =>
 export const selectParticipantIds = (state: IncidentState): readonly string[] =>
   state.participantIds;
 
+export const selectParticipants = (state: IncidentState): Readonly<Record<string, Participant>> =>
+  state.participants;
+
 /** A selector for one participant; it returns the same object until that participant changes. */
 export const selectParticipant =
   (participationId: string) =>
   (state: IncidentState): Participant | undefined =>
     state.participants[participationId];
+
+export const selectReferencePoints = (
+  state: IncidentState,
+): Readonly<Record<string, ReferencePoint>> => state.referencePoints;
+
+export const selectReferencePointIds = (state: IncidentState): readonly string[] =>
+  state.referencePointIds;
+
+export const selectSubjects = (state: IncidentState): Readonly<Record<string, Subject>> =>
+  state.subjects;
+
+export const selectSubjectIds = (state: IncidentState): readonly string[] => state.subjectIds;
+
+export const selectLiveLogEntries = (state: IncidentState): readonly LogEntry[] =>
+  state.liveLogEntries;
+
+export const selectOperationsSnapshotCount = (state: IncidentState): number =>
+  state.operationsSnapshotCount;
 
 export const selectCoverage = (state: IncidentState): CoverageState | undefined => state.coverage;
 

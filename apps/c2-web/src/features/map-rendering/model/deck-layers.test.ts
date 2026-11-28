@@ -250,6 +250,33 @@ describe('area layers', () => {
     expect(props.getPosition(props.data[0])).toEqual([35, 31.5, 500]);
     expect(layer?.id).toBe('reference-points-markers');
   });
+
+  test('reference points show their localised type label on the map (FR-206 AC 1)', () => {
+    const layers = buildReferencePointLayers(
+      {
+        kind: 'reference-points',
+        id: 'reference-points',
+        points: [
+          {
+            id: 'rp-pls',
+            position: [35, 31.5],
+            shape: 'triangle',
+            colorToken: '--map-reference-point',
+            type: 'pls',
+            isPrimary: false,
+          },
+        ],
+      },
+      { ...area, atlas, typeLabel: (code) => `type:${code}` },
+    );
+    const labelLayer = layers.find((l) => l.id === 'reference-points-labels');
+    expect(labelLayer).toBeDefined();
+    const props = labelLayer?.props as unknown as {
+      data: { label: string }[];
+      getText: (d: unknown) => string;
+    };
+    expect(props.getText(props.data[0])).toBe('type:pls');
+  });
 });
 
 describe('coverage layers (S3-13 AC 1, 2, 3)', () => {

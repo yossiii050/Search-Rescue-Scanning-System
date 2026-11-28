@@ -277,4 +277,110 @@ describe('messages', () => {
     applyMessage(loaded, positionsMessage(1, position(P2, 31.7)));
     expect(loaded).toEqual(before);
   });
+
+  test('reference-point.upserted.v1 adds, updates, and ignores stale versions', () => {
+    const added = applyMessage(loaded, {
+      type: 'reference-point.upserted.v1',
+      incidentId: INCIDENT_ID,
+      stream: 'operations',
+      seq: 11,
+      time: '2026-11-25T08:08:00.000Z',
+      data: {
+        referencePointId: 'rp-1',
+        incidentId: INCIDENT_ID,
+        type: 'pls',
+        location: { lat: 31.02, lon: 34.96 },
+        isPrimary: false,
+        version: 2,
+      },
+    });
+    expect(added.referencePointIds).toEqual(['rp-1']);
+    expect(added.referencePoints['rp-1']?.version).toBe(2);
+
+    const stale = applyMessage(added, {
+      type: 'reference-point.upserted.v1',
+      incidentId: INCIDENT_ID,
+      stream: 'operations',
+      seq: 12,
+      time: '2026-11-25T08:09:00.000Z',
+      data: {
+        referencePointId: 'rp-1',
+        incidentId: INCIDENT_ID,
+        type: 'lkp',
+        location: { lat: 31.0, lon: 34.9 },
+        isPrimary: false,
+        version: 1,
+      },
+    });
+    expect(stale).toBe(added);
+    expect(stale.referencePoints['rp-1']?.type).toBe('pls');
+  });
+
+  test('subject.updated.v1 adds, updates, and ignores stale versions without holding sensitive fields', () => {
+    const added = applyMessage(loaded, {
+      type: 'subject.updated.v1',
+      incidentId: INCIDENT_ID,
+      stream: 'operations',
+      seq: 13,
+      time: '2026-11-25T08:10:00.000Z',
+      data: {
+        subjectId: 'sub-1',
+        incidentId: INCIDENT_ID,
+        displayLabel: 'Hiker A',
+        hasPhoto: false,
+        version: 2,
+      },
+    });
+    expect(added.subjectIds).toEqual(['sub-1']);
+    expect(added.subjects['sub-1']?.displayLabel).toBe('Hiker A');
+
+    const stale = applyMessage(added, {
+      type: 'subject.updated.v1',
+      incidentId: INCIDENT_ID,
+      stream: 'operations',
+      seq: 14,
+      time: '2026-11-25T08:11:00.000Z',
+      data: {
+        subjectId: 'sub-1',
+        incidentId: INCIDENT_ID,
+        displayLabel: 'Stale Name',
+        hasPhoto: false,
+        version: 1,
+      },
+    });
+    expect(stale).toBe(added);
+    expect(stale.subjects['sub-1']?.displayLabel).toBe('Hiker A');
+  });
+
+  test('log.entry-added.v1 appends live entries and deduplicates by entryId', () => {
+    const entry = {
+      entryId: 'log-1',
+      incidentId: INCIDENT_ID,
+      logSeq: 5,
+      serverTime: '2026-11-25T08:12:00.000Z',
+      actor: 'Commander Dana',
+      type: 'manual-entry',
+      refs: [],
+      data: {},
+      text: 'Team 1 reached ridge',
+    };
+    const added = applyMessage(loaded, {
+      type: 'log.entry-added.v1',
+      incidentId: INCIDENT_ID,
+      stream: 'operations',
+      seq: 15,
+      time: '2026-11-25T08:12:00.000Z',
+      data: entry,
+    });
+    expect(added.liveLogEntries).toEqual([entry]);
+    const duplicate = applyMessage(added, {
+      type: 'log.entry-added.v1',
+      incidentId: INCIDENT_ID,
+      stream: 'operations',
+      seq: 16,
+      time: '2026-11-25T08:12:01.000Z',
+      data: entry,
+    });
+    expect(duplicate).toBe(added);
+  });
 });
