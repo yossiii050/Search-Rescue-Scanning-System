@@ -383,4 +383,161 @@ describe('messages', () => {
     });
     expect(duplicate).toBe(added);
   });
+
+  test('S6-22 AC 1 & AC 2: operations snapshot plus team/task/participant updates converge and ignore older versions', () => {
+    const teamId = '7b1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e31';
+    const taskId = '9d1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e51';
+    const withSnapshot = applyOperationsSnapshot(EMPTY_INCIDENT_DATA, {
+      ...fixture.snapshots.operations,
+      participants: [
+        {
+          ...summary(P1, 'Searcher 01'),
+          qualifications: ['medical'],
+          teamId,
+          taskId,
+          version: 2,
+        },
+      ],
+      teams: [
+        {
+          teamId,
+          incidentId: INCIDENT_ID,
+          name: 'Alpha',
+          leaderParticipationId: P1,
+          supervisionMode: 'team-leader',
+          invitations: [],
+          createdAt: '2026-11-28T09:00:00.000Z',
+          version: 2,
+        },
+      ],
+      tasks: [
+        {
+          taskId,
+          incidentId: INCIDENT_ID,
+          name: 'North ridge',
+          type: 'area-scan',
+          sweepWidthM: 30,
+          state: 'created',
+          extendsBeyondSearchArea: false,
+          queue: { reason: 'unassigned', since: '2026-11-28T09:00:00.000Z' },
+          assignments: [],
+          createdAt: '2026-11-28T09:00:00.000Z',
+          createdBy: 'user-1',
+          version: 2,
+        },
+      ],
+    });
+    expect(withSnapshot.teamIds).toEqual([teamId]);
+    expect(withSnapshot.taskIds).toEqual([taskId]);
+    expect(withSnapshot.participants[P1]?.summary?.qualifications).toEqual(['medical']);
+
+    // Newer versions update in place without duplicating ids.
+    const teamUpdated = applyMessage(withSnapshot, {
+      type: 'team.upserted.v1',
+      incidentId: INCIDENT_ID,
+      stream: 'operations',
+      seq: 20,
+      time: '2026-11-28T09:01:00.000Z',
+      data: {
+        ...withSnapshot.teams[teamId]!,
+        supervisionMode: 'c2',
+        version: 3,
+      },
+    });
+    expect(teamUpdated.teamIds).toEqual([teamId]);
+    expect(teamUpdated.teams[teamId]?.supervisionMode).toBe('c2');
+
+    // Older team version is ignored (AC 2).
+    const staleTeam = applyMessage(teamUpdated, {
+      type: 'team.upserted.v1',
+      incidentId: INCIDENT_ID,
+      stream: 'operations',
+      seq: 21,
+      time: '2026-11-28T09:01:05.000Z',
+      data: {
+        ...withSnapshot.teams[teamId]!,
+        name: 'Stale Alpha',
+        version: 1,
+      },
+    });
+    expect(staleTeam).toBe(teamUpdated);
+
+    // Newer task version updates; older task version is ignored (AC 2).
+    const taskUpdated = applyMessage(teamUpdated, {
+      type: 'task.upserted.v1',
+      incidentId: INCIDENT_ID,
+      stream: 'operations',
+      seq: 22,
+      time: '2026-11-28T09:02:00.000Z',
+      data: {
+        ...teamUpdated.tasks[taskId]!,
+        state: 'in-progress',
+        version: 4,
+      },
+    });
+    expect(taskUpdated.tasks[taskId]?.state).toBe('in-progress');
+    const staleTask = applyMessage(taskUpdated, {
+      type: 'task.upserted.v1',
+      incidentId: INCIDENT_ID,
+      stream: 'operations',
+      seq: 23,
+      time: '2026-11-28T09:02:05.000Z',
+      data: {
+        ...taskUpdated.tasks[taskId]!,
+        state: 'created',
+        version: 3,
+      },
+    });
+    expect(staleTask).toBe(taskUpdated);
+
+    // Older participant version is ignored; newer participant updates v0.7 fields.
+    const staleParticipant = applyMessage(taskUpdated, {
+      type: 'participant.upserted.v1',
+      incidentId: INCIDENT_ID,
+      stream: 'operations',
+      seq: 24,
+      time: '2026-11-28T09:02:10.000Z',
+      data: { ...summary(P1, 'Old Name'), version: 1 },
+    });
+    expect(staleParticipant).toBe(taskUpdated);
+
+    const accountedParticipant = applyMessage(taskUpdated, {
+      type: 'participant.upserted.v1',
+      incidentId: INCIDENT_ID,
+      stream: 'operations',
+      seq: 25,
+      time: '2026-11-28T09:03:00.000Z',
+      data: {
+        ...summary(P1, 'Searcher 01'),
+        state: 'removed',
+        endReason: 'removed',
+        isAccountedFor: true,
+        qualifications: ['medical'],
+        version: 3,
+      },
+    });
+    expect(accountedParticipant.participants[P1]?.summary?.endReason).toBe('removed');
+    expect(accountedParticipant.participants[P1]?.summary?.isAccountedFor).toBe(true);
+
+    // Per-task coverage stats are stored from coverage.updated.v1.
+    const withTaskStats = applyMessage(accountedParticipant, {
+      type: 'coverage.updated.v1',
+      incidentId: INCIDENT_ID,
+      stream: 'coverage',
+      seq: 1,
+      time: '2026-11-28T09:04:00.000Z',
+      data: {
+        upserted: [],
+        removedItemIds: [],
+        stats: {
+          searchArea: { coveredPct: 10, lowAccuracySharePct: 0 },
+          tasks: [{ taskId, coveredPct: 42.5, lowAccuracySharePct: 2.5 }],
+          isEstimate: true,
+        },
+      },
+    });
+    expect(withTaskStats.coverage?.stats.tasks).toEqual([
+      { taskId, coveredPct: 42.5, lowAccuracySharePct: 2.5 },
+    ]);
+  });
 });

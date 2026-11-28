@@ -1,9 +1,11 @@
 import type {
   AnyLiveMessage,
   IncidentSummary,
+  IncidentTask,
   MockFixture,
   ParticipantPosition,
   ParticipantSummary,
+  Team,
   TelemetrySnapshotItem,
 } from '@sar/contracts';
 import { incidentSummary } from './static-incident-store';
@@ -12,6 +14,10 @@ export const INCIDENT_ID = '0b8f4f0a-5f0e-4c2b-9d7e-1a2b3c4d5e01';
 export const P1 = '7d3f9c1e-2a4b-4e6f-8a9b-0c1d2e3f4a01';
 export const P2 = '7d3f9c1e-2a4b-4e6f-8a9b-0c1d2e3f4a02';
 export const P3 = '7d3f9c1e-2a4b-4e6f-8a9b-0c1d2e3f4a03';
+export const TEAM_1 = '7b1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e31';
+export const TEAM_2 = '7b1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e32';
+export const TASK_1 = '9d1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e51';
+export const TASK_2 = '9d1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e52';
 
 const TIME = '2026-11-25T08:15:31.500Z';
 
@@ -36,6 +42,53 @@ export function summary(participationId: string, displayName: string): Participa
     trustLevel: 'trained',
     isSimulated: true,
     version: 1,
+  };
+}
+
+export function teamFixture(teamId: string, name: string, overrides: Partial<Team> = {}): Team {
+  return {
+    teamId,
+    incidentId: INCIDENT_ID,
+    name,
+    supervisionMode: 'team-leader',
+    invitations: [],
+    createdAt: TIME,
+    version: 1,
+    ...overrides,
+  };
+}
+
+export function taskFixture(
+  taskId: string,
+  name: string,
+  overrides: Partial<IncidentTask> = {},
+): IncidentTask {
+  return {
+    taskId,
+    incidentId: INCIDENT_ID,
+    name,
+    type: 'area-scan',
+    geometry: {
+      type: 'Polygon',
+      coordinates: [
+        [
+          [34.95, 31.01],
+          [34.952, 31.01],
+          [34.952, 31.012],
+          [34.95, 31.012],
+          [34.95, 31.01],
+        ],
+      ],
+    },
+    sweepWidthM: 30,
+    state: 'created',
+    extendsBeyondSearchArea: false,
+    queue: { reason: 'unassigned', since: TIME },
+    assignments: [],
+    createdAt: TIME,
+    createdBy: 'user-1',
+    version: 1,
+    ...overrides,
   };
 }
 
@@ -75,6 +128,26 @@ export const participantUpsertedMessage = (
 ): AnyLiveMessage =>
   asMessage({
     type: 'participant.upserted.v1',
+    incidentId: INCIDENT_ID,
+    stream: 'operations',
+    seq,
+    time: TIME,
+    data: value,
+  });
+
+export const teamUpsertedMessage = (seq: number, value: Team): AnyLiveMessage =>
+  asMessage({
+    type: 'team.upserted.v1',
+    incidentId: INCIDENT_ID,
+    stream: 'operations',
+    seq,
+    time: TIME,
+    data: value,
+  });
+
+export const taskUpsertedMessage = (seq: number, value: IncidentTask): AnyLiveMessage =>
+  asMessage({
+    type: 'task.upserted.v1',
     incidentId: INCIDENT_ID,
     stream: 'operations',
     seq,
