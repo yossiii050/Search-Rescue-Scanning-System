@@ -1,7 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Sar.Messaging.Outbox;
+using Sar.Operations.Incident.Contracts;
 using Sar.Operations.Kernel;
+using Sar.Operations.Participation.Contracts;
 using Sar.Operations.Tasking.Contracts;
 
 namespace Sar.Operations.Tasking;
@@ -16,6 +18,9 @@ public static class TaskingModule
         services.AddScoped<TaskService>();
         services.AddScoped<ITaskService>(sp => sp.GetRequiredService<TaskService>());
         services.AddScoped<ITaskSnapshotSource>(sp => sp.GetRequiredService<TaskService>());
+        services.AddScoped<IParticipationObserver, TaskingParticipationObserver>();
+        services.AddScoped<IIncidentEndSearchHook, TaskingEndSearchHook>();
+        services.AddHostedService<CoverageStatsConsumer>();
         services.AddSingleton<IDatabaseMigration, TaskingMigration>();
         services.AddOutboxRelay<TaskingDbContext>();
         return services;

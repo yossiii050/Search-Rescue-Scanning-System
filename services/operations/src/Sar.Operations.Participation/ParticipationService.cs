@@ -16,7 +16,7 @@ namespace Sar.Operations.Participation;
 /// Simulated participations (FR-513 AC 3, AC 5) and their state changes (FR-307 subset, ADR-0015). Every change commits the participation,
 /// its stream sequence, and its <c>participation-upserted</c> event in one transaction (ADR-0003 rule 2, ICD-004 section 2.3).
 /// </summary>
-internal sealed class ParticipationService(ParticipationDbContext db, IIncidentDirectory incidents, IEventLog log, TimeProvider time) : IParticipationService, IParticipantSnapshotSource, IParticipationCounts
+internal sealed class ParticipationService(ParticipationDbContext db, IIncidentDirectory incidents, IEventLog log, IEnumerable<IParticipationObserver> observers, TimeProvider time) : IParticipationService, IParticipantSnapshotSource, IParticipationCounts
 {
     private static readonly string[] TerminalStates = ParticipationStates.TerminalStates;
     private static readonly string[] StateEndpointTargets = [ParticipationStates.Joined, ParticipationStates.Scanning, ParticipationStates.Paused, ParticipationStates.CheckedOut];
@@ -391,7 +391,7 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
 
         var logs = new List<LogEntryDraft> { new(record.IncidentId, actor, logType, [new LogRef { Kind = "participation", Id = record.Id }], logData, logText) };
         logs.AddRange(extraLogs ?? []);
-        await TeamService.CommitAsync(db, log, time, [record], teams ?? [], logs, now, cancellationToken).ConfigureAwait(false);
+        await TeamService.CommitAsync(db, log, observers, time, [record], teams ?? [], logs, now, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>The effects of a participation that ended on its team: invitations withdrawn, a led team becomes leaderless (FR-314 AC 2).</summary>

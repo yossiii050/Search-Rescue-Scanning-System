@@ -158,15 +158,18 @@ public sealed class ModuleBoundaryTests
         Assert.DoesNotContain("Sar.Operations.Participation", referenced);
     }
 
+    private static readonly string[] ForbiddenInTasking = ["ParticipationDbContext", "ParticipationRecord", "TeamRecord", "using Sar.Operations.Participation;", "\"participation.", "FROM participation", "JOIN participation"];
+
     [Fact]
     public void Tasking_source_never_names_the_incident_or_participation_types_or_tables()
     {
+        // Migrations are generated and name the module's own schema only; everything else is checked.
         var violations = SourceFiles("Sar.Operations.Tasking")
-            .SelectMany(f => ModuleBoundaryRules.SourceViolations(File.ReadAllText(f)).Select(v => $"{Path.GetFileName(f)}: {v}"))
-            .Concat(SourceFiles("Sar.Operations.Tasking")
-                .Where(f => File.ReadAllText(f) is var text && (text.Contains("ParticipationDbContext", StringComparison.Ordinal) || text.Contains("ParticipationRecord", StringComparison.Ordinal)
-                    || text.Contains("participation.", StringComparison.Ordinal) && !f.Contains("Migrations", StringComparison.Ordinal) && !text.Contains("participation.not", StringComparison.Ordinal) && text.Contains("FROM participation.", StringComparison.Ordinal)))
-                .Select(f => $"{Path.GetFileName(f)}: reads the participation schema"))
+            .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}Migrations{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+            .SelectMany(f => ModuleBoundaryRules.SourceViolations(File.ReadAllText(f)).Select(v => $"{Path.GetFileName(f)}: {v}")
+                .Concat(ForbiddenInTasking
+                    .Where(forbidden => File.ReadAllText(f).Contains(forbidden, StringComparison.Ordinal))
+                    .Select(forbidden => $"{Path.GetFileName(f)}: names '{forbidden}'")))
             .ToList();
 
         Assert.Empty(violations);

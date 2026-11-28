@@ -16,7 +16,7 @@ namespace Sar.Operations.Incident;
 /// Opens incidents (FR-201 subset) and serves their summary. The incident, its stream sequence, and its
 /// <c>incident-updated</c> event are committed in one transaction (ADR-0003 rule 2, ICD-004 section 1.2).
 /// </summary>
-internal sealed partial class IncidentService(IncidentDbContext db, IOptions<IncidentOptions> options, IEventLog log, IParticipationAccountability participations, TimeProvider time) : IIncidentService, IIncidentDirectory
+internal sealed partial class IncidentService(IncidentDbContext db, IOptions<IncidentOptions> options, IEventLog log, IParticipationAccountability participations, IEnumerable<IIncidentEndSearchHook> endSearchHooks, TimeProvider time) : IIncidentService, IIncidentDirectory
 {
     public const string EventType = "sar.operations.incident-updated.v1";
     private const string OpenState = "open";
@@ -337,7 +337,7 @@ internal sealed partial class IncidentService(IncidentDbContext db, IOptions<Inc
 
     /// <summary>Increments the version and commits the change, its stream sequence, its <c>incident-updated</c> event, and its log entry in one transaction.</summary>
     private async Task<IncidentChangeResult> CommitChangeAsync(
-        IncidentRecord record, string actor, string logType, IReadOnlyList<(string Field, object? Old, object? New)> changes, CancellationToken cancellationToken)
+        IncidentRecord record, string actor, string logType, IReadOnlyList<(string Field, object? Old, object? New)> changes, CancellationToken cancellationToken, bool endSearch = false)
     {
         var now = Truncate(time.GetUtcNow());
         record.ChangedAt = now;
@@ -349,6 +349,15 @@ internal sealed partial class IncidentService(IncidentDbContext db, IOptions<Inc
             var seq = await OperationsSequence.NextAsync(db, record.Id, cancellationToken).ConfigureAwait(false);
             db.AddToOutbox(UpdatedEvent(record, seq, now), time);
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            if (endSearch)
+            {
+                // FR-211 AC 1: modules act in the same transaction (the Tasking module closes or suspends every task).
+                foreach (var hook in endSearchHooks)
+                {
+                    await hook.OnSearchEndedAsync(db, record.Id, actor, now, cancellationToken).ConfigureAwait(false);
+                }
+            }
+
             await log.AppendAsync(
                 db,
                 new LogEntryDraft(record.Id, actor, logType, [new LogRef { Kind = "incident", Id = record.Id }], LogEntryDraft.ChangesData([.. changes])),
