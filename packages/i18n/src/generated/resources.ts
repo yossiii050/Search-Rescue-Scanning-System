@@ -349,7 +349,13 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         },
         "participation": {
           "not-found": "Participation not found",
-          "transition-not-allowed": "Participation state transition is not allowed"
+          "transition-not-allowed": "Participation state transition is not allowed",
+          "not-pending": "Participant is not pending approval",
+          "terminal": "Participant has already ended participation",
+          "not-removed": "Participant is not in removed state",
+          "already-accounted-for": "Participant is already marked accounted for",
+          "not-approved": "Participant is not approved yet",
+          "casual-must-stay-in-team": "A scanning or paused Casual participant cannot be removed from a team"
         },
         "photo": {
           "not-found": "Photo not found",
@@ -544,7 +550,11 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "c2": "Supervised by C2"
       },
       "qualifications": {
-        "medical": "Medical"
+        "medical": "Medical",
+        "trained": "Trained",
+        "firearm-licence": "Firearm licence",
+        "mountain-rescue": "Mountain rescue",
+        "tl-qualified": "Team Leader qualified"
       },
       "taskTypes": {
         "area-scan": "Area scan"
@@ -700,7 +710,13 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "phone": "Phone",
           "team": "Team",
           "lastPosition": "Last position",
-          "lastUpdate": "Last update"
+          "lastUpdate": "Last update",
+          "markAccountedFor": "Mark accounted for",
+          "noteLabel": "Accountability note (required)",
+          "noteRequired": "A note (1–1000 characters) is required.",
+          "confirmMark": "Confirm accounted for",
+          "cancel": "Cancel",
+          "submitting": "Saving…"
         },
         "close": {
           "button": "Close incident",
@@ -810,6 +826,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "noData": "No data yet",
         "filterState": "Filter by state",
         "allStates": "All states",
+        "filterQualification": "Filter by qualification",
+        "allQualifications": "All qualifications",
         "awaitingTeamGroup": "Awaiting team ({{count}})",
         "teamPlaceholder": "Team: {{team}}",
         "noTeam": "No team",
@@ -822,6 +840,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "state": "State",
         "communication": "Communication",
         "trustLevel": "Trust level",
+        "team": "Team",
+        "task": "Current task",
+        "qualifications": "Qualifications",
         "battery": "Battery",
         "accuracy": "Position accuracy",
         "lowAccuracy": "Low accuracy",
@@ -831,7 +852,20 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "flags": "Notes on the data",
         "noValue": "Not reported",
         "noData": "No data yet",
-        "focus": "Focus on participant"
+        "focus": "Focus on participant",
+        "actions": {
+          "approve": "Approve",
+          "reject": "Reject",
+          "rejectReasonLabel": "Rejection reason (optional)",
+          "confirmReject": "Confirm rejection",
+          "release": "Release",
+          "remove": "Remove",
+          "removeConfirmPrompt": "Remove {{name}} from this incident?",
+          "removeReasonLabel": "Removal reason (optional)",
+          "confirmRemove": "Confirm removal",
+          "cancel": "Cancel",
+          "submitting": "Saving…"
+        }
       },
       "focus": {
         "searchArea": "Focus on the search area"
@@ -1232,7 +1266,13 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         },
         "participation": {
           "not-found": "ההשתתפות לא נמצאה",
-          "transition-not-allowed": "מעבר המצב אינו מותר"
+          "transition-not-allowed": "מעבר המצב אינו מותר",
+          "not-pending": "המשתתף אינו ממתין לאישור",
+          "terminal": "השתתפות המשתתף כבר הסתיימה",
+          "not-removed": "המשתתף אינו במצב הוסר",
+          "already-accounted-for": "המשתתף כבר סומן כנמצא בבטחה",
+          "not-approved": "המשתתף טרם אושר",
+          "casual-must-stay-in-team": "לא ניתן להוציא משתתף מזדמן מצוות בזמן סריקה או השהיה"
         },
         "photo": {
           "not-found": "התמונה לא נמצאה",
@@ -1427,7 +1467,11 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "c2": "בפיקוח מפקדה"
       },
       "qualifications": {
-        "medical": "רפואי"
+        "medical": "רפואי",
+        "trained": "מיומן",
+        "firearm-licence": "רישיון נשק",
+        "mountain-rescue": "חילוץ הרים",
+        "tl-qualified": "מוסמך ראש צוות"
       },
       "taskTypes": {
         "area-scan": "סריקת שטח"
@@ -1583,7 +1627,13 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "phone": "טלפון",
           "team": "צוות",
           "lastPosition": "מיקום אחרון",
-          "lastUpdate": "עדכון אחרון"
+          "lastUpdate": "עדכון אחרון",
+          "markAccountedFor": "סימון כנמצא בבטחה",
+          "noteLabel": "הערת בקרת כוחות (חובה)",
+          "noteRequired": "יש להזין הערה (1–1000 תווים).",
+          "confirmMark": "אישור סימון",
+          "cancel": "ביטול",
+          "submitting": "שומר…"
         },
         "close": {
           "button": "סגירת אירוע",
@@ -1693,6 +1743,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "noData": "אין עדיין נתונים",
         "filterState": "סינון לפי מצב",
         "allStates": "כל המצבים",
+        "filterQualification": "סינון לפי הכשרה",
+        "allQualifications": "כל ההכשרות",
         "awaitingTeamGroup": "ממתינים לצוות ({{count}})",
         "teamPlaceholder": "צוות: {{team}}",
         "noTeam": "ללא צוות",
@@ -1705,6 +1757,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "state": "מצב",
         "communication": "תקשורת",
         "trustLevel": "רמת אמון",
+        "team": "צוות",
+        "task": "משימה נוכחית",
+        "qualifications": "הכשרות",
         "battery": "סוללה",
         "accuracy": "דיוק מיקום",
         "lowAccuracy": "דיוק נמוך",
@@ -1714,7 +1769,20 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "flags": "הערות על הנתונים",
         "noValue": "לא דווח",
         "noData": "אין עדיין נתונים",
-        "focus": "מקד על המשתתף"
+        "focus": "מקד על המשתתף",
+        "actions": {
+          "approve": "אישור",
+          "reject": "דחייה",
+          "rejectReasonLabel": "סיבת דחייה (אופציונלי)",
+          "confirmReject": "אישור דחייה",
+          "release": "שחרור",
+          "remove": "הסרה",
+          "removeConfirmPrompt": "להסיר את {{name}} מהאירוע?",
+          "removeReasonLabel": "סיבת הסרה (אופציונלי)",
+          "confirmRemove": "אישור הסרה",
+          "cancel": "ביטול",
+          "submitting": "שומר…"
+        }
       },
       "focus": {
         "searchArea": "מקד על אזור החיפוש"

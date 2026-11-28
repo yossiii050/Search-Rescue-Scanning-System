@@ -5,12 +5,20 @@ import { codeLabel } from '../../../shared/lib/code-label';
 import { formatCoordinates, formatDateTime } from '../../../shared/lib/format';
 import { useHasCapability } from '../../auth';
 import { describeCommandError, useOperationsClient } from '../../commands';
-import { selectIncident, selectParticipants, useIncidentSelector } from '../../incident-state';
+import {
+  selectIncident,
+  selectParticipants,
+  selectTeams,
+  useIncidentSelector,
+} from '../../incident-state';
+import { AccountabilityMarkForm } from './accountability-mark-form';
 import styles from './incidents.module.css';
 
 /**
- * Unaccounted participants list (FR-212, ICD-004 §1.11, D2). Joins each `AccountabilityItem`
- * with last known position and last update time from the telemetry snapshot in `incident-state`.
+ * Unaccounted participants list (FR-212, ICD-004 §1.11 & §1.14, S6-23). Joins each
+ * `AccountabilityItem` with team names, last known position, and last update time from
+ * `incident-state`, and allows marking `removed` participants accounted for behind
+ * `participants.remove`.
  */
 export function AccountabilityPanel() {
   const { t, i18n } = useTranslation();
@@ -19,11 +27,13 @@ export function AccountabilityPanel() {
 
   const incident = useIncidentSelector(selectIncident);
   const participants = useIncidentSelector(selectParticipants);
+  const teams = useIncidentSelector(selectTeams);
   const operations = useOperationsClient();
 
   const scopeMode =
     incident?.mode === 'exercise' ? 'exercise' : incident?.mode === 'real' ? 'real' : undefined;
   const hasViewCap = useHasCapability('accountability.view', scopeMode);
+  const hasRemoveCap = useHasCapability('participants.remove', scopeMode);
 
   const [refreshTick, setRefreshTick] = useState(0);
   const [loadedKey, setLoadedKey] = useState('');
@@ -63,6 +73,8 @@ export function AccountabilityPanel() {
 
   if (!incident || !hasViewCap) return null;
 
+  const isClosed = incident.state === 'closed';
+  const canMarkAccountedFor = !isClosed && hasRemoveCap && Boolean(operations);
   const isLoading = Boolean(operations) && loadedKey !== requestKey;
   const dash = t('incidents:details.none');
 
@@ -72,13 +84,16 @@ export function AccountabilityPanel() {
     const lastSeen = live?.lastDataReceivedAt
       ? formatDateTime(live.lastDataReceivedAt, language)
       : dash;
+    const resolvedTeamId = item.teamId ?? live?.summary?.teamId;
+    const teamText = resolvedTeamId ? (teams[resolvedTeamId]?.name ?? resolvedTeamId) : dash;
     return {
       item,
       stateLabel: codeLabel(t, 'state', item.state),
       phoneText: item.phone ?? dash,
-      teamText: item.teamId ?? dash,
+      teamText,
       coords,
       lastSeen,
+      version: live?.summary?.version ?? 1,
     };
   });
 
@@ -112,7 +127,7 @@ export function AccountabilityPanel() {
         <p className={styles.muted}>{t('incidents:lifecycle.accountability.allAccounted')}</p>
       ) : (
         <ul className={styles.panelList}>
-          {rows.map(({ item, stateLabel, phoneText, teamText, coords, lastSeen }) => (
+          {rows.map(({ item, stateLabel, phoneText, teamText, coords, lastSeen, version }) => (
             <li key={item.participationId} className={styles.panelListItem}>
               <div className={styles.headerRow}>
                 <strong>
@@ -134,7 +149,9 @@ export function AccountabilityPanel() {
                 </div>
                 <div className={styles.metaRow}>
                   <dt>{t('incidents:lifecycle.accountability.team')}</dt>
-                  <dd>{teamText}</dd>
+                  <dd>
+                    <bdi>{teamText}</bdi>
+                  </dd>
                 </div>
                 <div className={styles.metaRow}>
                   <dt>{t('incidents:lifecycle.accountability.lastPosition')}</dt>
@@ -145,6 +162,13 @@ export function AccountabilityPanel() {
                   <dd>{lastSeen}</dd>
                 </div>
               </dl>
+              {canMarkAccountedFor && item.state === 'removed' ? (
+                <AccountabilityMarkForm
+                  participationId={item.participationId}
+                  expectedVersion={version}
+                  onMarked={() => setRefreshTick((n) => n + 1)}
+                />
+              ) : null}
             </li>
           ))}
         </ul>

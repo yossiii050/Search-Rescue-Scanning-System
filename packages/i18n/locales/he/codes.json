@@ -180,7 +180,13 @@
     },
     "participation": {
       "not-found": "ההשתתפות לא נמצאה",
-      "transition-not-allowed": "מעבר המצב אינו מותר"
+      "transition-not-allowed": "מעבר המצב אינו מותר",
+      "not-pending": "המשתתף אינו ממתין לאישור",
+      "terminal": "השתתפות המשתתף כבר הסתיימה",
+      "not-removed": "המשתתף אינו במצב הוסר",
+      "already-accounted-for": "המשתתף כבר סומן כנמצא בבטחה",
+      "not-approved": "המשתתף טרם אושר",
+      "casual-must-stay-in-team": "לא ניתן להוציא משתתף מזדמן מצוות בזמן סריקה או השהיה"
     },
     "photo": {
       "not-found": "התמונה לא נמצאה",
@@ -375,7 +381,11 @@
     "c2": "בפיקוח מפקדה"
   },
   "qualifications": {
-    "medical": "רפואי"
+    "medical": "רפואי",
+    "trained": "מיומן",
+    "firearm-licence": "רישיון נשק",
+    "mountain-rescue": "חילוץ הרים",
+    "tl-qualified": "מוסמך ראש צוות"
   },
   "taskTypes": {
     "area-scan": "סריקת שטח"

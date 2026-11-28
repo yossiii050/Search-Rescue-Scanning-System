@@ -14,6 +14,28 @@ export const PARTICIPANT_STATES = [
 
 export const CRITICAL_BATTERY_PCT = 10;
 
+const TERMINAL_PARTICIPANT_STATES = new Set<string>(['checked-out', 'removed', 'rejected']);
+
+export function isTerminalParticipantState(state: string): boolean {
+  return TERMINAL_PARTICIPANT_STATES.has(state);
+}
+
+/** Collects distinct sorted qualification codes present on participants in the incident (FR-308 AC 2). */
+export function collectQualificationCodes(
+  ids: readonly string[],
+  participants: Readonly<Record<string, Participant>>,
+): readonly string[] {
+  const seen = new Set<string>();
+  for (const id of ids) {
+    const qualifications = participants[id]?.summary?.qualifications;
+    if (!qualifications) continue;
+    for (const code of qualifications) {
+      if (code) seen.add(code);
+    }
+  }
+  return [...seen].sort((a, b) => a.localeCompare(b));
+}
+
 export function filterParticipantIdsByState(
   ids: readonly string[],
   participants: Readonly<Record<string, Participant>>,
@@ -21,6 +43,20 @@ export function filterParticipantIdsByState(
 ): readonly string[] {
   if (!stateFilter) return ids;
   return ids.filter((id) => participants[id]?.summary?.state === stateFilter);
+}
+
+/** Filters participant ids by state and/or qualification tag (FR-308 AC 2). */
+export function filterParticipantIds(
+  ids: readonly string[],
+  participants: Readonly<Record<string, Participant>>,
+  filters: { readonly state?: string; readonly qualification?: string },
+): readonly string[] {
+  const byState = filters.state
+    ? filterParticipantIdsByState(ids, participants, filters.state)
+    : ids;
+  if (!filters.qualification) return byState;
+  const target = filters.qualification;
+  return byState.filter((id) => participants[id]?.summary?.qualifications?.includes(target));
 }
 
 export interface ParticipantGroups {

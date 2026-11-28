@@ -41,6 +41,8 @@
     "noData": "No data yet",
     "filterState": "Filter by state",
     "allStates": "All states",
+    "filterQualification": "Filter by qualification",
+    "allQualifications": "All qualifications",
     "awaitingTeamGroup": "Awaiting team ({{count}})",
     "teamPlaceholder": "Team: {{team}}",
     "noTeam": "No team",
@@ -53,6 +55,9 @@
     "state": "State",
     "communication": "Communication",
     "trustLevel": "Trust level",
+    "team": "Team",
+    "task": "Current task",
+    "qualifications": "Qualifications",
     "battery": "Battery",
     "accuracy": "Position accuracy",
     "lowAccuracy": "Low accuracy",
@@ -62,7 +67,20 @@
     "flags": "Notes on the data",
     "noValue": "Not reported",
     "noData": "No data yet",
-    "focus": "Focus on participant"
+    "focus": "Focus on participant",
+    "actions": {
+      "approve": "Approve",
+      "reject": "Reject",
+      "rejectReasonLabel": "Rejection reason (optional)",
+      "confirmReject": "Confirm rejection",
+      "release": "Release",
+      "remove": "Remove",
+      "removeConfirmPrompt": "Remove {{name}} from this incident?",
+      "removeReasonLabel": "Removal reason (optional)",
+      "confirmRemove": "Confirm removal",
+      "cancel": "Cancel",
+      "submitting": "Saving…"
+    }
   },
   "focus": {
     "searchArea": "Focus on the search area"
