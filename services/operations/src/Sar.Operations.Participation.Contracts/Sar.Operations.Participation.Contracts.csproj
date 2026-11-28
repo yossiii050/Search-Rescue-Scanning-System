@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore" />
     <ProjectReference Include="..\..\..\..\libs\contracts\src\Sar.Contracts\Sar.Contracts.csproj" />
   </ItemGroup>
 </Project>

@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Sar.Contracts;
 using ParticipationModel = Sar.Contracts.Participation;
 
@@ -32,9 +33,26 @@ public interface IParticipationService
     Task<ParticipationInfo?> FindAsync(Guid participationId, CancellationToken cancellationToken);
 
     /// <summary>Creates a simulated participation (state <c>joined</c>, trust level <c>trained</c>); a repeated request id returns the original.</summary>
-    Task<ParticipationResult> CreateSimulatedAsync(Guid incidentId, CreateSimulatedParticipationRequest request, CancellationToken cancellationToken);
+    Task<ParticipationResult> CreateSimulatedAsync(Guid incidentId, CreateSimulatedParticipationRequest request, string createdBy, CancellationToken cancellationToken);
 
     Task<ParticipationResult> ChangeStateAsync(Guid participationId, ChangeParticipationStateRequest request, string changedBy, CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// Accountability (FR-212) and the effects of closing on participations (FR-214), for the Incident module. A separate interface from
+/// <see cref="IParticipationService"/> because the latter needs the incident lookup and the Incident module needs this one.
+/// </summary>
+public interface IParticipationAccountability
+{
+    /// <summary>Every participation of the incident not in a terminal state (<c>checked-out</c>, <c>rejected</c>, <c>removed</c>), FR-212 AC 1.</summary>
+    Task<IReadOnlyList<AccountabilityItem>> ListAsync(Guid incidentId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Moves every non-terminal participation to <c>checked-out</c> with <c>endReason = incident-closed</c> and <c>endedAt = closedAt</c> (FR-214), inside the
+    /// transaction of <paramref name="unitOfWork"/> (the incident close): participation rows, their stream sequences, events, and log entries commit together.
+    /// Returns the participations that were moved.
+    /// </summary>
+    Task<IReadOnlyList<AccountabilityItem>> EndAllAsync(DbContext unitOfWork, Guid incidentId, DateTimeOffset closedAt, string actor, CancellationToken cancellationToken);
 }
 
 /// <summary>Reason codes of the Participation module (ICD-004 sections 1.3, 1.4).</summary>
@@ -43,4 +61,5 @@ public static class ParticipationReasonCodes
     public const string NotFound = "participation.not-found";
     public const string TransitionNotAllowed = "participation.transition-not-allowed";
     public const string VersionConflict = "concurrency.version-conflict";
+    public const string NotAcceptingJoins = "incident.not-accepting-joins";
 }
