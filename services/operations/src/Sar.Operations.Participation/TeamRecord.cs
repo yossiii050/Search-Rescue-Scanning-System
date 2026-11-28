@@ -12,7 +12,7 @@ internal sealed class TeamRecord
 
     public string Name { get; set; } = string.Empty;
 
-    /// <summary>Lower-case invariant name, unique per incident (ICD-004 section 1.15).</summary>
+    /// <summary>Upper-case invariant name, unique per incident (ICD-004 section 1.15).</summary>
     public string NameKey { get; set; } = string.Empty;
 
     public Guid? LeaderParticipationId { get; set; }

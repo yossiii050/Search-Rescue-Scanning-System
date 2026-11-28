@@ -316,6 +316,25 @@ public sealed class TeamTests(InfrastructureFixture infra)
         Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
     }
 
+    [Fact]
+    public async Task A_member_never_keeps_a_pending_invitation_to_its_own_team()
+    {
+        await using var env = new EnvScope(await StartAsync());
+        var team = await CreateTeamAsync(env.Value);
+        var moved = await JoinAsync(env.Value, "trained", "Moved");
+        var leader = await JoinAsync(env.Value, "tl-qualified", "Leader");
+        var invitedTwice = await ReadAsync<Team>(await InviteAsync(env.Value, team, moved.ParticipationId));
+        invitedTwice = await ReadAsync<Team>(await InviteAsync(env.Value, invitedTwice, leader.ParticipationId));
+        Assert.Equal(2, invitedTwice.Invitations.Count);
+
+        await ReadAsync<ParticipationModel>(await MoveAsync(env.Value, moved, team.TeamId)); // a direct move into the inviting team
+        var afterMove = await GetTeamAsync(env.Value, team.TeamId);
+        Assert.Equal(leader.ParticipationId, Assert.Single(afterMove.Invitations).ParticipationId);
+
+        await ReadAsync<Team>(await LeaderAsync(env.Value, afterMove, leader.ParticipationId)); // appointing an invited participation
+        Assert.Empty((await GetTeamAsync(env.Value, team.TeamId)).Invitations);
+    }
+
     [Theory]
     [InlineData("moved")]
     [InlineData("released")]

@@ -293,7 +293,7 @@ internal sealed class TeamService(ParticipationDbContext db, IIncidentDirectory 
                 return TeamResult.Rejected(422, ParticipationReasonCodes.MemberOfOtherTeam);
             }
 
-            await JoinAsync(participation, team.Id, actor, now, teams, cancellationToken).ConfigureAwait(false); // FR-310 AC 2
+            await JoinAsync(participation, team.Id, actor, now, teams, cancellationToken, answeringInvitation: true).ConfigureAwait(false); // FR-310 AC 2
             parts.Add(participation);
         }
 
@@ -401,7 +401,7 @@ internal sealed class TeamService(ParticipationDbContext db, IIncidentDirectory 
     }
 
     /// <summary>Gives the participation its team; an awaiting-team participation becomes joined (FR-310 AC 2); its other invitations are withdrawn.</summary>
-    private async Task JoinAsync(ParticipationRecord participation, Guid teamId, string actor, DateTimeOffset now, List<TeamRecord> changedTeams, CancellationToken cancellationToken)
+    private async Task JoinAsync(ParticipationRecord participation, Guid teamId, string actor, DateTimeOffset now, List<TeamRecord> changedTeams, CancellationToken cancellationToken, bool answeringInvitation = false)
     {
         participation.TeamId = teamId;
         if (participation.State == ParticipationStates.AwaitingTeam)
@@ -412,11 +412,8 @@ internal sealed class TeamService(ParticipationDbContext db, IIncidentDirectory 
 
         participation.ChangedBy = actor;
         participation.Version++;
-        await WithdrawInvitationsAsync(participation.Id, actor, now, changedTeams, cancellationToken, exceptTeam: teamId).ConfigureAwait(false);
-        if (changedTeams.All(t => t.Id != teamId))
-        {
-            changedTeams.Add(await db.Teams.SingleAsync(t => t.Id == teamId, cancellationToken).ConfigureAwait(false));
-        }
+        // A member has no pending invitation, not even to its own team (ICD-004 section 1.15); the invitation being answered is removed by the caller.
+        await WithdrawInvitationsAsync(participation.Id, actor, now, changedTeams, cancellationToken, exceptTeam: answeringInvitation ? teamId : null).ConfigureAwait(false);
     }
 
     private async Task WithdrawInvitationsAsync(Guid participationId, string actor, DateTimeOffset now, List<TeamRecord> changedTeams, CancellationToken cancellationToken, Guid? exceptTeam = null)

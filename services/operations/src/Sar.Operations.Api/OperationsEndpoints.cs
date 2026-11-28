@@ -808,7 +808,14 @@ internal static class OperationsEndpoints
             return denied;
         }
 
-        return ToResult(await command(request, ActorOf(http)).ConfigureAwait(false), created);
+        try
+        {
+            return ToResult(await command(request, ActorOf(http)).ConfigureAwait(false), created);
+        }
+        catch (Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException)
+        {
+            return Problem(409, ParticipationReasonCodes.VersionConflict); // two writers raced past the version check (ADR-0015, FR-709)
+        }
     }
 
     /// <summary>The respondent of an invitation: a simulated invitee needs <c>simulation.manage</c> in an Exercise incident (ICD-004 section 1.15); users answer in the mobile sprint.</summary>
@@ -843,7 +850,14 @@ internal static class OperationsEndpoints
             return denied;
         }
 
-        return ToResult(await teams.RespondAsync(invitationId, request, ActorOf(http), cancellationToken).ConfigureAwait(false), false);
+        try
+        {
+            return ToResult(await teams.RespondAsync(invitationId, request, ActorOf(http), cancellationToken).ConfigureAwait(false), false);
+        }
+        catch (Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException)
+        {
+            return Problem(409, ParticipationReasonCodes.VersionConflict);
+        }
     }
 
     private static IResult ToResult(TeamResult result, bool created)
