@@ -10,6 +10,7 @@ import {
   useIncidentStateReader,
 } from '../incident-state';
 import { useMapLayers } from '../map-layers';
+import type { PolygonDrawConfig } from '../map-rendering';
 import { participantTarget, useUiActions, useUiState } from '../../shared/ui-state/ui-state';
 import { resolveFocus } from './focus-target';
 import { initialViewFor } from './incident-view';
@@ -41,7 +42,8 @@ export function MapView({ onMapClick }: MapViewProps = {}) {
   const hasSearchAreaCap = useHasCapability('incidents.searcharea.edit', scopeMode);
   const sources = useMemo(() => readConfig().map, []);
   const layers = useMapLayers();
-  const { select } = useUiActions();
+  const { select, completePolygonDraw, cancelPolygonDraw } = useUiActions();
+  const activePolygonDraw = useUiState((state) => state.polygonDraw);
   const [editError, setEditError] = useState<string | undefined>(undefined);
   // The camera is the user's after the first view: later incident updates must not move it.
   const [initialView] = useState(() => (incident ? initialViewFor(incident) : undefined));
@@ -58,6 +60,18 @@ export function MapView({ onMapClick }: MapViewProps = {}) {
         ? resolveFocus(request.target, request.id, readState())
         : undefined,
     [request, requestAtMount, readState],
+  );
+
+  const polygonDrawConfig = useMemo<PolygonDrawConfig | undefined>(
+    () =>
+      activePolygonDraw
+        ? {
+            initialPolygon: activePolygonDraw.initialPolygon,
+            onComplete: completePolygonDraw,
+            onCancel: cancelPolygonDraw,
+          }
+        : undefined,
+    [activePolygonDraw, completePolygonDraw, cancelPolygonDraw],
   );
 
   const handleReferencePointMove = useCallback(
@@ -133,6 +147,7 @@ export function MapView({ onMapClick }: MapViewProps = {}) {
           canEditSearchArea={canEditSearchArea}
           onReferencePointMove={handleReferencePointMove}
           onSearchAreaRadiusChange={handleSearchAreaRadiusChange}
+          polygonDraw={isClosed ? undefined : polygonDrawConfig}
         />
       </Suspense>
     </div>

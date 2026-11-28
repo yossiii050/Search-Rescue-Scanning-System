@@ -1,0 +1,101 @@
+.toolbar {
+  position: absolute;
+  inset-block-end: var(--space-3);
+  inset-inline-start: var(--space-3);
+  max-inline-size: min(32rem, calc(100% - var(--space-6)));
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-block: var(--space-2);
+  padding-inline: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-2);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--font-size-1);
+}
+
+.header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.instructions {
+  color: var(--color-text);
+}
+
+.count {
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+.hint {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.error {
+  margin: 0;
+  padding-block: var(--space-1);
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-1);
+  background: var(--color-danger-bg);
+  color: var(--color-danger-text);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.button,
+.buttonPrimary {
+  padding-block: var(--space-1);
+  padding-inline: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-1);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.buttonPrimary {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-bg);
+  font-weight: 600;
+}
+
+.button:disabled,
+.buttonPrimary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.vertexHandle {
+  display: block;
+  inline-size: 0.875rem;
+  block-size: 0.875rem;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid var(--color-bg);
+  background: var(--color-accent);
+  cursor: grab;
+}
+
+.vertexHandleClose {
+  border-color: var(--map-selected);
+  background: var(--color-warning-bg);
+  cursor: pointer;
+}
+
+.button:focus-visible,
+.buttonPrimary:focus-visible,
+.vertexHandle:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}

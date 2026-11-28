@@ -720,6 +720,23 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "moveReferencePoint": "Drag to move reference point ({{type}})",
         "resizeSearchArea": "Drag to resize search area radius"
       },
+      "draw": {
+        "toolbarLabel": "Polygon drawing controls",
+        "instructionsDraw": "Click on the map to add vertices. Drag vertices to adjust.",
+        "instructionsEdit": "Drag vertices to reshape the polygon.",
+        "vertexCount": "{{count}} vertices",
+        "vertexHandle": "Vertex {{index}}",
+        "closeFirstVertex": "Close polygon at vertex 1",
+        "close": "Close polygon",
+        "undo": "Undo vertex",
+        "confirm": "Confirm area",
+        "cancel": "Cancel",
+        "error": {
+          "tooFewVertices": "Add at least 3 vertices to form an area.",
+          "selfIntersection": "Polygon edges cannot intersect.",
+          "zeroArea": "Polygon must have a non-zero area."
+        }
+      },
       "error": {
         "unavailable": "The map cannot be displayed on this device. The participant list and the rest of the screen still work."
       }
@@ -1551,6 +1568,23 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       "edit": {
         "moveReferencePoint": "גרירה להזזת נקודת ייחוס ({{type}})",
         "resizeSearchArea": "גרירה לשינוי רדיוס אזור החיפוש"
+      },
+      "draw": {
+        "toolbarLabel": "פקדי ציור מצולע",
+        "instructionsDraw": "לחץ על המפה להוספת קודקודים. גרור קודקודים להתאמה.",
+        "instructionsEdit": "גרור קודקודים לשינוי צורת המצולע.",
+        "vertexCount": "{{count}} קודקודים",
+        "vertexHandle": "קודקוד {{index}}",
+        "closeFirstVertex": "סגירת מצולע בקודקוד 1",
+        "close": "סגירת מצולע",
+        "undo": "ביטול קודקוד",
+        "confirm": "אישור אזור",
+        "cancel": "ביטול",
+        "error": {
+          "tooFewVertices": "יש להוסיף לפחות 3 קודקודים ליצירת אזור.",
+          "selfIntersection": "צלעות המצולע אינן יכולות להצטלב.",
+          "zeroArea": "למצולע חייב להיות שטח גדול מאפס."
+        }
       },
       "error": {
         "unavailable": "לא ניתן להציג את המפה במכשיר זה. רשימת המשתתפים ושאר המסך ממשיכים לעבוד."
