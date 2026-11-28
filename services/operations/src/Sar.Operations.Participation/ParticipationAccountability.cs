@@ -20,7 +20,8 @@ internal sealed class ParticipationAccountability(ParticipationDbContext db, IEv
     public async Task<IReadOnlyList<AccountabilityItem>> ListAsync(Guid incidentId, CancellationToken cancellationToken)
     {
         var rows = await db.Participations.AsNoTracking()
-            .Where(p => p.IncidentId == incidentId && !ParticipationStates.TerminalStates.Contains(p.State))
+            .Where(p => p.IncidentId == incidentId
+                && (!ParticipationStates.TerminalStates.Contains(p.State) || (p.State == ParticipationStates.Removed && p.AccountedForAt == null))) // FR-212 AC 2
             .OrderBy(p => p.DisplayName).ThenBy(p => p.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
         return [.. rows.Select(ToItem)];
     }
@@ -77,5 +78,7 @@ internal sealed class ParticipationAccountability(ParticipationDbContext db, IEv
         DisplayName = r.DisplayName,
         State = r.State,
         IsSimulated = r.IsSimulated,
+        TeamId = r.TeamId, // FR-212 AC 3
+        EndReason = r.State == ParticipationStates.Removed ? r.EndReason : null,
     };
 }

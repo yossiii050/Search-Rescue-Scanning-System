@@ -46,6 +46,18 @@ internal static class OperationsEndpoints
         endpoints.MapPost("/v1/incidents/{incidentId:guid}/simulated-participations", CreateSimulatedParticipationAsync).DeclareCapability(Capabilities.SimulationManage);
         endpoints.MapPost("/v1/participations/{participationId:guid}/state", ChangeParticipationStateAsync).DeclareCapability(Capabilities.SimulationManage);
 
+        // ICD-004 section 1.14 (v0.5): participation management by C2.
+        endpoints.MapPost("/v1/participations/{participationId:guid}/approve", (Guid participationId, HttpContext http, IParticipationService s, Sar.Operations.Incident.Contracts.IIncidentDirectory d, CancellationToken ct) =>
+            ManageParticipationAsync<ApproveParticipationRequest>(participationId, http, s, d, Capabilities.ParticipantsApprove, (r, a) => s.ApproveAsync(participationId, r, a, ct), ct)).DeclareCapability(Capabilities.ParticipantsApprove);
+        endpoints.MapPost("/v1/participations/{participationId:guid}/reject", (Guid participationId, HttpContext http, IParticipationService s, Sar.Operations.Incident.Contracts.IIncidentDirectory d, CancellationToken ct) =>
+            ManageParticipationAsync<RejectParticipationRequest>(participationId, http, s, d, Capabilities.ParticipantsApprove, (r, a) => s.RejectAsync(participationId, r, a, ct), ct)).DeclareCapability(Capabilities.ParticipantsApprove);
+        endpoints.MapPost("/v1/participations/{participationId:guid}/release", (Guid participationId, HttpContext http, IParticipationService s, Sar.Operations.Incident.Contracts.IIncidentDirectory d, CancellationToken ct) =>
+            ManageParticipationAsync<ReleaseParticipationRequest>(participationId, http, s, d, Capabilities.ParticipantsRelease, (r, a) => s.ReleaseAsync(participationId, r, a, ct), ct)).DeclareCapability(Capabilities.ParticipantsRelease);
+        endpoints.MapPost("/v1/participations/{participationId:guid}/remove", (Guid participationId, HttpContext http, IParticipationService s, Sar.Operations.Incident.Contracts.IIncidentDirectory d, CancellationToken ct) =>
+            ManageParticipationAsync<RemoveParticipationRequest>(participationId, http, s, d, Capabilities.ParticipantsRemove, (r, a) => s.RemoveAsync(participationId, r, a, ct), ct)).DeclareCapability(Capabilities.ParticipantsRemove);
+        endpoints.MapPost("/v1/participations/{participationId:guid}/accounted-for", (Guid participationId, HttpContext http, IParticipationService s, Sar.Operations.Incident.Contracts.IIncidentDirectory d, CancellationToken ct) =>
+            ManageParticipationAsync<MarkAccountedForRequest>(participationId, http, s, d, Capabilities.ParticipantsRemove, (r, a) => s.MarkAccountedForAsync(participationId, r, a, ct), ct)).DeclareCapability(Capabilities.ParticipantsRemove);
+
         // PUT coverage settings (ICD-004 section 1.6): the capability scope is the incident's mode, known after the lookup.
         endpoints.MapPut("/v1/incidents/{incidentId:guid}/coverage-settings", ChangeCoverageSettingsAsync).DeclareCapability(Capabilities.IncidentsSettingsEdit);
 
@@ -745,6 +757,48 @@ internal static class OperationsEndpoints
 
         var changedBy = ActorIdentity.Of(http.User) ?? "unknown"; // the token sub, or client:<clientId> for a service client (D11)
         return ToResult(await participations.ChangeStateAsync(participationId, request, changedBy, cancellationToken).ConfigureAwait(false));
+    }
+
+    /// <summary>Authorization and dispatch of a participation management command (ICD-004 section 1.14): 401/403, 400, 404, then the scoped capability.</summary>
+    private static async Task<IResult> ManageParticipationAsync<TRequest>(
+        Guid participationId,
+        HttpContext http,
+        IParticipationService participations,
+        Sar.Operations.Incident.Contracts.IIncidentDirectory incidents,
+        string capability,
+        Func<TRequest, string, Task<ParticipationResult>> command,
+        CancellationToken cancellationToken)
+        where TRequest : class
+    {
+        if (CapabilityGuard.CheckHeldInAnyScope(http, capability) is { } early)
+        {
+            return early;
+        }
+
+        var request = await ReadAsync<TRequest>(http, cancellationToken).ConfigureAwait(false);
+        if (request is null)
+        {
+            return Problem(400, IncidentReasonCodes.SchemaInvalid);
+        }
+
+        var info = await participations.FindAsync(participationId, cancellationToken).ConfigureAwait(false);
+        if (info is null)
+        {
+            return Problem(404, ParticipationReasonCodes.NotFound);
+        }
+
+        var incident = await incidents.FindAsync(info.IncidentId, cancellationToken).ConfigureAwait(false);
+        if (incident is null)
+        {
+            return Problem(404, IncidentReasonCodes.NotFound);
+        }
+
+        if (CapabilityGuard.Check(http, capability, IncidentScope.Of(incident.Mode)) is { } denied)
+        {
+            return denied;
+        }
+
+        return ToResult(await command(request, ActorOf(http)).ConfigureAwait(false));
     }
 
     private static async Task<T?> ReadAsync<T>(HttpContext http, CancellationToken cancellationToken)

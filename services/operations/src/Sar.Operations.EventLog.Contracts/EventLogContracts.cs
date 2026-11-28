@@ -105,14 +105,38 @@ public static class LogEntryTypes
     public const string SubjectResolved = "subject-resolved";
     public const string ParticipationCreated = "participation-created";
     public const string ParticipationStateChanged = "participation-state-changed";
+    public const string ParticipationApproved = "participation-approved";
+    public const string ParticipationRejected = "participation-rejected";
+    public const string ParticipationReleased = "participation-released";
+    public const string ParticipationRemoved = "participation-removed";
+    public const string ParticipationAccountedFor = "participation-accounted-for";
+    public const string ParticipationTeamChanged = "participation-team-changed";
+    public const string TeamCreated = "team-created";
+    public const string TeamChanged = "team-changed";
+    public const string TeamLeaderAppointed = "team-leader-appointed";
+    public const string TeamLeaderMissing = "team-leader-missing";
+    public const string TeamInvitationSent = "team-invitation-sent";
+    public const string TeamInvitationAnswered = "team-invitation-answered";
+    public const string TaskCreated = "task-created";
+    public const string TaskChanged = "task-changed";
+    public const string TaskAssigned = "task-assigned";
+    public const string AssignmentCancelled = "assignment-cancelled";
+    public const string AssignmentAnswered = "assignment-answered";
+    public const string AssignmentOutcomeReported = "assignment-outcome-reported";
+    public const string AssignmentAssigneeLeft = "assignment-assignee-left";
+    public const string TaskClosed = "task-closed";
+    public const string TaskSuspended = "task-suspended";
     public const string ManualEntry = "manual-entry";
     public const string Correction = "correction";
 
-    /// <summary>Every type of the Sprint 5 catalog (D7), as <c>GET /v1/catalogs</c> lists it.</summary>
+    /// <summary>Every type of the catalog (Sprint 5 and Sprint 6), as <c>GET /v1/catalogs</c> lists it.</summary>
     public static IReadOnlyList<string> All { get; } =
     [
         IncidentOpened, IncidentDetailsChanged, SearchAreaChanged, CoverageSettingsChanged, SearchEnded, IncidentClosed, IncidentCloseOverridden,
         ReferencePointAdded, ReferencePointChanged, ReferencePointMoved, SubjectAdded, SubjectChanged, SubjectPhotoChanged, SubjectPhotoRemoved,
         SubjectSensitiveFieldsChanged, SubjectResolved, ParticipationCreated, ParticipationStateChanged, ManualEntry, Correction,
+        ParticipationApproved, ParticipationRejected, ParticipationReleased, ParticipationRemoved, ParticipationAccountedFor, ParticipationTeamChanged,
+        TeamCreated, TeamChanged, TeamLeaderAppointed, TeamLeaderMissing, TeamInvitationSent, TeamInvitationAnswered,
+        TaskCreated, TaskChanged, TaskAssigned, AssignmentCancelled, AssignmentAnswered, AssignmentOutcomeReported, AssignmentAssigneeLeft, TaskClosed, TaskSuspended,
     ];
 }

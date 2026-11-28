@@ -82,7 +82,7 @@ public sealed class EventsAndFaultsTests(InfrastructureFixture infra)
         Assert.Equal(HttpStatusCode.Created, response.StatusCode); // NFR-803: the commit does not depend on the bus
         Assert.Equal(HttpStatusCode.OK, ready.StatusCode); // readiness does not include NATS
         var unsent = await WaitForOutboxAsync(factory);
-        Assert.Equal(1, unsent);
+        Assert.Equal(2, unsent); // incident-updated and, since S5-08, the log entry of the opening (ADR-0021 rule 2), both in this module's outbox
     }
 
     private static async Task<int> WaitForOutboxAsync(OperationsFactory factory)

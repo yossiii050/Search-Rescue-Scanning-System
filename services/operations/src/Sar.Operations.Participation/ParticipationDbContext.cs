@@ -32,6 +32,12 @@ internal sealed class ParticipationDbContext(DbContextOptions<ParticipationDbCon
             e.Property(x => x.IsSimulated).HasColumnName("is_simulated");
             e.Property(x => x.EndedAt).HasColumnName("ended_at");
             e.Property(x => x.EndReason).HasColumnName("end_reason").HasMaxLength(64);
+            e.Property(x => x.Qualifications).HasColumnName("qualifications").HasColumnType("text[]").HasDefaultValueSql("'{}'");
+            e.Property(x => x.TeamId).HasColumnName("team_id");
+            e.Property(x => x.TaskId).HasColumnName("task_id");
+            e.Property(x => x.AccountedForNote).HasColumnName("accounted_for_note").HasMaxLength(1000);
+            e.Property(x => x.AccountedForBy).HasColumnName("accounted_for_by").HasMaxLength(200);
+            e.Property(x => x.AccountedForAt).HasColumnName("accounted_for_at");
             e.Property(x => x.CreatedBy).HasColumnName("created_by").HasMaxLength(200);
             e.Property(x => x.ChangedBy).HasColumnName("changed_by").HasMaxLength(200);
             e.Property(x => x.Version).HasColumnName("version").IsConcurrencyToken();

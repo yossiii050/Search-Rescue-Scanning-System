@@ -28,11 +28,27 @@ internal sealed class ParticipationRecord
     /// <summary>Check-out time (FR-516): reports after it are rejected.</summary>
     public DateTimeOffset? EndedAt { get; set; }
 
-    /// <summary>Why the participation ended: <c>checked-out</c> or <c>incident-closed</c> (open catalog, ICD-004 section 2.3).</summary>
+    /// <summary>Why the participation ended: <c>checked-out</c>, <c>incident-closed</c>, <c>released</c>, <c>removed</c>, <c>rejected</c> (open catalog, ICD-004 section 2.3).</summary>
     public string? EndReason { get; set; }
 
     /// <summary>Actor identifier of the creator (OQ-034, ICD-004 section 1.13).</summary>
     public string? CreatedBy { get; set; }
+
+    /// <summary>Qualification codes (ICD-004 section 1.3); empty when none.</summary>
+    public List<string> Qualifications { get; set; } = [];
+
+    /// <summary>The team the participation belongs to (ADR-0024 rule 2).</summary>
+    public Guid? TeamId { get; set; }
+
+    /// <summary>The task the participation currently works on (ADR-0024 rule 12).</summary>
+    public Guid? TaskId { get; set; }
+
+    /// <summary>Accounted-for marking of a removed participation (FR-212 AC 2); the note stays here and in the log.</summary>
+    public string? AccountedForNote { get; set; }
+
+    public string? AccountedForBy { get; set; }
+
+    public DateTimeOffset? AccountedForAt { get; set; }
 
     /// <summary>Who made the latest change (for the 409 explanation, ADR-0015 rule 3).</summary>
     public string ChangedBy { get; set; } = string.Empty;
