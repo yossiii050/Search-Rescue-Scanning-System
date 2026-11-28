@@ -47,6 +47,22 @@ internal sealed class SensitiveRow
     public string UpdatedBy { get; set; } = string.Empty;
 }
 
+/// <summary>One read of sensitive fields (FR-1007): who, which subject, when. Append-only (triggers and the runtime role, ADR-0023).</summary>
+internal sealed class AccessRow
+{
+    public long Seq { get; set; }
+
+    public Guid RecordId { get; set; }
+
+    public Guid SubjectId { get; set; }
+
+    public Guid IncidentId { get; set; }
+
+    public string Actor { get; set; } = string.Empty;
+
+    public DateTimeOffset Time { get; set; }
+}
+
 internal sealed class InstanceRow
 {
     public int Id { get; set; }
@@ -62,6 +78,8 @@ internal sealed class VaultDbContext(DbContextOptions<VaultDbContext> options) :
     public DbSet<SubjectRow> Subjects => Set<SubjectRow>();
 
     public DbSet<SensitiveRow> Sensitive => Set<SensitiveRow>();
+
+    public DbSet<AccessRow> Access => Set<AccessRow>();
 
     public DbSet<InstanceRow> Instance => Set<InstanceRow>();
 
@@ -98,6 +116,19 @@ internal sealed class VaultDbContext(DbContextOptions<VaultDbContext> options) :
             e.Property(x => x.Version).HasColumnName("version").IsConcurrencyToken();
             e.Property(x => x.UpdatedAt).HasColumnName("updated_at");
             e.Property(x => x.UpdatedBy).HasColumnName("updated_by").HasMaxLength(200);
+        });
+        modelBuilder.Entity<AccessRow>(e =>
+        {
+            e.ToTable("sensitive_access");
+            e.HasKey(x => x.Seq);
+            e.Property(x => x.Seq).HasColumnName("seq").ValueGeneratedOnAdd();
+            e.Property(x => x.RecordId).HasColumnName("record_id");
+            e.Property(x => x.SubjectId).HasColumnName("subject_id");
+            e.Property(x => x.IncidentId).HasColumnName("incident_id");
+            e.Property(x => x.Actor).HasColumnName("actor").HasMaxLength(200);
+            e.Property(x => x.Time).HasColumnName("time");
+            e.HasIndex(x => x.RecordId).IsUnique().HasDatabaseName("ux_sensitive_access_record");
+            e.HasIndex(x => new { x.SubjectId, x.Seq }).HasDatabaseName("ix_sensitive_access_subject");
         });
         modelBuilder.Entity<InstanceRow>(e =>
         {
