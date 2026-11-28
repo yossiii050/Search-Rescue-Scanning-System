@@ -6,7 +6,7 @@ namespace Sar.Operations.Architecture.Tests;
 public sealed class ModuleBoundaryTests
 {
     private static readonly string[] AllowedForParticipation =
-        ["Sar.Operations.Incident.Contracts", "Sar.Operations.Participation.Contracts", "Sar.Operations.Kernel", "Sar.Contracts", "Sar.Hosting", "Sar.Messaging", "Sar.Messaging.Outbox", "Sar.Authorization"];
+        ["Sar.Operations.Incident.Contracts", "Sar.Operations.EventLog.Contracts", "Sar.Operations.Participation.Contracts", "Sar.Operations.Kernel", "Sar.Contracts", "Sar.Hosting", "Sar.Messaging", "Sar.Messaging.Outbox", "Sar.Authorization"];
 
     private static string Src(string project) => Path.Combine(ModuleBoundaryRules.ServiceRoot(), "src", project);
 

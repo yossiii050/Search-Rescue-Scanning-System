@@ -31,6 +31,8 @@ internal sealed class ParticipationDbContext(DbContextOptions<ParticipationDbCon
             e.Property(x => x.TrustLevel).HasColumnName("trust_level").HasMaxLength(64);
             e.Property(x => x.IsSimulated).HasColumnName("is_simulated");
             e.Property(x => x.EndedAt).HasColumnName("ended_at");
+            e.Property(x => x.EndReason).HasColumnName("end_reason").HasMaxLength(64);
+            e.Property(x => x.CreatedBy).HasColumnName("created_by").HasMaxLength(200);
             e.Property(x => x.ChangedBy).HasColumnName("changed_by").HasMaxLength(200);
             e.Property(x => x.Version).HasColumnName("version").IsConcurrencyToken();
             e.Property(x => x.CollectionWindows).HasColumnName("collection_windows").HasColumnType("jsonb")
