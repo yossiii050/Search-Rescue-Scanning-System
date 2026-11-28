@@ -1,0 +1,27 @@
+{
+  "seed": 6,
+  "area": { "lat": 31.7683, "lon": 35.2137, "radiusM": 600 },
+  "samplingIntervalSec": 2,
+  "uploadIntervalSec": 5,
+  "personas": [
+    {
+      "name": "tl-medical",
+      "trustLevel": "tl-qualified",
+      "qualifications": ["medical"],
+      "count": 1
+    },
+    { "name": "tl", "trustLevel": "tl-qualified", "count": 1 },
+    { "name": "trained", "trustLevel": "trained", "count": 3 },
+    { "name": "casual", "trustLevel": "casual", "count": 3 }
+  ],
+  "field": {
+    "acceptInvitationProbability": 1,
+    "acceptAssignmentProbability": 1,
+    "answerDelaySec": 1,
+    "reportAfterSec": 40,
+    "outcomeCompletedWeight": 0,
+    "outcomePartialWeight": 1,
+    "autoScan": true,
+    "checkOuts": [{ "searcher": 5, "afterSec": 10, "onlyWhileOnTask": true }]
+  }
+}
