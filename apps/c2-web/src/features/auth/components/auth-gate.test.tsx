@@ -67,6 +67,25 @@ function renderWithAuth(
 }
 
 describe('AuthGate & RequireCapability (S4-13 AC 1–3, AC 5)', () => {
+  it('lets a System Administrator (users.view, no c2.view) through to the administration', () => {
+    const adminMe: Me = {
+      ...casualMe,
+      capabilities: [{ capability: 'users.view', scope: 'all' }],
+      capabilitiesVersion: 'admin',
+    };
+    const { store } = makeStore({ status: 'authenticated', me: adminMe });
+    renderWithAuth(
+      store,
+      'en',
+      '/admin/users',
+      <AuthGate>
+        <div>Administration</div>
+      </AuthGate>,
+    );
+
+    expect(screen.getByText('Administration')).toBeInTheDocument();
+  });
+
   it('redirects every route to login when unauthenticated (FR-102 AC 4, AC 1)', () => {
     const { store, signinRedirect } = makeStore({ status: 'unauthenticated' });
     renderWithAuth(
