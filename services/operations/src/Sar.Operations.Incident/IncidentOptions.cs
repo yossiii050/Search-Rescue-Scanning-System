@@ -68,6 +68,9 @@ public sealed class IncidentCatalogOptions
 
     public List<string> IncidentOutcomes { get; set; } = ["found-alive", "found-deceased", "stopped-without-finding", "false-alarm", "exercise", "other"];
 
+    /// <summary>Task types (ICD-004 section 1.8, FR-402 AC 1): only <c>area-scan</c> in the MVP.</summary>
+    public List<string> TaskTypes { get; set; } = ["area-scan"];
+
     /// <summary>Smallest allowed search-area radius in meters (ICD-004 section 1.8).</summary>
     [Range(1, 100_000)]
     public double MinRadiusM { get; set; } = 50;
