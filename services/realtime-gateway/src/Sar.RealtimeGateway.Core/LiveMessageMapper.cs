@@ -125,6 +125,35 @@ public static class LiveMessageMapper
         };
     }
 
+    /// <summary>
+    /// Sprint 5 (ICD-002 section 5.9 to 5.11): the event data is read into the contract type, so a property outside the contract (a sensitive field
+    /// that should never be there, FR-1006) is dropped here and cannot pass the gateway.
+    /// </summary>
+    public static LiveMessageSubjectUpdated SubjectUpdated(EventEnvelope envelope, long seq, DateTimeOffset now) => new()
+    {
+        IncidentId = envelope.IncidentId,
+        Seq = seq,
+        Time = now,
+        Data = Read<Sar.Contracts.Subject>(envelope),
+    };
+
+    public static LiveMessageReferencePointUpserted ReferencePointUpserted(EventEnvelope envelope, long seq, DateTimeOffset now) => new()
+    {
+        IncidentId = envelope.IncidentId,
+        Seq = seq,
+        Time = now,
+        Data = Read<ReferencePoint>(envelope),
+    };
+
+    /// <summary>The log entry; its recipients are the holders of <c>log.view</c> only (ICD-002 section 2.2 rule 6, FR-906).</summary>
+    public static LiveMessageLogEntryAdded LogEntryAdded(EventEnvelope envelope, long seq, DateTimeOffset now) => new()
+    {
+        IncidentId = envelope.IncidentId,
+        Seq = seq,
+        Time = now,
+        Data = Read<LogEntry>(envelope),
+    };
+
     /// <summary>Forwarded as it is: the event data and the message data are the same <c>CoverageUpdatedData</c> (ICD-002 section 5.3, ICD-003 section 3.6).</summary>
     public static LiveMessageCoverageUpdated CoverageUpdated(EventEnvelope envelope, long seq, DateTimeOffset now) => new()
     {

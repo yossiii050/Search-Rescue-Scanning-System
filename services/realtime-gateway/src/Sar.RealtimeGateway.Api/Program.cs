@@ -26,6 +26,9 @@ builder.Services.AddSingleton<RevocableLifetimeManager<C2Hub>>();
 builder.Services.AddSingleton<HubLifetimeManager<C2Hub>>(sp => sp.GetRequiredService<RevocableLifetimeManager<C2Hub>>());
 builder.Services.AddSingleton<IConnectionRevoker>(sp => sp.GetRequiredService<RevocableLifetimeManager<C2Hub>>());
 builder.Services.AddSingleton<KnownIncidents>();
+builder.Services.AddOptions<IncidentLookupOptions>().BindConfiguration(IncidentLookupOptions.Section); // optional section: without it the lookup is unavailable
+builder.Services.AddHttpClient(OperationsIncidentLookup.ClientName);
+builder.Services.AddSingleton<IIncidentLookup, OperationsIncidentLookup>();
 builder.Services.AddSingleton<IdentityEventApplier>();
 builder.Services.AddSingleton<ISubscriptionRegistry>(sp => sp.GetRequiredService<SubscriptionRegistry>());
 builder.Services.AddSingleton<ILiveMessageSink, HubLiveMessageSink>();

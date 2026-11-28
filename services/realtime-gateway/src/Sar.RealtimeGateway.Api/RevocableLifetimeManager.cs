@@ -11,6 +11,9 @@ public interface IConnectionRevoker
 {
     /// <summary>Closes every connection of the user with a SignalR close error whose message is <c>session.revoked</c>. Other users are not affected. Returns how many were closed.</summary>
     Task<int> RevokeAsync(Guid userId);
+
+    /// <summary>Removes the user's connections from the log groups of their incidents, after the loss of <c>log.view</c> (ICD-002 section 2.2 rule 6). The connections stay open.</summary>
+    Task<int> LeaveLogGroupsAsync(Guid userId);
 }
 
 /// <summary>
@@ -18,7 +21,7 @@ public interface IConnectionRevoker
 /// of <c>c2.view</c> can close them. A connection is closed by writing a close message that carries the code and then aborting it; the client
 /// sees <c>session.revoked</c> as the reason and does not reconnect automatically.
 /// </summary>
-public sealed class RevocableLifetimeManager<THub>(ILoggerFactory loggers) : HubLifetimeManager<THub>, IConnectionRevoker
+public sealed class RevocableLifetimeManager<THub>(ILoggerFactory loggers, SubscriptionRegistry registry) : HubLifetimeManager<THub>, IConnectionRevoker
     where THub : Hub
 {
     /// <summary>The code of the close error (open catalog, ICD-002 section 2.2).</summary>
@@ -60,6 +63,21 @@ public sealed class RevocableLifetimeManager<THub>(ILoggerFactory loggers) : Hub
         }
 
         return closed;
+    }
+
+    public async Task<int> LeaveLogGroupsAsync(Guid userId)
+    {
+        var left = 0;
+        foreach (var connection in _connections.Values.Where(c => SubjectOf(c.User) == userId).ToList())
+        {
+            foreach (var incident in registry.IncidentsOf(connection.ConnectionId))
+            {
+                await _inner.RemoveFromGroupAsync(connection.ConnectionId, C2Hub.LogGroupOf(incident)).ConfigureAwait(false);
+                left++;
+            }
+        }
+
+        return left;
     }
 
     internal static Guid? SubjectOf(ClaimsPrincipal? user) => Guid.TryParse(user?.FindFirst("sub")?.Value, out var id) ? id : null;

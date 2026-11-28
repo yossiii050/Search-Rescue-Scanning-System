@@ -47,6 +47,13 @@ internal sealed class IdentityRevocation(
         if (state.IsBlocked || (held && !state.Holds(authorization.Value, Capabilities.C2View)))
         {
             await revoker.RevokeAsync(user).ConfigureAwait(false);
+            return;
+        }
+
+        // The loss of log.view stops the log messages at once; the connection itself stays (ICD-002 section 2.2 rule 6, FR-906).
+        if (before?.Holds(authorization.Value, Capabilities.LogView) == true && !state.Holds(authorization.Value, Capabilities.LogView))
+        {
+            await revoker.LeaveLogGroupsAsync(user).ConfigureAwait(false);
         }
     }
 }

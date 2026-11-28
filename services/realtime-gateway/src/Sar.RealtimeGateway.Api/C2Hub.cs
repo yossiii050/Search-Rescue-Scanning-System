@@ -11,10 +11,13 @@ namespace Sar.RealtimeGateway.Api;
 /// <c>/hubs/c2</c> (ICD-002 section 2, ADR-0005). The client subscribes to an incident, loads the snapshots, and applies the messages the
 /// gateway pushes with <c>onMessage</c>. Live delivery is a speed channel: the snapshot endpoints are the recovery path.
 /// </summary>
-public sealed class C2Hub(SubscriptionRegistry registry, LiveFeedPipeline pipeline, KnownIncidents incidents, IIdentityStore identities, IOptions<GatewayOptions> options, TimeProvider time) : Hub
+public sealed class C2Hub(SubscriptionRegistry registry, LiveFeedPipeline pipeline, KnownIncidents incidents, IIdentityStore identities, ICapabilityEvaluator evaluator, IIncidentLookup lookup, IOptions<GatewayOptions> options, TimeProvider time) : Hub
 {
     /// <summary>The SignalR group of the C2 connections of an incident (ADR-0005 rule 3).</summary>
     public static string GroupOf(Guid incidentId) => $"incident:{incidentId:D}:c2";
+
+    /// <summary>The SignalR group of the C2 connections whose user holds <c>log.view</c> (the recipients of log messages, FR-906).</summary>
+    public static string LogGroupOf(Guid incidentId) => $"incident:{incidentId:D}:c2:log";
 
     /// <summary>Adds the connection to the incident's C2 group. Rejected without <c>c2.view</c> (FR-701).</summary>
     [RequireCapability(Capabilities.C2View)]
@@ -23,12 +26,33 @@ public sealed class C2Hub(SubscriptionRegistry registry, LiveFeedPipeline pipeli
         // FR-119 (ICD-002 section 2.2 rule 3): a C2 role sees every existing incident without assignment; an unknown incident is refused.
         if (!await incidents.WaitForAsync(incidentId, TimeSpan.FromMilliseconds(options.Value.IncidentLookupWaitMs), Context.ConnectionAborted).ConfigureAwait(false))
         {
-            throw new HubException("incident.not-found");
+            // OQ-035, D10: an incident older than the stream retention is not in the cache; operations is the authority. The answer is cached.
+            switch (await lookup.FindAsync(incidentId, Context.ConnectionAborted).ConfigureAwait(false))
+            {
+                case IncidentLookupResult.Found:
+                    incidents.Add(incidentId);
+                    break;
+                case IncidentLookupResult.Unavailable:
+                    throw new HubException("incident.lookup-unavailable");
+                default:
+                    throw new HubException("incident.not-found");
+            }
         }
 
         // The registry first: a disconnect during the group add then removes the entry (OnDisconnectedAsync runs after this method).
         registry.Add(Context.ConnectionId, incidentId);
         await Groups.AddToGroupAsync(Context.ConnectionId, GroupOf(incidentId)).ConfigureAwait(false);
+
+        // ICD-002 section 2.2 rule 6: the log group only for a user who holds log.view now (the identity read model was refreshed for this call).
+        if (evaluator.Evaluate(Context.User!, Capabilities.LogView, IncidentScope.None).Granted)
+        {
+            await Groups.AddToGroupAsync(Context.ConnectionId, LogGroupOf(incidentId)).ConfigureAwait(false);
+        }
+        else
+        {
+            await Groups.RemoveFromGroupAsync(Context.ConnectionId, LogGroupOf(incidentId)).ConfigureAwait(false); // a repeated subscription after the loss of log.view
+        }
+
         return new SubscribeIncidentResult
         {
             Streams = new StreamSequences
@@ -45,6 +69,7 @@ public sealed class C2Hub(SubscriptionRegistry registry, LiveFeedPipeline pipeli
     public async Task UnsubscribeIncident(Guid incidentId)
     {
         await Groups.RemoveFromGroupAsync(Context.ConnectionId, GroupOf(incidentId)).ConfigureAwait(false);
+        await Groups.RemoveFromGroupAsync(Context.ConnectionId, LogGroupOf(incidentId)).ConfigureAwait(false);
         registry.Remove(Context.ConnectionId, incidentId);
     }
 
@@ -105,6 +130,14 @@ public sealed class SubscriptionRegistry : ISubscriptionRegistry
         lock (_gate)
         {
             _byConnection.Remove(connectionId);
+        }
+    }
+
+    public IReadOnlyCollection<Guid> IncidentsOf(string connectionId)
+    {
+        lock (_gate)
+        {
+            return _byConnection.TryGetValue(connectionId, out var incidents) ? [.. incidents] : [];
         }
     }
 
