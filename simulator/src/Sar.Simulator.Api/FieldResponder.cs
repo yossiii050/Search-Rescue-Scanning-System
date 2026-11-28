@@ -29,7 +29,7 @@ internal sealed partial class FieldResponder(OperationsClient operations, Simula
             {
                 return;
             }
-            catch (Exception error) when (error is SarApiException or HttpRequestException or TaskCanceledException)
+            catch (Exception error) when (error is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
             {
                 LogPollFailed(error, run.RunId); // the next poll tries again
             }

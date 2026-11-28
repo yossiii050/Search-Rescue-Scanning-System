@@ -28,7 +28,7 @@ public sealed class TaskSweepMovementModel : IMovementModel
 
     public MovementSample Advance(TimeSpan elapsed) => (_taskModel as IMovementModel ?? _baseModel).Advance(elapsed);
 
-    /// <summary>Starts sweeping the polygon (WGS 84 vertices), or returns to the base model with <see langword="null"/>. Setting the same area again changes nothing.</summary>
+    /// <summary>Starts sweeping the polygon (WGS 84 vertices), or returns to the base model with <see langword="null"/>.</summary>
     public void SetTaskArea(IReadOnlyList<GeoPoint>? polygon)
     {
         if (polygon is null)

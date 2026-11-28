@@ -97,7 +97,7 @@ internal static class OperationsEndpoints
         endpoints.MapPut("/v1/incidents/{incidentId:guid}/coverage-settings", ChangeCoverageSettingsAsync).DeclareCapability(Capabilities.IncidentsSettingsEdit);
 
         // GET operations snapshot (ICD-002 section 4).
-        endpoints.MapGet("/v1/c2/incidents/{incidentId:guid}/operations-snapshot", GetSnapshotAsync).RequireCapability(Capabilities.C2View);
+        endpoints.MapGet("/v1/c2/incidents/{incidentId:guid}/operations-snapshot", GetSnapshotAsync).DeclareCapability(Capabilities.C2View); // the scope is the incident's mode, known after the lookup (S6-09: the simulator holds c2.view for Exercise incidents)
 
         // Event log (ICD-004 section 1.12, ADR-0021): read, manual entry, correction. Nothing edits or deletes an entry (FR-904 AC 1).
         endpoints.MapGet("/v1/incidents/{incidentId:guid}/log", GetLogAsync).RequireCapability(Capabilities.LogView);
@@ -1092,12 +1092,22 @@ internal static class OperationsEndpoints
         KernelDbContext kernel,
         CancellationToken cancellationToken)
     {
+        if (CapabilityGuard.CheckHeldInAnyScope(http, Capabilities.C2View) is { } early)
+        {
+            return early;
+        }
+
         // asOfSeq is read first: state read afterwards can only be newer, and live messages are applied idempotently by version.
         var asOfSeq = await OperationsSequence.CurrentAsync(kernel, incidentId, cancellationToken).ConfigureAwait(false);
         var incident = await incidents.GetSummaryAsync(incidentId, cancellationToken).ConfigureAwait(false);
         if (incident is null)
         {
             return Problem(404, IncidentReasonCodes.NotFound);
+        }
+
+        if (CapabilityGuard.Check(http, Capabilities.C2View, IncidentScope.Of(incident.Mode)) is { } denied)
+        {
+            return denied;
         }
 
         var participants = new List<ParticipantSummary>();

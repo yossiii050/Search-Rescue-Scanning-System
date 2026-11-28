@@ -243,7 +243,8 @@ public sealed partial class RunManager(
     private SimulationRun Find(Guid runId) =>
         _runs.TryGetValue(runId, out var run) ? run : throw new ControlException(404, ControlReasonCodes.RunNotFound);
 
-    private static int TotalCount(StartRunRequest request) => request.Personas is { Count: > 0 } personas ? personas.Sum(p => p.Count) : request.Count;
+    private static int TotalCount(StartRunRequest request) =>
+        request.Personas is { Count: > 0 } personas ? (int)Math.Min(int.MaxValue, personas.Sum(p => (long)Math.Max(p.Count, 0))) : request.Count;
 
     /// <summary>The searchers of a run, in index order: the personas expanded, or <c>Count</c> trained searchers.</summary>
     private static IEnumerable<SearcherSpec> Specs(StartRunRequest request)
@@ -387,8 +388,8 @@ public sealed partial class RunManager(
         var total = TotalCount(request);
         if (request.IncidentId == Guid.Empty
             || total < 1
-            || (request.Personas is { } personas && personas.Any(p => p.Count < 1 || p.TrustLevel is not ("casual" or "trained" or "tl-qualified")))
-            || (request.Field is { } behaviour && (behaviour.AnswerDelaySec < 0 || behaviour.AcceptInvitationProbability is < 0 or > 1 || behaviour.AcceptAssignmentProbability is < 0 or > 1 || behaviour.CheckOuts?.Any(c => c.Searcher < 1 || c.AfterSec < 0) == true))
+            || (request.Personas is { } personas && personas.Any(p => p.Count < 1 || (p.Name?.Length ?? 0) > 40 || (p.Qualifications?.Count ?? 0) > 20 || p.TrustLevel is not ("casual" or "trained" or "tl-qualified")))
+            || (request.Field is { } behaviour && (!(behaviour.AnswerDelaySec >= 0) || !(behaviour.AcceptInvitationProbability is >= 0 and <= 1) || !(behaviour.AcceptAssignmentProbability is >= 0 and <= 1) || !(behaviour.ReportAfterSec is null or >= 0) || !(behaviour.OutcomeCompletedWeight >= 0 && behaviour.OutcomePartialWeight >= 0 && behaviour.OutcomeNotCompletedWeight >= 0) || behaviour.CheckOuts?.Any(c => c.Searcher < 1 || c.AfterSec < 0) == true))
             || request.Area is null
             || !double.IsFinite(request.Area.Lat) || request.Area.Lat is < -90 or > 90
             || !double.IsFinite(request.Area.Lon) || request.Area.Lon is < -180 or > 180
