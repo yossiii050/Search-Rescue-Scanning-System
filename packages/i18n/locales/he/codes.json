@@ -180,7 +180,13 @@
     },
     "participation": {
       "not-found": "ההשתתפות לא נמצאה",
-      "transition-not-allowed": "מעבר המצב אינו מותר"
+      "transition-not-allowed": "מעבר המצב אינו מותר",
+      "not-pending": "המשתתף אינו ממתין לאישור",
+      "terminal": "השתתפות המשתתף כבר הסתיימה",
+      "not-removed": "המשתתף אינו במצב הוסר",
+      "already-accounted-for": "המשתתף כבר סומן כנמצא בבטחה",
+      "not-approved": "המשתתף טרם אושר",
+      "casual-must-stay-in-team": "לא ניתן להוציא משתתף מזדמן מצוות בזמן סריקה או השהיה"
     },
     "photo": {
       "not-found": "התמונה לא נמצאה",
@@ -215,6 +221,17 @@
     },
     "subjects": {
       "limit-reached": "הגעת למספר הנעדרים המרבי באירוע זה"
+    },
+    "team": {
+      "not-found": "הצוות לא נמצא",
+      "name-taken": "כבר קיים צוות בשם זה באירוע",
+      "leader-not-qualified": "המשתתף שנבחר אינו מוסמך ראש צוות",
+      "leader-already-appointed": "לצוות כבר מונה ראש צוות; יש לאשר החלפה",
+      "member-of-other-team": "המשתתף כבר משויך לצוות אחר",
+      "invitation-pending": "כבר קיימת הזמנה ממתינה למשתתף זה"
+    },
+    "team-invitation": {
+      "not-found": "הזמנת הצוות לא נמצאה"
     },
     "token": {
       "refresh-rejected": "רענון האסימון נדחה"
@@ -375,7 +392,11 @@
     "c2": "בפיקוח מפקדה"
   },
   "qualifications": {
-    "medical": "רפואי"
+    "medical": "רפואי",
+    "trained": "מיומן",
+    "firearm-licence": "רישיון נשק",
+    "mountain-rescue": "חילוץ הרים",
+    "tl-qualified": "מוסמך ראש צוות"
   },
   "taskTypes": {
     "area-scan": "סריקת שטח"

@@ -96,6 +96,31 @@ public sealed class CoverageAggregate
             Math.Clamp(lowInside / coveredInside * 100.0, 0, 100));
     }
 
+    /// <summary>
+    /// Coverage % and low-accuracy share of a task area (ADR-0024 rule 17, FR-608): the same computation as for the search area, on the union of all
+    /// items regardless of who swept them, so overlap counts once. <paramref name="area"/> is a polygon in the local plane.
+    /// </summary>
+    public CoverageStatistics StatisticsWithin(Geometry area)
+    {
+        ArgumentNullException.ThrowIfNull(area);
+        var exact = area.Area;
+        if (exact <= 0)
+        {
+            return new CoverageStatistics(0, 0);
+        }
+
+        var coveredInside = AreaOf(_all.Intersection(area));
+        if (coveredInside <= 0)
+        {
+            return new CoverageStatistics(0, 0);
+        }
+
+        var lowInside = AreaOf(_all.Difference(_normal).Intersection(area));
+        return new CoverageStatistics(
+            Math.Clamp(coveredInside / exact * 100.0, 0, 100),
+            Math.Clamp(lowInside / coveredInside * 100.0, 0, 100));
+    }
+
     /// <summary>The uncovered part of the search area: <c>S - U_all</c> (ADR-0018 rule 12, FR-614). With a positive tolerance the result is simplified; empty when the whole search area is covered.</summary>
     public Geometry Gaps(double simplifyToleranceM = TransportGeometry.GapsToleranceM)
     {

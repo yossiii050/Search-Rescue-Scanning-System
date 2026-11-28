@@ -85,7 +85,7 @@ internal sealed class OperationsConsumer(IServiceScopeFactory scopes, IEventBus 
 
     protected override string DurablePrefix => DurableName;
 
-    protected override IReadOnlyList<string> Subjects => ["sar.operations.incident-updated.*", "sar.operations.participation-upserted.*"];
+    protected override IReadOnlyList<string> Subjects => ["sar.operations.incident-updated.*", "sar.operations.participation-upserted.*", "sar.operations.task-upserted.*"];
 
     protected override ValueTask HandleAsync(IServiceProvider services, EventEnvelope envelope, CancellationToken cancellationToken) =>
         services.GetRequiredService<OperationsProjector>().ProjectAsync(envelope, cancellationToken);

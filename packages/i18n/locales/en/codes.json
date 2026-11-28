@@ -180,7 +180,13 @@
     },
     "participation": {
       "not-found": "Participation not found",
-      "transition-not-allowed": "Participation state transition is not allowed"
+      "transition-not-allowed": "Participation state transition is not allowed",
+      "not-pending": "Participant is not pending approval",
+      "terminal": "Participant has already ended participation",
+      "not-removed": "Participant is not in removed state",
+      "already-accounted-for": "Participant is already marked accounted for",
+      "not-approved": "Participant is not approved yet",
+      "casual-must-stay-in-team": "A scanning or paused Casual participant cannot be removed from a team"
     },
     "photo": {
       "not-found": "Photo not found",
@@ -215,6 +221,17 @@
     },
     "subjects": {
       "limit-reached": "Maximum number of subjects for this incident reached"
+    },
+    "team": {
+      "not-found": "Team not found",
+      "name-taken": "A team with this name already exists in the incident",
+      "leader-not-qualified": "Selected participant is not Team Leader qualified",
+      "leader-already-appointed": "This team already has a Team Leader; confirm replacement to change",
+      "member-of-other-team": "Participant is already a member of a team",
+      "invitation-pending": "An invitation for this participant is already pending"
+    },
+    "team-invitation": {
+      "not-found": "Team invitation not found"
     },
     "token": {
       "refresh-rejected": "Token refresh rejected"
@@ -375,7 +392,11 @@
     "c2": "Supervised by C2"
   },
   "qualifications": {
-    "medical": "Medical"
+    "medical": "Medical",
+    "trained": "Trained",
+    "firearm-licence": "Firearm licence",
+    "mountain-rescue": "Mountain rescue",
+    "tl-qualified": "Team Leader qualified"
   },
   "taskTypes": {
     "area-scan": "Area scan"

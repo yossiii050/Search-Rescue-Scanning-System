@@ -1,0 +1,49 @@
+{
+  "title": "Teams",
+  "empty": "No teams created yet.",
+  "create": {
+    "button": "New team",
+    "nameLabel": "Team name",
+    "nameRequired": "Team name is required (1–60 characters).",
+    "submit": "Create team",
+    "submitting": "Creating…",
+    "cancel": "Cancel"
+  },
+  "overview": {
+    "leaderLabel": "Team Leader",
+    "noLeader": "No leader",
+    "leaderMissingBadge": "Leader missing",
+    "supervisionLabel": "Supervision",
+    "currentTaskLabel": "Current task",
+    "noTask": "None",
+    "membersHeading": "Members ({{count}})",
+    "noMembers": "No members yet.",
+    "leaderBadge": "Leader",
+    "invitationsHeading": "Pending invitations ({{count}})"
+  },
+  "actions": {
+    "rename": "Rename",
+    "renameLabel": "New team name",
+    "saveRename": "Save name",
+    "appointLeader": "Appoint leader",
+    "replaceLeader": "Replace leader",
+    "leaderSelectLabel": "Select TL-qualified leader",
+    "noEligibleLeaders": "No eligible TL-qualified participants available.",
+    "replaceConfirmPrompt": "Replace {{current}} with {{next}} as Team Leader?",
+    "confirmReplace": "Confirm replacement",
+    "superviseByC2": "Supervised by C2",
+    "invite": "Invite",
+    "inviteSelectLabel": "Participant to invite",
+    "sendInvite": "Send invitation",
+    "noEligibleInvitees": "No eligible participants to invite.",
+    "addMember": "Move participant in",
+    "addMemberSelectLabel": "Participant to move into team",
+    "confirmAddMember": "Move into team",
+    "moveMemberLabel": "Move {{name}}",
+    "moveOutOption": "Remove from team",
+    "moveButton": "Move",
+    "casualMoveOutBlocked": "A scanning or paused Casual participant cannot be removed from a team; move them to another team instead.",
+    "cancel": "Cancel",
+    "saving": "Saving…"
+  }
+}

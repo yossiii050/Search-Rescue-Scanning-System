@@ -13,7 +13,8 @@ import {
   useIncidentSelector,
 } from '../../incident-state';
 import {
-  filterParticipantIdsByState,
+  collectQualificationCodes,
+  filterParticipantIds,
   PARTICIPANT_STATES,
   splitAwaitingTeam,
 } from '../model/participant-filters';
@@ -22,23 +23,34 @@ import { ParticipantRow } from './participant-row';
 
 /**
  * C2 participant list (FR-308, FR-306 AC 3). Shows every participant of the incident including
- * those without a position yet, supports filtering by state, displays Awaiting-team participants
- * as a distinct group, and focuses the participant on the map when a row is selected.
+ * those without a position yet, supports filtering by state and qualification, displays
+ * Awaiting-team participants as a distinct group, and focuses the participant on the map when a row
+ * is selected.
  */
 export function ParticipantList() {
   const { t } = useTranslation();
   const titleId = useId();
-  const filterId = useId();
+  const stateFilterId = useId();
+  const qualFilterId = useId();
   const awaitingId = useId();
   const [stateFilter, setStateFilter] = useState('');
+  const [qualificationFilter, setQualificationFilter] = useState('');
   const ids = useIncidentSelector(selectParticipantIds);
   const participants = useIncidentSelector(selectParticipants);
   const selectedId = useUiState((state) => selectedParticipantId(state.selection));
   const { select, focus } = useUiActions();
 
+  const qualificationCodes = useMemo(
+    () => collectQualificationCodes(ids, participants),
+    [ids, participants],
+  );
   const filteredIds = useMemo(
-    () => filterParticipantIdsByState(ids, participants, stateFilter),
-    [ids, participants, stateFilter],
+    () =>
+      filterParticipantIds(ids, participants, {
+        state: stateFilter,
+        qualification: qualificationFilter,
+      }),
+    [ids, participants, stateFilter, qualificationFilter],
   );
   const { awaitingTeam, others } = useMemo(
     () => splitAwaitingTeam(filteredIds, participants),
@@ -49,6 +61,14 @@ export function ParticipantList() {
     () =>
       PARTICIPANT_STATES.map((state) => ({ value: state, label: codeLabel(t, 'state', state) })),
     [t],
+  );
+  const qualificationOptions = useMemo(
+    () =>
+      qualificationCodes.map((code) => ({
+        value: code,
+        label: codeLabel(t, 'qualifications', code),
+      })),
+    [qualificationCodes, t],
   );
 
   const handleSelectRow = (participationId: string) => {
@@ -64,24 +84,48 @@ export function ParticipantList() {
       </h2>
       {ids.length > 0 ? (
         <div className={styles.filters}>
-          <label htmlFor={filterId} className={styles.filterLabel}>
-            {t('panels:participants.filterState')}
-          </label>
-          <select
-            id={filterId}
-            className={styles.filterSelect}
-            value={stateFilter}
-            onChange={(event) => {
-              setStateFilter(event.target.value);
-            }}
-          >
-            <option value="">{t('panels:participants.allStates')}</option>
-            {stateOptions.map(({ value, label }) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
+          <div className={styles.filterRow}>
+            <label htmlFor={stateFilterId} className={styles.filterLabel}>
+              {t('panels:participants.filterState')}
+            </label>
+            <select
+              id={stateFilterId}
+              className={styles.filterSelect}
+              value={stateFilter}
+              onChange={(event) => {
+                setStateFilter(event.target.value);
+              }}
+            >
+              <option value="">{t('panels:participants.allStates')}</option>
+              {stateOptions.map(({ value, label }) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </div>
+          {qualificationOptions.length > 0 ? (
+            <div className={styles.filterRow}>
+              <label htmlFor={qualFilterId} className={styles.filterLabel}>
+                {t('panels:participants.filterQualification')}
+              </label>
+              <select
+                id={qualFilterId}
+                className={styles.filterSelect}
+                value={qualificationFilter}
+                onChange={(event) => {
+                  setQualificationFilter(event.target.value);
+                }}
+              >
+                <option value="">{t('panels:participants.allQualifications')}</option>
+                {qualificationOptions.map(({ value, label }) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : null}
         </div>
       ) : null}
 

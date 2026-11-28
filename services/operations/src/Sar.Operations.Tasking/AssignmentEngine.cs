@@ -118,6 +118,7 @@ internal sealed class AssignmentEngine(TaskingDbContext db, IParticipationTaskin
     public async Task EndAsync(AssignmentRecord assignment, TaskRecord task, string reason, string actor, DateTimeOffset now, IReadOnlySet<Guid>? excluding, CancellationToken cancellationToken)
     {
         var wasAccepted = assignment.State == AssignmentStates.Accepted;
+        var wasOffered = assignment.State == AssignmentStates.Offered;
         assignment.State = AssignmentStates.Ended;
         assignment.EndedAt = now;
         assignment.EndReason = reason;
@@ -125,6 +126,10 @@ internal sealed class AssignmentEngine(TaskingDbContext db, IParticipationTaskin
         if (wasAccepted)
         {
             await ReleaseAsync(assignment, task.Id, actor, now, excluding, cancellationToken).ConfigureAwait(false);
+        }
+        else if (wasOffered)
+        {
+            await PromoteAsync(assignment, task.Id, now, cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -134,8 +139,25 @@ internal sealed class AssignmentEngine(TaskingDbContext db, IParticipationTaskin
         var working = await WorkingAsync(assignment, excluding, cancellationToken).ConfigureAwait(false);
         await participation.SetTaskAsync(db, working, null, actor, now, cancellationToken).ConfigureAwait(false);
 
+        await PromoteAsync(assignment, taskId, now, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// An assignment left the active states (accepted, offered): offer the assignee's oldest waiting assignment if the assignee holds no other offered or
+    /// accepted one (ADR-0024 rule 10, FR-403 AC 2). An assignment that was only offered counts as active, so an assignee never holds two to answer.
+    /// </summary>
+    public async Task PromoteAsync(AssignmentRecord ended, Guid taskId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var stillActive = await db.Assignments.AnyAsync(
+            a => a.IncidentId == ended.IncidentId && a.AssigneeKind == ended.AssigneeKind && a.AssigneeId == ended.AssigneeId && a.Id != ended.Id
+                && (a.State == AssignmentStates.Offered || a.State == AssignmentStates.Accepted), cancellationToken).ConfigureAwait(false);
+        if (stillActive)
+        {
+            return;
+        }
+
         var waiting = await db.Assignments
-            .Where(a => a.IncidentId == assignment.IncidentId && a.AssigneeKind == assignment.AssigneeKind && a.AssigneeId == assignment.AssigneeId && a.State == AssignmentStates.Waiting && a.TaskId != taskId)
+            .Where(a => a.IncidentId == ended.IncidentId && a.AssigneeKind == ended.AssigneeKind && a.AssigneeId == ended.AssigneeId && a.State == AssignmentStates.Waiting && a.TaskId != taskId)
             .OrderBy(a => a.AssignedAt).ThenBy(a => a.Id).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         if (waiting is not null)
         {
@@ -203,6 +225,11 @@ internal sealed class AssignmentEngine(TaskingDbContext db, IParticipationTaskin
         var ended = changes.Where(c => c.Ended).Select(c => c.ParticipationId).ToHashSet();
         foreach (var change in changes)
         {
+            if (change.Ended && change.TaskId is not null)
+            {
+                overrides[change.ParticipationId] = null; // ADR-0024 rule 12: an ended participation no longer works on the task
+            }
+
             // A participation that joins a team with an accepted assignment works on that task; one that leaves the team of its task stops (ADR-0024 rule 12).
             if (!change.Ended)
             {
@@ -225,7 +252,7 @@ internal sealed class AssignmentEngine(TaskingDbContext db, IParticipationTaskin
                 }
             }
 
-            var taskId = overrides.TryGetValue(change.ParticipationId, out var overridden) ? overridden : change.TaskId;
+            var taskId = change.Ended ? change.TaskId : overrides.TryGetValue(change.ParticipationId, out var overridden) ? overridden : change.TaskId; // an ended one is judged by the task it worked on
             if (taskId is not { } id)
             {
                 continue;

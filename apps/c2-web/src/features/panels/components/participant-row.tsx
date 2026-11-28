@@ -2,15 +2,15 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { codeLabel } from '../../../shared/lib/code-label';
 import { formatPercent } from '../../../shared/lib/format';
-import { selectParticipant, useIncidentSelector } from '../../incident-state';
+import { selectParticipant, selectTeams, useIncidentSelector } from '../../incident-state';
 import { lastUpdateMs } from '../model/last-update';
 import { CRITICAL_BATTERY_PCT } from '../model/participant-filters';
 import styles from './participant-list.module.css';
 import { TimeSince } from './time-since';
 
 /**
- * One participant in the FR-308 list: name, state, overlay statuses, trust level, team placeholder,
- * battery level, time since last update, and simulated marker.
+ * One participant in the FR-308 list: name, state, overlay statuses, trust level, team name,
+ * qualifications, battery level, time since last update, and simulated marker.
  */
 export function ParticipantRow({
   participationId,
@@ -25,6 +25,7 @@ export function ParticipantRow({
   const language = i18n.resolvedLanguage ?? i18n.language;
   const select = useMemo(() => selectParticipant(participationId), [participationId]);
   const participant = useIncidentSelector(select);
+  const teams = useIncidentSelector(selectTeams);
   const button = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     // A participant selected on the map comes into view in the list.
@@ -35,8 +36,9 @@ export function ParticipantRow({
   const { summary, position } = participant;
   const stateLabel = summary ? codeLabel(t, 'state', summary.state) : '';
   const trustLabel = summary ? codeLabel(t, 'trustLevel', summary.trustLevel) : '';
-  const teamLabel = summary?.teamId
-    ? t('panels:participants.teamPlaceholder', { team: summary.teamId })
+  const teamDisplay = summary?.teamId ? (teams[summary.teamId]?.name ?? summary.teamId) : undefined;
+  const teamLabel = teamDisplay
+    ? t('panels:participants.teamPlaceholder', { team: teamDisplay })
     : t('panels:participants.noTeam');
   const commLabel = participant.commStatus
     ? codeLabel(t, 'commStatus', participant.commStatus)
@@ -47,6 +49,10 @@ export function ParticipantRow({
   const flagItems = (participant.sourceFlags ?? []).map((flag) => ({
     flag,
     label: codeLabel(t, 'flag', flag),
+  }));
+  const qualificationItems = (summary?.qualifications ?? []).map((code) => ({
+    code,
+    label: codeLabel(t, 'qualifications', code),
   }));
 
   return (
@@ -96,6 +102,11 @@ export function ParticipantRow({
               {t('panels:participants.battery', { value: formatPercent(batteryPct, language) })}
             </span>
           ) : null}
+          {qualificationItems.map(({ code, label }) => (
+            <span key={code} className={styles.badge}>
+              {label}
+            </span>
+          ))}
           {flagItems.map(({ flag, label }) => (
             <span key={flag} className={styles.overlayWarning}>
               {label}

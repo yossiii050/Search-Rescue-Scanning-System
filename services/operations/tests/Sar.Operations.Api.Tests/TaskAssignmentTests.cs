@@ -311,6 +311,26 @@ public sealed class TaskAssignmentTests(InfrastructureFixture infra)
     }
 
     [Fact]
+    public async Task An_assignee_answers_one_assignment_at_a_time_and_the_next_is_offered_when_the_offer_is_rejected_or_cancelled()
+    {
+        await using var env = await StartAsync();
+        var searcher = await JoinAsync(env);
+        var first = await AssignAsync(env, await NewTaskAsync(env, "First"), "participation", searcher.ParticipationId);
+        var second = await AssignAsync(env, await NewTaskAsync(env, "Second"), "participation", searcher.ParticipationId);
+        var third = await AssignAsync(env, await NewTaskAsync(env, "Third"), "participation", searcher.ParticipationId);
+        Assert.Equal(("offered", "waiting", "waiting"), (first.Assignments.Single().State, second.Assignments.Single().State, third.Assignments.Single().State)); // never two to answer
+
+        await AnswerAsync(env, first, accept: false, "Not now");
+        Assert.Equal("offered", (await CurrentAsync(env, second.TaskId)).Assignments.Single().State); // oldest waiting first
+        Assert.Equal("waiting", (await CurrentAsync(env, third.TaskId)).Assignments.Single().State);
+
+        var currentSecond = await CurrentAsync(env, second.TaskId);
+        using var cancel = await env.Ic.PostAsync(Url($"/v1/assignments/{currentSecond.Assignments.Single().AssignmentId}/cancel"), Body($$"""{"expectedVersion":{{currentSecond.Version}}}"""));
+        Assert.Equal(HttpStatusCode.OK, cancel.StatusCode);
+        Assert.Equal("offered", (await CurrentAsync(env, third.TaskId)).Assignments.Single().State);
+    }
+
+    [Fact]
     public async Task A_team_assignment_is_worked_by_every_member_including_those_who_join_later_and_cancelling_releases_them()
     {
         await using var env = await StartAsync();
@@ -358,6 +378,8 @@ public sealed class TaskAssignmentTests(InfrastructureFixture infra)
         var returned = await CurrentAsync(env, task.TaskId);
         Assert.Equal(("created", "assignee-left"), (returned.State, returned.Queue!.Reason)); // FR-411 AC 1, FR-409
         Assert.Equal("assignee-left", returned.Assignments.Single().EndReason);
+        Assert.Null((await PersonAsync(env, a.ParticipationId)).TaskId); // ADR-0024 rule 12: ended participations stop working on the task
+        Assert.Null((await PersonAsync(env, b.ParticipationId)).TaskId);
         Assert.Contains((await LogAsync(env)).Items, e => e.Type == "assignment-assignee-left");
     }
 

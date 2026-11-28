@@ -69,6 +69,7 @@ internal sealed class CoverageCycle(CoverageDbContext db, AggregateRegistry regi
         var aggregate = await registry.GetAsync(db, incident, cancellationToken).ConfigureAwait(false);
         var participations = await db.Participations.AsNoTracking().Where(p => p.IncidentId == incident.Id).ToDictionaryAsync(p => p.Id, cancellationToken).ConfigureAwait(false);
         var projection = EngineMapping.Projection(incident);
+        var tasks = await db.Tasks.AsNoTracking().Where(task => task.IncidentId == incident.Id).ToDictionaryAsync(task => task.Id, cancellationToken).ConfigureAwait(false);
 
         var upserted = new List<CoverageItem>();
         var engineUpserted = new List<EngineItem>();
@@ -86,7 +87,7 @@ internal sealed class CoverageCycle(CoverageDbContext db, AggregateRegistry regi
             }
 
             var buckets = group.Select(m => m.BucketStart).ToList();
-            var analysis = await TrackSlice.AnalyzeAsync(db, participation, incident, buckets.Min(), buckets.Max().AddSeconds(bucketSeconds).AddTicks(-1), cancellationToken).ConfigureAwait(false);
+            var analysis = await TrackSlice.AnalyzeAsync(db, participation, incident, buckets.Min(), buckets.Max().AddSeconds(bucketSeconds).AddTicks(-1), cancellationToken, EngineMapping.AttributionOf(participation, tasks)).ConfigureAwait(false);
             var sourceType = await db.TrackPoints.AsNoTracking().Where(p => p.ParticipationId == participation.Id)
                 .OrderByDescending(p => p.DeviceTime).Select(p => p.SourceType).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false) ?? "unknown";
             loads.Add((group, participation, buckets, analysis, sourceType));
@@ -116,7 +117,7 @@ internal sealed class CoverageCycle(CoverageDbContext db, AggregateRegistry regi
                 var (geometryJson, geometry) = built[index].Transports[item.ItemId];
                 var stored = existing.FirstOrDefault(r => r.ItemId == item.ItemId);
                 var plane = new WKBWriter().Write(item.Geometry);
-                if (stored is not null && Same(stored, item, geometryJson, participation, sourceType))
+                if (stored is not null && Same(stored, item, geometryJson, sourceType))
                 {
                     continue; // unchanged: nothing to publish
                 }
@@ -127,8 +128,8 @@ internal sealed class CoverageCycle(CoverageDbContext db, AggregateRegistry regi
                     db.Items.Add(stored);
                 }
 
-                stored.TeamId = participation.TeamId;
-                stored.TaskId = participation.TaskId;
+                stored.TeamId = item.TeamId; // the attribution at the start of the segments (ADR-0024 rule 17), never the current one
+                stored.TaskId = item.TaskId;
                 stored.SourceType = sourceType;
                 stored.Quality = item.Quality;
                 stored.FromTime = item.FromTime;
@@ -159,11 +160,13 @@ internal sealed class CoverageCycle(CoverageDbContext db, AggregateRegistry regi
 
         aggregate?.Apply(engineUpserted, removed);
         var stats = aggregate?.Statistics() ?? new CoverageStatistics(0, 0);
-        var statsChanged = row is null || row.CoveredPct != stats.CoveredPct || row.LowAccuracySharePct != stats.LowAccuracySharePct;
+        var taskStatsJson = TaskStatistics(aggregate, tasks.Values, projection);
+        var statsChanged = row is null || row.CoveredPct != stats.CoveredPct || row.LowAccuracySharePct != stats.LowAccuracySharePct || row.TaskStatsJson != taskStatsJson;
 
         row ??= db.Aggregates.Add(new AggregateRow { IncidentId = incident.Id }).Entity;
         row.CoveredPct = stats.CoveredPct;
         row.LowAccuracySharePct = stats.LowAccuracySharePct;
+        row.TaskStatsJson = taskStatsJson;
         row.SearchAreaKey = key ?? string.Empty;
         row.NeedsRefresh = false;
         if (aggregate is not null && (upserted.Count > 0 || removed.Count > 0 || refresh))
@@ -172,7 +175,7 @@ internal sealed class CoverageCycle(CoverageDbContext db, AggregateRegistry regi
         }
 
         // coverage.updated: at most MaxItemsPerEvent items per event, each with its own sequence and the current statistics (ADR-0018 rule 14).
-        var coverageStats = CoverageEvents.Stats(stats.CoveredPct, stats.LowAccuracySharePct);
+        var coverageStats = CoverageEvents.Stats(stats.CoveredPct, stats.LowAccuracySharePct, taskStatsJson);
         var size = options.Value.MaxItemsPerEvent;
         var chunks = upserted.Chunk(size).ToList();
         if (chunks.Count == 0 && (removed.Count > 0 || statsChanged))
@@ -225,14 +228,60 @@ internal sealed class CoverageCycle(CoverageDbContext db, AggregateRegistry regi
         return (element.GetRawText(), element);
     }
 
-    private static bool Same(ItemRow stored, EngineItem item, string geometryJson, ParticipationRow participation, string sourceType) =>
+    /// <summary>
+    /// Per-task coverage % and low-accuracy share against the current task area, from all coverage regardless of the assignee (ADR-0024 rule 17, FR-608).
+    /// A task without area geometry has no entry; a re-tasked area changes the denominator only, never the recorded items (FR-410 AC 2).
+    /// </summary>
+    private static string TaskStatistics(CoverageAggregate? aggregate, IEnumerable<TaskRow> tasks, IProjection projection)
+    {
+        var entries = new List<object>();
+        if (aggregate is not null)
+        {
+            foreach (var task in tasks.Where(t => t.GeometryJson is not null).OrderBy(t => t.Id))
+            {
+                var area = TaskArea(task.GeometryJson!, projection);
+                if (area is null)
+                {
+                    continue;
+                }
+
+                var s = aggregate.StatisticsWithin(area);
+                entries.Add(new { taskId = task.Id, coveredPct = s.CoveredPct, lowAccuracySharePct = s.LowAccuracySharePct });
+            }
+        }
+
+        return JsonSerializer.Serialize(entries, ContractJson.Options);
+    }
+
+    private static NetTopologySuite.Geometries.Polygon? TaskArea(string geometryJson, IProjection projection)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(geometryJson);
+            var rings = document.RootElement.GetProperty("coordinates").EnumerateArray()
+                .Select(ring => ring.EnumerateArray().Select(position =>
+                {
+                    var (x, y) = projection.Forward(position[1].GetDouble(), position[0].GetDouble()); // [lon, lat]
+                    return new NetTopologySuite.Geometries.Coordinate(x, y);
+                }).ToArray()).ToList();
+            var factory = new NetTopologySuite.Geometries.GeometryFactory();
+            var polygon = factory.CreatePolygon(factory.CreateLinearRing(rings[0]), [.. rings.Skip(1).Select(factory.CreateLinearRing)]);
+            return polygon.IsValid ? polygon : null; // operations validated it (FR-401); a broken one has no statistics instead of failing the cycle
+        }
+        catch (Exception error) when (error is JsonException or KeyNotFoundException or InvalidOperationException or ArgumentException)
+        {
+            return null;
+        }
+    }
+
+    private static bool Same(ItemRow stored, EngineItem item, string geometryJson, string sourceType) =>
         stored.GeometryJson == geometryJson
         && stored.FromTime == item.FromTime
         && stored.ToTime == item.ToTime
         && stored.SweepWidthM == item.SweepWidthM
         && stored.Quality == item.Quality
-        && stored.TeamId == participation.TeamId
-        && stored.TaskId == participation.TaskId
+        && stored.TeamId == item.TeamId
+        && stored.TaskId == item.TaskId
         && stored.SourceType == sourceType;
 
     public static CoverageItem ToDto(ItemRow r, JsonElement geometry) => new()

@@ -21,7 +21,7 @@ export const languages: readonly LanguageInfo[] = [
   }
 ];
 
-export const namespaces: readonly string[] = ["administration","app-shell","auth","codes","common","event-log","incidents","map-rendering","panels"];
+export const namespaces: readonly string[] = ["administration","app-shell","auth","codes","common","event-log","incidents","map-rendering","panels","teams"];
 
 export const resources: Record<string, Record<string, Record<string, unknown>>> = {
   "en": {
@@ -349,7 +349,13 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         },
         "participation": {
           "not-found": "Participation not found",
-          "transition-not-allowed": "Participation state transition is not allowed"
+          "transition-not-allowed": "Participation state transition is not allowed",
+          "not-pending": "Participant is not pending approval",
+          "terminal": "Participant has already ended participation",
+          "not-removed": "Participant is not in removed state",
+          "already-accounted-for": "Participant is already marked accounted for",
+          "not-approved": "Participant is not approved yet",
+          "casual-must-stay-in-team": "A scanning or paused Casual participant cannot be removed from a team"
         },
         "photo": {
           "not-found": "Photo not found",
@@ -384,6 +390,17 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         },
         "subjects": {
           "limit-reached": "Maximum number of subjects for this incident reached"
+        },
+        "team": {
+          "not-found": "Team not found",
+          "name-taken": "A team with this name already exists in the incident",
+          "leader-not-qualified": "Selected participant is not Team Leader qualified",
+          "leader-already-appointed": "This team already has a Team Leader; confirm replacement to change",
+          "member-of-other-team": "Participant is already a member of a team",
+          "invitation-pending": "An invitation for this participant is already pending"
+        },
+        "team-invitation": {
+          "not-found": "Team invitation not found"
         },
         "token": {
           "refresh-rejected": "Token refresh rejected"
@@ -544,7 +561,11 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "c2": "Supervised by C2"
       },
       "qualifications": {
-        "medical": "Medical"
+        "medical": "Medical",
+        "trained": "Trained",
+        "firearm-licence": "Firearm licence",
+        "mountain-rescue": "Mountain rescue",
+        "tl-qualified": "Team Leader qualified"
       },
       "taskTypes": {
         "area-scan": "Area scan"
@@ -700,7 +721,13 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "phone": "Phone",
           "team": "Team",
           "lastPosition": "Last position",
-          "lastUpdate": "Last update"
+          "lastUpdate": "Last update",
+          "markAccountedFor": "Mark accounted for",
+          "noteLabel": "Accountability note (required)",
+          "noteRequired": "A note (1–1000 characters) is required.",
+          "confirmMark": "Confirm accounted for",
+          "cancel": "Cancel",
+          "submitting": "Saving…"
         },
         "close": {
           "button": "Close incident",
@@ -810,6 +837,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "noData": "No data yet",
         "filterState": "Filter by state",
         "allStates": "All states",
+        "filterQualification": "Filter by qualification",
+        "allQualifications": "All qualifications",
         "awaitingTeamGroup": "Awaiting team ({{count}})",
         "teamPlaceholder": "Team: {{team}}",
         "noTeam": "No team",
@@ -822,6 +851,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "state": "State",
         "communication": "Communication",
         "trustLevel": "Trust level",
+        "team": "Team",
+        "task": "Current task",
+        "qualifications": "Qualifications",
         "battery": "Battery",
         "accuracy": "Position accuracy",
         "lowAccuracy": "Low accuracy",
@@ -831,7 +863,20 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "flags": "Notes on the data",
         "noValue": "Not reported",
         "noData": "No data yet",
-        "focus": "Focus on participant"
+        "focus": "Focus on participant",
+        "actions": {
+          "approve": "Approve",
+          "reject": "Reject",
+          "rejectReasonLabel": "Rejection reason (optional)",
+          "confirmReject": "Confirm rejection",
+          "release": "Release",
+          "remove": "Remove",
+          "removeConfirmPrompt": "Remove {{name}} from this incident?",
+          "removeReasonLabel": "Removal reason (optional)",
+          "confirmRemove": "Confirm removal",
+          "cancel": "Cancel",
+          "submitting": "Saving…"
+        }
       },
       "focus": {
         "searchArea": "Focus on the search area"
@@ -904,6 +949,55 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "photoTooLarge": "Photo must be 5 MB or smaller.",
           "outcomeTextRequired": "Outcome details are required when choosing Other."
         }
+      }
+    },
+    "teams": {
+      "title": "Teams",
+      "empty": "No teams created yet.",
+      "create": {
+        "button": "New team",
+        "nameLabel": "Team name",
+        "nameRequired": "Team name is required (1–60 characters).",
+        "submit": "Create team",
+        "submitting": "Creating…",
+        "cancel": "Cancel"
+      },
+      "overview": {
+        "leaderLabel": "Team Leader",
+        "noLeader": "No leader",
+        "leaderMissingBadge": "Leader missing",
+        "supervisionLabel": "Supervision",
+        "currentTaskLabel": "Current task",
+        "noTask": "None",
+        "membersHeading": "Members ({{count}})",
+        "noMembers": "No members yet.",
+        "leaderBadge": "Leader",
+        "invitationsHeading": "Pending invitations ({{count}})"
+      },
+      "actions": {
+        "rename": "Rename",
+        "renameLabel": "New team name",
+        "saveRename": "Save name",
+        "appointLeader": "Appoint leader",
+        "replaceLeader": "Replace leader",
+        "leaderSelectLabel": "Select TL-qualified leader",
+        "noEligibleLeaders": "No eligible TL-qualified participants available.",
+        "replaceConfirmPrompt": "Replace {{current}} with {{next}} as Team Leader?",
+        "confirmReplace": "Confirm replacement",
+        "superviseByC2": "Supervised by C2",
+        "invite": "Invite",
+        "inviteSelectLabel": "Participant to invite",
+        "sendInvite": "Send invitation",
+        "noEligibleInvitees": "No eligible participants to invite.",
+        "addMember": "Move participant in",
+        "addMemberSelectLabel": "Participant to move into team",
+        "confirmAddMember": "Move into team",
+        "moveMemberLabel": "Move {{name}}",
+        "moveOutOption": "Remove from team",
+        "moveButton": "Move",
+        "casualMoveOutBlocked": "A scanning or paused Casual participant cannot be removed from a team; move them to another team instead.",
+        "cancel": "Cancel",
+        "saving": "Saving…"
       }
     }
   },
@@ -1232,7 +1326,13 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         },
         "participation": {
           "not-found": "ההשתתפות לא נמצאה",
-          "transition-not-allowed": "מעבר המצב אינו מותר"
+          "transition-not-allowed": "מעבר המצב אינו מותר",
+          "not-pending": "המשתתף אינו ממתין לאישור",
+          "terminal": "השתתפות המשתתף כבר הסתיימה",
+          "not-removed": "המשתתף אינו במצב הוסר",
+          "already-accounted-for": "המשתתף כבר סומן כנמצא בבטחה",
+          "not-approved": "המשתתף טרם אושר",
+          "casual-must-stay-in-team": "לא ניתן להוציא משתתף מזדמן מצוות בזמן סריקה או השהיה"
         },
         "photo": {
           "not-found": "התמונה לא נמצאה",
@@ -1267,6 +1367,17 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         },
         "subjects": {
           "limit-reached": "הגעת למספר הנעדרים המרבי באירוע זה"
+        },
+        "team": {
+          "not-found": "הצוות לא נמצא",
+          "name-taken": "כבר קיים צוות בשם זה באירוע",
+          "leader-not-qualified": "המשתתף שנבחר אינו מוסמך ראש צוות",
+          "leader-already-appointed": "לצוות כבר מונה ראש צוות; יש לאשר החלפה",
+          "member-of-other-team": "המשתתף כבר משויך לצוות אחר",
+          "invitation-pending": "כבר קיימת הזמנה ממתינה למשתתף זה"
+        },
+        "team-invitation": {
+          "not-found": "הזמנת הצוות לא נמצאה"
         },
         "token": {
           "refresh-rejected": "רענון האסימון נדחה"
@@ -1427,7 +1538,11 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "c2": "בפיקוח מפקדה"
       },
       "qualifications": {
-        "medical": "רפואי"
+        "medical": "רפואי",
+        "trained": "מיומן",
+        "firearm-licence": "רישיון נשק",
+        "mountain-rescue": "חילוץ הרים",
+        "tl-qualified": "מוסמך ראש צוות"
       },
       "taskTypes": {
         "area-scan": "סריקת שטח"
@@ -1583,7 +1698,13 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "phone": "טלפון",
           "team": "צוות",
           "lastPosition": "מיקום אחרון",
-          "lastUpdate": "עדכון אחרון"
+          "lastUpdate": "עדכון אחרון",
+          "markAccountedFor": "סימון כנמצא בבטחה",
+          "noteLabel": "הערת בקרת כוחות (חובה)",
+          "noteRequired": "יש להזין הערה (1–1000 תווים).",
+          "confirmMark": "אישור סימון",
+          "cancel": "ביטול",
+          "submitting": "שומר…"
         },
         "close": {
           "button": "סגירת אירוע",
@@ -1693,6 +1814,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "noData": "אין עדיין נתונים",
         "filterState": "סינון לפי מצב",
         "allStates": "כל המצבים",
+        "filterQualification": "סינון לפי הכשרה",
+        "allQualifications": "כל ההכשרות",
         "awaitingTeamGroup": "ממתינים לצוות ({{count}})",
         "teamPlaceholder": "צוות: {{team}}",
         "noTeam": "ללא צוות",
@@ -1705,6 +1828,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "state": "מצב",
         "communication": "תקשורת",
         "trustLevel": "רמת אמון",
+        "team": "צוות",
+        "task": "משימה נוכחית",
+        "qualifications": "הכשרות",
         "battery": "סוללה",
         "accuracy": "דיוק מיקום",
         "lowAccuracy": "דיוק נמוך",
@@ -1714,7 +1840,20 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "flags": "הערות על הנתונים",
         "noValue": "לא דווח",
         "noData": "אין עדיין נתונים",
-        "focus": "מקד על המשתתף"
+        "focus": "מקד על המשתתף",
+        "actions": {
+          "approve": "אישור",
+          "reject": "דחייה",
+          "rejectReasonLabel": "סיבת דחייה (אופציונלי)",
+          "confirmReject": "אישור דחייה",
+          "release": "שחרור",
+          "remove": "הסרה",
+          "removeConfirmPrompt": "להסיר את {{name}} מהאירוע?",
+          "removeReasonLabel": "סיבת הסרה (אופציונלי)",
+          "confirmRemove": "אישור הסרה",
+          "cancel": "ביטול",
+          "submitting": "שומר…"
+        }
       },
       "focus": {
         "searchArea": "מקד על אזור החיפוש"
@@ -1787,6 +1926,55 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "photoTooLarge": "גודל התמונה חייב להיות עד 5 MB.",
           "outcomeTextRequired": "יש להזין פירוט כאשר נבחרה תוצאה מסוג אחר."
         }
+      }
+    },
+    "teams": {
+      "title": "צוותים",
+      "empty": "טרם נוצרו צוותים.",
+      "create": {
+        "button": "צוות חדש",
+        "nameLabel": "שם הצוות",
+        "nameRequired": "יש להזין שם צוות (1–60 תווים).",
+        "submit": "יצירת צוות",
+        "submitting": "יוצר…",
+        "cancel": "ביטול"
+      },
+      "overview": {
+        "leaderLabel": "ראש צוות",
+        "noLeader": "ללא ראש צוות",
+        "leaderMissingBadge": "ללא ראש צוות",
+        "supervisionLabel": "פיקוח",
+        "currentTaskLabel": "משימה נוכחית",
+        "noTask": "אין",
+        "membersHeading": "חברי צוות ({{count}})",
+        "noMembers": "אין עדיין חברי צוות.",
+        "leaderBadge": "ראש צוות",
+        "invitationsHeading": "הזמנות ממתינות ({{count}})"
+      },
+      "actions": {
+        "rename": "שינוי שם",
+        "renameLabel": "שם צוות חדש",
+        "saveRename": "שמירת שם",
+        "appointLeader": "מינוי ראש צוות",
+        "replaceLeader": "החלפת ראש צוות",
+        "leaderSelectLabel": "בחירת ראש צוות מוסמך",
+        "noEligibleLeaders": "אין משתתפים מוסמכי ראש צוות זמינים.",
+        "replaceConfirmPrompt": "להחליף את {{current}} ב-{{next}} כראש הצוות?",
+        "confirmReplace": "אישור החלפה",
+        "superviseByC2": "בפיקוח מפקדה",
+        "invite": "הזמנה",
+        "inviteSelectLabel": "משתתף להזמנה",
+        "sendInvite": "שליחת הזמנה",
+        "noEligibleInvitees": "אין משתתפים זמינים להזמנה.",
+        "addMember": "העברת משתתף לצוות",
+        "addMemberSelectLabel": "משתתף להעברה לצוות",
+        "confirmAddMember": "העברה לצוות",
+        "moveMemberLabel": "העברת {{name}}",
+        "moveOutOption": "הוצאה מהצוות",
+        "moveButton": "העברה",
+        "casualMoveOutBlocked": "לא ניתן להוציא משתתף מזדמן מצוות בזמן סריקה או השהיה; ניתן להעביר אותו לצוות אחר בלבד.",
+        "cancel": "ביטול",
+        "saving": "שומר…"
       }
     }
   }

@@ -20,7 +20,9 @@ public sealed record AnalyzedPoint(
     double Y,
     string Status,
     string? SegmentFromPrevious,
-    double SweepWidthM)
+    double SweepWidthM,
+    Guid? TeamId = null,
+    Guid? TaskId = null)
 {
     public DateTimeOffset DeviceTime => Input.DeviceTime;
 
@@ -34,9 +36,20 @@ public sealed record AnalyzedSegment(
     string Status,
     string Quality,
     double LengthM,
-    double SweepWidthM);
+    double SweepWidthM,
+    Guid? TeamId = null,
+    Guid? TaskId = null);
 
 /// <summary>Result of analyzing one participation's points: every point with its status, and the segments.</summary>
 public sealed record TrackAnalysis(
     IReadOnlyList<AnalyzedPoint> Points,
     IReadOnlyList<AnalyzedSegment> Segments);
+
+/// <summary>
+/// The team and task a participation was attributed to at some time, and the sweep width of that task at that time (ADR-0024 rule 17, FR-601 AC 1).
+/// A <see langword="null"/> sweep width keeps the incident's setting.
+/// </summary>
+public sealed record Attribution(Guid? TeamId, Guid? TaskId, double? SweepWidthM)
+{
+    public static Attribution None { get; } = new(null, null, null);
+}

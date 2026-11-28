@@ -39,7 +39,7 @@ internal sealed class CoverageSnapshotService(CoverageDbContext db)
         {
             AsOfSeq = asOfSeq,
             Items = [.. rows.Select(r => CoverageCycle.ToDto(r, Parse(r.GeometryJson)))],
-            Stats = CoverageEvents.Stats(aggregate?.CoveredPct ?? 0, aggregate?.LowAccuracySharePct ?? 0),
+            Stats = CoverageEvents.Stats(aggregate?.CoveredPct ?? 0, aggregate?.LowAccuracySharePct ?? 0, aggregate?.TaskStatsJson ?? "[]"),
             Gaps = aggregate?.GapsComputedAt is { } computedAt
                 ? new CoverageGaps
                 {

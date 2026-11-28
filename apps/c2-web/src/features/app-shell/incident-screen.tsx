@@ -16,6 +16,7 @@ import {
   SearchAreaFocus,
   SubjectsPanel,
 } from '../panels';
+import { TeamsPanel } from '../teams';
 import { MapView } from './map-view';
 import styles from './screens.module.css';
 
@@ -81,6 +82,7 @@ export function IncidentScreen() {
           <CoverageSummary />
           <ParticipantDetails />
           <SearchAreaFocus />
+          <TeamsPanel />
           <ParticipantList />
           <LayerLegend />
           <Link to="/">{t('app-shell:incident.backToList')}</Link>

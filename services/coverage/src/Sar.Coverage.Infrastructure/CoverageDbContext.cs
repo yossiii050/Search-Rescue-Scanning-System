@@ -14,6 +14,8 @@ internal sealed class CoverageDbContext(DbContextOptions<CoverageDbContext> opti
 
     public DbSet<ParticipationRow> Participations => Set<ParticipationRow>();
 
+    public DbSet<TaskRow> Tasks => Set<TaskRow>();
+
     public DbSet<TrackPointRow> TrackPoints => Set<TrackPointRow>();
 
     public DbSet<DirtyBucketRow> DirtyBuckets => Set<DirtyBucketRow>();
@@ -73,6 +75,24 @@ internal sealed class CoverageDbContext(DbContextOptions<CoverageDbContext> opti
                 v => JsonSerializer.Serialize(v, ContractJson.Options),
                 v => JsonSerializer.Deserialize<List<CollectionWindow>>(v, ContractJson.Options)!,
                 JsonListComparer<CollectionWindow>());
+            e.Property(x => x.AttributionHistory).HasColumnName("attribution_history").HasColumnType("jsonb").HasConversion(
+                v => JsonSerializer.Serialize(v, ContractJson.Options),
+                v => JsonSerializer.Deserialize<List<AttributionEntry>>(v, ContractJson.Options)!,
+                JsonListComparer<AttributionEntry>()).HasDefaultValueSql("'[]'::jsonb");
+            e.HasIndex(x => x.IncidentId);
+        });
+        modelBuilder.Entity<TaskRow>(e =>
+        {
+            e.ToTable("tasks");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.IncidentId).HasColumnName("incident_id");
+            e.Property(x => x.GeometryJson).HasColumnName("geometry").HasColumnType("text");
+            e.Property(x => x.Version).HasColumnName("version").IsConcurrencyToken();
+            e.Property(x => x.SweepWidthHistory).HasColumnName("sweep_width_history").HasColumnType("jsonb").HasConversion(
+                v => JsonSerializer.Serialize(v, ContractJson.Options),
+                v => JsonSerializer.Deserialize<List<SweepWidthEntry>>(v, ContractJson.Options)!,
+                JsonListComparer<SweepWidthEntry>());
             e.HasIndex(x => x.IncidentId);
         });
         modelBuilder.Entity<TrackPointRow>(e =>
@@ -139,6 +159,7 @@ internal sealed class CoverageDbContext(DbContextOptions<CoverageDbContext> opti
             e.Property(x => x.GapsPublishedAt).HasColumnName("gaps_published_at");
             e.Property(x => x.GapsDirty).HasColumnName("gaps_dirty");
             e.Property(x => x.NeedsRefresh).HasColumnName("needs_refresh");
+            e.Property(x => x.TaskStatsJson).HasColumnName("task_stats").HasColumnType("text").HasDefaultValue("[]");
         });
         modelBuilder.Entity<CoverageSequenceRow>(e =>
         {

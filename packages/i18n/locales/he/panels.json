@@ -41,6 +41,8 @@
     "noData": "אין עדיין נתונים",
     "filterState": "סינון לפי מצב",
     "allStates": "כל המצבים",
+    "filterQualification": "סינון לפי הכשרה",
+    "allQualifications": "כל ההכשרות",
     "awaitingTeamGroup": "ממתינים לצוות ({{count}})",
     "teamPlaceholder": "צוות: {{team}}",
     "noTeam": "ללא צוות",
@@ -53,6 +55,9 @@
     "state": "מצב",
     "communication": "תקשורת",
     "trustLevel": "רמת אמון",
+    "team": "צוות",
+    "task": "משימה נוכחית",
+    "qualifications": "הכשרות",
     "battery": "סוללה",
     "accuracy": "דיוק מיקום",
     "lowAccuracy": "דיוק נמוך",
@@ -62,7 +67,20 @@
     "flags": "הערות על הנתונים",
     "noValue": "לא דווח",
     "noData": "אין עדיין נתונים",
-    "focus": "מקד על המשתתף"
+    "focus": "מקד על המשתתף",
+    "actions": {
+      "approve": "אישור",
+      "reject": "דחייה",
+      "rejectReasonLabel": "סיבת דחייה (אופציונלי)",
+      "confirmReject": "אישור דחייה",
+      "release": "שחרור",
+      "remove": "הסרה",
+      "removeConfirmPrompt": "להסיר את {{name}} מהאירוע?",
+      "removeReasonLabel": "סיבת הסרה (אופציונלי)",
+      "confirmRemove": "אישור הסרה",
+      "cancel": "ביטול",
+      "submitting": "שומר…"
+    }
   },
   "focus": {
     "searchArea": "מקד על אזור החיפוש"
