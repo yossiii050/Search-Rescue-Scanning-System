@@ -62,6 +62,13 @@ namespace Sar.Coverage.Infrastructure.Migrations
                         .HasColumnType("text")
                         .HasColumnName("search_area_key");
 
+                    b.Property<string>("TaskStatsJson")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("[]")
+                        .HasColumnName("task_stats");
+
                     b.HasKey("IncidentId");
 
                     b.ToTable("aggregates", (string)null);
@@ -276,6 +283,13 @@ namespace Sar.Coverage.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("AttributionHistory")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("attribution_history")
+                        .HasDefaultValueSql("'[]'::jsonb");
+
                     b.Property<string>("CollectionWindows")
                         .IsRequired()
                         .HasColumnType("jsonb")
@@ -333,6 +347,38 @@ namespace Sar.Coverage.Infrastructure.Migrations
                     b.HasKey("EventId");
 
                     b.ToTable("processed_events", (string)null);
+                });
+
+            modelBuilder.Entity("Sar.Coverage.Infrastructure.TaskRow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("GeometryJson")
+                        .HasColumnType("text")
+                        .HasColumnName("geometry");
+
+                    b.Property<Guid>("IncidentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("incident_id");
+
+                    b.Property<string>("SweepWidthHistory")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("sweep_width_history");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IncidentId");
+
+                    b.ToTable("tasks", (string)null);
                 });
 
             modelBuilder.Entity("Sar.Coverage.Infrastructure.TrackPointRow", b =>

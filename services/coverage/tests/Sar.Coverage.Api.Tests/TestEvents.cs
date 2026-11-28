@@ -86,6 +86,37 @@ internal static class TestEvents
             ContractJson.Options),
     };
 
+    private static double[] Pos(double lon, double lat) => [lon, lat];
+
+    public static EventEnvelope TaskUpserted(Guid incident, Guid task, long version, double sweepWidthM = 30, bool withArea = true, double eastLon = 34.953, DateTimeOffset? at = null) => new()
+    {
+        Id = Guid.NewGuid(),
+        Type = "sar.operations.task-upserted.v1",
+        Source = "operations",
+        Time = at ?? T0.AddSeconds(version),
+        IncidentId = incident,
+        StreamSeq = 200 + version,
+        Data = JsonSerializer.SerializeToElement(
+            new IncidentTask
+            {
+                TaskId = task,
+                IncidentId = incident,
+                Name = "North ridge",
+                Type = "area-scan",
+                Geometry = withArea
+                    ? JsonSerializer.SerializeToElement(new { type = "Polygon", coordinates = new[] { new[] { Pos(34.949, 31.009), Pos(eastLon, 31.009), Pos(eastLon, 31.011), Pos(34.949, 31.011), Pos(34.949, 31.009) } } })
+                    : null,
+                SweepWidthM = sweepWidthM,
+                State = "created",
+                ExtendsBeyondSearchArea = false,
+                Assignments = [],
+                CreatedAt = T0,
+                CreatedBy = "dev:ic",
+                Version = version,
+            },
+            ContractJson.Options),
+    };
+
     public static CollectionWindow Window(DateTimeOffset from, DateTimeOffset? to = null) => new() { From = from, To = to };
 
     public static AcceptedReport Report(long seq, double secondsFromT0, double eastM = 0, double accuracyM = 5, bool lowAccuracy = false) => new()

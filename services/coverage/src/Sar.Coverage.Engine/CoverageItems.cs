@@ -18,7 +18,9 @@ public sealed record EngineItem(
     Geometry Geometry,
     DateTimeOffset FromTime,
     DateTimeOffset ToTime,
-    double SweepWidthM);
+    double SweepWidthM,
+    Guid? TeamId = null,
+    Guid? TaskId = null);
 
 public static class CoverageItems
 {
@@ -53,23 +55,37 @@ public static class CoverageItems
     {
         ArgumentNullException.ThrowIfNull(analysis);
 
-        var parts = new SortedDictionary<(DateTimeOffset Bucket, string Quality), List<Part>>(
-            Comparer<(DateTimeOffset Bucket, string Quality)>.Create(
-                (a, b) => a.Bucket != b.Bucket
-                    ? a.Bucket.CompareTo(b.Bucket)
-                    : string.CompareOrdinal(a.Quality, b.Quality)));
+        // The key adds the attribution at the segment start (ADR-0024 rule 17): segments of one bucket with different team or task are different items.
+        var parts = new SortedDictionary<(DateTimeOffset Bucket, string Quality, Guid? TeamId, Guid? TaskId), List<Part>>(
+            Comparer<(DateTimeOffset Bucket, string Quality, Guid? TeamId, Guid? TaskId)>.Create(
+                (a, b) =>
+                {
+                    if (a.Bucket != b.Bucket)
+                    {
+                        return a.Bucket.CompareTo(b.Bucket);
+                    }
 
-        void Add(DateTimeOffset bucket, string quality, Part part)
+                    var quality = string.CompareOrdinal(a.Quality, b.Quality);
+                    if (quality != 0)
+                    {
+                        return quality;
+                    }
+
+                    var team = Nullable.Compare(a.TeamId, b.TeamId);
+                    return team != 0 ? team : Nullable.Compare(a.TaskId, b.TaskId);
+                }));
+
+        void Add(DateTimeOffset bucket, string quality, Guid? teamId, Guid? taskId, Part part)
         {
             if (onlyBuckets is not null && !onlyBuckets.Contains(bucket))
             {
                 return;
             }
 
-            if (!parts.TryGetValue((bucket, quality), out var list))
+            if (!parts.TryGetValue((bucket, quality, teamId, taskId), out var list))
             {
                 list = [];
-                parts[(bucket, quality)] = list;
+                parts[(bucket, quality, teamId, taskId)] = list;
             }
 
             list.Add(part);
@@ -98,6 +114,8 @@ public static class CoverageItems
             Add(
                 BucketStart(run[0].From.DeviceTime, bucketSeconds),
                 run[0].Quality,
+                run[0].TeamId,
+                run[0].TaskId,
                 new Part(Factory.CreateLineString(coordinates).Buffer(width / 2.0, QuadrantSegments), run[0].From.DeviceTime, run[^1].To.DeviceTime, width));
             run.Clear();
         }
@@ -118,6 +136,8 @@ public static class CoverageItems
                 if (!ReferenceEquals(last.To, segment.From)
                     || last.Quality != segment.Quality
                     || last.SweepWidthM != segment.SweepWidthM
+                    || last.TeamId != segment.TeamId
+                    || last.TaskId != segment.TaskId
                     || BucketStart(last.From.DeviceTime, bucketSeconds) != BucketStart(segment.From.DeviceTime, bucketSeconds))
                 {
                     FlushRun();
@@ -151,11 +171,13 @@ public static class CoverageItems
             Add(
                 BucketStart(point.DeviceTime, bucketSeconds),
                 quality,
+                point.TeamId,
+                point.TaskId,
                 new Part(disc, point.DeviceTime, point.DeviceTime, point.SweepWidthM));
         }
 
         var items = new List<EngineItem>(parts.Count);
-        foreach (var ((bucket, quality), list) in parts)
+        foreach (var ((bucket, quality, teamId, taskId), list) in parts)
         {
             var union = UnaryUnionOp.Union(list.Select(p => p.Geometry).ToList());
             if (union is null || union.IsEmpty)
@@ -164,7 +186,7 @@ public static class CoverageItems
             }
 
             items.Add(new EngineItem(
-                ItemIds.ForItem(participationId, bucket, quality),
+                ItemIds.ForItem(participationId, bucket, quality, teamId, taskId),
                 participationId,
                 bucket,
                 quality,
@@ -173,7 +195,9 @@ public static class CoverageItems
                 union,
                 list.Min(p => p.From),
                 list.Max(p => p.To),
-                list.Max(p => p.SweepWidthM)));
+                list.Max(p => p.SweepWidthM),
+                teamId,
+                taskId));
         }
 
         return items;

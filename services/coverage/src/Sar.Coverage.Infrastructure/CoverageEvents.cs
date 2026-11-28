@@ -10,10 +10,10 @@ internal static class CoverageEvents
     public const string UpdatedType = "sar.coverage.updated.v1";
     public const string GapsUpdatedType = "sar.coverage.gaps-updated.v1";
 
-    public static CoverageStats Stats(double coveredPct, double lowAccuracySharePct) => new()
+    public static CoverageStats Stats(double coveredPct, double lowAccuracySharePct, string taskStatsJson = "[]") => new()
     {
         SearchArea = new CoveragePart { CoveredPct = coveredPct, LowAccuracySharePct = lowAccuracySharePct },
-        Tasks = [], // per-task coverage arrives with tasks (Sprint 6)
+        Tasks = [.. JsonSerializer.Deserialize<List<JsonElement>>(taskStatsJson, ContractJson.Options)!], // per-task statistics (ADR-0024 rule 17)
         IsEstimate = true, // FR-610
     };
 
