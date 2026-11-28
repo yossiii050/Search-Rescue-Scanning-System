@@ -1,0 +1,26 @@
+{
+  "incidentTypes": ["adult", "child", "elderly-dementia", "other"],
+  "sensitivityLevels": ["standard", "sensitive"],
+  "referencePointTypes": ["ipp", "pls", "lkp", "family-report", "verified-finding", "other"],
+  "referencePointConfidences": ["low", "medium", "high"],
+  "subjectOutcomes": ["found-alive", "found-deceased", "other"],
+  "incidentOutcomes": [
+    "found-alive",
+    "found-deceased",
+    "stopped-without-finding",
+    "false-alarm",
+    "exercise",
+    "other"
+  ],
+  "logEntryTypes": ["incident-opened", "manual-entry", "correction"],
+  "searchArea": {
+    "defaultRadiusM": 1000,
+    "minRadiusM": 50,
+    "maxRadiusM": 50000
+  },
+  "taskTypes": ["area-scan"],
+  "taskSweepWidthM": {
+    "minM": 2,
+    "maxM": 200
+  }
+}

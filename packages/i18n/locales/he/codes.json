@@ -17,7 +17,9 @@
     "mountain-rescue": "חילוץ הרים",
     "trained": "מיומן",
     "firearm-licence": "רישיון נשק",
-    "tl-qualified": "מוסמך ראש צוות"
+    "tl-qualified": "מוסמך ראש צוות",
+    "partially-completed": "הושלמה חלקית",
+    "completed": "הושלמה"
   },
   "codes": {
     "trained": "מיומן",
@@ -74,7 +76,8 @@
     "login-failed": "כניסה נכשלה",
     "login-locked": "כניסה ננעלה",
     "session-revoked": "ההתחברות בוטלה",
-    "token-refresh-failed": "רענון אסימון נכשל"
+    "token-refresh-failed": "רענון אסימון נכשל",
+    "team": "צוות"
   },
   "logEntryTypes": {
     "incident-opened": "פתיחת אירוע",
@@ -111,7 +114,9 @@
     "stopped-without-finding": "הופסק ללא ממצא",
     "false-alarm": "התראת שווא",
     "exercise": "תרגיל",
-    "other": "אחר"
+    "other": "אחר",
+    "completed": "הושלמה",
+    "partially-completed": "הושלמה חלקית"
   },
   "platform": {
     "android": "Android",
@@ -271,7 +276,10 @@
     "paused": "מושהה",
     "checked-out": "סיים ויצא",
     "removed": "הוסר",
-    "rejected": "נדחה"
+    "rejected": "נדחה",
+    "reported": "דווחה",
+    "created": "נוצרה",
+    "suspended": "הושעתה"
   },
   "status": {
     "received": "התקבל",
@@ -355,6 +363,24 @@
     "participation-created": "הצטרפות משתתף",
     "participation-state-changed": "שינוי מצב משתתף",
     "manual-entry": "רשומה ידנית",
-    "correction": "תיקון"
+    "correction": "תיקון",
+    "area-scan": "סריקת שטח"
+  },
+  "reason": {
+    "partial-outcome": "תוצאה חלקית",
+    "unassigned": "ללא הקצאה"
+  },
+  "supervisionMode": {
+    "team-leader": "ראש צוות",
+    "c2": "בפיקוח מפקדה"
+  },
+  "qualifications": {
+    "medical": "רפואי"
+  },
+  "taskTypes": {
+    "area-scan": "סריקת שטח"
+  },
+  "detail": {
+    "self-intersection": "השטח חוצה את עצמו"
   }
 }

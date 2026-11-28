@@ -70,6 +70,10 @@ channels:
         $ref: '#/components/messages/ReferencePointUpserted'
       subjectUpdated:
         $ref: '#/components/messages/SubjectUpdated'
+      teamUpserted:
+        $ref: '#/components/messages/TeamUpserted'
+      taskUpserted:
+        $ref: '#/components/messages/TaskUpserted'
   c2HubSubscribeReply:
     address: /hubs/c2#subscribeIncident/return
     title: Return value of subscribeIncident
@@ -114,6 +118,8 @@ operations:
       - $ref: '#/channels/c2Hub/messages/logEntryAdded'
       - $ref: '#/channels/c2Hub/messages/referencePointUpserted'
       - $ref: '#/channels/c2Hub/messages/subjectUpdated'
+      - $ref: '#/channels/c2Hub/messages/teamUpserted'
+      - $ref: '#/channels/c2Hub/messages/taskUpserted'
 components:
   messages:
     SubscribeIncident:
@@ -197,3 +203,15 @@ components:
       summary: 'Recipients: `log.view` (ICD-002 section 2.2 rule 6).'
       payload:
         $ref: ../schemas/c2.schema.json#/$defs/LiveMessageLogEntryAdded
+    TeamUpserted:
+      name: team.upserted.v1
+      title: Team (stream operations)
+      summary: 'Recipients: `c2.view` (ICD-002 section 2.2 rule 6).'
+      payload:
+        $ref: ../schemas/c2.schema.json#/$defs/LiveMessageTeamUpserted
+    TaskUpserted:
+      name: task.upserted.v1
+      title: Task with assignments (stream operations)
+      summary: 'Recipients: `c2.view` (ICD-002 section 2.2 rule 6).'
+      payload:
+        $ref: ../schemas/c2.schema.json#/$defs/LiveMessageTaskUpserted

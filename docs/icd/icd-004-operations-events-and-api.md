@@ -400,7 +400,7 @@ Members are not listed in `Team`: they are the participations whose `teamId` is 
 
 ### 1.16 Tasks (v0.5, ADR-0024 rules 9, 11, 13)
 
-`Task`:
+`Task` (schema definition `IncidentTask` in `operations.schema.json`, OQ-036):
 
 | Field | Type | Req. | Class | Description |
 |---|---|---|---|---|

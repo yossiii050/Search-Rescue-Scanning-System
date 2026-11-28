@@ -1,0 +1,9 @@
+{
+  "name": "Lookout",
+  "type": "area-scan",
+  "geometry": {
+    "type": "Point",
+    "coordinates": [34.951, 31.011]
+  },
+  "requestId": "5f1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e71"
+}

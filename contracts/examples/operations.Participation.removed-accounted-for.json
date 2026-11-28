@@ -1,0 +1,17 @@
+{
+  "participationId": "3a1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e21",
+  "incidentId": "0b8f4f0a-5f0e-4c2b-9d7e-1a2b3c4d5e01",
+  "displayName": "Searcher Casual 1",
+  "state": "removed",
+  "trustLevel": "casual",
+  "isSimulated": true,
+  "qualifications": ["medical"],
+  "version": 7,
+  "endReason": "removed",
+  "teamId": "7b1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e31",
+  "accountedFor": {
+    "note": "Found at the trailhead",
+    "by": "client:simulator",
+    "at": "2026-11-28T09:00:00.000Z"
+  }
+}
