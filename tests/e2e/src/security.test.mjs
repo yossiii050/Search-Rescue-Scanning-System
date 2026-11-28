@@ -83,7 +83,13 @@ before(async () => {
 
 describe('(a) every endpoint of every spec', () => {
   // Operations a Casual user may reach (authenticated only, or a capability of the Casual bundle). The body is empty, so nothing is written.
-  const allowedForCasual = new Set(['GET /v1/me', 'POST /v1/telemetry/batches']);
+  const allowedForCasual = new Set([
+    'GET /v1/me',
+    'POST /v1/telemetry/batches',
+    // Casual holds subjects.view.basic (the non-sensitive subject data, FR-1006).
+    'GET /v1/incidents/{incidentId}/subjects',
+    'GET /v1/subjects/{subjectId}/photo',
+  ]);
   // Operations of later sprints that no service serves yet (priority events and the downlink): they answer 404 and never 2xx.
   const notYetServed = new Set([
     'POST /v1/telemetry/priority-events',

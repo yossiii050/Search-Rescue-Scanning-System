@@ -6,7 +6,8 @@
   "type": "module",
   "scripts": {
     "e2e": "node --test --test-concurrency=1 --test-timeout=900000 src/faults.test.mjs",
-    "e2e:security": "node --test --test-concurrency=1 --test-timeout=1800000 src/security.test.mjs"
+    "e2e:security": "node --test --test-concurrency=1 --test-timeout=1800000 src/security.test.mjs",
+    "e2e:incidents": "node --test --test-concurrency=1 --test-timeout=900000 src/incidents.test.mjs"
   },
   "dependencies": {
     "@microsoft/signalr": "10.0.11",

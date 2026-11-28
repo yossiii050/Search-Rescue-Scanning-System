@@ -1,0 +1,33 @@
+name: e2e-incidents
+
+# End-to-end tests of Sprint 5 (S5-20) on the compose `services` profile built from source: the event log per type (FR-902), the separation of
+# sensitive subject data (FR-1006), isolation of two incidents (FR-215), and the effects of a closure (FR-214). They take several minutes, so they
+# run nightly and on demand, not on every pull request.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 4 * * *'
+
+permissions:
+  contents: read
+
+jobs:
+  incidents:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci --workspace @sar/e2e --include-workspace-root
+      - name: Start the stack
+        run: docker compose -f deploy/compose/compose.yaml --profile services up -d --build --wait --wait-timeout 300
+      - name: Incident, privacy, and log tests
+        run: npm run e2e:incidents -w @sar/e2e
+      - name: Logs of the services on failure
+        if: failure()
+        run: docker compose -f deploy/compose/compose.yaml --profile services logs --no-color --tail 300
+      - name: Stop the stack
+        if: always()
+        run: docker compose -f deploy/compose/compose.yaml --profile services down --volumes
