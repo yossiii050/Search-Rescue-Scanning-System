@@ -1,5 +1,22 @@
 import { createContext, useContext, useSyncExternalStore, type ReactNode } from 'react';
 import { createStore, type StoreApi } from 'zustand/vanilla';
+import type { GeoJsonPolygon } from '../lib/polygon-geometry';
+
+/**
+ * Active map polygon draw or edit request (S6-20). Opaque `purpose` tag lets callers
+ * distinguish workflows without `shared/ui-state` knowing any feature.
+ */
+interface PolygonDraftMode {
+  readonly purpose: string;
+  readonly initialPolygon?: GeoJsonPolygon | undefined;
+}
+
+/** Confirmed polygon returned by the map drawing tool, with a monotonic id. */
+interface PolygonDraftResult {
+  readonly purpose: string;
+  readonly polygon: GeoJsonPolygon;
+  readonly id: number;
+}
 
 /**
  * UI-only state that several features share (conventions §4): never mixed with the live incident
@@ -15,6 +32,10 @@ export interface UiState {
    * counter, so asking for the same target again is a new request. Nothing until the first one.
    */
   cameraRequest: CameraRequest | undefined;
+  /** Active polygon draw/edit mode on the map, or `undefined` when idle (S6-20). */
+  polygonDraw: PolygonDraftMode | undefined;
+  /** Last confirmed polygon from the map drawing tool, cleared once consumed (S6-20). */
+  polygonResult: PolygonDraftResult | undefined;
 }
 
 interface CameraRequest {
@@ -28,7 +49,15 @@ export interface UiActions {
   select(target: string | undefined): void;
   /** Ask the map to frame a target (FR-711). The map decides how; a repeat request frames it again. */
   focus(target: string): void;
-  /** Clear incident-scoped UI state (selection and camera requests) when switching incidents (FR-710). */
+  /** Enter map polygon draw or edit mode (S6-20). */
+  startPolygonDraw(mode: PolygonDraftMode): void;
+  /** Complete the active polygon draw/edit mode and publish the confirmed GeoJSON Polygon (S6-20). */
+  completePolygonDraw(polygon: GeoJsonPolygon): void;
+  /** Cancel the active polygon draw/edit mode without producing a result (S6-20). */
+  cancelPolygonDraw(): void;
+  /** Clear the last confirmed polygon result after a consumer has read it (S6-20). */
+  clearPolygonResult(): void;
+  /** Clear incident-scoped UI state (selection, camera requests, active polygon draft) when switching incidents (FR-710). */
   resetForIncident(): void;
 }
 
@@ -38,10 +67,13 @@ export interface UiStore {
 }
 
 export function createUiStore(): UiStore {
+  let nextPolygonResultId = 0;
   const store = createStore<UiState>(() => ({
     layerVisibility: {},
     selection: undefined,
     cameraRequest: undefined,
+    polygonDraw: undefined,
+    polygonResult: undefined,
   }));
   return {
     store,
@@ -64,11 +96,52 @@ export function createUiStore(): UiStore {
           cameraRequest: { target, id: (state.cameraRequest?.id ?? 0) + 1 },
         }));
       },
+      startPolygonDraw(mode) {
+        store.setState((state) => ({
+          ...state,
+          polygonDraw: mode,
+          polygonResult: undefined,
+        }));
+      },
+      completePolygonDraw(polygon) {
+        store.setState((state) => {
+          if (!state.polygonDraw) return state;
+          nextPolygonResultId += 1;
+          return {
+            ...state,
+            polygonDraw: undefined,
+            polygonResult: {
+              purpose: state.polygonDraw.purpose,
+              polygon,
+              id: nextPolygonResultId,
+            },
+          };
+        });
+      },
+      cancelPolygonDraw() {
+        store.setState((state) =>
+          state.polygonDraw === undefined ? state : { ...state, polygonDraw: undefined },
+        );
+      },
+      clearPolygonResult() {
+        store.setState((state) =>
+          state.polygonResult === undefined ? state : { ...state, polygonResult: undefined },
+        );
+      },
       resetForIncident() {
         store.setState((state) =>
-          state.selection === undefined && state.cameraRequest === undefined
+          state.selection === undefined &&
+          state.cameraRequest === undefined &&
+          state.polygonDraw === undefined &&
+          state.polygonResult === undefined
             ? state
-            : { ...state, selection: undefined, cameraRequest: undefined },
+            : {
+                ...state,
+                selection: undefined,
+                cameraRequest: undefined,
+                polygonDraw: undefined,
+                polygonResult: undefined,
+              },
         );
       },
     },

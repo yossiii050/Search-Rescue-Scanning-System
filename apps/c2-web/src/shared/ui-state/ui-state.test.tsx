@@ -121,3 +121,52 @@ describe('UI state in React', () => {
     expect(() => render(<Probe />)).toThrow('UiStateProvider');
   });
 });
+
+describe('polygon draw mode (S6-20)', () => {
+  const samplePolygon = {
+    type: 'Polygon' as const,
+    coordinates: [
+      [
+        [34.95, 31.01] as const,
+        [34.96, 31.01] as const,
+        [34.96, 31.02] as const,
+        [34.95, 31.01] as const,
+      ],
+    ],
+  };
+
+  test('starts, completes with monotonic id, and clears polygon results', () => {
+    const { store, actions } = createUiStore();
+    expect(store.getState().polygonDraw).toBeUndefined();
+    expect(store.getState().polygonResult).toBeUndefined();
+
+    actions.startPolygonDraw({ purpose: 'create-task' });
+    expect(store.getState().polygonDraw).toEqual({ purpose: 'create-task' });
+
+    actions.completePolygonDraw(samplePolygon);
+    expect(store.getState().polygonDraw).toBeUndefined();
+    expect(store.getState().polygonResult).toEqual({
+      purpose: 'create-task',
+      polygon: samplePolygon,
+      id: 1,
+    });
+
+    actions.clearPolygonResult();
+    expect(store.getState().polygonResult).toBeUndefined();
+  });
+
+  test('cancelling clears active draw mode without emitting a result; resetForIncident clears both', () => {
+    const { store, actions } = createUiStore();
+    actions.startPolygonDraw({ purpose: 'edit-task:t1', initialPolygon: samplePolygon });
+    actions.cancelPolygonDraw();
+    expect(store.getState().polygonDraw).toBeUndefined();
+    expect(store.getState().polygonResult).toBeUndefined();
+
+    actions.startPolygonDraw({ purpose: 'create-task' });
+    actions.completePolygonDraw(samplePolygon);
+    actions.startPolygonDraw({ purpose: 'edit-task:t1', initialPolygon: samplePolygon });
+    actions.resetForIncident();
+    expect(store.getState().polygonDraw).toBeUndefined();
+    expect(store.getState().polygonResult).toBeUndefined();
+  });
+});
