@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router';
-import { hasC2Access } from '../model/capabilities';
+import { hasC2Access, hasCapability } from '../model/capabilities';
 import { useAuthSelector, useAuthStore } from './auth-context';
 import styles from './auth-screens.module.css';
 import { NoC2AccessScreen } from './no-c2-access-screen';
@@ -16,7 +16,7 @@ export interface AuthGateProps {
  * - When auth is `'disabled'` (local mock fixture / dev-token mode), renders children directly.
  * - When `'unauthenticated'`, redirects to Keycloak OIDC login preserving the requested route.
  * - When `'revoked'`, displays the general revoked/idle notice without details.
- * - When `'authenticated'` without `c2.view`, renders only `NoC2AccessScreen`.
+ * - When `'authenticated'` without `c2.view` and without `users.view`, renders only `NoC2AccessScreen`.
  * - Tracks user activity (pointer/keyboard) to reset the 8 h idle timer (NFR-603 AC 1).
  */
 export function AuthGate({ children }: AuthGateProps) {
@@ -74,7 +74,9 @@ export function AuthGate({ children }: AuthGateProps) {
     );
   }
 
-  if (!hasC2Access(me)) {
+  // A System Administrator holds no `c2.view` but must reach the user administration to assign roles (FR-104, FR-108); the routes
+  // below keep the incident screens behind `c2.view`.
+  if (!hasC2Access(me) && !hasCapability(me, 'users.view')) {
     return <NoC2AccessScreen />;
   }
 
