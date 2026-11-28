@@ -36,6 +36,21 @@ public interface IParticipationService
     Task<ParticipationResult> CreateSimulatedAsync(Guid incidentId, CreateSimulatedParticipationRequest request, string createdBy, CancellationToken cancellationToken);
 
     Task<ParticipationResult> ChangeStateAsync(Guid participationId, ChangeParticipationStateRequest request, string changedBy, CancellationToken cancellationToken);
+
+    /// <summary><c>pending-approval</c> to <c>awaiting-team</c> (FR-305 AC 3).</summary>
+    Task<ParticipationResult> ApproveAsync(Guid participationId, ApproveParticipationRequest request, string actor, CancellationToken cancellationToken);
+
+    /// <summary><c>pending-approval</c> to <c>rejected</c> (FR-305 AC 5).</summary>
+    Task<ParticipationResult> RejectAsync(Guid participationId, RejectParticipationRequest request, string actor, CancellationToken cancellationToken);
+
+    /// <summary>Any non-terminal state to <c>checked-out</c> with <c>endReason = released</c> (FR-318).</summary>
+    Task<ParticipationResult> ReleaseAsync(Guid participationId, ReleaseParticipationRequest request, string actor, CancellationToken cancellationToken);
+
+    /// <summary>Any non-terminal state to <c>removed</c> (FR-319).</summary>
+    Task<ParticipationResult> RemoveAsync(Guid participationId, RemoveParticipationRequest request, string actor, CancellationToken cancellationToken);
+
+    /// <summary>Marks a removed participation accounted for, with a mandatory note (FR-212 AC 2).</summary>
+    Task<ParticipationResult> MarkAccountedForAsync(Guid participationId, MarkAccountedForRequest request, string actor, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -62,4 +77,11 @@ public static class ParticipationReasonCodes
     public const string TransitionNotAllowed = "participation.transition-not-allowed";
     public const string VersionConflict = "concurrency.version-conflict";
     public const string NotAcceptingJoins = "incident.not-accepting-joins";
+    public const string TeamRequired = "participation.team-required";
+    public const string NotPending = "participation.not-pending";
+    public const string Terminal = "participation.terminal";
+    public const string NotRemoved = "participation.not-removed";
+    public const string AlreadyAccountedFor = "participation.already-accounted-for";
+    public const string NotApproved = "participation.not-approved";
+    public const string CasualMustStayInTeam = "participation.casual-must-stay-in-team";
 }

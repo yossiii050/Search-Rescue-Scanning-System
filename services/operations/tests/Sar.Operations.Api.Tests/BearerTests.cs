@@ -18,6 +18,25 @@ public sealed class BearerTests(InfrastructureFixture infra)
         return (factory, tokens);
     }
 
+    /// <summary>Spec operations of ICD-004 v0.5 that later Sprint 6 tasks serve (S6-03 to S6-05); each task removes its entries.</summary>
+    private static readonly string[] NotYetServed =
+    [
+        "PUT /v1/participations/{participationId}/team",
+        "POST /v1/incidents/{incidentId}/teams",
+        "PATCH /v1/teams/{teamId}",
+        "PUT /v1/teams/{teamId}/leader",
+        "POST /v1/teams/{teamId}/invitations",
+        "POST /v1/team-invitations/{invitationId}/response",
+        "POST /v1/incidents/{incidentId}/tasks",
+        "PATCH /v1/tasks/{taskId}",
+        "POST /v1/tasks/{taskId}/close",
+        "POST /v1/tasks/{taskId}/suspend",
+        "POST /v1/tasks/{taskId}/assignments",
+        "POST /v1/assignments/{assignmentId}/cancel",
+        "POST /v1/assignments/{assignmentId}/response",
+        "POST /v1/assignments/{assignmentId}/outcome",
+    ];
+
     [Fact]
     public async Task Every_endpoint_of_the_spec_rejects_a_missing_malformed_expired_or_foreign_token_an_unknown_user_and_a_blocked_user_without_a_change()
     {
@@ -26,7 +45,7 @@ public sealed class BearerTests(InfrastructureFixture infra)
         using var stranger = new TestTokenIssuer();
         using var client = factory.CreateClient();
 
-        var violations = await BearerMatrix.RunAsync(client, factory.Services, tokens, stranger, factory.ConnectionString, "operations");
+        var violations = await BearerMatrix.RunAsync(client, factory.Services, tokens, stranger, factory.ConnectionString, "operations", NotYetServed);
 
         Assert.Empty(violations);
     }
