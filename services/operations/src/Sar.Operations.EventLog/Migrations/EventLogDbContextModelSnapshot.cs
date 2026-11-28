@@ -173,6 +173,21 @@ namespace Sar.Operations.EventLog.Migrations
 
                     b.ToTable("requests", "eventlog");
                 });
+
+            modelBuilder.Entity("Sar.Operations.EventLog.ProcessedEventRow", b =>
+                {
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("event_id");
+
+                    b.Property<DateTimeOffset>("ProcessedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("processed_at");
+
+                    b.HasKey("EventId");
+
+                    b.ToTable("processed_events", "eventlog");
+                });
 #pragma warning restore 612, 618
         }
     }

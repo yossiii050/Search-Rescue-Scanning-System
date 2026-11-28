@@ -35,7 +35,7 @@ public sealed class EventSubjectsTests
     [Fact]
     public void Known_streams_match_the_contracts()
     {
-        Assert.Equal(["TELEMETRY", "COVERAGE", "OPERATIONS", "IDENTITY"], StreamDefinition.Known.Select(s => s.Name));
+        Assert.Equal(["TELEMETRY", "COVERAGE", "OPERATIONS", "IDENTITY", "SUBJECT_VAULT"], StreamDefinition.Known.Select(s => s.Name));
         Assert.Equal(TimeSpan.FromDays(30), StreamDefinition.Operations.MaxAge);
         Assert.Equal("sar.telemetry.>", StreamDefinition.Telemetry.Subjects);
     }

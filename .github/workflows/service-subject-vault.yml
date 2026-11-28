@@ -1,0 +1,26 @@
+name: subject-vault
+
+# subject-vault service (S5-10). Integration tests start PostgreSQL and NATS with Testcontainers.
+on:
+  pull_request:
+    paths:
+      - 'services/subject-vault/**'
+      - 'libs/**'
+      - 'contracts/**'
+      - 'Directory.*.props'
+      - 'global.json'
+      - '.editorconfig'
+      - '.github/workflows/service-subject-vault.yml'
+      - '.github/workflows/_dotnet-service.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  subject-vault:
+    uses: ./.github/workflows/_dotnet-service.yml
+    with:
+      path: services/subject-vault
+      solution: Sar.SubjectVault.sln
+      dockerfile: Dockerfile
+      context: .

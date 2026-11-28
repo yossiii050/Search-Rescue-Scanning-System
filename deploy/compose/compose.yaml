@@ -116,6 +116,7 @@ services:
       KC_PROXY_HEADERS: xforwarded
       KC_HOSTNAME_STRICT: 'false'
       SIMULATOR_CLIENT_SECRET: ${SIMULATOR_CLIENT_SECRET:-simulator_dev_secret}
+      REALTIME_GATEWAY_CLIENT_SECRET: ${REALTIME_GATEWAY_CLIENT_SECRET:-realtime_gateway_dev_secret}
       IDENTITY_ADMIN_CLIENT_SECRET: ${IDENTITY_ADMIN_CLIENT_SECRET:-identity_admin_dev_secret}
     volumes:
       - ../keycloak/realm-sar.json:/opt/keycloak/data/import/realm-sar.json:ro
@@ -287,6 +288,16 @@ services:
       dockerfile: services/realtime-gateway/Dockerfile
     depends_on:
       nats: { condition: service_healthy }
+      operations: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
+    environment:
+      <<: *dotnet-env
+      # Incident lookup on a cache miss (OQ-035): the gateway asks operations with its own client credentials (ICD-002 section 2.2 rule 3).
+      Sar__RealtimeGateway__Lookup__OperationsBaseUrl: http://operations:8080
+      Sar__RealtimeGateway__Lookup__TokenEndpoint: http://keycloak:8080/auth/realms/sar/protocol/openid-connect/token
+      Sar__RealtimeGateway__Lookup__ClientId: realtime-gateway
+      Sar__RealtimeGateway__Lookup__ClientSecret: ${REALTIME_GATEWAY_CLIENT_SECRET:-realtime_gateway_dev_secret}
+      Sar__RealtimeGateway__Lookup__TokenPublicOrigin: http://localhost:${EDGE_PORT:-5000}
     healthcheck: *service-health
 
   simulator:
