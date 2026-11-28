@@ -44,6 +44,8 @@ jobs:
         run: docker compose -f deploy/compose/compose.yaml --profile services up -d --build --wait --wait-timeout 300
       - name: Smoke test
         run: node tools/demo/src/smoke.mjs
+      - name: Incident management demo (S5-19)
+        run: node tools/demo/src/incident-demo.mjs
       - name: Logs of the services on failure
         if: failure()
         run: docker compose -f deploy/compose/compose.yaml --profile services logs --no-color --tail 200

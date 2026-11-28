@@ -155,3 +155,44 @@ export async function completeFirstLogin(userId, password) {
   });
   if (reset.status !== 204) throw new Error(`password change answered ${reset.status}`);
 }
+
+/**
+ * A user with a global role, as the Sprint 5 demo needs them (S5-19): the seeded administrator does its first login (what a person does), the user is
+ * registered, provisioned by its first `/v1/me`, and given the role through the identity API; the role is waited for on the user's own token.
+ * Returns the credentials and a function that gets a fresh access token.
+ */
+export async function provisionUser(role, label) {
+  const unique = `${Date.now().toString(36)}${Math.floor(Math.random() * 1000)}`;
+  const password = 'Demo-Pass-Correct-1';
+  const adminId = await userIdOf(seededAdmin.username);
+  if (adminId) {
+    // On a rerun the temporary password no longer exists; the permanent one is set again, which is harmless.
+    await completeFirstLogin(adminId, seededAdmin.password);
+  }
+  const grantOf = async (username, pw) => {
+    const grant = await passwordGrant(username, pw);
+    if (grant.status !== 200) throw new Error(`login of ${username} answered ${grant.status}`);
+    return grant.body.access_token;
+  };
+  const username = `${label}-${unique}`;
+  const phone = `+97254${String(Math.floor(1000000 + Math.random() * 8999999))}`;
+  const userId = await registerUser(username, `${label} ${unique}`, phone, password);
+  const token = await grantOf(username, password);
+  await apiAs(token, 'GET', '/v1/me'); // provisions the profile (Casual, no roles)
+  if (role) {
+    const adminToken = await grantOf(seededAdmin.username, seededAdmin.password);
+    const user = (await apiAs(adminToken, 'GET', `/v1/users/${userId}`)).data;
+    const assigned = await apiAs(adminToken, 'PUT', `/v1/users/${userId}/roles`, {
+      roles: [role],
+      expectedVersion: user.version,
+    });
+    if (assigned.status !== 200) throw new Error(`role assignment answered ${assigned.status}`);
+    const deadline = Date.now() + 15_000;
+    while (Date.now() < deadline) {
+      const me = await apiAs(await grantOf(username, password), 'GET', '/v1/me');
+      if (me.data?.user?.globalRoles?.includes(role)) break;
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+  }
+  return { username, userId, token: () => grantOf(username, password) };
+}
