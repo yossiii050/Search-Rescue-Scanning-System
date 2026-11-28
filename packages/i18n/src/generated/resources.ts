@@ -21,7 +21,7 @@ export const languages: readonly LanguageInfo[] = [
   }
 ];
 
-export const namespaces: readonly string[] = ["administration","app-shell","auth","codes","common","incidents","map-rendering","panels"];
+export const namespaces: readonly string[] = ["administration","app-shell","auth","codes","common","event-log","incidents","map-rendering","panels"];
 
 export const resources: Record<string, Record<string, Record<string, unknown>>> = {
   "en": {
@@ -529,6 +529,60 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
     },
     "common": {
       "appName": "SAR Coverage C2"
+    },
+    "event-log": {
+      "title": "Event log",
+      "loading": "Loading event log…",
+      "empty": "No log entries match the current filters.",
+      "loadOlder": "Load older entries",
+      "actions": {
+        "cancel": "Cancel",
+        "saving": "Saving…"
+      },
+      "filters": {
+        "label": "Filter event log",
+        "actor": "Actor",
+        "from": "From (UTC)",
+        "to": "To (UTC)",
+        "clear": "Clear filters"
+      },
+      "manual": {
+        "addButton": "Add entry",
+        "textLabel": "Entry text",
+        "pickOnMap": "Pick location on map",
+        "pickingOnMap": "Click on the map…",
+        "latLabel": "Latitude (optional)",
+        "lonLabel": "Longitude (optional)",
+        "refKindLabel": "Related entity (optional)",
+        "refIdLabel": "Entity",
+        "refNone": "None",
+        "refKinds": {
+          "subject": "Subject",
+          "referencePoint": "Reference point",
+          "participation": "Participant"
+        },
+        "submit": "Add log entry"
+      },
+      "correction": {
+        "button": "Correct",
+        "label": "Correction for entry #{{seq}}",
+        "submit": "Append correction"
+      },
+      "links": {
+        "correctsSeq": "Corrects #{{seq}}",
+        "correctsId": "Corrects {{id}}",
+        "correctedBy": "Corrected by {{seqs}}"
+      },
+      "details": {
+        "changeItem": "{{field}}: {{oldValue}} → {{newValue}}",
+        "sensitiveFields": "Changed sensitive fields: {{fields}}",
+        "sensitiveFieldsAt": "Changed sensitive fields: {{fields}} ({{time}})",
+        "closeOverridden": "{{reason}} — Unaccounted: {{names}}"
+      },
+      "errors": {
+        "textRequired": "Entry text is required.",
+        "locationInvalid": "Enter valid latitude (-90 to 90) and longitude (-180 to 180)."
+      }
     },
     "incidents": {
       "list": {
@@ -1270,6 +1324,60 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
     },
     "common": {
       "appName": "מרכז שליטה: כיסוי חיפוש"
+    },
+    "event-log": {
+      "title": "יומן אירועים",
+      "loading": "טוען יומן אירועים…",
+      "empty": "אין רשומות התואמות לסינון הנוכחי.",
+      "loadOlder": "טעינת רשומות ישנות יותר",
+      "actions": {
+        "cancel": "ביטול",
+        "saving": "שומר…"
+      },
+      "filters": {
+        "label": "סינון יומן אירועים",
+        "actor": "מבצע",
+        "from": "מתאריך/שעה (UTC)",
+        "to": "עד תאריך/שעה (UTC)",
+        "clear": "ניקוי סינון"
+      },
+      "manual": {
+        "addButton": "הוספת רשומה",
+        "textLabel": "תוכן הרשומה",
+        "pickOnMap": "בחירת מיקום על המפה",
+        "pickingOnMap": "לחצו על המפה…",
+        "latLabel": "קו רוחב (אופציונלי)",
+        "lonLabel": "קו אורך (אופציונלי)",
+        "refKindLabel": "ישות קשורה (אופציונלי)",
+        "refIdLabel": "ישות",
+        "refNone": "ללא",
+        "refKinds": {
+          "subject": "נעדר",
+          "referencePoint": "נקודת ייחוס",
+          "participation": "משתתף"
+        },
+        "submit": "הוסף רשומה"
+      },
+      "correction": {
+        "button": "תיקון",
+        "label": "תיקון לרשומה #{{seq}}",
+        "submit": "הוסף תיקון"
+      },
+      "links": {
+        "correctsSeq": "מתקן את #{{seq}}",
+        "correctsId": "מתקן את {{id}}",
+        "correctedBy": "תוקן על ידי {{seqs}}"
+      },
+      "details": {
+        "changeItem": "{{field}}: {{oldValue}} ← {{newValue}}",
+        "sensitiveFields": "שדות רגישים שעודכנו: {{fields}}",
+        "sensitiveFieldsAt": "שדות רגישים שעודכנו: {{fields}} ({{time}})",
+        "closeOverridden": "{{reason}} — לא אותרו ביציאה: {{names}}"
+      },
+      "errors": {
+        "textRequired": "יש להזין תוכן לרשומה.",
+        "locationInvalid": "יש להזין קו רוחב (90- עד 90) וקו אורך (180- עד 180) תקינים."
+      }
     },
     "incidents": {
       "list": {

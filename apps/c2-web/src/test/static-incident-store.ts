@@ -38,6 +38,8 @@ export function createStaticIncidentStore(
     referencePointIds: [],
     subjects: {},
     subjectIds: [],
+    liveLogEntries: [],
+    operationsSnapshotCount: 0,
     coverage: undefined,
     streams: {
       telemetry: idle,
