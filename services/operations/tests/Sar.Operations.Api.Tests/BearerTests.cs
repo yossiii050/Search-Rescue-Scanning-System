@@ -21,12 +21,6 @@ public sealed class BearerTests(InfrastructureFixture infra)
     /// <summary>Spec operations of ICD-004 v0.5 that later Sprint 6 tasks serve (S6-03 to S6-05); each task removes its entries.</summary>
     private static readonly string[] NotYetServed =
     [
-        "PUT /v1/participations/{participationId}/team",
-        "POST /v1/incidents/{incidentId}/teams",
-        "PATCH /v1/teams/{teamId}",
-        "PUT /v1/teams/{teamId}/leader",
-        "POST /v1/teams/{teamId}/invitations",
-        "POST /v1/team-invitations/{invitationId}/response",
         "POST /v1/incidents/{incidentId}/tasks",
         "PATCH /v1/tasks/{taskId}",
         "POST /v1/tasks/{taskId}/close",

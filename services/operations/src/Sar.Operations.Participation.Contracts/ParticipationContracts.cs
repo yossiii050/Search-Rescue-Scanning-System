@@ -84,4 +84,58 @@ public static class ParticipationReasonCodes
     public const string AlreadyAccountedFor = "participation.already-accounted-for";
     public const string NotApproved = "participation.not-approved";
     public const string CasualMustStayInTeam = "participation.casual-must-stay-in-team";
+    public const string TeamNotFound = "team.not-found";
+    public const string InvitationNotFound = "team-invitation.not-found";
+    public const string TeamNameTaken = "team.name-taken";
+    public const string LeaderNotQualified = "team.leader-not-qualified";
+    public const string LeaderAlreadyAppointed = "team.leader-already-appointed";
+    public const string MemberOfOtherTeam = "team.member-of-other-team";
+    public const string InvitationPending = "team.invitation-pending";
+}
+
+/// <summary>Outcome of a team command: the team or the participation, or a rejection (ICD-004 section 1.15).</summary>
+public sealed record TeamResult(Team? Team, ParticipationModel? Participation, int Status, string? ReasonCode, VersionConflictData? Conflict)
+{
+    public static TeamResult Ok(Team team, int status = 200) => new(team, null, status, null, null);
+
+    public static TeamResult Ok(ParticipationModel participation) => new(null, participation, 200, null, null);
+
+    public static TeamResult Rejected(int status, string reasonCode) => new(null, null, status, reasonCode, null);
+
+    public static TeamResult VersionConflict(VersionConflictData data) => new(null, null, 409, ParticipationReasonCodes.VersionConflict, data);
+}
+
+/// <summary>What the API needs to authorize a command on a team or invitation.</summary>
+/// <param name="TeamId">Team id.</param>
+/// <param name="IncidentId">Incident of the team.</param>
+/// <param name="InviteeIsSimulated">For an invitation: whether the invited participation is simulated (the respondent rule, ICD-004 section 1.15).</param>
+public sealed record TeamInfo(Guid TeamId, Guid IncidentId, bool InviteeIsSimulated = false);
+
+/// <summary>Teams and their membership (FR-309 to FR-315, ADR-0024 rules 2 to 6). Teams live in the Participation module.</summary>
+public interface ITeamService
+{
+    Task<TeamInfo?> FindAsync(Guid teamId, CancellationToken cancellationToken);
+
+    Task<TeamInfo?> FindByInvitationAsync(Guid invitationId, CancellationToken cancellationToken);
+
+    Task<TeamResult> CreateAsync(Guid incidentId, CreateTeamRequest request, string actor, CancellationToken cancellationToken);
+
+    Task<TeamResult> EditAsync(Guid teamId, EditTeamRequest request, string actor, CancellationToken cancellationToken);
+
+    Task<TeamResult> AppointLeaderAsync(Guid teamId, AppointLeaderRequest request, string actor, CancellationToken cancellationToken);
+
+    Task<TeamResult> InviteAsync(Guid teamId, InviteToTeamRequest request, string actor, CancellationToken cancellationToken);
+
+    Task<TeamResult> RespondAsync(Guid invitationId, RespondToInvitationRequest request, string actor, CancellationToken cancellationToken);
+
+    /// <summary>Direct move by C2 (FR-313); <c>request.TeamId</c> is a guid string or JSON null.</summary>
+    Task<TeamResult> MoveParticipationAsync(Guid participationId, ChangeParticipationTeamRequest request, string actor, CancellationToken cancellationToken);
+}
+
+/// <summary>Read access to teams for other modules and the snapshot (public interface, ADR-0002 rule 3).</summary>
+public interface ITeamDirectory
+{
+    Task<Team?> GetAsync(Guid teamId, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<Team>> ListAsync(Guid incidentId, CancellationToken cancellationToken);
 }

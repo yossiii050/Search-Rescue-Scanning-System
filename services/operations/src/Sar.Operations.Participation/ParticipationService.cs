@@ -183,7 +183,8 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
 
         try
         {
-            await SaveWithEventAsync(record, isNew: false, now, changedBy, LogEntryTypes.ParticipationStateChanged, LogEntryDraft.ChangesData(("state", previousState, request.TargetState)), cancellationToken).ConfigureAwait(false);
+            var (teams, extraLogs) = ParticipationStates.IsTerminal(record.State) ? await LeftEffectsAsync(record, changedBy, now, cancellationToken).ConfigureAwait(false) : ([], []);
+            await SaveWithEventAsync(record, isNew: false, now, changedBy, LogEntryTypes.ParticipationStateChanged, LogEntryDraft.ChangesData(("state", previousState, request.TargetState)), cancellationToken, null, teams, extraLogs).ConfigureAwait(false);
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -329,7 +330,8 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
         record.Version++;
         try
         {
-            await SaveWithEventAsync(record, isNew: false, now, actor, logType, LogEntryDraft.EmptyData, cancellationToken, logText).ConfigureAwait(false);
+            var (teams, extraLogs) = ParticipationStates.IsTerminal(record.State) ? await LeftEffectsAsync(record, actor, now, cancellationToken).ConfigureAwait(false) : ([], []);
+            await SaveWithEventAsync(record, isNew: false, now, actor, logType, LogEntryDraft.EmptyData, cancellationToken, logText, teams, extraLogs).ConfigureAwait(false);
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -378,19 +380,27 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
         })];
     }
 
-    private async Task SaveWithEventAsync(ParticipationRecord record, bool isNew, DateTimeOffset now, string actor, string logType, System.Text.Json.JsonElement logData, CancellationToken cancellationToken, string? logText = null)
+    private async Task SaveWithEventAsync(
+        ParticipationRecord record, bool isNew, DateTimeOffset now, string actor, string logType, System.Text.Json.JsonElement logData, CancellationToken cancellationToken, string? logText = null,
+        IReadOnlyList<TeamRecord>? teams = null, IReadOnlyList<LogEntryDraft>? extraLogs = null)
     {
-        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
-        var seq = await OperationsSequence.NextAsync(db, record.IncidentId, cancellationToken).ConfigureAwait(false);
         if (isNew)
         {
             db.Participations.Add(record);
         }
 
-        db.AddToOutbox(UpdatedEvent(record, seq, now), time);
-        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        await log.AppendAsync(db, new LogEntryDraft(record.IncidentId, actor, logType, [new LogRef { Kind = "participation", Id = record.Id }], logData, logText), cancellationToken).ConfigureAwait(false);
-        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        var logs = new List<LogEntryDraft> { new(record.IncidentId, actor, logType, [new LogRef { Kind = "participation", Id = record.Id }], logData, logText) };
+        logs.AddRange(extraLogs ?? []);
+        await TeamService.CommitAsync(db, log, time, [record], teams ?? [], logs, now, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>The effects of a participation that ended on its team: invitations withdrawn, a led team becomes leaderless (FR-314 AC 2).</summary>
+    private async Task<(IReadOnlyList<TeamRecord> Teams, IReadOnlyList<LogEntryDraft> Logs)> LeftEffectsAsync(ParticipationRecord record, string actor, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var logs = new List<LogEntryDraft>();
+        var cause = record.EndReason is "released" or "removed" ? record.EndReason : "checked-out";
+        var teams = await TeamService.OnLeftAsync(db, record, cause, actor, now, logs, cancellationToken).ConfigureAwait(false);
+        return (teams, logs);
     }
 
     internal static EventEnvelope UpdatedEvent(ParticipationRecord r, long seq, DateTimeOffset now) => new()
