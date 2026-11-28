@@ -232,4 +232,23 @@ public sealed class FieldTests : IClassFixture<SimulatorFactory>
         Assert.False(model.HasTaskArea);
         Assert.True(area.Contains(model.Advance(TimeSpan.FromSeconds(2)).Position));
     }
+
+    // S6-09 AC 4 (ADR-0011, NFR-1101): locations reach the system only through the scanner interface; the field responder answers through ICD-004 and nothing else.
+    [Fact]
+    public void The_field_responder_uses_only_the_operations_client_and_no_location_type()
+    {
+        var root = AppContext.BaseDirectory;
+        while (root is not null && !File.Exists(Path.Combine(root, "simulator", "src", "Sar.Simulator.Api", "FieldResponder.cs")))
+        {
+            root = Path.GetDirectoryName(root);
+        }
+
+        var source = File.ReadAllText(Path.Combine(root!, "simulator", "src", "Sar.Simulator.Api", "FieldResponder.cs"));
+        foreach (var forbidden in new[] { "TelemetryClient", "LocationBatch", "LocationReport", "new HttpClient", "SimulatedLocationSource", ".Sample(" })
+        {
+            Assert.DoesNotContain(forbidden, source, StringComparison.Ordinal);
+        }
+
+        Assert.Contains("OperationsClient", source, StringComparison.Ordinal);
+    }
 }
