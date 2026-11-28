@@ -5,6 +5,8 @@
     <ProjectReference Include="..\Sar.Operations.Incident.Contracts\Sar.Operations.Incident.Contracts.csproj" />
     <ProjectReference Include="..\Sar.Operations.EventLog\Sar.Operations.EventLog.csproj" />
     <ProjectReference Include="..\Sar.Operations.EventLog.Contracts\Sar.Operations.EventLog.Contracts.csproj" />
+    <ProjectReference Include="..\Sar.Operations.Subject\Sar.Operations.Subject.csproj" />
+    <ProjectReference Include="..\Sar.Operations.Subject.Contracts\Sar.Operations.Subject.Contracts.csproj" />
     <ProjectReference Include="..\Sar.Operations.Participation\Sar.Operations.Participation.csproj" />
     <ProjectReference Include="..\Sar.Operations.Participation.Contracts\Sar.Operations.Participation.Contracts.csproj" />
     <ProjectReference Include="..\..\..\..\libs\hosting\src\Sar.Hosting\Sar.Hosting.csproj" />

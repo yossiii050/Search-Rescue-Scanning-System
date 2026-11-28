@@ -38,6 +38,10 @@ export function useOperationsClient(): OperationsApiClient | undefined {
   return useContext(CommandsContext).operations;
 }
 
+export function useSubjectVaultClient(): SubjectVaultApiClient | undefined {
+  return useContext(CommandsContext).subjectVault;
+}
+
 export function useCommandsClock(): Clock {
   return useContext(CommandsContext).clock;
 }

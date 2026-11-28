@@ -7,6 +7,10 @@
     <ProjectReference Include="..\Sar.Operations.Incident.Contracts\Sar.Operations.Incident.Contracts.csproj" />
     <ProjectReference Include="..\Sar.Operations.EventLog.Contracts\Sar.Operations.EventLog.Contracts.csproj" />
     <ProjectReference Include="..\Sar.Operations.Kernel\Sar.Operations.Kernel.csproj" />
+    <ProjectReference Include="..\..\..\..\libs\messaging\src\Sar.Messaging\Sar.Messaging.csproj" />
     <ProjectReference Include="..\..\..\..\libs\messaging\src\Sar.Messaging.Outbox\Sar.Messaging.Outbox.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Sar.Operations.Api.Tests" />
   </ItemGroup>
 </Project>

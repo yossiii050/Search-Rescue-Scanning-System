@@ -43,3 +43,23 @@
   padding: var(--space-4);
   color: var(--color-text-muted);
 }
+
+.dragHandle {
+  display: block;
+  inline-size: 1rem;
+  block-size: 1rem;
+  border-radius: 50%;
+  border: 2px solid var(--map-reference-point);
+  background: var(--color-accent);
+  cursor: grab;
+}
+
+.radiusHandle {
+  display: block;
+  inline-size: 1rem;
+  block-size: 1rem;
+  border-radius: var(--radius-1);
+  border: 2px solid var(--color-bg);
+  background: var(--map-search-area);
+  cursor: ew-resize;
+}

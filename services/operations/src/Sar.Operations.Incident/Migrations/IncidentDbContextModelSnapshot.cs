@@ -91,6 +91,10 @@ namespace Sar.Operations.Incident.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("changed_by");
 
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
                     b.Property<string>("CoverageSettingsHistory")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -114,6 +118,16 @@ namespace Sar.Operations.Incident.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("opened_at");
 
+                    b.Property<string>("Outcome")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("outcome");
+
+                    b.Property<string>("OutcomeText")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("outcome_text");
+
                     b.Property<double>("ReferenceLat")
                         .HasColumnType("double precision")
                         .HasColumnName("reference_lat");
@@ -121,6 +135,10 @@ namespace Sar.Operations.Incident.Migrations
                     b.Property<double>("ReferenceLon")
                         .HasColumnType("double precision")
                         .HasColumnName("reference_lon");
+
+                    b.Property<DateTimeOffset?>("SearchEndedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("search_ended_at");
 
                     b.Property<double>("SearchRadiusM")
                         .HasColumnType("double precision")

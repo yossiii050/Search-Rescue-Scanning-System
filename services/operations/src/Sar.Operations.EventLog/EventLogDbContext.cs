@@ -48,12 +48,22 @@ internal sealed class LogRequestRow
     public Guid EntryId { get; set; }
 }
 
+/// <summary>Event ids already turned into entries, so a redelivered bus event creates no second entry (ADR-0003 rule 3, ADR-0021 rule 7).</summary>
+internal sealed class ProcessedEventRow
+{
+    public Guid EventId { get; set; }
+
+    public DateTimeOffset ProcessedAt { get; set; }
+}
+
 /// <summary>Database of the Event Log module: schema <c>eventlog</c>, its own outbox, its own migrations. Used by this module only.</summary>
 internal sealed class EventLogDbContext(DbContextOptions<EventLogDbContext> options) : DbContext(options)
 {
     public const string Schema = "eventlog";
 
     public DbSet<LogEntryRow> Entries => Set<LogEntryRow>();
+
+    public DbSet<ProcessedEventRow> ProcessedEvents => Set<ProcessedEventRow>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -91,6 +101,13 @@ internal sealed class EventLogDbContext(DbContextOptions<EventLogDbContext> opti
             e.HasKey(x => x.RequestId);
             e.Property(x => x.RequestId).HasColumnName("request_id").ValueGeneratedNever();
             e.Property(x => x.EntryId).HasColumnName("entry_id");
+        });
+        modelBuilder.Entity<ProcessedEventRow>(e =>
+        {
+            e.ToTable("processed_events");
+            e.HasKey(x => x.EventId);
+            e.Property(x => x.EventId).HasColumnName("event_id").ValueGeneratedNever();
+            e.Property(x => x.ProcessedAt).HasColumnName("processed_at");
         });
         modelBuilder.AddOutbox();
     }

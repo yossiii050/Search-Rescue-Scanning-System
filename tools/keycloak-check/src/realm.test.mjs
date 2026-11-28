@@ -23,13 +23,14 @@ const profile = JSON.parse(
 );
 const attribute = (name) => profile.attributes.find((a) => a.name === name);
 
-test('realm sar with the five clients of D6', () => {
+test('realm sar with the clients of D6 and the gateway client of S5-12', () => {
   assert.equal(realm.realm, 'sar');
   assert.deepEqual(realm.clients.map((c) => c.clientId).sort(), [
     'c2-web',
     'field-test',
     'identity-admin',
     'mobile',
+    'realtime-gateway',
     'simulator',
   ]);
 });

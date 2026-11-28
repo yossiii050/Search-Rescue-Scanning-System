@@ -116,6 +116,7 @@ services:
       KC_PROXY_HEADERS: xforwarded
       KC_HOSTNAME_STRICT: 'false'
       SIMULATOR_CLIENT_SECRET: ${SIMULATOR_CLIENT_SECRET:-simulator_dev_secret}
+      REALTIME_GATEWAY_CLIENT_SECRET: ${REALTIME_GATEWAY_CLIENT_SECRET:-realtime_gateway_dev_secret}
       IDENTITY_ADMIN_CLIENT_SECRET: ${IDENTITY_ADMIN_CLIENT_SECRET:-identity_admin_dev_secret}
     volumes:
       - ../keycloak/realm-sar.json:/opt/keycloak/data/import/realm-sar.json:ro
@@ -171,6 +172,7 @@ services:
         }
         setup_db operations '${OPERATIONS_DB_OWNER_PASSWORD:-operations_owner_dev_password}' '${OPERATIONS_DB_APP_PASSWORD:-operations_app_dev_password}'
         setup_db identity '${IDENTITY_DB_OWNER_PASSWORD:-identity_owner_dev_password}' '${IDENTITY_DB_APP_PASSWORD:-identity_app_dev_password}'
+        setup_db subject_vault '${SUBJECT_VAULT_DB_OWNER_PASSWORD:-subject_vault_owner_dev_password}' '${SUBJECT_VAULT_DB_APP_PASSWORD:-subject_vault_app_dev_password}'
 
   # One-shot migration step of `operations` (ADR-0023): applies the migrations as the owner role, grants the runtime role, and exits.
   operations-migrate:
@@ -278,6 +280,36 @@ services:
       Sar__Identity__InitialAdministrator__TemporaryPassword: ${SAR_ADMIN_TEMP_PASSWORD:-Admin-Temp-Pass-1}
     healthcheck: *service-health
 
+  # The subject vault (Sprint 5, ADR-0022): the only service that stores the sensitive subject fields; own database and runtime role (ADR-0023).
+  subject-vault-migrate:
+    image: sar-subject-vault
+    profiles: [services, full]
+    build: &subject-vault-build
+      context: ../..
+      dockerfile: services/subject-vault/Dockerfile
+    command: ['--migrate']
+    restart: 'no'
+    depends_on:
+      db-init: { condition: service_completed_successfully }
+    environment:
+      <<: *dotnet-env
+      Sar__SubjectVault__Database__ConnectionString: Host=postgres;Port=5432;Database=subject_vault;Username=subject_vault_app;Password=${SUBJECT_VAULT_DB_APP_PASSWORD:-subject_vault_app_dev_password}
+      Sar__SubjectVault__Database__MigrationConnectionString: Host=postgres;Port=5432;Database=subject_vault;Username=subject_vault_owner;Password=${SUBJECT_VAULT_DB_OWNER_PASSWORD:-subject_vault_owner_dev_password}
+      Sar__SubjectVault__Database__RuntimeRole: subject_vault_app
+
+  subject-vault:
+    <<: *dotnet-service
+    image: sar-subject-vault
+    profiles: [services, full]
+    build: *subject-vault-build
+    depends_on:
+      subject-vault-migrate: { condition: service_completed_successfully }
+      nats: { condition: service_healthy }
+    environment:
+      <<: *dotnet-env
+      Sar__SubjectVault__Database__ConnectionString: Host=postgres;Port=5432;Database=subject_vault;Username=subject_vault_app;Password=${SUBJECT_VAULT_DB_APP_PASSWORD:-subject_vault_app_dev_password}
+    healthcheck: *service-health
+
   realtime-gateway:
     <<: *dotnet-service
     image: sar-realtime-gateway
@@ -287,6 +319,16 @@ services:
       dockerfile: services/realtime-gateway/Dockerfile
     depends_on:
       nats: { condition: service_healthy }
+      operations: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
+    environment:
+      <<: *dotnet-env
+      # Incident lookup on a cache miss (OQ-035): the gateway asks operations with its own client credentials (ICD-002 section 2.2 rule 3).
+      Sar__RealtimeGateway__Lookup__OperationsBaseUrl: http://operations:8080
+      Sar__RealtimeGateway__Lookup__TokenEndpoint: http://keycloak:8080/auth/realms/sar/protocol/openid-connect/token
+      Sar__RealtimeGateway__Lookup__ClientId: realtime-gateway
+      Sar__RealtimeGateway__Lookup__ClientSecret: ${REALTIME_GATEWAY_CLIENT_SECRET:-realtime_gateway_dev_secret}
+      Sar__RealtimeGateway__Lookup__TokenPublicOrigin: http://localhost:${EDGE_PORT:-5000}
     healthcheck: *service-health
 
   simulator:
@@ -324,9 +366,11 @@ services:
       realtime-gateway: { condition: service_healthy }
       simulator: { condition: service_healthy }
       identity: { condition: service_healthy }
+      subject-vault: { condition: service_healthy }
       keycloak: { condition: service_healthy }
     environment:
       <<: *dotnet-env
+      Sar__EdgeGateway__SubjectVaultBaseUrl: http://subject-vault:8080
       Sar__EdgeGateway__TelemetryBaseUrl: http://telemetry:8080
       Sar__EdgeGateway__CoverageBaseUrl: http://coverage:8080
       Sar__EdgeGateway__IdentityBaseUrl: http://identity:8080

@@ -3,8 +3,11 @@ import type {
   CoverageItem,
   CoverageStats,
   IncidentSummary,
+  LogEntry,
   ParticipantPosition,
   ParticipantSummary,
+  ReferencePoint,
+  Subject,
 } from '@sar/contracts';
 
 /**
@@ -28,12 +31,23 @@ export interface CoverageState {
   gaps?: CoverageGaps;
 }
 
-/** Everything the snapshots and deltas describe (no sequencing information). */
+/** Everything the snapshots and deltas describe (no sequencing information). Never holds sensitive subject fields (ADR-0022). */
 export interface IncidentData {
   incident: IncidentSummary | undefined;
   participants: Readonly<Record<string, Participant>>;
   /** Ids in first-seen order; the array is replaced only when the set of participants changes. */
   participantIds: readonly string[];
+  referencePoints: Readonly<Record<string, ReferencePoint>>;
+  /** Reference point ids in snapshot/arrival order. */
+  referencePointIds: readonly string[];
+  /** Non-sensitive subject fields at caller's tier (ICD-002 §4.2, ADR-0022). */
+  subjects: Readonly<Record<string, Subject>>;
+  /** Subject ids in snapshot/arrival order. */
+  subjectIds: readonly string[];
+  /** Live log entries received since the latest operations snapshot (ICD-002 §5.11). */
+  liveLogEntries: readonly LogEntry[];
+  /** Monotonic count of applied operations snapshots; used by EventLogPanel to reload after resync. */
+  operationsSnapshotCount: number;
   coverage: CoverageState | undefined;
 }
 
@@ -41,5 +55,11 @@ export const EMPTY_INCIDENT_DATA: IncidentData = {
   incident: undefined,
   participants: {},
   participantIds: [],
+  referencePoints: {},
+  referencePointIds: [],
+  subjects: {},
+  subjectIds: [],
+  liveLogEntries: [],
+  operationsSnapshotCount: 0,
   coverage: undefined,
 };

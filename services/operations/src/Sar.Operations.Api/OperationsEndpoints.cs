@@ -6,6 +6,7 @@ using Sar.Operations.EventLog.Contracts;
 using Sar.Operations.Incident.Contracts;
 using Sar.Operations.Kernel;
 using Sar.Operations.Participation.Contracts;
+using Sar.Operations.Subject.Contracts;
 using ParticipationModel = Sar.Contracts.Participation;
 
 namespace Sar.Operations.Api;
@@ -23,7 +24,19 @@ internal static class OperationsEndpoints
         endpoints.MapGet("/v1/incidents/{incidentId:guid}", GetIncidentAsync).RequireCapability(Capabilities.IncidentsView);
         endpoints.MapPatch("/v1/incidents/{incidentId:guid}", EditIncidentAsync).DeclareCapability(Capabilities.IncidentsEdit);
         endpoints.MapPut("/v1/incidents/{incidentId:guid}/search-area", ChangeSearchAreaAsync).DeclareCapability(Capabilities.IncidentsSearchareaEdit);
+        endpoints.MapPost("/v1/incidents/{incidentId:guid}/end-search", EndSearchAsync).DeclareCapability(Capabilities.IncidentsEndsearch);
+        endpoints.MapGet("/v1/incidents/{incidentId:guid}/accountability", GetAccountabilityAsync).DeclareCapability(Capabilities.AccountabilityView);
+        endpoints.MapPost("/v1/incidents/{incidentId:guid}/close", CloseIncidentAsync).DeclareCapability(Capabilities.IncidentsClose);
         endpoints.MapGet("/v1/catalogs", GetCatalogs).RequireCapability(Capabilities.C2View);
+
+        // Subjects and photos (ICD-004 section 1.10): non-sensitive fields only; sensitive fields live in subject-vault (ADR-0022).
+        endpoints.MapGet("/v1/incidents/{incidentId:guid}/subjects", ListSubjectsAsync).DeclareCapability(Capabilities.SubjectsViewBasic);
+        endpoints.MapPost("/v1/incidents/{incidentId:guid}/subjects", AddSubjectAsync).DeclareCapability(Capabilities.SubjectsManage);
+        endpoints.MapPatch("/v1/subjects/{subjectId:guid}", EditSubjectAsync).DeclareCapability(Capabilities.SubjectsManage);
+        endpoints.MapPost("/v1/subjects/{subjectId:guid}/resolve", ResolveSubjectAsync).DeclareCapability(Capabilities.SubjectsResolve);
+        endpoints.MapPut("/v1/subjects/{subjectId:guid}/photo", PutPhotoAsync).DeclareCapability(Capabilities.SubjectsManage);
+        endpoints.MapDelete("/v1/subjects/{subjectId:guid}/photo", DeletePhotoAsync).DeclareCapability(Capabilities.SubjectsManage);
+        endpoints.MapGet("/v1/subjects/{subjectId:guid}/photo", GetPhotoAsync).DeclareCapability(Capabilities.SubjectsViewBasic);
 
         // Reference points (ICD-004 section 1.9): the capability scope is the incident's mode, known after the lookup.
         endpoints.MapPost("/v1/incidents/{incidentId:guid}/reference-points", AddReferencePointAsync).DeclareCapability(Capabilities.IncidentsRefpointsManage);
@@ -161,6 +174,199 @@ internal static class OperationsEndpoints
     private static IResult GetCatalogs(IIncidentService incidents) =>
         Results.Json(incidents.GetCatalogs() with { LogEntryTypes = [.. LogEntryTypes.All] }, ContractJson.Options);
 
+    /// <summary>The caller's subject visibility in an incident's mode scope (FR-1001), or null when the caller holds neither tier.</summary>
+    private static SubjectViewer? ViewerOf(HttpContext http, string mode)
+    {
+        var evaluator = http.RequestServices.GetRequiredService<ICapabilityEvaluator>();
+        var scope = IncidentScope.Of(mode);
+        var extended = evaluator.Evaluate(http.User, Capabilities.SubjectsViewExtended, scope).Granted;
+        var basic = extended || evaluator.Evaluate(http.User, Capabilities.SubjectsViewBasic, scope).Granted;
+        return basic ? new SubjectViewer(extended, evaluator.Evaluate(http.User, Capabilities.C2View, scope).Granted) : null;
+    }
+
+    /// <summary>Capability check of a subject command in the mode scope of the subject's incident (404 first, then 401/403).</summary>
+    private static async Task<(Sar.Operations.Incident.Contracts.IncidentInfo? Incident, IResult? Failure)> SubjectScopeAsync(
+        Guid? incidentId, HttpContext http, Sar.Operations.Incident.Contracts.IIncidentDirectory directory, string capability, string notFoundReason, CancellationToken cancellationToken)
+    {
+        var incident = incidentId is { } id ? await directory.FindAsync(id, cancellationToken).ConfigureAwait(false) : null;
+        if (incident is null)
+        {
+            return (null, Problem(404, notFoundReason));
+        }
+
+        return CapabilityGuard.Check(http, capability, IncidentScope.Of(incident.Mode)) is { } denied ? (null, denied) : (incident, null);
+    }
+
+    private static async Task<IResult> ListSubjectsAsync(
+        Guid incidentId, HttpContext http, ISubjectService subjects, Sar.Operations.Incident.Contracts.IIncidentDirectory directory, CancellationToken cancellationToken)
+    {
+        if (CapabilityGuard.CheckHeldInAnyScope(http, Capabilities.SubjectsViewBasic) is { } early)
+        {
+            return early;
+        }
+
+        var (incident, failure) = await SubjectScopeAsync(incidentId, http, directory, Capabilities.SubjectsViewBasic, IncidentReasonCodes.NotFound, cancellationToken).ConfigureAwait(false);
+        if (failure is not null)
+        {
+            return failure;
+        }
+
+        var viewer = ViewerOf(http, incident!.Mode)!;
+        var (items, allResolved) = await subjects.ListAsync(incidentId, viewer, cancellationToken).ConfigureAwait(false);
+        return Results.Json(new SubjectList { Items = items, AllSubjectsResolved = allResolved }, ContractJson.Options);
+    }
+
+    private static async Task<IResult> AddSubjectAsync(
+        Guid incidentId, HttpContext http, ISubjectService subjects, Sar.Operations.Incident.Contracts.IIncidentDirectory directory, CancellationToken cancellationToken)
+    {
+        if (CapabilityGuard.CheckHeldInAnyScope(http, Capabilities.SubjectsManage) is { } early)
+        {
+            return early;
+        }
+
+        var request = await ReadAsync<CreateSubjectRequest>(http, cancellationToken).ConfigureAwait(false);
+        if (request is null)
+        {
+            return Problem(400, IncidentReasonCodes.SchemaInvalid);
+        }
+
+        var (incident, failure) = await SubjectScopeAsync(incidentId, http, directory, Capabilities.SubjectsManage, IncidentReasonCodes.NotFound, cancellationToken).ConfigureAwait(false);
+        return failure ?? ToResult(await subjects.AddAsync(incidentId, request, ActorOf(http), ViewerOf(http, incident!.Mode) ?? new SubjectViewer(false, false), cancellationToken).ConfigureAwait(false));
+    }
+
+    private static async Task<IResult> EditSubjectAsync(
+        Guid subjectId, HttpContext http, ISubjectService subjects, Sar.Operations.Incident.Contracts.IIncidentDirectory directory, CancellationToken cancellationToken)
+    {
+        if (CapabilityGuard.CheckHeldInAnyScope(http, Capabilities.SubjectsManage) is { } early)
+        {
+            return early;
+        }
+
+        JsonElement body;
+        try
+        {
+            using var document = await JsonDocument.ParseAsync(http.Request.Body, cancellationToken: cancellationToken).ConfigureAwait(false);
+            body = document.RootElement.Clone();
+        }
+        catch (Exception error) when (error is JsonException or InvalidOperationException or BadHttpRequestException)
+        {
+            return Problem(400, IncidentReasonCodes.SchemaInvalid);
+        }
+
+        var (incident, failure) = await SubjectScopeAsync(await subjects.FindIncidentAsync(subjectId, cancellationToken).ConfigureAwait(false), http, directory, Capabilities.SubjectsManage, "subject.not-found", cancellationToken).ConfigureAwait(false);
+        return failure ?? ToResult(await subjects.EditAsync(subjectId, body, ActorOf(http), ViewerOf(http, incident!.Mode) ?? new SubjectViewer(false, false), cancellationToken).ConfigureAwait(false));
+    }
+
+    private static async Task<IResult> ResolveSubjectAsync(
+        Guid subjectId, HttpContext http, ISubjectService subjects, Sar.Operations.Incident.Contracts.IIncidentDirectory directory, CancellationToken cancellationToken)
+    {
+        if (CapabilityGuard.CheckHeldInAnyScope(http, Capabilities.SubjectsResolve) is { } early)
+        {
+            return early;
+        }
+
+        var request = await ReadAsync<ResolveSubjectRequest>(http, cancellationToken).ConfigureAwait(false);
+        if (request is null)
+        {
+            return Problem(400, IncidentReasonCodes.SchemaInvalid);
+        }
+
+        var (incident, failure) = await SubjectScopeAsync(await subjects.FindIncidentAsync(subjectId, cancellationToken).ConfigureAwait(false), http, directory, Capabilities.SubjectsResolve, "subject.not-found", cancellationToken).ConfigureAwait(false);
+        return failure ?? ToResult(await subjects.ResolveAsync(subjectId, request, ActorOf(http), ViewerOf(http, incident!.Mode) ?? new SubjectViewer(false, true), cancellationToken).ConfigureAwait(false));
+    }
+
+    private static async Task<IResult> PutPhotoAsync(
+        Guid subjectId, HttpContext http, ISubjectService subjects, Sar.Operations.Incident.Contracts.IIncidentDirectory directory, CancellationToken cancellationToken)
+    {
+        if (CapabilityGuard.CheckHeldInAnyScope(http, Capabilities.SubjectsManage) is { } early)
+        {
+            return early;
+        }
+
+        var (incident, failure) = await SubjectScopeAsync(await subjects.FindIncidentAsync(subjectId, cancellationToken).ConfigureAwait(false), http, directory, Capabilities.SubjectsManage, "subject.not-found", cancellationToken).ConfigureAwait(false);
+        if (failure is not null)
+        {
+            return failure;
+        }
+
+        // The body is raw image bytes (ADR-0022 rule 12): refuse a wrong type or an oversized body before reading everything.
+        var contentType = http.Request.ContentType?.Split(';')[0].Trim() ?? string.Empty;
+        if (http.Request.ContentLength > SubjectLimits.MaxPhotoBytes)
+        {
+            return Problem(413, SubjectReasonCodes.PhotoTooLarge);
+        }
+
+        using var buffer = new MemoryStream();
+        var chunk = new byte[81920];
+        int read;
+        while ((read = await http.Request.Body.ReadAsync(chunk, cancellationToken).ConfigureAwait(false)) > 0)
+        {
+            if (buffer.Length + read > SubjectLimits.MaxPhotoBytes)
+            {
+                return Problem(413, SubjectReasonCodes.PhotoTooLarge);
+            }
+
+            buffer.Write(chunk, 0, read);
+        }
+
+        return ToResult(await subjects.PutPhotoAsync(subjectId, buffer.ToArray(), contentType, ActorOf(http), ViewerOf(http, incident!.Mode) ?? new SubjectViewer(false, false), cancellationToken).ConfigureAwait(false));
+    }
+
+    private static async Task<IResult> DeletePhotoAsync(
+        Guid subjectId, HttpContext http, ISubjectService subjects, Sar.Operations.Incident.Contracts.IIncidentDirectory directory, CancellationToken cancellationToken)
+    {
+        if (CapabilityGuard.CheckHeldInAnyScope(http, Capabilities.SubjectsManage) is { } early)
+        {
+            return early;
+        }
+
+        var (incident, failure) = await SubjectScopeAsync(await subjects.FindIncidentAsync(subjectId, cancellationToken).ConfigureAwait(false), http, directory, Capabilities.SubjectsManage, "subject.not-found", cancellationToken).ConfigureAwait(false);
+        return failure ?? ToResult(await subjects.DeletePhotoAsync(subjectId, ActorOf(http), ViewerOf(http, incident!.Mode) ?? new SubjectViewer(false, false), cancellationToken).ConfigureAwait(false));
+    }
+
+    private static async Task<IResult> GetPhotoAsync(
+        Guid subjectId, HttpContext http, ISubjectService subjects, Sar.Operations.Incident.Contracts.IIncidentDirectory directory, CancellationToken cancellationToken)
+    {
+        if (CapabilityGuard.CheckHeldInAnyScope(http, Capabilities.SubjectsViewBasic) is { } early)
+        {
+            return early;
+        }
+
+        var (_, failure) = await SubjectScopeAsync(await subjects.FindIncidentAsync(subjectId, cancellationToken).ConfigureAwait(false), http, directory, Capabilities.SubjectsViewBasic, "subject.not-found", cancellationToken).ConfigureAwait(false);
+        if (failure is not null)
+        {
+            return failure;
+        }
+
+        var photo = await subjects.GetPhotoAsync(subjectId, cancellationToken).ConfigureAwait(false);
+        if (photo is null)
+        {
+            return Problem(404, SubjectReasonCodes.PhotoNotFound);
+        }
+
+        // ADR-0022 rule 13: private cache for five minutes, the photo version is the ETag.
+        var etag = $"\"{photo.Version}\"";
+        http.Response.Headers.CacheControl = "private, max-age=300";
+        http.Response.Headers.ETag = etag;
+        return http.Request.Headers.IfNoneMatch.ToString() == etag ? Results.StatusCode(StatusCodes.Status304NotModified) : Results.File(photo.Data, "image/jpeg");
+    }
+
+    private static string ActorOf(HttpContext http) => ActorIdentity.Of(http.User) ?? "unknown";
+
+    private static IResult ToResult(SubjectResult result)
+    {
+        if (result.Subject is not null)
+        {
+            return result.Status == 201
+                ? Results.Created($"/v1/subjects/{result.Subject.SubjectId:D}", result.Subject)
+                : Results.Json(result.Subject, ContractJson.Options);
+        }
+
+        return result.Conflict is not null ? Problem(result.Status, result.ReasonCode!, ("data", result.Conflict))
+            : result.UnknownCode is not null ? Problem(result.Status, result.ReasonCode!, ("data", result.UnknownCode))
+            : Problem(result.Status, result.ReasonCode!);
+    }
+
     private static async Task<IResult> AddReferencePointAsync(
         Guid incidentId, HttpContext http, IIncidentService incidents, Sar.Operations.Incident.Contracts.IIncidentDirectory directory, CancellationToken cancellationToken)
     {
@@ -255,6 +461,72 @@ internal static class OperationsEndpoints
             actor => incidents.EditAsync(incidentId, request, actor, cancellationToken), cancellationToken).ConfigureAwait(false);
     }
 
+    private static async Task<IResult> EndSearchAsync(
+        Guid incidentId, HttpContext http, IIncidentService incidents, Sar.Operations.Incident.Contracts.IIncidentDirectory directory, CancellationToken cancellationToken)
+    {
+        if (CapabilityGuard.CheckHeldInAnyScope(http, Capabilities.IncidentsEndsearch) is { } early)
+        {
+            return early;
+        }
+
+        var request = await ReadAsync<EndSearchRequest>(http, cancellationToken).ConfigureAwait(false);
+        if (request is null)
+        {
+            return Problem(400, IncidentReasonCodes.SchemaInvalid);
+        }
+
+        return await ChangeIncidentAsync(incidentId, http, directory, Capabilities.IncidentsEndsearch,
+            actor => incidents.EndSearchAsync(incidentId, request, actor, cancellationToken), cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task<IResult> CloseIncidentAsync(
+        Guid incidentId, HttpContext http, IIncidentService incidents, Sar.Operations.Incident.Contracts.IIncidentDirectory directory, CancellationToken cancellationToken)
+    {
+        if (CapabilityGuard.CheckHeldInAnyScope(http, Capabilities.IncidentsClose) is { } early)
+        {
+            return early;
+        }
+
+        var request = await ReadAsync<CloseIncidentRequest>(http, cancellationToken).ConfigureAwait(false);
+        if (request is null)
+        {
+            return Problem(400, IncidentReasonCodes.SchemaInvalid);
+        }
+
+        // FR-213 AC 2: an override needs its own capability, in the incident's mode scope.
+        var incident = await directory.FindAsync(incidentId, cancellationToken).ConfigureAwait(false);
+        if (incident is not null && request.Override is not null
+            && CapabilityGuard.Check(http, Capabilities.IncidentsCloseOverride, IncidentScope.Of(incident.Mode)) is { } denied)
+        {
+            return denied;
+        }
+
+        return await ChangeIncidentAsync(incidentId, http, directory, Capabilities.IncidentsClose,
+            actor => incidents.CloseAsync(incidentId, request, actor, cancellationToken), cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task<IResult> GetAccountabilityAsync(
+        Guid incidentId, HttpContext http, IParticipationAccountability accountability, Sar.Operations.Incident.Contracts.IIncidentDirectory directory, CancellationToken cancellationToken)
+    {
+        if (CapabilityGuard.CheckHeldInAnyScope(http, Capabilities.AccountabilityView) is { } early)
+        {
+            return early;
+        }
+
+        var incident = await directory.FindAsync(incidentId, cancellationToken).ConfigureAwait(false);
+        if (incident is null)
+        {
+            return Problem(404, IncidentReasonCodes.NotFound);
+        }
+
+        if (CapabilityGuard.Check(http, Capabilities.AccountabilityView, IncidentScope.Of(incident.Mode)) is { } denied)
+        {
+            return denied;
+        }
+
+        return Results.Json(new AccountabilityList { Items = await accountability.ListAsync(incidentId, cancellationToken).ConfigureAwait(false) }, ContractJson.Options);
+    }
+
     private static async Task<IResult> ChangeSearchAreaAsync(
         Guid incidentId, HttpContext http, IIncidentService incidents, Sar.Operations.Incident.Contracts.IIncidentDirectory directory, CancellationToken cancellationToken)
     {
@@ -297,6 +569,7 @@ internal static class OperationsEndpoints
 
         return result.Conflict is not null ? Problem(result.Status, result.ReasonCode!, ("data", result.Conflict))
             : result.UnknownCode is not null ? Problem(result.Status, result.ReasonCode!, ("data", result.UnknownCode))
+            : result.Accountability is not null ? Problem(result.Status, result.ReasonCode!, ("data", result.Accountability))
             : Problem(result.Status, result.ReasonCode!);
     }
 
@@ -431,7 +704,7 @@ internal static class OperationsEndpoints
             return denied;
         }
 
-        return ToResult(await participations.CreateSimulatedAsync(incidentId, request, cancellationToken).ConfigureAwait(false));
+        return ToResult(await participations.CreateSimulatedAsync(incidentId, request, ActorOf(http), cancellationToken).ConfigureAwait(false));
     }
 
     private static async Task<IResult> ChangeParticipationStateAsync(
@@ -503,7 +776,9 @@ internal static class OperationsEndpoints
 
     private static async Task<IResult> GetSnapshotAsync(
         Guid incidentId,
+        HttpContext http,
         IIncidentService incidents,
+        ISubjectService subjects,
         IEnumerable<IParticipantSnapshotSource> participantSources,
         KernelDbContext kernel,
         CancellationToken cancellationToken)
@@ -523,7 +798,11 @@ internal static class OperationsEndpoints
         }
 
         var referencePoints = await incidents.GetReferencePointsAsync(incidentId, cancellationToken).ConfigureAwait(false);
-        return Results.Json(new OperationsSnapshot { AsOfSeq = asOfSeq, Incident = incident, Participants = participants, ReferencePoints = referencePoints }, ContractJson.Options);
+
+        // Subjects at the caller's tier (FR-1001); a caller without a subject tier gets no `subjects` member, never sensitive fields.
+        var viewer = ViewerOf(http, incident.Mode);
+        IReadOnlyList<Sar.Contracts.Subject>? subjectItems = viewer is null ? null : (await subjects.ListAsync(incidentId, viewer, cancellationToken).ConfigureAwait(false)).Items;
+        return Results.Json(new OperationsSnapshot { AsOfSeq = asOfSeq, Incident = incident, Participants = participants, ReferencePoints = referencePoints, Subjects = subjectItems }, ContractJson.Options);
     }
 
     private static IResult Problem(int status, string reasonCode, params (string Key, object Value)[] extensions)

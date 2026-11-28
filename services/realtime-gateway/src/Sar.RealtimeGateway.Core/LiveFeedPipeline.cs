@@ -78,7 +78,10 @@ public sealed partial class LiveFeedPipeline(ILiveMessageSink sink, ISubscriptio
                     // A message of this stream leaves after the pending batch, so messages leave in ascending sequence order (ICD-002 section 1).
                     await FlushAsync(state, envelope.IncidentId, cancellationToken).ConfigureAwait(false);
                     await sink.SendAsync(WithFromSeq(message, state.AbsorbedFrom, seq), cancellationToken).ConfigureAwait(false);
-                    state.AbsorbedFrom = null;
+
+                    // A log message reaches only the holders of log.view (ICD-002 section 2.2 rule 6): the next message, which everybody gets, covers its sequence
+                    // number, so a connection that did not receive it sees no false gap.
+                    state.AbsorbedFrom = message is LiveMessageLogEntryAdded ? seq : null;
                 }
             }
 
@@ -267,6 +270,15 @@ public sealed partial class LiveFeedPipeline(ILiveMessageSink sink, ISubscriptio
             case ConsumedEvents.ParticipationUpserted:
                 return LiveMessageMapper.ParticipantUpserted(envelope, seq, now);
 
+            case ConsumedEvents.SubjectUpserted:
+                return LiveMessageMapper.SubjectUpdated(envelope, seq, now);
+
+            case ConsumedEvents.ReferencePointUpserted:
+                return LiveMessageMapper.ReferencePointUpserted(envelope, seq, now);
+
+            case ConsumedEvents.LogEntryAppended:
+                return LiveMessageMapper.LogEntryAdded(envelope, seq, now);
+
             // Coverage messages are not batched: the cycle of `coverage` already sends at most one per second per incident (ADR-0018 rule 13).
             case ConsumedEvents.CoverageUpdated:
                 return LiveMessageMapper.CoverageUpdated(envelope, seq, now);
@@ -289,6 +301,9 @@ public sealed partial class LiveFeedPipeline(ILiveMessageSink sink, ISubscriptio
                 LiveMessageParticipantUpserted m => m with { FromSeq = from },
                 LiveMessageCoverageUpdated m => m with { FromSeq = from },
                 LiveMessageCoverageGaps m => m with { FromSeq = from },
+                LiveMessageSubjectUpdated m => m with { FromSeq = from },
+                LiveMessageReferencePointUpserted m => m with { FromSeq = from },
+                LiveMessageLogEntryAdded m => m with { FromSeq = from },
                 _ => message,
             }
             : message;

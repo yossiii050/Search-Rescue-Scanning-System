@@ -28,6 +28,12 @@ internal sealed class ParticipationRecord
     /// <summary>Check-out time (FR-516): reports after it are rejected.</summary>
     public DateTimeOffset? EndedAt { get; set; }
 
+    /// <summary>Why the participation ended: <c>checked-out</c> or <c>incident-closed</c> (open catalog, ICD-004 section 2.3).</summary>
+    public string? EndReason { get; set; }
+
+    /// <summary>Actor identifier of the creator (OQ-034, ICD-004 section 1.13).</summary>
+    public string? CreatedBy { get; set; }
+
     /// <summary>Who made the latest change (for the 409 explanation, ADR-0015 rule 3).</summary>
     public string ChangedBy { get; set; } = string.Empty;
 

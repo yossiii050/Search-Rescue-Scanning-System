@@ -21,7 +21,7 @@ export const languages: readonly LanguageInfo[] = [
   }
 ];
 
-export const namespaces: readonly string[] = ["administration","app-shell","auth","codes","common","incidents","map-rendering","panels"];
+export const namespaces: readonly string[] = ["administration","app-shell","auth","codes","common","event-log","incidents","map-rendering","panels"];
 
 export const resources: Record<string, Record<string, Record<string, unknown>>> = {
   "en": {
@@ -530,6 +530,60 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
     "common": {
       "appName": "SAR Coverage C2"
     },
+    "event-log": {
+      "title": "Event log",
+      "loading": "Loading event log…",
+      "empty": "No log entries match the current filters.",
+      "loadOlder": "Load older entries",
+      "actions": {
+        "cancel": "Cancel",
+        "saving": "Saving…"
+      },
+      "filters": {
+        "label": "Filter event log",
+        "actor": "Actor",
+        "from": "From (UTC)",
+        "to": "To (UTC)",
+        "clear": "Clear filters"
+      },
+      "manual": {
+        "addButton": "Add entry",
+        "textLabel": "Entry text",
+        "pickOnMap": "Pick location on map",
+        "pickingOnMap": "Click on the map…",
+        "latLabel": "Latitude (optional)",
+        "lonLabel": "Longitude (optional)",
+        "refKindLabel": "Related entity (optional)",
+        "refIdLabel": "Entity",
+        "refNone": "None",
+        "refKinds": {
+          "subject": "Subject",
+          "referencePoint": "Reference point",
+          "participation": "Participant"
+        },
+        "submit": "Add log entry"
+      },
+      "correction": {
+        "button": "Correct",
+        "label": "Correction for entry #{{seq}}",
+        "submit": "Append correction"
+      },
+      "links": {
+        "correctsSeq": "Corrects #{{seq}}",
+        "correctsId": "Corrects {{id}}",
+        "correctedBy": "Corrected by {{seqs}}"
+      },
+      "details": {
+        "changeItem": "{{field}}: {{oldValue}} → {{newValue}}",
+        "sensitiveFields": "Changed sensitive fields: {{fields}}",
+        "sensitiveFieldsAt": "Changed sensitive fields: {{fields}} ({{time}})",
+        "closeOverridden": "{{reason}} — Unaccounted: {{names}}"
+      },
+      "errors": {
+        "textRequired": "Entry text is required.",
+        "locationInvalid": "Enter valid latitude (-90 to 90) and longitude (-180 to 180)."
+      }
+    },
     "incidents": {
       "list": {
         "newButton": "New incident",
@@ -573,6 +627,71 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       "switcher": {
         "label": "Switch incident"
       },
+      "details": {
+        "title": "Incident details",
+        "editButton": "Edit details",
+        "editAreaButton": "Edit search area",
+        "nameLabel": "Name",
+        "typeLabel": "Type",
+        "sensitivityLabel": "Sensitivity",
+        "radiusLabel": "Search area radius",
+        "radiusInputLabel": "Radius (metres)",
+        "radiusOutOfRange": "Radius must be between {{min}} and {{max}}.",
+        "none": "—",
+        "save": "Save",
+        "saveArea": "Update radius",
+        "saving": "Saving…",
+        "cancel": "Cancel"
+      },
+      "referencePoints": {
+        "title": "Reference points",
+        "addButton": "Add point",
+        "editButton": "Edit",
+        "typeLabel": "Point type",
+        "sourceLabel": "Source",
+        "confidenceLabel": "Confidence",
+        "primaryBadge": "Primary",
+        "pickOnMap": "Pick on map",
+        "pickingOnMap": "Click on the map…",
+        "submit": "Add reference point"
+      },
+      "lifecycle": {
+        "title": "Incident status",
+        "closedReadOnly": "This incident is closed and read-only.",
+        "endSearch": {
+          "button": "End search",
+          "title": "End search and start demobilisation",
+          "warning": "Active field searchers will switch to safety-tracking mode until checked out.",
+          "confirm": "Confirm end search",
+          "submitting": "Ending search…"
+        },
+        "accountability": {
+          "title": "Accountability — unaccounted participants",
+          "refresh": "Refresh",
+          "loading": "Loading accountability list…",
+          "allAccounted": "All participants are accounted for.",
+          "simulated": "Simulated",
+          "phone": "Phone",
+          "team": "Team",
+          "lastPosition": "Last position",
+          "lastUpdate": "Last update"
+        },
+        "close": {
+          "button": "Close incident",
+          "title": "Close incident",
+          "outcomeLabel": "Incident outcome",
+          "outcomeTextLabel": "Outcome details",
+          "unaccountedHeading": "Unaccounted participants blocking close:",
+          "overrideCheckbox": "Override accountability check",
+          "overrideReasonLabel": "Override reason (required)",
+          "submit": "Close incident",
+          "submitting": "Closing…",
+          "errors": {
+            "outcomeTextRequired": "Outcome details are required when choosing Other.",
+            "overrideReasonRequired": "An override reason (1–1000 characters) is required."
+          }
+        }
+      },
       "errors": {
         "conflictDetails": "Changed by {{actor}} at {{time}}. Reload and try again.",
         "requestFailed": "Request failed (HTTP {{status}}).",
@@ -596,6 +715,10 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "osm": "Base map data: © OpenStreetMap contributors (ODbL), schema © OpenMapTiles (CC BY 4.0), served by OpenFreeMap.",
         "terrain": "Terrain: Mapterhorn, produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. Over Israel at the highest zoom levels: ASTER GDEM, © METI and NASA.",
         "disclaimer": "The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30."
+      },
+      "edit": {
+        "moveReferencePoint": "Drag to move reference point ({{type}})",
+        "resizeSearchArea": "Drag to resize search area radius"
       },
       "error": {
         "unavailable": "The map cannot be displayed on this device. The participant list and the rest of the screen still work."
@@ -672,6 +795,64 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "loading": "Loading coverage…",
         "failed": "Coverage could not be loaded.",
         "empty": "No coverage recorded yet."
+      },
+      "subjects": {
+        "title": "Subjects",
+        "addButton": "Add subject",
+        "editButton": "Edit",
+        "empty": "No subjects recorded yet.",
+        "unresolved": "Unresolved",
+        "photoAlt": "Photo of {{name}}",
+        "noPhoto": "No photo",
+        "removePhoto": "Remove photo",
+        "fictionalDataNotice": "Do not enter real personal details during exercises or demos — use fictional data only.",
+        "allResolvedPrompt": "All subjects are resolved. You can now end the search.",
+        "endSearchAction": "End search",
+        "save": "Save",
+        "saving": "Saving…",
+        "cancel": "Cancel",
+        "fields": {
+          "displayLabel": "Display label",
+          "displayLabelPlaceholder": "e.g. Unknown",
+          "firstName": "First name",
+          "lastName": "Last name",
+          "age": "Age",
+          "description": "Description",
+          "clothing": "Clothing",
+          "equipment": "Equipment",
+          "circumstances": "Circumstances",
+          "photo": "Photo (JPEG, PNG, or WebP, up to 5 MB)"
+        },
+        "resolve": {
+          "button": "Resolve",
+          "outcomeLabel": "Outcome",
+          "outcomeTextLabel": "Outcome details",
+          "submit": "Confirm resolution"
+        },
+        "sensitive": {
+          "title": "Sensitive details",
+          "showButton": "Show sensitive details",
+          "hideButton": "Hide sensitive details",
+          "editButton": "Edit sensitive details",
+          "loading": "Loading sensitive details…",
+          "backgroundLabel": "Medical and mental background",
+          "contactsLabel": "Family / emergency contacts",
+          "none": "None recorded.",
+          "noContacts": "No contacts recorded.",
+          "addContact": "Add contact",
+          "removeContact": "Remove contact",
+          "contactName": "Contact name",
+          "contactRelation": "Relation",
+          "contactPhone": "Phone (E.164)",
+          "contactNotes": "Notes"
+        },
+        "errors": {
+          "displayLabelRequired": "Display label is required.",
+          "ageInvalid": "Age must be a whole number between 0 and 130.",
+          "photoType": "Photo must be a JPEG, PNG, or WebP image.",
+          "photoTooLarge": "Photo must be 5 MB or smaller.",
+          "outcomeTextRequired": "Outcome details are required when choosing Other."
+        }
       }
     }
   },
@@ -1181,6 +1362,60 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
     "common": {
       "appName": "מרכז שליטה: כיסוי חיפוש"
     },
+    "event-log": {
+      "title": "יומן אירועים",
+      "loading": "טוען יומן אירועים…",
+      "empty": "אין רשומות התואמות לסינון הנוכחי.",
+      "loadOlder": "טעינת רשומות ישנות יותר",
+      "actions": {
+        "cancel": "ביטול",
+        "saving": "שומר…"
+      },
+      "filters": {
+        "label": "סינון יומן אירועים",
+        "actor": "מבצע",
+        "from": "מתאריך/שעה (UTC)",
+        "to": "עד תאריך/שעה (UTC)",
+        "clear": "ניקוי סינון"
+      },
+      "manual": {
+        "addButton": "הוספת רשומה",
+        "textLabel": "תוכן הרשומה",
+        "pickOnMap": "בחירת מיקום על המפה",
+        "pickingOnMap": "לחצו על המפה…",
+        "latLabel": "קו רוחב (אופציונלי)",
+        "lonLabel": "קו אורך (אופציונלי)",
+        "refKindLabel": "ישות קשורה (אופציונלי)",
+        "refIdLabel": "ישות",
+        "refNone": "ללא",
+        "refKinds": {
+          "subject": "נעדר",
+          "referencePoint": "נקודת ייחוס",
+          "participation": "משתתף"
+        },
+        "submit": "הוסף רשומה"
+      },
+      "correction": {
+        "button": "תיקון",
+        "label": "תיקון לרשומה #{{seq}}",
+        "submit": "הוסף תיקון"
+      },
+      "links": {
+        "correctsSeq": "מתקן את #{{seq}}",
+        "correctsId": "מתקן את {{id}}",
+        "correctedBy": "תוקן על ידי {{seqs}}"
+      },
+      "details": {
+        "changeItem": "{{field}}: {{oldValue}} ← {{newValue}}",
+        "sensitiveFields": "שדות רגישים שעודכנו: {{fields}}",
+        "sensitiveFieldsAt": "שדות רגישים שעודכנו: {{fields}} ({{time}})",
+        "closeOverridden": "{{reason}} — לא אותרו ביציאה: {{names}}"
+      },
+      "errors": {
+        "textRequired": "יש להזין תוכן לרשומה.",
+        "locationInvalid": "יש להזין קו רוחב (90- עד 90) וקו אורך (180- עד 180) תקינים."
+      }
+    },
     "incidents": {
       "list": {
         "newButton": "אירוע חדש",
@@ -1224,6 +1459,71 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       "switcher": {
         "label": "מעבר בין אירועים"
       },
+      "details": {
+        "title": "פרטי אירוע",
+        "editButton": "עריכת פרטים",
+        "editAreaButton": "עריכת אזור חיפוש",
+        "nameLabel": "שם",
+        "typeLabel": "סוג",
+        "sensitivityLabel": "רגישות",
+        "radiusLabel": "רדיוס אזור חיפוש",
+        "radiusInputLabel": "רדיוס (מטרים)",
+        "radiusOutOfRange": "הרדיוס חייב להיות בין {{min}} ל-{{max}}.",
+        "none": "—",
+        "save": "שמירה",
+        "saveArea": "עדכון רדיוס",
+        "saving": "שומר…",
+        "cancel": "ביטול"
+      },
+      "referencePoints": {
+        "title": "נקודות ייחוס",
+        "addButton": "הוספת נקודה",
+        "editButton": "עריכה",
+        "typeLabel": "סוג נקודה",
+        "sourceLabel": "מקור",
+        "confidenceLabel": "רמת אמינות",
+        "primaryBadge": "ראשית",
+        "pickOnMap": "בחירה על המפה",
+        "pickingOnMap": "לחצו על המפה…",
+        "submit": "הוסף נקודת ייחוס"
+      },
+      "lifecycle": {
+        "title": "מצב האירוע",
+        "closedReadOnly": "האירוע סגור ופתוח לצפייה בלבד.",
+        "endSearch": {
+          "button": "סיום חיפוש",
+          "title": "סיום חיפוש ותחילת קיפול כוחות",
+          "warning": "הסורקים הפעילים בשטח יעברו למצב מעקב בטיחות עד לאישור יציאה.",
+          "confirm": "אישור סיום חיפוש",
+          "submitting": "מסיים חיפוש…"
+        },
+        "accountability": {
+          "title": "בקרת כוחות — משתתפים שטרם יצאו",
+          "refresh": "רענון",
+          "loading": "טוען רשימת בקרת כוחות…",
+          "allAccounted": "כל המשתתפים יצאו ודווחו.",
+          "simulated": "מדומה",
+          "phone": "טלפון",
+          "team": "צוות",
+          "lastPosition": "מיקום אחרון",
+          "lastUpdate": "עדכון אחרון"
+        },
+        "close": {
+          "button": "סגירת אירוע",
+          "title": "סגירת אירוע",
+          "outcomeLabel": "תוצאת האירוע",
+          "outcomeTextLabel": "פירוט תוצאה",
+          "unaccountedHeading": "משתתפים שטרם יצאו ומונעים סגירה:",
+          "overrideCheckbox": "עקיפת בדיקת בקרת כוחות",
+          "overrideReasonLabel": "סיבת עקיפה (חובה)",
+          "submit": "סגירת אירוע",
+          "submitting": "סוגר…",
+          "errors": {
+            "outcomeTextRequired": "יש להזין פירוט כאשר נבחרה תוצאה מסוג אחר.",
+            "overrideReasonRequired": "יש להזין סיבת עקיפה (1–1000 תווים)."
+          }
+        }
+      },
       "errors": {
         "conflictDetails": "שונה על ידי {{actor}} בשעה {{time}}. יש לרענן ולנסות שוב.",
         "requestFailed": "הבקשה נכשלה (HTTP {{status}}).",
@@ -1247,6 +1547,10 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "osm": "נתוני מפת הבסיס: © תורמי OpenStreetMap (ODbL), סכמה © OpenMapTiles (CC BY 4.0), באמצעות OpenFreeMap.",
         "terrain": "Terrain: Mapterhorn, produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. Over Israel at the highest zoom levels: ASTER GDEM, © METI and NASA.",
         "disclaimer": "הארגונים האחראים על תוכנית קופרניקוס מכוח החוק או בהאצלה אינם נושאים בכל אחריות לכל שימוש ב-Copernicus WorldDEM-30."
+      },
+      "edit": {
+        "moveReferencePoint": "גרירה להזזת נקודת ייחוס ({{type}})",
+        "resizeSearchArea": "גרירה לשינוי רדיוס אזור החיפוש"
       },
       "error": {
         "unavailable": "לא ניתן להציג את המפה במכשיר זה. רשימת המשתתפים ושאר המסך ממשיכים לעבוד."
@@ -1323,6 +1627,64 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "loading": "טוען נתוני כיסוי…",
         "failed": "לא ניתן לטעון את נתוני הכיסוי.",
         "empty": "טרם נרשם כיסוי."
+      },
+      "subjects": {
+        "title": "נעדרים",
+        "addButton": "הוספת נעדר",
+        "editButton": "עריכה",
+        "empty": "טרם נוספו נעדרים.",
+        "unresolved": "טרם אותר",
+        "photoAlt": "תמונה של {{name}}",
+        "noPhoto": "ללא תמונה",
+        "removePhoto": "הסרת תמונה",
+        "fictionalDataNotice": "אין להזין פרטים אישיים אמיתיים בתרגילים או הדגמות — יש להשתמש בנתונים בדויים בלבד.",
+        "allResolvedPrompt": "כל הנעדרים אותרו/נסגרו. ניתן לסיים את החיפוש.",
+        "endSearchAction": "סיום חיפוש",
+        "save": "שמירה",
+        "saving": "שומר…",
+        "cancel": "ביטול",
+        "fields": {
+          "displayLabel": "כינוי תצוגה",
+          "displayLabelPlaceholder": "לדוגמה: לא ידוע",
+          "firstName": "שם פרטי",
+          "lastName": "שם משפחה",
+          "age": "גיל",
+          "description": "תיאור כללי",
+          "clothing": "לבוש",
+          "equipment": "ציוד",
+          "circumstances": "נסיבות",
+          "photo": "תמונה (JPEG, PNG או WebP, עד 5 MB)"
+        },
+        "resolve": {
+          "button": "עדכון איתור",
+          "outcomeLabel": "תוצאה",
+          "outcomeTextLabel": "פירוט תוצאה",
+          "submit": "אישור תוצאה"
+        },
+        "sensitive": {
+          "title": "פרטים רגישים",
+          "showButton": "הצגת פרטים רגישים",
+          "hideButton": "הסתרת פרטים רגישים",
+          "editButton": "עריכת פרטים רגישים",
+          "loading": "טוען פרטים רגישים…",
+          "backgroundLabel": "רקע רפואי ונפשי",
+          "contactsLabel": "אנשי קשר / משפחה",
+          "none": "לא הוזן.",
+          "noContacts": "לא הוזנו אנשי קשר.",
+          "addContact": "הוספת איש קשר",
+          "removeContact": "הסרת איש קשר",
+          "contactName": "שם איש קשר",
+          "contactRelation": "קרבה",
+          "contactPhone": "טלפון (E.164)",
+          "contactNotes": "הערות"
+        },
+        "errors": {
+          "displayLabelRequired": "יש להזין כינוי תצוגה.",
+          "ageInvalid": "הגיל חייב להיות מספר שלם בין 0 ל-130.",
+          "photoType": "התמונה חייבת להיות מסוג JPEG, PNG או WebP.",
+          "photoTooLarge": "גודל התמונה חייב להיות עד 5 MB.",
+          "outcomeTextRequired": "יש להזין פירוט כאשר נבחרה תוצאה מסוג אחר."
+        }
       }
     }
   }

@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { compose, sql } from './compose.mjs';
 
 const specDir = fileURLToPath(new URL('../../../contracts/openapi/', import.meta.url));
-export const specNames = ['operations', 'telemetry', 'coverage', 'identity'];
+export const specNames = ['operations', 'telemetry', 'coverage', 'identity', 'subject-vault'];
 
 /** The operations of the OpenAPI specs, read from the files (never listed by hand): `{ spec, method, path }`. */
 export function specOperations() {
@@ -44,7 +44,15 @@ export const instantiate = (path, ids = {}) =>
 export async function stateOfDatabases() {
   const tables = {
     identity: ['users', 'audit_entries', 'qualification_tags', 'catalog_state', 'outbox'],
-    operations: ['incidents', 'participations', 'outbox'],
+    operations: [
+      'incidents',
+      'participations',
+      'reference_points',
+      'subjects',
+      'entries',
+      'outbox',
+    ],
+    subject_vault: ['sensitive_data', 'sensitive_access', 'outbox'],
     telemetry: ['batches', 'reports', 'participant_state', 'outbox'],
   };
   const state = {};

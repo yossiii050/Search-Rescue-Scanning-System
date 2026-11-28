@@ -15,7 +15,9 @@ internal sealed class HubLiveMessageSink(IHubContext<C2Hub> hub) : ILiveMessageS
         ArgumentNullException.ThrowIfNull(message);
         // Serialized as the contract base type so that the `type` discriminator is written; every connection gets the same bytes (FR-708).
         var json = JsonSerializer.SerializeToElement(message, ContractJson.Options);
-        await hub.Clients.Group(C2Hub.GroupOf(IncidentOf(message))).SendAsync(ClientMethod, json, cancellationToken).ConfigureAwait(false);
+        // Log messages go to the holders of log.view only (ICD-002 section 2.2 rule 6, FR-906); everything else to every C2 connection.
+        var group = message is LiveMessageLogEntryAdded ? C2Hub.LogGroupOf(IncidentOf(message)) : C2Hub.GroupOf(IncidentOf(message));
+        await hub.Clients.Group(group).SendAsync(ClientMethod, json, cancellationToken).ConfigureAwait(false);
     }
 
     private static Guid IncidentOf(AnyLiveMessage message) => message switch
@@ -27,6 +29,9 @@ internal sealed class HubLiveMessageSink(IHubContext<C2Hub> hub) : ILiveMessageS
         LiveMessageCoverageUpdated m => m.IncidentId,
         LiveMessageCoverageGaps m => m.IncidentId,
         LiveMessageResyncRequired m => m.IncidentId,
+        LiveMessageSubjectUpdated m => m.IncidentId,
+        LiveMessageReferencePointUpserted m => m.IncidentId,
+        LiveMessageLogEntryAdded m => m.IncidentId,
         _ => throw new ArgumentException($"Unknown live message {message.GetType().Name}.", nameof(message)),
     };
 }

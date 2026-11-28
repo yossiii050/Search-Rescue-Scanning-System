@@ -16,6 +16,8 @@ public static class EventLogModule
         services.AddScoped<EventLogService>();
         services.AddScoped<IEventLog, EventLogAppender>();
         services.AddScoped<IEventLogService>(sp => sp.GetRequiredService<EventLogService>());
+        services.AddScoped<SensitiveFieldsLogger>();
+        services.AddHostedService<SensitiveFieldsConsumer>();
         services.AddSingleton<IDatabaseMigration, EventLogMigration>();
         services.AddOutboxRelay<EventLogDbContext>();
         return services;

@@ -69,5 +69,63 @@
     "loading": "טוען נתוני כיסוי…",
     "failed": "לא ניתן לטעון את נתוני הכיסוי.",
     "empty": "טרם נרשם כיסוי."
+  },
+  "subjects": {
+    "title": "נעדרים",
+    "addButton": "הוספת נעדר",
+    "editButton": "עריכה",
+    "empty": "טרם נוספו נעדרים.",
+    "unresolved": "טרם אותר",
+    "photoAlt": "תמונה של {{name}}",
+    "noPhoto": "ללא תמונה",
+    "removePhoto": "הסרת תמונה",
+    "fictionalDataNotice": "אין להזין פרטים אישיים אמיתיים בתרגילים או הדגמות — יש להשתמש בנתונים בדויים בלבד.",
+    "allResolvedPrompt": "כל הנעדרים אותרו/נסגרו. ניתן לסיים את החיפוש.",
+    "endSearchAction": "סיום חיפוש",
+    "save": "שמירה",
+    "saving": "שומר…",
+    "cancel": "ביטול",
+    "fields": {
+      "displayLabel": "כינוי תצוגה",
+      "displayLabelPlaceholder": "לדוגמה: לא ידוע",
+      "firstName": "שם פרטי",
+      "lastName": "שם משפחה",
+      "age": "גיל",
+      "description": "תיאור כללי",
+      "clothing": "לבוש",
+      "equipment": "ציוד",
+      "circumstances": "נסיבות",
+      "photo": "תמונה (JPEG, PNG או WebP, עד 5 MB)"
+    },
+    "resolve": {
+      "button": "עדכון איתור",
+      "outcomeLabel": "תוצאה",
+      "outcomeTextLabel": "פירוט תוצאה",
+      "submit": "אישור תוצאה"
+    },
+    "sensitive": {
+      "title": "פרטים רגישים",
+      "showButton": "הצגת פרטים רגישים",
+      "hideButton": "הסתרת פרטים רגישים",
+      "editButton": "עריכת פרטים רגישים",
+      "loading": "טוען פרטים רגישים…",
+      "backgroundLabel": "רקע רפואי ונפשי",
+      "contactsLabel": "אנשי קשר / משפחה",
+      "none": "לא הוזן.",
+      "noContacts": "לא הוזנו אנשי קשר.",
+      "addContact": "הוספת איש קשר",
+      "removeContact": "הסרת איש קשר",
+      "contactName": "שם איש קשר",
+      "contactRelation": "קרבה",
+      "contactPhone": "טלפון (E.164)",
+      "contactNotes": "הערות"
+    },
+    "errors": {
+      "displayLabelRequired": "יש להזין כינוי תצוגה.",
+      "ageInvalid": "הגיל חייב להיות מספר שלם בין 0 ל-130.",
+      "photoType": "התמונה חייבת להיות מסוג JPEG, PNG או WebP.",
+      "photoTooLarge": "גודל התמונה חייב להיות עד 5 MB.",
+      "outcomeTextRequired": "יש להזין פירוט כאשר נבחרה תוצאה מסוג אחר."
+    }
   }
 }

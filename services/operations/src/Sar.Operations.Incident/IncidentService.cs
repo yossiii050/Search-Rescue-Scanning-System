@@ -7,6 +7,7 @@ using Sar.Messaging.Outbox;
 using Sar.Operations.EventLog.Contracts;
 using Sar.Operations.Incident.Contracts;
 using Sar.Operations.Kernel;
+using Sar.Operations.Participation.Contracts;
 using EventEnvelope = Sar.Messaging.EventEnvelope;
 
 namespace Sar.Operations.Incident;
@@ -15,7 +16,7 @@ namespace Sar.Operations.Incident;
 /// Opens incidents (FR-201 subset) and serves their summary. The incident, its stream sequence, and its
 /// <c>incident-updated</c> event are committed in one transaction (ADR-0003 rule 2, ICD-004 section 1.2).
 /// </summary>
-internal sealed partial class IncidentService(IncidentDbContext db, IOptions<IncidentOptions> options, IEventLog log, TimeProvider time) : IIncidentService, IIncidentDirectory
+internal sealed partial class IncidentService(IncidentDbContext db, IOptions<IncidentOptions> options, IEventLog log, IParticipationAccountability participations, TimeProvider time) : IIncidentService, IIncidentDirectory
 {
     public const string EventType = "sar.operations.incident-updated.v1";
     private const string OpenState = "open";
@@ -390,6 +391,8 @@ internal sealed partial class IncidentService(IncidentDbContext db, IOptions<Inc
     {
         Incident = ToSummary(r),
         OpenedAt = r.OpenedAt,
+        ClosedAt = r.ClosedAt,
+        Outcome = r.Outcome,
         ActiveParticipantCount = 0,
     };
 
@@ -429,7 +432,7 @@ internal sealed partial class IncidentService(IncidentDbContext db, IOptions<Inc
     public async Task<IncidentInfo?> FindAsync(Guid incidentId, CancellationToken cancellationToken)
     {
         var record = await db.Incidents.AsNoTracking().SingleOrDefaultAsync(i => i.Id == incidentId, cancellationToken).ConfigureAwait(false);
-        return record is null ? null : new IncidentInfo(record.Id, record.Mode, record.State, record.Settings);
+        return record is null ? null : new IncidentInfo(record.Id, record.Mode, record.State, record.Settings, record.SearchEndedAt is not null);
     }
 
     private IncidentTelemetrySettings DefaultSettings() => new()
@@ -465,7 +468,7 @@ internal sealed partial class IncidentService(IncidentDbContext db, IOptions<Inc
         IncidentId = record.Id,
         StreamSeq = seq,
         Data = JsonSerializer.SerializeToElement(
-            new IncidentUpdatedData { Incident = ToSummary(record), OpenedAt = record.OpenedAt, Settings = record.Settings, CoverageSettingsHistory = history ?? EffectiveHistory(record) },
+            new IncidentUpdatedData { Incident = ToSummary(record), OpenedAt = record.OpenedAt, ClosedAt = record.ClosedAt, SearchEndedAt = record.SearchEndedAt, Outcome = record.Outcome, Settings = record.Settings, CoverageSettingsHistory = history ?? EffectiveHistory(record) },
             ContractJson.Options),
     };
 
@@ -475,6 +478,7 @@ internal sealed partial class IncidentService(IncidentDbContext db, IOptions<Inc
         Name = r.Name,
         Mode = r.Mode,
         State = r.State,
+        SubStatus = r.SearchEndedAt is not null && r.State == OpenState ? "demobilizing" : null,
         PrimaryReferencePoint = new LatLon { Lat = r.ReferenceLat, Lon = r.ReferenceLon },
         SearchArea = SearchArea.Circle(r.ReferenceLat, r.ReferenceLon, r.SearchRadiusM),
         SearchAreaShape = new SearchAreaShape { Type = "circle", RadiusM = r.SearchRadiusM },

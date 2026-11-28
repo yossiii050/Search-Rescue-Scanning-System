@@ -48,6 +48,22 @@
   background: var(--color-surface);
 }
 
+.mapWrap {
+  position: relative;
+  inline-size: 100%;
+  block-size: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.mapAlert {
+  background: var(--color-danger-bg);
+  color: var(--color-danger-text);
+  padding-block: var(--space-2);
+  padding-inline: var(--space-3);
+  font-size: var(--font-size-1);
+}
+
 .panels {
   min-block-size: 0;
   overflow-block: auto;
@@ -55,4 +71,7 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-2);
   background: var(--color-surface-raised);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
 }
