@@ -16,6 +16,8 @@ public static class ConsumedEvents
     public const string SubjectUpserted = "sar.operations.subject-upserted.v1";
     public const string ReferencePointUpserted = "sar.operations.reference-point-upserted.v1";
     public const string LogEntryAppended = "sar.operations.log-entry-appended.v1";
+    public const string TeamUpserted = "sar.operations.team-upserted.v1";
+    public const string TaskUpserted = "sar.operations.task-upserted.v1";
     public const string CoverageUpdated = "sar.coverage.updated.v1";
     public const string CoverageGapsUpdated = "sar.coverage.gaps-updated.v1";
 
@@ -29,6 +31,8 @@ public static class ConsumedEvents
         // Sprint 5 (ICD-004 v0.4): they carry operations-stream sequence numbers, so the gateway must see them to detect real gaps only.
         // Until S5-12 forwards them as live messages they are absorbed (the sequence is tracked, nothing is sent).
         "sar.operations.subject-upserted.*", "sar.operations.reference-point-upserted.*", "sar.operations.log-entry-appended.*",
+        // Sprint 6 (ICD-004 v0.5): teams and tasks.
+        "sar.operations.team-upserted.*", "sar.operations.task-upserted.*",
     ];
 
     /// <summary>Subjects of the <c>COVERAGE</c> stream the gateway reads (ICD-003 sections 3.6 and 3.7).</summary>
@@ -38,7 +42,7 @@ public static class ConsumedEvents
     public static string? StreamOf(string type) => type switch
     {
         ReportsAccepted or CommStatusChanged or SourceFlagged => LiveStreams.Telemetry,
-        IncidentUpdated or ParticipationUpserted or SubjectUpserted or ReferencePointUpserted or LogEntryAppended => LiveStreams.Operations,
+        IncidentUpdated or ParticipationUpserted or SubjectUpserted or ReferencePointUpserted or LogEntryAppended or TeamUpserted or TaskUpserted => LiveStreams.Operations,
         CoverageUpdated or CoverageGapsUpdated => LiveStreams.Coverage,
         _ => null,
     };
@@ -120,6 +124,9 @@ public static class LiveMessageMapper
                 TeamId = data.TeamId,
                 IsSimulated = data.IsSimulated,
                 TaskId = data.TaskId,
+                Qualifications = data.Qualifications ?? [], // v0.7: codes are broadcast (FR-308 AC 2); the note of accountedFor never reaches the event
+                EndReason = data.EndReason,
+                IsAccountedFor = data.AccountedFor is null ? null : true,
                 Version = data.Version,
             },
         };
@@ -143,6 +150,23 @@ public static class LiveMessageMapper
         Seq = seq,
         Time = now,
         Data = Read<ReferencePoint>(envelope),
+    };
+
+    /// <summary>Sprint 6 (ICD-002 sections 5.12, 5.13): read into the contract type, so nothing outside the contract passes the gateway.</summary>
+    public static LiveMessageTeamUpserted TeamUpserted(EventEnvelope envelope, long seq, DateTimeOffset now) => new()
+    {
+        IncidentId = envelope.IncidentId,
+        Seq = seq,
+        Time = now,
+        Data = Read<Team>(envelope),
+    };
+
+    public static LiveMessageTaskUpserted TaskUpserted(EventEnvelope envelope, long seq, DateTimeOffset now) => new()
+    {
+        IncidentId = envelope.IncidentId,
+        Seq = seq,
+        Time = now,
+        Data = Read<IncidentTask>(envelope),
     };
 
     /// <summary>The log entry; its recipients are the holders of <c>log.view</c> only (ICD-002 section 2.2 rule 6, FR-906).</summary>
