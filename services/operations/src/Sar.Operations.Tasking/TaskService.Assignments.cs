@@ -1,0 +1,277 @@
+using Microsoft.EntityFrameworkCore;
+using Sar.Contracts;
+using Sar.Operations.EventLog.Contracts;
+using Sar.Operations.Incident.Contracts;
+using Sar.Operations.Participation.Contracts;
+using Sar.Operations.Tasking.Contracts;
+
+namespace Sar.Operations.Tasking;
+
+/// <summary>Assignments, answers, outcomes, and suspension with their effects (FR-403, FR-404, FR-408, FR-410, FR-412; ADR-0024 rules 10 to 15; ICD-004 section 1.17).</summary>
+internal sealed partial class TaskService
+{
+    public async Task<AssignmentInfo?> FindAssignmentAsync(Guid assignmentId, CancellationToken cancellationToken)
+    {
+        var assignment = await db.Assignments.AsNoTracking().SingleOrDefaultAsync(a => a.Id == assignmentId, cancellationToken).ConfigureAwait(false);
+        if (assignment is null)
+        {
+            return null;
+        }
+
+        // The respondent is the participation itself, or a team's leader (ADR-0024 rule 15); here: every working participation is simulated.
+        IReadOnlyList<WorkingParticipation> people = assignment.AssigneeKind == "team"
+            ? await participation.ListTeamMembersAsync(assignment.AssigneeId, cancellationToken).ConfigureAwait(false)
+            : (await participation.GetAsync(assignment.AssigneeId, cancellationToken).ConfigureAwait(false)) is { } one ? [one] : [];
+        return new AssignmentInfo(assignment.Id, assignment.TaskId, assignment.IncidentId, people.All(p => p.IsSimulated));
+    }
+
+    public async Task<TaskResult> AssignAsync(Guid taskId, AssignTaskRequest request, string actor, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var (record, _, rejection) = await LoadAsync(taskId, request.ExpectedVersion, cancellationToken).ConfigureAwait(false);
+        if (record is null)
+        {
+            return rejection!;
+        }
+
+        if (IsTerminal(record))
+        {
+            return TaskResult.Rejected(422, TaskReasonCodes.NotActive); // FR-412 AC 1
+        }
+
+        if (request.Assignee is not { } assignee || assignee.Kind is not ("team" or "participation"))
+        {
+            return TaskResult.Rejected(400, TaskReasonCodes.SchemaInvalid);
+        }
+
+        if (assignee.Kind == "participation")
+        {
+            var person = await participation.GetAsync(assignee.Id, cancellationToken).ConfigureAwait(false);
+            if (person is null || person.IncidentId != record.IncidentId)
+            {
+                return TaskResult.Rejected(422, TaskReasonCodes.AssigneeInvalid);
+            }
+
+            if (string.Equals(person.TrustLevel, "casual", StringComparison.Ordinal))
+            {
+                return TaskResult.Rejected(422, TaskReasonCodes.AssigneeCasual); // FR-403 AC 1
+            }
+
+            if (person.State is "checked-out" or "removed" or "rejected" or "pending-approval" or "awaiting-team")
+            {
+                return TaskResult.Rejected(422, TaskReasonCodes.AssigneeInvalid);
+            }
+        }
+        else if (await teams.GetAsync(assignee.Id, cancellationToken).ConfigureAwait(false) is not { } team || team.IncidentId != record.IncidentId)
+        {
+            return TaskResult.Rejected(422, TaskReasonCodes.AssigneeInvalid);
+        }
+
+        var assignments = await db.Assignments.Where(a => a.TaskId == taskId).ToListAsync(cancellationToken).ConfigureAwait(false);
+        if (assignments.Any(a => a.AssigneeKind == assignee.Kind && a.AssigneeId == assignee.Id && AssignmentStates.IsActive(a.State)))
+        {
+            return TaskResult.Rejected(409, TaskReasonCodes.AssignmentDuplicate);
+        }
+
+        var now = Truncate(time.GetUtcNow());
+        var busy = await db.Assignments.AnyAsync(a => a.IncidentId == record.IncidentId && a.AssigneeKind == assignee.Kind && a.AssigneeId == assignee.Id && a.State == AssignmentStates.Accepted, cancellationToken).ConfigureAwait(false);
+        var created = new AssignmentRecord
+        {
+            Id = Guid.NewGuid(),
+            TaskId = taskId,
+            IncidentId = record.IncidentId,
+            AssigneeKind = assignee.Kind,
+            AssigneeId = assignee.Id,
+            State = busy ? AssignmentStates.Waiting : AssignmentStates.Offered, // FR-403 AC 2
+            AssignedAt = now,
+            AssignedBy = actor,
+        };
+        db.Assignments.Add(created);
+        assignments.Add(created);
+        return await RunAsync(record, actor, now, taskId, async engine =>
+        {
+            engine.Derive(record, assignments, now);
+            engine.Touch(record);
+            engine.AddLog(new LogEntryDraft(record.IncidentId, actor, LogEntryTypes.TaskAssigned, [AssignmentEngine.TaskRef(taskId), AssignmentEngine.AssigneeRef(created)], AssignmentEngine.Data(new { assignmentId = created.Id, state = created.State })));
+            await Task.CompletedTask.ConfigureAwait(false);
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<TaskResult> CancelAssignmentAsync(Guid assignmentId, CancelAssignmentRequest request, string actor, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var (assignment, record, rejection) = await LoadAssignmentAsync(assignmentId, request.ExpectedVersion, cancellationToken).ConfigureAwait(false);
+        if (assignment is null || record is null)
+        {
+            return rejection!;
+        }
+
+        if (!AssignmentStates.IsActive(assignment.State))
+        {
+            return TaskResult.Rejected(422, TaskReasonCodes.AssignmentNotActive);
+        }
+
+        var now = Truncate(time.GetUtcNow());
+        return await RunAsync(record, actor, now, record.Id, async engine =>
+        {
+            await engine.EndAsync(assignment, record, "cancelled", actor, now, null, cancellationToken).ConfigureAwait(false);
+            engine.Derive(record, await engine.AssignmentsOfAsync(record.Id, cancellationToken).ConfigureAwait(false), now);
+            engine.AddLog(new LogEntryDraft(record.IncidentId, actor, LogEntryTypes.AssignmentCancelled, [AssignmentEngine.TaskRef(record.Id), AssignmentEngine.AssigneeRef(assignment)], AssignmentEngine.Data(new { assignmentId, state = assignment.State })));
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<TaskResult> RespondAsync(Guid assignmentId, RespondToAssignmentRequest request, string actor, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var reason = request.Reason?.Trim();
+        if (reason is { Length: 0 } or { Length: > 500 })
+        {
+            return TaskResult.Rejected(400, TaskReasonCodes.SchemaInvalid);
+        }
+
+        var (assignment, record, rejection) = await LoadAssignmentAsync(assignmentId, request.ExpectedVersion, cancellationToken).ConfigureAwait(false);
+        if (assignment is null || record is null)
+        {
+            return rejection!;
+        }
+
+        if (assignment.State != AssignmentStates.Offered)
+        {
+            return TaskResult.Rejected(422, TaskReasonCodes.AssignmentNotOffered);
+        }
+
+        var now = Truncate(time.GetUtcNow());
+        return await RunAsync(record, actor, now, record.Id, async engine =>
+        {
+            assignment.RespondedAt = now;
+            if (request.Accept)
+            {
+                assignment.State = AssignmentStates.Accepted; // FR-404 AC 1
+                await engine.AcceptedAsync(assignment, record, actor, now, cancellationToken).ConfigureAwait(false);
+            }
+            else
+            {
+                assignment.State = AssignmentStates.Rejected; // FR-404 AC 2: rejection is always allowed
+                assignment.RejectReason = reason;
+                assignment.EndedAt = now;
+            }
+
+            engine.Touch(record);
+            engine.Derive(record, await engine.AssignmentsOfAsync(record.Id, cancellationToken).ConfigureAwait(false), now);
+            engine.AddLog(new LogEntryDraft(record.IncidentId, actor, LogEntryTypes.AssignmentAnswered, [AssignmentEngine.TaskRef(record.Id), AssignmentEngine.AssigneeRef(assignment)], AssignmentEngine.Data(new { assignmentId, accepted = request.Accept }), reason));
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<TaskResult> ReportOutcomeAsync(Guid assignmentId, ReportOutcomeRequest request, string actor, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var reason = request.Reason?.Trim();
+        if (request.Outcome is not (AssignmentEngine.OutcomeCompleted or AssignmentEngine.OutcomePartial or AssignmentEngine.OutcomeNot) || reason is { Length: > 1000 })
+        {
+            return TaskResult.Rejected(400, TaskReasonCodes.SchemaInvalid);
+        }
+
+        var (assignment, record, rejection) = await LoadAssignmentAsync(assignmentId, request.ExpectedVersion, cancellationToken).ConfigureAwait(false);
+        if (assignment is null || record is null)
+        {
+            return rejection!;
+        }
+
+        if (assignment.State != AssignmentStates.Accepted)
+        {
+            return TaskResult.Rejected(422, TaskReasonCodes.AssignmentNotAccepted);
+        }
+
+        if (request.Outcome != AssignmentEngine.OutcomeCompleted && string.IsNullOrEmpty(reason))
+        {
+            return TaskResult.Rejected(422, TaskReasonCodes.OutcomeReasonRequired); // FR-408 AC 1
+        }
+
+        var now = Truncate(time.GetUtcNow());
+        var covered = await db.TaskCoverage.AsNoTracking().Where(c => c.TaskId == record.Id).Select(c => (double?)c.CoveredPct).SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        return await RunAsync(record, actor, now, record.Id, async engine =>
+        {
+            assignment.State = AssignmentStates.Reported;
+            assignment.OutcomeCode = request.Outcome;
+            assignment.OutcomeReason = reason;
+            assignment.OutcomeCoveredPct = covered; // FR-408 AC 2, ADR-0024 rule 14: absent when coverage has not reported the task
+            assignment.OutcomeReportedAt = now;
+            assignment.EndedAt = now;
+            await engine.ReleaseAsync(assignment, record.Id, actor, now, null, cancellationToken).ConfigureAwait(false);
+            engine.Touch(record);
+            engine.Derive(record, await engine.AssignmentsOfAsync(record.Id, cancellationToken).ConfigureAwait(false), now);
+            engine.AddLog(new LogEntryDraft(record.IncidentId, actor, LogEntryTypes.AssignmentOutcomeReported, [AssignmentEngine.TaskRef(record.Id), AssignmentEngine.AssigneeRef(assignment)],
+                AssignmentEngine.Data(new { assignmentId, outcome = request.Outcome, coveredPct = covered }), reason));
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<TaskResult> SuspendCoreAsync(TaskRecord record, string? reason, string actor, CancellationToken cancellationToken)
+    {
+        var now = Truncate(time.GetUtcNow());
+        return await RunAsync(record, actor, now, record.Id, async engine =>
+        {
+            foreach (var assignment in (await engine.AssignmentsOfAsync(record.Id, cancellationToken).ConfigureAwait(false)).Where(a => AssignmentStates.IsActive(a.State)))
+            {
+                await engine.EndAsync(assignment, record, "task-suspended", actor, now, null, cancellationToken).ConfigureAwait(false);
+            }
+
+            record.State = TaskStates.Suspended;
+            record.SuspendedAt = now;
+            record.SuspendReason = reason;
+            record.InProgress = false;
+            record.QueueReason = null;
+            record.QueueSince = null;
+            engine.Touch(record);
+            engine.AddLog(new LogEntryDraft(record.IncidentId, actor, LogEntryTypes.TaskSuspended, [AssignmentEngine.TaskRef(record.Id)], AssignmentEngine.Data(new { cause = "c2" }), reason));
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<(AssignmentRecord? Assignment, TaskRecord? Task, TaskResult? Rejection)> LoadAssignmentAsync(Guid assignmentId, long expectedVersion, CancellationToken cancellationToken)
+    {
+        var assignment = await db.Assignments.SingleOrDefaultAsync(a => a.Id == assignmentId, cancellationToken).ConfigureAwait(false);
+        if (assignment is null)
+        {
+            return (null, null, TaskResult.Rejected(404, TaskReasonCodes.AssignmentNotFound));
+        }
+
+        var (record, _, rejection) = await LoadAsync(assignment.TaskId, expectedVersion, cancellationToken).ConfigureAwait(false);
+        return record is null ? (null, null, rejection) : (assignment, record, null);
+    }
+
+    /// <summary>One transaction for an assignment command: the engine mutates, then the changed tasks, their events, and the log entries are written together (FR-902).</summary>
+    private async Task<TaskResult> RunAsync(TaskRecord record, string actor, DateTimeOffset now, Guid taskId, Func<AssignmentEngine, Task> mutate, CancellationToken cancellationToken)
+    {
+        var engine = new AssignmentEngine(db, participation, log, time);
+        try
+        {
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+            await mutate(engine).ConfigureAwait(false);
+            await engine.SaveAsync(actor, now, cancellationToken).ConfigureAwait(false);
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            db.ChangeTracker.Clear();
+            var current = await db.Tasks.AsNoTracking().SingleAsync(t => t.Id == taskId, cancellationToken).ConfigureAwait(false);
+            return TaskResult.VersionConflict(new VersionConflictData { CurrentVersion = current.Version, ChangedAt = current.ChangedAt, ChangedBy = current.ChangedBy });
+        }
+
+        return TaskResult.Ok(await ToTaskAsync(record, cancellationToken).ConfigureAwait(false));
+    }
+
+    internal static Sar.Contracts.Assignment ToAssignment(AssignmentRecord a) => new()
+    {
+        AssignmentId = a.Id,
+        Assignee = new AssignmentAssignee { Kind = a.AssigneeKind, Id = a.AssigneeId },
+        State = a.State,
+        AssignedAt = a.AssignedAt,
+        AssignedBy = a.AssignedBy,
+        RespondedAt = a.RespondedAt,
+        RejectReason = a.RejectReason,
+        Outcome = a.OutcomeCode is null || a.OutcomeReportedAt is null
+            ? null
+            : new AssignmentOutcome { Code = a.OutcomeCode, Reason = a.OutcomeReason, CoveredPct = a.OutcomeCoveredPct, ReportedAt = a.OutcomeReportedAt.Value },
+        EndedAt = a.EndedAt,
+        EndReason = a.EndReason,
+    };
+}

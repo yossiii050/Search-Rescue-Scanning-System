@@ -16,7 +16,7 @@ namespace Sar.Operations.Participation;
 /// Teams (FR-309 to FR-315, ADR-0024 rules 2 to 6). Every command commits the changed teams and participations, their stream sequences,
 /// their <c>team-upserted</c> and <c>participation-upserted</c> events, and the log entries in one transaction (ADR-0003 rule 2, FR-902).
 /// </summary>
-internal sealed class TeamService(ParticipationDbContext db, IIncidentDirectory incidents, IEventLog log, TimeProvider time) : ITeamService, ITeamDirectory, ITeamSnapshotSource
+internal sealed class TeamService(ParticipationDbContext db, IIncidentDirectory incidents, IEventLog log, IEnumerable<IParticipationObserver> observers, TimeProvider time) : ITeamService, ITeamDirectory, ITeamSnapshotSource
 {
     public const string EventType = "sar.operations.team-upserted.v1";
     private const string TlQualified = "tl-qualified";
@@ -504,16 +504,18 @@ internal sealed class TeamService(ParticipationDbContext db, IIncidentDirectory 
     /// <summary>One transaction: participations and teams (already changed in the tracker), their stream sequences and events, then the log entries.</summary>
     internal async Task CommitAsync(IReadOnlyList<ParticipationRecord> participations, IReadOnlyList<TeamRecord> teams, IReadOnlyList<LogEntryDraft> logs, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        await CommitAsync(db, log, time, participations, teams, logs, now, cancellationToken).ConfigureAwait(false);
+        await CommitAsync(db, log, observers, time, participations, teams, logs, now, cancellationToken).ConfigureAwait(false);
     }
 
     internal static async Task CommitAsync(
-        ParticipationDbContext db, IEventLog log, TimeProvider time, IReadOnlyList<ParticipationRecord> participations, IReadOnlyList<TeamRecord> teams, IReadOnlyList<LogEntryDraft> logs, DateTimeOffset now, CancellationToken cancellationToken)
+        ParticipationDbContext db, IEventLog log, IEnumerable<IParticipationObserver> observers, TimeProvider time, IReadOnlyList<ParticipationRecord> participations, IReadOnlyList<TeamRecord> teams, IReadOnlyList<LogEntryDraft> logs, DateTimeOffset now, CancellationToken cancellationToken)
     {
         try
         {
             await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false); // entity changes first, so the invitations below are the new ones
+            var actor = logs.Count > 0 ? logs[0].Actor : "system";
+            await ApplyObserversAsync(db, observers, participations, actor, now, cancellationToken).ConfigureAwait(false);
             foreach (var participation in participations)
             {
                 var seq = await OperationsSequence.NextAsync(db, participation.IncidentId, cancellationToken).ConfigureAwait(false);
@@ -539,6 +541,32 @@ internal sealed class TeamService(ParticipationDbContext db, IIncidentDirectory 
         {
             db.ChangeTracker.Clear();
             throw;
+        }
+    }
+
+    /// <summary>
+    /// Lets the observers (the Tasking module) react in this transaction: scanning started, the participation ended, a team joined (ADR-0024 rule 12).
+    /// They return the <c>taskId</c> the changed participations must carry; it is applied before the events are written.
+    /// </summary>
+    private static async Task ApplyObserversAsync(ParticipationDbContext db, IEnumerable<IParticipationObserver> observers, IReadOnlyList<ParticipationRecord> participations, string actor, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        if (participations.Count == 0)
+        {
+            return;
+        }
+
+        var changes = participations.Select(p => new ParticipationChange(p.Id, p.IncidentId, p.State, ParticipationStates.IsTerminal(p.State), p.TeamId, p.TaskId)).ToList();
+        foreach (var observer in observers)
+        {
+            var overrides = await observer.OnChangedAsync(db, changes, actor, now, cancellationToken).ConfigureAwait(false);
+            foreach (var participation in participations)
+            {
+                if (overrides.TryGetValue(participation.Id, out var taskId) && taskId != participation.TaskId)
+                {
+                    participation.TaskId = taskId;
+                    participation.Version++;
+                }
+            }
         }
     }
 

@@ -174,3 +174,11 @@ public static class IncidentReasonCodes
     public const string SearchAreaOutOfRange = "search-area.out-of-range";
     public const string SearchAreaShapeNotSupported = "search-area.shape-not-supported";
 }
+
+/// <summary>
+/// Implemented by modules that act when the search ends, in the same transaction (FR-211 AC 1: the Tasking module closes or suspends every task).
+/// </summary>
+public interface IIncidentEndSearchHook
+{
+    Task OnSearchEndedAsync(Microsoft.EntityFrameworkCore.DbContext unitOfWork, Guid incidentId, string actor, DateTimeOffset now, CancellationToken cancellationToken);
+}

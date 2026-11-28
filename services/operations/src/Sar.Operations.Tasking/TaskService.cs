@@ -6,6 +6,7 @@ using Sar.Messaging.Outbox;
 using Sar.Operations.EventLog.Contracts;
 using Sar.Operations.Incident.Contracts;
 using Sar.Operations.Kernel;
+using Sar.Operations.Participation.Contracts;
 using Sar.Operations.Tasking.Contracts;
 using EventEnvelope = Sar.Messaging.EventEnvelope;
 
@@ -15,7 +16,7 @@ namespace Sar.Operations.Tasking;
 /// Tasks (FR-401, FR-402, FR-410, FR-412; ADR-0024 rules 9, 11, 13). Every change commits the task, its stream sequence, its <c>task-upserted</c>
 /// event, and its log entry in one transaction (ADR-0003 rule 2, FR-902, FR-410 AC 3).
 /// </summary>
-internal sealed class TaskService(TaskingDbContext db, IIncidentDirectory incidents, IIncidentService incidentService, IEventLog log, TimeProvider time) : ITaskService, ITaskSnapshotSource
+internal sealed partial class TaskService(TaskingDbContext db, IIncidentDirectory incidents, IIncidentService incidentService, IEventLog log, IParticipationTasking participation, ITeamDirectory teams, TimeProvider time) : ITaskService, ITaskSnapshotSource
 {
     public const string EventType = "sar.operations.task-upserted.v1";
     public const string UnassignedReason = "unassigned";
@@ -30,7 +31,8 @@ internal sealed class TaskService(TaskingDbContext db, IIncidentDirectory incide
     public async Task<IReadOnlyList<IncidentTask>> GetTasksAsync(Guid incidentId, CancellationToken cancellationToken)
     {
         var records = await db.Tasks.AsNoTracking().Where(t => t.IncidentId == incidentId).OrderBy(t => t.CreatedAt).ThenBy(t => t.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
-        return [.. records.Select(ToTask)];
+        var assignments = await db.Assignments.AsNoTracking().Where(a => a.IncidentId == incidentId).OrderBy(a => a.AssignedAt).ThenBy(a => a.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
+        return [.. records.Select(r => ToTask(r, assignments.Where(a => a.TaskId == r.Id)))];
     }
 
     public async Task<TaskResult> CreateAsync(Guid incidentId, CreateTaskRequest request, string actor, CancellationToken cancellationToken)
@@ -39,7 +41,7 @@ internal sealed class TaskService(TaskingDbContext db, IIncidentDirectory incide
         var existing = await db.Tasks.AsNoTracking().SingleOrDefaultAsync(t => t.IncidentId == incidentId && t.RequestId == request.RequestId, cancellationToken).ConfigureAwait(false);
         if (existing is not null)
         {
-            return TaskResult.Ok(ToTask(existing)); // a repeated request id returns the original
+            return TaskResult.Ok(await ToTaskAsync(existing, cancellationToken).ConfigureAwait(false)); // a repeated request id returns the original
         }
 
         var incident = await incidents.FindAsync(incidentId, cancellationToken).ConfigureAwait(false);
@@ -114,10 +116,10 @@ internal sealed class TaskService(TaskingDbContext db, IIncidentDirectory incide
         {
             db.ChangeTracker.Clear();
             var winner = await db.Tasks.AsNoTracking().SingleAsync(t => t.IncidentId == incidentId && t.RequestId == request.RequestId, cancellationToken).ConfigureAwait(false);
-            return TaskResult.Ok(ToTask(winner));
+            return TaskResult.Ok(await ToTaskAsync(winner, cancellationToken).ConfigureAwait(false));
         }
 
-        return TaskResult.Ok(ToTask(record), 201);
+        return TaskResult.Ok(ToTask(record, []), 201);
     }
 
     public async Task<TaskResult> EditAsync(Guid taskId, EditTaskRequest request, string actor, CancellationToken cancellationToken)
@@ -240,16 +242,7 @@ internal sealed class TaskService(TaskingDbContext db, IIncidentDirectory incide
             return TaskResult.Rejected(422, TaskReasonCodes.NotActive);
         }
 
-        var now = Truncate(time.GetUtcNow());
-        record.State = TaskStates.Suspended;
-        record.SuspendedAt = now;
-        record.SuspendReason = reason;
-        record.QueueReason = null;
-        record.QueueSince = null;
-        record.ChangedBy = actor;
-        record.ChangedAt = now;
-        record.Version++;
-        return await SaveAsync(record, now, actor, LogEntryTypes.TaskSuspended, LogEntryDraft.DataOf(new { cause = "c2" }), taskId, cancellationToken, reason).ConfigureAwait(false);
+        return await SuspendCoreAsync(record, reason, actor, cancellationToken).ConfigureAwait(false);
     }
 
     private static bool IsTerminal(TaskRecord record) => record.State is TaskStates.Closed or TaskStates.Suspended;
@@ -289,20 +282,24 @@ internal sealed class TaskService(TaskingDbContext db, IIncidentDirectory incide
             return TaskResult.VersionConflict(new VersionConflictData { CurrentVersion = current.Version, ChangedAt = current.ChangedAt, ChangedBy = current.ChangedBy });
         }
 
-        return TaskResult.Ok(ToTask(record));
+        return TaskResult.Ok(await ToTaskAsync(record, cancellationToken).ConfigureAwait(false));
     }
+
+    private async Task<IncidentTask> ToTaskAsync(TaskRecord record, CancellationToken cancellationToken) =>
+        ToTask(record, await db.Assignments.AsNoTracking().Where(a => a.TaskId == record.Id).OrderBy(a => a.AssignedAt).ThenBy(a => a.Id).ToListAsync(cancellationToken).ConfigureAwait(false));
 
     private async Task CommitAsync(TaskRecord record, DateTimeOffset now, string actor, string logType, JsonElement data, CancellationToken cancellationToken, string? text = null)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
         var seq = await OperationsSequence.NextAsync(db, record.IncidentId, cancellationToken).ConfigureAwait(false);
-        db.AddToOutbox(UpdatedEvent(record, seq, now), time);
+        var assignments = await db.Assignments.AsNoTracking().Where(a => a.TaskId == record.Id).OrderBy(a => a.AssignedAt).ThenBy(a => a.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
+        db.AddToOutbox(UpdatedEvent(record, assignments, seq, now), time);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         await log.AppendAsync(db, new LogEntryDraft(record.IncidentId, actor, logType, [new LogRef { Kind = "task", Id = record.Id }], data, text), cancellationToken).ConfigureAwait(false);
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    internal static EventEnvelope UpdatedEvent(TaskRecord r, long seq, DateTimeOffset now) => new()
+    internal static EventEnvelope UpdatedEvent(TaskRecord r, IEnumerable<AssignmentRecord> assignments, long seq, DateTimeOffset now) => new()
     {
         Id = Guid.NewGuid(),
         Type = EventType,
@@ -310,10 +307,10 @@ internal sealed class TaskService(TaskingDbContext db, IIncidentDirectory incide
         Time = now,
         IncidentId = r.IncidentId,
         StreamSeq = seq,
-        Data = JsonSerializer.SerializeToElement(ToTask(r), ContractJson.Options),
+        Data = JsonSerializer.SerializeToElement(ToTask(r, assignments), ContractJson.Options),
     };
 
-    internal static IncidentTask ToTask(TaskRecord r) => new()
+    internal static IncidentTask ToTask(TaskRecord r, IEnumerable<AssignmentRecord> assignments) => new()
     {
         TaskId = r.Id,
         IncidentId = r.IncidentId,
@@ -325,7 +322,7 @@ internal sealed class TaskService(TaskingDbContext db, IIncidentDirectory incide
         State = r.State,
         ExtendsBeyondSearchArea = r.ExtendsBeyondSearchArea,
         Queue = r.QueueReason is null || r.QueueSince is null ? null : new TaskQueue { Reason = r.QueueReason, Since = r.QueueSince.Value },
-        Assignments = [],
+        Assignments = [.. assignments.Select(ToAssignment)],
         CreatedAt = r.CreatedAt,
         CreatedBy = r.CreatedBy,
         ClosedAt = r.ClosedAt,

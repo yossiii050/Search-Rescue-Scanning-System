@@ -26,6 +26,9 @@ internal sealed class TaskRecord
 
     public bool ExtendsBeyondSearchArea { get; set; }
 
+    /// <summary>A searcher working on the task has been scanning since an assignment was accepted; sticky until no accepted assignment remains (ADR-0024 rule 11).</summary>
+    public bool InProgress { get; set; }
+
     public string? QueueReason { get; set; }
 
     public DateTimeOffset? QueueSince { get; set; }
@@ -45,4 +48,68 @@ internal sealed class TaskRecord
     public DateTimeOffset ChangedAt { get; set; }
 
     public long Version { get; set; }
+}
+
+/// <summary>An assignment inside the task aggregate (table <c>tasking.assignments</c>, ADR-0024 rule 10).</summary>
+internal sealed class AssignmentRecord
+{
+    public Guid Id { get; set; }
+
+    public Guid TaskId { get; set; }
+
+    public Guid IncidentId { get; set; }
+
+    /// <summary><c>team</c> or <c>participation</c>.</summary>
+    public string AssigneeKind { get; set; } = string.Empty;
+
+    public Guid AssigneeId { get; set; }
+
+    /// <summary><c>waiting</c>, <c>offered</c>, <c>accepted</c>, <c>rejected</c>, <c>reported</c>, <c>ended</c>.</summary>
+    public string State { get; set; } = string.Empty;
+
+    public DateTimeOffset AssignedAt { get; set; }
+
+    public string AssignedBy { get; set; } = string.Empty;
+
+    public DateTimeOffset? RespondedAt { get; set; }
+
+    public string? RejectReason { get; set; }
+
+    public string? OutcomeCode { get; set; }
+
+    public string? OutcomeReason { get; set; }
+
+    public double? OutcomeCoveredPct { get; set; }
+
+    public DateTimeOffset? OutcomeReportedAt { get; set; }
+
+    public DateTimeOffset? EndedAt { get; set; }
+
+    public string? EndReason { get; set; }
+}
+
+/// <summary>The latest coverage % of a task from <c>sar.coverage.updated.v1</c> (ADR-0024 rule 14); the only coverage data this module keeps.</summary>
+internal sealed class TaskCoverageRow
+{
+    public Guid TaskId { get; set; }
+
+    public Guid IncidentId { get; set; }
+
+    public double CoveredPct { get; set; }
+
+    /// <summary>Coverage-stream sequence of the event this value came from; an older event never overwrites a newer one.</summary>
+    public long Seq { get; set; }
+}
+
+/// <summary>Assignment states (ICD-004 section 1.17).</summary>
+internal static class AssignmentStates
+{
+    public const string Waiting = "waiting";
+    public const string Offered = "offered";
+    public const string Accepted = "accepted";
+    public const string Rejected = "rejected";
+    public const string Reported = "reported";
+    public const string Ended = "ended";
+
+    public static bool IsActive(string state) => state is Waiting or Offered or Accepted;
 }

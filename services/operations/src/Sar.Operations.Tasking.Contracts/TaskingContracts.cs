@@ -5,6 +5,13 @@ namespace Sar.Operations.Tasking.Contracts;
 /// <summary>What the API needs to authorize a command on a task or assignment.</summary>
 public sealed record TaskInfo(Guid TaskId, Guid IncidentId);
 
+/// <summary>What the API needs to authorize a command on an assignment (ICD-004 section 1.17).</summary>
+/// <param name="AssignmentId">Assignment id.</param>
+/// <param name="TaskId">Its task.</param>
+/// <param name="IncidentId">Incident of the task.</param>
+/// <param name="SimulatedRespondent">The respondent (the participation, or the team's leader or members) is simulated: <c>simulation.manage</c> answers for it (ADR-0024 rule 15).</param>
+public sealed record AssignmentInfo(Guid AssignmentId, Guid TaskId, Guid IncidentId, bool SimulatedRespondent);
+
 /// <summary>Outcome of a task command: the task, or a rejection with status and reason code (ICD-004 sections 1.16, 1.17).</summary>
 public sealed record TaskResult(
     IncidentTask? Task,
@@ -37,6 +44,19 @@ public interface ITaskService
     Task<TaskResult> CloseAsync(Guid taskId, CloseTaskRequest request, string actor, CancellationToken cancellationToken);
 
     Task<TaskResult> SuspendAsync(Guid taskId, SuspendTaskRequest request, string actor, CancellationToken cancellationToken);
+
+    Task<AssignmentInfo?> FindAssignmentAsync(Guid assignmentId, CancellationToken cancellationToken);
+
+    /// <summary>Assigns the task to a team or a non-casual participation (FR-403); <c>waiting</c> when the assignee is busy.</summary>
+    Task<TaskResult> AssignAsync(Guid taskId, AssignTaskRequest request, string actor, CancellationToken cancellationToken);
+
+    Task<TaskResult> CancelAssignmentAsync(Guid assignmentId, CancelAssignmentRequest request, string actor, CancellationToken cancellationToken);
+
+    /// <summary>Accept or reject an offered assignment (FR-404).</summary>
+    Task<TaskResult> RespondAsync(Guid assignmentId, RespondToAssignmentRequest request, string actor, CancellationToken cancellationToken);
+
+    /// <summary>Reports the outcome of an accepted assignment (FR-408).</summary>
+    Task<TaskResult> ReportOutcomeAsync(Guid assignmentId, ReportOutcomeRequest request, string actor, CancellationToken cancellationToken);
 }
 
 /// <summary>Reason codes of the Tasking module (ICD-004 sections 1.16, 1.17).</summary>
@@ -54,6 +74,14 @@ public static class TaskReasonCodes
     public const string NotActive = "task.not-active";
     public const string NotReported = "task.not-reported";
     public const string TransitionNotAllowed = "task.transition-not-allowed";
+    public const string AssigneeCasual = "assignment.assignee-casual";
+    public const string AssigneeInvalid = "assignment.assignee-invalid";
+    public const string AssignmentDuplicate = "assignment.duplicate";
+    public const string AssignmentNotFound = "assignment.not-found";
+    public const string AssignmentNotActive = "assignment.not-active";
+    public const string AssignmentNotOffered = "assignment.not-offered";
+    public const string AssignmentNotAccepted = "assignment.not-accepted";
+    public const string OutcomeReasonRequired = "assignment.outcome-reason-required";
 }
 
 /// <summary>Task states of FR-407.</summary>

@@ -1,0 +1,306 @@
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Sar.Contracts;
+using Sar.Messaging.Outbox;
+using Sar.Operations.EventLog.Contracts;
+using Sar.Operations.Kernel;
+using Sar.Operations.Participation.Contracts;
+using Sar.Operations.Tasking.Contracts;
+using EventEnvelope = Sar.Messaging.EventEnvelope;
+
+namespace Sar.Operations.Tasking;
+
+/// <summary>
+/// The assignment rules of ADR-0024 rules 10 to 16 on one <see cref="TaskingDbContext"/> inside an open transaction: task state and queue derivation,
+/// the promotion of waiting assignments, the <c>taskId</c> of working participations, the assignee-left rule, and the end-search rule. The API commands, the
+/// participation observer, and the end-search hook all use it, so every path derives the same way.
+/// </summary>
+internal sealed class AssignmentEngine(TaskingDbContext db, IParticipationTasking participation, IEventLog log, TimeProvider time)
+{
+    public const string OutcomeCompleted = "completed";
+    public const string OutcomePartial = "partially-completed";
+    public const string OutcomeNot = "not-completed";
+
+    private readonly HashSet<TaskRecord> _changed = [];
+    private readonly List<LogEntryDraft> _logs = [];
+
+    /// <summary>Tasks whose state, queue, or assignments changed in this unit of work; each gets one version increment and one event.</summary>
+    public IReadOnlyCollection<TaskRecord> Changed => _changed;
+
+    public IReadOnlyList<LogEntryDraft> Logs => _logs;
+
+    public void Touch(TaskRecord task) => _changed.Add(task);
+
+    public void AddLog(LogEntryDraft draft) => _logs.Add(draft);
+
+    public Task<List<AssignmentRecord>> AssignmentsOfAsync(Guid taskId, CancellationToken cancellationToken) =>
+        db.Assignments.Where(a => a.TaskId == taskId).OrderBy(a => a.AssignedAt).ThenBy(a => a.Id).ToListAsync(cancellationToken);
+
+    /// <summary>The participations that work on an assignment (ADR-0024 rule 12): the participation itself, or every non-terminal member of the team.</summary>
+    public async Task<IReadOnlyList<Guid>> WorkingAsync(AssignmentRecord assignment, IReadOnlySet<Guid>? excluding, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<Guid> ids;
+        if (assignment.AssigneeKind == "team")
+        {
+            ids = [.. (await participation.ListTeamMembersAsync(assignment.AssigneeId, cancellationToken).ConfigureAwait(false)).Select(m => m.ParticipationId)];
+        }
+        else
+        {
+            var one = await participation.GetAsync(assignment.AssigneeId, cancellationToken).ConfigureAwait(false);
+            ids = one is null || IsTerminal(one.State) ? [] : [one.ParticipationId];
+        }
+
+        return excluding is null ? ids : [.. ids.Where(id => !excluding.Contains(id))];
+    }
+
+    private static bool IsTerminal(string state) => state is "checked-out" or "removed" or "rejected";
+
+    /// <summary>Derives the task state and queue from its assignments (ADR-0024 rules 11 and 13). Closed and suspended tasks are never derived.</summary>
+    public void Derive(TaskRecord task, IReadOnlyList<AssignmentRecord> assignments, DateTimeOffset now)
+    {
+        if (task.State is TaskStates.Closed or TaskStates.Suspended)
+        {
+            return;
+        }
+
+        var accepted = assignments.Any(a => a.State == AssignmentStates.Accepted);
+        var pending = assignments.Any(a => a.State is AssignmentStates.Waiting or AssignmentStates.Offered);
+        var reported = assignments.Any(a => a.State == AssignmentStates.Reported);
+        if (!accepted)
+        {
+            task.InProgress = false; // sticky only while an assignment stays accepted
+        }
+
+        var state = reported && !pending && !accepted
+            ? TaskStates.Reported // FR-407 AC 2
+            : accepted ? (task.InProgress ? TaskStates.InProgress : TaskStates.Accepted)
+            : pending ? TaskStates.Assigned
+            : TaskStates.Created;
+        var reason = state switch
+        {
+            TaskStates.Reported => assignments.Any(a => a.State == AssignmentStates.Reported && a.OutcomeCode != OutcomeCompleted) ? "partial-outcome" : "reported",
+            TaskStates.Created => LastEndReason(assignments),
+            _ => null,
+        };
+
+        var changed = false;
+        if (task.State != state)
+        {
+            task.State = state;
+            changed = true;
+        }
+
+        if (task.QueueReason != reason)
+        {
+            task.QueueReason = reason;
+            task.QueueSince = reason is null ? null : now;
+            changed = true;
+        }
+
+        if (changed)
+        {
+            _changed.Add(task);
+        }
+    }
+
+    private static string LastEndReason(IReadOnlyList<AssignmentRecord> assignments)
+    {
+        var last = assignments.Where(a => a.EndedAt is not null).OrderByDescending(a => a.EndedAt).ThenByDescending(a => a.AssignedAt).FirstOrDefault();
+        return last switch
+        {
+            { State: AssignmentStates.Rejected } => "rejected",
+            { EndReason: "assignee-left" } => "assignee-left",
+            _ => "unassigned",
+        };
+    }
+
+    /// <summary>Ends an active assignment. An accepted one releases its participations and promotes the assignee's oldest waiting assignment (ADR-0024 rule 10).</summary>
+    public async Task EndAsync(AssignmentRecord assignment, TaskRecord task, string reason, string actor, DateTimeOffset now, IReadOnlySet<Guid>? excluding, CancellationToken cancellationToken)
+    {
+        var wasAccepted = assignment.State == AssignmentStates.Accepted;
+        assignment.State = AssignmentStates.Ended;
+        assignment.EndedAt = now;
+        assignment.EndReason = reason;
+        _changed.Add(task);
+        if (wasAccepted)
+        {
+            await ReleaseAsync(assignment, task.Id, actor, now, excluding, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>After an accepted assignment stops being accepted: clear <c>taskId</c> of its participations and offer the assignee's oldest waiting assignment.</summary>
+    public async Task ReleaseAsync(AssignmentRecord assignment, Guid taskId, string actor, DateTimeOffset now, IReadOnlySet<Guid>? excluding, CancellationToken cancellationToken)
+    {
+        var working = await WorkingAsync(assignment, excluding, cancellationToken).ConfigureAwait(false);
+        await participation.SetTaskAsync(db, working, null, actor, now, cancellationToken).ConfigureAwait(false);
+
+        var waiting = await db.Assignments
+            .Where(a => a.IncidentId == assignment.IncidentId && a.AssigneeKind == assignment.AssigneeKind && a.AssigneeId == assignment.AssigneeId && a.State == AssignmentStates.Waiting && a.TaskId != taskId)
+            .OrderBy(a => a.AssignedAt).ThenBy(a => a.Id).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        if (waiting is not null)
+        {
+            waiting.State = AssignmentStates.Offered;
+            var other = await db.Tasks.SingleAsync(t => t.Id == waiting.TaskId, cancellationToken).ConfigureAwait(false);
+            Derive(other, await AssignmentsOfAsync(other.Id, cancellationToken).ConfigureAwait(false), now);
+            _changed.Add(other);
+        }
+    }
+
+    /// <summary>Accepts an offered assignment: its participations take the task, and a searcher already scanning makes the task in progress.</summary>
+    public async Task AcceptedAsync(AssignmentRecord assignment, TaskRecord task, string actor, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var working = await WorkingAsync(assignment, null, cancellationToken).ConfigureAwait(false);
+        await participation.SetTaskAsync(db, working, task.Id, actor, now, cancellationToken).ConfigureAwait(false);
+        foreach (var id in working)
+        {
+            if ((await participation.GetAsync(id, cancellationToken).ConfigureAwait(false))?.State == "scanning")
+            {
+                task.InProgress = true; // FR-407 AC 1
+            }
+        }
+    }
+
+    /// <summary>Writes the changed tasks (one version increment each), their stream sequences and events, then the log entries. The transaction is open.</summary>
+    public async Task SaveAsync(string actor, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        foreach (var task in _changed.OrderBy(t => t.Id))
+        {
+            task.Version++;
+            task.ChangedBy = actor;
+            task.ChangedAt = now;
+        }
+
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        foreach (var task in _changed.OrderBy(t => t.Id))
+        {
+            var assignments = await db.Assignments.AsNoTracking().Where(a => a.TaskId == task.Id).OrderBy(a => a.AssignedAt).ThenBy(a => a.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
+            var seq = await OperationsSequence.NextAsync(db, task.IncidentId, cancellationToken).ConfigureAwait(false);
+            db.AddToOutbox(TaskService.UpdatedEvent(task, assignments, seq, now), time);
+        }
+
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        foreach (var draft in _logs)
+        {
+            await log.AppendAsync(db, draft, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    public static LogRef TaskRef(Guid taskId) => new() { Kind = "task", Id = taskId };
+
+    public static LogRef AssigneeRef(AssignmentRecord a) => new() { Kind = a.AssigneeKind, Id = a.AssigneeId };
+
+    public static JsonElement Data(object data) => LogEntryDraft.DataOf(data);
+
+    // ---- reactions to participation changes (FR-407 AC 1, FR-411, ADR-0024 rule 12) ----
+
+    /// <summary>
+    /// A participation changed in the Participation module's transaction: scanning starts (in progress), a working participation ended (assignee left), a participation
+    /// joined or left a team that works on a task. Returns the <c>taskId</c> each changed participation must carry.
+    /// </summary>
+    public async Task<IReadOnlyDictionary<Guid, Guid?>> OnParticipationsChangedAsync(IReadOnlyList<ParticipationChange> changes, string actor, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var overrides = new Dictionary<Guid, Guid?>();
+        var ended = changes.Where(c => c.Ended).Select(c => c.ParticipationId).ToHashSet();
+        foreach (var change in changes)
+        {
+            // A participation that joins a team with an accepted assignment works on that task; one that leaves the team of its task stops (ADR-0024 rule 12).
+            if (!change.Ended)
+            {
+                var teamTask = change.TeamId is { } teamId
+                    ? await db.Assignments.Where(a => a.AssigneeKind == "team" && a.AssigneeId == teamId && a.State == AssignmentStates.Accepted).Select(a => (Guid?)a.TaskId).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false)
+                    : null;
+                if (teamTask is { } joined && change.TaskId != joined)
+                {
+                    overrides[change.ParticipationId] = joined;
+                }
+                else if (change.TaskId is { } current)
+                {
+                    // Left the team whose accepted assignment gave it this task: it stops working on it (an individual assignment keeps it).
+                    var teamAssignment = await db.Assignments.FirstOrDefaultAsync(a => a.TaskId == current && a.State == AssignmentStates.Accepted && a.AssigneeKind == "team", cancellationToken).ConfigureAwait(false);
+                    var individual = await db.Assignments.AnyAsync(a => a.TaskId == current && a.State == AssignmentStates.Accepted && a.AssigneeKind == "participation" && a.AssigneeId == change.ParticipationId, cancellationToken).ConfigureAwait(false);
+                    if (teamAssignment is not null && teamAssignment.AssigneeId != change.TeamId && !individual)
+                    {
+                        overrides[change.ParticipationId] = null;
+                    }
+                }
+            }
+
+            var taskId = overrides.TryGetValue(change.ParticipationId, out var overridden) ? overridden : change.TaskId;
+            if (taskId is not { } id)
+            {
+                continue;
+            }
+
+            var task = await db.Tasks.SingleOrDefaultAsync(t => t.Id == id, cancellationToken).ConfigureAwait(false);
+            if (task is null || task.State is TaskStates.Closed or TaskStates.Suspended)
+            {
+                continue;
+            }
+
+            var assignments = await AssignmentsOfAsync(id, cancellationToken).ConfigureAwait(false);
+            if (change.State == "scanning" && !change.Ended && !task.InProgress && assignments.Any(a => a.State == AssignmentStates.Accepted))
+            {
+                task.InProgress = true; // FR-407 AC 1: sticky until the accepted states are left
+            }
+
+            if (change.Ended)
+            {
+                foreach (var assignment in assignments.Where(a => a.State == AssignmentStates.Accepted))
+                {
+                    var working = await WorkingAsync(assignment, ended, cancellationToken).ConfigureAwait(false);
+                    if (working.Count > 0)
+                    {
+                        continue;
+                    }
+
+                    // FR-411: the last working participation ended without an outcome.
+                    await EndAsync(assignment, task, "assignee-left", actor, now, ended, cancellationToken).ConfigureAwait(false);
+                    _logs.Add(new LogEntryDraft(task.IncidentId, actor, LogEntryTypes.AssignmentAssigneeLeft, [TaskRef(task.Id), AssigneeRef(assignment)], Data(new { assignmentId = assignment.Id })));
+                }
+            }
+
+            var before = (task.State, task.QueueReason, task.InProgress);
+            Derive(task, assignments, now);
+            if (before != (task.State, task.QueueReason, task.InProgress))
+            {
+                _changed.Add(task);
+            }
+        }
+
+        return overrides;
+    }
+
+    // ---- the end of the search (FR-211 AC 1, ADR-0024 rule 16) ----
+
+    public async Task EndSearchAsync(Guid incidentId, string actor, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var tasks = await db.Tasks.Where(t => t.IncidentId == incidentId && t.State != TaskStates.Closed && t.State != TaskStates.Suspended).OrderBy(t => t.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
+        foreach (var task in tasks)
+        {
+            var assignments = await AssignmentsOfAsync(task.Id, cancellationToken).ConfigureAwait(false);
+            foreach (var assignment in assignments.Where(a => AssignmentStates.IsActive(a.State)))
+            {
+                await EndAsync(assignment, task, "search-ended", actor, now, null, cancellationToken).ConfigureAwait(false);
+            }
+
+            var closes = task.State == TaskStates.Reported; // every reported task is closed, every other one suspended
+            task.State = closes ? TaskStates.Closed : TaskStates.Suspended;
+            if (closes)
+            {
+                task.ClosedAt = now;
+            }
+            else
+            {
+                task.SuspendedAt = now;
+            }
+
+            task.InProgress = false;
+            task.QueueReason = null;
+            task.QueueSince = null;
+            _changed.Add(task);
+            _logs.Add(new LogEntryDraft(incidentId, actor, closes ? LogEntryTypes.TaskClosed : LogEntryTypes.TaskSuspended, [TaskRef(task.Id)], Data(new { cause = "search-ended" })));
+        }
+    }
+
+    public static EventEnvelope Event(TaskRecord task, IReadOnlyList<AssignmentRecord> assignments, long seq, DateTimeOffset now) => TaskService.UpdatedEvent(task, assignments, seq, now);
+}

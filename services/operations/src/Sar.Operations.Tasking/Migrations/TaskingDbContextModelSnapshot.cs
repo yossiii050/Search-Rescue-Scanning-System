@@ -75,6 +75,118 @@ namespace Sar.Operations.Tasking.Migrations
                     b.ToTable("outbox", "tasking");
                 });
 
+            modelBuilder.Entity("Sar.Operations.Tasking.AssignmentRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("AssignedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("assigned_at");
+
+                    b.Property<string>("AssignedBy")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("assigned_by");
+
+                    b.Property<Guid>("AssigneeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("assignee_id");
+
+                    b.Property<string>("AssigneeKind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("assignee_kind");
+
+                    b.Property<string>("EndReason")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("end_reason");
+
+                    b.Property<DateTimeOffset?>("EndedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ended_at");
+
+                    b.Property<Guid>("IncidentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("incident_id");
+
+                    b.Property<string>("OutcomeCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("outcome_code");
+
+                    b.Property<double?>("OutcomeCoveredPct")
+                        .HasColumnType("double precision")
+                        .HasColumnName("outcome_covered_pct");
+
+                    b.Property<string>("OutcomeReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("outcome_reason");
+
+                    b.Property<DateTimeOffset?>("OutcomeReportedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("outcome_reported_at");
+
+                    b.Property<string>("RejectReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("reject_reason");
+
+                    b.Property<DateTimeOffset?>("RespondedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("responded_at");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("state");
+
+                    b.Property<Guid>("TaskId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("task_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IncidentId");
+
+                    b.HasIndex("TaskId");
+
+                    b.HasIndex("AssigneeKind", "AssigneeId", "State");
+
+                    b.ToTable("assignments", "tasking");
+                });
+
+            modelBuilder.Entity("Sar.Operations.Tasking.TaskCoverageRow", b =>
+                {
+                    b.Property<Guid>("TaskId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("task_id");
+
+                    b.Property<double>("CoveredPct")
+                        .HasColumnType("double precision")
+                        .HasColumnName("covered_pct");
+
+                    b.Property<Guid>("IncidentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("incident_id");
+
+                    b.Property<long>("Seq")
+                        .HasColumnType("bigint")
+                        .HasColumnName("seq");
+
+                    b.HasKey("TaskId");
+
+                    b.ToTable("task_coverage", "tasking");
+                });
+
             modelBuilder.Entity("Sar.Operations.Tasking.TaskRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -113,6 +225,10 @@ namespace Sar.Operations.Tasking.Migrations
                     b.Property<string>("GeometryJson")
                         .HasColumnType("text")
                         .HasColumnName("geometry");
+
+                    b.Property<bool>("InProgress")
+                        .HasColumnType("boolean")
+                        .HasColumnName("in_progress");
 
                     b.Property<Guid>("IncidentId")
                         .HasColumnType("uuid")

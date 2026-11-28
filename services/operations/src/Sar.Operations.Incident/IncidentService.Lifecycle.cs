@@ -36,7 +36,7 @@ internal sealed partial class IncidentService
 
         // FR-211 AC 1 (tasks closed or suspended, Sprint 6) and AC 2 (critical broadcast, Sprint 7) are added here, in the same transaction.
         record.SearchEndedAt = Truncate(time.GetUtcNow());
-        return await CommitChangeAsync(record, actor, LogEntryTypes.SearchEnded, [], cancellationToken).ConfigureAwait(false);
+        return await CommitChangeAsync(record, actor, LogEntryTypes.SearchEnded, [], cancellationToken, endSearch: true).ConfigureAwait(false);
     }
 
     public async Task<IncidentChangeResult> CloseAsync(Guid incidentId, CloseIncidentRequest request, string actor, CancellationToken cancellationToken)

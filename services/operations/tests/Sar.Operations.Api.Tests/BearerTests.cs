@@ -18,14 +18,8 @@ public sealed class BearerTests(InfrastructureFixture infra)
         return (factory, tokens);
     }
 
-    /// <summary>Spec operations of ICD-004 v0.5 that later Sprint 6 tasks serve (S6-03 to S6-05); each task removes its entries.</summary>
-    private static readonly string[] NotYetServed =
-    [
-        "POST /v1/tasks/{taskId}/assignments",
-        "POST /v1/assignments/{assignmentId}/cancel",
-        "POST /v1/assignments/{assignmentId}/response",
-        "POST /v1/assignments/{assignmentId}/outcome",
-    ];
+    /// <summary>Spec operations that the service does not serve yet; empty since S6-05 served the last ICD-004 v0.5 operations.</summary>
+    private static readonly string[] NotYetServed = [];
 
     [Fact]
     public async Task Every_endpoint_of_the_spec_rejects_a_missing_malformed_expired_or_foreign_token_an_unknown_user_and_a_blocked_user_without_a_change()

@@ -139,3 +139,33 @@ public interface ITeamDirectory
 
     Task<IReadOnlyList<Team>> ListAsync(Guid incidentId, CancellationToken cancellationToken);
 }
+
+/// <summary>A participation as the Tasking module needs to see it (ADR-0024 rules 10, 12): who works on an assignment.</summary>
+public sealed record WorkingParticipation(Guid ParticipationId, Guid IncidentId, string State, string TrustLevel, bool IsSimulated, Guid? TeamId, Guid? TaskId);
+
+/// <summary>Public interface of the Participation module for the Tasking module (ADR-0002 rule 3, ADR-0024 rule 12).</summary>
+public interface IParticipationTasking
+{
+    Task<WorkingParticipation?> GetAsync(Guid participationId, CancellationToken cancellationToken);
+
+    /// <summary>The non-terminal members of a team (the participations that work on the team's task, ADR-0024 rule 12).</summary>
+    Task<IReadOnlyList<WorkingParticipation>> ListTeamMembersAsync(Guid teamId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Sets or clears <c>taskId</c> on the given participations inside the transaction of <paramref name="unitOfWork"/> (the Tasking change) and publishes
+    /// their <c>participation-upserted</c> events there (ADR-0024 rule 12). Terminal participations are skipped.
+    /// </summary>
+    Task SetTaskAsync(DbContext unitOfWork, IReadOnlyCollection<Guid> participationIds, Guid? taskId, string actor, DateTimeOffset now, CancellationToken cancellationToken);
+}
+
+/// <summary>A change to a participation, as observers see it.</summary>
+public sealed record ParticipationChange(Guid ParticipationId, Guid IncidentId, string State, bool Ended, Guid? TeamId, Guid? TaskId);
+
+/// <summary>
+/// Implemented by modules that react to participation changes in the same transaction (the Tasking module: scanning starts, assignee left, joining a
+/// team that works on a task). It returns the <c>taskId</c> the changed participations must carry (ADR-0024 rule 12).
+/// </summary>
+public interface IParticipationObserver
+{
+    Task<IReadOnlyDictionary<Guid, Guid?>> OnChangedAsync(DbContext unitOfWork, IReadOnlyList<ParticipationChange> changes, string actor, DateTimeOffset now, CancellationToken cancellationToken);
+}
