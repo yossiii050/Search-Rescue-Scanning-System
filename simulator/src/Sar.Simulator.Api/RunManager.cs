@@ -56,12 +56,12 @@ public sealed partial class RunManager(
         {
             var area = new CircularSearchArea(new GeoPoint(request.Area.Lat, request.Area.Lon), request.Area.RadiusM);
             using var gate = new SemaphoreSlim(CreateParallelism);
-            await Task.WhenAll(Enumerable.Range(1, request.Count).Select(async index =>
+            await Task.WhenAll(Specs(request).Select(async spec =>
             {
                 await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
                 try
                 {
-                    created.Add(await CreateSearcherAsync(run, index, area, registered, cancellationToken).ConfigureAwait(false));
+                    created.Add(await CreateSearcherAsync(run, spec, area, registered, cancellationToken).ConfigureAwait(false));
                 }
                 finally
                 {
@@ -89,10 +89,11 @@ public sealed partial class RunManager(
             run.Add(worker);
         }
 
-        run.Start();
+        run.Start(request.Field is { } behaviour ? new FieldResponder(operations, run, behaviour, time, loggers.CreateLogger<FieldResponder>()) : null);
         _runs[run.RunId] = run;
         Evict();
-        LogStarted(run.RunId, request.IncidentId, request.Count);
+        var total = TotalCount(request);
+        LogStarted(run.RunId, request.IncidentId, total);
         return run.Status();
     }
 
@@ -242,19 +243,40 @@ public sealed partial class RunManager(
     private SimulationRun Find(Guid runId) =>
         _runs.TryGetValue(runId, out var run) ? run : throw new ControlException(404, ControlReasonCodes.RunNotFound);
 
-    private async Task<SearcherWorker> CreateSearcherAsync(SimulationRun run, int index, CircularSearchArea area, ConcurrentDictionary<Guid, long> registered, CancellationToken cancellationToken)
+    private static int TotalCount(StartRunRequest request) => request.Personas is { Count: > 0 } personas ? personas.Sum(p => p.Count) : request.Count;
+
+    /// <summary>The searchers of a run, in index order: the personas expanded, or <c>Count</c> trained searchers.</summary>
+    private static IEnumerable<SearcherSpec> Specs(StartRunRequest request)
     {
-        var name = $"sim-{run.RunId.ToString("N")[..8]}-{index:000}";
+        if (request.Personas is not { Count: > 0 } personas)
+        {
+            return Enumerable.Range(1, request.Count).Select(i => new SearcherSpec(i, "trained", [], null));
+        }
+
+        var index = 0;
+        return [.. personas.SelectMany(p => Enumerable.Range(0, p.Count).Select(_ => new SearcherSpec(++index, p.TrustLevel, p.Qualifications ?? [], p.Name)))];
+    }
+
+    private sealed record SearcherSpec(int Index, string TrustLevel, IReadOnlyList<string> Qualifications, string? Name);
+
+    private async Task<SearcherWorker> CreateSearcherAsync(SimulationRun run, SearcherSpec spec, CircularSearchArea area, ConcurrentDictionary<Guid, long> registered, CancellationToken cancellationToken)
+    {
+        var index = spec.Index;
+        var name = $"{spec.Name ?? $"sim-{run.RunId.ToString("N")[..8]}"}-{index:000}";
         var participation = await operations.CreateSimulatedParticipationAsync(
             run.Request.IncidentId,
-            new CreateSimulatedParticipationRequest { DisplayName = name, RequestId = RequestId(run.RunId, index) },
+            new CreateSimulatedParticipationRequest { DisplayName = name, RequestId = RequestId(run.RunId, index), TrustLevel = spec.TrustLevel, Qualifications = spec.Qualifications },
             cancellationToken).ConfigureAwait(false);
         registered[participation.ParticipationId] = participation.Version; // from now on a failure checks it out
-        var scanning = await operations.ChangeParticipationStateAsync(
-            participation.ParticipationId,
-            new ChangeParticipationStateRequest { TargetState = "scanning", ExpectedVersion = participation.Version },
-            cancellationToken).ConfigureAwait(false);
-        registered[participation.ParticipationId] = scanning.Version;
+        var scanning = participation;
+        if (participation.State == "joined")
+        {
+            scanning = await operations.ChangeParticipationStateAsync(
+                participation.ParticipationId,
+                new ChangeParticipationStateRequest { TargetState = "scanning", ExpectedVersion = participation.Version },
+                cancellationToken).ConfigureAwait(false);
+            registered[participation.ParticipationId] = scanning.Version;
+        }
 
         // Three random streams per searcher: the track and the retry jitter follow the seed of the request, so the same seed and area give
         // the same tracks with or without failures (NFR-1105). The batch ids also depend on the run: a batch id may be used by one
@@ -270,10 +292,11 @@ public sealed partial class RunManager(
                 new LaneSweepOptions
                 {
                     SearcherIndex = index - 1,
-                    SearcherCount = run.Request.Count,
+                    SearcherCount = TotalCount(run.Request),
                     LaneSpacingMeters = run.Request.LaneSpacingM,
                 });
-        var injections = new ScenarioInjectionMovementModel(baseMovement);
+        var taskSweep = new TaskSweepMovementModel(baseMovement, new SeededRandomSource(unchecked(seed ^ 0x5DEECE66DL)), run.Request.LaneSpacingM);
+        var injections = new ScenarioInjectionMovementModel(taskSweep);
         var source = new SimulatedLocationSource(
             new SimulatedSourceOptions
             {
@@ -293,7 +316,8 @@ public sealed partial class RunManager(
             time,
             new SeededRandomSource(unchecked(seed ^ 0x2545F4914F6CDD1DL)),
             loggers.CreateLogger<SearcherWorker>(),
-            TimeSpan.FromSeconds(options.Value.CollectionStartGraceSec));
+            TimeSpan.FromSeconds(options.Value.CollectionStartGraceSec),
+            taskSweep);
         worker.UpdateParticipation(scanning.State, scanning.Version);
         return worker;
     }
@@ -360,8 +384,11 @@ public sealed partial class RunManager(
 
     private void Validate(StartRunRequest request)
     {
+        var total = TotalCount(request);
         if (request.IncidentId == Guid.Empty
-            || request.Count < 1
+            || total < 1
+            || (request.Personas is { } personas && personas.Any(p => p.Count < 1 || p.TrustLevel is not ("casual" or "trained" or "tl-qualified")))
+            || (request.Field is { } behaviour && (behaviour.AnswerDelaySec < 0 || behaviour.AcceptInvitationProbability is < 0 or > 1 || behaviour.AcceptAssignmentProbability is < 0 or > 1 || behaviour.CheckOuts?.Any(c => c.Searcher < 1 || c.AfterSec < 0) == true))
             || request.Area is null
             || !double.IsFinite(request.Area.Lat) || request.Area.Lat is < -90 or > 90
             || !double.IsFinite(request.Area.Lon) || request.Area.Lon is < -180 or > 180
@@ -374,7 +401,7 @@ public sealed partial class RunManager(
             throw new ControlException(400, ControlReasonCodes.SchemaInvalid);
         }
 
-        if (request.Count > options.Value.MaxSearchersPerRun)
+        if (total > options.Value.MaxSearchersPerRun)
         {
             throw new ControlException(422, ControlReasonCodes.TooManySearchers);
         }
@@ -435,7 +462,8 @@ internal sealed class SimulationRun(Guid runId, StartRunRequest request, DateTim
 
     public SearcherWorker? Worker(Guid participationId) => _workers.FirstOrDefault(w => w.ParticipationId == participationId);
 
-    public void Start() => _tasks = [.. _workers.Select(w => Task.Run(() => w.RunAsync(_cts.Token)))];
+    public void Start(FieldResponder? responder = null) =>
+        _tasks = [.. _workers.Select(w => Task.Run(() => w.RunAsync(_cts.Token))), .. responder is null ? [] : new[] { Task.Run(() => responder.RunAsync(_cts.Token)) }];
 
     /// <summary>
     /// Begins a stop and returns the searchers to check out: all of them for a running run, those that failed for a run that stopped with

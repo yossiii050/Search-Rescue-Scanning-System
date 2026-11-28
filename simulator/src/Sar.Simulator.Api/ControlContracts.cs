@@ -13,8 +13,14 @@ public sealed record StartRunRequest
 {
     public required Guid IncidentId { get; init; }
 
-    /// <summary>Number of simulated searchers (1 to the configured maximum).</summary>
-    public required int Count { get; init; }
+    /// <summary>Number of simulated searchers (1 to the configured maximum); with <see cref="Personas"/> the total of the personas is used.</summary>
+    public int Count { get; init; }
+
+    /// <summary>Searchers by persona (S6-09: trust level and qualifications). Absent: <see cref="Count"/> trained searchers.</summary>
+    public IReadOnlyList<PersonaRequest>? Personas { get; init; }
+
+    /// <summary>How the simulated field answers invitations and assignments and reports outcomes (S6-09, ADR-0024 rule 15). Absent: it does not answer.</summary>
+    public FieldBehaviourRequest? Field { get; init; }
 
     /// <summary>Seed of the deterministic run (NFR-1105): the same seed and area give the same tracks.</summary>
     public long Seed { get; init; }
@@ -30,6 +36,60 @@ public sealed record StartRunRequest
     public double SamplingIntervalSec { get; init; } = 2;
 
     public double UploadIntervalSec { get; init; } = 5;
+}
+
+/// <summary>A group of simulated searchers with the same trust level and qualifications (S6-09, FR-305, FR-308).</summary>
+public sealed record PersonaRequest
+{
+    /// <summary>Name prefix; the searcher index is appended. Default: the run's prefix.</summary>
+    public string? Name { get; init; }
+
+    /// <summary><c>casual</c>, <c>trained</c> (default), or <c>tl-qualified</c>.</summary>
+    public string TrustLevel { get; init; } = "trained";
+
+    public IReadOnlyList<string>? Qualifications { get; init; }
+
+    public int Count { get; init; } = 1;
+}
+
+/// <summary>Behaviour of the simulated field (S6-09): decisions are deterministic functions of <see cref="StartRunRequest.Seed"/> and the id answered (NFR-1105).</summary>
+public sealed record FieldBehaviourRequest
+{
+    /// <summary>Probability that a team invitation is accepted (default 1).</summary>
+    public double AcceptInvitationProbability { get; init; } = 1;
+
+    /// <summary>Probability that an offered assignment is accepted (default 1).</summary>
+    public double AcceptAssignmentProbability { get; init; } = 1;
+
+    /// <summary>Seconds after an invitation or assignment before it is answered (default 2).</summary>
+    public double AnswerDelaySec { get; init; } = 2;
+
+    /// <summary>Seconds after the acceptance before the outcome is reported; absent: no outcome is reported.</summary>
+    public double? ReportAfterSec { get; init; }
+
+    public double OutcomeCompletedWeight { get; init; } = 1;
+
+    public double OutcomePartialWeight { get; init; }
+
+    public double OutcomeNotCompletedWeight { get; init; }
+
+    /// <summary>Start scanning when a participation becomes <c>joined</c> (default true).</summary>
+    public bool AutoScan { get; init; } = true;
+
+    /// <summary>Check-outs during a task (FR-411 scenario): a searcher leaves after the given seconds, optionally only while it works on a task.</summary>
+    public IReadOnlyList<CheckOutRequest>? CheckOuts { get; init; }
+}
+
+/// <summary>A scheduled check-out of one simulated searcher (S6-09, FR-411).</summary>
+public sealed record CheckOutRequest
+{
+    /// <summary>The searcher's index in the run, from 1.</summary>
+    public required int Searcher { get; init; }
+
+    public required double AfterSec { get; init; }
+
+    /// <summary>Check out only while the searcher works on a task (default true).</summary>
+    public bool OnlyWhileOnTask { get; init; } = true;
 }
 
 /// <summary>Circular search area of a run (WGS 84).</summary>
