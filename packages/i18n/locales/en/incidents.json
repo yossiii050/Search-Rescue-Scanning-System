@@ -88,7 +88,13 @@
       "phone": "Phone",
       "team": "Team",
       "lastPosition": "Last position",
-      "lastUpdate": "Last update"
+      "lastUpdate": "Last update",
+      "markAccountedFor": "Mark accounted for",
+      "noteLabel": "Accountability note (required)",
+      "noteRequired": "A note (1–1000 characters) is required.",
+      "confirmMark": "Confirm accounted for",
+      "cancel": "Cancel",
+      "submitting": "Saving…"
     },
     "close": {
       "button": "Close incident",

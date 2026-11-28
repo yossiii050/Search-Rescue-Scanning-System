@@ -180,7 +180,13 @@
     },
     "participation": {
       "not-found": "Participation not found",
-      "transition-not-allowed": "Participation state transition is not allowed"
+      "transition-not-allowed": "Participation state transition is not allowed",
+      "not-pending": "Participant is not pending approval",
+      "terminal": "Participant has already ended participation",
+      "not-removed": "Participant is not in removed state",
+      "already-accounted-for": "Participant is already marked accounted for",
+      "not-approved": "Participant is not approved yet",
+      "casual-must-stay-in-team": "A scanning or paused Casual participant cannot be removed from a team"
     },
     "photo": {
       "not-found": "Photo not found",
@@ -375,7 +381,11 @@
     "c2": "Supervised by C2"
   },
   "qualifications": {
-    "medical": "Medical"
+    "medical": "Medical",
+    "trained": "Trained",
+    "firearm-licence": "Firearm licence",
+    "mountain-rescue": "Mountain rescue",
+    "tl-qualified": "Team Leader qualified"
   },
   "taskTypes": {
     "area-scan": "Area scan"

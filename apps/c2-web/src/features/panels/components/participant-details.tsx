@@ -8,20 +8,27 @@ import {
   useUiActions,
   useUiState,
 } from '../../../shared/ui-state/ui-state';
-import { selectParticipant, useIncidentSelector } from '../../incident-state';
+import {
+  selectParticipant,
+  selectTasks,
+  selectTeams,
+  useIncidentSelector,
+} from '../../incident-state';
 import { lastUpdateMs } from '../model/last-update';
+import { ParticipantActions } from './participant-actions';
 import styles from './participant-details.module.css';
 import { TimeSince } from './time-since';
 
 /**
- * The details of the selected participant (FR-704 subset): the fields the live feed carries.
- * Qualifications, team and task names, and the phone number are loaded on demand later (ICD-002
- * section 5.4), so they are not shown here. Slides in from the inline-end side in both directions.
+ * The details of the selected participant (FR-704): live fields, team, task, qualifications,
+ * and capability-gated management actions (S6-23). Slides in from the inline-end side in both directions.
  */
 export function ParticipantDetails() {
   const selectedId = useUiState((state) => selectedParticipantId(state.selection));
   const select = useMemo(() => selectParticipant(selectedId ?? ''), [selectedId]);
   const participant = useIncidentSelector(select);
+  const teams = useIncidentSelector(selectTeams);
+  const tasks = useIncidentSelector(selectTasks);
   const { select: setSelection, focus } = useUiActions();
   const { t, i18n } = useTranslation();
   if (!selectedId || !participant) return null;
@@ -29,6 +36,12 @@ export function ParticipantDetails() {
   const { summary, position } = participant;
   const stateLabel = summary ? codeLabel(t, 'state', summary.state) : '';
   const trustLabel = summary ? codeLabel(t, 'trustLevel', summary.trustLevel) : '';
+  const teamLabel = summary?.teamId ? (teams[summary.teamId]?.name ?? summary.teamId) : undefined;
+  const taskLabel = summary?.taskId ? (tasks[summary.taskId]?.name ?? summary.taskId) : undefined;
+  const qualificationsLabel =
+    summary?.qualifications && summary.qualifications.length > 0
+      ? summary.qualifications.map((code) => codeLabel(t, 'qualifications', code)).join(', ')
+      : undefined;
   const commLabel = participant.commStatus
     ? codeLabel(t, 'commStatus', participant.commStatus)
     : t('panels:details.noData');
@@ -59,6 +72,28 @@ export function ParticipantDetails() {
             <dd>{stateLabel}</dd>
             <dt>{t('panels:details.trustLevel')}</dt>
             <dd>{trustLabel}</dd>
+            {teamLabel ? (
+              <>
+                <dt>{t('panels:details.team')}</dt>
+                <dd>
+                  <bdi>{teamLabel}</bdi>
+                </dd>
+              </>
+            ) : null}
+            {taskLabel ? (
+              <>
+                <dt>{t('panels:details.task')}</dt>
+                <dd>
+                  <bdi>{taskLabel}</bdi>
+                </dd>
+              </>
+            ) : null}
+            {qualificationsLabel ? (
+              <>
+                <dt>{t('panels:details.qualifications')}</dt>
+                <dd>{qualificationsLabel}</dd>
+              </>
+            ) : null}
             {summary.isSimulated ? (
               <>
                 <dt>{t('panels:details.simulated')}</dt>
@@ -111,6 +146,7 @@ export function ParticipantDetails() {
       >
         {t('panels:details.focus')}
       </button>
+      <ParticipantActions key={selectedId} participant={participant} />
     </section>
   );
 }
