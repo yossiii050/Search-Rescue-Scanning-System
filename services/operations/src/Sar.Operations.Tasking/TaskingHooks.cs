@@ -117,8 +117,12 @@ internal sealed partial class CoverageStatsConsumer(IServiceScopeFactory scopes,
         var db = scope.ServiceProvider.GetRequiredService<TaskingDbContext>();
         foreach (var entry in data?.Stats.Tasks ?? [])
         {
-            var taskId = entry.GetProperty("taskId").GetGuid();
-            var pct = entry.GetProperty("coveredPct").GetDouble();
+            if (!entry.TryGetProperty("taskId", out var idElement) || !idElement.TryGetGuid(out var taskId)
+                || !entry.TryGetProperty("coveredPct", out var pctElement) || !pctElement.TryGetDouble(out var pct))
+            {
+                continue; // an entry outside the contract can never be applied: skip it instead of redelivering the event
+            }
+
             // Upsert, keeping the newest sequence: replays and redeliveries are no-ops.
             await db.Database.ExecuteSqlInterpolatedAsync(
                 $"""

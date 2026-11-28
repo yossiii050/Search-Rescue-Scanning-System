@@ -22,7 +22,7 @@ internal sealed partial class TaskService
         IReadOnlyList<WorkingParticipation> people = assignment.AssigneeKind == "team"
             ? await participation.ListTeamMembersAsync(assignment.AssigneeId, cancellationToken).ConfigureAwait(false)
             : (await participation.GetAsync(assignment.AssigneeId, cancellationToken).ConfigureAwait(false)) is { } one ? [one] : [];
-        return new AssignmentInfo(assignment.Id, assignment.TaskId, assignment.IncidentId, people.All(p => p.IsSimulated));
+        return new AssignmentInfo(assignment.Id, assignment.TaskId, assignment.IncidentId, people.Count > 0 && people.All(p => p.IsSimulated));
     }
 
     public async Task<TaskResult> AssignAsync(Guid taskId, AssignTaskRequest request, string actor, CancellationToken cancellationToken)
@@ -74,7 +74,8 @@ internal sealed partial class TaskService
         }
 
         var now = Truncate(time.GetUtcNow());
-        var busy = await db.Assignments.AnyAsync(a => a.IncidentId == record.IncidentId && a.AssigneeKind == assignee.Kind && a.AssigneeId == assignee.Id && a.State == AssignmentStates.Accepted, cancellationToken).ConfigureAwait(false);
+        // An assignee answers one assignment at a time: an offered or accepted assignment of another task makes the new one wait (FR-403 AC 2).
+        var busy = await db.Assignments.AnyAsync(a => a.IncidentId == record.IncidentId && a.AssigneeKind == assignee.Kind && a.AssigneeId == assignee.Id && (a.State == AssignmentStates.Accepted || a.State == AssignmentStates.Offered), cancellationToken).ConfigureAwait(false);
         var created = new AssignmentRecord
         {
             Id = Guid.NewGuid(),
@@ -154,6 +155,7 @@ internal sealed partial class TaskService
                 assignment.State = AssignmentStates.Rejected; // FR-404 AC 2: rejection is always allowed
                 assignment.RejectReason = reason;
                 assignment.EndedAt = now;
+                await engine.PromoteAsync(assignment, record.Id, now, cancellationToken).ConfigureAwait(false);
             }
 
             engine.Touch(record);
