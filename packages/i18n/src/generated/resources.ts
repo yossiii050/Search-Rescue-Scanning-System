@@ -21,7 +21,7 @@ export const languages: readonly LanguageInfo[] = [
   }
 ];
 
-export const namespaces: readonly string[] = ["administration","app-shell","auth","codes","common","event-log","incidents","map-rendering","panels"];
+export const namespaces: readonly string[] = ["administration","app-shell","auth","codes","common","event-log","incidents","map-rendering","panels","teams"];
 
 export const resources: Record<string, Record<string, Record<string, unknown>>> = {
   "en": {
@@ -390,6 +390,17 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         },
         "subjects": {
           "limit-reached": "Maximum number of subjects for this incident reached"
+        },
+        "team": {
+          "not-found": "Team not found",
+          "name-taken": "A team with this name already exists in the incident",
+          "leader-not-qualified": "Selected participant is not Team Leader qualified",
+          "leader-already-appointed": "This team already has a Team Leader; confirm replacement to change",
+          "member-of-other-team": "Participant is already a member of a team",
+          "invitation-pending": "An invitation for this participant is already pending"
+        },
+        "team-invitation": {
+          "not-found": "Team invitation not found"
         },
         "token": {
           "refresh-rejected": "Token refresh rejected"
@@ -939,6 +950,55 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "outcomeTextRequired": "Outcome details are required when choosing Other."
         }
       }
+    },
+    "teams": {
+      "title": "Teams",
+      "empty": "No teams created yet.",
+      "create": {
+        "button": "New team",
+        "nameLabel": "Team name",
+        "nameRequired": "Team name is required (1–60 characters).",
+        "submit": "Create team",
+        "submitting": "Creating…",
+        "cancel": "Cancel"
+      },
+      "overview": {
+        "leaderLabel": "Team Leader",
+        "noLeader": "No leader",
+        "leaderMissingBadge": "Leader missing",
+        "supervisionLabel": "Supervision",
+        "currentTaskLabel": "Current task",
+        "noTask": "None",
+        "membersHeading": "Members ({{count}})",
+        "noMembers": "No members yet.",
+        "leaderBadge": "Leader",
+        "invitationsHeading": "Pending invitations ({{count}})"
+      },
+      "actions": {
+        "rename": "Rename",
+        "renameLabel": "New team name",
+        "saveRename": "Save name",
+        "appointLeader": "Appoint leader",
+        "replaceLeader": "Replace leader",
+        "leaderSelectLabel": "Select TL-qualified leader",
+        "noEligibleLeaders": "No eligible TL-qualified participants available.",
+        "replaceConfirmPrompt": "Replace {{current}} with {{next}} as Team Leader?",
+        "confirmReplace": "Confirm replacement",
+        "superviseByC2": "Supervised by C2",
+        "invite": "Invite",
+        "inviteSelectLabel": "Participant to invite",
+        "sendInvite": "Send invitation",
+        "noEligibleInvitees": "No eligible participants to invite.",
+        "addMember": "Move participant in",
+        "addMemberSelectLabel": "Participant to move into team",
+        "confirmAddMember": "Move into team",
+        "moveMemberLabel": "Move {{name}}",
+        "moveOutOption": "Remove from team",
+        "moveButton": "Move",
+        "casualMoveOutBlocked": "A scanning or paused Casual participant cannot be removed from a team; move them to another team instead.",
+        "cancel": "Cancel",
+        "saving": "Saving…"
+      }
     }
   },
   "he": {
@@ -1307,6 +1367,17 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         },
         "subjects": {
           "limit-reached": "הגעת למספר הנעדרים המרבי באירוע זה"
+        },
+        "team": {
+          "not-found": "הצוות לא נמצא",
+          "name-taken": "כבר קיים צוות בשם זה באירוע",
+          "leader-not-qualified": "המשתתף שנבחר אינו מוסמך ראש צוות",
+          "leader-already-appointed": "לצוות כבר מונה ראש צוות; יש לאשר החלפה",
+          "member-of-other-team": "המשתתף כבר משויך לצוות אחר",
+          "invitation-pending": "כבר קיימת הזמנה ממתינה למשתתף זה"
+        },
+        "team-invitation": {
+          "not-found": "הזמנת הצוות לא נמצאה"
         },
         "token": {
           "refresh-rejected": "רענון האסימון נדחה"
@@ -1855,6 +1926,55 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "photoTooLarge": "גודל התמונה חייב להיות עד 5 MB.",
           "outcomeTextRequired": "יש להזין פירוט כאשר נבחרה תוצאה מסוג אחר."
         }
+      }
+    },
+    "teams": {
+      "title": "צוותים",
+      "empty": "טרם נוצרו צוותים.",
+      "create": {
+        "button": "צוות חדש",
+        "nameLabel": "שם הצוות",
+        "nameRequired": "יש להזין שם צוות (1–60 תווים).",
+        "submit": "יצירת צוות",
+        "submitting": "יוצר…",
+        "cancel": "ביטול"
+      },
+      "overview": {
+        "leaderLabel": "ראש צוות",
+        "noLeader": "ללא ראש צוות",
+        "leaderMissingBadge": "ללא ראש צוות",
+        "supervisionLabel": "פיקוח",
+        "currentTaskLabel": "משימה נוכחית",
+        "noTask": "אין",
+        "membersHeading": "חברי צוות ({{count}})",
+        "noMembers": "אין עדיין חברי צוות.",
+        "leaderBadge": "ראש צוות",
+        "invitationsHeading": "הזמנות ממתינות ({{count}})"
+      },
+      "actions": {
+        "rename": "שינוי שם",
+        "renameLabel": "שם צוות חדש",
+        "saveRename": "שמירת שם",
+        "appointLeader": "מינוי ראש צוות",
+        "replaceLeader": "החלפת ראש צוות",
+        "leaderSelectLabel": "בחירת ראש צוות מוסמך",
+        "noEligibleLeaders": "אין משתתפים מוסמכי ראש צוות זמינים.",
+        "replaceConfirmPrompt": "להחליף את {{current}} ב-{{next}} כראש הצוות?",
+        "confirmReplace": "אישור החלפה",
+        "superviseByC2": "בפיקוח מפקדה",
+        "invite": "הזמנה",
+        "inviteSelectLabel": "משתתף להזמנה",
+        "sendInvite": "שליחת הזמנה",
+        "noEligibleInvitees": "אין משתתפים זמינים להזמנה.",
+        "addMember": "העברת משתתף לצוות",
+        "addMemberSelectLabel": "משתתף להעברה לצוות",
+        "confirmAddMember": "העברה לצוות",
+        "moveMemberLabel": "העברת {{name}}",
+        "moveOutOption": "הוצאה מהצוות",
+        "moveButton": "העברה",
+        "casualMoveOutBlocked": "לא ניתן להוציא משתתף מזדמן מצוות בזמן סריקה או השהיה; ניתן להעביר אותו לצוות אחר בלבד.",
+        "cancel": "ביטול",
+        "saving": "שומר…"
       }
     }
   }

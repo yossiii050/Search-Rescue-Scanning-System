@@ -1,0 +1,49 @@
+{
+  "title": "צוותים",
+  "empty": "טרם נוצרו צוותים.",
+  "create": {
+    "button": "צוות חדש",
+    "nameLabel": "שם הצוות",
+    "nameRequired": "יש להזין שם צוות (1–60 תווים).",
+    "submit": "יצירת צוות",
+    "submitting": "יוצר…",
+    "cancel": "ביטול"
+  },
+  "overview": {
+    "leaderLabel": "ראש צוות",
+    "noLeader": "ללא ראש צוות",
+    "leaderMissingBadge": "ללא ראש צוות",
+    "supervisionLabel": "פיקוח",
+    "currentTaskLabel": "משימה נוכחית",
+    "noTask": "אין",
+    "membersHeading": "חברי צוות ({{count}})",
+    "noMembers": "אין עדיין חברי צוות.",
+    "leaderBadge": "ראש צוות",
+    "invitationsHeading": "הזמנות ממתינות ({{count}})"
+  },
+  "actions": {
+    "rename": "שינוי שם",
+    "renameLabel": "שם צוות חדש",
+    "saveRename": "שמירת שם",
+    "appointLeader": "מינוי ראש צוות",
+    "replaceLeader": "החלפת ראש צוות",
+    "leaderSelectLabel": "בחירת ראש צוות מוסמך",
+    "noEligibleLeaders": "אין משתתפים מוסמכי ראש צוות זמינים.",
+    "replaceConfirmPrompt": "להחליף את {{current}} ב-{{next}} כראש הצוות?",
+    "confirmReplace": "אישור החלפה",
+    "superviseByC2": "בפיקוח מפקדה",
+    "invite": "הזמנה",
+    "inviteSelectLabel": "משתתף להזמנה",
+    "sendInvite": "שליחת הזמנה",
+    "noEligibleInvitees": "אין משתתפים זמינים להזמנה.",
+    "addMember": "העברת משתתף לצוות",
+    "addMemberSelectLabel": "משתתף להעברה לצוות",
+    "confirmAddMember": "העברה לצוות",
+    "moveMemberLabel": "העברת {{name}}",
+    "moveOutOption": "הוצאה מהצוות",
+    "moveButton": "העברה",
+    "casualMoveOutBlocked": "לא ניתן להוציא משתתף מזדמן מצוות בזמן סריקה או השהיה; ניתן להעביר אותו לצוות אחר בלבד.",
+    "cancel": "ביטול",
+    "saving": "שומר…"
+  }
+}

@@ -17,6 +17,7 @@ const ALLOWED = {
   alerts: ['incident-state', 'commands'],
   'event-log': ['incident-state', 'commands', 'auth'],
   incidents: ['incident-state', 'commands', 'auth'],
+  teams: ['incident-state', 'commands', 'auth'],
   commands: [],
 };
 

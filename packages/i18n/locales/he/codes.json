@@ -222,6 +222,17 @@
     "subjects": {
       "limit-reached": "הגעת למספר הנעדרים המרבי באירוע זה"
     },
+    "team": {
+      "not-found": "הצוות לא נמצא",
+      "name-taken": "כבר קיים צוות בשם זה באירוע",
+      "leader-not-qualified": "המשתתף שנבחר אינו מוסמך ראש צוות",
+      "leader-already-appointed": "לצוות כבר מונה ראש צוות; יש לאשר החלפה",
+      "member-of-other-team": "המשתתף כבר משויך לצוות אחר",
+      "invitation-pending": "כבר קיימת הזמנה ממתינה למשתתף זה"
+    },
+    "team-invitation": {
+      "not-found": "הזמנת הצוות לא נמצאה"
+    },
     "token": {
       "refresh-rejected": "רענון האסימון נדחה"
     },
