@@ -98,6 +98,7 @@ export class HubFeed implements LiveIncidentFeed {
   private readonly streams: Record<StreamName, HubStreamState>;
 
   private connectionStatus: HubConnectionStatus = 'disconnected';
+  private hubErrorCode: string | undefined;
   private activeConnection: HubConnectionLike | undefined;
   private hubRetryAttempt = 0;
   private cancelHubRetry: CancelTimer | undefined;
@@ -271,6 +272,7 @@ export class HubFeed implements LiveIncidentFeed {
 
       this.serverClock.recordSubscription(tStart, tEnd, result?.serverTime);
       this.hubRetryAttempt = 0;
+      this.hubErrorCode = undefined;
       this.setConnectionStatus('connected');
 
       if (isReconnect) {
@@ -289,6 +291,13 @@ export class HubFeed implements LiveIncidentFeed {
       void connection.stop().catch(() => undefined);
       if (isSessionRevokedError(error)) {
         this.handleRevoked();
+        return;
+      }
+      const code = extractHubReasonCode(error);
+      this.setHubErrorCode(code);
+      if (code === 'incident.not-found' || code === 'auth.capability-missing') {
+        this.subscribed = false;
+        this.setConnectionStatus('disconnected');
         return;
       }
       this.setConnectionStatus('reconnecting');
@@ -578,6 +587,12 @@ export class HubFeed implements LiveIncidentFeed {
     this.emitHealthChange();
   }
 
+  private setHubErrorCode(code: string | undefined): void {
+    if (this.hubErrorCode === code) return;
+    this.hubErrorCode = code;
+    this.emitHealthChange();
+  }
+
   private setStreamStatus(stream: StreamName, status: FeedStreamStatus): void {
     if (this.streams[stream].status === status) return;
     this.streams[stream].status = status;
@@ -593,6 +608,7 @@ export class HubFeed implements LiveIncidentFeed {
         coverage: this.streams.coverage.status,
       },
       serverClockOffsetMs: this.serverClock.getOffsetMs(),
+      ...(this.hubErrorCode !== undefined ? { hubErrorCode: this.hubErrorCode } : {}),
     };
   }
 
@@ -693,4 +709,18 @@ function isSessionRevokedError(error: unknown): boolean {
     return error.includes('session.revoked');
   }
   return false;
+}
+
+const KNOWN_HUB_REASON_CODES = [
+  'incident.not-found',
+  'incident.lookup-unavailable',
+  'auth.capability-missing',
+] as const;
+
+function extractHubReasonCode(error: unknown): string | undefined {
+  const text = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
+  for (const code of KNOWN_HUB_REASON_CODES) {
+    if (text.includes(code)) return code;
+  }
+  return undefined;
 }

@@ -2110,3 +2110,148 @@ export interface IdentityEventEnvelope {
   dataschema?: string;
   data: Record<string, unknown>;
 }
+/**
+ * Contact person of a subject (ICD-006 section 1.2).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "Contact".
+ */
+export interface Contact {
+  name: string;
+  relation?: string;
+  /**
+   * E.164.
+   */
+  phone?: string;
+  notes?: string;
+}
+/**
+ * Sensitive fields of a subject (ICD-006 section 1.2). `Cache-Control: no-store`.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "SensitiveSubjectData".
+ */
+export interface SensitiveSubjectData {
+  subjectId: Uuid;
+  incidentId: Uuid;
+  /**
+   * Medical and mental background (FR-208 AC 1).
+   */
+  sensitiveBackground?: string;
+  /**
+   * @maxItems 10
+   */
+  contacts:
+    | []
+    | [Contact]
+    | [Contact, Contact]
+    | [Contact, Contact, Contact]
+    | [Contact, Contact, Contact, Contact]
+    | [Contact, Contact, Contact, Contact, Contact]
+    | [Contact, Contact, Contact, Contact, Contact, Contact]
+    | [Contact, Contact, Contact, Contact, Contact, Contact, Contact]
+    | [Contact, Contact, Contact, Contact, Contact, Contact, Contact, Contact]
+    | [Contact, Contact, Contact, Contact, Contact, Contact, Contact, Contact, Contact]
+    | [Contact, Contact, Contact, Contact, Contact, Contact, Contact, Contact, Contact, Contact];
+  /**
+   * ADR-0015; 0 when nothing was stored yet.
+   */
+  version: number;
+  updatedAt?: Time;
+  /**
+   * Actor identifier (ICD-005 section 1.8).
+   */
+  updatedBy?: string;
+}
+/**
+ * Body of `PUT /v1/subjects/{subjectId}/sensitive` (ICD-006 section 1.3). Replaces both fields.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "PutSensitiveRequest".
+ */
+export interface PutSensitiveRequest {
+  sensitiveBackground?: string;
+  /**
+   * @maxItems 10
+   */
+  contacts:
+    | []
+    | [Contact]
+    | [Contact, Contact]
+    | [Contact, Contact, Contact]
+    | [Contact, Contact, Contact, Contact]
+    | [Contact, Contact, Contact, Contact, Contact]
+    | [Contact, Contact, Contact, Contact, Contact, Contact]
+    | [Contact, Contact, Contact, Contact, Contact, Contact, Contact]
+    | [Contact, Contact, Contact, Contact, Contact, Contact, Contact, Contact]
+    | [Contact, Contact, Contact, Contact, Contact, Contact, Contact, Contact, Contact]
+    | [Contact, Contact, Contact, Contact, Contact, Contact, Contact, Contact, Contact, Contact];
+  /**
+   * ADR-0015 rule 2: the version the caller last saw.
+   */
+  expectedVersion: number;
+}
+/**
+ * Response of the write: no values, so that a write never serves as a read.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "SensitiveWriteResult".
+ */
+export interface SensitiveWriteResult {
+  subjectId: Uuid;
+  incidentId: Uuid;
+  version: number;
+  updatedAt?: Time;
+  /**
+   * Actor identifier (ICD-005 section 1.8).
+   */
+  updatedBy?: string;
+}
+/**
+ * Append-only record of one read of sensitive fields (FR-1007).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "SensitiveAccessRecord".
+ */
+export interface SensitiveAccessRecord {
+  recordId: Uuid;
+  subjectId: Uuid;
+  incidentId: Uuid;
+  /**
+   * Actor identifier (ICD-005 section 1.8).
+   */
+  actor: string;
+  time: Time;
+}
+/**
+ * Response of `GET /v1/subjects/{subjectId}/sensitive-access`, newest first.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "SensitiveAccessPage".
+ */
+export interface SensitiveAccessPage {
+  items: SensitiveAccessRecord[];
+  nextCursor?: string;
+}
+/**
+ * `data` of `sar.subject-vault.sensitive-fields-changed.v1` (ICD-006 section 2.2). Carries no value of a sensitive field (ADR-0022 rule 7).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "SensitiveFieldsChangedData".
+ */
+export interface SensitiveFieldsChangedData {
+  subjectId: Uuid;
+  incidentId: Uuid;
+  /**
+   * `sensitiveBackground`, `contacts` (open catalog).
+   *
+   * @minItems 1
+   */
+  changedFields: [string, ...string[]];
+  /**
+   * Actor identifier (ICD-005 section 1.8).
+   */
+  actor: string;
+  occurredAt: Time;
+  version: number;
+}

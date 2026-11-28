@@ -29,9 +29,20 @@
     "lost-contact": "Lost contact",
     "probably-battery-depleted": "Battery probably depleted"
   },
+  "confidence": {
+    "low": "Low",
+    "medium": "Medium",
+    "high": "High"
+  },
   "depth": {
     "thorough": "Thorough",
     "shallow": "Shallow"
+  },
+  "endReason": {
+    "checked-out": "Checked out",
+    "incident-closed": "Incident closed",
+    "removed": "Removed",
+    "blocked": "Blocked"
   },
   "flag": {
     "clock-skew": "Clock skew",
@@ -40,9 +51,52 @@
   "globalRoles": {
     "c2-operator": "C2 Operator"
   },
+  "incidentOutcomes": {
+    "found-alive": "Found alive",
+    "found-deceased": "Found deceased",
+    "stopped-without-finding": "Stopped without finding",
+    "false-alarm": "False alarm",
+    "exercise": "Exercise",
+    "other": "Other"
+  },
+  "incidentTypes": {
+    "adult": "Adult",
+    "child": "Child",
+    "elderly-dementia": "Elderly / Dementia",
+    "other": "Other"
+  },
   "kind": {
+    "incident": "Incident",
+    "subject": "Subject",
+    "reference-point": "Reference point",
+    "participation": "Participant",
+    "login-succeeded": "Login succeeded",
     "login-failed": "Login failed",
-    "session-revoked": "Session revoked"
+    "login-locked": "Login locked",
+    "session-revoked": "Session revoked",
+    "token-refresh-failed": "Token refresh failed"
+  },
+  "logEntryTypes": {
+    "incident-opened": "Incident opened",
+    "incident-details-changed": "Incident details changed",
+    "search-area-changed": "Search area changed",
+    "coverage-settings-changed": "Coverage settings changed",
+    "search-ended": "Search ended",
+    "incident-closed": "Incident closed",
+    "incident-close-overridden": "Incident close overridden",
+    "reference-point-added": "Reference point added",
+    "reference-point-changed": "Reference point changed",
+    "reference-point-moved": "Reference point moved",
+    "subject-added": "Subject added",
+    "subject-changed": "Subject changed",
+    "subject-photo-changed": "Subject photo updated",
+    "subject-photo-removed": "Subject photo removed",
+    "subject-sensitive-fields-changed": "Sensitive subject fields changed",
+    "subject-resolved": "Subject resolved",
+    "participation-created": "Participant joined",
+    "participation-state-changed": "Participant state changed",
+    "manual-entry": "Manual entry",
+    "correction": "Correction"
   },
   "mode": {
     "exercise": "Exercise",
@@ -50,6 +104,14 @@
     "scanning": "Scanning",
     "safety": "Safety tracking",
     "stop": "Stop"
+  },
+  "outcome": {
+    "found-alive": "Found alive",
+    "found-deceased": "Found deceased",
+    "stopped-without-finding": "Stopped without finding",
+    "false-alarm": "False alarm",
+    "exercise": "Exercise",
+    "other": "Other"
   },
   "platform": {
     "android": "Android",
@@ -76,21 +138,98 @@
     "low-accuracy": "Low accuracy"
   },
   "reasonCode": {
+    "auth": {
+      "unauthenticated": "Sign in required or session expired",
+      "capability-missing": "You do not have permission for this action",
+      "user-blocked": "Account is blocked",
+      "invalid-credentials": "Invalid credentials"
+    },
+    "catalog": {
+      "unknown-code": "Unknown catalog code"
+    },
     "concurrency": {
       "version-conflict": "Changed by someone else in the meantime, reload and try again"
     },
-    "stream": {
-      "gap-detected": "A gap in the sequence was detected, reloading"
+    "credentials": {
+      "reset": "Credentials reset"
+    },
+    "incident": {
+      "not-found": "Incident not found",
+      "lookup-unavailable": "Incident lookup temporarily unavailable, retrying",
+      "mode-not-allowed": "This incident mode is not allowed in the current configuration",
+      "not-open": "This incident is closed and read-only",
+      "not-exercise": "This action is only allowed in Exercise incidents",
+      "not-accepting-joins": "This incident is demobilizing and not accepting new joins",
+      "already-demobilizing": "The search has already been ended",
+      "accountability-not-empty": "Cannot close while participants have not checked out"
+    },
+    "log-entry": {
+      "not-found": "Log entry not found"
+    },
+    "login": {
+      "invalid-credentials": "Invalid credentials",
+      "user-disabled": "User account is disabled",
+      "user-locked": "User account is temporarily locked",
+      "invalid-client": "Invalid client",
+      "rejected": "Login rejected"
+    },
+    "participation": {
+      "not-found": "Participation not found",
+      "transition-not-allowed": "Participation state transition is not allowed"
+    },
+    "photo": {
+      "not-found": "Photo not found",
+      "too-large": "Photo exceeds the 5 MB limit",
+      "unsupported-type": "Unsupported photo format (use JPEG, PNG, or WebP)",
+      "undecodable": "Photo could not be decoded"
+    },
+    "reference-point": {
+      "not-found": "Reference point not found"
+    },
+    "request": {
+      "schema-invalid": "Invalid or missing required fields",
+      "too-large": "Request exceeds the maximum allowed size"
+    },
+    "roles": {
+      "last-admin": "Cannot remove the last System Administrator"
+    },
+    "search-area": {
+      "out-of-range": "Search-area radius is outside the allowed range",
+      "shape-not-supported": "Search-area shape is not supported"
     },
     "settings": {
       "out-of-range": "A setting is outside its allowed range"
     },
-    "auth": {
-      "invalid-credentials": "Invalid credentials"
+    "stream": {
+      "gap-detected": "A gap in the sequence was detected, reloading"
     },
-    "roles": {
-      "last-admin": "Cannot remove the last System Administrator"
+    "subject": {
+      "not-found": "Subject not found",
+      "already-resolved": "Subject is already resolved",
+      "outcome-text-required": "Specify outcome details when choosing Other"
+    },
+    "subjects": {
+      "limit-reached": "Maximum number of subjects for this incident reached"
+    },
+    "token": {
+      "refresh-rejected": "Token refresh rejected"
+    },
+    "user": {
+      "blocked": "User blocked"
     }
+  },
+  "referencePointConfidences": {
+    "low": "Low",
+    "medium": "Medium",
+    "high": "High"
+  },
+  "referencePointTypes": {
+    "ipp": "IPP (Initial Planning Point)",
+    "pls": "PLS (Point Last Seen)",
+    "lkp": "LKP (Last Known Position)",
+    "family-report": "Family report",
+    "verified-finding": "Verified finding",
+    "other": "Other"
   },
   "roles": {
     "system-administrator": "System Administrator",
@@ -107,6 +246,14 @@
     "gap": "Gap in the track",
     "over-foot-speed": "Faster than on-foot speed"
   },
+  "sensitivity": {
+    "standard": "Standard",
+    "sensitive": "Sensitive"
+  },
+  "sensitivityLevels": {
+    "standard": "Standard",
+    "sensitive": "Sensitive"
+  },
   "source": {
     "identity": "Identity"
   },
@@ -116,9 +263,15 @@
   },
   "state": {
     "open": "Open",
-    "scanning": "Scanning",
+    "closed": "Closed",
+    "pending-approval": "Pending approval",
+    "awaiting-team": "Awaiting team",
     "joined": "Joined",
-    "checked-out": "Checked out"
+    "scanning": "Scanning",
+    "paused": "Paused",
+    "checked-out": "Checked out",
+    "removed": "Removed",
+    "rejected": "Rejected"
   },
   "status": {
     "received": "Received",
@@ -135,6 +288,14 @@
     "coverage": "Coverage",
     "operations": "Operations",
     "telemetry": "Telemetry"
+  },
+  "subStatus": {
+    "demobilizing": "Demobilizing"
+  },
+  "subjectOutcomes": {
+    "found-alive": "Found alive",
+    "found-deceased": "Found deceased",
+    "other": "Other"
   },
   "targetState": {
     "scanning": "Scanning"
@@ -165,6 +326,35 @@
     "purge-incident-data": "Purge incident data",
     "check-out-confirmed": "Check-out confirmed",
     "priority-event-resolved": "Priority event resolved",
-    "user-blocked": "User blocked"
+    "user-blocked": "User blocked",
+    "adult": "Adult",
+    "child": "Child",
+    "elderly-dementia": "Elderly / Dementia",
+    "other": "Other",
+    "ipp": "IPP",
+    "pls": "PLS",
+    "lkp": "LKP",
+    "family-report": "Family report",
+    "verified-finding": "Verified finding",
+    "incident-opened": "Incident opened",
+    "incident-details-changed": "Incident details changed",
+    "search-area-changed": "Search area changed",
+    "coverage-settings-changed": "Coverage settings changed",
+    "search-ended": "Search ended",
+    "incident-closed": "Incident closed",
+    "incident-close-overridden": "Incident close overridden",
+    "reference-point-added": "Reference point added",
+    "reference-point-changed": "Reference point changed",
+    "reference-point-moved": "Reference point moved",
+    "subject-added": "Subject added",
+    "subject-changed": "Subject changed",
+    "subject-photo-changed": "Subject photo updated",
+    "subject-photo-removed": "Subject photo removed",
+    "subject-sensitive-fields-changed": "Sensitive subject fields changed",
+    "subject-resolved": "Subject resolved",
+    "participation-created": "Participant joined",
+    "participation-state-changed": "Participant state changed",
+    "manual-entry": "Manual entry",
+    "correction": "Correction"
   }
 }

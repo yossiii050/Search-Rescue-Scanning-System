@@ -15,7 +15,8 @@ const ALLOWED = {
   'map-rendering': ['map-layers'],
   panels: ['incident-state', 'map-layers', 'commands', 'auth'],
   alerts: ['incident-state', 'commands'],
-  'event-log': ['incident-state', 'commands'],
+  'event-log': ['incident-state', 'commands', 'auth'],
+  incidents: ['incident-state', 'commands', 'auth'],
   commands: [],
 };
 

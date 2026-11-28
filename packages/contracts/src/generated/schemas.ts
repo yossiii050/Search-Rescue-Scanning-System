@@ -4941,6 +4941,263 @@ export const schemas: object[] = [
         }
       }
     }
+  },
+  {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://sar.local/contracts/schemas/subject-vault.schema.json",
+    "title": "Subject vault API and events (ICD-006)",
+    "$defs": {
+      "Contact": {
+        "description": "Contact person of a subject (ICD-006 section 1.2).",
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "x-classification": "Sensitive",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "relation": {
+            "type": "string",
+            "x-classification": "Sensitive",
+            "maxLength": 100
+          },
+          "phone": {
+            "type": "string",
+            "x-classification": "Sensitive",
+            "pattern": "^\\+[1-9][0-9]{6,14}$",
+            "description": "E.164."
+          },
+          "notes": {
+            "type": "string",
+            "x-classification": "Sensitive",
+            "maxLength": 1000
+          }
+        }
+      },
+      "SensitiveSubjectData": {
+        "description": "Sensitive fields of a subject (ICD-006 section 1.2). `Cache-Control: no-store`.",
+        "type": "object",
+        "required": [
+          "subjectId",
+          "incidentId",
+          "contacts",
+          "version"
+        ],
+        "properties": {
+          "subjectId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal"
+          },
+          "incidentId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal"
+          },
+          "sensitiveBackground": {
+            "type": "string",
+            "x-classification": "Sensitive",
+            "maxLength": 4000,
+            "description": "Medical and mental background (FR-208 AC 1)."
+          },
+          "contacts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Contact"
+            },
+            "x-classification": "Sensitive",
+            "maxItems": 10
+          },
+          "version": {
+            "type": "integer",
+            "x-classification": "Internal",
+            "minimum": 0,
+            "description": "ADR-0015; 0 when nothing was stored yet."
+          },
+          "updatedAt": {
+            "$ref": "common.schema.json#/$defs/Time",
+            "x-classification": "Internal"
+          },
+          "updatedBy": {
+            "type": "string",
+            "x-classification": "Internal",
+            "minLength": 1,
+            "description": "Actor identifier (ICD-005 section 1.8)."
+          }
+        }
+      },
+      "PutSensitiveRequest": {
+        "description": "Body of `PUT /v1/subjects/{subjectId}/sensitive` (ICD-006 section 1.3). Replaces both fields.",
+        "type": "object",
+        "required": [
+          "contacts",
+          "expectedVersion"
+        ],
+        "properties": {
+          "sensitiveBackground": {
+            "type": "string",
+            "x-classification": "Sensitive",
+            "maxLength": 4000
+          },
+          "contacts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Contact"
+            },
+            "x-classification": "Sensitive",
+            "maxItems": 10
+          },
+          "expectedVersion": {
+            "type": "integer",
+            "x-classification": "Internal",
+            "minimum": 0,
+            "description": "ADR-0015 rule 2: the version the caller last saw."
+          }
+        }
+      },
+      "SensitiveWriteResult": {
+        "description": "Response of the write: no values, so that a write never serves as a read.",
+        "type": "object",
+        "required": [
+          "subjectId",
+          "incidentId",
+          "version"
+        ],
+        "properties": {
+          "subjectId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal"
+          },
+          "incidentId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal"
+          },
+          "version": {
+            "type": "integer",
+            "x-classification": "Internal",
+            "minimum": 0
+          },
+          "updatedAt": {
+            "$ref": "common.schema.json#/$defs/Time",
+            "x-classification": "Internal"
+          },
+          "updatedBy": {
+            "type": "string",
+            "x-classification": "Internal",
+            "minLength": 1,
+            "description": "Actor identifier (ICD-005 section 1.8)."
+          }
+        },
+        "additionalProperties": false
+      },
+      "SensitiveAccessRecord": {
+        "description": "Append-only record of one read of sensitive fields (FR-1007).",
+        "type": "object",
+        "required": [
+          "recordId",
+          "subjectId",
+          "incidentId",
+          "actor",
+          "time"
+        ],
+        "properties": {
+          "recordId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal"
+          },
+          "subjectId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal"
+          },
+          "incidentId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal"
+          },
+          "actor": {
+            "type": "string",
+            "x-classification": "Internal",
+            "minLength": 1,
+            "description": "Actor identifier (ICD-005 section 1.8)."
+          },
+          "time": {
+            "$ref": "common.schema.json#/$defs/Time",
+            "x-classification": "Internal"
+          }
+        }
+      },
+      "SensitiveAccessPage": {
+        "description": "Response of `GET /v1/subjects/{subjectId}/sensitive-access`, newest first.",
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/SensitiveAccessRecord"
+            },
+            "x-classification": "Internal"
+          },
+          "nextCursor": {
+            "type": "string",
+            "x-classification": "Internal",
+            "minLength": 1
+          }
+        }
+      },
+      "SensitiveFieldsChangedData": {
+        "description": "`data` of `sar.subject-vault.sensitive-fields-changed.v1` (ICD-006 section 2.2). Carries no value of a sensitive field (ADR-0022 rule 7).",
+        "type": "object",
+        "required": [
+          "subjectId",
+          "incidentId",
+          "changedFields",
+          "actor",
+          "occurredAt",
+          "version"
+        ],
+        "properties": {
+          "subjectId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal"
+          },
+          "incidentId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal"
+          },
+          "changedFields": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "x-classification": "Internal",
+              "minLength": 1
+            },
+            "x-classification": "Internal",
+            "minItems": 1,
+            "description": "`sensitiveBackground`, `contacts` (open catalog)."
+          },
+          "actor": {
+            "type": "string",
+            "x-classification": "Internal",
+            "minLength": 1,
+            "description": "Actor identifier (ICD-005 section 1.8)."
+          },
+          "occurredAt": {
+            "$ref": "common.schema.json#/$defs/Time",
+            "x-classification": "Internal"
+          },
+          "version": {
+            "type": "integer",
+            "x-classification": "Internal",
+            "minimum": 1
+          }
+        },
+        "additionalProperties": false
+      }
+    }
   }
 ];
 

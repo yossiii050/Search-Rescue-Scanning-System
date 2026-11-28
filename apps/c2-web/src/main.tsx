@@ -4,7 +4,13 @@ import { createRoot } from 'react-dom/client';
 import { I18nextProvider } from 'react-i18next';
 import { BrowserRouter } from 'react-router';
 import { AdministrationProvider } from './features/administration';
-import { AppRoutes, createI18n, FeedHealthProvider } from './features/app-shell';
+import {
+  AppRoutes,
+  createI18n,
+  FeedHealthProvider,
+  IncidentFeedFactoryProvider,
+  type IncidentFeedFactory,
+} from './features/app-shell';
 import {
   AuthProvider,
   createAuthStore,
@@ -12,13 +18,14 @@ import {
   createOidcSessionClient,
   hasC2Access,
 } from './features/auth';
+import { CommandsProvider } from './features/commands';
 import {
   createIncidentStore,
   createRawTracksStore,
   IncidentStoreProvider,
   RawTracksProvider,
 } from './features/incident-state';
-import { createFeed } from './features/live-feed';
+import { createFeed, type LiveIncidentFeed } from './features/live-feed';
 import { systemClock, type Clock } from './shared/lib/clock';
 import { readConfig } from './shared/lib/config';
 import { NowProvider } from './shared/lib/use-now';
@@ -62,17 +69,38 @@ const getAccessToken =
       ? () => devAccessToken
       : undefined;
 
-const identityClient =
+const apiClient =
   config.feed.kind === 'live'
     ? createApiClient({
         baseUrl: config.feed.apiBaseUrl,
         ...(getAccessToken !== undefined ? { getAccessToken } : {}),
-      }).identity
+      })
+    : undefined;
+
+const onSessionRevoked =
+  config.auth.kind === 'oidc'
+    ? () => {
+        void authStore.handleSessionRevoked('session.revoked');
+      }
+    : undefined;
+
+const createLiveIncidentFeed: IncidentFeedFactory | undefined =
+  config.feed.kind === 'live'
+    ? (incidentId: string) =>
+        createFeed({
+          kind: 'live',
+          incidentId,
+          apiBaseUrl: config.feed.kind === 'live' ? config.feed.apiBaseUrl : '',
+          hubUrl: config.feed.kind === 'live' ? config.feed.hubUrl : '',
+          clock: systemClock,
+          ...(getAccessToken !== undefined ? { getAccessToken } : {}),
+          ...(onSessionRevoked !== undefined ? { onSessionRevoked } : {}),
+        })
     : undefined;
 
 // Composition root (conventions §2 rule 8): the feed is created once, from configuration; the
 // incident state receives it as a `LiveIncidentFeed` and knows nothing else about it.
-const feed =
+const feed: LiveIncidentFeed =
   config.feed.kind === 'mock'
     ? createFeed({
         kind: 'mock',
@@ -86,14 +114,10 @@ const feed =
         hubUrl: config.feed.hubUrl,
         clock: systemClock,
         ...(getAccessToken !== undefined ? { getAccessToken } : {}),
-        ...(config.auth.kind === 'oidc'
-          ? {
-              onSessionRevoked: () => {
-                void authStore.handleSessionRevoked('session.revoked');
-              },
-            }
-          : {}),
+        ...(onSessionRevoked !== undefined ? { onSessionRevoked } : {}),
       });
+
+const activeFeedRef: { current: LiveIncidentFeed | undefined } = { current: feed };
 
 const rawTracksClient =
   config.feed.kind === 'live'
@@ -105,7 +129,8 @@ const rawTracksClient =
 
 // Server-time clock for displayed elapsed durations ("time since last update", ICD-002 §2.1, D3).
 const serverClock: Clock = {
-  now: () => systemClock.now() + (feed.getHealth?.().serverClockOffsetMs ?? 0),
+  now: () =>
+    systemClock.now() + ((activeFeedRef.current ?? feed).getHealth?.().serverClockOffsetMs ?? 0),
   setTimeout: systemClock.setTimeout,
   ...(systemClock.random ? { random: systemClock.random } : {}),
 };
@@ -125,7 +150,7 @@ stopFeedRef.current = () => {
 if (config.auth.kind === 'oidc') {
   authStore.subscribe((state) => {
     const canView = state.status === 'authenticated' && hasC2Access(state.me);
-    if (canView && !feedStarted) {
+    if (canView && !feedStarted && config.feed.kind === 'mock') {
       feedStarted = true;
       incidentStore.start();
     } else if (!canView && feedStarted) {
@@ -135,7 +160,7 @@ if (config.auth.kind === 'oidc') {
   if (window.location.pathname !== '/auth/callback') {
     void authStore.start();
   }
-} else {
+} else if (config.feed.kind === 'mock') {
   feedStarted = true;
   incidentStore.start();
 }
@@ -147,21 +172,34 @@ createRoot(root).render(
   <StrictMode>
     <I18nextProvider i18n={createI18n()}>
       <AuthProvider authStore={authStore}>
-        <AdministrationProvider identityClient={identityClient}>
-          <FeedHealthProvider feed={feed}>
-            <IncidentStoreProvider incidentStore={incidentStore}>
-              <RawTracksProvider rawTracksStore={rawTracksStore}>
-                <UiStateProvider uiStore={uiStore}>
-                  <NowProvider clock={serverClock}>
-                    <BrowserRouter>
-                      <AppRoutes />
-                    </BrowserRouter>
-                  </NowProvider>
-                </UiStateProvider>
-              </RawTracksProvider>
-            </IncidentStoreProvider>
-          </FeedHealthProvider>
-        </AdministrationProvider>
+        <CommandsProvider
+          operations={apiClient?.operations}
+          subjectVault={apiClient?.subjectVault}
+          clock={systemClock}
+        >
+          <AdministrationProvider identityClient={apiClient?.identity}>
+            <IncidentFeedFactoryProvider
+              createFeedForIncident={createLiveIncidentFeed}
+              onActiveFeedChange={(nextFeed) => {
+                activeFeedRef.current = nextFeed;
+              }}
+            >
+              <FeedHealthProvider feed={feed}>
+                <IncidentStoreProvider incidentStore={incidentStore}>
+                  <RawTracksProvider rawTracksStore={rawTracksStore}>
+                    <UiStateProvider uiStore={uiStore}>
+                      <NowProvider clock={serverClock}>
+                        <BrowserRouter>
+                          <AppRoutes />
+                        </BrowserRouter>
+                      </NowProvider>
+                    </UiStateProvider>
+                  </RawTracksProvider>
+                </IncidentStoreProvider>
+              </FeedHealthProvider>
+            </IncidentFeedFactoryProvider>
+          </AdministrationProvider>
+        </CommandsProvider>
       </AuthProvider>
     </I18nextProvider>
   </StrictMode>,

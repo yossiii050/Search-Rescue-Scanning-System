@@ -140,4 +140,85 @@ describe('@sar/api-client generated snapshot clients', () => {
       `https://edge.local/v1/c2/incidents/${INCIDENT_ID}/tracks?participationId=a&participationId=b&fromTime=2026-11-25T08%3A00%3A00.000Z`,
     );
   });
+
+  it('calls subjectVault sensitive fields endpoint with bearer auth (ICD-006)', async () => {
+    const subjectId = '44444444-4444-4444-8444-444444444444';
+    const expected = {
+      subjectId,
+      incidentId: INCIDENT_ID,
+      contacts: [],
+      version: 0,
+    };
+    const seen: { url: string; auth: string | null }[] = [];
+    const fakeFetch: FetchLike = async (url, init) => {
+      seen.push({ url, auth: new Headers(init?.headers).get('Authorization') });
+      return new Response(JSON.stringify(expected), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    };
+    const client = createApiClient({
+      baseUrl: 'https://edge.local',
+      fetch: fakeFetch,
+      getAccessToken: () => 'vault-token',
+    });
+
+    const result = await client.subjectVault.getSensitiveFields(subjectId);
+    assert.deepEqual(result, expected);
+    assert.deepEqual(seen, [
+      {
+        url: `https://edge.local/v1/subjects/${subjectId}/sensitive`,
+        auth: 'Bearer vault-token',
+      },
+    ]);
+  });
+
+  it('uploads and downloads binary subject photos via generated operations client (ADR-0022)', async () => {
+    const subjectId = '44444444-4444-4444-8444-444444444444';
+    const seen: {
+      method: string | undefined;
+      contentType: string | null;
+      accept: string | null;
+    }[] = [];
+    const fakeFetch: FetchLike = async (_url, init) => {
+      const headers = new Headers(init?.headers);
+      seen.push({
+        method: init?.method,
+        contentType: headers.get('Content-Type'),
+        accept: headers.get('Accept'),
+      });
+      if (init?.method === 'PUT') {
+        return new Response(
+          JSON.stringify({
+            subjectId,
+            incidentId: INCIDENT_ID,
+            displayLabel: 'Unknown',
+            hasPhoto: true,
+            photoVersion: 1,
+            version: 2,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      return new Response(new Uint8Array([0xff, 0xd8, 0xff]), {
+        status: 200,
+        headers: { 'Content-Type': 'image/jpeg' },
+      });
+    };
+
+    const client = createApiClient({ baseUrl: 'https://edge.local', fetch: fakeFetch });
+    const uploaded = await client.operations.putSubjectPhoto(
+      subjectId,
+      new Blob([new Uint8Array([1, 2, 3])]),
+      'image/png',
+    );
+    assert.equal(uploaded.hasPhoto, true);
+
+    const downloaded = await client.operations.getSubjectPhoto(subjectId);
+    assert.equal(downloaded.size, 3);
+    assert.equal(seen[0]?.method, 'PUT');
+    assert.equal(seen[0]?.contentType, 'image/png');
+    assert.equal(seen[1]?.method, 'GET');
+    assert.match(seen[1]?.accept ?? '', /image\/jpeg/);
+  });
 });

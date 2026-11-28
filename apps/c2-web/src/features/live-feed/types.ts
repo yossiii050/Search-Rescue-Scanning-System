@@ -30,6 +30,8 @@ export interface FeedHealth {
   streams: Readonly<Record<StreamName, FeedStreamStatus>>;
   /** Estimated `serverTime - localTime` in milliseconds (ICD-002 section 2.1). Zero for recorded playback. */
   serverClockOffsetMs: number;
+  /** Latest hub subscription error code (ICD-002 §2.2 rule 3), e.g. `incident.not-found` or `incident.lookup-unavailable`. */
+  hubErrorCode?: string;
 }
 
 export interface FeedInfo {

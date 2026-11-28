@@ -28,6 +28,8 @@ export interface MapCanvasProps {
   clock?: Clock;
   /** Called when a click picks a participant, or `undefined` when it hits bare map (conventions §2.2: leaves as a callback). */
   onSelect?: (participationId: string | undefined) => void;
+  /** Called with WGS 84 coordinates when the user clicks the map surface (e.g. picking a reference point). */
+  onMapClick?: (point: { lat: number; lon: number }) => void;
   /** Frames a participant or an area when it changes to a new request (FR-711). */
   focus?: CameraFocus | undefined;
   /** Called when a camera movement ends. */
@@ -46,6 +48,7 @@ export function MapCanvas({
   layers = NO_LAYERS,
   clock = systemClock,
   onSelect,
+  onMapClick,
   focus,
   onViewChange,
 }: MapCanvasProps) {
@@ -107,6 +110,9 @@ export function MapCanvas({
         onLoad={(event) => {
           // The engine's canvas is the focusable, named region of the map; it gets the keyboard help.
           event.target.getCanvas().setAttribute('aria-describedby', hintId);
+        }}
+        onClick={(event) => {
+          onMapClick?.({ lat: event.lngLat.lat, lon: event.lngLat.lng });
         }}
         onMoveEnd={(event) => {
           const { viewState } = event;
