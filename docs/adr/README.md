@@ -29,6 +29,7 @@ Format: Context, Options, Decision, Consequences, Status. One file per decision:
 | [0021](0021-incident-event-log.md) | Incident event log | Accepted | 2026-11-27 |
 | [0022](0022-subject-data-split-and-photo-storage.md) | Subject data split and photo storage | Accepted | 2026-11-27 |
 | [0023](0023-runtime-database-roles.md) | Runtime database roles (resolves OQ-032) | Accepted | 2026-11-27 |
+| [0024](0024-teams-and-tasking-model.md) | Teams and tasking model | Proposed (architect on PO delegation) | 2026-11-28 |
 
 ## Deferred Decisions
 
