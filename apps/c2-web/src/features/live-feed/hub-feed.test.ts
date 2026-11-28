@@ -219,6 +219,53 @@ describe('HubFeed contract tests against recorded hub traffic and S3-01 examples
       true,
     );
     expect(validateLiveMessage(readExample('c2.AnyLiveMessage.coverage-gaps.json')).ok).toBe(true);
+    expect(
+      validateOperationsSnapshot(readExample('c2.OperationsSnapshot.with-teams-and-tasks.json')).ok,
+    ).toBe(true);
+    expect(validateLiveMessage(readExample('c2.AnyLiveMessage.team-upserted.json')).ok).toBe(true);
+    expect(validateLiveMessage(readExample('c2.AnyLiveMessage.task-upserted.json')).ok).toBe(true);
+  });
+
+  test('delivers team.upserted.v1 and task.upserted.v1 messages on the operations stream (S6-22 AC 2)', async () => {
+    const examplesDir = resolve(process.cwd(), '..', '..', 'contracts', 'examples');
+    const readExample = <T>(name: string): T =>
+      JSON.parse(readFileSync(resolve(examplesDir, name), 'utf8')) as T;
+    const opsWithTeamsAndTasks = readExample<OperationsSnapshot>(
+      'c2.OperationsSnapshot.with-teams-and-tasks.json',
+    );
+    const teamMsg = readExample<AnyLiveMessage>('c2.AnyLiveMessage.team-upserted.json');
+    const taskMsg = readExample<AnyLiveMessage>('c2.AnyLiveMessage.task-upserted.json');
+
+    const incidentId = opsWithTeamsAndTasks.incident.incidentId;
+    const clock = createManualClock(Date.parse('2026-11-28T09:00:05.000Z'));
+    const hub = new FakeHubServer();
+    const snapshots = createSnapshotStub(recordedTraffic.snapshots.telemetry, opsWithTeamsAndTasks);
+    const apiClient = createApiClient({ baseUrl: 'https://edge.test', fetch: snapshots.fetch });
+    const feed = new HubFeed({
+      incidentId,
+      apiBaseUrl: 'https://edge.test',
+      hubUrl: 'https://edge.test/hubs/c2',
+      clock,
+      apiClient,
+      createConnection: hub.createConnection,
+    });
+
+    const received: AnyLiveMessage[] = [];
+    const unsubscribe = feed.subscribe((msg) => received.push(msg));
+    await flushMicrotasks();
+
+    const opsSnap = await feed.loadSnapshot('operations');
+    expect(opsSnap.stream).toBe('operations');
+    if (opsSnap.stream === 'operations') {
+      expect(opsSnap.snapshot.teams).toHaveLength(1);
+      expect(opsSnap.snapshot.tasks).toHaveLength(1);
+    }
+
+    hub.pushMessage({ ...teamMsg, incidentId, seq: opsWithTeamsAndTasks.asOfSeq + 1 });
+    hub.pushMessage({ ...taskMsg, incidentId, seq: opsWithTeamsAndTasks.asOfSeq + 2 });
+
+    expect(received.map((m) => m.type)).toEqual(['team.upserted.v1', 'task.upserted.v1']);
+    unsubscribe();
   });
 
   test('loads telemetry, operations, and coverage snapshots via @sar/api-client and processes recorded hub traffic', async () => {

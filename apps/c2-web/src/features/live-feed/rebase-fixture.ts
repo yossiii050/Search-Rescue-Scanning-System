@@ -1,10 +1,14 @@
 import type {
   AnyLiveMessage,
+  Assignment,
   CoverageGaps,
   CoverageItem,
   CoverageSnapshot,
+  IncidentTask,
   MockFixture,
+  OperationsSnapshot,
   ParticipantPosition,
+  Team,
   TelemetrySnapshot,
   TelemetrySnapshotItem,
   Time,
@@ -33,6 +37,23 @@ function latestSnapshotTimeMs(fixture: MockFixture): number | undefined {
     if (item.position !== undefined) {
       consider(item.position.deviceTime);
       consider(item.position.receivedAt);
+    }
+  }
+  for (const team of fixture.snapshots.operations.teams ?? []) {
+    consider(team.createdAt);
+    consider(team.leaderMissingSince);
+    for (const inv of team.invitations) consider(inv.invitedAt);
+  }
+  for (const task of fixture.snapshots.operations.tasks ?? []) {
+    consider(task.createdAt);
+    consider(task.closedAt);
+    consider(task.suspendedAt);
+    consider(task.queue?.since);
+    for (const assignment of task.assignments) {
+      consider(assignment.assignedAt);
+      consider(assignment.respondedAt);
+      consider(assignment.endedAt);
+      consider(assignment.outcome?.reportedAt);
     }
   }
   for (const item of fixture.snapshots.coverage?.items ?? []) {
@@ -79,6 +100,72 @@ function shiftTelemetrySnapshot(snapshot: TelemetrySnapshot, deltaMs: number): T
   return {
     ...snapshot,
     participants: snapshot.participants.map((item) => shiftTelemetryItem(item, deltaMs)),
+  };
+}
+
+function shiftTeam(team: Team, deltaMs: number): Team {
+  return {
+    ...team,
+    createdAt: shiftTime(team.createdAt, deltaMs),
+    ...(team.leaderMissingSince === undefined
+      ? {}
+      : { leaderMissingSince: shiftTime(team.leaderMissingSince, deltaMs) }),
+    invitations: team.invitations.map((inv) => ({
+      ...inv,
+      invitedAt: shiftTime(inv.invitedAt, deltaMs),
+    })),
+  };
+}
+
+function shiftAssignment(assignment: Assignment, deltaMs: number): Assignment {
+  return {
+    ...assignment,
+    assignedAt: shiftTime(assignment.assignedAt, deltaMs),
+    ...(assignment.respondedAt === undefined
+      ? {}
+      : { respondedAt: shiftTime(assignment.respondedAt, deltaMs) }),
+    ...(assignment.endedAt === undefined
+      ? {}
+      : { endedAt: shiftTime(assignment.endedAt, deltaMs) }),
+    ...(assignment.outcome === undefined
+      ? {}
+      : {
+          outcome: {
+            ...assignment.outcome,
+            reportedAt: shiftTime(assignment.outcome.reportedAt, deltaMs),
+          },
+        }),
+  };
+}
+
+function shiftTask(task: IncidentTask, deltaMs: number): IncidentTask {
+  return {
+    ...task,
+    createdAt: shiftTime(task.createdAt, deltaMs),
+    ...(task.closedAt === undefined ? {} : { closedAt: shiftTime(task.closedAt, deltaMs) }),
+    ...(task.suspendedAt === undefined
+      ? {}
+      : { suspendedAt: shiftTime(task.suspendedAt, deltaMs) }),
+    ...(task.queue === undefined
+      ? {}
+      : { queue: { ...task.queue, since: shiftTime(task.queue.since, deltaMs) } }),
+    assignments: task.assignments.map((assignment) => shiftAssignment(assignment, deltaMs)),
+  };
+}
+
+function shiftOperationsSnapshot(
+  snapshot: OperationsSnapshot,
+  deltaMs: number,
+): OperationsSnapshot {
+  if (!snapshot.teams && !snapshot.tasks) return snapshot;
+  return {
+    ...snapshot,
+    ...(snapshot.teams === undefined
+      ? {}
+      : { teams: snapshot.teams.map((team) => shiftTeam(team, deltaMs)) }),
+    ...(snapshot.tasks === undefined
+      ? {}
+      : { tasks: snapshot.tasks.map((task) => shiftTask(task, deltaMs)) }),
   };
 }
 
@@ -142,6 +229,18 @@ function shiftMessage(message: AnyLiveMessage, deltaMs: number): AnyLiveMessage 
           computedAt: shiftTime(message.data.computedAt, deltaMs),
         },
       };
+    case 'team.upserted.v1':
+      return {
+        ...message,
+        time,
+        data: { ...message.data, ...shiftTeam(message.data, deltaMs) },
+      };
+    case 'task.upserted.v1':
+      return {
+        ...message,
+        time,
+        data: { ...message.data, ...shiftTask(message.data, deltaMs) },
+      };
     default:
       return { ...message, time };
   }
@@ -159,6 +258,7 @@ export function rebaseFixture(fixture: MockFixture, playbackStartMs: number): Mo
   const snapshots: MockFixture['snapshots'] = {
     ...fixture.snapshots,
     telemetry: shiftTelemetrySnapshot(fixture.snapshots.telemetry, deltaMs),
+    operations: shiftOperationsSnapshot(fixture.snapshots.operations, deltaMs),
   };
   if (fixture.snapshots.coverage !== undefined) {
     snapshots.coverage = shiftCoverageSnapshot(fixture.snapshots.coverage, deltaMs);

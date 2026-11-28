@@ -10,6 +10,8 @@ import {
   INCIDENT_ID,
   P1,
   P2,
+  TASK_1,
+  TEAM_1,
   baseFixture,
   commStatusMessage,
   incidentUpdatedMessage,
@@ -18,6 +20,10 @@ import {
   positionsMessage,
   resyncRequiredMessage,
   summary,
+  taskFixture,
+  taskUpsertedMessage,
+  teamFixture,
+  teamUpsertedMessage,
 } from '../../test/fixture-builders';
 import { readRepoJson } from '../../test/repo-files';
 import { formatStrictTime, rebaseFixture } from './rebase-fixture';
@@ -424,5 +430,105 @@ describe('rebaseFixture (ICD-002 section 6)', () => {
     const rebased = rebaseFixture(fixtureWithLaterGaps, playbackStart);
     expect(rebased.snapshots.coverage?.gaps?.computedAt).toBe('2026-11-25T12:00:00.000Z');
     expect(rebased.snapshots.coverage?.items[0]?.toTime).toBe('2026-11-25T11:59:40.000Z');
+  });
+
+  test('rebases timestamps inside operations teams, tasks, team.upserted.v1, and task.upserted.v1 (S6-22)', () => {
+    const team = teamFixture(TEAM_1, 'Alpha', {
+      leaderMissingSince: '2026-10-01T07:58:00.000Z',
+      createdAt: '2026-10-01T07:50:00.000Z',
+      invitations: [
+        {
+          invitationId: '7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e41',
+          participationId: P2,
+          invitedBy: 'user-1',
+          invitedAt: '2026-10-01T07:59:00.000Z',
+        },
+      ],
+    });
+    const task = taskFixture(TASK_1, 'North ridge', {
+      createdAt: '2026-10-01T07:55:00.000Z',
+      queue: {
+        reason: 'partial-outcome',
+        since: '2026-10-01T07:59:30.000Z',
+      },
+      assignments: [
+        {
+          assignmentId: '9e1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e61',
+          assignee: { kind: 'team', id: TEAM_1 },
+          state: 'reported',
+          assignedAt: '2026-10-01T07:56:00.000Z',
+          assignedBy: 'user-1',
+          respondedAt: '2026-10-01T07:56:30.000Z',
+          outcome: {
+            code: 'partially-completed',
+            coveredPct: 40,
+            reportedAt: '2026-10-01T07:59:25.000Z',
+          },
+          endedAt: '2026-10-01T07:59:30.000Z',
+          endReason: 'reported',
+        },
+      ],
+    });
+    const base = baseFixture(
+      [
+        {
+          offsetMs: 0,
+          message: {
+            ...teamUpsertedMessage(1, team),
+            time: '2026-10-01T08:00:00.000Z',
+          },
+        },
+        {
+          offsetMs: 500,
+          message: {
+            ...taskUpsertedMessage(2, task),
+            time: '2026-10-01T08:00:00.500Z',
+          },
+        },
+      ],
+      [],
+    );
+    const fixtureWithTeamsAndTasks: MockFixture = {
+      ...base,
+      snapshots: {
+        ...base.snapshots,
+        operations: {
+          ...base.snapshots.operations,
+          teams: [team],
+          tasks: [task],
+        },
+      },
+    };
+    expect(validateFixture(fixtureWithTeamsAndTasks).ok).toBe(true);
+
+    const playbackStart = Date.parse('2026-11-25T12:00:00.000Z');
+    const rebased = rebaseFixture(fixtureWithTeamsAndTasks, playbackStart);
+    expect(validateFixture(rebased).ok).toBe(true);
+
+    const snapTeam = rebased.snapshots.operations.teams?.[0];
+    expect(snapTeam?.createdAt).toBe('2026-11-25T11:50:00.000Z');
+    expect(snapTeam?.leaderMissingSince).toBe('2026-11-25T11:58:00.000Z');
+    expect(snapTeam?.invitations[0]?.invitedAt).toBe('2026-11-25T11:59:00.000Z');
+
+    const snapTask = rebased.snapshots.operations.tasks?.[0];
+    expect(snapTask?.createdAt).toBe('2026-11-25T11:55:00.000Z');
+    expect(snapTask?.queue?.since).toBe('2026-11-25T11:59:30.000Z');
+    expect(snapTask?.assignments[0]?.assignedAt).toBe('2026-11-25T11:56:00.000Z');
+    expect(snapTask?.assignments[0]?.respondedAt).toBe('2026-11-25T11:56:30.000Z');
+    expect(snapTask?.assignments[0]?.outcome?.reportedAt).toBe('2026-11-25T11:59:25.000Z');
+    expect(snapTask?.assignments[0]?.endedAt).toBe('2026-11-25T11:59:30.000Z');
+
+    const msg0 = rebased.messages[0]?.message;
+    expect(msg0?.type).toBe('team.upserted.v1');
+    if (msg0?.type === 'team.upserted.v1') {
+      expect(msg0.time).toBe('2026-11-25T12:00:00.000Z');
+      expect(msg0.data.leaderMissingSince).toBe('2026-11-25T11:58:00.000Z');
+    }
+    const msg1 = rebased.messages[1]?.message;
+    expect(msg1?.type).toBe('task.upserted.v1');
+    if (msg1?.type === 'task.upserted.v1') {
+      expect(msg1.time).toBe('2026-11-25T12:00:00.500Z');
+      expect(msg1.data.queue?.since).toBe('2026-11-25T11:59:30.000Z');
+    }
   });
 });

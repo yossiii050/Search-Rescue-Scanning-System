@@ -2,14 +2,20 @@
 
 import type {
   AccountabilityList,
+  AppointLeaderRequest,
+  ApproveParticipationRequest,
+  AssignTaskRequest,
   AuditPage,
   BatchResult,
   BlockRequest,
+  CancelAssignmentRequest,
   Catalogs,
   ChangeCoverageSettingsRequest,
   ChangeParticipationStateRequest,
+  ChangeParticipationTeamRequest,
   ChangeSearchAreaRequest,
   CloseIncidentRequest,
+  CloseTaskRequest,
   CorrectLogEntryRequest,
   CoverageSnapshot,
   CreateLogEntryRequest,
@@ -17,19 +23,26 @@ import type {
   CreateReferencePointRequest,
   CreateSimulatedParticipationRequest,
   CreateSubjectRequest,
+  CreateTaskRequest,
+  CreateTeamRequest,
   CredentialResetRequest,
   Downlink,
   DownlinkAck,
   EditIncidentRequest,
   EditReferencePointRequest,
   EditSubjectRequest,
+  EditTaskRequest,
+  EditTeamRequest,
   EndSearchRequest,
   IncidentListItem,
   IncidentListPage,
   IncidentSummary,
+  IncidentTask,
+  InviteToTeamRequest,
   LocationBatch,
   LogEntry,
   LogPage,
+  MarkAccountedForRequest,
   Me,
   OpenIncidentRequest,
   OperationsSnapshot,
@@ -39,15 +52,23 @@ import type {
   PutSensitiveRequest,
   QualificationCatalog,
   ReferencePoint,
+  RejectParticipationRequest,
+  ReleaseParticipationRequest,
+  RemoveParticipationRequest,
   ReplaceQualificationsRequest,
   ReplaceRolesRequest,
+  ReportOutcomeRequest,
   ResolveSubjectRequest,
+  RespondToAssignmentRequest,
+  RespondToInvitationRequest,
   SecurityEventPage,
   SensitiveAccessPage,
   SensitiveSubjectData,
   SensitiveWriteResult,
   Subject,
   SubjectList,
+  SuspendTaskRequest,
+  Team,
   TelemetrySnapshot,
   TracksResponse,
   UnblockRequest,
@@ -196,6 +217,44 @@ export interface OperationsApiClient {
   addLogEntry(incidentId: string, body: CreateLogEntryRequest, options?: RequestOptions): Promise<LogEntry>;
   /** Correct a log entry (POST /v1/incidents/{incidentId}/log/{entryId}/corrections). */
   correctLogEntry(incidentId: string, entryId: string, body: CorrectLogEntryRequest, options?: RequestOptions): Promise<LogEntry>;
+  /** Approve a pending participation (POST /v1/participations/{participationId}/approve). */
+  approveParticipation(participationId: string, body: ApproveParticipationRequest, options?: RequestOptions): Promise<Participation>;
+  /** Reject a pending participation (POST /v1/participations/{participationId}/reject). */
+  rejectParticipation(participationId: string, body: RejectParticipationRequest, options?: RequestOptions): Promise<Participation>;
+  /** Release a participation (POST /v1/participations/{participationId}/release). */
+  releaseParticipation(participationId: string, body: ReleaseParticipationRequest, options?: RequestOptions): Promise<Participation>;
+  /** Remove a participation (POST /v1/participations/{participationId}/remove). */
+  removeParticipation(participationId: string, body: RemoveParticipationRequest, options?: RequestOptions): Promise<Participation>;
+  /** Mark a removed participation accounted for (POST /v1/participations/{participationId}/accounted-for). */
+  markParticipationAccountedFor(participationId: string, body: MarkAccountedForRequest, options?: RequestOptions): Promise<Participation>;
+  /** Move a participation into, between, or out of teams (PUT /v1/participations/{participationId}/team). */
+  changeParticipationTeam(participationId: string, body: ChangeParticipationTeamRequest, options?: RequestOptions): Promise<Participation>;
+  /** Create a team (POST /v1/incidents/{incidentId}/teams). */
+  createTeam(incidentId: string, body: CreateTeamRequest, options?: RequestOptions): Promise<Team>;
+  /** Rename a team or set its supervision mode (PATCH /v1/teams/{teamId}). */
+  editTeam(teamId: string, body: EditTeamRequest, options?: RequestOptions): Promise<Team>;
+  /** Appoint or replace the Team Leader (PUT /v1/teams/{teamId}/leader). */
+  appointTeamLeader(teamId: string, body: AppointLeaderRequest, options?: RequestOptions): Promise<Team>;
+  /** Invite a participation to a team (POST /v1/teams/{teamId}/invitations). */
+  inviteToTeam(teamId: string, body: InviteToTeamRequest, options?: RequestOptions): Promise<Team>;
+  /** Accept or decline a team invitation (POST /v1/team-invitations/{invitationId}/response). */
+  respondToTeamInvitation(invitationId: string, body: RespondToInvitationRequest, options?: RequestOptions): Promise<Team>;
+  /** Create a task (POST /v1/incidents/{incidentId}/tasks). */
+  createTask(incidentId: string, body: CreateTaskRequest, options?: RequestOptions): Promise<IncidentTask>;
+  /** Re-task: name, geometry, sweep width, instructions (PATCH /v1/tasks/{taskId}). */
+  editTask(taskId: string, body: EditTaskRequest, options?: RequestOptions): Promise<IncidentTask>;
+  /** Close a reported task (POST /v1/tasks/{taskId}/close). */
+  closeTask(taskId: string, body: CloseTaskRequest, options?: RequestOptions): Promise<IncidentTask>;
+  /** Suspend a task (POST /v1/tasks/{taskId}/suspend). */
+  suspendTask(taskId: string, body: SuspendTaskRequest, options?: RequestOptions): Promise<IncidentTask>;
+  /** Assign a task to a team or a participation (POST /v1/tasks/{taskId}/assignments). */
+  assignTask(taskId: string, body: AssignTaskRequest, options?: RequestOptions): Promise<IncidentTask>;
+  /** Cancel an assignment (POST /v1/assignments/{assignmentId}/cancel). */
+  cancelAssignment(assignmentId: string, body: CancelAssignmentRequest, options?: RequestOptions): Promise<IncidentTask>;
+  /** Accept or reject an assignment (POST /v1/assignments/{assignmentId}/response). */
+  respondToAssignment(assignmentId: string, body: RespondToAssignmentRequest, options?: RequestOptions): Promise<IncidentTask>;
+  /** Report the outcome of an assignment (POST /v1/assignments/{assignmentId}/outcome). */
+  reportAssignmentOutcome(assignmentId: string, body: ReportOutcomeRequest, options?: RequestOptions): Promise<IncidentTask>;
 }
 
 export function createOperationsClient(config: ApiClientConfig): OperationsApiClient {
@@ -274,6 +333,63 @@ export function createOperationsClient(config: ApiClientConfig): OperationsApiCl
     },
     correctLogEntry(incidentId: string, entryId: string, body: CorrectLogEntryRequest, options?: RequestOptions): Promise<LogEntry> {
       return requestJson<LogEntry>(config, 'POST', `/v1/incidents/${encodeURIComponent(incidentId)}/log/${encodeURIComponent(entryId)}/corrections`, { body, ...(options?.signal ? { signal: options.signal } : {}) });
+    },
+    approveParticipation(participationId: string, body: ApproveParticipationRequest, options?: RequestOptions): Promise<Participation> {
+      return requestJson<Participation>(config, 'POST', `/v1/participations/${encodeURIComponent(participationId)}/approve`, { body, ...(options?.signal ? { signal: options.signal } : {}) });
+    },
+    rejectParticipation(participationId: string, body: RejectParticipationRequest, options?: RequestOptions): Promise<Participation> {
+      return requestJson<Participation>(config, 'POST', `/v1/participations/${encodeURIComponent(participationId)}/reject`, { body, ...(options?.signal ? { signal: options.signal } : {}) });
+    },
+    releaseParticipation(participationId: string, body: ReleaseParticipationRequest, options?: RequestOptions): Promise<Participation> {
+      return requestJson<Participation>(config, 'POST', `/v1/participations/${encodeURIComponent(participationId)}/release`, { body, ...(options?.signal ? { signal: options.signal } : {}) });
+    },
+    removeParticipation(participationId: string, body: RemoveParticipationRequest, options?: RequestOptions): Promise<Participation> {
+      return requestJson<Participation>(config, 'POST', `/v1/participations/${encodeURIComponent(participationId)}/remove`, { body, ...(options?.signal ? { signal: options.signal } : {}) });
+    },
+    markParticipationAccountedFor(participationId: string, body: MarkAccountedForRequest, options?: RequestOptions): Promise<Participation> {
+      return requestJson<Participation>(config, 'POST', `/v1/participations/${encodeURIComponent(participationId)}/accounted-for`, { body, ...(options?.signal ? { signal: options.signal } : {}) });
+    },
+    changeParticipationTeam(participationId: string, body: ChangeParticipationTeamRequest, options?: RequestOptions): Promise<Participation> {
+      return requestJson<Participation>(config, 'PUT', `/v1/participations/${encodeURIComponent(participationId)}/team`, { body, ...(options?.signal ? { signal: options.signal } : {}) });
+    },
+    createTeam(incidentId: string, body: CreateTeamRequest, options?: RequestOptions): Promise<Team> {
+      return requestJson<Team>(config, 'POST', `/v1/incidents/${encodeURIComponent(incidentId)}/teams`, { body, ...(options?.signal ? { signal: options.signal } : {}) });
+    },
+    editTeam(teamId: string, body: EditTeamRequest, options?: RequestOptions): Promise<Team> {
+      return requestJson<Team>(config, 'PATCH', `/v1/teams/${encodeURIComponent(teamId)}`, { body, ...(options?.signal ? { signal: options.signal } : {}) });
+    },
+    appointTeamLeader(teamId: string, body: AppointLeaderRequest, options?: RequestOptions): Promise<Team> {
+      return requestJson<Team>(config, 'PUT', `/v1/teams/${encodeURIComponent(teamId)}/leader`, { body, ...(options?.signal ? { signal: options.signal } : {}) });
+    },
+    inviteToTeam(teamId: string, body: InviteToTeamRequest, options?: RequestOptions): Promise<Team> {
+      return requestJson<Team>(config, 'POST', `/v1/teams/${encodeURIComponent(teamId)}/invitations`, { body, ...(options?.signal ? { signal: options.signal } : {}) });
+    },
+    respondToTeamInvitation(invitationId: string, body: RespondToInvitationRequest, options?: RequestOptions): Promise<Team> {
+      return requestJson<Team>(config, 'POST', `/v1/team-invitations/${encodeURIComponent(invitationId)}/response`, { body, ...(options?.signal ? { signal: options.signal } : {}) });
+    },
+    createTask(incidentId: string, body: CreateTaskRequest, options?: RequestOptions): Promise<IncidentTask> {
+      return requestJson<IncidentTask>(config, 'POST', `/v1/incidents/${encodeURIComponent(incidentId)}/tasks`, { body, ...(options?.signal ? { signal: options.signal } : {}) });
+    },
+    editTask(taskId: string, body: EditTaskRequest, options?: RequestOptions): Promise<IncidentTask> {
+      return requestJson<IncidentTask>(config, 'PATCH', `/v1/tasks/${encodeURIComponent(taskId)}`, { body, ...(options?.signal ? { signal: options.signal } : {}) });
+    },
+    closeTask(taskId: string, body: CloseTaskRequest, options?: RequestOptions): Promise<IncidentTask> {
+      return requestJson<IncidentTask>(config, 'POST', `/v1/tasks/${encodeURIComponent(taskId)}/close`, { body, ...(options?.signal ? { signal: options.signal } : {}) });
+    },
+    suspendTask(taskId: string, body: SuspendTaskRequest, options?: RequestOptions): Promise<IncidentTask> {
+      return requestJson<IncidentTask>(config, 'POST', `/v1/tasks/${encodeURIComponent(taskId)}/suspend`, { body, ...(options?.signal ? { signal: options.signal } : {}) });
+    },
+    assignTask(taskId: string, body: AssignTaskRequest, options?: RequestOptions): Promise<IncidentTask> {
+      return requestJson<IncidentTask>(config, 'POST', `/v1/tasks/${encodeURIComponent(taskId)}/assignments`, { body, ...(options?.signal ? { signal: options.signal } : {}) });
+    },
+    cancelAssignment(assignmentId: string, body: CancelAssignmentRequest, options?: RequestOptions): Promise<IncidentTask> {
+      return requestJson<IncidentTask>(config, 'POST', `/v1/assignments/${encodeURIComponent(assignmentId)}/cancel`, { body, ...(options?.signal ? { signal: options.signal } : {}) });
+    },
+    respondToAssignment(assignmentId: string, body: RespondToAssignmentRequest, options?: RequestOptions): Promise<IncidentTask> {
+      return requestJson<IncidentTask>(config, 'POST', `/v1/assignments/${encodeURIComponent(assignmentId)}/response`, { body, ...(options?.signal ? { signal: options.signal } : {}) });
+    },
+    reportAssignmentOutcome(assignmentId: string, body: ReportOutcomeRequest, options?: RequestOptions): Promise<IncidentTask> {
+      return requestJson<IncidentTask>(config, 'POST', `/v1/assignments/${encodeURIComponent(assignmentId)}/outcome`, { body, ...(options?.signal ? { signal: options.signal } : {}) });
     },
   };
 }
