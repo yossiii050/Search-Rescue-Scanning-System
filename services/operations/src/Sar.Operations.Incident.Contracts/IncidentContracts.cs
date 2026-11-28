@@ -8,7 +8,8 @@ namespace Sar.Operations.Incident.Contracts;
 /// <param name="Mode"><c>exercise</c> or <c>real</c>.</param>
 /// <param name="State">For example <c>open</c>.</param>
 /// <param name="Settings">The telemetry settings of the incident (NFR-402).</param>
-public sealed record IncidentInfo(Guid IncidentId, string Mode, string State, IncidentTelemetrySettings Settings);
+/// <param name="SearchEnded">The search was ended (<c>subStatus = demobilizing</c>, FR-211): new joins are rejected.</param>
+public sealed record IncidentInfo(Guid IncidentId, string Mode, string State, IncidentTelemetrySettings Settings, bool SearchEnded = false);
 
 /// <summary>Lookup used by other modules of <c>operations</c> (for example Participation checks that an incident is an open Exercise).</summary>
 public interface IIncidentDirectory
@@ -60,13 +61,17 @@ public sealed record IncidentChangeResult(
     int Status,
     string? ReasonCode,
     VersionConflictData? Conflict = null,
-    CatalogUnknownCodeData? UnknownCode = null)
+    CatalogUnknownCodeData? UnknownCode = null,
+    AccountabilityNotEmptyData? Accountability = null)
 {
     public static IncidentChangeResult Ok(IncidentSummary incident) => new(incident, 200, null);
 
     public static IncidentChangeResult Rejected(int status, string reasonCode) => new(null, status, reasonCode);
 
     public static IncidentChangeResult VersionConflict(VersionConflictData conflict) => new(null, 409, IncidentReasonCodes.VersionConflict, conflict);
+
+    public static IncidentChangeResult NotAccounted(AccountabilityNotEmptyData data) =>
+        new(null, 409, IncidentReasonCodes.AccountabilityNotEmpty, null, null, data);
 
     public static IncidentChangeResult CodeUnknown(string field, string value) =>
         new(null, 422, IncidentReasonCodes.CatalogUnknownCode, null, new CatalogUnknownCodeData { Field = field, Value = value });
@@ -113,6 +118,12 @@ public interface IIncidentService
     /// <summary>Edits name, type, sensitivity (FR-204); the mode is never editable (FR-202 AC 2).</summary>
     Task<IncidentChangeResult> EditAsync(Guid incidentId, EditIncidentRequest request, string actor, CancellationToken cancellationToken);
 
+    /// <summary>Ends the search (FR-211, subset): <c>subStatus = demobilizing</c>, new joins are rejected.</summary>
+    Task<IncidentChangeResult> EndSearchAsync(Guid incidentId, EndSearchRequest request, string actor, CancellationToken cancellationToken);
+
+    /// <summary>Closes the incident (FR-213, FR-214); <paramref name="request"/> may carry an override that the API has already authorized.</summary>
+    Task<IncidentChangeResult> CloseAsync(Guid incidentId, CloseIncidentRequest request, string actor, CancellationToken cancellationToken);
+
     /// <summary>The reference points of an incident (FR-205; the operations snapshot).</summary>
     Task<IReadOnlyList<ReferencePoint>> GetReferencePointsAsync(Guid incidentId, CancellationToken cancellationToken);
 
@@ -145,6 +156,8 @@ public static class IncidentReasonCodes
     public const string SettingsOutOfRange = "settings.out-of-range";
     public const string VersionConflict = "concurrency.version-conflict";
     public const string CatalogUnknownCode = "catalog.unknown-code";
+    public const string AccountabilityNotEmpty = "incident.accountability-not-empty";
+    public const string AlreadyDemobilizing = "incident.already-demobilizing";
     public const string SearchAreaOutOfRange = "search-area.out-of-range";
     public const string SearchAreaShapeNotSupported = "search-area.shape-not-supported";
 }

@@ -14,6 +14,9 @@ internal static class ParticipationStates
     // Terminal states (FR-307 AC 3). Removed and rejected are produced by later sprints.
     private static readonly HashSet<string> Terminal = [CheckedOut, "removed", "rejected"];
 
+    /// <summary>The terminal states as an array, for queries (FR-212 AC 1).</summary>
+    public static readonly string[] TerminalStates = [.. Terminal];
+
     // FR-307 AC 1, Sprint 2 subset: joined <-> scanning, scanning <-> paused, any non-terminal -> checked out.
     private static readonly HashSet<(string From, string To)> Allowed =
     [

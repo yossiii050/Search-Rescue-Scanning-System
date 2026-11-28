@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Sar.Contracts;
 using Sar.Messaging.Outbox;
+using Sar.Operations.EventLog.Contracts;
 using Sar.Operations.Incident.Contracts;
 using Sar.Operations.Kernel;
 using Sar.Operations.Participation.Contracts;
@@ -15,7 +16,7 @@ namespace Sar.Operations.Participation;
 /// Simulated participations (FR-513 AC 3, AC 5) and their state changes (FR-307 subset, ADR-0015). Every change commits the participation,
 /// its stream sequence, and its <c>participation-upserted</c> event in one transaction (ADR-0003 rule 2, ICD-004 section 2.3).
 /// </summary>
-internal sealed class ParticipationService(ParticipationDbContext db, IIncidentDirectory incidents, TimeProvider time) : IParticipationService, IParticipantSnapshotSource, IParticipationCounts
+internal sealed class ParticipationService(ParticipationDbContext db, IIncidentDirectory incidents, IEventLog log, TimeProvider time) : IParticipationService, IParticipantSnapshotSource, IParticipationCounts
 {
     private static readonly string[] TerminalStates = ["checked-out", "rejected", "removed"];
 
@@ -39,7 +40,7 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
         return record is null ? null : new ParticipationInfo(record.Id, record.IncidentId, record.IsSimulated);
     }
 
-    public async Task<ParticipationResult> CreateSimulatedAsync(Guid incidentId, CreateSimulatedParticipationRequest request, CancellationToken cancellationToken)
+    public async Task<ParticipationResult> CreateSimulatedAsync(Guid incidentId, CreateSimulatedParticipationRequest request, string createdBy, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
 
@@ -67,6 +68,12 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
             return ParticipationResult.Rejected(422, IncidentReasonCodes.NotOpen);
         }
 
+        // FR-211 AC 3: after the end of the search nobody joins.
+        if (incident.SearchEnded)
+        {
+            return ParticipationResult.Rejected(422, ParticipationReasonCodes.NotAcceptingJoins);
+        }
+
         var name = request.DisplayName?.Trim();
         if (string.IsNullOrEmpty(name) || name.Length > 100)
         {
@@ -85,13 +92,14 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
             TrustLevel = TrainedLevel, // FR-513 AC 3, A-SRS-25
             IsSimulated = true, // FR-513 AC 5
             CollectionWindows = [],
-            ChangedBy = "simulation",
+            ChangedBy = createdBy, // OQ-034: the caller's actor (for the simulator `client:simulator`), not a fixed label
+            CreatedBy = createdBy,
             Version = 1,
         };
 
         try
         {
-            await SaveWithEventAsync(record, isNew: true, now, cancellationToken).ConfigureAwait(false);
+            await SaveWithEventAsync(record, isNew: true, now, createdBy, LogEntryTypes.ParticipationCreated, LogEntryDraft.DataOf(new { displayName = record.DisplayName, isSimulated = true }), cancellationToken).ConfigureAwait(false);
         }
         catch (DbUpdateException error) when (error.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
@@ -118,6 +126,12 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
             return ParticipationResult.VersionConflict(Conflict(record));
         }
 
+        // FR-214 AC 1: a closed incident is read-only.
+        if (await incidents.FindAsync(record.IncidentId, cancellationToken).ConfigureAwait(false) is not { State: "open" })
+        {
+            return ParticipationResult.Rejected(422, IncidentReasonCodes.NotOpen);
+        }
+
         // FR-307 AC 2: any other transition is rejected.
         if (!ParticipationStates.CanTransition(record.State, request.TargetState))
         {
@@ -137,6 +151,7 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
             windows[^1] = new CollectionWindow { From = windows[^1].From, To = now };
         }
 
+        var previousState = record.State;
         record.CollectionWindows = windows;
         record.State = request.TargetState;
         record.StateChangedAt = now;
@@ -145,11 +160,12 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
         if (ParticipationStates.IsTerminal(record.State))
         {
             record.EndedAt = now; // FR-516: reports after it are rejected
+            record.EndReason = record.State; // `checked-out`
         }
 
         try
         {
-            await SaveWithEventAsync(record, isNew: false, now, cancellationToken).ConfigureAwait(false);
+            await SaveWithEventAsync(record, isNew: false, now, changedBy, LogEntryTypes.ParticipationStateChanged, LogEntryDraft.ChangesData(("state", previousState, request.TargetState)), cancellationToken).ConfigureAwait(false);
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -178,7 +194,7 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
         })];
     }
 
-    private async Task SaveWithEventAsync(ParticipationRecord record, bool isNew, DateTimeOffset now, CancellationToken cancellationToken)
+    private async Task SaveWithEventAsync(ParticipationRecord record, bool isNew, DateTimeOffset now, string actor, string logType, System.Text.Json.JsonElement logData, CancellationToken cancellationToken)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
         var seq = await OperationsSequence.NextAsync(db, record.IncidentId, cancellationToken).ConfigureAwait(false);
@@ -189,10 +205,11 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
 
         db.AddToOutbox(UpdatedEvent(record, seq, now), time);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await log.AppendAsync(db, new LogEntryDraft(record.IncidentId, actor, logType, [new LogRef { Kind = "participation", Id = record.Id }], logData), cancellationToken).ConfigureAwait(false);
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    private static EventEnvelope UpdatedEvent(ParticipationRecord r, long seq, DateTimeOffset now) => new()
+    internal static EventEnvelope UpdatedEvent(ParticipationRecord r, long seq, DateTimeOffset now) => new()
     {
         Id = Guid.NewGuid(),
         Type = EventType,
@@ -211,6 +228,8 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
                 IsSimulated = r.IsSimulated,
                 CollectionWindows = [.. r.CollectionWindows],
                 EndedAt = r.EndedAt,
+                EndReason = r.EndReason,
+                CreatedBy = r.CreatedBy,
                 Version = r.Version,
             },
             ContractJson.Options),

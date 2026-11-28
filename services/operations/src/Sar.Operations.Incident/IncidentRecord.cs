@@ -26,6 +26,17 @@ internal sealed class IncidentRecord
     /// <summary><c>standard</c> or <c>sensitive</c> (FR-203 AC 2).</summary>
     public string Sensitivity { get; set; } = "standard";
 
+    /// <summary>When the search was ended (FR-211); the incident stays open with <c>subStatus = demobilizing</c>.</summary>
+    public DateTimeOffset? SearchEndedAt { get; set; }
+
+    /// <summary>When the incident was closed (FR-214); the incident is read-only from then on.</summary>
+    public DateTimeOffset? ClosedAt { get; set; }
+
+    /// <summary>Incident outcome code (FR-213), once closed.</summary>
+    public string? Outcome { get; set; }
+
+    public string? OutcomeText { get; set; }
+
     public IncidentTelemetrySettings Settings { get; set; } = null!;
 
     public DateTimeOffset OpenedAt { get; set; }

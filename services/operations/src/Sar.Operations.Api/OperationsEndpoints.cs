@@ -24,6 +24,9 @@ internal static class OperationsEndpoints
         endpoints.MapGet("/v1/incidents/{incidentId:guid}", GetIncidentAsync).RequireCapability(Capabilities.IncidentsView);
         endpoints.MapPatch("/v1/incidents/{incidentId:guid}", EditIncidentAsync).DeclareCapability(Capabilities.IncidentsEdit);
         endpoints.MapPut("/v1/incidents/{incidentId:guid}/search-area", ChangeSearchAreaAsync).DeclareCapability(Capabilities.IncidentsSearchareaEdit);
+        endpoints.MapPost("/v1/incidents/{incidentId:guid}/end-search", EndSearchAsync).DeclareCapability(Capabilities.IncidentsEndsearch);
+        endpoints.MapGet("/v1/incidents/{incidentId:guid}/accountability", GetAccountabilityAsync).DeclareCapability(Capabilities.AccountabilityView);
+        endpoints.MapPost("/v1/incidents/{incidentId:guid}/close", CloseIncidentAsync).DeclareCapability(Capabilities.IncidentsClose);
         endpoints.MapGet("/v1/catalogs", GetCatalogs).RequireCapability(Capabilities.C2View);
 
         // Subjects and photos (ICD-004 section 1.10): non-sensitive fields only; sensitive fields live in subject-vault (ADR-0022).
@@ -458,6 +461,72 @@ internal static class OperationsEndpoints
             actor => incidents.EditAsync(incidentId, request, actor, cancellationToken), cancellationToken).ConfigureAwait(false);
     }
 
+    private static async Task<IResult> EndSearchAsync(
+        Guid incidentId, HttpContext http, IIncidentService incidents, Sar.Operations.Incident.Contracts.IIncidentDirectory directory, CancellationToken cancellationToken)
+    {
+        if (CapabilityGuard.CheckHeldInAnyScope(http, Capabilities.IncidentsEndsearch) is { } early)
+        {
+            return early;
+        }
+
+        var request = await ReadAsync<EndSearchRequest>(http, cancellationToken).ConfigureAwait(false);
+        if (request is null)
+        {
+            return Problem(400, IncidentReasonCodes.SchemaInvalid);
+        }
+
+        return await ChangeIncidentAsync(incidentId, http, directory, Capabilities.IncidentsEndsearch,
+            actor => incidents.EndSearchAsync(incidentId, request, actor, cancellationToken), cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task<IResult> CloseIncidentAsync(
+        Guid incidentId, HttpContext http, IIncidentService incidents, Sar.Operations.Incident.Contracts.IIncidentDirectory directory, CancellationToken cancellationToken)
+    {
+        if (CapabilityGuard.CheckHeldInAnyScope(http, Capabilities.IncidentsClose) is { } early)
+        {
+            return early;
+        }
+
+        var request = await ReadAsync<CloseIncidentRequest>(http, cancellationToken).ConfigureAwait(false);
+        if (request is null)
+        {
+            return Problem(400, IncidentReasonCodes.SchemaInvalid);
+        }
+
+        // FR-213 AC 2: an override needs its own capability, in the incident's mode scope.
+        var incident = await directory.FindAsync(incidentId, cancellationToken).ConfigureAwait(false);
+        if (incident is not null && request.Override is not null
+            && CapabilityGuard.Check(http, Capabilities.IncidentsCloseOverride, IncidentScope.Of(incident.Mode)) is { } denied)
+        {
+            return denied;
+        }
+
+        return await ChangeIncidentAsync(incidentId, http, directory, Capabilities.IncidentsClose,
+            actor => incidents.CloseAsync(incidentId, request, actor, cancellationToken), cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task<IResult> GetAccountabilityAsync(
+        Guid incidentId, HttpContext http, IParticipationAccountability accountability, Sar.Operations.Incident.Contracts.IIncidentDirectory directory, CancellationToken cancellationToken)
+    {
+        if (CapabilityGuard.CheckHeldInAnyScope(http, Capabilities.AccountabilityView) is { } early)
+        {
+            return early;
+        }
+
+        var incident = await directory.FindAsync(incidentId, cancellationToken).ConfigureAwait(false);
+        if (incident is null)
+        {
+            return Problem(404, IncidentReasonCodes.NotFound);
+        }
+
+        if (CapabilityGuard.Check(http, Capabilities.AccountabilityView, IncidentScope.Of(incident.Mode)) is { } denied)
+        {
+            return denied;
+        }
+
+        return Results.Json(new AccountabilityList { Items = await accountability.ListAsync(incidentId, cancellationToken).ConfigureAwait(false) }, ContractJson.Options);
+    }
+
     private static async Task<IResult> ChangeSearchAreaAsync(
         Guid incidentId, HttpContext http, IIncidentService incidents, Sar.Operations.Incident.Contracts.IIncidentDirectory directory, CancellationToken cancellationToken)
     {
@@ -500,6 +569,7 @@ internal static class OperationsEndpoints
 
         return result.Conflict is not null ? Problem(result.Status, result.ReasonCode!, ("data", result.Conflict))
             : result.UnknownCode is not null ? Problem(result.Status, result.ReasonCode!, ("data", result.UnknownCode))
+            : result.Accountability is not null ? Problem(result.Status, result.ReasonCode!, ("data", result.Accountability))
             : Problem(result.Status, result.ReasonCode!);
     }
 
@@ -634,7 +704,7 @@ internal static class OperationsEndpoints
             return denied;
         }
 
-        return ToResult(await participations.CreateSimulatedAsync(incidentId, request, cancellationToken).ConfigureAwait(false));
+        return ToResult(await participations.CreateSimulatedAsync(incidentId, request, ActorOf(http), cancellationToken).ConfigureAwait(false));
     }
 
     private static async Task<IResult> ChangeParticipationStateAsync(
