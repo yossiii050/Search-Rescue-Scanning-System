@@ -3,7 +3,9 @@
 // the coverage path simulator -> telemetry -> coverage -> bus -> realtime-gateway -> hub (coverage snapshot and `coverage.updated.v1`).
 // Needs the stack of `docker compose --profile services up`. Exits non-zero with the reason when something is missing.
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import {
+  api,
   connectHub,
   coverageSnapshot,
   getRun,
@@ -60,6 +62,51 @@ const log = (message) => console.log(`[smoke] ${message}`);
 
 const incident = await openIncident('Smoke test', 31.7683, 35.2137);
 log(`incident ${incident.incidentId} opened (${incident.mode})`);
+
+// Incident management (S5-19 AC 2): the incident is in the log, a subject with sensitive fields is stored in the vault (the 404 right after creating
+// the subject is the catch-up of ADR-0022 rule 5), and the log names the changed fields and nothing else. The development principal is the Exercise Controller.
+{
+  const subject = await api('POST', `/v1/incidents/${incident.incidentId}/subjects`, {
+    displayLabel: 'Smoke subject',
+    requestId: randomUUID(),
+  });
+  const stored = await waitFor(
+    'the vault to accept the sensitive fields',
+    () =>
+      api('PUT', `/v1/subjects/${subject.subjectId}/sensitive`, {
+        sensitiveBackground: 'Fictional smoke background',
+        contacts: [{ name: 'Fictional contact', phone: '+972500000009' }],
+        expectedVersion: 0,
+      }).catch((error) => {
+        if (error.status === 404) return undefined;
+        throw error;
+      }),
+    within,
+  );
+  assert.equal(stored.version, 1);
+  const read = await api('GET', `/v1/subjects/${subject.subjectId}/sensitive`);
+  assert.equal(read.sensitiveBackground, 'Fictional smoke background');
+  const entries = await waitFor(
+    'the log with the incident, the subject, and the sensitive change',
+    async () => {
+      const page = await api('GET', `/v1/incidents/${incident.incidentId}/log?limit=100`);
+      const types = new Set(page.items.map((e) => e.type));
+      return ['incident-opened', 'subject-added', 'subject-sensitive-fields-changed'].every((t) =>
+        types.has(t),
+      )
+        ? page.items
+        : undefined;
+    },
+    within,
+  );
+  assert.ok(
+    !JSON.stringify(entries).includes('Fictional smoke background'),
+    'no sensitive value in the log',
+  );
+  log(
+    `incident management: subject with sensitive fields in the vault, log has ${entries.length} entries, none with a value`,
+  );
+}
 
 const heard = new Map(); // participationId -> number of position messages
 let resync = 0;
