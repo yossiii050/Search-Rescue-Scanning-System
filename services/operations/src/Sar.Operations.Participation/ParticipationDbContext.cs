@@ -14,6 +14,10 @@ internal sealed class ParticipationDbContext(DbContextOptions<ParticipationDbCon
 
     public DbSet<ParticipationRecord> Participations => Set<ParticipationRecord>();
 
+    public DbSet<TeamRecord> Teams => Set<TeamRecord>();
+
+    public DbSet<TeamInvitationRecord> TeamInvitations => Set<TeamInvitationRecord>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
@@ -51,6 +55,38 @@ internal sealed class ParticipationDbContext(DbContextOptions<ParticipationDbCon
                         v => JsonSerializer.Deserialize<List<CollectionWindow>>(JsonSerializer.Serialize(v, ContractJson.Options), ContractJson.Options)!));
             e.HasIndex(x => new { x.IncidentId, x.RequestId }).IsUnique(); // the idempotency key is per incident
             e.HasIndex(x => x.IncidentId);
+        });
+        modelBuilder.Entity<TeamRecord>(e =>
+        {
+            e.ToTable("teams");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.IncidentId).HasColumnName("incident_id");
+            e.Property(x => x.RequestId).HasColumnName("request_id");
+            e.Property(x => x.Name).HasColumnName("name").HasMaxLength(60);
+            e.Property(x => x.NameKey).HasColumnName("name_key").HasMaxLength(240);
+            e.Property(x => x.LeaderParticipationId).HasColumnName("leader_participation_id");
+            e.Property(x => x.SupervisionMode).HasColumnName("supervision_mode").HasMaxLength(64);
+            e.Property(x => x.LeaderMissingSince).HasColumnName("leader_missing_since");
+            e.Property(x => x.CreatedAt).HasColumnName("created_at");
+            e.Property(x => x.ChangedBy).HasColumnName("changed_by").HasMaxLength(200);
+            e.Property(x => x.ChangedAt).HasColumnName("changed_at");
+            e.Property(x => x.Version).HasColumnName("version").IsConcurrencyToken();
+            e.HasIndex(x => new { x.IncidentId, x.NameKey }).IsUnique(); // FR-309: a name is unique per incident
+            e.HasIndex(x => new { x.IncidentId, x.RequestId }).IsUnique();
+        });
+        modelBuilder.Entity<TeamInvitationRecord>(e =>
+        {
+            e.ToTable("team_invitations");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.TeamId).HasColumnName("team_id");
+            e.Property(x => x.IncidentId).HasColumnName("incident_id");
+            e.Property(x => x.ParticipationId).HasColumnName("participation_id");
+            e.Property(x => x.InvitedBy).HasColumnName("invited_by").HasMaxLength(200);
+            e.Property(x => x.InvitedAt).HasColumnName("invited_at");
+            e.HasIndex(x => new { x.TeamId, x.ParticipationId }).IsUnique();
+            e.HasIndex(x => x.ParticipationId);
         });
         modelBuilder.AddOutbox();
     }

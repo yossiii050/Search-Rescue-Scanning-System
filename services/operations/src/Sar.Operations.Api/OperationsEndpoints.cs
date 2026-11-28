@@ -46,6 +46,20 @@ internal static class OperationsEndpoints
         endpoints.MapPost("/v1/incidents/{incidentId:guid}/simulated-participations", CreateSimulatedParticipationAsync).DeclareCapability(Capabilities.SimulationManage);
         endpoints.MapPost("/v1/participations/{participationId:guid}/state", ChangeParticipationStateAsync).DeclareCapability(Capabilities.SimulationManage);
 
+        // ICD-004 section 1.15 (v0.5): teams.
+        endpoints.MapPost("/v1/incidents/{incidentId:guid}/teams", (Guid incidentId, HttpContext http, ITeamService s, Sar.Operations.Incident.Contracts.IIncidentDirectory d, CancellationToken ct) =>
+            ManageTeamAsync<CreateTeamRequest>(http, d, Capabilities.TeamsManage, _ => Task.FromResult<Guid?>(incidentId), (r, a) => s.CreateAsync(incidentId, r, a, ct), ct, created: true)).DeclareCapability(Capabilities.TeamsManage);
+        endpoints.MapPatch("/v1/teams/{teamId:guid}", (Guid teamId, HttpContext http, ITeamService s, Sar.Operations.Incident.Contracts.IIncidentDirectory d, CancellationToken ct) =>
+            ManageTeamAsync<EditTeamRequest>(http, d, Capabilities.TeamsManage, async c => (await s.FindAsync(teamId, c).ConfigureAwait(false))?.IncidentId, (r, a) => s.EditAsync(teamId, r, a, ct), ct)).DeclareCapability(Capabilities.TeamsManage);
+        endpoints.MapPut("/v1/teams/{teamId:guid}/leader", (Guid teamId, HttpContext http, ITeamService s, Sar.Operations.Incident.Contracts.IIncidentDirectory d, CancellationToken ct) =>
+            ManageTeamAsync<AppointLeaderRequest>(http, d, Capabilities.TeamsManage, async c => (await s.FindAsync(teamId, c).ConfigureAwait(false))?.IncidentId, (r, a) => s.AppointLeaderAsync(teamId, r, a, ct), ct)).DeclareCapability(Capabilities.TeamsManage);
+        endpoints.MapPost("/v1/teams/{teamId:guid}/invitations", (Guid teamId, HttpContext http, ITeamService s, Sar.Operations.Incident.Contracts.IIncidentDirectory d, CancellationToken ct) =>
+            ManageTeamAsync<InviteToTeamRequest>(http, d, Capabilities.TeamsInvite, async c => (await s.FindAsync(teamId, c).ConfigureAwait(false))?.IncidentId, (r, a) => s.InviteAsync(teamId, r, a, ct), ct)).DeclareCapability(Capabilities.TeamsInvite);
+        endpoints.MapPost("/v1/team-invitations/{invitationId:guid}/response", (Guid invitationId, HttpContext http, ITeamService s, Sar.Operations.Incident.Contracts.IIncidentDirectory d, CancellationToken ct) =>
+            RespondToInvitationAsync(invitationId, http, s, d, ct)).DeclareCapability(Capabilities.SimulationManage);
+        endpoints.MapPut("/v1/participations/{participationId:guid}/team", (Guid participationId, HttpContext http, ITeamService s, IParticipationService p, Sar.Operations.Incident.Contracts.IIncidentDirectory d, CancellationToken ct) =>
+            ManageTeamAsync<ChangeParticipationTeamRequest>(http, d, Capabilities.TeamsManage, async c => (await p.FindAsync(participationId, c).ConfigureAwait(false))?.IncidentId, (r, a) => s.MoveParticipationAsync(participationId, r, a, ct), ct, notFoundReason: ParticipationReasonCodes.NotFound)).DeclareCapability(Capabilities.TeamsManage);
+
         // ICD-004 section 1.14 (v0.5): participation management by C2.
         endpoints.MapPost("/v1/participations/{participationId:guid}/approve", (Guid participationId, HttpContext http, IParticipationService s, Sar.Operations.Incident.Contracts.IIncidentDirectory d, CancellationToken ct) =>
             ManageParticipationAsync<ApproveParticipationRequest>(participationId, http, s, d, Capabilities.ParticipantsApprove, (r, a) => s.ApproveAsync(participationId, r, a, ct), ct)).DeclareCapability(Capabilities.ParticipantsApprove);
@@ -759,6 +773,98 @@ internal static class OperationsEndpoints
         return ToResult(await participations.ChangeStateAsync(participationId, request, changedBy, cancellationToken).ConfigureAwait(false));
     }
 
+    /// <summary>Authorization and dispatch of a team command (ICD-004 section 1.15): 401/403, 400, 404, then the capability in the scope of the incident's mode.</summary>
+    private static async Task<IResult> ManageTeamAsync<TRequest>(
+        HttpContext http,
+        Sar.Operations.Incident.Contracts.IIncidentDirectory incidents,
+        string capability,
+        Func<CancellationToken, Task<Guid?>> incidentOf,
+        Func<TRequest, string, Task<TeamResult>> command,
+        CancellationToken cancellationToken,
+        bool created = false,
+        string notFoundReason = ParticipationReasonCodes.TeamNotFound)
+        where TRequest : class
+    {
+        if (CapabilityGuard.CheckHeldInAnyScope(http, capability) is { } early)
+        {
+            return early;
+        }
+
+        var request = await ReadAsync<TRequest>(http, cancellationToken).ConfigureAwait(false);
+        if (request is null)
+        {
+            return Problem(400, IncidentReasonCodes.SchemaInvalid);
+        }
+
+        var incidentId = await incidentOf(cancellationToken).ConfigureAwait(false);
+        var incident = incidentId is null ? null : await incidents.FindAsync(incidentId.Value, cancellationToken).ConfigureAwait(false);
+        if (incident is null)
+        {
+            return Problem(404, incidentId is null && !created ? notFoundReason : IncidentReasonCodes.NotFound);
+        }
+
+        if (CapabilityGuard.Check(http, capability, IncidentScope.Of(incident.Mode)) is { } denied)
+        {
+            return denied;
+        }
+
+        return ToResult(await command(request, ActorOf(http)).ConfigureAwait(false), created);
+    }
+
+    /// <summary>The respondent of an invitation: a simulated invitee needs <c>simulation.manage</c> in an Exercise incident (ICD-004 section 1.15); users answer in the mobile sprint.</summary>
+    private static async Task<IResult> RespondToInvitationAsync(
+        Guid invitationId, HttpContext http, ITeamService teams, Sar.Operations.Incident.Contracts.IIncidentDirectory incidents, CancellationToken cancellationToken)
+    {
+        if (CapabilityGuard.CheckHeldInAnyScope(http, Capabilities.SimulationManage) is { } early)
+        {
+            return early;
+        }
+
+        var request = await ReadAsync<RespondToInvitationRequest>(http, cancellationToken).ConfigureAwait(false);
+        if (request is null)
+        {
+            return Problem(400, IncidentReasonCodes.SchemaInvalid);
+        }
+
+        var info = await teams.FindByInvitationAsync(invitationId, cancellationToken).ConfigureAwait(false);
+        if (info is null)
+        {
+            return Problem(404, ParticipationReasonCodes.InvitationNotFound);
+        }
+
+        var incident = await incidents.FindAsync(info.IncidentId, cancellationToken).ConfigureAwait(false);
+        if (!info.InviteeIsSimulated || incident is null)
+        {
+            return Problem(403, DenyReasons.CapabilityMissing); // users answer through incidents.join (mobile sprint)
+        }
+
+        if (CapabilityGuard.Check(http, Capabilities.SimulationManage, IncidentScope.Of(incident.Mode)) is { } denied)
+        {
+            return denied;
+        }
+
+        return ToResult(await teams.RespondAsync(invitationId, request, ActorOf(http), cancellationToken).ConfigureAwait(false), false);
+    }
+
+    private static IResult ToResult(TeamResult result, bool created)
+    {
+        if (result.Team is not null)
+        {
+            return created && result.Status == 201
+                ? Results.Created($"/v1/teams/{result.Team.TeamId:D}", result.Team)
+                : Results.Json(result.Team, ContractJson.Options);
+        }
+
+        if (result.Participation is not null)
+        {
+            return Results.Json(result.Participation, ContractJson.Options);
+        }
+
+        return result.Conflict is null
+            ? Problem(result.Status, result.ReasonCode!)
+            : Problem(result.Status, result.ReasonCode!, ("data", result.Conflict));
+    }
+
     /// <summary>Authorization and dispatch of a participation management command (ICD-004 section 1.14): 401/403, 400, 404, then the scoped capability.</summary>
     private static async Task<IResult> ManageParticipationAsync<TRequest>(
         Guid participationId,
@@ -834,6 +940,7 @@ internal static class OperationsEndpoints
         IIncidentService incidents,
         ISubjectService subjects,
         IEnumerable<IParticipantSnapshotSource> participantSources,
+        IEnumerable<ITeamSnapshotSource> teamSources,
         KernelDbContext kernel,
         CancellationToken cancellationToken)
     {
@@ -851,12 +958,18 @@ internal static class OperationsEndpoints
             participants.AddRange(await source.GetAsync(incidentId, cancellationToken).ConfigureAwait(false));
         }
 
+        var teams = new List<Team>();
+        foreach (var source in teamSources)
+        {
+            teams.AddRange(await source.GetTeamsAsync(incidentId, cancellationToken).ConfigureAwait(false));
+        }
+
         var referencePoints = await incidents.GetReferencePointsAsync(incidentId, cancellationToken).ConfigureAwait(false);
 
         // Subjects at the caller's tier (FR-1001); a caller without a subject tier gets no `subjects` member, never sensitive fields.
         var viewer = ViewerOf(http, incident.Mode);
         IReadOnlyList<Sar.Contracts.Subject>? subjectItems = viewer is null ? null : (await subjects.ListAsync(incidentId, viewer, cancellationToken).ConfigureAwait(false)).Items;
-        return Results.Json(new OperationsSnapshot { AsOfSeq = asOfSeq, Incident = incident, Participants = participants, ReferencePoints = referencePoints, Subjects = subjectItems }, ContractJson.Options);
+        return Results.Json(new OperationsSnapshot { AsOfSeq = asOfSeq, Incident = incident, Participants = participants, ReferencePoints = referencePoints, Subjects = subjectItems, Teams = teams }, ContractJson.Options);
     }
 
     private static IResult Problem(int status, string reasonCode, params (string Key, object Value)[] extensions)
