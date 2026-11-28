@@ -99,8 +99,8 @@ public sealed class TaskCoverageTests(InfrastructureFixture infra)
         }, "task statistics");
         var pctBefore = before.GetProperty("stats").GetProperty("tasks")[0].GetProperty("coveredPct").GetDouble();
 
-        // The commander doubles the east side of the task area and narrows the sweep width: a new version of the task.
-        await bus.PublishAsync(TaskUpserted(incident, task, 2, sweepWidthM: 10, eastLon: 34.957));
+        // The commander enlarges the east side of the task area: a new version of the task.
+        await bus.PublishAsync(TaskUpserted(incident, task, 2, sweepWidthM: 40, eastLon: 34.957)); // same sweep width: only the area changes
         JsonElement after = default;
         await EventuallyAsync(async () =>
         {
@@ -110,5 +110,29 @@ public sealed class TaskCoverageTests(InfrastructureFixture infra)
 
         // FR-410 AC 2: the recorded items are as they were (same geometry, same sweep width).
         Assert.Equal(before.GetProperty("items").GetRawText(), after.GetProperty("items").GetRawText());
+    }
+
+    [Fact]
+    public async Task A_sweep_width_change_applies_to_points_that_arrived_before_it_and_start_after_it()
+    {
+        await using var factory = await CoverageFactory.CreateAsync(infra);
+        var (bus, incident, participation, task) = await SeedAsync(factory);
+        await using var _bus = bus;
+        // Points from t = 10 s on arrive first and are computed with the task width 40.
+        await bus.PublishAsync(Reports(incident, participation, "sim-1", Walk(17)));
+        JsonElement before = default;
+        await EventuallyAsync(async () =>
+        {
+            before = await SnapshotAsync(factory, incident);
+            return before.GetProperty("items").GetArrayLength() > 0;
+        }, "the first items");
+
+        // The width becomes 10 from an event time before the last of those points (T0 + 40 s): segments that start after it are recomputed (FR-607).
+        await bus.PublishAsync(TaskUpserted(incident, task, 2, sweepWidthM: 10, at: T0.AddSeconds(40)));
+        await EventuallyAsync(async () =>
+        {
+            var items = (await SnapshotAsync(factory, incident)).GetProperty("items");
+            return items.GetArrayLength() > 0 && items.GetRawText() != before.GetProperty("items").GetRawText();
+        }, "items recomputed with the new sweep width");
     }
 }

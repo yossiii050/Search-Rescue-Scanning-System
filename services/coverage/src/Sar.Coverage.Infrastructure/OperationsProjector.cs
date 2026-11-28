@@ -143,7 +143,7 @@ internal sealed partial class OperationsProjector(CoverageDbContext db, IOptions
         if (attributionChanged)
         {
             // ADR-0024 rule 17: the attribution changes from the event time; segments that started earlier keep theirs (FR-313 AC 2).
-            row.AttributionHistory = [.. row.AttributionHistory, new AttributionEntry(envelope.Time, data.TeamId, data.TaskId)];
+            row.AttributionHistory = [.. row.AttributionHistory, new AttributionEntry(row.AttributionHistory.Count > 0 && row.AttributionHistory[^1].From > envelope.Time ? row.AttributionHistory[^1].From : envelope.Time, data.TeamId, data.TaskId)];
         }
 
         row.IncidentId = envelope.IncidentId;
@@ -193,18 +193,31 @@ internal sealed partial class OperationsProjector(CoverageDbContext db, IOptions
         row.GeometryJson = data.Geometry is { ValueKind: JsonValueKind.Object } geometry && geometry.TryGetProperty("type", out var type) && type.GetString() == "Polygon"
             ? geometry.GetRawText()
             : null;
-        if (row.SweepWidthHistory.Count == 0 || row.SweepWidthHistory[^1].SweepWidthM != data.SweepWidthM)
+        var widthChanged = row.SweepWidthHistory.Count == 0 || row.SweepWidthHistory[^1].SweepWidthM != data.SweepWidthM;
+        if (widthChanged)
         {
-            row.SweepWidthHistory = [.. row.SweepWidthHistory, new SweepWidthEntry(envelope.Time, data.SweepWidthM)];
+            // Entries stay in ascending time order, which the lookup relies on, even for an event whose time is earlier than the last entry.
+            var from = row.SweepWidthHistory.Count > 0 && row.SweepWidthHistory[^1].From > envelope.Time ? row.SweepWidthHistory[^1].From : envelope.Time;
+            row.SweepWidthHistory = [.. row.SweepWidthHistory, new SweepWidthEntry(from, data.SweepWidthM)];
         }
 
-        if (!await db.Aggregates.AnyAsync(a => a.IncidentId == data.IncidentId, cancellationToken).ConfigureAwait(false))
+        if (!await db.Aggregates.AnyAsync(a => a.IncidentId == envelope.IncidentId, cancellationToken).ConfigureAwait(false))
         {
             db.Aggregates.Add(new AggregateRow { IncidentId = envelope.IncidentId });
         }
 
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE aggregates SET needs_refresh = true WHERE incident_id = {envelope.IncidentId}", cancellationToken).ConfigureAwait(false);
+        if (widthChanged)
+        {
+            // A new width applies to segments that start after the event time (FR-601 AC 1): the buckets of the participations that work on the task are recomputed from there on.
+            var working = await db.Participations.Where(p => p.IncidentId == envelope.IncidentId && p.AttributionHistory.Any()).ToListAsync(cancellationToken).ConfigureAwait(false);
+            foreach (var participation in working.Where(p => p.AttributionHistory.Any(a => a.TaskId == data.TaskId)))
+            {
+                await MarkAttributionChangeAsync(participation, envelope.Time, cancellationToken).ConfigureAwait(false);
+            }
+        }
+
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
     }
 
