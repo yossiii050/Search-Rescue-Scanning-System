@@ -165,7 +165,7 @@ public sealed class IncidentApiTests(InfrastructureFixture infra)
         var contract = ContractSchemas.Validate("c2", "OperationsSnapshot", text);
         Assert.True(contract.IsValid, string.Join("; ", contract.Errors));
         var body = JsonDocument.Parse(text).RootElement;
-        Assert.Equal(2, body.GetProperty("asOfSeq").GetInt64()); // the incident update and its log entry (ICD-004 section 3)
+        Assert.Equal(3, body.GetProperty("asOfSeq").GetInt64()); // incident update, primary reference point, log entry (ICD-004 section 3)
         Assert.Equal(id, body.GetProperty("incident").GetProperty("incidentId").GetGuid());
         Assert.Equal(0, body.GetProperty("participants").GetArrayLength());
     }

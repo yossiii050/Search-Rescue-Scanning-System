@@ -98,7 +98,8 @@ public sealed class IncidentManagementTests(InfrastructureFixture infra)
         Assert.False(string.IsNullOrEmpty(entry.Actor));
         Assert.Equal("Recorded", entry.Data.GetProperty("name").GetString());
         Assert.Equal("adult", entry.Data.GetProperty("type").GetString());
-        Assert.Equal(incident.IncidentId, Assert.Single(entry.Refs).Id);
+        Assert.Equal(["incident", "reference-point"], entry.Refs.Select(r => r.Kind)); // the incident and its primary reference point
+        Assert.Equal(incident.IncidentId, entry.Refs[0].Id);
     }
 
     // FR-204 AC 2.

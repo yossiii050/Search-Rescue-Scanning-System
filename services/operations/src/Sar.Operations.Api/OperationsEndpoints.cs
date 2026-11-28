@@ -25,6 +25,10 @@ internal static class OperationsEndpoints
         endpoints.MapPut("/v1/incidents/{incidentId:guid}/search-area", ChangeSearchAreaAsync).DeclareCapability(Capabilities.IncidentsSearchareaEdit);
         endpoints.MapGet("/v1/catalogs", GetCatalogs).RequireCapability(Capabilities.C2View);
 
+        // Reference points (ICD-004 section 1.9): the capability scope is the incident's mode, known after the lookup.
+        endpoints.MapPost("/v1/incidents/{incidentId:guid}/reference-points", AddReferencePointAsync).DeclareCapability(Capabilities.IncidentsRefpointsManage);
+        endpoints.MapPatch("/v1/reference-points/{referencePointId:guid}", EditReferencePointAsync).DeclareCapability(Capabilities.IncidentsRefpointsManage);
+
         // ICD-004 sections 1.3 and 1.4: simulated participations and their state (capability simulation.manage, scope E).
         endpoints.MapPost("/v1/incidents/{incidentId:guid}/simulated-participations", CreateSimulatedParticipationAsync).DeclareCapability(Capabilities.SimulationManage);
         endpoints.MapPost("/v1/participations/{participationId:guid}/state", ChangeParticipationStateAsync).DeclareCapability(Capabilities.SimulationManage);
@@ -156,6 +160,81 @@ internal static class OperationsEndpoints
 
     private static IResult GetCatalogs(IIncidentService incidents) =>
         Results.Json(incidents.GetCatalogs() with { LogEntryTypes = [.. LogEntryTypes.All] }, ContractJson.Options);
+
+    private static async Task<IResult> AddReferencePointAsync(
+        Guid incidentId, HttpContext http, IIncidentService incidents, Sar.Operations.Incident.Contracts.IIncidentDirectory directory, CancellationToken cancellationToken)
+    {
+        if (CapabilityGuard.CheckHeldInAnyScope(http, Capabilities.IncidentsRefpointsManage) is { } early)
+        {
+            return early;
+        }
+
+        var request = await ReadAsync<CreateReferencePointRequest>(http, cancellationToken).ConfigureAwait(false);
+        if (request is null)
+        {
+            return Problem(400, IncidentReasonCodes.SchemaInvalid);
+        }
+
+        var incident = await directory.FindAsync(incidentId, cancellationToken).ConfigureAwait(false);
+        if (incident is null)
+        {
+            return Problem(404, IncidentReasonCodes.NotFound);
+        }
+
+        if (CapabilityGuard.Check(http, Capabilities.IncidentsRefpointsManage, IncidentScope.Of(incident.Mode)) is { } denied)
+        {
+            return denied;
+        }
+
+        return ToResult(await incidents.AddReferencePointAsync(incidentId, request, ActorIdentity.Of(http.User) ?? "unknown", cancellationToken).ConfigureAwait(false));
+    }
+
+    private static async Task<IResult> EditReferencePointAsync(
+        Guid referencePointId, HttpContext http, IIncidentService incidents, Sar.Operations.Incident.Contracts.IIncidentDirectory directory, CancellationToken cancellationToken)
+    {
+        if (CapabilityGuard.CheckHeldInAnyScope(http, Capabilities.IncidentsRefpointsManage) is { } early)
+        {
+            return early;
+        }
+
+        JsonElement body;
+        try
+        {
+            using var document = await JsonDocument.ParseAsync(http.Request.Body, cancellationToken: cancellationToken).ConfigureAwait(false);
+            body = document.RootElement.Clone();
+        }
+        catch (Exception error) when (error is JsonException or InvalidOperationException or BadHttpRequestException)
+        {
+            return Problem(400, IncidentReasonCodes.SchemaInvalid);
+        }
+
+        var incident = await directory.FindByReferencePointAsync(referencePointId, cancellationToken).ConfigureAwait(false);
+        if (incident is null)
+        {
+            return Problem(404, "reference-point.not-found");
+        }
+
+        if (CapabilityGuard.Check(http, Capabilities.IncidentsRefpointsManage, IncidentScope.Of(incident.Mode)) is { } denied)
+        {
+            return denied;
+        }
+
+        return ToResult(await incidents.EditReferencePointAsync(referencePointId, body, ActorIdentity.Of(http.User) ?? "unknown", cancellationToken).ConfigureAwait(false));
+    }
+
+    private static IResult ToResult(ReferencePointResult result)
+    {
+        if (result.Point is not null)
+        {
+            return result.Status == 201
+                ? Results.Created($"/v1/reference-points/{result.Point.ReferencePointId:D}", result.Point)
+                : Results.Json(result.Point, ContractJson.Options);
+        }
+
+        return result.Conflict is not null ? Problem(result.Status, result.ReasonCode!, ("data", result.Conflict))
+            : result.UnknownCode is not null ? Problem(result.Status, result.ReasonCode!, ("data", result.UnknownCode))
+            : Problem(result.Status, result.ReasonCode!);
+    }
 
     private static async Task<IResult> EditIncidentAsync(
         Guid incidentId, HttpContext http, IIncidentService incidents, Sar.Operations.Incident.Contracts.IIncidentDirectory directory, CancellationToken cancellationToken)
@@ -443,7 +522,8 @@ internal static class OperationsEndpoints
             participants.AddRange(await source.GetAsync(incidentId, cancellationToken).ConfigureAwait(false));
         }
 
-        return Results.Json(new OperationsSnapshot { AsOfSeq = asOfSeq, Incident = incident, Participants = participants }, ContractJson.Options);
+        var referencePoints = await incidents.GetReferencePointsAsync(incidentId, cancellationToken).ConfigureAwait(false);
+        return Results.Json(new OperationsSnapshot { AsOfSeq = asOfSeq, Incident = incident, Participants = participants, ReferencePoints = referencePoints }, ContractJson.Options);
     }
 
     private static IResult Problem(int status, string reasonCode, params (string Key, object Value)[] extensions)

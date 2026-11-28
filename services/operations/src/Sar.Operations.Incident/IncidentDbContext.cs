@@ -14,6 +14,8 @@ internal sealed class IncidentDbContext(DbContextOptions<IncidentDbContext> opti
 
     public DbSet<IncidentRecord> Incidents => Set<IncidentRecord>();
 
+    public DbSet<ReferencePointRecord> ReferencePoints => Set<ReferencePointRecord>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
@@ -45,6 +47,28 @@ internal sealed class IncidentDbContext(DbContextOptions<IncidentDbContext> opti
             e.Property(x => x.Settings).HasColumnName("settings").HasColumnType("jsonb").HasConversion(
                 v => JsonSerializer.Serialize(v, ContractJson.Options),
                 v => JsonSerializer.Deserialize<IncidentTelemetrySettings>(v, ContractJson.Options)!);
+        });
+        modelBuilder.Entity<ReferencePointRecord>(e =>
+        {
+            e.ToTable("reference_points");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
+            e.Property(x => x.IncidentId).HasColumnName("incident_id");
+            e.Property(x => x.RequestId).HasColumnName("request_id");
+            e.Property(x => x.Type).HasColumnName("type").HasMaxLength(64);
+            e.Property(x => x.Lat).HasColumnName("lat");
+            e.Property(x => x.Lon).HasColumnName("lon");
+            e.Property(x => x.Time).HasColumnName("time");
+            e.Property(x => x.Source).HasColumnName("source").HasMaxLength(200);
+            e.Property(x => x.Confidence).HasColumnName("confidence").HasMaxLength(64);
+            e.Property(x => x.IsPrimary).HasColumnName("is_primary");
+            e.Property(x => x.ChangedAt).HasColumnName("changed_at");
+            e.Property(x => x.ChangedBy).HasColumnName("changed_by").HasMaxLength(200);
+            e.Property(x => x.Version).HasColumnName("version").IsConcurrencyToken();
+            e.HasIndex(x => x.IncidentId).HasDatabaseName("ix_reference_points_incident");
+            // FR-205: exactly one primary point per incident; a repeated request id returns the original point.
+            e.HasIndex(x => x.IncidentId).IsUnique().HasFilter("is_primary").HasDatabaseName("ux_reference_points_primary");
+            e.HasIndex(x => new { x.IncidentId, x.RequestId }).IsUnique().HasFilter("request_id IS NOT NULL").HasDatabaseName("ux_reference_points_request");
         });
         modelBuilder.AddOutbox();
     }
