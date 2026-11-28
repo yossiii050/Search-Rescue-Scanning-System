@@ -73,14 +73,12 @@ internal sealed partial class IncidentService
 
         // FR-213 AC 1: a non-empty accountability list rejects the close, unless it is overridden with a reason.
         var unaccounted = await participations.ListAsync(incidentId, cancellationToken).ConfigureAwait(false);
+        if (request.Override is null && unaccounted.Count > 0)
         {
-            if (request.Override is null && unaccounted.Count > 0)
+            return IncidentChangeResult.NotAccounted(new AccountabilityNotEmptyData
             {
-                return IncidentChangeResult.NotAccounted(new AccountabilityNotEmptyData
-                {
-                    Unaccounted = [.. unaccounted.Select(u => new UnaccountedParticipation { ParticipationId = u.ParticipationId, DisplayName = u.DisplayName })],
-                });
-            }
+                Unaccounted = [.. unaccounted.Select(u => new UnaccountedParticipation { ParticipationId = u.ParticipationId, DisplayName = u.DisplayName })],
+            });
         }
 
         var now = Truncate(time.GetUtcNow());
