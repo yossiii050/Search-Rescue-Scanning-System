@@ -40,6 +40,8 @@ function makeStore(
     participantIds: [],
     referencePoints: Object.fromEntries(points.map((p) => [p.referencePointId, p])),
     referencePointIds: points.map((p) => p.referencePointId),
+    subjects: {},
+    subjectIds: [],
     coverage: undefined,
     streams: { telemetry: idle, operations: idle, coverage: idle },
   };

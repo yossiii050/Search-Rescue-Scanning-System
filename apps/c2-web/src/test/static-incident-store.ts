@@ -36,6 +36,8 @@ export function createStaticIncidentStore(
     participantIds: participants.map((p) => p.participationId),
     referencePoints: {},
     referencePointIds: [],
+    subjects: {},
+    subjectIds: [],
     coverage: undefined,
     streams: {
       telemetry: idle,

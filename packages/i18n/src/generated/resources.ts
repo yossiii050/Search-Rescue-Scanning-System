@@ -704,6 +704,64 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "loading": "Loading coverage…",
         "failed": "Coverage could not be loaded.",
         "empty": "No coverage recorded yet."
+      },
+      "subjects": {
+        "title": "Subjects",
+        "addButton": "Add subject",
+        "editButton": "Edit",
+        "empty": "No subjects recorded yet.",
+        "unresolved": "Unresolved",
+        "photoAlt": "Photo of {{name}}",
+        "noPhoto": "No photo",
+        "removePhoto": "Remove photo",
+        "fictionalDataNotice": "Do not enter real personal details during exercises or demos — use fictional data only.",
+        "allResolvedPrompt": "All subjects are resolved. You can now end the search.",
+        "endSearchAction": "End search",
+        "save": "Save",
+        "saving": "Saving…",
+        "cancel": "Cancel",
+        "fields": {
+          "displayLabel": "Display label",
+          "displayLabelPlaceholder": "e.g. Unknown",
+          "firstName": "First name",
+          "lastName": "Last name",
+          "age": "Age",
+          "description": "Description",
+          "clothing": "Clothing",
+          "equipment": "Equipment",
+          "circumstances": "Circumstances",
+          "photo": "Photo (JPEG, PNG, or WebP, up to 5 MB)"
+        },
+        "resolve": {
+          "button": "Resolve",
+          "outcomeLabel": "Outcome",
+          "outcomeTextLabel": "Outcome details",
+          "submit": "Confirm resolution"
+        },
+        "sensitive": {
+          "title": "Sensitive details",
+          "showButton": "Show sensitive details",
+          "hideButton": "Hide sensitive details",
+          "editButton": "Edit sensitive details",
+          "loading": "Loading sensitive details…",
+          "backgroundLabel": "Medical and mental background",
+          "contactsLabel": "Family / emergency contacts",
+          "none": "None recorded.",
+          "noContacts": "No contacts recorded.",
+          "addContact": "Add contact",
+          "removeContact": "Remove contact",
+          "contactName": "Contact name",
+          "contactRelation": "Relation",
+          "contactPhone": "Phone (E.164)",
+          "contactNotes": "Notes"
+        },
+        "errors": {
+          "displayLabelRequired": "Display label is required.",
+          "ageInvalid": "Age must be a whole number between 0 and 130.",
+          "photoType": "Photo must be a JPEG, PNG, or WebP image.",
+          "photoTooLarge": "Photo must be 5 MB or smaller.",
+          "outcomeTextRequired": "Outcome details are required when choosing Other."
+        }
       }
     }
   },
@@ -1387,6 +1445,64 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "loading": "טוען נתוני כיסוי…",
         "failed": "לא ניתן לטעון את נתוני הכיסוי.",
         "empty": "טרם נרשם כיסוי."
+      },
+      "subjects": {
+        "title": "נעדרים",
+        "addButton": "הוספת נעדר",
+        "editButton": "עריכה",
+        "empty": "טרם נוספו נעדרים.",
+        "unresolved": "טרם אותר",
+        "photoAlt": "תמונה של {{name}}",
+        "noPhoto": "ללא תמונה",
+        "removePhoto": "הסרת תמונה",
+        "fictionalDataNotice": "אין להזין פרטים אישיים אמיתיים בתרגילים או הדגמות — יש להשתמש בנתונים בדויים בלבד.",
+        "allResolvedPrompt": "כל הנעדרים אותרו/נסגרו. ניתן לסיים את החיפוש.",
+        "endSearchAction": "סיום חיפוש",
+        "save": "שמירה",
+        "saving": "שומר…",
+        "cancel": "ביטול",
+        "fields": {
+          "displayLabel": "כינוי תצוגה",
+          "displayLabelPlaceholder": "לדוגמה: לא ידוע",
+          "firstName": "שם פרטי",
+          "lastName": "שם משפחה",
+          "age": "גיל",
+          "description": "תיאור כללי",
+          "clothing": "לבוש",
+          "equipment": "ציוד",
+          "circumstances": "נסיבות",
+          "photo": "תמונה (JPEG, PNG או WebP, עד 5 MB)"
+        },
+        "resolve": {
+          "button": "עדכון איתור",
+          "outcomeLabel": "תוצאה",
+          "outcomeTextLabel": "פירוט תוצאה",
+          "submit": "אישור תוצאה"
+        },
+        "sensitive": {
+          "title": "פרטים רגישים",
+          "showButton": "הצגת פרטים רגישים",
+          "hideButton": "הסתרת פרטים רגישים",
+          "editButton": "עריכת פרטים רגישים",
+          "loading": "טוען פרטים רגישים…",
+          "backgroundLabel": "רקע רפואי ונפשי",
+          "contactsLabel": "אנשי קשר / משפחה",
+          "none": "לא הוזן.",
+          "noContacts": "לא הוזנו אנשי קשר.",
+          "addContact": "הוספת איש קשר",
+          "removeContact": "הסרת איש קשר",
+          "contactName": "שם איש קשר",
+          "contactRelation": "קרבה",
+          "contactPhone": "טלפון (E.164)",
+          "contactNotes": "הערות"
+        },
+        "errors": {
+          "displayLabelRequired": "יש להזין כינוי תצוגה.",
+          "ageInvalid": "הגיל חייב להיות מספר שלם בין 0 ל-130.",
+          "photoType": "התמונה חייבת להיות מסוג JPEG, PNG או WebP.",
+          "photoTooLarge": "גודל התמונה חייב להיות עד 5 MB.",
+          "outcomeTextRequired": "יש להזין פירוט כאשר נבחרה תוצאה מסוג אחר."
+        }
       }
     }
   }

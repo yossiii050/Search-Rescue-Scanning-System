@@ -26,4 +26,6 @@ export {
   selectParticipantIds,
   selectReferencePointIds,
   selectReferencePoints,
+  selectSubjectIds,
+  selectSubjects,
 } from './selectors';

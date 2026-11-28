@@ -24,6 +24,8 @@ function makeStore(incident: IncidentSummary, resync: () => void = vi.fn()): Inc
     participantIds: [],
     referencePoints: {},
     referencePointIds: [],
+    subjects: {},
+    subjectIds: [],
     coverage: undefined,
     streams: { telemetry: idle, operations: idle, coverage: idle },
   };

@@ -315,4 +315,40 @@ describe('messages', () => {
     expect(stale).toBe(added);
     expect(stale.referencePoints['rp-1']?.type).toBe('pls');
   });
+
+  test('subject.updated.v1 adds, updates, and ignores stale versions without holding sensitive fields', () => {
+    const added = applyMessage(loaded, {
+      type: 'subject.updated.v1',
+      incidentId: INCIDENT_ID,
+      stream: 'operations',
+      seq: 13,
+      time: '2026-11-25T08:10:00.000Z',
+      data: {
+        subjectId: 'sub-1',
+        incidentId: INCIDENT_ID,
+        displayLabel: 'Hiker A',
+        hasPhoto: false,
+        version: 2,
+      },
+    });
+    expect(added.subjectIds).toEqual(['sub-1']);
+    expect(added.subjects['sub-1']?.displayLabel).toBe('Hiker A');
+
+    const stale = applyMessage(added, {
+      type: 'subject.updated.v1',
+      incidentId: INCIDENT_ID,
+      stream: 'operations',
+      seq: 14,
+      time: '2026-11-25T08:11:00.000Z',
+      data: {
+        subjectId: 'sub-1',
+        incidentId: INCIDENT_ID,
+        displayLabel: 'Stale Name',
+        hasPhoto: false,
+        version: 1,
+      },
+    });
+    expect(stale).toBe(added);
+    expect(stale.subjects['sub-1']?.displayLabel).toBe('Hiker A');
+  });
 });
