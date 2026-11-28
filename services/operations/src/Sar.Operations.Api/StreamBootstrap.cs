@@ -18,7 +18,7 @@ internal sealed partial class StreamBootstrap(IEventBus bus, ILogger<StreamBoots
         {
             try
             {
-                await bus.EnsureStreamsAsync([StreamDefinition.Operations, StreamDefinition.Identity], stoppingToken).ConfigureAwait(false);
+                await bus.EnsureStreamsAsync([StreamDefinition.Operations, StreamDefinition.Identity, StreamDefinition.SubjectVault], stoppingToken).ConfigureAwait(false);
                 return;
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
