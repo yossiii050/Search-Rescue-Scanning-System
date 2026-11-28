@@ -13,6 +13,7 @@ import { prepareEngine } from '../model/engine-setup';
 import styles from './map-canvas.module.css';
 import { CameraFocusController } from './camera-focus';
 import { DeckLayers } from './deck-layers';
+import { MapEditHandles } from './map-edit-handles';
 import { MapNotices } from './map-notices';
 
 // Before any map is created: loading this module (a lazy chunk) is the earliest and only moment needed.
@@ -34,6 +35,14 @@ export interface MapCanvasProps {
   focus?: CameraFocus | undefined;
   /** Called when a camera movement ends. */
   onViewChange?: (view: MapViewState) => void;
+  /** Enables dragging reference point markers on the map (gated by `incidents.refpoints.manage`). */
+  canMoveReferencePoints?: boolean;
+  /** Enables dragging the circular search-area radius handle (gated by `incidents.searcharea.edit`). */
+  canEditSearchArea?: boolean;
+  /** Called once on release after a reference point marker is dragged (S5-15 AC 2). */
+  onReferencePointMove?: (referencePointId: string, location: { lat: number; lon: number }) => void;
+  /** Called once on release after the search-area radius handle is dragged (S5-15 AC 2). */
+  onSearchAreaRadiusChange?: (radiusM: number) => void;
 }
 
 const NO_LAYERS: readonly LayerDescriptor[] = [];
@@ -51,6 +60,10 @@ export function MapCanvas({
   onMapClick,
   focus,
   onViewChange,
+  canMoveReferencePoints = false,
+  canEditSearchArea = false,
+  onReferencePointMove,
+  onSearchAreaRadiusChange,
 }: MapCanvasProps) {
   const { t, i18n } = useTranslation();
   const hintId = useId();
@@ -137,6 +150,15 @@ export function MapCanvas({
         />
         <CameraFocusController focus={focus} />
         <DeckLayers layers={layers} clock={clock} onSelect={onSelect} />
+        {canMoveReferencePoints || canEditSearchArea ? (
+          <MapEditHandles
+            layers={layers}
+            canMoveReferencePoints={canMoveReferencePoints}
+            canEditSearchArea={canEditSearchArea}
+            onReferencePointMove={onReferencePointMove}
+            onSearchAreaRadiusChange={onSearchAreaRadiusChange}
+          />
+        ) : null}
         <AttributionControl
           key={`attribution-${endSide}`}
           position={`bottom-${endSide}`}

@@ -5,6 +5,7 @@ export type { RawTracksState } from './create-raw-tracks-store';
 export type { CoverageState, Participant } from './model/types';
 export {
   IncidentStoreProvider,
+  useIncidentResync,
   useIncidentSelector,
   useIncidentStateReader,
 } from './incident-store-provider';
@@ -23,4 +24,6 @@ export {
   selectIncidentLoadFailed,
   selectParticipant,
   selectParticipantIds,
+  selectReferencePointIds,
+  selectReferencePoints,
 } from './selectors';

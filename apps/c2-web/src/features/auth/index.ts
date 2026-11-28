@@ -1,5 +1,5 @@
 export { AuthCallbackScreen } from './components/auth-callback-screen';
-export { AuthProvider } from './components/auth-context';
+export { AuthProvider, useHasCapability } from './components/auth-context';
 export { AuthGate } from './components/auth-gate';
 export { RequireCapability } from './components/require-capability';
 export { UserMenu } from './components/user-menu';

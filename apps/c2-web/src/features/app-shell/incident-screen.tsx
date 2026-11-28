@@ -1,6 +1,7 @@
+import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { IncidentSwitcher } from '../incidents';
+import { IncidentDetailsPanel, IncidentSwitcher, ReferencePointsPanel } from '../incidents';
 import {
   CoverageSummary,
   LayerLegend,
@@ -14,6 +15,10 @@ import styles from './screens.module.css';
 export function IncidentScreen() {
   const { t } = useTranslation();
   const { incidentId = '' } = useParams();
+  const [pickingOnMap, setPickingOnMap] = useState(false);
+  const [pickedLocation, setPickedLocation] = useState<{ lat: number; lon: number } | undefined>(
+    undefined,
+  );
   return (
     <section className={styles.screen}>
       <div className={styles.titleRow}>
@@ -22,9 +27,26 @@ export function IncidentScreen() {
       </div>
       <div className={styles.workspace}>
         <div className={styles.map}>
-          <MapView key={incidentId} />
+          <MapView
+            key={incidentId}
+            onMapClick={
+              pickingOnMap
+                ? (point) => {
+                    setPickedLocation(point);
+                    setPickingOnMap(false);
+                  }
+                : undefined
+            }
+          />
         </div>
         <aside className={styles.panels} aria-label={t('app-shell:incident.panels')}>
+          <IncidentDetailsPanel />
+          <ReferencePointsPanel
+            pickedLocation={pickedLocation}
+            pickingOnMap={pickingOnMap}
+            onTogglePickOnMap={() => setPickingOnMap((current) => !current)}
+            onClearPickedLocation={() => setPickedLocation(undefined)}
+          />
           <CoverageSummary />
           <ParticipantDetails />
           <SearchAreaFocus />

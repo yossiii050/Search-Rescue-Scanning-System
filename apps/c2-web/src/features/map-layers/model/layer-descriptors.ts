@@ -45,9 +45,13 @@ interface ReferencePointMarker {
   position: readonly [lon: number, lat: number];
   shape: MarkerShape;
   colorToken: string;
+  /** Open-catalog reference point type code (e.g. `ipp`, `pls`, `lkp`, FR-205, FR-206 AC 1). */
+  type?: string;
+  /** Whether this is the incident's primary reference point (moving it moves the search area). */
+  isPrimary?: boolean;
 }
 
-/** Reference points (FR-702); only the primary reference point of the incident exists in Sprint 1. */
+/** Reference points (FR-702, FR-205, FR-206). */
 export interface ReferencePointsLayerDescriptor {
   kind: 'reference-points';
   id: 'reference-points';
@@ -60,6 +64,9 @@ export interface SearchAreaLayerDescriptor {
   id: 'search-area';
   rings: readonly (readonly (readonly [lon: number, lat: number])[])[];
   colorToken: string;
+  /** Center `[lon, lat]` and radius in metres when the search area is a circle (for drag-editing handle, FR-707). */
+  center?: readonly [lon: number, lat: number];
+  radiusM?: number;
 }
 
 /** One ring of a polygon, closed, as `[lon, lat]`. The first ring of a polygon is its outline, the others are holes. */
