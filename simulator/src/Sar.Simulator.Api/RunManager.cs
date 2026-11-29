@@ -318,7 +318,8 @@ public sealed partial class RunManager(
             new SeededRandomSource(unchecked(seed ^ 0x2545F4914F6CDD1DL)),
             loggers.CreateLogger<SearcherWorker>(),
             TimeSpan.FromSeconds(options.Value.CollectionStartGraceSec),
-            taskSweep);
+            taskSweep,
+            index);
         worker.UpdateParticipation(scanning.State, scanning.Version);
         return worker;
     }

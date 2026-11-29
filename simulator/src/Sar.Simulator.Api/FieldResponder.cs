@@ -102,15 +102,15 @@ internal sealed partial class FieldResponder(OperationsClient operations, Simula
             }
         }
 
-        var ordered = run.Workers.OrderBy(w => w.DisplayName, StringComparer.Ordinal).ToList();
         foreach (var checkOut in behaviour.CheckOuts ?? [])
         {
-            if (checkOut.Searcher < 1 || checkOut.Searcher > ordered.Count || _checkedOut.Contains(checkOut.Searcher) || now - started < TimeSpan.FromSeconds(checkOut.AfterSec))
+            // The searcher's index in the run, from 1 (not the order of the names: personas have their own name prefixes).
+            var worker = run.Workers.SingleOrDefault(w => w.Index == checkOut.Searcher);
+            if (worker is null || _checkedOut.Contains(checkOut.Searcher) || now - started < TimeSpan.FromSeconds(checkOut.AfterSec))
             {
                 continue;
             }
 
-            var worker = ordered[checkOut.Searcher - 1];
             var person = snapshot.Participants.SingleOrDefault(p => p.ParticipationId == worker.ParticipationId);
             if (person is null || (checkOut.OnlyWhileOnTask && person.TaskId is null))
             {
