@@ -1,6 +1,12 @@
 export { createIncidentStore } from './create-incident-store';
 export type { IncidentState, IncidentStore } from './create-incident-store';
 export { createRawTracksStore } from './create-raw-tracks-store';
+export { createSelectedTrackStore } from './create-selected-track-store';
+export {
+  SelectedTrackProvider,
+  useSelectedTrackController,
+  useSelectedTrackSelector,
+} from './selected-track-provider';
 export type { RawTracksState } from './create-raw-tracks-store';
 export type { CoverageState, Participant } from './model/types';
 export {

@@ -33,6 +33,8 @@ export interface RawTracksStore {
   setEnabled(enabled: boolean, incidentId: string | undefined): void;
   /** Stop timers and abort any in-flight request. */
   stop(): void;
+  /** Forget every loaded track (used when the followed participant changes). */
+  clear(): void;
 }
 
 export const EMPTY_RAW_TRACKS_STATE: RawTracksState = {
@@ -166,7 +168,11 @@ export function createRawTracksStore(options: {
     scheduleLoops(incidentId, gen);
   };
 
-  return { store, setEnabled, stop };
+  const clear = () => {
+    store.setState(EMPTY_RAW_TRACKS_STATE);
+  };
+
+  return { store, setEnabled, stop, clear };
 }
 
 function isAbortError(error: unknown): boolean {

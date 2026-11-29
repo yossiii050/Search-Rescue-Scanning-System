@@ -12,6 +12,8 @@ import {
   selectTasks,
   useIncidentSelector,
   useRawTracksController,
+  useSelectedTrackController,
+  useSelectedTrackSelector,
   useRawTracksSelector,
   type IncidentState,
   type Participant,
@@ -24,6 +26,7 @@ import type { LayerDescriptor, LayerId } from './model/layer-descriptors';
 import { LEGEND, type LegendEntry } from './model/legend';
 import { createParticipantsLayerBuilder } from './model/participants-layer';
 import { createRawTracksLayerBuilder } from './model/raw-tracks-layer';
+import { createSelectedTrailBuilder } from './model/selected-trail-layer';
 import { tasksLayerOf } from './model/tasks-layer';
 
 interface ParticipantsInput {
@@ -85,6 +88,24 @@ export function useMapLayers(): readonly LayerDescriptor[] {
   const rawTracksInput = useRawTracksSelector(selectTracks);
   const rawTracksVisible = isVisible(visibility, RAW_TRACKS_ENTRY);
 
+  // The selected participant's track: loading starts on selection and stops on deselection, another
+  // selection or leaving the incident (timers cleared, request aborted).
+  const selectedTrack = useSelectedTrackController();
+  useEffect(() => {
+    selectedTrack.select(incident?.incidentId, selectedId);
+    return () => selectedTrack.stop();
+  }, [selectedTrack, incident?.incidentId, selectedId]);
+  const selectedTrackData = useSelectedTrackSelector((state) =>
+    selectedId ? state.tracksById[selectedId] : undefined,
+  );
+  const buildSelectedTrail = useMemo(() => createSelectedTrailBuilder(), []);
+  const selectedLatest = input.byId[selectedId ?? '']?.position;
+  const selectedTrailLayer = buildSelectedTrail(
+    selectedId,
+    selectedTrackData,
+    selectedLatest ? [selectedLatest.lon, selectedLatest.lat] : undefined,
+  );
+
   // The toggle owns the raw-tracks polling lifecycle: zero requests while off (ICD-002 §4.2, S3-15 AC 2).
   useEffect(() => {
     rawTracksController.setEnabled(rawTracksVisible, incident?.incidentId);
@@ -141,7 +162,11 @@ export function useMapLayers(): readonly LayerDescriptor[] {
     // The legend lists the layers bottom first: that is also the drawing order.
     return LEGEND.flatMap((entry) => {
       const layer = byId[entry.layerId];
-      return layer && isVisible(visibility, entry) ? [layer] : [];
+      const shown = layer && isVisible(visibility, entry) ? [layer] : [];
+      // The glowing trail of the selection sits above tracks and tails, below the reference points (design §4.6).
+      return entry.layerId === 'reference-points' && selectedTrailLayer
+        ? [selectedTrailLayer, ...shown]
+        : shown;
     });
   }, [
     searchAreaLayer,
@@ -151,6 +176,7 @@ export function useMapLayers(): readonly LayerDescriptor[] {
     tasksLayer,
     referencePointsLayer,
     participantsLayer,
+    selectedTrailLayer,
     visibility,
   ]);
 }
