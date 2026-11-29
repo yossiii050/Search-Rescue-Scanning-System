@@ -100,6 +100,7 @@ export function IncidentScreen() {
         <GlassPanel
           as="nav"
           blur
+          chromeEdge="start"
           className={styles.rail}
           aria-label={t('app-shell:incident.panels')}
         >

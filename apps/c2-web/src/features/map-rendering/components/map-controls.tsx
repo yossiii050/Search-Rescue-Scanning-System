@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMap } from 'react-map-gl/maplibre';
-import { GlassPanel, Icon, Toolbar, ToolbarButton } from '../../../shared/ui';
+import { durationSeconds, GlassPanel, Icon, Toolbar, ToolbarButton } from '../../../shared/ui';
 import { INITIAL_TILT_DEG } from '../model/map-view';
 import styles from './map-controls.module.css';
 
@@ -21,20 +21,29 @@ export function MapControls({ onFrameSearchArea, onTopDownChange }: MapControlsP
   const map = useMap().current?.getMap();
   const [topDown, setTopDown] = useState(false);
 
-  // The toggle shows the real tilt, which the user may also change with the mouse or the keyboard.
+  // One short move of the controls (tilt, north): the base duration, none under reduced motion.
+  const moveMs = () =>
+    globalThis.matchMedia('(prefers-reduced-motion: reduce)').matches
+      ? 0
+      : durationSeconds('--duration-slow') * 1000;
+
+  // The toggle shows the real tilt, which the user may also change with the mouse or the keyboard;
+  // the session choice follows the real tilt, so a focus never flattens a view the user tilted.
   useEffect(() => {
     if (!map) return;
-    const sync = () => setTopDown(map.getPitch() < 1);
+    const sync = () => {
+      const flat = map.getPitch() < 1;
+      setTopDown(flat);
+      onTopDownChange?.(flat);
+    };
     sync();
     map.on('pitchend', sync);
     return () => void map.off('pitchend', sync);
-  }, [map]);
+  }, [map, onTopDownChange]);
 
   const toggleTilt = () => {
     if (!map) return;
-    const next = !topDown;
-    map.easeTo({ pitch: next ? 0 : INITIAL_TILT_DEG, duration: 600 });
-    onTopDownChange?.(next);
+    map.easeTo({ pitch: topDown ? INITIAL_TILT_DEG : 0, duration: moveMs() });
   };
 
   return (
@@ -60,7 +69,7 @@ export function MapControls({ onFrameSearchArea, onTopDownChange }: MapControlsP
           compact
           tooltipSide="start"
           label={t('map-rendering:controls.resetBearing')}
-          onClick={() => map?.easeTo({ bearing: 0, duration: 600 })}
+          onClick={() => map?.easeTo({ bearing: 0, duration: moveMs() })}
         >
           <Icon name="compass" size={22} />
         </ToolbarButton>

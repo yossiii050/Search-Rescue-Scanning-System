@@ -47,6 +47,7 @@ export function CameraFocusController({
         flat,
       );
       const reduced = globalThis.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      // The padding stays on the map until the next focus: the view center follows the visible area.
       map.easeTo({
         center: target.center,
         zoom: target.zoom,
