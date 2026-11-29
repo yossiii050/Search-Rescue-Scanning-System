@@ -44,11 +44,11 @@ a {
 /*
  * The map's attribution is a dark glass chip (design §3.6, S6U-11). The text stays visible: it is a
  * licence duty, so only the style changes. Used by the map and by the drone preview.
- * MapLibre styles the control twice (its default and the compact mode the map uses), each at
- * specificity 0,2,0, so these rules repeat both classes to win without relying on load order.
+ * MapLibre styles the control at specificity 0,2,0 (default), 0,2,0 (compact) and 0,2,2 (link hover).
+ * These rules are 0,3,0 and 0,3,2, so they win without relying on load order.
  */
 /* stylelint-disable selector-class-pattern -- MapLibre's own class names are kebab-case, not ours. */
-.maplibregl-ctrl.maplibregl-ctrl-attrib,
+.maplibregl-ctrl.maplibregl-ctrl-attrib.maplibregl-ctrl,
 .maplibregl-ctrl.maplibregl-ctrl-attrib.maplibregl-compact {
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-1);
@@ -56,7 +56,8 @@ a {
   color: var(--color-text);
 }
 
-.maplibregl-ctrl.maplibregl-ctrl-attrib a {
+.maplibregl-ctrl.maplibregl-ctrl-attrib a,
+.maplibregl-ctrl.maplibregl-ctrl-attrib a:hover {
   color: var(--color-accent);
 }
 /* stylelint-enable selector-class-pattern */
