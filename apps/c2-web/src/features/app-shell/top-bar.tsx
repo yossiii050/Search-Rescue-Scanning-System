@@ -41,9 +41,7 @@ export function TopBar() {
 
   const coverage =
     summary.coverage.kind === 'value'
-      ? t('panels:coverage.estimateValue', {
-          value: formatPercent(summary.coverage.coveredPct, language, 1),
-        })
+      ? formatPercent(summary.coverage.coveredPct, language, 1)
       : t('app-shell:topBar.unknown');
 
   return (
@@ -57,6 +55,7 @@ export function TopBar() {
       </div>
       <button
         type="button"
+        data-figure="subject"
         className={styles.subject}
         onClick={() => showView('subjects')}
         aria-label={t('app-shell:topBar.subjectOpen')}
@@ -74,15 +73,19 @@ export function TopBar() {
       <dl className={styles.figures}>
         <div className={styles.figure}>
           <dt>{t('app-shell:topBar.elapsed')}</dt>
-          <dd className={`${styles.value} ${styles.time}`}>{elapsed}</dd>
+          <dd data-figure="elapsed" className={`${styles.value} ${styles.time}`}>
+            {elapsed}
+          </dd>
         </div>
         <div className={styles.figure}>
           <dt>{t('app-shell:topBar.coverage')}</dt>
-          <dd className={`${styles.value} ${styles.percent}`}>{coverage}</dd>
+          <dd data-figure="coverage" className={`${styles.value} ${styles.percent}`}>
+            {coverage}
+          </dd>
         </div>
         <div className={styles.figure}>
           <dt>{t('app-shell:topBar.searchers')}</dt>
-          <dd className={`${styles.value} ${styles.count}`}>
+          <dd data-figure="searchers" className={`${styles.value} ${styles.count}`}>
             {formatCount(summary.activeSearchers, language)}
           </dd>
         </div>

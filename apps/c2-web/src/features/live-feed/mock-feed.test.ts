@@ -144,6 +144,8 @@ describe('MockFeed information and snapshots', () => {
       incidentId: sample().incidentId,
       streams: ['telemetry', 'operations'],
       serverTime: '1970-01-01T00:00:01.000Z',
+      // The recorded run opens when playback starts (OQ-044).
+      openedAt: '1970-01-01T00:00:01.000Z',
     });
 
     clock.advance(5_000);

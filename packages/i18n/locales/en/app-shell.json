@@ -21,7 +21,6 @@
     "empty": "The incident list will appear here."
   },
   "incident": {
-    "title": "Incident {{id}}",
     "panels": "Panels",
     "backToList": "Back to incidents",
     "loading": "Loading the incident…",

@@ -31,6 +31,7 @@ const listItem = (id: string, name: string): IncidentListItem => ({
 
 function renderIncident(lang: 'en' | 'he', capabilities?: readonly string[]) {
   const operations = {
+    getIncident: vi.fn(() => new Promise(() => undefined)),
     listIncidents: vi.fn(() =>
       Promise.resolve({ items: [listItem(INC, 'Alpha'), listItem(OTHER, 'Beta')] }),
     ),
