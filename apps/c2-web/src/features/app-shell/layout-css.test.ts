@@ -24,9 +24,7 @@ describe('sticky header and EXERCISE banner never overlap (FR-217, NFR-1001)', (
 describe('the inline-end stack never runs into the map controls (S6U-12 AC 3)', () => {
   test('the stack is capped by the controls group height; it scrolls instead of overlapping', () => {
     const screen = css('incident-screen.module.css');
-    expect(screen).toMatch(
-      /\.endStack\s*\{[^}]*max-block-size:\s*calc\(100vb - 4\.25rem - 20rem\)/,
-    );
+    expect(screen).toMatch(/\.endStack\s*\{[^}]*max-block-size:\s*calc\(100% - 4\.25rem - 20rem\)/);
     expect(screen).toMatch(/\.endStack\s*\{[^}]*overflow-block:\s*auto/);
     expect(css('../map-rendering/components/map-controls.module.css')).toMatch(
       /inset-block-end:\s*5\.5rem/,
