@@ -1,14 +1,14 @@
 import { describe, expect, test } from 'vitest';
-import { placeCard, type Point } from './card-placement';
+import { isInside, placeCard, type Point } from './card-placement';
 
 const card = { width: 256, height: 180 };
 const visible = { left: 70, top: 60, right: 1000, bottom: 800 };
 // What must stay free around the selected marker: the ring (20 px), the role badges to its right (up to 56 px), a margin.
 const zoneOf = (m: Point) => ({
-  left: m.x - 20,
-  right: m.x + 56,
-  top: m.y - 20,
-  bottom: m.y + 20,
+  left: m.x - 28,
+  right: m.x + 64,
+  top: m.y - 28,
+  bottom: m.y + 28,
 });
 const rectOf = (p: { left: number; top: number }) => ({
   left: p.left,
@@ -85,4 +85,19 @@ describe('placeCard (S6U-08 AC 3, design §3.4)', () => {
     expect(['above', 'below']).toContain(placed.side);
     expect(overlaps(rectOf(placed), zoneOf(marker))).toBe(false);
   });
+});
+
+describe('isInside: the card only follows a marker in the visible area', () => {
+  test('a marker under the chrome or off the screen is outside', () => {
+    expect(isInside({ x: 500, y: 400 }, visible)).toBe(true);
+    expect(isInside({ x: 30, y: 400 }, visible)).toBe(false); // under the panel
+    expect(isInside({ x: 500, y: 20 }, visible)).toBe(false); // under the top bar
+    expect(isInside({ x: 5000, y: 400 }, visible)).toBe(false);
+  });
+});
+
+test('with no free place the fallback stays inside the visible area', () => {
+  const tiny = { left: 100, top: 100, right: 300, bottom: 250 };
+  const placed = placeCard({ x: 200, y: 175 }, card, tiny, 'ltr');
+  expect(placed.left).toBeGreaterThanOrEqual(tiny.left);
 });

@@ -79,17 +79,21 @@ export function IncidentScreen() {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return;
       if (document.querySelector('[role="dialog"], [role="menu"]')) return;
-      // The selection is the topmost floating thing: Escape clears it (card, dimming, trail) first.
-      if (selectedId) {
-        setSelection(undefined);
+      // Typing in a field: Escape belongs to the field.
+      const target = event.target;
+      if (target instanceof HTMLElement && ['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName))
         return;
-      }
-      // A map pick or a polygon draw owns Escape first: it cancels that mode, not the panel.
+      // A map pick or a polygon draw owns Escape first: it cancels that mode, not the selection or the panel.
       if (pickTarget !== undefined) {
         setPickTarget(undefined);
         return;
       }
       if (drawingPolygon) return;
+      // Then the selection, the topmost floating thing: Escape clears it (card, dimming, trail).
+      if (selectedId) {
+        setSelection(undefined);
+        return;
+      }
       closePanel();
     };
     globalThis.addEventListener('keydown', onKeyDown);

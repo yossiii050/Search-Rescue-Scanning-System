@@ -8,7 +8,7 @@ import {
 import { documentDirection } from '../../shared/ui';
 import { ParticipantCard } from '../panels';
 import type { ChromePadding } from '../map-rendering';
-import { placeCard } from './card-placement';
+import { isInside, placeCard } from './card-placement';
 import styles from './floating-card.module.css';
 
 export type AnchorPoint =
@@ -57,18 +57,18 @@ export function FloatingParticipantCard({ registerAnchor, getChromePadding }: Fl
       const padding = latestPadding.current();
       const dir = documentDirection();
       const card = { width: el.offsetWidth, height: el.offsetHeight };
-      const placed = placeCard(
-        point,
-        card,
-        {
-          left: padding.left,
-          top: padding.top,
-          right: width - padding.right,
-          bottom: height - padding.bottom,
-        },
-        dir,
-        point.others,
-      );
+      const visible = {
+        left: padding.left,
+        top: padding.top,
+        right: width - padding.right,
+        bottom: height - padding.bottom,
+      };
+      // A marker under the panel or off the screen has nothing to attach the card to.
+      if (!isInside(point, visible)) {
+        el.style.visibility = 'hidden';
+        return;
+      }
+      const placed = placeCard(point, card, visible, dir, point.others);
       // The element is anchored at the inline start; its transform is relative to that origin.
       const originLeft = dir === 'rtl' ? width - card.width : 0;
       el.style.transform = `translate(${Math.round(placed.left - originLeft)}px, ${Math.round(placed.top)}px)`;

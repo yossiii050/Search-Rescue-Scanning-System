@@ -15,6 +15,16 @@ export interface Point {
   y: number;
 }
 
+/** Whether the marker is inside the part of the map that no chrome covers: the card only follows it there. */
+export function isInside(point: Point, visible: Rect): boolean {
+  return (
+    point.x >= visible.left &&
+    point.x <= visible.right &&
+    point.y >= visible.top &&
+    point.y <= visible.bottom
+  );
+}
+
 export interface CardPlacement {
   /** Top-left corner of the card, in the same coordinates as the anchor. */
   left: number;
@@ -99,7 +109,14 @@ export function placeCard(
   }
   const vertical = usable('above') ?? usable('below');
   if (vertical) return { left: vertical.left, top: vertical.top, side: vertical.side };
-  // The visible area is too small for any free place: the end side, even if it does not all fit.
+  // The visible area is too small for any free place: the end side, kept inside the visible area.
   const fallback = candidate(endSide);
-  return { left: fallback.left, top: fallback.top, side: fallback.side };
+  return {
+    left: Math.min(
+      Math.max(fallback.left, visible.left),
+      Math.max(visible.right - card.width, visible.left),
+    ),
+    top: fallback.top,
+    side: fallback.side,
+  };
 }

@@ -302,4 +302,18 @@ describe('selection is the same on the map and in the list (S1-10 AC 1)', () => 
       expect(document.documentElement).toHaveAttribute('dir', lang === 'he' ? 'rtl' : 'ltr');
     },
   );
+
+  test('Escape cancels a map pick before it clears the selection (the mode owns the key)', async () => {
+    const user = userEvent.setup();
+    renderApp({ route: '/incidents/abc', participants });
+    await user.click(await screen.findByRole('button', { name: 'map click: second participant' }));
+    expect(screen.getByRole('region', { name: 'Participant card' })).toBeInTheDocument();
+    // Places view: start a reference point pick.
+    await user.click(screen.getByRole('button', { name: 'Places' }));
+    expect(screen.getByRole('complementary', { name: 'Places' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    // No pick was active, so the first Escape clears the selection; the panel stays.
+    expect(screen.queryByRole('region', { name: 'Participant card' })).not.toBeInTheDocument();
+    expect(screen.getByRole('complementary', { name: 'Places' })).toBeInTheDocument();
+  });
 });

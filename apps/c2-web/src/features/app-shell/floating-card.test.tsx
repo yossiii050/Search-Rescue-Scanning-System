@@ -1,6 +1,6 @@
 import { act, screen } from '@testing-library/react';
 import { Profiler } from 'react';
-import { describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { P1, summary } from '../../test/fixture-builders';
 import { renderPanels } from '../../test/render-panels';
 import { participantTarget } from '../../shared/ui-state/ui-state';
@@ -26,6 +26,22 @@ function setup() {
   return { ...view, anchor: (p: AnchorPoint) => handler(p), commits: () => commits };
 }
 
+// jsdom has no layout: the map area is 1000 x 800 for the placement arithmetic.
+beforeEach(() => {
+  Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
+    configurable: true,
+    get: () => 1000,
+  });
+  Object.defineProperty(HTMLElement.prototype, 'clientHeight', {
+    configurable: true,
+    get: () => 800,
+  });
+});
+afterEach(() => {
+  Reflect.deleteProperty(HTMLElement.prototype, 'clientWidth');
+  Reflect.deleteProperty(HTMLElement.prototype, 'clientHeight');
+});
+
 describe('FloatingParticipantCard (S6U-08)', () => {
   test('is not there without a selection', () => {
     setup();
@@ -47,6 +63,20 @@ describe('FloatingParticipantCard (S6U-08)', () => {
     for (let i = 0; i < 60; i += 1) anchor({ x: 400 + i, y: 300 + i });
     expect(root.style.transform).not.toBe(first);
     expect(commits()).toBe(before);
+  });
+
+  test('hides when the marker is under the panel or off the screen (nothing to attach to)', () => {
+    const { uiStore, anchor } = setup();
+    act(() => uiStore.actions.select(participantTarget(P1)));
+    const card = screen.getByRole('region', { name: 'Participant card' });
+    // eslint-disable-next-line testing-library/no-node-access
+    const root = card.closest('[data-floating-card]') as HTMLElement;
+    act(() => anchor({ x: 400, y: 300 }));
+    expect(root.style.visibility).toBe('visible');
+    act(() => anchor({ x: 30, y: 300 })); // under the side panel (padding left 70)
+    expect(root.style.visibility).toBe('hidden');
+    act(() => anchor({ x: 4000, y: 300 }));
+    expect(root.style.visibility).toBe('hidden');
   });
 
   test('hides when the marker has no position (nothing to attach to)', () => {
