@@ -40,3 +40,19 @@ a {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* stylelint-disable selector-class-pattern -- MapLibre's own class names are kebab-case, not ours. */
+
+/* The map's attribution is a dark glass chip (design §3.6, S6U-11). The text stays visible: it is a
+   licence duty, so only the style changes. Used by the map and by the drone preview. */
+.maplibregl-ctrl-attrib {
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-1);
+  background: var(--glass-bg-strong);
+  color: var(--color-text);
+}
+
+.maplibregl-ctrl-attrib a {
+  color: var(--color-accent);
+}
+/* stylelint-enable selector-class-pattern */
