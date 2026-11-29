@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { QUALIFICATION_ROLES } from '../../map-layers';
+import { hasRoleBadge } from '../../map-layers';
 import { codeLabel } from '../../../shared/lib/code-label';
 import { formatPercent } from '../../../shared/lib/format';
 import { selectParticipant, selectTeams, useIncidentSelector } from '../../incident-state';
@@ -107,7 +107,7 @@ export function ParticipantRow({
           ) : null}
           {qualificationItems
             // A qualification with a role badge is shown by the badge only (FR-308 keeps the filter).
-            .filter(({ code }) => !(code in QUALIFICATION_ROLES))
+            .filter(({ code }) => !hasRoleBadge(code))
             .map(({ code, label }) => (
               <span key={code} className={styles.badge}>
                 {label}

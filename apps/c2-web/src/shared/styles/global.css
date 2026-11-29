@@ -41,10 +41,13 @@ a {
   }
 }
 
-/* stylelint-disable selector-class-pattern -- MapLibre's own class names are kebab-case, not ours. */
-
-/* The map's attribution is a dark glass chip (design §3.6, S6U-11). The text stays visible: it is a
-   licence duty, so only the style changes. Used by the map and by the drone preview. */
+/*
+ * The map's attribution is a dark glass chip (design §3.6, S6U-11). The text stays visible: it is a
+ * licence duty, so only the style changes. Used by the map and by the drone preview.
+ * It is a single-class selector; if MapLibre's stylesheet ever overrides it, raise specificity here
+ * rather than relying on load order.
+ */
+/* stylelint-disable-next-line selector-class-pattern -- MapLibre's own class name is kebab-case. */
 .maplibregl-ctrl-attrib {
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-1);
@@ -52,7 +55,7 @@ a {
   color: var(--color-text);
 }
 
+/* stylelint-disable-next-line selector-class-pattern -- MapLibre's own class name is kebab-case. */
 .maplibregl-ctrl-attrib a {
   color: var(--color-accent);
 }
-/* stylelint-enable selector-class-pattern */
