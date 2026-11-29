@@ -283,9 +283,14 @@ log(
 console.log(curl(trained, 'GET', `/v1/incidents/${id}/log`));
 
 // Step 10: resolve the subjects; the search does not end by itself; end the search; joins are refused, positions keep arriving (FR-210, FR-211).
+// The version moved on with the photo and the sensitive fields (FR-709), so read the current one instead of guessing how often it changed.
+const subjectVersion = async (subjectId) =>
+  (await apiAs(commander, 'GET', `/v1/incidents/${id}/subjects`)).data.items.find(
+    (s) => s.subjectId === subjectId,
+  ).version;
 const first = await apiAs(commander, 'POST', `/v1/subjects/${subjectOne.subjectId}/resolve`, {
   outcome: 'found-alive',
-  expectedVersion: subjectOne.version + 2,
+  expectedVersion: await subjectVersion(subjectOne.subjectId),
 });
 ok(first, 200, 'resolve one');
 assert.equal(
@@ -294,7 +299,7 @@ assert.equal(
 );
 const last = await apiAs(commander, 'POST', `/v1/subjects/${subjectTwo.subjectId}/resolve`, {
   outcome: 'found-alive',
-  expectedVersion: subjectTwo.version,
+  expectedVersion: await subjectVersion(subjectTwo.subjectId),
 });
 ok(last, 200, 'resolve two');
 assert.equal(
