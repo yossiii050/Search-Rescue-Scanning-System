@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AttributionControl, Map } from 'react-map-gl/maplibre';
 import type { Map as MapLibreMap } from 'maplibre-gl';
@@ -45,6 +45,7 @@ export function DroneView({ sources, center, zoom, clock = systemClock }: DroneV
   const paused = useRef(false);
   const map = useRef<MapLibreMap | undefined>(undefined);
   const frame = useRef(0);
+  const hintId = useId();
   useEffect(() => () => cancelAnimationFrame(frame.current), []);
 
   const pauseOrbit = () => {
@@ -108,13 +109,16 @@ export function DroneView({ sources, center, zoom, clock = systemClock }: DroneV
 
   const modeCameraNow = modeCamera(mode, zoom);
 
+  /* eslint-disable jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/no-noninteractive-tabindex */
   return (
+    // The focusable map is an application-style widget: keyboard control is its purpose, so the
+    // role and the key handler are deliberate here (design §6: the map is keyboard reachable).
     <div
       className={styles.root}
       tabIndex={0}
-      role="group"
+      role="application"
       aria-label={t('map-rendering:drone.controls')}
-      aria-describedby={`${styles.hintId}`}
+      aria-describedby={hintId}
       onKeyDown={onKeyDown}
     >
       <Map
@@ -170,9 +174,10 @@ export function DroneView({ sources, center, zoom, clock = systemClock }: DroneV
           {orbitPaused ? t('map-rendering:drone.resumeOrbit') : t('map-rendering:drone.pauseOrbit')}
         </button>
       </div>
-      <p id={styles.hintId} className={styles.hint}>
+      <p id={hintId} className={styles.hint}>
         {t('map-rendering:drone.keys')}
       </p>
     </div>
   );
+  /* eslint-enable jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/no-noninteractive-tabindex */
 }

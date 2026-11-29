@@ -68,6 +68,15 @@ export function IncidentScreen() {
     panelTitle.current = element;
   }, []);
 
+  // Closing the drone window returns focus to its top-bar button (design §6).
+  const wasDrone = useRef(droneOpen);
+  useEffect(() => {
+    if (wasDrone.current && !droneOpen) {
+      screenRef.current?.querySelector<HTMLButtonElement>('[data-figure="drone"]')?.focus();
+    }
+    wasDrone.current = droneOpen;
+  }, [droneOpen]);
+
   // Focus moves into the panel when it opens and back to the rail item when it closes (design §3.1).
   const wasOpen = useRef(panelOpen);
   useEffect(() => {

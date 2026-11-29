@@ -7,7 +7,7 @@ export const DRONE_MODES: Readonly<Record<DroneMode, { zoomOffset: number; pitch
   street: { zoomOffset: 2, pitch: 80 },
 };
 
-export const DRONE_ZOOM_MIN = 10;
+const DRONE_ZOOM_MIN = 10;
 export const DRONE_ZOOM_MAX = 18;
 const PAN_PX = 60;
 const ROTATE_DEG = 15;

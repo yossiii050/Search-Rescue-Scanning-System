@@ -932,7 +932,14 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       "drone": {
         "label": "Drone view – in future development",
         "altitude": "Altitude",
-        "heading": "Heading"
+        "heading": "Heading",
+        "controls": "Simulated drone camera",
+        "overview": "Overview",
+        "street": "Street level (simulated)",
+        "pauseOrbit": "Pause orbit",
+        "resumeOrbit": "Resume orbit",
+        "simulated": "Simulation only – not real imagery",
+        "keys": "Arrows: move · Shift + arrows: rotate and tilt · + / −: zoom · 0: reset"
       }
     },
     "panels": {
@@ -2155,7 +2162,14 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       "drone": {
         "label": "תצוגת רחפן – בפיתוח עתידי",
         "altitude": "גובה",
-        "heading": "כיוון"
+        "heading": "כיוון",
+        "controls": "מצלמת רחפן מדומה",
+        "overview": "מבט על",
+        "street": "רמת רחוב (מדומה)",
+        "pauseOrbit": "השהה סיבוב",
+        "resumeOrbit": "המשך סיבוב",
+        "simulated": "סימולציה בלבד – לא תמונה אמיתית",
+        "keys": "חיצים: תנועה · Shift + חיצים: סיבוב והטיה · + / −: זום · 0: איפוס"
       }
     },
     "panels": {
