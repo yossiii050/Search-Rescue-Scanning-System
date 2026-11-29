@@ -2,8 +2,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { documentDirection, GlassPanel } from '../../shared/ui';
-import { selectedParticipantId, useUiActions, useUiState } from '../../shared/ui-state/ui-state';
+import {
+  participantTarget,
+  selectedParticipantId,
+  useUiActions,
+  useUiState,
+} from '../../shared/ui-state/ui-state';
 import { readChromePadding } from './chrome-padding';
+import { FloatingParticipantCard, type AnchorPoint } from './floating-card';
 import { IncidentRail } from './incident-rail';
 import { isViewId, type ViewId } from './incident-views';
 import { type MapPickTarget } from './incident-panel-views';
@@ -36,6 +42,12 @@ export function IncidentScreen() {
     () => readChromePadding(screenRef.current, documentDirection()),
     [],
   );
+  // The map reports where the selected marker is on screen; the floating card moves itself (no renders).
+  const cardAnchor = useRef<(point: AnchorPoint) => void>(() => undefined);
+  const registerAnchor = useCallback((handler: (point: AnchorPoint) => void) => {
+    cardAnchor.current = handler;
+  }, []);
+  const onSelectedAnchor = useCallback((point: AnchorPoint) => cardAnchor.current(point), []);
   const railItems = useRef(new Map<ViewId, HTMLButtonElement>());
   const panelTitle = useRef<HTMLElement | null>(null);
   const registerItem = useCallback((view: ViewId, element: HTMLButtonElement | null) => {
@@ -55,18 +67,23 @@ export function IncidentScreen() {
     else if (isViewId(activeView)) railItems.current.get(activeView)?.focus();
   }, [panelOpen, activeView]);
 
-  // A newly selected participant shows its details in the Searchers view (FR-704 AC 1). The floating
-  // card of S6U-08 takes over this role; until then the panel opens.
+  // A new selection (map or list) flies the camera to the participant, keeping the tilt (design §4.4).
+  const { select: setSelection, focus: requestFocus } = useUiActions();
   useEffect(() => {
-    if (selectedId) showView('searchers');
-  }, [selectedId, showView]);
+    if (selectedId) requestFocus(participantTarget(selectedId));
+  }, [selectedId, requestFocus]);
 
   // Escape collapses the panel, unless a dialog or another floating element owns the key.
   useEffect(() => {
-    if (!panelOpen) return;
+    if (!panelOpen && !selectedId) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return;
       if (document.querySelector('[role="dialog"], [role="menu"]')) return;
+      // The selection is the topmost floating thing: Escape clears it (card, dimming, trail) first.
+      if (selectedId) {
+        setSelection(undefined);
+        return;
+      }
       // A map pick or a polygon draw owns Escape first: it cancels that mode, not the panel.
       if (pickTarget !== undefined) {
         setPickTarget(undefined);
@@ -77,7 +94,7 @@ export function IncidentScreen() {
     };
     globalThis.addEventListener('keydown', onKeyDown);
     return () => globalThis.removeEventListener('keydown', onKeyDown);
-  }, [panelOpen, closePanel, pickTarget, drawingPolygon]);
+  }, [panelOpen, closePanel, pickTarget, drawingPolygon, selectedId, setSelection]);
 
   return (
     <section ref={screenRef} className={styles.screen}>
@@ -85,6 +102,7 @@ export function IncidentScreen() {
         <MapView
           key={incidentId}
           getChromePadding={getChromePadding}
+          onSelectedAnchor={onSelectedAnchor}
           onMapClick={
             pickTarget
               ? (point) => {
@@ -107,6 +125,10 @@ export function IncidentScreen() {
           <IncidentRail registerItem={registerItem} />
         </GlassPanel>
         <TopBar />
+        <FloatingParticipantCard
+          registerAnchor={registerAnchor}
+          getChromePadding={getChromePadding}
+        />
         <SidePanel
           panelRef={panelRef}
           picking={pickTarget !== undefined || drawingPolygon}

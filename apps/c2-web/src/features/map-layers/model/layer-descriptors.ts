@@ -38,6 +38,11 @@ export interface ParticipantMarker {
   badges: readonly RoleCode[];
   /** More roles than fit: a small "+" is drawn after the badges. */
   badgesMore: number;
+  /**
+   * Faded while another participant is selected (design §4.4): only markers with normal communication,
+   * never No comms or Lost contact, so a searcher in trouble is never dimmed.
+   */
+  dimmed: boolean;
 }
 
 export interface ParticipantsLayerDescriptor {

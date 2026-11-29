@@ -42,6 +42,10 @@ export function markerOf(
     colorToken: style.colorToken,
     isSimulated: participant.summary?.isSimulated ?? false,
     isSelected: participant.participationId === selectedId,
+    dimmed:
+      selectedId !== undefined &&
+      participant.participationId !== selectedId &&
+      participant.commStatus === 'ok',
     // The server decides what is low accuracy: its threshold is configurable per incident (FR-512, NFR-402).
     lowAccuracyM: position.lowAccuracy ? position.horizontalAccuracyM : undefined,
     ...badgesOf(participant, leaderIds),
@@ -68,6 +72,7 @@ const sameMarker = (a: ParticipantMarker, b: ParticipantMarker) =>
   a.colorToken === b.colorToken &&
   a.isSimulated === b.isSimulated &&
   a.isSelected === b.isSelected &&
+  a.dimmed === b.dimmed &&
   a.lowAccuracyM === b.lowAccuracyM &&
   a.badgesMore === b.badgesMore &&
   sameBadges(a.badges, b.badges);

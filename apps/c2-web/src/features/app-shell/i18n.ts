@@ -9,6 +9,11 @@ export interface I18nOptions {
   stored?: string | null;
   /** Device languages in order of preference; `navigator.languages` when omitted. */
   preferred?: readonly string[];
+  /**
+   * Called for every key that has no text in the active language (the fallback would hide it). Tests
+   * use it so a missing translation fails the test instead of showing a raw key (conventions §6 rule 4).
+   */
+  onMissingKey?: (language: string, namespace: string, key: string) => void;
 }
 
 function readStoredLanguage(): string | null {
@@ -42,11 +47,19 @@ export function createI18n(options: I18nOptions = {}): i18n {
   void instance.use(initReactI18next).init({
     resources,
     lng: language,
-    fallbackLng: defaultLanguage,
+    // With the guard on there is no fallback to English: a text missing in Hebrew must show up, not hide.
+    fallbackLng: options.onMissingKey ? false : defaultLanguage,
     ns: [...namespaces],
     defaultNS: 'common',
     initAsync: false,
     interpolation: { escapeValue: false },
+    ...(options.onMissingKey
+      ? {
+          saveMissing: true,
+          missingKeyHandler: (lngs: readonly string[], ns: string, key: string) =>
+            options.onMissingKey?.(lngs[0] ?? language, ns, key),
+        }
+      : {}),
   });
   applyDocumentLanguage(language);
   document.title = instance.t('common:appName');

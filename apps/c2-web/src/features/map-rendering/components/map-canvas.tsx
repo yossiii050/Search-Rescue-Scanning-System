@@ -56,6 +56,10 @@ export interface MapCanvasProps {
   /** The user chose the top-down view (UI state, kept for the session). */
   topDown?: boolean;
   onTopDownChange?: (topDown: boolean) => void;
+  /** Screen position of the selected participant, updated every frame and move without React renders (S6U-08). */
+  onSelectedAnchor?: (
+    point: { x: number; y: number; others: readonly { x: number; y: number }[] } | undefined,
+  ) => void;
   /** The "frame the search area" control was used. */
   onFrameSearchArea?: () => void;
   /** Called when a camera movement ends. */
@@ -96,6 +100,7 @@ export function MapCanvas({
   topDown,
   onTopDownChange,
   onFrameSearchArea,
+  onSelectedAnchor,
   onViewChange,
   canMoveReferencePoints = false,
   canEditSearchArea = false,
@@ -250,6 +255,7 @@ export function MapCanvas({
           clock={clock}
           onSelect={isDrawing ? undefined : onSelect}
           draftPolygon={draftPreview}
+          onSelectedAnchor={onSelectedAnchor}
         />
         {!isDrawing && (canMoveReferencePoints || canEditSearchArea) ? (
           <MapEditHandles

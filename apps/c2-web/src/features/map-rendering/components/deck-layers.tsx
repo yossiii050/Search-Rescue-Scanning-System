@@ -6,7 +6,8 @@ import type { Layer } from '@deck.gl/core';
 import type { Clock } from '../../../shared/lib/clock';
 import { codeLabel } from '../../../shared/lib/code-label';
 import { formatPercent } from '../../../shared/lib/format';
-import { readTokenRgba } from '../../../shared/styles/token-color';
+import { durationSeconds, prefersReducedMotion } from '../../../shared/ui';
+import { readTokenNumber, readTokenRgba } from '../../../shared/styles/token-color';
 import type {
   LayerDescriptor,
   ParticipantMarker,
@@ -38,6 +39,7 @@ export function DeckLayers({
   clock,
   onSelect,
   draftPolygon,
+  onSelectedAnchor,
 }: {
   layers: readonly LayerDescriptor[];
   clock: Clock;
@@ -45,6 +47,12 @@ export function DeckLayers({
   onSelect?: ((participationId: string | undefined) => void) | undefined;
   /** Optional in-progress polygon draft rendered above operational layers (S6-20). */
   draftPolygon?: PolygonDraftPreview | undefined;
+  /** Receives the screen position of the selected participant (or `undefined`), on every frame and move; no React state (conventions §8 rule 1). */
+  onSelectedAnchor?:
+    | ((
+        point: { x: number; y: number; others: readonly { x: number; y: number }[] } | undefined,
+      ) => void)
+    | undefined;
 }) {
   const { t, i18n } = useTranslation();
   const language = i18n.resolvedLanguage ?? i18n.language;
@@ -64,9 +72,14 @@ export function DeckLayers({
   const latest = useRef(layers);
   const latestDraft = useRef(draftPolygon);
   const onSelectRef = useRef(onSelect);
+  const anchorRef = useRef(onSelectedAnchor);
+  const lastPositions = useRef<ReadonlyMap<string, readonly [number, number]>>(new Map());
   useEffect(() => {
     onSelectRef.current = onSelect;
   }, [onSelect]);
+  useEffect(() => {
+    anchorRef.current = onSelectedAnchor;
+  }, [onSelectedAnchor]);
   useEffect(() => {
     overlay.setProps({
       onClick: (info) => {
@@ -92,9 +105,37 @@ export function DeckLayers({
     // Switching the participants layer off and on starts the markers where they are, without a glide.
     animator.update(markers, clock.now());
 
+    // Where the selected participant is on screen now: handed to the floating card, which moves
+    // itself without a React render. Called on every animation frame and on every camera move.
+    const reportAnchor = () => {
+      const cb = anchorRef.current;
+      if (!cb || !map) return;
+      const selected = latest.current
+        .flatMap((layer) => (layer.kind === 'participants' ? layer.markers : []))
+        .find((marker) => marker.isSelected);
+      if (!selected) {
+        cb(undefined);
+        return;
+      }
+      const at = lastPositions.current.get(selected.id) ?? selected.position;
+      const point = map.project([at[0], at[1]]);
+      // The others, so the card can go where it hides fewer markers (cheap: a projection each).
+      const others: { x: number; y: number }[] = [];
+      for (const [id, position] of lastPositions.current) {
+        if (id === selected.id) continue;
+        const p = map.project([position[0], position[1]]);
+        others.push({ x: p.x, y: p.y });
+      }
+      cb({ x: point.x, y: point.y, others });
+    };
+    const onMove = () => reportAnchor();
+    map?.on('move', onMove);
+
     const draw = () => {
       frame.current = undefined;
       const { positions, animating } = animator.positionsAt(clock.now());
+      lastPositions.current = positions;
+      reportAnchor();
       const needsAtlas = latest.current.some(
         (layer) =>
           layer.kind === 'participants' ||
@@ -185,6 +226,8 @@ export function DeckLayers({
                   positions,
                   ...area,
                   atlas: iconAtlas,
+                  dimOpacity: readTokenNumber('--dim-unselected'),
+                  fadeMs: prefersReducedMotion() ? 0 : durationSeconds('--duration-base') * 1000,
                 })
               : [];
         }
@@ -210,6 +253,7 @@ export function DeckLayers({
     if (frame.current === undefined) frame.current = requestAnimationFrame(draw);
     return () => {
       map?.off('idle', redraw);
+      map?.off('move', onMove);
     };
   }, [layers, draftPolygon, animator, clock, overlay, map, t, language]);
 

@@ -17,6 +17,7 @@ import {
   useUiActions,
   useUiState,
 } from '../../shared/ui-state/ui-state';
+import type { AnchorPoint } from './floating-card';
 import { resolveFocus } from './focus-target';
 import { initialViewFor } from './incident-view';
 import styles from './screens.module.css';
@@ -29,6 +30,8 @@ const MapCanvas = lazy(() =>
 export interface MapViewProps {
   /** Reads the chrome that covers the map when the camera moves (rail, panel, top bar). */
   getChromePadding?: (() => ChromePadding) | undefined;
+  /** Receives the screen position of the selected participant on every frame (for the floating card). */
+  onSelectedAnchor?: ((point: AnchorPoint) => void) | undefined;
   /** Optional map-click coordinate picker callback (e.g. placing a new reference point). */
   onMapClick?: ((point: { lat: number; lon: number }) => void) | undefined;
 }
@@ -37,7 +40,7 @@ export interface MapViewProps {
  * The map of the open incident. Connects the incident state to `map-rendering` (conventions §2.2):
  * the first camera comes from the incident, the sources from configuration.
  */
-export function MapView({ onMapClick, getChromePadding }: MapViewProps = {}) {
+export function MapView({ onMapClick, getChromePadding, onSelectedAnchor }: MapViewProps = {}) {
   const { t, i18n } = useTranslation();
   const language = i18n.resolvedLanguage ?? i18n.language;
   const incident = useIncidentSelector(selectIncident);
@@ -159,6 +162,7 @@ export function MapView({ onMapClick, getChromePadding }: MapViewProps = {}) {
           focus={focus}
           {...(getChromePadding ? { getChromePadding } : {})}
           topDown={topDown}
+          {...(onSelectedAnchor ? { onSelectedAnchor } : {})}
           onTopDownChange={setTopDown}
           onFrameSearchArea={() => requestFocus(SEARCH_AREA_TARGET)}
           onSelect={(participationId) => {

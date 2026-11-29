@@ -12,6 +12,7 @@ const marker = (id: string, lon: number, lat: number): ParticipantMarker => ({
   lowAccuracyM: undefined,
   badges: [],
   badgesMore: 0,
+  dimmed: false,
 });
 
 describe('position animator (FR-703 AC 2, S1-08 AC 1 and 2)', () => {

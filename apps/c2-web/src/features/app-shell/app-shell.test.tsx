@@ -203,23 +203,31 @@ describe('selection is the same on the map and in the list (S1-10 AC 1)', () => 
     await user.click(await screen.findByRole('button', { name: /Searcher 01/ }));
     expect(mapText()).toHaveTextContent(P1);
     expect(screen.getByRole('region', { name: 'Participant details' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Searcher 01' })).toBeInTheDocument();
+    // The floating card opens too (S6U-08): the same participant, once in the card and once in the details.
+    expect(screen.getByRole('region', { name: 'Participant card' })).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { name: 'Searcher 01' })).toHaveLength(2);
     expect(screen.getByRole('button', { name: /Searcher 01/ })).toHaveAttribute(
       'aria-current',
       'true',
     );
   });
 
-  test('selecting on the map highlights in the list and opens the details', async () => {
+  test('selecting on the map opens the card; Details opens the Searchers view with the list highlighted and the details', async () => {
     const user = userEvent.setup();
     renderApp({ route: '/incidents/abc', participants });
     await user.click(await screen.findByRole('button', { name: 'map click: second participant' }));
+    const card = screen.getByRole('region', { name: 'Participant card' });
+    expect(within(card).getByRole('heading', { name: 'Searcher 02' })).toBeInTheDocument();
+    expect(mapText()).toHaveTextContent(P2);
+    // Nothing else opened by itself: the panel stays collapsed until the user asks for the details.
+    expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
+
+    await user.click(within(card).getByRole('button', { name: 'Details' }));
     expect(
-      screen.getByRole('button', { name: /Searcher 02 ?/, current: true }),
+      await screen.findByRole('button', { name: /Searcher 02 ?/, current: true }),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Searcher 01/ })).not.toHaveAttribute('aria-current');
-    expect(screen.getByRole('heading', { name: 'Searcher 02' })).toBeInTheDocument();
-    expect(mapText()).toHaveTextContent(P2);
+    expect(screen.getByRole('region', { name: 'Participant details' })).toBeInTheDocument();
   });
 
   test('a click on bare map and the close button both clear the selection everywhere', async () => {
@@ -245,4 +253,53 @@ describe('selection is the same on the map and in the list (S1-10 AC 1)', () => 
     expect(screen.getByRole('region', { name: 'פרטי משתתף' })).toBeInTheDocument();
     expect(document.documentElement).toHaveAttribute('dir', 'rtl');
   });
+
+  test('Escape, the card close button and a click on bare map each clear the selection and close the card (S6U-08 AC 5)', async () => {
+    const user = userEvent.setup();
+    renderApp({ route: '/incidents/abc', participants });
+    const pick = () => screen.findByRole('button', { name: 'map click: second participant' });
+
+    await user.click(await pick());
+    expect(screen.getByRole('region', { name: 'Participant card' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('region', { name: 'Participant card' })).not.toBeInTheDocument();
+    expect(mapText()).toHaveTextContent('nobody');
+
+    await user.click(await pick());
+    await user.click(screen.getByRole('button', { name: 'Close the card' }));
+    expect(screen.queryByRole('region', { name: 'Participant card' })).not.toBeInTheDocument();
+
+    await user.click(await pick());
+    await user.click(screen.getByRole('button', { name: 'click bare map' }));
+    expect(screen.queryByRole('region', { name: 'Participant card' })).not.toBeInTheDocument();
+  });
+
+  test('the card is reachable with the keyboard and its Focus action asks the camera for the participant', async () => {
+    const user = userEvent.setup();
+    renderApp({ route: '/incidents/abc', participants });
+    await user.click(await screen.findByRole('button', { name: 'map click: second participant' }));
+    const card = screen.getByRole('region', { name: 'Participant card' });
+    const focus = within(card).getByRole('button', { name: 'Focus' });
+    focus.focus();
+    expect(focus).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('region', { name: 'Participant card' })).toBeInTheDocument();
+  });
+
+  test.each(['en', 'he'] as const)(
+    'the card shows live fields in %s (S6U-08 AC 4)',
+    async (lang) => {
+      const user = userEvent.setup();
+      renderApp({ route: '/incidents/abc', participants, lang });
+      await user.click(
+        await screen.findByRole('button', { name: 'map click: second participant' }),
+      );
+      const card = screen.getByRole('region', {
+        name: lang === 'he' ? 'כרטיס משתתף' : 'Participant card',
+      });
+      expect(within(card).getByRole('heading', { name: 'Searcher 02' })).toBeInTheDocument();
+      expect(within(card).getAllByRole('term').length).toBeGreaterThanOrEqual(3);
+      expect(document.documentElement).toHaveAttribute('dir', lang === 'he' ? 'rtl' : 'ltr');
+    },
+  );
 });

@@ -37,6 +37,10 @@ export interface DeckLayerInput {
   atlas: IconAtlas;
   /** Height of the terrain at a position, in metres as drawn (exaggeration included); 0 where it is not known yet. */
   elevation: (lon: number, lat: number) => number;
+  /** Opacity of markers faded while another participant is selected (`--dim-unselected`); 1 when not given. */
+  dimOpacity?: number;
+  /** Length of the fade in milliseconds (`--duration-base`; 0 under reduced motion). */
+  fadeMs?: number;
 }
 
 interface Drawn {
@@ -58,6 +62,7 @@ interface DrawnBadge {
   icon: string;
   colorToken: string;
   offset: [number, number];
+  dimmed: boolean;
 }
 
 const withAlpha = ([r, g, b]: Rgba, alpha: number): Rgba => [r, g, b, alpha];
@@ -73,7 +78,13 @@ export function buildParticipantLayers({
   color,
   atlas,
   elevation,
+  dimOpacity = 1,
+  fadeMs = 0,
 }: DeckLayerInput): Layer[] {
+  // A dimmed marker keeps its color and fades in alpha only: never hidden (NFR-904).
+  const faded = (rgba: Rgba, dimmed: boolean): Rgba =>
+    dimmed ? [rgba[0], rgba[1], rgba[2], Math.round(rgba[3] * dimOpacity)] : rgba;
+  const fade = fadeMs > 0 ? { transitions: { getColor: fadeMs } } : {};
   const drawn: Drawn[] = descriptor.markers.flatMap((marker) => {
     const position = positions.get(marker.id);
     // The marker is put on the terrain surface; at height 0 it would sink into the relief in a tilted view.
@@ -114,7 +125,8 @@ export function buildParticipantLayers({
       radiusUnits: 'pixels',
       filled: false,
       stroked: true,
-      getLineColor: color('--map-participant-simulated'),
+      getLineColor: (d) => faded(color('--map-participant-simulated'), d.marker.dimmed),
+      ...fade,
       getLineWidth: 2,
       lineWidthUnits: 'pixels',
     }),
@@ -138,6 +150,7 @@ export function buildParticipantLayers({
           icon: `badge-${role}`,
           colorToken: ROLE_COLOR_TOKEN[role],
           offset: [BADGE_OFFSET_X_PX + index * BADGE_STEP_PX, BADGE_OFFSET_Y_PX],
+          dimmed: d.marker.dimmed,
         }));
         if (d.marker.badgesMore > 0)
           items.push({
@@ -145,12 +158,14 @@ export function buildParticipantLayers({
             icon: 'badge-more',
             colorToken: '--role-command',
             offset: [BADGE_OFFSET_X_PX + d.marker.badges.length * BADGE_STEP_PX, BADGE_OFFSET_Y_PX],
+            dimmed: d.marker.dimmed,
           });
         return items;
       }),
       getPosition: (b) => b.position,
       getIcon: (b) => b.icon,
-      getColor: (b) => color(b.colorToken),
+      getColor: (b) => faded(color(b.colorToken), b.dimmed),
+      ...fade,
       getPixelOffset: (b) => b.offset,
       getSize: BADGE_SIZE_PX,
       sizeUnits: 'pixels',
@@ -164,7 +179,8 @@ export function buildParticipantLayers({
       data: drawn,
       getPosition,
       getIcon: (d) => d.marker.shape,
-      getColor: (d) => color(d.marker.colorToken),
+      getColor: (d) => faded(color(d.marker.colorToken), d.marker.dimmed),
+      ...fade,
       getSize: MARKER_SIZE_PX,
       sizeUnits: 'pixels',
       iconAtlas: atlas.url,

@@ -34,3 +34,10 @@ export function parseCssColor(value: string): Rgba {
 export function readTokenRgba(token: string): Rgba {
   return parseCssColor(readTokenColor(token));
 }
+
+/** A plain number token (for example `--dim-unselected: 0.6`). */
+export function readTokenNumber(token: string): number {
+  const value = Number.parseFloat(readTokenColor(token));
+  if (Number.isNaN(value)) throw new Error(`Design token ${token} is not a number`);
+  return value;
+}
