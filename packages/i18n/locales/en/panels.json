@@ -8,7 +8,8 @@
       "participants": "Participants",
       "rawTracks": "Raw tracks",
       "coverage": "Coverage",
-      "coverageGaps": "Uncovered part of the search area"
+      "coverageGaps": "Uncovered part of the search area",
+      "tasks": "Task areas"
     },
     "symbols": {
       "ok": "Communicating normally",
@@ -28,7 +29,11 @@
       "trackSegmentOverFootSpeed": "Over-foot-speed segment",
       "coverageNormal": "Covered",
       "coverageLowAccuracy": "Covered with low accuracy",
-      "coverageGaps": "Not covered yet"
+      "coverageGaps": "Not covered yet",
+      "taskCreated": "Created task",
+      "taskActive": "Assigned / in-progress task",
+      "taskReported": "Reported task",
+      "taskClosed": "Closed / suspended task"
     },
     "estimate": "estimate"
   },

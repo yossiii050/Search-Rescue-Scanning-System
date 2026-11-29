@@ -1,0 +1,41 @@
+{
+  "title": "משימות",
+  "empty": "טרם נוצרו משימות.",
+  "create": {
+    "button": "משימת שטח חדשה",
+    "title": "יצירת משימת שטח",
+    "typeLabel": "סוג משימה",
+    "nameLabel": "שם המשימה",
+    "nameRequired": "יש להזין שם משימה (1–100 תווים).",
+    "drawButton": "ציור שטח על המפה",
+    "redrawButton": "ציור השטח מחדש",
+    "drawingActive": "מצב ציור פעיל במפה — אשרו או בטלו בסרגל המפה.",
+    "areaReady": "השטח מוכן ({{vertices}} קודקודים).",
+    "areaMissing": "יש לצייר פוליגון תקין על המפה לפני יצירת המשימה.",
+    "sweepWidthLabel": "רוחב סריקה (מטרים, אופציונלי)",
+    "sweepWidthHint": "השאירו ריק לברירת המחדל של האירוע ({{min}}–{{max}} מ׳).",
+    "sweepWidthOutOfRange": "רוחב הסריקה חייב להיות בין {{min}} ל-{{max}} מטרים.",
+    "instructionsLabel": "הנחיות (אופציונלי)",
+    "submit": "יצירת משימה",
+    "submitting": "יוצר…",
+    "cancel": "ביטול",
+    "beyondSearchAreaWarning": "המשימה \"{{name}}\" נוצרה וחורגת מגבולות אזור החיפוש."
+  },
+  "details": {
+    "typeLabel": "סוג",
+    "stateLabel": "מצב",
+    "sweepWidthLabel": "רוחב סריקה",
+    "instructionsLabel": "הנחיות",
+    "noInstructions": "—",
+    "coverageLabel": "כיסוי (הערכה)",
+    "coverageValue": "{{value}} (הערכה)",
+    "coverageNone": "טרם נרשם כיסוי",
+    "beyondSearchAreaBadge": "חורגת מאזור החיפוש",
+    "editButton": "עריכת משימה",
+    "editAreaButton": "עריכת שטח על המפה",
+    "areaUpdated": "שטח מעודכן מוכן ({{vertices}} קודקודים).",
+    "save": "שמירת שינויים",
+    "saving": "שומר…",
+    "cancel": "ביטול"
+  }
+}

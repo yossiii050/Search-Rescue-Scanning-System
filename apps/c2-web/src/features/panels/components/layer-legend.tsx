@@ -19,6 +19,8 @@ function layerLabel(t: TFunction, layerId: LayerId): string {
       return t('panels:legend.layers.coverage');
     case 'coverage-gaps':
       return t('panels:legend.layers.coverageGaps');
+    case 'tasks':
+      return t('panels:legend.layers.tasks');
   }
 }
 
@@ -60,6 +62,14 @@ function symbolLabel(t: TFunction, symbol: LegendSymbol): string {
       return t('panels:legend.symbols.trackSegmentGap');
     case 'track-segment-over-foot-speed':
       return t('panels:legend.symbols.trackSegmentOverFootSpeed');
+    case 'task-created':
+      return t('panels:legend.symbols.taskCreated');
+    case 'task-active':
+      return t('panels:legend.symbols.taskActive');
+    case 'task-reported':
+      return t('panels:legend.symbols.taskReported');
+    case 'task-closed':
+      return t('panels:legend.symbols.taskClosed');
   }
 }
 
@@ -82,6 +92,10 @@ const SWATCH: Record<LegendSymbol, string> = {
   'track-segment-coverage': styles.trackSegmentCoverage ?? '',
   'track-segment-gap': styles.trackSegmentGap ?? '',
   'track-segment-over-foot-speed': styles.trackSegmentOverFootSpeed ?? '',
+  'task-created': styles.taskCreated ?? '',
+  'task-active': styles.taskActive ?? '',
+  'task-reported': styles.taskReported ?? '',
+  'task-closed': styles.taskClosed ?? '',
 };
 
 /**

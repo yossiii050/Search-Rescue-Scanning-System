@@ -1,0 +1,41 @@
+{
+  "title": "Tasks",
+  "empty": "No tasks created yet.",
+  "create": {
+    "button": "New area task",
+    "title": "Create area task",
+    "typeLabel": "Task type",
+    "nameLabel": "Task name",
+    "nameRequired": "Task name is required (1–100 characters).",
+    "drawButton": "Draw area on map",
+    "redrawButton": "Redraw area on map",
+    "drawingActive": "Drawing on the map — confirm or cancel in the map toolbar.",
+    "areaReady": "Area ready ({{vertices}} vertices).",
+    "areaMissing": "Draw a valid polygon area on the map before creating the task.",
+    "sweepWidthLabel": "Sweep width (metres, optional)",
+    "sweepWidthHint": "Leave blank for incident default ({{min}}–{{max}} m).",
+    "sweepWidthOutOfRange": "Sweep width must be between {{min}} and {{max}} metres.",
+    "instructionsLabel": "Instructions (optional)",
+    "submit": "Create task",
+    "submitting": "Creating…",
+    "cancel": "Cancel",
+    "beyondSearchAreaWarning": "Task \"{{name}}\" was created and extends beyond the search area."
+  },
+  "details": {
+    "typeLabel": "Type",
+    "stateLabel": "State",
+    "sweepWidthLabel": "Sweep width",
+    "instructionsLabel": "Instructions",
+    "noInstructions": "—",
+    "coverageLabel": "Coverage (estimate)",
+    "coverageValue": "{{value}} (estimate)",
+    "coverageNone": "No coverage yet",
+    "beyondSearchAreaBadge": "Extends beyond search area",
+    "editButton": "Edit task",
+    "editAreaButton": "Edit area on map",
+    "areaUpdated": "Updated area ready ({{vertices}} vertices).",
+    "save": "Save changes",
+    "saving": "Saving…",
+    "cancel": "Cancel"
+  }
+}

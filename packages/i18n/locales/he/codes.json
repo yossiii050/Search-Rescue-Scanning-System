@@ -166,7 +166,8 @@
       "not-exercise": "פעולה זו מותרת רק באירוע תרגיל",
       "not-accepting-joins": "האירוע בפירוק כוחות ואינו מקבל מצטרפים חדשים",
       "already-demobilizing": "החיפוש כבר הסתיים",
-      "accountability-not-empty": "לא ניתן לסגור כל עוד יש משתתפים שלא ביצעו יציאה"
+      "accountability-not-empty": "לא ניתן לסגור כל עוד יש משתתפים שלא ביצעו יציאה",
+      "not-accepting-tasks": "האירוע בפירוק כוחות ואינו מקבל משימות חדשות"
     },
     "log-entry": {
       "not-found": "רשומת היומן לא נמצאה"
@@ -221,6 +222,13 @@
     },
     "subjects": {
       "limit-reached": "הגעת למספר הנעדרים המרבי באירוע זה"
+    },
+    "task": {
+      "not-found": "המשימה לא נמצאה",
+      "geometry-invalid": "פוליגון שטח המשימה אינו תקין",
+      "sweep-width-out-of-range": "רוחב הסריקה מחוץ לטווח המותר",
+      "not-active": "המשימה אינה פעילה עוד",
+      "not-reported": "ניתן לסגור רק משימה שדווחה"
     },
     "team": {
       "not-found": "הצוות לא נמצא",
@@ -296,6 +304,9 @@
     "rejected": "נדחה",
     "reported": "דווחה",
     "created": "נוצרה",
+    "assigned": "הוקצתה",
+    "accepted": "אושרה",
+    "in-progress": "בביצוע",
     "suspended": "הושעתה"
   },
   "status": {
@@ -402,6 +413,8 @@
     "area-scan": "סריקת שטח"
   },
   "detail": {
-    "self-intersection": "השטח חוצה את עצמו"
+    "self-intersection": "השטח חוצה את עצמו",
+    "zero-area": "לשטח יש גודל אפס",
+    "wrong-type": "נדרש שטח מסוג פוליגון"
   }
 }

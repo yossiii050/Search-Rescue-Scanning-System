@@ -43,6 +43,11 @@ const DEFAULT_CATALOGS: Catalogs = {
     minRadiusM: 50,
     maxRadiusM: 50000,
   },
+  taskTypes: ['area-scan'],
+  taskSweepWidthM: {
+    minM: 2,
+    maxM: 200,
+  },
 };
 
 /**
