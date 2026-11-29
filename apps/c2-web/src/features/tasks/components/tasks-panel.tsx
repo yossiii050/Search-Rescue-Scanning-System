@@ -10,6 +10,7 @@ import {
 } from '../../incident-state';
 import { TaskCreateForm } from './task-create-form';
 import { TaskDetailsCard } from './task-details-card';
+import { TaskQueueSection } from './task-queue-section';
 import styles from './tasks.module.css';
 
 /**
@@ -81,6 +82,8 @@ export function TasksPanel() {
           onCancel={() => setCreating(false)}
         />
       ) : null}
+
+      <TaskQueueSection />
 
       {visibleTasks.length === 0 ? (
         <p className={styles.muted}>{t('tasks:empty')}</p>

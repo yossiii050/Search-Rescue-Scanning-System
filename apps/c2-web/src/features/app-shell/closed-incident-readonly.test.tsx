@@ -2,6 +2,7 @@ import type { OperationsApiClient, SubjectVaultApiClient } from '@sar/api-client
 import { screen } from '@testing-library/react';
 import { describe, expect, test, vi } from 'vitest';
 import { createStore } from 'zustand/vanilla';
+import { NowProvider } from '../../shared/lib/use-now';
 import { renderWithLocale } from '../../test/render-with-locale';
 import { createStaticAuthStore } from '../../test/static-auth-store';
 import { incidentSummary } from '../../test/static-incident-store';
@@ -149,7 +150,9 @@ describe('Closed incident read-only enforcement across all panels (S5-18 AC 2, F
             <ReferencePointsPanel />
             <SubjectsPanel />
             <TeamsPanel />
-            <TasksPanel />
+            <NowProvider>
+              <TasksPanel />
+            </NowProvider>
             <EventLogPanel />
           </IncidentStoreProvider>
         </CommandsProvider>

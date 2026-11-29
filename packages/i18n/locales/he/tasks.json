@@ -37,5 +37,52 @@
     "save": "שמירת שינויים",
     "saving": "שומר…",
     "cancel": "ביטול"
+  },
+  "queue": {
+    "title": "תור משימות",
+    "empty": "אין משימות שדורשות טיפול.",
+    "reasonLabel": "סיבה",
+    "sinceLabel": "בתור",
+    "sinceValue": "{{time}}",
+    "coverageLabel": "כיסוי",
+    "coverageValue": "{{value}} (הערכה)",
+    "coverageNone": "אין עדיין כיסוי"
+  },
+  "assignments": {
+    "title": "הקצאות",
+    "empty": "אין עדיין הקצאות.",
+    "assigneeKindTeam": "צוות",
+    "assigneeKindParticipation": "משתתף",
+    "assignedAt": "הוקצתה: {{time}}",
+    "respondedAt": "נענתה: {{time}}",
+    "rejectReason": "סיבת דחייה: {{reason}}",
+    "endReasonLabel": "הסתיימה: {{reason}}",
+    "outcomeLabel": "תוצאה: {{outcome}}",
+    "outcomeReason": "סיבה: {{reason}}",
+    "outcomeCoverage": "כיסוי בעת הדיווח: {{value}}",
+    "outcomeCoverageNone": "כיסוי בעת הדיווח: לא זמין",
+    "cancelButton": "ביטול הקצאה",
+    "cancelling": "מבטל…",
+    "assign": {
+      "label": "הקצאה אל",
+      "placeholder": "בחרו צוות או משתתף",
+      "teamsGroup": "צוותים",
+      "participantsGroup": "משתתפים עצמאיים",
+      "submit": "הקצאה",
+      "submitting": "מקצה…",
+      "noEligible": "אין צוות או משתתף מתאים להקצאה.",
+      "hint": "משתתפים מזדמנים מקבלים משימות דרך ראש הצוות שלהם."
+    },
+    "closeButton": "סגירת משימה",
+    "closing": "סוגר…",
+    "closedNote": "משימה זו אינה מקבלת הקצאות חדשות.",
+    "suspend": {
+      "button": "השעיית משימה",
+      "reasonLabel": "סיבת השעיה (אופציונלי)",
+      "confirm": "אישור השעיה",
+      "confirming": "משעה…",
+      "cancel": "ביטול"
+    },
+    "suspendedReason": "הושעתה: {{reason}}"
   }
 }

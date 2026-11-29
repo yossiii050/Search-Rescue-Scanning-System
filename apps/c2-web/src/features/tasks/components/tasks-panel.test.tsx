@@ -4,6 +4,7 @@ import { act, fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, test, vi } from 'vitest';
 import { createStore } from 'zustand/vanilla';
 import type { GeoJsonPolygon } from '../../../shared/lib/polygon-geometry';
+import { NowProvider } from '../../../shared/lib/use-now';
 import { createUiStore, UiStateProvider } from '../../../shared/ui-state/ui-state';
 import { renderWithLocale } from '../../../test/render-with-locale';
 import { createStaticAuthStore } from '../../../test/static-auth-store';
@@ -167,7 +168,9 @@ function renderTasksPanel({
       <CommandsProvider operations={ops} subjectVault={vault}>
         <UiStateProvider uiStore={uiStore}>
           <IncidentStoreProvider incidentStore={incidentStore}>
-            <TasksPanel />
+            <NowProvider>
+              <TasksPanel />
+            </NowProvider>
           </IncidentStoreProvider>
         </UiStateProvider>
       </CommandsProvider>
