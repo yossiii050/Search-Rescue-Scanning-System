@@ -66,6 +66,22 @@ channels:
     messages:
       logEntryAppended:
         $ref: '#/components/messages/LogEntryAppended'
+  teamUpserted:
+    address: 'sar.operations.team-upserted.{incidentId}'
+    parameters:
+      incidentId:
+        description: Incident identifier.
+    messages:
+      teamUpserted:
+        $ref: '#/components/messages/TeamUpserted'
+  taskUpserted:
+    address: 'sar.operations.task-upserted.{incidentId}'
+    parameters:
+      incidentId:
+        description: Incident identifier.
+    messages:
+      taskUpserted:
+        $ref: '#/components/messages/TaskUpserted'
 operations:
   publishIncidentUpdated:
     action: send
@@ -107,6 +123,22 @@ operations:
     description: 'Producer: `operations`. Consumers: `realtime-gateway` (forwarded as `log.entry-added.v1`, only to holders of `log.view`).'
     messages:
       - $ref: '#/channels/logEntryAppended/messages/logEntryAppended'
+  publishTeamUpserted:
+    action: send
+    channel:
+      $ref: '#/channels/teamUpserted'
+    summary: Published on every change to a team (ICD-004 v0.5 section 2.8)
+    description: 'Producer: `operations`. Consumers: `realtime-gateway` (forwarded as `team.upserted.v1`).'
+    messages:
+      - $ref: '#/channels/teamUpserted/messages/teamUpserted'
+  publishTaskUpserted:
+    action: send
+    channel:
+      $ref: '#/channels/taskUpserted'
+    summary: Published on every change to a task or one of its assignments (ICD-004 v0.5 section 2.9)
+    description: 'Producer: `operations`. Consumers: `realtime-gateway` (forwarded as `task.upserted.v1`), `coverage` (task geometry and sweep-width history, per-task statistics; ADR-0024 rule 17).'
+    messages:
+      - $ref: '#/channels/taskUpserted/messages/taskUpserted'
 components:
   messages:
     IncidentUpdated:
@@ -139,6 +171,18 @@ components:
         $ref: '#/components/schemas/NatsHeaders'
       payload:
         $ref: '#/components/schemas/LogEntryAppendedEvent'
+    TeamUpserted:
+      name: sar.operations.team-upserted.v1
+      headers:
+        $ref: '#/components/schemas/NatsHeaders'
+      payload:
+        $ref: '#/components/schemas/TeamUpsertedEvent'
+    TaskUpserted:
+      name: sar.operations.task-upserted.v1
+      headers:
+        $ref: '#/components/schemas/NatsHeaders'
+      payload:
+        $ref: '#/components/schemas/TaskUpsertedEvent'
   schemas:
     NatsHeaders:
       type: object
@@ -218,4 +262,32 @@ components:
               x-classification: Internal
             data:
               $ref: ../schemas/operations.schema.json#/$defs/LogEntry
+              x-classification: Personal
+    TeamUpsertedEvent:
+      allOf:
+        - $ref: ../schemas/events.schema.json#/$defs/EventEnvelope
+        - type: object
+          properties:
+            type:
+              const: sar.operations.team-upserted.v1
+              x-classification: Internal
+            source:
+              const: operations
+              x-classification: Internal
+            data:
+              $ref: ../schemas/operations.schema.json#/$defs/Team
+              x-classification: Internal
+    TaskUpsertedEvent:
+      allOf:
+        - $ref: ../schemas/events.schema.json#/$defs/EventEnvelope
+        - type: object
+          properties:
+            type:
+              const: sar.operations.task-upserted.v1
+              x-classification: Internal
+            source:
+              const: operations
+              x-classification: Internal
+            data:
+              $ref: ../schemas/operations.schema.json#/$defs/IncidentTask
               x-classification: Personal

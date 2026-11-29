@@ -9,7 +9,20 @@ namespace Sar.Operations.Incident.Contracts;
 /// <param name="State">For example <c>open</c>.</param>
 /// <param name="Settings">The telemetry settings of the incident (NFR-402).</param>
 /// <param name="SearchEnded">The search was ended (<c>subStatus = demobilizing</c>, FR-211): new joins are rejected.</param>
-public sealed record IncidentInfo(Guid IncidentId, string Mode, string State, IncidentTelemetrySettings Settings, bool SearchEnded = false);
+/// <param name="SweepWidthM">The incident's current default sweep width (coverage settings, FR-612), the default of a new task (FR-401 AC 2).</param>
+/// <param name="ReferenceLat">Latitude of the search-area center (the primary reference point).</param>
+/// <param name="ReferenceLon">Longitude of the search-area center.</param>
+/// <param name="SearchRadiusM">Radius of the circular search area (FR-401 AC 3: a task beyond it is flagged).</param>
+public sealed record IncidentInfo(
+    Guid IncidentId,
+    string Mode,
+    string State,
+    IncidentTelemetrySettings Settings,
+    bool SearchEnded = false,
+    double SweepWidthM = 20,
+    double ReferenceLat = 0,
+    double ReferenceLon = 0,
+    double SearchRadiusM = 0);
 
 /// <summary>Lookup used by other modules of <c>operations</c> (for example Participation checks that an incident is an open Exercise).</summary>
 public interface IIncidentDirectory
@@ -160,4 +173,12 @@ public static class IncidentReasonCodes
     public const string AlreadyDemobilizing = "incident.already-demobilizing";
     public const string SearchAreaOutOfRange = "search-area.out-of-range";
     public const string SearchAreaShapeNotSupported = "search-area.shape-not-supported";
+}
+
+/// <summary>
+/// Implemented by modules that act when the search ends, in the same transaction (FR-211 AC 1: the Tasking module closes or suspends every task).
+/// </summary>
+public interface IIncidentEndSearchHook
+{
+    Task OnSearchEndedAsync(Microsoft.EntityFrameworkCore.DbContext unitOfWork, Guid incidentId, string actor, DateTimeOffset now, CancellationToken cancellationToken);
 }

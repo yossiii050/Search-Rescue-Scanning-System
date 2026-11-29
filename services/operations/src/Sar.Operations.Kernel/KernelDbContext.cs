@@ -33,3 +33,15 @@ public interface IParticipantSnapshotSource
 {
     Task<IReadOnlyList<Sar.Contracts.ParticipantSummary>> GetAsync(Guid incidentId, CancellationToken cancellationToken);
 }
+
+/// <summary>Source of the teams part of the operations snapshot (ICD-002 section 4, v0.7); the Participation module registers one (S6-03).</summary>
+public interface ITeamSnapshotSource
+{
+    Task<IReadOnlyList<Sar.Contracts.Team>> GetTeamsAsync(Guid incidentId, CancellationToken cancellationToken);
+}
+
+/// <summary>Source of the tasks part of the operations snapshot (ICD-002 section 4, v0.7); the Tasking module registers one (S6-04).</summary>
+public interface ITaskSnapshotSource
+{
+    Task<IReadOnlyList<Sar.Contracts.IncidentTask>> GetTasksAsync(Guid incidentId, CancellationToken cancellationToken);
+}

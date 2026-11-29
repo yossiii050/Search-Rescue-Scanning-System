@@ -4,19 +4,27 @@ import {
   validateCoverageSnapshot,
   validateFixture,
   validateLiveMessage,
+  validateOperationsSnapshot,
   type AnyLiveMessage,
   type CoverageSnapshot,
   type MockFixture,
+  type OperationsSnapshot,
 } from '@sar/contracts';
 
 type CoverageUpdatedMessage = Extract<AnyLiveMessage, { type: 'coverage.updated.v1' }>;
 type CoverageGapsMessage = Extract<AnyLiveMessage, { type: 'coverage.gaps.v1' }>;
+type TeamUpsertedMessage = Extract<AnyLiveMessage, { type: 'team.upserted.v1' }>;
+type TaskUpsertedMessage = Extract<AnyLiveMessage, { type: 'task.upserted.v1' }>;
 import { describe, expect, test } from 'vitest';
 import {
   INCIDENT_ID,
   P1,
   P2,
   P3,
+  TASK_1,
+  TASK_2,
+  TEAM_1,
+  TEAM_2,
   baseFixture,
   commStatusMessage,
   participantUpsertedMessage,
@@ -24,6 +32,10 @@ import {
   positionsMessage,
   resyncRequiredMessage,
   summary,
+  taskFixture,
+  taskUpsertedMessage,
+  teamFixture,
+  teamUpsertedMessage,
 } from '../../test/fixture-builders';
 import { createControllableFeed, flush, type ControllableFeed } from '../../test/controllable-feed';
 import { createManualClock } from '../../test/manual-clock';
@@ -37,6 +49,11 @@ import {
   selectCoverageStats,
   selectCoverageStreamStatus,
   selectIncidentLoadFailed,
+  selectTaskIds,
+  selectTaskQueue,
+  selectTasks,
+  selectTeamIds,
+  selectTeams,
   type CoverageState,
 } from './index';
 
@@ -765,5 +782,112 @@ describe('the store cannot tell the feed implementation (S1-05 AC 3)', () => {
     clock.advance(1000);
     await flush();
     expect(incidentStore.store.getState().streams.telemetry.status).toBe('failed');
+  });
+});
+
+describe('teams and tasks in operations stream (S6-22 AC 1, AC 2, AC 4)', () => {
+  const examplesDir = resolve(process.cwd(), '..', '..', 'contracts', 'examples');
+  const readJson = <T>(filename: string): T =>
+    JSON.parse(readFileSync(resolve(examplesDir, filename), 'utf8')) as T;
+
+  test('loads S6-01 operations snapshot with teams and tasks and applies live team.upserted.v1 / task.upserted.v1', async () => {
+    const opsExample = readJson<OperationsSnapshot>(
+      'c2.OperationsSnapshot.with-teams-and-tasks.json',
+    );
+    const teamMsg = readJson<TeamUpsertedMessage>('c2.AnyLiveMessage.team-upserted.json');
+    const taskMsg = readJson<TaskUpsertedMessage>('c2.AnyLiveMessage.task-upserted.json');
+    expect(validateOperationsSnapshot(opsExample).ok).toBe(true);
+    expect(validateLiveMessage(teamMsg).ok).toBe(true);
+    expect(validateLiveMessage(taskMsg).ok).toBe(true);
+
+    const teamId = opsExample.teams![0]!.teamId;
+    const taskId = opsExample.tasks![0]!.taskId;
+
+    const { feed, state } = await started((stream) =>
+      stream === 'operations'
+        ? { stream: 'operations', snapshot: opsExample }
+        : answerWithBase(stream),
+    );
+
+    expect(selectTeamIds(state())).toEqual([teamId]);
+    expect(selectTeams(state())[teamId]?.name).toBe('Alpha');
+    expect(selectTaskIds(state())).toEqual([taskId]);
+    expect(selectTasks(state())[taskId]?.name).toBe('North ridge');
+    expect(selectTaskQueue(state())).toHaveLength(1);
+
+    // Apply newer versions of both team and task via live messages
+    feed.emit({
+      ...teamMsg,
+      incidentId: INCIDENT_ID,
+      seq: opsExample.asOfSeq + 1,
+      data: { ...teamMsg.data, name: 'Alpha Updated', version: teamMsg.data.version + 1 },
+    });
+    feed.emit({
+      ...taskMsg,
+      incidentId: INCIDENT_ID,
+      seq: opsExample.asOfSeq + 2,
+      data: {
+        ...taskMsg.data,
+        name: 'North ridge extended',
+        state: 'closed',
+        queue: undefined,
+        version: taskMsg.data.version + 1,
+      },
+    });
+
+    expect(selectTeams(state())[teamId]?.name).toBe('Alpha Updated');
+    expect(selectTasks(state())[taskId]?.name).toBe('North ridge extended');
+    expect(selectTasks(state())[taskId]?.state).toBe('closed');
+    expect(selectTaskQueue(state())).toEqual([]);
+  });
+
+  test('resync reloads teams and tasks from operations snapshot cleanly without stale entries (S6-22 AC 4)', async () => {
+    const initialTeam = teamFixture(TEAM_1, 'Alpha', { version: 1 });
+    const initialTask = taskFixture(TASK_1, 'Sector A', { version: 1 });
+    const liveTeam = teamFixture(TEAM_2, 'Bravo', { version: 2 });
+    const liveTask = taskFixture(TASK_2, 'Sector B', { version: 2 });
+    const resyncTeam = teamFixture(TEAM_1, 'Alpha Resynced', { version: 5 });
+    const resyncTask = taskFixture(TASK_2, 'Sector B Resynced', { version: 5 });
+
+    const { feed, state } = await started((stream, attempt) => {
+      if (stream !== 'operations') return answerWithBase(stream);
+      if (attempt === 1) {
+        return {
+          stream: 'operations',
+          snapshot: {
+            ...fixture.snapshots.operations,
+            asOfSeq: 1,
+            teams: [initialTeam],
+            tasks: [initialTask],
+          },
+        };
+      }
+      return {
+        stream: 'operations',
+        snapshot: {
+          ...fixture.snapshots.operations,
+          asOfSeq: 10,
+          teams: [resyncTeam],
+          tasks: [resyncTask],
+        },
+      };
+    });
+
+    feed.emit(teamUpsertedMessage(2, liveTeam));
+    feed.emit(taskUpsertedMessage(3, liveTask));
+    expect(selectTeamIds(state())).toEqual([TEAM_1, TEAM_2]);
+    expect(selectTaskIds(state())).toEqual([TASK_1, TASK_2]);
+
+    feed.emit(resyncRequiredMessage('operations'));
+    await flush();
+
+    expect(loads(feed, 'operations')).toBe(2);
+    expect(selectTeamIds(state())).toEqual([TEAM_1]);
+    expect(selectTeams(state())[TEAM_1]?.name).toBe('Alpha Resynced');
+    expect(selectTeams(state())[TEAM_2]).toBeUndefined();
+    expect(selectTaskIds(state())).toEqual([TASK_2]);
+    expect(selectTasks(state())[TASK_2]?.name).toBe('Sector B Resynced');
+    expect(selectTasks(state())[TASK_1]).toBeUndefined();
+    expect(state().streams.operations).toEqual({ status: 'live', lastSeq: 10 });
   });
 });

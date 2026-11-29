@@ -1,20 +1,36 @@
-import { useId, useMemo, useState } from 'react';
+import { useCallback, useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AttributionControl, Map, NavigationControl } from 'react-map-gl/maplibre';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type { MapConfig } from '../../../shared/lib/config';
 import { systemClock, type Clock } from '../../../shared/lib/clock';
+import {
+  validatePolygonVertices,
+  type GeoJsonPolygon,
+  type LonLat,
+} from '../../../shared/lib/polygon-geometry';
 import { readTokenColor } from '../../../shared/styles/token-color';
 import type { LayerDescriptor } from '../../map-layers';
 import { buildMapStyle } from '../model/map-style';
 import type { CameraFocus } from '../model/camera-focus';
 import { MAX_PITCH_DEG, type MapViewState } from '../model/map-view';
 import { prepareEngine } from '../model/engine-setup';
+import {
+  addDraftVertex,
+  closeDraftPolygon,
+  createPolygonDraft,
+  moveDraftVertex,
+  undoDraftVertex,
+  type PolygonDraftState,
+  type PolygonDrawConfig,
+} from '../model/polygon-draw';
 import styles from './map-canvas.module.css';
 import { CameraFocusController } from './camera-focus';
 import { DeckLayers } from './deck-layers';
 import { MapEditHandles } from './map-edit-handles';
 import { MapNotices } from './map-notices';
+import { PolygonDrawHandles } from './polygon-draw-handles';
+import { PolygonDrawToolbar } from './polygon-draw-toolbar';
 
 // Before any map is created: loading this module (a lazy chunk) is the earliest and only moment needed.
 prepareEngine();
@@ -43,9 +59,17 @@ export interface MapCanvasProps {
   onReferencePointMove?: (referencePointId: string, location: { lat: number; lon: number }) => void;
   /** Called once on release after the search-area radius handle is dragged (S5-15 AC 2). */
   onSearchAreaRadiusChange?: (radiusM: number) => void;
+  /** When set, activates single-polygon drawing or editing mode (S6-20). */
+  polygonDraw?: PolygonDrawConfig | undefined;
 }
 
 const NO_LAYERS: readonly LayerDescriptor[] = [];
+
+interface DraftSessionState {
+  readonly active: boolean;
+  readonly initialPolygon: GeoJsonPolygon | undefined;
+  readonly draft: PolygonDraftState;
+}
 
 /**
  * The base map: dark style, 3D terrain, and every interaction of FR-701 with mouse, touch, and
@@ -64,6 +88,7 @@ export function MapCanvas({
   canEditSearchArea = false,
   onReferencePointMove,
   onSearchAreaRadiusChange,
+  polygonDraw,
 }: MapCanvasProps) {
   const { t, i18n } = useTranslation();
   const hintId = useId();
@@ -72,6 +97,57 @@ export function MapCanvas({
   // The engine places controls by physical side (and only when they mount, hence the keys below): keep
   // them on the inline-end side, opposite the notices.
   const endSide = i18n.dir(language) === 'rtl' ? 'left' : 'right';
+
+  const isDrawing = polygonDraw !== undefined;
+  const initialPolygon = polygonDraw?.initialPolygon;
+  const [draftSession, setDraftSession] = useState<DraftSessionState>(() => ({
+    active: isDrawing,
+    initialPolygon,
+    draft: createPolygonDraft(initialPolygon),
+  }));
+
+  if (draftSession.active !== isDrawing || draftSession.initialPolygon !== initialPolygon) {
+    setDraftSession({
+      active: isDrawing,
+      initialPolygon,
+      draft: createPolygonDraft(initialPolygon),
+    });
+  }
+
+  const draft = draftSession.draft;
+  const validation = useMemo(() => validatePolygonVertices(draft.vertices), [draft.vertices]);
+  const draftPreview = useMemo(
+    () =>
+      isDrawing
+        ? {
+            vertices: draft.vertices,
+            closed: draft.closed,
+            valid: validation.valid,
+          }
+        : undefined,
+    [isDrawing, draft.vertices, draft.closed, validation.valid],
+  );
+
+  const handleMoveVertex = useCallback((index: number, vertex: LonLat) => {
+    setDraftSession((prev) => ({ ...prev, draft: moveDraftVertex(prev.draft, index, vertex) }));
+  }, []);
+
+  const handleUndoVertex = useCallback(() => {
+    setDraftSession((prev) => ({ ...prev, draft: undoDraftVertex(prev.draft) }));
+  }, []);
+
+  const handleClosePolygon = useCallback(() => {
+    setDraftSession((prev) => ({ ...prev, draft: closeDraftPolygon(prev.draft) }));
+  }, []);
+
+  const handleConfirmPolygon = useCallback(() => {
+    if (!polygonDraw || !validation.valid || !validation.polygon) return;
+    polygonDraw.onComplete(validation.polygon);
+  }, [polygonDraw, validation]);
+
+  const handleCancelPolygon = useCallback(() => {
+    polygonDraw?.onCancel();
+  }, [polygonDraw]);
 
   const style = useMemo(
     () => buildMapStyle({ sources, language, color: readTokenColor }),
@@ -125,6 +201,14 @@ export function MapCanvas({
           event.target.getCanvas().setAttribute('aria-describedby', hintId);
         }}
         onClick={(event) => {
+          if (isDrawing) {
+            const nextVertex: LonLat = [event.lngLat.lng, event.lngLat.lat];
+            setDraftSession((prev) => ({
+              ...prev,
+              draft: addDraftVertex(prev.draft, nextVertex),
+            }));
+            return;
+          }
           onMapClick?.({ lat: event.lngLat.lat, lon: event.lngLat.lng });
         }}
         onMoveEnd={(event) => {
@@ -149,14 +233,27 @@ export function MapCanvas({
           visualizePitch
         />
         <CameraFocusController focus={focus} />
-        <DeckLayers layers={layers} clock={clock} onSelect={onSelect} />
-        {canMoveReferencePoints || canEditSearchArea ? (
+        <DeckLayers
+          layers={layers}
+          clock={clock}
+          onSelect={isDrawing ? undefined : onSelect}
+          draftPolygon={draftPreview}
+        />
+        {!isDrawing && (canMoveReferencePoints || canEditSearchArea) ? (
           <MapEditHandles
             layers={layers}
             canMoveReferencePoints={canMoveReferencePoints}
             canEditSearchArea={canEditSearchArea}
             onReferencePointMove={onReferencePointMove}
             onSearchAreaRadiusChange={onSearchAreaRadiusChange}
+          />
+        ) : null}
+        {isDrawing ? (
+          <PolygonDrawHandles
+            vertices={draft.vertices}
+            closed={draft.closed}
+            onMoveVertex={handleMoveVertex}
+            onClose={handleClosePolygon}
           />
         ) : null}
         <AttributionControl
@@ -167,6 +264,18 @@ export function MapCanvas({
         />
       </Map>
       <MapNotices />
+      {isDrawing ? (
+        <PolygonDrawToolbar
+          isEditing={initialPolygon !== undefined}
+          vertexCount={draft.vertices.length}
+          closed={draft.closed}
+          validation={validation}
+          onUndo={handleUndoVertex}
+          onClose={handleClosePolygon}
+          onConfirm={handleConfirmPolygon}
+          onCancel={handleCancelPolygon}
+        />
+      ) : null}
     </div>
   );
 }

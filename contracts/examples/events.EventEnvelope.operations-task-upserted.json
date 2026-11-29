@@ -1,0 +1,57 @@
+{
+  "id": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c22",
+  "type": "sar.operations.task-upserted.v1",
+  "source": "operations",
+  "time": "2026-11-28T09:00:00.000Z",
+  "specversion": "1.0",
+  "incidentid": "0b8f4f0a-5f0e-4c2b-9d7e-1a2b3c4d5e01",
+  "data": {
+    "taskId": "9d1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e51",
+    "incidentId": "0b8f4f0a-5f0e-4c2b-9d7e-1a2b3c4d5e01",
+    "name": "North ridge",
+    "type": "area-scan",
+    "geometry": {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [34.95, 31.01],
+          [34.952, 31.01],
+          [34.952, 31.012],
+          [34.95, 31.012],
+          [34.95, 31.01]
+        ]
+      ]
+    },
+    "sweepWidthM": 30,
+    "instructions": "Scan the ridge line",
+    "state": "reported",
+    "extendsBeyondSearchArea": false,
+    "queue": {
+      "reason": "partial-outcome",
+      "since": "2026-11-28T09:00:00.000Z"
+    },
+    "assignments": [
+      {
+        "assignmentId": "9e1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e61",
+        "assignee": {
+          "kind": "team",
+          "id": "7b1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e31"
+        },
+        "state": "reported",
+        "assignedAt": "2026-11-28T09:00:00.000Z",
+        "assignedBy": "user-1",
+        "respondedAt": "2026-11-28T09:00:00.000Z",
+        "outcome": {
+          "code": "partially-completed",
+          "reason": "Terrain too steep",
+          "coveredPct": 42.5,
+          "reportedAt": "2026-11-28T09:00:00.000Z"
+        }
+      }
+    ],
+    "createdAt": "2026-11-28T09:00:00.000Z",
+    "createdBy": "user-1",
+    "version": 6
+  },
+  "streamseq": 22
+}

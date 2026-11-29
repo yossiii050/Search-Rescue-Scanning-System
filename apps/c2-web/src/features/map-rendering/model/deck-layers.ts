@@ -453,3 +453,65 @@ export function buildRawTrackLayers(
 ): Layer[] {
   return descriptor.tracks.flatMap((track) => buildParticipantRawTrackLayers(track, input));
 }
+
+export interface PolygonDraftPreview {
+  readonly vertices: readonly (readonly [lon: number, lat: number])[];
+  readonly closed: boolean;
+  readonly valid: boolean;
+}
+
+const DRAFT_FILL_ALPHA = 56;
+const DRAFT_LINE_PX = 3;
+
+/**
+ * deck.gl preview layers for an in-progress polygon draft (S6-20).
+ * Valid drafts render with `--color-accent`; invalid drafts (self-intersecting or zero-area)
+ * render with `--color-danger-bg`.
+ */
+export function buildPolygonDraftLayers(
+  draft: PolygonDraftPreview,
+  {
+    color,
+    elevation,
+  }: {
+    color: (token: string) => Rgba;
+    elevation: (lon: number, lat: number) => number;
+  },
+): Layer[] {
+  if (draft.vertices.length < 2) return [];
+  const token = draft.vertices.length >= 3 && !draft.valid ? '--color-danger-bg' : '--color-accent';
+  const baseColor = color(token);
+  const elevated = draft.vertices.map(([lon, lat]): [number, number, number] => [
+    lon,
+    lat,
+    elevation(lon, lat),
+  ]);
+  const first = elevated[0];
+  const outlinePath =
+    (draft.closed || draft.vertices.length >= 3) && first ? [...elevated, first] : elevated;
+
+  const layers: Layer[] = [];
+  if (draft.vertices.length >= 3 && first) {
+    layers.push(
+      new SolidPolygonLayer<{ polygon: [number, number, number][] }>({
+        id: 'polygon-draft-fill',
+        data: [{ polygon: [...elevated, first] }],
+        getPolygon: (item) => item.polygon,
+        getFillColor: withAlpha(baseColor, DRAFT_FILL_ALPHA),
+      }),
+    );
+  }
+  layers.push(
+    new PathLayer<{ path: [number, number, number][] }>({
+      id: 'polygon-draft-outline',
+      data: [{ path: outlinePath }],
+      getPath: (item) => item.path,
+      getColor: baseColor,
+      getWidth: DRAFT_LINE_PX,
+      widthUnits: 'pixels',
+      capRounded: true,
+      jointRounded: true,
+    }),
+  );
+  return layers;
+}

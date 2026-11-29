@@ -133,6 +133,78 @@ public sealed class ModuleBoundaryTests
         Assert.DoesNotContain("Sar.Operations.Api", references);
     }
 
+    // ---- S6-04 AC 6: the Tasking module (ADR-0024 rule 1, ADR-0002 rule 3) ----
+
+    private static readonly string[] AllowedForTasking =
+        ["Sar.Operations.Incident.Contracts", "Sar.Operations.EventLog.Contracts", "Sar.Operations.Participation.Contracts", "Sar.Operations.Tasking.Contracts", "Sar.Operations.Kernel", "Sar.Contracts", "Sar.Hosting", "Sar.Messaging", "Sar.Messaging.Outbox", "Sar.Authorization"];
+
+    [Fact]
+    public void Tasking_project_references_only_the_public_contracts_of_the_other_modules()
+    {
+        var references = ModuleBoundaryRules.ProjectReferences(File.ReadAllText(Path.Combine(Src("Sar.Operations.Tasking"), "Sar.Operations.Tasking.csproj")));
+
+        Assert.DoesNotContain("Sar.Operations.Incident", references);
+        Assert.DoesNotContain("Sar.Operations.Participation", references);
+        Assert.DoesNotContain("Sar.Operations.Api", references);
+        Assert.All(references, r => Assert.Contains(r, AllowedForTasking));
+    }
+
+    [Fact]
+    public void Tasking_assembly_references_neither_the_incident_nor_the_participation_implementation()
+    {
+        var referenced = typeof(Sar.Operations.Tasking.TaskingModule).Assembly.GetReferencedAssemblies().Select(a => a.Name).ToList();
+
+        Assert.DoesNotContain("Sar.Operations.Incident", referenced);
+        Assert.DoesNotContain("Sar.Operations.Participation", referenced);
+    }
+
+    private static readonly string[] ForbiddenInTasking = ["ParticipationDbContext", "ParticipationRecord", "TeamRecord", "using Sar.Operations.Participation;", "\"participation.", "FROM participation", "JOIN participation"];
+
+    [Fact]
+    public void Tasking_source_never_names_the_incident_or_participation_types_or_tables()
+    {
+        // Migrations are generated and name the module's own schema only; everything else is checked.
+        var violations = SourceFiles("Sar.Operations.Tasking")
+            .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}Migrations{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+            .SelectMany(f => ModuleBoundaryRules.SourceViolations(File.ReadAllText(f)).Select(v => $"{Path.GetFileName(f)}: {v}")
+                .Concat(ForbiddenInTasking
+                    .Where(forbidden => File.ReadAllText(f).Contains(forbidden, StringComparison.Ordinal))
+                    .Select(forbidden => $"{Path.GetFileName(f)}: names '{forbidden}'")))
+            .ToList();
+
+        Assert.Empty(violations);
+    }
+
+    [Fact]
+    public void Tasking_database_models_map_only_their_own_schema()
+    {
+        var contexts = ModuleBoundaryRules.DbContextTypes(typeof(Sar.Operations.Tasking.TaskingModule).Assembly).ToList();
+        Assert.NotEmpty(contexts);
+        var violations = new List<string>();
+        foreach (var type in contexts)
+        {
+            var builder = (DbContextOptionsBuilder)Activator.CreateInstance(typeof(DbContextOptionsBuilder<>).MakeGenericType(type))!;
+            builder.UseNpgsql("Host=none");
+            using var context = (DbContext)Activator.CreateInstance(type, builder.Options)!;
+            violations.AddRange(ModuleBoundaryRules.ModelViolations(context, "incident"));
+            violations.AddRange(ModuleBoundaryRules.ModelViolations(context, "participation"));
+            Assert.All(context.Model.GetEntityTypes(), e => Assert.Equal("tasking", e.GetSchema()));
+        }
+
+        Assert.Empty(violations);
+    }
+
+    [Fact]
+    public void Other_modules_and_the_kernel_do_not_reference_the_tasking_module()
+    {
+        foreach (var project in new[] { "Sar.Operations.Incident", "Sar.Operations.Incident.Contracts", "Sar.Operations.Kernel", "Sar.Operations.Participation", "Sar.Operations.Participation.Contracts", "Sar.Operations.EventLog", "Sar.Operations.Subject" })
+        {
+            var references = ModuleBoundaryRules.ProjectReferences(File.ReadAllText(Path.Combine(Src(project), $"{project}.csproj")));
+
+            Assert.DoesNotContain("Sar.Operations.Tasking", references);
+        }
+    }
+
     // ---- the rules catch violations (so a green test means something) ----
 
     [Fact]

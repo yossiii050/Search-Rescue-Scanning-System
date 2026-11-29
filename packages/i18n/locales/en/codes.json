@@ -17,7 +17,9 @@
     "mountain-rescue": "Mountain rescue",
     "trained": "Trained",
     "firearm-licence": "Firearm licence",
-    "tl-qualified": "Team Leader qualified"
+    "tl-qualified": "Team Leader qualified",
+    "partially-completed": "Partially completed",
+    "completed": "Completed"
   },
   "codes": {
     "trained": "Trained",
@@ -74,7 +76,8 @@
     "login-failed": "Login failed",
     "login-locked": "Login locked",
     "session-revoked": "Session revoked",
-    "token-refresh-failed": "Token refresh failed"
+    "token-refresh-failed": "Token refresh failed",
+    "team": "Team"
   },
   "logEntryTypes": {
     "incident-opened": "Incident opened",
@@ -111,7 +114,9 @@
     "stopped-without-finding": "Stopped without finding",
     "false-alarm": "False alarm",
     "exercise": "Exercise",
-    "other": "Other"
+    "other": "Other",
+    "completed": "Completed",
+    "partially-completed": "Partially completed"
   },
   "platform": {
     "android": "Android",
@@ -175,7 +180,13 @@
     },
     "participation": {
       "not-found": "Participation not found",
-      "transition-not-allowed": "Participation state transition is not allowed"
+      "transition-not-allowed": "Participation state transition is not allowed",
+      "not-pending": "Participant is not pending approval",
+      "terminal": "Participant has already ended participation",
+      "not-removed": "Participant is not in removed state",
+      "already-accounted-for": "Participant is already marked accounted for",
+      "not-approved": "Participant is not approved yet",
+      "casual-must-stay-in-team": "A scanning or paused Casual participant cannot be removed from a team"
     },
     "photo": {
       "not-found": "Photo not found",
@@ -210,6 +221,17 @@
     },
     "subjects": {
       "limit-reached": "Maximum number of subjects for this incident reached"
+    },
+    "team": {
+      "not-found": "Team not found",
+      "name-taken": "A team with this name already exists in the incident",
+      "leader-not-qualified": "Selected participant is not Team Leader qualified",
+      "leader-already-appointed": "This team already has a Team Leader; confirm replacement to change",
+      "member-of-other-team": "Participant is already a member of a team",
+      "invitation-pending": "An invitation for this participant is already pending"
+    },
+    "team-invitation": {
+      "not-found": "Team invitation not found"
     },
     "token": {
       "refresh-rejected": "Token refresh rejected"
@@ -271,7 +293,10 @@
     "paused": "Paused",
     "checked-out": "Checked out",
     "removed": "Removed",
-    "rejected": "Rejected"
+    "rejected": "Rejected",
+    "reported": "Reported",
+    "created": "Created",
+    "suspended": "Suspended"
   },
   "status": {
     "received": "Received",
@@ -355,6 +380,28 @@
     "participation-created": "Participant joined",
     "participation-state-changed": "Participant state changed",
     "manual-entry": "Manual entry",
-    "correction": "Correction"
+    "correction": "Correction",
+    "area-scan": "Area scan"
+  },
+  "reason": {
+    "partial-outcome": "Partial outcome",
+    "unassigned": "Unassigned"
+  },
+  "supervisionMode": {
+    "team-leader": "Team Leader",
+    "c2": "Supervised by C2"
+  },
+  "qualifications": {
+    "medical": "Medical",
+    "trained": "Trained",
+    "firearm-licence": "Firearm licence",
+    "mountain-rescue": "Mountain rescue",
+    "tl-qualified": "Team Leader qualified"
+  },
+  "taskTypes": {
+    "area-scan": "Area scan"
+  },
+  "detail": {
+    "self-intersection": "The area crosses itself"
   }
 }

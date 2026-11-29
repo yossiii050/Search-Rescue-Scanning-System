@@ -1,0 +1,26 @@
+{
+  "id": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c21",
+  "type": "sar.operations.team-upserted.v1",
+  "source": "operations",
+  "time": "2026-11-28T09:00:00.000Z",
+  "specversion": "1.0",
+  "incidentid": "0b8f4f0a-5f0e-4c2b-9d7e-1a2b3c4d5e01",
+  "data": {
+    "teamId": "7b1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e31",
+    "incidentId": "0b8f4f0a-5f0e-4c2b-9d7e-1a2b3c4d5e01",
+    "name": "Alpha",
+    "leaderParticipationId": "3a1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e22",
+    "supervisionMode": "team-leader",
+    "invitations": [
+      {
+        "invitationId": "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e41",
+        "participationId": "3a1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e21",
+        "invitedBy": "user-1",
+        "invitedAt": "2026-11-28T09:00:00.000Z"
+      }
+    ],
+    "createdAt": "2026-11-28T09:00:00.000Z",
+    "version": 3
+  },
+  "streamseq": 21
+}

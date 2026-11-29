@@ -36,6 +36,8 @@ const KNOWN_TYPES = new Set<string>([
   'reference-point.upserted.v1',
   'subject.updated.v1',
   'log.entry-added.v1',
+  'team.upserted.v1',
+  'task.upserted.v1',
 ]);
 
 /** Permissive wire envelope so unknown future message types can advance `seq` (ICD-002 §1.1 rule 5). */

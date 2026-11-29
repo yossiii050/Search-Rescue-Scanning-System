@@ -8,6 +8,7 @@ using Sar.Operations.Incident;
 using Sar.Operations.Kernel;
 using Sar.Operations.Participation;
 using Sar.Operations.Subject;
+using Sar.Operations.Tasking;
 
 var builder = WebApplication.CreateBuilder(args);
 if (args.Contains("--migrate", StringComparer.Ordinal))
@@ -22,6 +23,7 @@ builder.Services.AddEventBus();
 builder.Services.AddOperationsKernel();
 builder.Services.AddIncidentModule();
 builder.Services.AddParticipationModule();
+builder.Services.AddTaskingModule();
 builder.Services.AddEventLogModule();
 builder.Services.AddSubjectModule();
 builder.Services.AddSarIdentityReadModel("operations-identity", sp => sp.GetRequiredService<IOptions<OperationsDatabaseOptions>>().Value.ConnectionString!);

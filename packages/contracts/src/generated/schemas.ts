@@ -1551,7 +1551,7 @@ export const schemas: object[] = [
         }
       },
       "ParticipantSummary": {
-        "description": "Participant row for lists (ICD-002 section 5.4). Phone numbers and qualifications are not broadcast (NFR-702).",
+        "description": "Participant row for lists (ICD-002 section 5.4). Phone numbers are not broadcast (NFR-702); qualification codes are (v0.7).",
         "type": "object",
         "required": [
           "participationId",
@@ -1599,6 +1599,25 @@ export const schemas: object[] = [
             "x-classification": "Internal",
             "minimum": 0,
             "description": "Aggregate version for optimistic concurrency (ADR-0015)."
+          },
+          "qualifications": {
+            "type": "array",
+            "items": {
+              "$ref": "common.schema.json#/$defs/Code",
+              "x-classification": "Internal"
+            },
+            "x-classification": "Internal",
+            "description": "v0.7; always sent by v0.7+ (empty when none)."
+          },
+          "endReason": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Internal",
+            "description": "v0.7. ICD-004 section 2.3."
+          },
+          "isAccountedFor": {
+            "type": "boolean",
+            "x-classification": "Internal",
+            "description": "v0.7. `true` once a removed participation is marked accounted for (FR-212 AC 2)."
           }
         }
       },
@@ -1966,6 +1985,12 @@ export const schemas: object[] = [
           },
           {
             "$ref": "#/$defs/LiveMessageLogEntryAdded"
+          },
+          {
+            "$ref": "#/$defs/LiveMessageTeamUpserted"
+          },
+          {
+            "$ref": "#/$defs/LiveMessageTaskUpserted"
           }
         ]
       },
@@ -2102,6 +2127,22 @@ export const schemas: object[] = [
             },
             "x-classification": "Personal",
             "description": "Reference points. Same rule."
+          },
+          "teams": {
+            "type": "array",
+            "items": {
+              "$ref": "operations.schema.json#/$defs/Team"
+            },
+            "x-classification": "Internal",
+            "description": "v0.7. Optional in the v1 schema; always sent by v0.7+ producers."
+          },
+          "tasks": {
+            "type": "array",
+            "items": {
+              "$ref": "operations.schema.json#/$defs/IncidentTask"
+            },
+            "x-classification": "Personal",
+            "description": "v0.7. Every task of the incident, including closed and suspended. Same rule."
           }
         }
       },
@@ -2517,6 +2558,82 @@ export const schemas: object[] = [
             }
           }
         ]
+      },
+      "LiveMessageTeamUpserted": {
+        "description": "`team.upserted.v1` on stream `operations` (ICD-002 section 5.12). Recipients: `c2.view`.",
+        "allOf": [
+          {
+            "$ref": "#/$defs/LiveMessage"
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "stream",
+              "data",
+              "seq"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "team.upserted.v1",
+                "x-classification": "Public"
+              },
+              "stream": {
+                "type": "string",
+                "const": "operations",
+                "x-classification": "Public"
+              },
+              "data": {
+                "$ref": "operations.schema.json#/$defs/Team",
+                "x-classification": "Internal"
+              },
+              "seq": {
+                "type": "integer",
+                "x-classification": "Internal",
+                "minimum": 0
+              }
+            }
+          }
+        ]
+      },
+      "LiveMessageTaskUpserted": {
+        "description": "`task.upserted.v1` on stream `operations` (ICD-002 section 5.13). Recipients: `c2.view`.",
+        "allOf": [
+          {
+            "$ref": "#/$defs/LiveMessage"
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "stream",
+              "data",
+              "seq"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "task.upserted.v1",
+                "x-classification": "Public"
+              },
+              "stream": {
+                "type": "string",
+                "const": "operations",
+                "x-classification": "Public"
+              },
+              "data": {
+                "$ref": "operations.schema.json#/$defs/IncidentTask",
+                "x-classification": "Personal"
+              },
+              "seq": {
+                "type": "integer",
+                "x-classification": "Internal",
+                "minimum": 0
+              }
+            }
+          }
+        ]
       }
     }
   },
@@ -2836,6 +2953,20 @@ export const schemas: object[] = [
             "$ref": "common.schema.json#/$defs/Uuid",
             "x-classification": "Internal",
             "description": "Client-generated idempotency key; a repeated `requestId` returns the original result."
+          },
+          "trustLevel": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Internal",
+            "description": "v0.5. `casual`, `trained` (default), `tl-qualified`. A `casual` participation starts in `pending-approval` (FR-305 AC 1-2)."
+          },
+          "qualifications": {
+            "type": "array",
+            "items": {
+              "$ref": "common.schema.json#/$defs/Code",
+              "x-classification": "Internal"
+            },
+            "x-classification": "Internal",
+            "description": "v0.5. Qualification codes (ICD-005 catalog); default empty. Unknown codes are accepted as given."
           }
         }
       },
@@ -2906,6 +3037,34 @@ export const schemas: object[] = [
             "x-classification": "Internal",
             "minimum": 1,
             "description": "Aggregate version (ADR-0015)."
+          },
+          "qualifications": {
+            "type": "array",
+            "items": {
+              "$ref": "common.schema.json#/$defs/Code",
+              "x-classification": "Internal"
+            },
+            "x-classification": "Internal",
+            "description": "v0.5. Always sent by v0.5+ producers (empty when none)."
+          },
+          "teamId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal",
+            "description": "v0.5 (ADR-0024 rule 2)."
+          },
+          "taskId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal",
+            "description": "v0.5 (ADR-0024 rule 12)."
+          },
+          "endReason": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Internal",
+            "description": "v0.5. `checked-out`, `incident-closed`, `released`, `removed`, `rejected` (open catalog)."
+          },
+          "accountedFor": {
+            "$ref": "#/$defs/ParticipationAccountedFor",
+            "x-classification": "Personal"
           }
         }
       },
@@ -3104,12 +3263,12 @@ export const schemas: object[] = [
           "teamId": {
             "$ref": "common.schema.json#/$defs/Uuid",
             "x-classification": "Internal",
-            "description": "Not produced in Sprint 2."
+            "description": "v0.5 (ADR-0024 rule 2)."
           },
           "taskId": {
             "$ref": "common.schema.json#/$defs/Uuid",
             "x-classification": "Internal",
-            "description": "Not produced in Sprint 2."
+            "description": "v0.5 (ADR-0024 rule 12)."
           },
           "isSimulated": {
             "type": "boolean",
@@ -3137,13 +3296,26 @@ export const schemas: object[] = [
           "endReason": {
             "$ref": "common.schema.json#/$defs/Code",
             "x-classification": "Internal",
-            "description": "Why the participation ended: `checked-out`, `incident-closed` (open catalog). Added in v0.4."
+            "description": "Why the participation ended: `checked-out`, `incident-closed`, `released`, `removed`, `rejected` (open catalog)."
           },
           "createdBy": {
             "type": "string",
             "x-classification": "Internal",
             "minLength": 1,
             "description": "Actor identifier of the creator (OQ-034). Added in v0.4."
+          },
+          "qualifications": {
+            "type": "array",
+            "items": {
+              "$ref": "common.schema.json#/$defs/Code",
+              "x-classification": "Internal"
+            },
+            "x-classification": "Internal",
+            "description": "v0.5."
+          },
+          "accountedFor": {
+            "$ref": "#/$defs/ParticipationAccountedForEvent",
+            "x-classification": "Internal"
           }
         }
       },
@@ -3459,6 +3631,19 @@ export const schemas: object[] = [
           },
           "searchArea": {
             "$ref": "#/$defs/SearchAreaLimits",
+            "x-classification": "Internal"
+          },
+          "taskTypes": {
+            "type": "array",
+            "items": {
+              "$ref": "common.schema.json#/$defs/Code",
+              "x-classification": "Internal"
+            },
+            "x-classification": "Internal",
+            "description": "v0.5. Initial `area-scan` (FR-402 AC 1). Optional in the v1 schema, always sent by v0.5+ producers."
+          },
+          "taskSweepWidthM": {
+            "$ref": "#/$defs/TaskSweepWidthLimits",
             "x-classification": "Internal"
           }
         }
@@ -4058,6 +4243,11 @@ export const schemas: object[] = [
             "x-classification": "Personal",
             "minLength": 1,
             "description": "Absent for simulated participations."
+          },
+          "endReason": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Internal",
+            "description": "v0.5: `removed` for a removed participation not yet accounted for."
           }
         }
       },
@@ -4340,6 +4530,852 @@ export const schemas: object[] = [
             "$ref": "common.schema.json#/$defs/Uuid",
             "x-classification": "Internal",
             "description": "Client-generated idempotency key; a repeated `requestId` returns the original result."
+          }
+        }
+      },
+      "ParticipationAccountedFor": {
+        "description": "`accountedFor` of a removed participation (ICD-004 section 1.5).",
+        "type": "object",
+        "required": [
+          "note",
+          "by",
+          "at"
+        ],
+        "properties": {
+          "note": {
+            "type": "string",
+            "x-classification": "Personal",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "by": {
+            "type": "string",
+            "x-classification": "Internal",
+            "minLength": 1,
+            "description": "Actor identifier."
+          },
+          "at": {
+            "$ref": "common.schema.json#/$defs/Time",
+            "x-classification": "Internal"
+          }
+        }
+      },
+      "ParticipationAccountedForEvent": {
+        "description": "`accountedFor` as published on the bus; the note stays in `operations` (ICD-004 section 2.3).",
+        "type": "object",
+        "required": [
+          "by",
+          "at"
+        ],
+        "properties": {
+          "by": {
+            "type": "string",
+            "x-classification": "Internal",
+            "minLength": 1,
+            "description": "Actor identifier."
+          },
+          "at": {
+            "$ref": "common.schema.json#/$defs/Time",
+            "x-classification": "Internal"
+          }
+        }
+      },
+      "TaskSweepWidthLimits": {
+        "description": "Allowed task sweep width in metres (FR-401 AC 2).",
+        "type": "object",
+        "required": [
+          "minM",
+          "maxM"
+        ],
+        "properties": {
+          "minM": {
+            "type": "number",
+            "x-classification": "Internal",
+            "exclusiveMinimum": 0
+          },
+          "maxM": {
+            "type": "number",
+            "x-classification": "Internal",
+            "exclusiveMinimum": 0
+          }
+        }
+      },
+      "ApproveParticipationRequest": {
+        "description": "Body of `POST /v1/participations/{participationId}/approve` (ICD-004 section 1.14).",
+        "type": "object",
+        "required": [
+          "expectedVersion"
+        ],
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "x-classification": "Internal",
+            "minimum": 0,
+            "description": "ADR-0015 rule 2: the version the caller last saw."
+          }
+        }
+      },
+      "RejectParticipationRequest": {
+        "description": "Body of `POST /v1/participations/{participationId}/reject` (section 1.14).",
+        "type": "object",
+        "required": [
+          "expectedVersion"
+        ],
+        "properties": {
+          "reason": {
+            "type": "string",
+            "x-classification": "Personal",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "expectedVersion": {
+            "type": "integer",
+            "x-classification": "Internal",
+            "minimum": 0,
+            "description": "ADR-0015 rule 2: the version the caller last saw."
+          }
+        }
+      },
+      "ReleaseParticipationRequest": {
+        "description": "Body of `POST /v1/participations/{participationId}/release` (section 1.14).",
+        "type": "object",
+        "required": [
+          "expectedVersion"
+        ],
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "x-classification": "Internal",
+            "minimum": 0,
+            "description": "ADR-0015 rule 2: the version the caller last saw."
+          }
+        }
+      },
+      "RemoveParticipationRequest": {
+        "description": "Body of `POST /v1/participations/{participationId}/remove` (section 1.14).",
+        "type": "object",
+        "required": [
+          "expectedVersion"
+        ],
+        "properties": {
+          "reason": {
+            "type": "string",
+            "x-classification": "Personal",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "Stored in the log only."
+          },
+          "expectedVersion": {
+            "type": "integer",
+            "x-classification": "Internal",
+            "minimum": 0,
+            "description": "ADR-0015 rule 2: the version the caller last saw."
+          }
+        }
+      },
+      "MarkAccountedForRequest": {
+        "description": "Body of `POST /v1/participations/{participationId}/accounted-for` (section 1.14, FR-212 AC 2).",
+        "type": "object",
+        "required": [
+          "note",
+          "expectedVersion"
+        ],
+        "properties": {
+          "note": {
+            "type": "string",
+            "x-classification": "Personal",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "expectedVersion": {
+            "type": "integer",
+            "x-classification": "Internal",
+            "minimum": 0,
+            "description": "ADR-0015 rule 2: the version the caller last saw."
+          }
+        }
+      },
+      "ChangeParticipationTeamRequest": {
+        "description": "Body of `PUT /v1/participations/{participationId}/team` (section 1.15, FR-313). `teamId` null removes the participation from its team.",
+        "type": "object",
+        "required": [
+          "teamId",
+          "expectedVersion"
+        ],
+        "properties": {
+          "teamId": {
+            "oneOf": [
+              {
+                "$ref": "common.schema.json#/$defs/Uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-classification": "Internal"
+          },
+          "expectedVersion": {
+            "type": "integer",
+            "x-classification": "Internal",
+            "minimum": 0,
+            "description": "ADR-0015 rule 2: the version the caller last saw."
+          }
+        }
+      },
+      "TeamInvitation": {
+        "description": "Pending invitation of a team (ICD-004 section 1.15).",
+        "type": "object",
+        "required": [
+          "invitationId",
+          "participationId",
+          "invitedBy",
+          "invitedAt"
+        ],
+        "properties": {
+          "invitationId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal"
+          },
+          "participationId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal"
+          },
+          "invitedBy": {
+            "type": "string",
+            "x-classification": "Internal",
+            "minLength": 1,
+            "description": "Actor identifier."
+          },
+          "invitedAt": {
+            "$ref": "common.schema.json#/$defs/Time",
+            "x-classification": "Internal"
+          }
+        }
+      },
+      "Team": {
+        "description": "Team as returned by the operations API and carried by `team-upserted` (ICD-004 section 1.15). Members are the participations whose `teamId` is the team.",
+        "type": "object",
+        "required": [
+          "teamId",
+          "incidentId",
+          "name",
+          "supervisionMode",
+          "invitations",
+          "createdAt",
+          "version"
+        ],
+        "properties": {
+          "teamId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal"
+          },
+          "incidentId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal"
+          },
+          "name": {
+            "type": "string",
+            "x-classification": "Internal",
+            "minLength": 1,
+            "maxLength": 60,
+            "description": "Unique per incident, case-insensitive."
+          },
+          "leaderParticipationId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal"
+          },
+          "supervisionMode": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Internal",
+            "description": "`team-leader` (default) or `c2` (FR-314 AC 3)."
+          },
+          "leaderMissingSince": {
+            "$ref": "common.schema.json#/$defs/Time",
+            "x-classification": "Internal",
+            "description": "Set while the team has no leader and `supervisionMode = team-leader` after having had one (FR-314)."
+          },
+          "invitations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/TeamInvitation"
+            },
+            "x-classification": "Internal"
+          },
+          "createdAt": {
+            "$ref": "common.schema.json#/$defs/Time",
+            "x-classification": "Internal"
+          },
+          "version": {
+            "type": "integer",
+            "x-classification": "Internal",
+            "minimum": 1,
+            "description": "ADR-0015."
+          }
+        }
+      },
+      "CreateTeamRequest": {
+        "description": "Body of `POST /v1/incidents/{incidentId}/teams` (section 1.15).",
+        "type": "object",
+        "required": [
+          "name",
+          "requestId"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "x-classification": "Internal",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "requestId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal",
+            "description": "Client-generated idempotency key; a repeated `requestId` returns the original result."
+          }
+        }
+      },
+      "EditTeamRequest": {
+        "description": "Body of `PATCH /v1/teams/{teamId}` (section 1.15). At least one of `name`, `supervisionMode`.",
+        "type": "object",
+        "required": [
+          "expectedVersion"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "x-classification": "Internal",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "supervisionMode": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Internal",
+            "description": "`team-leader` or `c2`."
+          },
+          "expectedVersion": {
+            "type": "integer",
+            "x-classification": "Internal",
+            "minimum": 0,
+            "description": "ADR-0015 rule 2: the version the caller last saw."
+          }
+        }
+      },
+      "AppointLeaderRequest": {
+        "description": "Body of `PUT /v1/teams/{teamId}/leader` (section 1.15).",
+        "type": "object",
+        "required": [
+          "participationId",
+          "expectedVersion"
+        ],
+        "properties": {
+          "participationId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal"
+          },
+          "replace": {
+            "type": "boolean",
+            "x-classification": "Internal",
+            "description": "Required `true` to replace an existing leader (FR-309 AC 2)."
+          },
+          "expectedVersion": {
+            "type": "integer",
+            "x-classification": "Internal",
+            "minimum": 0,
+            "description": "ADR-0015 rule 2: the version the caller last saw."
+          }
+        }
+      },
+      "InviteToTeamRequest": {
+        "description": "Body of `POST /v1/teams/{teamId}/invitations` (section 1.15).",
+        "type": "object",
+        "required": [
+          "participationId",
+          "expectedVersion"
+        ],
+        "properties": {
+          "participationId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal"
+          },
+          "expectedVersion": {
+            "type": "integer",
+            "x-classification": "Internal",
+            "minimum": 0,
+            "description": "ADR-0015 rule 2: the version the caller last saw."
+          }
+        }
+      },
+      "RespondToInvitationRequest": {
+        "description": "Body of `POST /v1/team-invitations/{invitationId}/response` (section 1.15).",
+        "type": "object",
+        "required": [
+          "accept",
+          "expectedVersion"
+        ],
+        "properties": {
+          "accept": {
+            "type": "boolean",
+            "x-classification": "Internal"
+          },
+          "expectedVersion": {
+            "type": "integer",
+            "x-classification": "Internal",
+            "minimum": 0,
+            "description": "ADR-0015 rule 2: the version the caller last saw."
+          }
+        }
+      },
+      "AssignmentOutcome": {
+        "description": "Outcome of an assignment (FR-408).",
+        "type": "object",
+        "required": [
+          "code",
+          "reportedAt"
+        ],
+        "properties": {
+          "code": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Internal",
+            "description": "`completed`, `partially-completed`, `not-completed`."
+          },
+          "reason": {
+            "type": "string",
+            "x-classification": "Personal",
+            "minLength": 1,
+            "maxLength": 1000,
+            "description": "Required for `partially-completed` and `not-completed`."
+          },
+          "coveredPct": {
+            "type": "number",
+            "x-classification": "Internal",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "From the coverage read model (ADR-0024 rule 14); absent when unknown."
+          },
+          "reportedAt": {
+            "$ref": "common.schema.json#/$defs/Time",
+            "x-classification": "Internal"
+          }
+        }
+      },
+      "AssignmentAssignee": {
+        "description": "Assignee of an assignment.",
+        "type": "object",
+        "required": [
+          "kind",
+          "id"
+        ],
+        "properties": {
+          "kind": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Internal",
+            "description": "`team` (id = teamId) or `participation` (id = participationId)."
+          },
+          "id": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal"
+          }
+        }
+      },
+      "Assignment": {
+        "description": "Assignment inside a task (ICD-004 section 1.17).",
+        "type": "object",
+        "required": [
+          "assignmentId",
+          "assignee",
+          "state",
+          "assignedAt",
+          "assignedBy"
+        ],
+        "properties": {
+          "assignmentId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal"
+          },
+          "assignee": {
+            "$ref": "#/$defs/AssignmentAssignee",
+            "x-classification": "Internal"
+          },
+          "state": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Internal",
+            "description": "`waiting`, `offered`, `accepted`, `rejected`, `reported`, `ended`."
+          },
+          "assignedAt": {
+            "$ref": "common.schema.json#/$defs/Time",
+            "x-classification": "Internal"
+          },
+          "assignedBy": {
+            "type": "string",
+            "x-classification": "Internal",
+            "minLength": 1,
+            "description": "Actor identifier."
+          },
+          "respondedAt": {
+            "$ref": "common.schema.json#/$defs/Time",
+            "x-classification": "Internal"
+          },
+          "rejectReason": {
+            "type": "string",
+            "x-classification": "Personal",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "outcome": {
+            "$ref": "#/$defs/AssignmentOutcome",
+            "x-classification": "Personal"
+          },
+          "endedAt": {
+            "$ref": "common.schema.json#/$defs/Time",
+            "x-classification": "Internal"
+          },
+          "endReason": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Internal",
+            "description": "`cancelled`, `assignee-left`, `task-closed`, `task-suspended`, `search-ended`."
+          }
+        }
+      },
+      "TaskQueue": {
+        "description": "Queue entry of a task (ADR-0024 rule 13, FR-409).",
+        "type": "object",
+        "required": [
+          "reason",
+          "since"
+        ],
+        "properties": {
+          "reason": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Internal",
+            "description": "`unassigned`, `rejected`, `assignee-left`, `partial-outcome`, `reported`."
+          },
+          "since": {
+            "$ref": "common.schema.json#/$defs/Time",
+            "x-classification": "Internal"
+          }
+        }
+      },
+      "IncidentTask": {
+        "description": "Task as returned by the operations API and carried by `task-upserted` (ICD-004 section 1.16).",
+        "type": "object",
+        "required": [
+          "taskId",
+          "incidentId",
+          "name",
+          "type",
+          "sweepWidthM",
+          "state",
+          "extendsBeyondSearchArea",
+          "assignments",
+          "createdAt",
+          "createdBy",
+          "version"
+        ],
+        "properties": {
+          "taskId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal"
+          },
+          "incidentId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal"
+          },
+          "name": {
+            "type": "string",
+            "x-classification": "Internal",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "type": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Internal",
+            "description": "`taskTypes` catalog."
+          },
+          "geometry": {
+            "$ref": "common.schema.json#/$defs/GeoJsonGeometry",
+            "x-classification": "Personal",
+            "description": "FR-402: Polygon, LineString, Point, or absent in the contract; `area-scan` requires a valid Polygon (checked by the service)."
+          },
+          "sweepWidthM": {
+            "type": "number",
+            "x-classification": "Internal",
+            "exclusiveMinimum": 0
+          },
+          "instructions": {
+            "type": "string",
+            "x-classification": "Personal",
+            "minLength": 0,
+            "maxLength": 2000
+          },
+          "state": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Internal",
+            "description": "`created`, `assigned`, `accepted`, `in-progress`, `reported`, `closed`, `suspended` (FR-407)."
+          },
+          "extendsBeyondSearchArea": {
+            "type": "boolean",
+            "x-classification": "Internal",
+            "description": "FR-401 AC 3 warning."
+          },
+          "queue": {
+            "$ref": "#/$defs/TaskQueue",
+            "x-classification": "Internal"
+          },
+          "assignments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Assignment"
+            },
+            "x-classification": "Personal",
+            "description": "Ended assignments stay in the list."
+          },
+          "createdAt": {
+            "$ref": "common.schema.json#/$defs/Time",
+            "x-classification": "Internal"
+          },
+          "createdBy": {
+            "type": "string",
+            "x-classification": "Internal",
+            "minLength": 1,
+            "description": "Actor identifier."
+          },
+          "closedAt": {
+            "$ref": "common.schema.json#/$defs/Time",
+            "x-classification": "Internal"
+          },
+          "suspendedAt": {
+            "$ref": "common.schema.json#/$defs/Time",
+            "x-classification": "Internal"
+          },
+          "suspendReason": {
+            "type": "string",
+            "x-classification": "Personal",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "version": {
+            "type": "integer",
+            "x-classification": "Internal",
+            "minimum": 1,
+            "description": "ADR-0015. Every assignment command carries it (FR-403 AC 3)."
+          }
+        }
+      },
+      "CreateTaskRequest": {
+        "description": "Body of `POST /v1/incidents/{incidentId}/tasks` (section 1.16).",
+        "type": "object",
+        "required": [
+          "name",
+          "type",
+          "requestId"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "x-classification": "Internal",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "type": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Internal"
+          },
+          "geometry": {
+            "$ref": "common.schema.json#/$defs/GeoJsonGeometry",
+            "x-classification": "Personal",
+            "description": "FR-402: Polygon, LineString, Point, or absent in the contract; `area-scan` requires a valid Polygon (checked by the service)."
+          },
+          "sweepWidthM": {
+            "type": "number",
+            "x-classification": "Internal",
+            "exclusiveMinimum": 0
+          },
+          "instructions": {
+            "type": "string",
+            "x-classification": "Personal",
+            "minLength": 0,
+            "maxLength": 2000
+          },
+          "requestId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal",
+            "description": "Client-generated idempotency key; a repeated `requestId` returns the original result."
+          }
+        }
+      },
+      "EditTaskRequest": {
+        "description": "Body of `PATCH /v1/tasks/{taskId}` (section 1.16, FR-410). At least one field besides `expectedVersion`.",
+        "type": "object",
+        "required": [
+          "expectedVersion"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "x-classification": "Internal",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "geometry": {
+            "$ref": "common.schema.json#/$defs/GeoJsonGeometry",
+            "x-classification": "Personal",
+            "description": "FR-402: Polygon, LineString, Point, or absent in the contract; `area-scan` requires a valid Polygon (checked by the service)."
+          },
+          "sweepWidthM": {
+            "type": "number",
+            "x-classification": "Internal",
+            "exclusiveMinimum": 0
+          },
+          "instructions": {
+            "type": "string",
+            "x-classification": "Personal",
+            "minLength": 0,
+            "maxLength": 2000
+          },
+          "expectedVersion": {
+            "type": "integer",
+            "x-classification": "Internal",
+            "minimum": 0,
+            "description": "ADR-0015 rule 2: the version the caller last saw."
+          }
+        }
+      },
+      "CloseTaskRequest": {
+        "description": "Body of `POST /v1/tasks/{taskId}/close` (section 1.16).",
+        "type": "object",
+        "required": [
+          "expectedVersion"
+        ],
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "x-classification": "Internal",
+            "minimum": 0,
+            "description": "ADR-0015 rule 2: the version the caller last saw."
+          }
+        }
+      },
+      "SuspendTaskRequest": {
+        "description": "Body of `POST /v1/tasks/{taskId}/suspend` (section 1.16).",
+        "type": "object",
+        "required": [
+          "expectedVersion"
+        ],
+        "properties": {
+          "reason": {
+            "type": "string",
+            "x-classification": "Personal",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "expectedVersion": {
+            "type": "integer",
+            "x-classification": "Internal",
+            "minimum": 0,
+            "description": "ADR-0015 rule 2: the version the caller last saw."
+          }
+        }
+      },
+      "AssignTaskRequest": {
+        "description": "Body of `POST /v1/tasks/{taskId}/assignments` (section 1.17).",
+        "type": "object",
+        "required": [
+          "assignee",
+          "expectedVersion"
+        ],
+        "properties": {
+          "assignee": {
+            "$ref": "#/$defs/AssignmentAssignee",
+            "x-classification": "Internal"
+          },
+          "expectedVersion": {
+            "type": "integer",
+            "x-classification": "Internal",
+            "minimum": 0,
+            "description": "ADR-0015 rule 2: the version the caller last saw."
+          }
+        }
+      },
+      "CancelAssignmentRequest": {
+        "description": "Body of `POST /v1/assignments/{assignmentId}/cancel` (section 1.17); `expectedVersion` is the task version.",
+        "type": "object",
+        "required": [
+          "expectedVersion"
+        ],
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "x-classification": "Internal",
+            "minimum": 0,
+            "description": "ADR-0015 rule 2: the version the caller last saw."
+          }
+        }
+      },
+      "RespondToAssignmentRequest": {
+        "description": "Body of `POST /v1/assignments/{assignmentId}/response` (section 1.17); `expectedVersion` is the task version.",
+        "type": "object",
+        "required": [
+          "accept",
+          "expectedVersion"
+        ],
+        "properties": {
+          "accept": {
+            "type": "boolean",
+            "x-classification": "Internal"
+          },
+          "reason": {
+            "type": "string",
+            "x-classification": "Personal",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "expectedVersion": {
+            "type": "integer",
+            "x-classification": "Internal",
+            "minimum": 0,
+            "description": "ADR-0015 rule 2: the version the caller last saw."
+          }
+        }
+      },
+      "ReportOutcomeRequest": {
+        "description": "Body of `POST /v1/assignments/{assignmentId}/outcome` (section 1.17); `expectedVersion` is the task version.",
+        "type": "object",
+        "required": [
+          "outcome",
+          "expectedVersion"
+        ],
+        "properties": {
+          "outcome": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Internal",
+            "description": "`completed`, `partially-completed`, `not-completed`."
+          },
+          "reason": {
+            "type": "string",
+            "x-classification": "Personal",
+            "minLength": 1,
+            "maxLength": 1000,
+            "description": "Required for `partially-completed` and `not-completed` (checked by the service)."
+          },
+          "expectedVersion": {
+            "type": "integer",
+            "x-classification": "Internal",
+            "minimum": 0,
+            "description": "ADR-0015 rule 2: the version the caller last saw."
+          }
+        }
+      },
+      "TaskGeometryInvalidData": {
+        "description": "`data` of `422 task.geometry-invalid` (section 1.16).",
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "properties": {
+          "detail": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Internal",
+            "description": "`self-intersection`, `zero-area`, `wrong-type`."
           }
         }
       }
@@ -5212,5 +6248,7 @@ export const liveMessageVariants: Readonly<Record<string, string>> = {
   "coverage.gaps.v1": "LiveMessageCoverageGaps",
   "subject.updated.v1": "LiveMessageSubjectUpdated",
   "reference-point.upserted.v1": "LiveMessageReferencePointUpserted",
-  "log.entry-added.v1": "LiveMessageLogEntryAdded"
+  "log.entry-added.v1": "LiveMessageLogEntryAdded",
+  "team.upserted.v1": "LiveMessageTeamUpserted",
+  "task.upserted.v1": "LiveMessageTaskUpserted"
 };

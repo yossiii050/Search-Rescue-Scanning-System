@@ -71,7 +71,7 @@ export function applyTelemetrySnapshot(
   return withParticipants(data, next);
 }
 
-/** Replace what the operations snapshot owns: the incident and the participant summaries. */
+/** Replace what the operations snapshot owns: incident, participants, reference points, subjects, teams, and tasks. */
 export function applyOperationsSnapshot(
   data: IncidentData,
   snapshot: OperationsSnapshot,
@@ -100,6 +100,10 @@ export function applyOperationsSnapshot(
   const referencePointIds = (snapshot.referencePoints ?? []).map((rp) => rp.referencePointId);
   const subjects = Object.fromEntries((snapshot.subjects ?? []).map((s) => [s.subjectId, s]));
   const subjectIds = (snapshot.subjects ?? []).map((s) => s.subjectId);
+  const teams = Object.fromEntries((snapshot.teams ?? []).map((team) => [team.teamId, team]));
+  const teamIds = (snapshot.teams ?? []).map((team) => team.teamId);
+  const tasks = Object.fromEntries((snapshot.tasks ?? []).map((task) => [task.taskId, task]));
+  const taskIds = (snapshot.tasks ?? []).map((task) => task.taskId);
   return {
     ...withParticipants(data, next),
     incident: snapshot.incident,
@@ -107,6 +111,10 @@ export function applyOperationsSnapshot(
     referencePointIds,
     subjects,
     subjectIds,
+    teams,
+    teamIds,
+    tasks,
+    taskIds,
     liveLogEntries: [],
     operationsSnapshotCount: data.operationsSnapshotCount + 1,
   };
@@ -147,11 +155,12 @@ export function applyMessage(data: IncidentData, message: AnyLiveMessage): Incid
       }));
     }
     case 'participant.upserted.v1':
-      return updateParticipant(data, message.data.participationId, (p) => ({
-        ...p,
-        summary: message.data,
-      }));
+      return updateParticipant(data, message.data.participationId, (p) => {
+        if (p.summary && message.data.version < p.summary.version) return p;
+        return { ...p, summary: message.data };
+      });
     case 'incident.updated.v1':
+      if (data.incident && message.data.version < data.incident.version) return data;
       return { ...data, incident: message.data };
     case 'reference-point.upserted.v1': {
       const rp = message.data;
@@ -174,6 +183,22 @@ export function applyMessage(data: IncidentData, message: AnyLiveMessage): Incid
           ? data.subjectIds
           : [...data.subjectIds, subject.subjectId];
       return { ...data, subjects, subjectIds };
+    }
+    case 'team.upserted.v1': {
+      const team = message.data;
+      const current = data.teams[team.teamId];
+      if (current && team.version < current.version) return data;
+      const teams = { ...data.teams, [team.teamId]: team };
+      const teamIds = team.teamId in data.teams ? data.teamIds : [...data.teamIds, team.teamId];
+      return { ...data, teams, teamIds };
+    }
+    case 'task.upserted.v1': {
+      const task = message.data;
+      const current = data.tasks[task.taskId];
+      if (current && task.version < current.version) return data;
+      const tasks = { ...data.tasks, [task.taskId]: task };
+      const taskIds = task.taskId in data.tasks ? data.taskIds : [...data.taskIds, task.taskId];
+      return { ...data, tasks, taskIds };
     }
     case 'log.entry-added.v1': {
       const entry = message.data;

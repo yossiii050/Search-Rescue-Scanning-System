@@ -16,9 +16,11 @@ import {
   buildCoverageGroupLayers,
   buildParticipantLayers,
   buildParticipantRawTrackLayers,
+  buildPolygonDraftLayers,
   buildReferencePointLayers,
   buildSearchAreaLayers,
   type CoverageGroupLayers,
+  type PolygonDraftPreview,
 } from '../model/deck-layers';
 import { createIconAtlas, type IconAtlas } from '../model/icon-atlas';
 import { pickedParticipantId } from '../model/picking';
@@ -33,11 +35,14 @@ export function DeckLayers({
   layers,
   clock,
   onSelect,
+  draftPolygon,
 }: {
   layers: readonly LayerDescriptor[];
   clock: Clock;
   /** Called with the participant a click picked, or `undefined` for a click on bare map. */
   onSelect?: ((participationId: string | undefined) => void) | undefined;
+  /** Optional in-progress polygon draft rendered above operational layers (S6-20). */
+  draftPolygon?: PolygonDraftPreview | undefined;
 }) {
   const { t, i18n } = useTranslation();
   const language = i18n.resolvedLanguage ?? i18n.language;
@@ -55,6 +60,7 @@ export function DeckLayers({
   const atlas = useRef<IconAtlas | undefined>(undefined);
   const frame = useRef<number | undefined>(undefined);
   const latest = useRef(layers);
+  const latestDraft = useRef(draftPolygon);
   const onSelectRef = useRef(onSelect);
   useEffect(() => {
     onSelectRef.current = onSelect;
@@ -77,6 +83,7 @@ export function DeckLayers({
 
   useEffect(() => {
     latest.current = layers;
+    latestDraft.current = draftPolygon;
     const markers: ParticipantMarker[] = layers.flatMap((layer) =>
       layer.kind === 'participants' ? layer.markers : [],
     );
@@ -119,58 +126,62 @@ export function DeckLayers({
         // All normal coverage first, then low-accuracy coverage, which is drawn only where there is no normal coverage.
         return [...built.flatMap((b) => b.normal), ...built.flatMap((b) => b.lowAccuracy)];
       };
-      overlay.setProps({
-        layers: latest.current.flatMap((layer) => {
-          switch (layer.kind) {
-            case 'search-area':
-              return still(layer, () => buildSearchAreaLayers(layer, area));
-            case 'coverage-gaps':
-              return still(layer, () => buildCoverageGapsLayers(layer, area));
-            case 'coverage':
-              return coverage(layer);
-            case 'raw-tracks': {
-              if (!iconAtlas) return [];
-              const seen = new Set<string>();
-              const built = layer.tracks.flatMap((track) => {
-                seen.add(track.participationId);
-                const cached = rawTrackCache.current.get(track.participationId);
-                if (cached && cached.track === track && cached.terrain === terrain.current) {
-                  return cached.layers;
-                }
-                const next = buildParticipantRawTrackLayers(track, { ...area, atlas: iconAtlas });
-                rawTrackCache.current.set(track.participationId, {
-                  track,
-                  terrain: terrain.current,
-                  layers: next,
-                });
-                return next;
-              });
-              for (const id of rawTrackCache.current.keys()) {
-                if (!seen.has(id)) rawTrackCache.current.delete(id);
+      const operationalLayers = latest.current.flatMap((layer) => {
+        switch (layer.kind) {
+          case 'search-area':
+            return still(layer, () => buildSearchAreaLayers(layer, area));
+          case 'coverage-gaps':
+            return still(layer, () => buildCoverageGapsLayers(layer, area));
+          case 'coverage':
+            return coverage(layer);
+          case 'raw-tracks': {
+            if (!iconAtlas) return [];
+            const seen = new Set<string>();
+            const built = layer.tracks.flatMap((track) => {
+              seen.add(track.participationId);
+              const cached = rawTrackCache.current.get(track.participationId);
+              if (cached && cached.track === track && cached.terrain === terrain.current) {
+                return cached.layers;
               }
-              return built;
+              const next = buildParticipantRawTrackLayers(track, { ...area, atlas: iconAtlas });
+              rawTrackCache.current.set(track.participationId, {
+                track,
+                terrain: terrain.current,
+                layers: next,
+              });
+              return next;
+            });
+            for (const id of rawTrackCache.current.keys()) {
+              if (!seen.has(id)) rawTrackCache.current.delete(id);
             }
-            case 'reference-points':
-              return iconAtlas
-                ? stillBy(`${layer.id}:${language}`, layer, () =>
-                    buildReferencePointLayers(layer, {
-                      ...area,
-                      atlas: iconAtlas,
-                      typeLabel: (code) => codeLabel(t, 'type', code),
-                    }),
-                  )
-                : [];
-            case 'participants':
-              return iconAtlas
-                ? buildParticipantLayers({
-                    descriptor: layer,
-                    positions,
+            return built;
+          }
+          case 'reference-points':
+            return iconAtlas
+              ? stillBy(`${layer.id}:${language}`, layer, () =>
+                  buildReferencePointLayers(layer, {
                     ...area,
                     atlas: iconAtlas,
-                  })
-                : [];
-          }
-        }),
+                    typeLabel: (code) => codeLabel(t, 'type', code),
+                  }),
+                )
+              : [];
+          case 'participants':
+            return iconAtlas
+              ? buildParticipantLayers({
+                  descriptor: layer,
+                  positions,
+                  ...area,
+                  atlas: iconAtlas,
+                })
+              : [];
+        }
+      });
+      const draftLayers = latestDraft.current
+        ? buildPolygonDraftLayers(latestDraft.current, area)
+        : [];
+      overlay.setProps({
+        layers: [...operationalLayers, ...draftLayers],
       });
       for (const key of stillLayers.current.keys()) {
         if (key.startsWith('coverage:') && !coverageKeys.has(key)) stillLayers.current.delete(key); // a participation that is gone
@@ -188,7 +199,7 @@ export function DeckLayers({
     return () => {
       map?.off('idle', redraw);
     };
-  }, [layers, animator, clock, overlay, map, t, language]);
+  }, [layers, draftPolygon, animator, clock, overlay, map, t, language]);
 
   useEffect(
     () => () => {

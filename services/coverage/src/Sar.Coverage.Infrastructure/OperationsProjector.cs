@@ -21,6 +21,7 @@ internal sealed partial class OperationsProjector(CoverageDbContext db, IOptions
 {
     public const string IncidentUpdated = "sar.operations.incident-updated.v1";
     public const string ParticipationUpserted = "sar.operations.participation-upserted.v1";
+    public const string TaskUpserted = "sar.operations.task-upserted.v1";
 
     public async ValueTask ProjectAsync(EventEnvelope envelope, CancellationToken cancellationToken)
     {
@@ -40,6 +41,13 @@ internal sealed partial class OperationsProjector(CoverageDbContext db, IOptions
                 if (TryRead<ParticipationUpsertedData>(envelope) is { } participation)
                 {
                     await ApplyAsync(envelope, participation, cancellationToken).ConfigureAwait(false);
+                }
+
+                break;
+            case TaskUpserted:
+                if (TryRead<IncidentTask>(envelope) is { } task)
+                {
+                    await ApplyAsync(envelope, task, cancellationToken).ConfigureAwait(false);
                 }
 
                 break;
@@ -131,6 +139,13 @@ internal sealed partial class OperationsProjector(CoverageDbContext db, IOptions
             return;
         }
 
+        var attributionChanged = row.TeamId != data.TeamId || row.TaskId != data.TaskId;
+        if (attributionChanged)
+        {
+            // ADR-0024 rule 17: the attribution changes from the event time; segments that started earlier keep theirs (FR-313 AC 2).
+            row.AttributionHistory = [.. row.AttributionHistory, new AttributionEntry(row.AttributionHistory.Count > 0 && row.AttributionHistory[^1].From > envelope.Time ? row.AttributionHistory[^1].From : envelope.Time, data.TeamId, data.TaskId)];
+        }
+
         row.IncidentId = envelope.IncidentId;
         row.TeamId = data.TeamId;
         row.TaskId = data.TaskId;
@@ -142,7 +157,84 @@ internal sealed partial class OperationsProjector(CoverageDbContext db, IOptions
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
         await MarkWindowChangeAsync(row, oldWindows, cancellationToken).ConfigureAwait(false);
+        if (attributionChanged)
+        {
+            await MarkAttributionChangeAsync(row, envelope.Time, cancellationToken).ConfigureAwait(false);
+        }
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// A task: its current area and sweep-width history (ADR-0024 rule 17). A change marks no bucket, so recorded items never change (FR-410 AC 2); the
+    /// statistics of the task are recomputed by the next cycle against the new area.
+    /// </summary>
+    private async Task ApplyAsync(EventEnvelope envelope, IncidentTask data, CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        if (!await MarkProcessedAsync(envelope.Id, cancellationToken).ConfigureAwait(false))
+        {
+            return;
+        }
+
+        var row = await db.Tasks.SingleOrDefaultAsync(t => t.Id == data.TaskId, cancellationToken).ConfigureAwait(false);
+        if (row is null)
+        {
+            row = new TaskRow { Id = data.TaskId };
+            db.Tasks.Add(row);
+        }
+        else if (row.Version >= data.Version)
+        {
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        row.IncidentId = envelope.IncidentId;
+        row.Version = data.Version;
+        row.GeometryJson = data.Geometry is { ValueKind: JsonValueKind.Object } geometry && geometry.TryGetProperty("type", out var type) && type.GetString() == "Polygon"
+            ? geometry.GetRawText()
+            : null;
+        var widthChanged = row.SweepWidthHistory.Count == 0 || row.SweepWidthHistory[^1].SweepWidthM != data.SweepWidthM;
+        if (widthChanged)
+        {
+            // Entries stay in ascending time order, which the lookup relies on, even for an event whose time is earlier than the last entry.
+            var from = row.SweepWidthHistory.Count > 0 && row.SweepWidthHistory[^1].From > envelope.Time ? row.SweepWidthHistory[^1].From : envelope.Time;
+            row.SweepWidthHistory = [.. row.SweepWidthHistory, new SweepWidthEntry(from, data.SweepWidthM)];
+        }
+
+        if (!await db.Aggregates.AnyAsync(a => a.IncidentId == envelope.IncidentId, cancellationToken).ConfigureAwait(false))
+        {
+            db.Aggregates.Add(new AggregateRow { IncidentId = envelope.IncidentId });
+        }
+
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE aggregates SET needs_refresh = true WHERE incident_id = {envelope.IncidentId}", cancellationToken).ConfigureAwait(false);
+        if (widthChanged)
+        {
+            // A new width applies to segments that start after the event time (FR-601 AC 1): the buckets of the participations that work on the task are recomputed from there on.
+            var working = await db.Participations.Where(p => p.IncidentId == envelope.IncidentId && p.AttributionHistory.Any()).ToListAsync(cancellationToken).ConfigureAwait(false);
+            foreach (var participation in working.Where(p => p.AttributionHistory.Any(a => a.TaskId == data.TaskId)))
+            {
+                await MarkAttributionChangeAsync(participation, envelope.Time, cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// A new attribution applies to segments that start at or after the event time (ADR-0024 rule 17): the buckets from there to the latest stored point
+    /// are recomputed, so points that arrived before this event are attributed correctly. Earlier buckets are not touched (FR-313 AC 2).
+    /// </summary>
+    private async Task MarkAttributionChangeAsync(ParticipationRow row, DateTimeOffset from, CancellationToken cancellationToken)
+    {
+        var latestPoint = await db.TrackPoints.Where(p => p.ParticipationId == row.Id).MaxAsync(p => (DateTimeOffset?)p.DeviceTime, cancellationToken).ConfigureAwait(false);
+        if (latestPoint is null || latestPoint.Value < from)
+        {
+            return;
+        }
+
+        var buckets = DirtyRange.ForWindowChange(from, latestPoint.Value, options.Value.BucketSeconds);
+        await DirtyBuckets.MarkAsync(db, row.IncidentId, row.Id, buckets, time.GetUtcNow(), time.GetUtcNow(), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>A change of the collection windows marks every bucket that overlaps a changed window (rule 8); an open window extends to the latest stored point.</summary>

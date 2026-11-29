@@ -11,6 +11,7 @@ import { EventLogPanel } from '../event-log';
 import { IncidentStoreProvider, type IncidentState, type IncidentStore } from '../incident-state';
 import { IncidentDetailsPanel, IncidentLifecyclePanel, ReferencePointsPanel } from '../incidents';
 import { SubjectsPanel } from '../panels';
+import { TeamsPanel } from '../teams';
 
 describe('Closed incident read-only enforcement across all panels (S5-18 AC 2, FR-214 AC 1)', () => {
   test('every edit, add, resolve, end-search, close, and log-write action is hidden on a closed incident', async () => {
@@ -45,6 +46,20 @@ describe('Closed incident read-only enforcement across all panels (S5-18 AC 2, F
         },
       },
       subjectIds: ['sub-1'],
+      teams: {
+        'team-1': {
+          teamId: 'team-1',
+          incidentId: 'inc-closed',
+          name: 'Alpha',
+          supervisionMode: 'team-leader',
+          invitations: [],
+          createdAt: '2026-11-28T08:00:00.000Z',
+          version: 1,
+        },
+      },
+      teamIds: ['team-1'],
+      tasks: {},
+      taskIds: [],
       liveLogEntries: [],
       operationsSnapshotCount: 1,
       coverage: undefined,
@@ -105,6 +120,8 @@ describe('Closed incident read-only enforcement across all panels (S5-18 AC 2, F
       'accountability.view',
       'incidents.close',
       'incidents.close.override',
+      'teams.manage',
+      'teams.invite',
     ];
 
     renderWithLocale(
@@ -115,6 +132,7 @@ describe('Closed incident read-only enforcement across all panels (S5-18 AC 2, F
             <IncidentDetailsPanel />
             <ReferencePointsPanel />
             <SubjectsPanel />
+            <TeamsPanel />
             <EventLogPanel />
           </IncidentStoreProvider>
         </CommandsProvider>
@@ -136,6 +154,10 @@ describe('Closed incident read-only enforcement across all panels (S5-18 AC 2, F
       'Resolve',
       'Add entry',
       'Correct',
+      'New team',
+      'Rename',
+      'Appoint leader',
+      'Invite',
     ]) {
       expect(screen.queryByRole('button', { name: label })).not.toBeInTheDocument();
     }

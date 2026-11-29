@@ -28,6 +28,10 @@ tags:
     description: End search, accountability, close (ICD-004 section 1.11)
   - name: EventLog
     description: Incident event log (ICD-004 section 1.12)
+  - name: Teams
+    description: Teams and invitations (ICD-004 section 1.15)
+  - name: Tasks
+    description: Tasks and assignments (ICD-004 sections 1.16, 1.17)
 security:
   - bearerAuth: []
 paths:
@@ -1087,6 +1091,1031 @@ paths:
         '422':
           description: '`incident.not-open`: the incident is closed (FR-214 AC 1).'
           content: *id003
+  /v1/participations/{participationId}/approve:
+    post:
+      tags: [Participations]
+      operationId: approveParticipation
+      summary: Approve a pending participation
+      description: 'FR-305 AC 3. Requires `participants.approve`. `422 participation.not-pending`. Sprint 6 (ICD-004 v0.5).'
+      parameters:
+        - name: participationId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/operations.schema.json#/$defs/ApproveParticipationRequest
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/operations.schema.json#/$defs/Participation
+        '400':
+          description: 'Malformed body. `reasonCode`: `request.schema-invalid`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: 'Not found. `reasonCode`: `participation.not-found`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '409':
+          description: '`expectedVersion` differs from the current version (`concurrency.version-conflict`, ADR-0015 rule 3) or another conflict named in the description.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '422':
+          description: 'Rule violation; see the description for the `reasonCode` values.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+
+  /v1/participations/{participationId}/reject:
+    post:
+      tags: [Participations]
+      operationId: rejectParticipation
+      summary: Reject a pending participation
+      description: 'FR-305 AC 5. Requires `participants.approve`. `422 participation.not-pending`. Sprint 6 (ICD-004 v0.5).'
+      parameters:
+        - name: participationId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/operations.schema.json#/$defs/RejectParticipationRequest
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/operations.schema.json#/$defs/Participation
+        '400':
+          description: 'Malformed body. `reasonCode`: `request.schema-invalid`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: 'Not found. `reasonCode`: `participation.not-found`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '409':
+          description: '`expectedVersion` differs from the current version (`concurrency.version-conflict`, ADR-0015 rule 3) or another conflict named in the description.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '422':
+          description: 'Rule violation; see the description for the `reasonCode` values.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+
+  /v1/participations/{participationId}/release:
+    post:
+      tags: [Participations]
+      operationId: releaseParticipation
+      summary: Release a participation
+      description: 'FR-318. Requires `participants.release`. `422 participation.terminal`. Sprint 6 (ICD-004 v0.5).'
+      parameters:
+        - name: participationId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/operations.schema.json#/$defs/ReleaseParticipationRequest
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/operations.schema.json#/$defs/Participation
+        '400':
+          description: 'Malformed body. `reasonCode`: `request.schema-invalid`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: 'Not found. `reasonCode`: `participation.not-found`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '409':
+          description: '`expectedVersion` differs from the current version (`concurrency.version-conflict`, ADR-0015 rule 3) or another conflict named in the description.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '422':
+          description: 'Rule violation; see the description for the `reasonCode` values.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+
+  /v1/participations/{participationId}/remove:
+    post:
+      tags: [Participations]
+      operationId: removeParticipation
+      summary: Remove a participation
+      description: 'FR-319. Requires `participants.remove`. `422 participation.terminal`. Sprint 6 (ICD-004 v0.5).'
+      parameters:
+        - name: participationId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/operations.schema.json#/$defs/RemoveParticipationRequest
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/operations.schema.json#/$defs/Participation
+        '400':
+          description: 'Malformed body. `reasonCode`: `request.schema-invalid`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: 'Not found. `reasonCode`: `participation.not-found`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '409':
+          description: '`expectedVersion` differs from the current version (`concurrency.version-conflict`, ADR-0015 rule 3) or another conflict named in the description.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '422':
+          description: 'Rule violation; see the description for the `reasonCode` values.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+
+  /v1/participations/{participationId}/accounted-for:
+    post:
+      tags: [Participations]
+      operationId: markParticipationAccountedFor
+      summary: Mark a removed participation accounted for
+      description: 'FR-212 AC 2. Requires `participants.remove`. `422 participation.not-removed`, `422 participation.already-accounted-for`. Sprint 6 (ICD-004 v0.5).'
+      parameters:
+        - name: participationId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/operations.schema.json#/$defs/MarkAccountedForRequest
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/operations.schema.json#/$defs/Participation
+        '400':
+          description: 'Malformed body. `reasonCode`: `request.schema-invalid`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: 'Not found. `reasonCode`: `participation.not-found`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '409':
+          description: '`expectedVersion` differs from the current version (`concurrency.version-conflict`, ADR-0015 rule 3) or another conflict named in the description.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '422':
+          description: 'Rule violation; see the description for the `reasonCode` values.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+
+  /v1/participations/{participationId}/team:
+    put:
+      tags: [Teams]
+      operationId: changeParticipationTeam
+      summary: Move a participation into, between, or out of teams
+      description: 'FR-313. Requires `teams.manage`. `422 participation.casual-must-stay-in-team`, `422 participation.not-approved`. Sprint 6 (ICD-004 v0.5).'
+      parameters:
+        - name: participationId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/operations.schema.json#/$defs/ChangeParticipationTeamRequest
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/operations.schema.json#/$defs/Participation
+        '400':
+          description: 'Malformed body. `reasonCode`: `request.schema-invalid`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: 'Not found. `reasonCode`: `participation.not-found`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '409':
+          description: '`expectedVersion` differs from the current version (`concurrency.version-conflict`, ADR-0015 rule 3) or another conflict named in the description.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '422':
+          description: 'Rule violation; see the description for the `reasonCode` values.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+
+  /v1/incidents/{incidentId}/teams:
+    post:
+      tags: [Teams]
+      operationId: createTeam
+      summary: Create a team
+      description: 'FR-309. Requires `teams.manage`. `409 team.name-taken`. Sprint 6 (ICD-004 v0.5).'
+      parameters:
+        - name: incidentId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/operations.schema.json#/$defs/CreateTeamRequest
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/operations.schema.json#/$defs/Team
+        '400':
+          description: 'Malformed body. `reasonCode`: `request.schema-invalid`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: 'Not found. `reasonCode`: `incident.not-found`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '409':
+          description: '`expectedVersion` differs from the current version (`concurrency.version-conflict`, ADR-0015 rule 3) or another conflict named in the description.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '422':
+          description: 'Rule violation; see the description for the `reasonCode` values.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+
+  /v1/teams/{teamId}:
+    patch:
+      tags: [Teams]
+      operationId: editTeam
+      summary: Rename a team or set its supervision mode
+      description: 'FR-314 AC 3. Requires `teams.manage`. `409 team.name-taken`. Sprint 6 (ICD-004 v0.5).'
+      parameters:
+        - name: teamId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/operations.schema.json#/$defs/EditTeamRequest
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/operations.schema.json#/$defs/Team
+        '400':
+          description: 'Malformed body. `reasonCode`: `request.schema-invalid`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: 'Not found. `reasonCode`: `team.not-found`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '409':
+          description: '`expectedVersion` differs from the current version (`concurrency.version-conflict`, ADR-0015 rule 3) or another conflict named in the description.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '422':
+          description: 'Rule violation; see the description for the `reasonCode` values.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+
+  /v1/teams/{teamId}/leader:
+    put:
+      tags: [Teams]
+      operationId: appointTeamLeader
+      summary: Appoint or replace the Team Leader
+      description: 'FR-309, FR-314. Requires `teams.manage`. `422 team.leader-not-qualified`, `409 team.leader-already-appointed`, `422 team.member-of-other-team`. Sprint 6 (ICD-004 v0.5).'
+      parameters:
+        - name: teamId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/operations.schema.json#/$defs/AppointLeaderRequest
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/operations.schema.json#/$defs/Team
+        '400':
+          description: 'Malformed body. `reasonCode`: `request.schema-invalid`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: 'Not found. `reasonCode`: `team.not-found`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '409':
+          description: '`expectedVersion` differs from the current version (`concurrency.version-conflict`, ADR-0015 rule 3) or another conflict named in the description.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '422':
+          description: 'Rule violation; see the description for the `reasonCode` values.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+
+  /v1/teams/{teamId}/invitations:
+    post:
+      tags: [Teams]
+      operationId: inviteToTeam
+      summary: Invite a participation to a team
+      description: 'FR-310. Requires `teams.invite`. `422 team.member-of-other-team`, `409 team.invitation-pending`, `422 participation.not-approved`. Sprint 6 (ICD-004 v0.5).'
+      parameters:
+        - name: teamId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/operations.schema.json#/$defs/InviteToTeamRequest
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/operations.schema.json#/$defs/Team
+        '400':
+          description: 'Malformed body. `reasonCode`: `request.schema-invalid`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: 'Not found. `reasonCode`: `team.not-found`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '409':
+          description: '`expectedVersion` differs from the current version (`concurrency.version-conflict`, ADR-0015 rule 3) or another conflict named in the description.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '422':
+          description: 'Rule violation; see the description for the `reasonCode` values.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+
+  /v1/team-invitations/{invitationId}/response:
+    post:
+      tags: [Teams]
+      operationId: respondToTeamInvitation
+      summary: Accept or decline a team invitation
+      description: 'FR-310 AC 1-3. `incidents.join` on an owned participation (mobile sprint) or `simulation.manage` (scope E). `404 team-invitation.not-found`. Sprint 6 (ICD-004 v0.5).'
+      parameters:
+        - name: invitationId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/operations.schema.json#/$defs/RespondToInvitationRequest
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/operations.schema.json#/$defs/Team
+        '400':
+          description: 'Malformed body. `reasonCode`: `request.schema-invalid`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: 'Not found. `reasonCode`: `team-invitation.not-found`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '409':
+          description: '`expectedVersion` differs from the current version (`concurrency.version-conflict`, ADR-0015 rule 3) or another conflict named in the description.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '422':
+          description: 'Rule violation; see the description for the `reasonCode` values.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+
+  /v1/incidents/{incidentId}/tasks:
+    post:
+      tags: [Tasks]
+      operationId: createTask
+      summary: Create a task
+      description: 'FR-401, FR-402. Requires `tasks.manage`. `422 task.geometry-invalid`, `422 task.sweep-width-out-of-range`, `422 incident.not-accepting-tasks`. Sprint 6 (ICD-004 v0.5).'
+      parameters:
+        - name: incidentId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/operations.schema.json#/$defs/CreateTaskRequest
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/operations.schema.json#/$defs/IncidentTask
+        '400':
+          description: 'Malformed body. `reasonCode`: `request.schema-invalid`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: 'Not found. `reasonCode`: `incident.not-found`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '409':
+          description: '`expectedVersion` differs from the current version (`concurrency.version-conflict`, ADR-0015 rule 3) or another conflict named in the description.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '422':
+          description: 'Rule violation; see the description for the `reasonCode` values.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+
+  /v1/tasks/{taskId}:
+    patch:
+      tags: [Tasks]
+      operationId: editTask
+      summary: 'Re-task: name, geometry, sweep width, instructions'
+      description: 'FR-410. Requires `tasks.manage`. `422 task.not-active`. Sprint 6 (ICD-004 v0.5).'
+      parameters:
+        - name: taskId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/operations.schema.json#/$defs/EditTaskRequest
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/operations.schema.json#/$defs/IncidentTask
+        '400':
+          description: 'Malformed body. `reasonCode`: `request.schema-invalid`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: 'Not found. `reasonCode`: `task.not-found`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '409':
+          description: '`expectedVersion` differs from the current version (`concurrency.version-conflict`, ADR-0015 rule 3) or another conflict named in the description.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '422':
+          description: 'Rule violation; see the description for the `reasonCode` values.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+
+  /v1/tasks/{taskId}/close:
+    post:
+      tags: [Tasks]
+      operationId: closeTask
+      summary: Close a reported task
+      description: 'FR-412. Requires `tasks.manage`. `422 task.not-reported`. Sprint 6 (ICD-004 v0.5).'
+      parameters:
+        - name: taskId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/operations.schema.json#/$defs/CloseTaskRequest
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/operations.schema.json#/$defs/IncidentTask
+        '400':
+          description: 'Malformed body. `reasonCode`: `request.schema-invalid`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: 'Not found. `reasonCode`: `task.not-found`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '409':
+          description: '`expectedVersion` differs from the current version (`concurrency.version-conflict`, ADR-0015 rule 3) or another conflict named in the description.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '422':
+          description: 'Rule violation; see the description for the `reasonCode` values.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+
+  /v1/tasks/{taskId}/suspend:
+    post:
+      tags: [Tasks]
+      operationId: suspendTask
+      summary: Suspend a task
+      description: 'FR-412. Requires `tasks.manage`. `422 task.not-active`. Sprint 6 (ICD-004 v0.5).'
+      parameters:
+        - name: taskId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/operations.schema.json#/$defs/SuspendTaskRequest
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/operations.schema.json#/$defs/IncidentTask
+        '400':
+          description: 'Malformed body. `reasonCode`: `request.schema-invalid`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: 'Not found. `reasonCode`: `task.not-found`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '409':
+          description: '`expectedVersion` differs from the current version (`concurrency.version-conflict`, ADR-0015 rule 3) or another conflict named in the description.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '422':
+          description: 'Rule violation; see the description for the `reasonCode` values.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+
+  /v1/tasks/{taskId}/assignments:
+    post:
+      tags: [Tasks]
+      operationId: assignTask
+      summary: Assign a task to a team or a participation
+      description: 'FR-403. Requires `tasks.manage`. `422 assignment.assignee-casual`, `422 assignment.assignee-invalid`, `409 assignment.duplicate`. Sprint 6 (ICD-004 v0.5).'
+      parameters:
+        - name: taskId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/operations.schema.json#/$defs/AssignTaskRequest
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/operations.schema.json#/$defs/IncidentTask
+        '400':
+          description: 'Malformed body. `reasonCode`: `request.schema-invalid`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: 'Not found. `reasonCode`: `task.not-found`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '409':
+          description: '`expectedVersion` differs from the current version (`concurrency.version-conflict`, ADR-0015 rule 3) or another conflict named in the description.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '422':
+          description: 'Rule violation; see the description for the `reasonCode` values.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+
+  /v1/assignments/{assignmentId}/cancel:
+    post:
+      tags: [Tasks]
+      operationId: cancelAssignment
+      summary: Cancel an assignment
+      description: 'FR-410. Requires `tasks.manage`. `422 assignment.not-active`. Sprint 6 (ICD-004 v0.5).'
+      parameters:
+        - name: assignmentId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/operations.schema.json#/$defs/CancelAssignmentRequest
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/operations.schema.json#/$defs/IncidentTask
+        '400':
+          description: 'Malformed body. `reasonCode`: `request.schema-invalid`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: 'Not found. `reasonCode`: `assignment.not-found`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '409':
+          description: '`expectedVersion` differs from the current version (`concurrency.version-conflict`, ADR-0015 rule 3) or another conflict named in the description.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '422':
+          description: 'Rule violation; see the description for the `reasonCode` values.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+
+  /v1/assignments/{assignmentId}/response:
+    post:
+      tags: [Tasks]
+      operationId: respondToAssignment
+      summary: Accept or reject an assignment
+      description: 'FR-404. `tasks.respond` (mobile sprint) or `simulation.manage` (scope E). `422 assignment.not-offered`. Sprint 6 (ICD-004 v0.5).'
+      parameters:
+        - name: assignmentId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/operations.schema.json#/$defs/RespondToAssignmentRequest
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/operations.schema.json#/$defs/IncidentTask
+        '400':
+          description: 'Malformed body. `reasonCode`: `request.schema-invalid`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: 'Not found. `reasonCode`: `assignment.not-found`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '409':
+          description: '`expectedVersion` differs from the current version (`concurrency.version-conflict`, ADR-0015 rule 3) or another conflict named in the description.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '422':
+          description: 'Rule violation; see the description for the `reasonCode` values.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+
+  /v1/assignments/{assignmentId}/outcome:
+    post:
+      tags: [Tasks]
+      operationId: reportAssignmentOutcome
+      summary: Report the outcome of an assignment
+      description: 'FR-408. `tasks.respond` (mobile sprint) or `simulation.manage` (scope E). `422 assignment.not-accepted`, `422 assignment.outcome-reason-required`. Sprint 6 (ICD-004 v0.5).'
+      parameters:
+        - name: assignmentId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/operations.schema.json#/$defs/ReportOutcomeRequest
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/operations.schema.json#/$defs/IncidentTask
+        '400':
+          description: 'Malformed body. `reasonCode`: `request.schema-invalid`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: 'Not found. `reasonCode`: `assignment.not-found`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '409':
+          description: '`expectedVersion` differs from the current version (`concurrency.version-conflict`, ADR-0015 rule 3) or another conflict named in the description.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '422':
+          description: 'Rule violation; see the description for the `reasonCode` values.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
 components:
   securitySchemes:
     bearerAuth:

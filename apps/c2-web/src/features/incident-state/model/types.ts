@@ -3,11 +3,13 @@ import type {
   CoverageItem,
   CoverageStats,
   IncidentSummary,
+  IncidentTask,
   LogEntry,
   ParticipantPosition,
   ParticipantSummary,
   ReferencePoint,
   Subject,
+  Team,
 } from '@sar/contracts';
 
 /**
@@ -44,6 +46,14 @@ export interface IncidentData {
   subjects: Readonly<Record<string, Subject>>;
   /** Subject ids in snapshot/arrival order. */
   subjectIds: readonly string[];
+  /** Teams of the incident (ICD-002 v0.7 §4, §5.12, ADR-0024). */
+  teams: Readonly<Record<string, Team>>;
+  /** Team ids in snapshot/arrival order. */
+  teamIds: readonly string[];
+  /** Tasks of the incident, including closed and suspended (ICD-002 v0.7 §4, §5.13, ADR-0024). */
+  tasks: Readonly<Record<string, IncidentTask>>;
+  /** Task ids in snapshot/arrival order. */
+  taskIds: readonly string[];
   /** Live log entries received since the latest operations snapshot (ICD-002 §5.11). */
   liveLogEntries: readonly LogEntry[];
   /** Monotonic count of applied operations snapshots; used by EventLogPanel to reload after resync. */
@@ -59,6 +69,10 @@ export const EMPTY_INCIDENT_DATA: IncidentData = {
   referencePointIds: [],
   subjects: {},
   subjectIds: [],
+  teams: {},
+  teamIds: [],
+  tasks: {},
+  taskIds: [],
   liveLogEntries: [],
   operationsSnapshotCount: 0,
   coverage: undefined,

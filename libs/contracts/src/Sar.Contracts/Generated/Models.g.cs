@@ -112,6 +112,13 @@ namespace Sar.Contracts;
         [JsonPropertyName("phone")]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string? Phone { get; init; }
+
+        /// <summary>
+        /// v0.5: `removed` for a removed participation not yet accounted for.
+        /// </summary>
+        [JsonPropertyName("endReason")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? EndReason { get; init; }
     }
 
     /// <summary>
@@ -130,6 +137,153 @@ namespace Sar.Contracts;
     {
         [JsonPropertyName("unaccounted")]
         public required IReadOnlyList<UnaccountedParticipation> Unaccounted { get; init; }
+    }
+
+    /// <summary>
+    /// Body of `PUT /v1/teams/{teamId}/leader` (section 1.15).
+    /// </summary>
+    public sealed partial record AppointLeaderRequest
+    {
+        [JsonPropertyName("participationId")]
+        public required Guid ParticipationId { get; init; }
+
+        /// <summary>
+        /// Required `true` to replace an existing leader (FR-309 AC 2).
+        /// </summary>
+        [JsonPropertyName("replace")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public bool? Replace { get; init; }
+
+        /// <summary>
+        /// ADR-0015 rule 2: the version the caller last saw.
+        /// </summary>
+        [JsonPropertyName("expectedVersion")]
+        public required long ExpectedVersion { get; init; }
+    }
+
+    /// <summary>
+    /// Body of `POST /v1/participations/{participationId}/approve` (ICD-004 section 1.14).
+    /// </summary>
+    public sealed partial record ApproveParticipationRequest
+    {
+        /// <summary>
+        /// ADR-0015 rule 2: the version the caller last saw.
+        /// </summary>
+        [JsonPropertyName("expectedVersion")]
+        public required long ExpectedVersion { get; init; }
+    }
+
+    /// <summary>
+    /// Assignment inside a task (ICD-004 section 1.17).
+    /// </summary>
+    public sealed partial record Assignment
+    {
+        [JsonPropertyName("assignmentId")]
+        public required Guid AssignmentId { get; init; }
+
+        [JsonPropertyName("assignee")]
+        public required AssignmentAssignee Assignee { get; init; }
+
+        /// <summary>
+        /// `waiting`, `offered`, `accepted`, `rejected`, `reported`, `ended`.
+        /// </summary>
+        [JsonPropertyName("state")]
+        public required string State { get; init; }
+
+        [JsonPropertyName("assignedAt")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset AssignedAt { get; init; }
+
+        /// <summary>
+        /// Actor identifier.
+        /// </summary>
+        [JsonPropertyName("assignedBy")]
+        public required string AssignedBy { get; init; }
+
+        [JsonPropertyName("respondedAt")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public DateTimeOffset? RespondedAt { get; init; }
+
+        [JsonPropertyName("rejectReason")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? RejectReason { get; init; }
+
+        [JsonPropertyName("outcome")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public AssignmentOutcome? Outcome { get; init; }
+
+        [JsonPropertyName("endedAt")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public DateTimeOffset? EndedAt { get; init; }
+
+        /// <summary>
+        /// `cancelled`, `assignee-left`, `task-closed`, `task-suspended`, `search-ended`.
+        /// </summary>
+        [JsonPropertyName("endReason")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? EndReason { get; init; }
+    }
+
+    /// <summary>
+    /// Assignee of an assignment.
+    /// </summary>
+    public sealed partial record AssignmentAssignee
+    {
+        /// <summary>
+        /// `team` (id = teamId) or `participation` (id = participationId).
+        /// </summary>
+        [JsonPropertyName("kind")]
+        public required string Kind { get; init; }
+
+        [JsonPropertyName("id")]
+        public required Guid Id { get; init; }
+    }
+
+    /// <summary>
+    /// Outcome of an assignment (FR-408).
+    /// </summary>
+    public sealed partial record AssignmentOutcome
+    {
+        /// <summary>
+        /// `completed`, `partially-completed`, `not-completed`.
+        /// </summary>
+        [JsonPropertyName("code")]
+        public required string Code { get; init; }
+
+        /// <summary>
+        /// Required for `partially-completed` and `not-completed`.
+        /// </summary>
+        [JsonPropertyName("reason")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Reason { get; init; }
+
+        /// <summary>
+        /// From the coverage read model (ADR-0024 rule 14); absent when unknown.
+        /// </summary>
+        [JsonPropertyName("coveredPct")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public double? CoveredPct { get; init; }
+
+        [JsonPropertyName("reportedAt")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset ReportedAt { get; init; }
+    }
+
+    /// <summary>
+    /// Body of `POST /v1/tasks/{taskId}/assignments` (section 1.17).
+    /// </summary>
+    public sealed partial record AssignTaskRequest
+    {
+        [JsonPropertyName("assignee")]
+        public required AssignmentAssignee Assignee { get; init; }
+
+        /// <summary>
+        /// ADR-0015 rule 2: the version the caller last saw.
+        /// </summary>
+        [JsonPropertyName("expectedVersion")]
+        public required long ExpectedVersion { get; init; }
     }
 
     /// <summary>
@@ -232,6 +386,18 @@ namespace Sar.Contracts;
     }
 
     /// <summary>
+    /// Body of `POST /v1/assignments/{assignmentId}/cancel` (section 1.17); `expectedVersion` is the task version.
+    /// </summary>
+    public sealed partial record CancelAssignmentRequest
+    {
+        /// <summary>
+        /// ADR-0015 rule 2: the version the caller last saw.
+        /// </summary>
+        [JsonPropertyName("expectedVersion")]
+        public required long ExpectedVersion { get; init; }
+    }
+
+    /// <summary>
     /// One effective capability, for UI gating only (ADR-0013 rule 5).
     /// </summary>
     public sealed partial record CapabilityGrant
@@ -277,6 +443,17 @@ namespace Sar.Contracts;
 
         [JsonPropertyName("searchArea")]
         public required SearchAreaLimits SearchArea { get; init; }
+
+        /// <summary>
+        /// v0.5. Initial `area-scan` (FR-402 AC 1). Optional in the v1 schema, always sent by v0.5+ producers.
+        /// </summary>
+        [JsonPropertyName("taskTypes")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public IReadOnlyList<string>? TaskTypes { get; init; }
+
+        [JsonPropertyName("taskSweepWidthM")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public TaskSweepWidthLimits? TaskSweepWidthM { get; init; }
     }
 
     /// <summary>
@@ -319,6 +496,21 @@ namespace Sar.Contracts;
 
         /// <summary>
         /// Optimistic concurrency (ADR-0015 rule 2).
+        /// </summary>
+        [JsonPropertyName("expectedVersion")]
+        public required long ExpectedVersion { get; init; }
+    }
+
+    /// <summary>
+    /// Body of `PUT /v1/participations/{participationId}/team` (section 1.15, FR-313). `teamId` null removes the participation from its team.
+    /// </summary>
+    public sealed partial record ChangeParticipationTeamRequest
+    {
+        [JsonPropertyName("teamId")]
+        public required JsonElement TeamId { get; init; }
+
+        /// <summary>
+        /// ADR-0015 rule 2: the version the caller last saw.
         /// </summary>
         [JsonPropertyName("expectedVersion")]
         public required long ExpectedVersion { get; init; }
@@ -404,6 +596,18 @@ namespace Sar.Contracts;
     {
         [JsonPropertyName("reason")]
         public required string Reason { get; init; }
+    }
+
+    /// <summary>
+    /// Body of `POST /v1/tasks/{taskId}/close` (section 1.16).
+    /// </summary>
+    public sealed partial record CloseTaskRequest
+    {
+        /// <summary>
+        /// ADR-0015 rule 2: the version the caller last saw.
+        /// </summary>
+        [JsonPropertyName("expectedVersion")]
+        public required long ExpectedVersion { get; init; }
     }
 
     /// <summary>
@@ -945,6 +1149,20 @@ namespace Sar.Contracts;
         /// </summary>
         [JsonPropertyName("requestId")]
         public required Guid RequestId { get; init; }
+
+        /// <summary>
+        /// v0.5. `casual`, `trained` (default), `tl-qualified`. A `casual` participation starts in `pending-approval` (FR-305 AC 1-2).
+        /// </summary>
+        [JsonPropertyName("trustLevel")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? TrustLevel { get; init; }
+
+        /// <summary>
+        /// v0.5. Qualification codes (ICD-005 catalog); default empty. Unknown codes are accepted as given.
+        /// </summary>
+        [JsonPropertyName("qualifications")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public IReadOnlyList<string>? Qualifications { get; init; }
     }
 
     /// <summary>
@@ -982,6 +1200,54 @@ namespace Sar.Contracts;
         [JsonPropertyName("circumstances")]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string? Circumstances { get; init; }
+
+        /// <summary>
+        /// Client-generated idempotency key; a repeated `requestId` returns the original result.
+        /// </summary>
+        [JsonPropertyName("requestId")]
+        public required Guid RequestId { get; init; }
+    }
+
+    /// <summary>
+    /// Body of `POST /v1/incidents/{incidentId}/tasks` (section 1.16).
+    /// </summary>
+    public sealed partial record CreateTaskRequest
+    {
+        [JsonPropertyName("name")]
+        public required string Name { get; init; }
+
+        [JsonPropertyName("type")]
+        public required string Type { get; init; }
+
+        /// <summary>
+        /// FR-402: Polygon, LineString, Point, or absent in the contract; `area-scan` requires a valid Polygon (checked by the service).
+        /// </summary>
+        [JsonPropertyName("geometry")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public JsonElement? Geometry { get; init; }
+
+        [JsonPropertyName("sweepWidthM")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public double? SweepWidthM { get; init; }
+
+        [JsonPropertyName("instructions")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Instructions { get; init; }
+
+        /// <summary>
+        /// Client-generated idempotency key; a repeated `requestId` returns the original result.
+        /// </summary>
+        [JsonPropertyName("requestId")]
+        public required Guid RequestId { get; init; }
+    }
+
+    /// <summary>
+    /// Body of `POST /v1/incidents/{incidentId}/teams` (section 1.15).
+    /// </summary>
+    public sealed partial record CreateTeamRequest
+    {
+        [JsonPropertyName("name")]
+        public required string Name { get; init; }
 
         /// <summary>
         /// Client-generated idempotency key; a repeated `requestId` returns the original result.
@@ -1502,6 +1768,60 @@ namespace Sar.Contracts;
     }
 
     /// <summary>
+    /// Body of `PATCH /v1/tasks/{taskId}` (section 1.16, FR-410). At least one field besides `expectedVersion`.
+    /// </summary>
+    public sealed partial record EditTaskRequest
+    {
+        [JsonPropertyName("name")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Name { get; init; }
+
+        /// <summary>
+        /// FR-402: Polygon, LineString, Point, or absent in the contract; `area-scan` requires a valid Polygon (checked by the service).
+        /// </summary>
+        [JsonPropertyName("geometry")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public JsonElement? Geometry { get; init; }
+
+        [JsonPropertyName("sweepWidthM")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public double? SweepWidthM { get; init; }
+
+        [JsonPropertyName("instructions")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Instructions { get; init; }
+
+        /// <summary>
+        /// ADR-0015 rule 2: the version the caller last saw.
+        /// </summary>
+        [JsonPropertyName("expectedVersion")]
+        public required long ExpectedVersion { get; init; }
+    }
+
+    /// <summary>
+    /// Body of `PATCH /v1/teams/{teamId}` (section 1.15). At least one of `name`, `supervisionMode`.
+    /// </summary>
+    public sealed partial record EditTeamRequest
+    {
+        [JsonPropertyName("name")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Name { get; init; }
+
+        /// <summary>
+        /// `team-leader` or `c2`.
+        /// </summary>
+        [JsonPropertyName("supervisionMode")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? SupervisionMode { get; init; }
+
+        /// <summary>
+        /// ADR-0015 rule 2: the version the caller last saw.
+        /// </summary>
+        [JsonPropertyName("expectedVersion")]
+        public required long ExpectedVersion { get; init; }
+    }
+
+    /// <summary>
     /// Body of `POST /v1/incidents/{incidentId}/end-search` (ICD-004 section 1.11).
     /// </summary>
     public sealed partial record EndSearchRequest
@@ -1720,6 +2040,93 @@ namespace Sar.Contracts;
     }
 
     /// <summary>
+    /// Task as returned by the operations API and carried by `task-upserted` (ICD-004 section 1.16).
+    /// </summary>
+    public sealed partial record IncidentTask
+    {
+        [JsonPropertyName("taskId")]
+        public required Guid TaskId { get; init; }
+
+        [JsonPropertyName("incidentId")]
+        public required Guid IncidentId { get; init; }
+
+        [JsonPropertyName("name")]
+        public required string Name { get; init; }
+
+        /// <summary>
+        /// `taskTypes` catalog.
+        /// </summary>
+        [JsonPropertyName("type")]
+        public required string Type { get; init; }
+
+        /// <summary>
+        /// FR-402: Polygon, LineString, Point, or absent in the contract; `area-scan` requires a valid Polygon (checked by the service).
+        /// </summary>
+        [JsonPropertyName("geometry")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public JsonElement? Geometry { get; init; }
+
+        [JsonPropertyName("sweepWidthM")]
+        public required double SweepWidthM { get; init; }
+
+        [JsonPropertyName("instructions")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Instructions { get; init; }
+
+        /// <summary>
+        /// `created`, `assigned`, `accepted`, `in-progress`, `reported`, `closed`, `suspended` (FR-407).
+        /// </summary>
+        [JsonPropertyName("state")]
+        public required string State { get; init; }
+
+        /// <summary>
+        /// FR-401 AC 3 warning.
+        /// </summary>
+        [JsonPropertyName("extendsBeyondSearchArea")]
+        public required bool ExtendsBeyondSearchArea { get; init; }
+
+        [JsonPropertyName("queue")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public TaskQueue? Queue { get; init; }
+
+        /// <summary>
+        /// Ended assignments stay in the list.
+        /// </summary>
+        [JsonPropertyName("assignments")]
+        public required IReadOnlyList<Assignment> Assignments { get; init; }
+
+        [JsonPropertyName("createdAt")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset CreatedAt { get; init; }
+
+        /// <summary>
+        /// Actor identifier.
+        /// </summary>
+        [JsonPropertyName("createdBy")]
+        public required string CreatedBy { get; init; }
+
+        [JsonPropertyName("closedAt")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public DateTimeOffset? ClosedAt { get; init; }
+
+        [JsonPropertyName("suspendedAt")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public DateTimeOffset? SuspendedAt { get; init; }
+
+        [JsonPropertyName("suspendReason")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? SuspendReason { get; init; }
+
+        /// <summary>
+        /// ADR-0015. Every assignment command carries it (FR-403 AC 3).
+        /// </summary>
+        [JsonPropertyName("version")]
+        public required long Version { get; init; }
+    }
+
+    /// <summary>
     /// Per-incident telemetry settings (ICD-004 section 2.2; NFR-402, FR-504). Cross-field rules (`noCommsAfterSec` &gt; `uploadIntervalSec`, `lostContactAfterSec` &gt; `noCommsAfterSec`) are checked by the producer at runtime.
     /// </summary>
     public sealed partial record IncidentTelemetrySettings
@@ -1850,6 +2257,21 @@ namespace Sar.Contracts;
 
         [JsonPropertyName("data")]
         public required IncidentUpdatedData Data { get; init; }
+    }
+
+    /// <summary>
+    /// Body of `POST /v1/teams/{teamId}/invitations` (section 1.15).
+    /// </summary>
+    public sealed partial record InviteToTeamRequest
+    {
+        [JsonPropertyName("participationId")]
+        public required Guid ParticipationId { get; init; }
+
+        /// <summary>
+        /// ADR-0015 rule 2: the version the caller last saw.
+        /// </summary>
+        [JsonPropertyName("expectedVersion")]
+        public required long ExpectedVersion { get; init; }
     }
 
     public sealed partial record LatLon
@@ -2265,6 +2687,78 @@ namespace Sar.Contracts;
     }
 
     /// <summary>
+    /// `task.upserted.v1` on stream `operations` (ICD-002 section 5.13). Recipients: `c2.view`.
+    /// </summary>
+    public sealed partial record LiveMessageTaskUpserted : AnyLiveMessage
+    {
+        /// <summary>Discriminator value <c>task.upserted.v1</c>.</summary>
+        [JsonIgnore]
+        public const string TypeValue = "task.upserted.v1";
+
+        [JsonPropertyName("incidentId")]
+        public required Guid IncidentId { get; init; }
+
+        /// <summary>
+        /// `telemetry`, `coverage`, `operations`, or `control`.
+        /// </summary>
+        [JsonPropertyName("stream")]
+        public string Stream { get; init; } = "operations";
+
+        [JsonPropertyName("seq")]
+        public required long Seq { get; init; }
+
+        [JsonPropertyName("time")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset Time { get; init; }
+
+        [JsonPropertyName("data")]
+        public required IncidentTask Data { get; init; }
+
+        /// <summary>
+        /// Lowest producer sequence merged into this message (ICD-002 section 1). Only on merged messages; `fromSeq` &lt;= `seq`. Added in v0.2.
+        /// </summary>
+        [JsonPropertyName("fromSeq")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public long? FromSeq { get; init; }
+    }
+
+    /// <summary>
+    /// `team.upserted.v1` on stream `operations` (ICD-002 section 5.12). Recipients: `c2.view`.
+    /// </summary>
+    public sealed partial record LiveMessageTeamUpserted : AnyLiveMessage
+    {
+        /// <summary>Discriminator value <c>team.upserted.v1</c>.</summary>
+        [JsonIgnore]
+        public const string TypeValue = "team.upserted.v1";
+
+        [JsonPropertyName("incidentId")]
+        public required Guid IncidentId { get; init; }
+
+        /// <summary>
+        /// `telemetry`, `coverage`, `operations`, or `control`.
+        /// </summary>
+        [JsonPropertyName("stream")]
+        public string Stream { get; init; } = "operations";
+
+        [JsonPropertyName("seq")]
+        public required long Seq { get; init; }
+
+        [JsonPropertyName("time")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset Time { get; init; }
+
+        [JsonPropertyName("data")]
+        public required Team Data { get; init; }
+
+        /// <summary>
+        /// Lowest producer sequence merged into this message (ICD-002 section 1). Only on merged messages; `fromSeq` &lt;= `seq`. Added in v0.2.
+        /// </summary>
+        [JsonPropertyName("fromSeq")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public long? FromSeq { get; init; }
+    }
+
+    /// <summary>
     /// POST /v1/telemetry/batches body. One participation and one source per batch (ICD-001 section 2.1).
     /// </summary>
     public sealed partial record LocationBatch
@@ -2518,6 +3012,21 @@ namespace Sar.Contracts;
     }
 
     /// <summary>
+    /// Body of `POST /v1/participations/{participationId}/accounted-for` (section 1.14, FR-212 AC 2).
+    /// </summary>
+    public sealed partial record MarkAccountedForRequest
+    {
+        [JsonPropertyName("note")]
+        public required string Note { get; init; }
+
+        /// <summary>
+        /// ADR-0015 rule 2: the version the caller last saw.
+        /// </summary>
+        [JsonPropertyName("expectedVersion")]
+        public required long ExpectedVersion { get; init; }
+    }
+
+    /// <summary>
     /// Response of `GET /v1/me` (ICD-005 section 1.3).
     /// </summary>
     public sealed partial record Me
@@ -2629,6 +3138,20 @@ namespace Sar.Contracts;
         [JsonPropertyName("referencePoints")]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public IReadOnlyList<ReferencePoint>? ReferencePoints { get; init; }
+
+        /// <summary>
+        /// v0.7. Optional in the v1 schema; always sent by v0.7+ producers.
+        /// </summary>
+        [JsonPropertyName("teams")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public IReadOnlyList<Team>? Teams { get; init; }
+
+        /// <summary>
+        /// v0.7. Every task of the incident, including closed and suspended. Same rule.
+        /// </summary>
+        [JsonPropertyName("tasks")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public IReadOnlyList<IncidentTask>? Tasks { get; init; }
     }
 
     /// <summary>
@@ -2684,7 +3207,7 @@ namespace Sar.Contracts;
     }
 
     /// <summary>
-    /// Participant row for lists (ICD-002 section 5.4). Phone numbers and qualifications are not broadcast (NFR-702).
+    /// Participant row for lists (ICD-002 section 5.4). Phone numbers are not broadcast (NFR-702); qualification codes are (v0.7).
     /// </summary>
     public sealed partial record ParticipantSummary
     {
@@ -2722,6 +3245,27 @@ namespace Sar.Contracts;
         /// </summary>
         [JsonPropertyName("version")]
         public required long Version { get; init; }
+
+        /// <summary>
+        /// v0.7; always sent by v0.7+ (empty when none).
+        /// </summary>
+        [JsonPropertyName("qualifications")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public IReadOnlyList<string>? Qualifications { get; init; }
+
+        /// <summary>
+        /// v0.7. ICD-004 section 2.3.
+        /// </summary>
+        [JsonPropertyName("endReason")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? EndReason { get; init; }
+
+        /// <summary>
+        /// v0.7. `true` once a removed participation is marked accounted for (FR-212 AC 2).
+        /// </summary>
+        [JsonPropertyName("isAccountedFor")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public bool? IsAccountedFor { get; init; }
     }
 
     /// <summary>
@@ -2773,6 +3317,73 @@ namespace Sar.Contracts;
         /// </summary>
         [JsonPropertyName("version")]
         public required long Version { get; init; }
+
+        /// <summary>
+        /// v0.5. Always sent by v0.5+ producers (empty when none).
+        /// </summary>
+        [JsonPropertyName("qualifications")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public IReadOnlyList<string>? Qualifications { get; init; }
+
+        /// <summary>
+        /// v0.5 (ADR-0024 rule 2).
+        /// </summary>
+        [JsonPropertyName("teamId")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public Guid? TeamId { get; init; }
+
+        /// <summary>
+        /// v0.5 (ADR-0024 rule 12).
+        /// </summary>
+        [JsonPropertyName("taskId")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public Guid? TaskId { get; init; }
+
+        /// <summary>
+        /// v0.5. `checked-out`, `incident-closed`, `released`, `removed`, `rejected` (open catalog).
+        /// </summary>
+        [JsonPropertyName("endReason")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? EndReason { get; init; }
+
+        [JsonPropertyName("accountedFor")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public ParticipationAccountedFor? AccountedFor { get; init; }
+    }
+
+    /// <summary>
+    /// `accountedFor` of a removed participation (ICD-004 section 1.5).
+    /// </summary>
+    public sealed partial record ParticipationAccountedFor
+    {
+        [JsonPropertyName("note")]
+        public required string Note { get; init; }
+
+        /// <summary>
+        /// Actor identifier.
+        /// </summary>
+        [JsonPropertyName("by")]
+        public required string By { get; init; }
+
+        [JsonPropertyName("at")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset At { get; init; }
+    }
+
+    /// <summary>
+    /// `accountedFor` as published on the bus; the note stays in `operations` (ICD-004 section 2.3).
+    /// </summary>
+    public sealed partial record ParticipationAccountedForEvent
+    {
+        /// <summary>
+        /// Actor identifier.
+        /// </summary>
+        [JsonPropertyName("by")]
+        public required string By { get; init; }
+
+        [JsonPropertyName("at")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset At { get; init; }
     }
 
     /// <summary>
@@ -2810,14 +3421,14 @@ namespace Sar.Contracts;
         public required string TrustLevel { get; init; }
 
         /// <summary>
-        /// Not produced in Sprint 2.
+        /// v0.5 (ADR-0024 rule 2).
         /// </summary>
         [JsonPropertyName("teamId")]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public Guid? TeamId { get; init; }
 
         /// <summary>
-        /// Not produced in Sprint 2.
+        /// v0.5 (ADR-0024 rule 12).
         /// </summary>
         [JsonPropertyName("taskId")]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -2847,7 +3458,7 @@ namespace Sar.Contracts;
         public required long Version { get; init; }
 
         /// <summary>
-        /// Why the participation ended: `checked-out`, `incident-closed` (open catalog). Added in v0.4.
+        /// Why the participation ended: `checked-out`, `incident-closed`, `released`, `removed`, `rejected` (open catalog).
         /// </summary>
         [JsonPropertyName("endReason")]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -2859,6 +3470,17 @@ namespace Sar.Contracts;
         [JsonPropertyName("createdBy")]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string? CreatedBy { get; init; }
+
+        /// <summary>
+        /// v0.5.
+        /// </summary>
+        [JsonPropertyName("qualifications")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public IReadOnlyList<string>? Qualifications { get; init; }
+
+        [JsonPropertyName("accountedFor")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public ParticipationAccountedForEvent? AccountedFor { get; init; }
     }
 
     public sealed partial record ParticipationUpsertedEvent
@@ -3525,6 +4147,53 @@ namespace Sar.Contracts;
     }
 
     /// <summary>
+    /// Body of `POST /v1/participations/{participationId}/reject` (section 1.14).
+    /// </summary>
+    public sealed partial record RejectParticipationRequest
+    {
+        [JsonPropertyName("reason")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Reason { get; init; }
+
+        /// <summary>
+        /// ADR-0015 rule 2: the version the caller last saw.
+        /// </summary>
+        [JsonPropertyName("expectedVersion")]
+        public required long ExpectedVersion { get; init; }
+    }
+
+    /// <summary>
+    /// Body of `POST /v1/participations/{participationId}/release` (section 1.14).
+    /// </summary>
+    public sealed partial record ReleaseParticipationRequest
+    {
+        /// <summary>
+        /// ADR-0015 rule 2: the version the caller last saw.
+        /// </summary>
+        [JsonPropertyName("expectedVersion")]
+        public required long ExpectedVersion { get; init; }
+    }
+
+    /// <summary>
+    /// Body of `POST /v1/participations/{participationId}/remove` (section 1.14).
+    /// </summary>
+    public sealed partial record RemoveParticipationRequest
+    {
+        /// <summary>
+        /// Stored in the log only.
+        /// </summary>
+        [JsonPropertyName("reason")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Reason { get; init; }
+
+        /// <summary>
+        /// ADR-0015 rule 2: the version the caller last saw.
+        /// </summary>
+        [JsonPropertyName("expectedVersion")]
+        public required long ExpectedVersion { get; init; }
+    }
+
+    /// <summary>
     /// Body of `PUT /v1/users/{userId}/qualifications` (FR-110).
     /// </summary>
     public sealed partial record ReplaceQualificationsRequest
@@ -3555,6 +4224,31 @@ namespace Sar.Contracts;
 
         /// <summary>
         /// Version the caller last saw (ADR-0015).
+        /// </summary>
+        [JsonPropertyName("expectedVersion")]
+        public required long ExpectedVersion { get; init; }
+    }
+
+    /// <summary>
+    /// Body of `POST /v1/assignments/{assignmentId}/outcome` (section 1.17); `expectedVersion` is the task version.
+    /// </summary>
+    public sealed partial record ReportOutcomeRequest
+    {
+        /// <summary>
+        /// `completed`, `partially-completed`, `not-completed`.
+        /// </summary>
+        [JsonPropertyName("outcome")]
+        public required string Outcome { get; init; }
+
+        /// <summary>
+        /// Required for `partially-completed` and `not-completed` (checked by the service).
+        /// </summary>
+        [JsonPropertyName("reason")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Reason { get; init; }
+
+        /// <summary>
+        /// ADR-0015 rule 2: the version the caller last saw.
         /// </summary>
         [JsonPropertyName("expectedVersion")]
         public required long ExpectedVersion { get; init; }
@@ -3628,6 +4322,40 @@ namespace Sar.Contracts;
         [JsonPropertyName("outcomeText")]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string? OutcomeText { get; init; }
+
+        /// <summary>
+        /// ADR-0015 rule 2: the version the caller last saw.
+        /// </summary>
+        [JsonPropertyName("expectedVersion")]
+        public required long ExpectedVersion { get; init; }
+    }
+
+    /// <summary>
+    /// Body of `POST /v1/assignments/{assignmentId}/response` (section 1.17); `expectedVersion` is the task version.
+    /// </summary>
+    public sealed partial record RespondToAssignmentRequest
+    {
+        [JsonPropertyName("accept")]
+        public required bool Accept { get; init; }
+
+        [JsonPropertyName("reason")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Reason { get; init; }
+
+        /// <summary>
+        /// ADR-0015 rule 2: the version the caller last saw.
+        /// </summary>
+        [JsonPropertyName("expectedVersion")]
+        public required long ExpectedVersion { get; init; }
+    }
+
+    /// <summary>
+    /// Body of `POST /v1/team-invitations/{invitationId}/response` (section 1.15).
+    /// </summary>
+    public sealed partial record RespondToInvitationRequest
+    {
+        [JsonPropertyName("accept")]
+        public required bool Accept { get; init; }
 
         /// <summary>
         /// ADR-0015 rule 2: the version the caller last saw.
@@ -4189,6 +4917,211 @@ namespace Sar.Contracts;
         public DateTimeOffset? ServerTime { get; init; }
     }
 
+    /// <summary>
+    /// Body of `POST /v1/tasks/{taskId}/suspend` (section 1.16).
+    /// </summary>
+    public sealed partial record SuspendTaskRequest
+    {
+        [JsonPropertyName("reason")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Reason { get; init; }
+
+        /// <summary>
+        /// ADR-0015 rule 2: the version the caller last saw.
+        /// </summary>
+        [JsonPropertyName("expectedVersion")]
+        public required long ExpectedVersion { get; init; }
+    }
+
+    /// <summary>
+    /// `data` of `422 task.geometry-invalid` (section 1.16).
+    /// </summary>
+    public sealed partial record TaskGeometryInvalidData
+    {
+        /// <summary>
+        /// `self-intersection`, `zero-area`, `wrong-type`.
+        /// </summary>
+        [JsonPropertyName("detail")]
+        public required string Detail { get; init; }
+    }
+
+    /// <summary>
+    /// Queue entry of a task (ADR-0024 rule 13, FR-409).
+    /// </summary>
+    public sealed partial record TaskQueue
+    {
+        /// <summary>
+        /// `unassigned`, `rejected`, `assignee-left`, `partial-outcome`, `reported`.
+        /// </summary>
+        [JsonPropertyName("reason")]
+        public required string Reason { get; init; }
+
+        [JsonPropertyName("since")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset Since { get; init; }
+    }
+
+    /// <summary>
+    /// Allowed task sweep width in metres (FR-401 AC 2).
+    /// </summary>
+    public sealed partial record TaskSweepWidthLimits
+    {
+        [JsonPropertyName("minM")]
+        public required double MinM { get; init; }
+
+        [JsonPropertyName("maxM")]
+        public required double MaxM { get; init; }
+    }
+
+    public sealed partial record TaskUpsertedEvent
+    {
+        /// <summary>
+        /// Also the Nats-Msg-Id header.
+        /// </summary>
+        [JsonPropertyName("id")]
+        public required Guid Id { get; init; }
+
+        /// <summary>
+        /// For example `sar.telemetry.reports-accepted.v1`.
+        /// </summary>
+        [JsonPropertyName("type")]
+        public string Type { get; init; } = "sar.operations.task-upserted.v1";
+
+        [JsonPropertyName("source")]
+        public string Source { get; init; } = "operations";
+
+        [JsonPropertyName("time")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset Time { get; init; }
+
+        [JsonPropertyName("specversion")]
+        public string Specversion { get; init; } = "1.0";
+
+        [JsonPropertyName("incidentid")]
+        public required Guid Incidentid { get; init; }
+
+        [JsonPropertyName("streamseq")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public long? Streamseq { get; init; }
+
+        [JsonPropertyName("dataschema")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Dataschema { get; init; }
+
+        [JsonPropertyName("data")]
+        public required IncidentTask Data { get; init; }
+    }
+
+    /// <summary>
+    /// Team as returned by the operations API and carried by `team-upserted` (ICD-004 section 1.15). Members are the participations whose `teamId` is the team.
+    /// </summary>
+    public sealed partial record Team
+    {
+        [JsonPropertyName("teamId")]
+        public required Guid TeamId { get; init; }
+
+        [JsonPropertyName("incidentId")]
+        public required Guid IncidentId { get; init; }
+
+        /// <summary>
+        /// Unique per incident, case-insensitive.
+        /// </summary>
+        [JsonPropertyName("name")]
+        public required string Name { get; init; }
+
+        [JsonPropertyName("leaderParticipationId")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public Guid? LeaderParticipationId { get; init; }
+
+        /// <summary>
+        /// `team-leader` (default) or `c2` (FR-314 AC 3).
+        /// </summary>
+        [JsonPropertyName("supervisionMode")]
+        public required string SupervisionMode { get; init; }
+
+        /// <summary>
+        /// Set while the team has no leader and `supervisionMode = team-leader` after having had one (FR-314).
+        /// </summary>
+        [JsonPropertyName("leaderMissingSince")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public DateTimeOffset? LeaderMissingSince { get; init; }
+
+        [JsonPropertyName("invitations")]
+        public required IReadOnlyList<TeamInvitation> Invitations { get; init; }
+
+        [JsonPropertyName("createdAt")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset CreatedAt { get; init; }
+
+        /// <summary>
+        /// ADR-0015.
+        /// </summary>
+        [JsonPropertyName("version")]
+        public required long Version { get; init; }
+    }
+
+    /// <summary>
+    /// Pending invitation of a team (ICD-004 section 1.15).
+    /// </summary>
+    public sealed partial record TeamInvitation
+    {
+        [JsonPropertyName("invitationId")]
+        public required Guid InvitationId { get; init; }
+
+        [JsonPropertyName("participationId")]
+        public required Guid ParticipationId { get; init; }
+
+        /// <summary>
+        /// Actor identifier.
+        /// </summary>
+        [JsonPropertyName("invitedBy")]
+        public required string InvitedBy { get; init; }
+
+        [JsonPropertyName("invitedAt")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset InvitedAt { get; init; }
+    }
+
+    public sealed partial record TeamUpsertedEvent
+    {
+        /// <summary>
+        /// Also the Nats-Msg-Id header.
+        /// </summary>
+        [JsonPropertyName("id")]
+        public required Guid Id { get; init; }
+
+        /// <summary>
+        /// For example `sar.telemetry.reports-accepted.v1`.
+        /// </summary>
+        [JsonPropertyName("type")]
+        public string Type { get; init; } = "sar.operations.team-upserted.v1";
+
+        [JsonPropertyName("source")]
+        public string Source { get; init; } = "operations";
+
+        [JsonPropertyName("time")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset Time { get; init; }
+
+        [JsonPropertyName("specversion")]
+        public string Specversion { get; init; } = "1.0";
+
+        [JsonPropertyName("incidentid")]
+        public required Guid Incidentid { get; init; }
+
+        [JsonPropertyName("streamseq")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public long? Streamseq { get; init; }
+
+        [JsonPropertyName("dataschema")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Dataschema { get; init; }
+
+        [JsonPropertyName("data")]
+        public required Team Data { get; init; }
+    }
+
     public sealed partial record TelemetrySnapshot
     {
         [JsonPropertyName("asOfSeq")]
@@ -4670,6 +5603,8 @@ namespace Sar.Contracts;
     [JsonDerivedType(typeof(LiveMessageSubjectUpdated), "subject.updated.v1")]
     [JsonDerivedType(typeof(LiveMessageReferencePointUpserted), "reference-point.upserted.v1")]
     [JsonDerivedType(typeof(LiveMessageLogEntryAdded), "log.entry-added.v1")]
+    [JsonDerivedType(typeof(LiveMessageTeamUpserted), "team.upserted.v1")]
+    [JsonDerivedType(typeof(LiveMessageTaskUpserted), "task.upserted.v1")]
     public abstract partial record AnyLiveMessage;
 
     /// <summary>

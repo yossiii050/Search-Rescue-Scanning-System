@@ -88,7 +88,13 @@
       "phone": "טלפון",
       "team": "צוות",
       "lastPosition": "מיקום אחרון",
-      "lastUpdate": "עדכון אחרון"
+      "lastUpdate": "עדכון אחרון",
+      "markAccountedFor": "סימון כנמצא בבטחה",
+      "noteLabel": "הערת בקרת כוחות (חובה)",
+      "noteRequired": "יש להזין הערה (1–1000 תווים).",
+      "confirmMark": "אישור סימון",
+      "cancel": "ביטול",
+      "submitting": "שומר…"
     },
     "close": {
       "button": "סגירת אירוע",

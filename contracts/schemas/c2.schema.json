@@ -324,7 +324,7 @@
       }
     },
     "ParticipantSummary": {
-      "description": "Participant row for lists (ICD-002 section 5.4). Phone numbers and qualifications are not broadcast (NFR-702).",
+      "description": "Participant row for lists (ICD-002 section 5.4). Phone numbers are not broadcast (NFR-702); qualification codes are (v0.7).",
       "type": "object",
       "required": [
         "participationId",
@@ -372,6 +372,25 @@
           "x-classification": "Internal",
           "minimum": 0,
           "description": "Aggregate version for optimistic concurrency (ADR-0015)."
+        },
+        "qualifications": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Internal"
+          },
+          "x-classification": "Internal",
+          "description": "v0.7; always sent by v0.7+ (empty when none)."
+        },
+        "endReason": {
+          "$ref": "common.schema.json#/$defs/Code",
+          "x-classification": "Internal",
+          "description": "v0.7. ICD-004 section 2.3."
+        },
+        "isAccountedFor": {
+          "type": "boolean",
+          "x-classification": "Internal",
+          "description": "v0.7. `true` once a removed participation is marked accounted for (FR-212 AC 2)."
         }
       }
     },
@@ -704,6 +723,12 @@
         },
         {
           "$ref": "#/$defs/LiveMessageLogEntryAdded"
+        },
+        {
+          "$ref": "#/$defs/LiveMessageTeamUpserted"
+        },
+        {
+          "$ref": "#/$defs/LiveMessageTaskUpserted"
         }
       ]
     },
@@ -823,6 +848,22 @@
           },
           "x-classification": "Personal",
           "description": "Reference points. Same rule."
+        },
+        "teams": {
+          "type": "array",
+          "items": {
+            "$ref": "operations.schema.json#/$defs/Team"
+          },
+          "x-classification": "Internal",
+          "description": "v0.7. Optional in the v1 schema; always sent by v0.7+ producers."
+        },
+        "tasks": {
+          "type": "array",
+          "items": {
+            "$ref": "operations.schema.json#/$defs/IncidentTask"
+          },
+          "x-classification": "Personal",
+          "description": "v0.7. Every task of the incident, including closed and suspended. Same rule."
         }
       }
     },
@@ -1173,6 +1214,72 @@
             },
             "data": {
               "$ref": "operations.schema.json#/$defs/LogEntry",
+              "x-classification": "Personal"
+            },
+            "seq": {
+              "type": "integer",
+              "x-classification": "Internal",
+              "minimum": 0
+            }
+          }
+        }
+      ]
+    },
+    "LiveMessageTeamUpserted": {
+      "description": "`team.upserted.v1` on stream `operations` (ICD-002 section 5.12). Recipients: `c2.view`.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/LiveMessage"
+        },
+        {
+          "type": "object",
+          "required": ["type", "stream", "data", "seq"],
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "team.upserted.v1",
+              "x-classification": "Public"
+            },
+            "stream": {
+              "type": "string",
+              "const": "operations",
+              "x-classification": "Public"
+            },
+            "data": {
+              "$ref": "operations.schema.json#/$defs/Team",
+              "x-classification": "Internal"
+            },
+            "seq": {
+              "type": "integer",
+              "x-classification": "Internal",
+              "minimum": 0
+            }
+          }
+        }
+      ]
+    },
+    "LiveMessageTaskUpserted": {
+      "description": "`task.upserted.v1` on stream `operations` (ICD-002 section 5.13). Recipients: `c2.view`.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/LiveMessage"
+        },
+        {
+          "type": "object",
+          "required": ["type", "stream", "data", "seq"],
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "task.upserted.v1",
+              "x-classification": "Public"
+            },
+            "stream": {
+              "type": "string",
+              "const": "operations",
+              "x-classification": "Public"
+            },
+            "data": {
+              "$ref": "operations.schema.json#/$defs/IncidentTask",
               "x-classification": "Personal"
             },
             "seq": {

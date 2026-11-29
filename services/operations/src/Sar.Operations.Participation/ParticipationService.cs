@@ -16,9 +16,10 @@ namespace Sar.Operations.Participation;
 /// Simulated participations (FR-513 AC 3, AC 5) and their state changes (FR-307 subset, ADR-0015). Every change commits the participation,
 /// its stream sequence, and its <c>participation-upserted</c> event in one transaction (ADR-0003 rule 2, ICD-004 section 2.3).
 /// </summary>
-internal sealed class ParticipationService(ParticipationDbContext db, IIncidentDirectory incidents, IEventLog log, TimeProvider time) : IParticipationService, IParticipantSnapshotSource, IParticipationCounts
+internal sealed class ParticipationService(ParticipationDbContext db, IIncidentDirectory incidents, IEventLog log, IEnumerable<IParticipationObserver> observers, TimeProvider time) : IParticipationService, IParticipantSnapshotSource, IParticipationCounts
 {
-    private static readonly string[] TerminalStates = ["checked-out", "rejected", "removed"];
+    private static readonly string[] TerminalStates = ParticipationStates.TerminalStates;
+    private static readonly string[] StateEndpointTargets = [ParticipationStates.Joined, ParticipationStates.Scanning, ParticipationStates.Paused, ParticipationStates.CheckedOut];
 
     public async Task<IReadOnlyDictionary<Guid, int>> CountActiveAsync(IReadOnlyCollection<Guid> incidentIds, CancellationToken cancellationToken)
     {
@@ -33,6 +34,8 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
 
     public const string EventType = "sar.operations.participation-upserted.v1";
     private const string TrainedLevel = "trained";
+    private const string CasualLevel = "casual";
+    private static readonly string[] TrustLevels = [CasualLevel, TrainedLevel, "tl-qualified"];
 
     public async Task<ParticipationInfo?> FindAsync(Guid participationId, CancellationToken cancellationToken)
     {
@@ -75,7 +78,10 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
         }
 
         var name = request.DisplayName?.Trim();
-        if (string.IsNullOrEmpty(name) || name.Length > 100)
+        var trustLevel = request.TrustLevel ?? TrainedLevel;
+        var qualifications = request.Qualifications?.Distinct(StringComparer.Ordinal).ToList() ?? [];
+        if (string.IsNullOrEmpty(name) || name.Length > 100 || !TrustLevels.Contains(trustLevel, StringComparer.Ordinal)
+            || qualifications.Count > 20 || qualifications.Any(q => string.IsNullOrEmpty(q) || q.Length > 64))
         {
             return ParticipationResult.Rejected(400, IncidentReasonCodes.SchemaInvalid);
         }
@@ -87,9 +93,11 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
             IncidentId = incidentId,
             RequestId = request.RequestId,
             DisplayName = name,
-            State = ParticipationStates.Joined,
+            // FR-305 AC 1-2: a Casual searcher waits for approval, everyone else is joined.
+            State = string.Equals(trustLevel, CasualLevel, StringComparison.Ordinal) ? ParticipationStates.PendingApproval : ParticipationStates.Joined,
             StateChangedAt = now,
-            TrustLevel = TrainedLevel, // FR-513 AC 3, A-SRS-25
+            TrustLevel = trustLevel, // FR-513 AC 3, A-SRS-25 (default trained)
+            Qualifications = qualifications,
             IsSimulated = true, // FR-513 AC 5
             CollectionWindows = [],
             ChangedBy = createdBy, // OQ-034: the caller's actor (for the simulator `client:simulator`), not a fixed label
@@ -132,10 +140,20 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
             return ParticipationResult.Rejected(422, IncidentReasonCodes.NotOpen);
         }
 
-        // FR-307 AC 2: any other transition is rejected.
-        if (!ParticipationStates.CanTransition(record.State, request.TargetState))
+        // FR-307 AC 2: any other transition is rejected. This endpoint moves between joined, scanning, paused, and checked-out only; approval,
+        // team membership, release, and removal have their own commands (ICD-004 sections 1.4, 1.14, 1.15).
+        if (!StateEndpointTargets.Contains(request.TargetState, StringComparer.Ordinal)
+            || !ParticipationStates.CanTransition(record.State, request.TargetState)
+            || (request.TargetState != ParticipationStates.CheckedOut && record.State is ParticipationStates.PendingApproval or ParticipationStates.AwaitingTeam))
         {
             return ParticipationResult.Rejected(422, ParticipationReasonCodes.TransitionNotAllowed);
+        }
+
+        // FR-311 AC 1, FR-306 AC 1: a Casual participation scans only as a team member.
+        if (request.TargetState == ParticipationStates.Scanning && record.State == ParticipationStates.Joined
+            && string.Equals(record.TrustLevel, CasualLevel, StringComparison.Ordinal) && record.TeamId is null)
+        {
+            return ParticipationResult.Rejected(422, ParticipationReasonCodes.TeamRequired);
         }
 
         var now = Truncate(time.GetUtcNow());
@@ -165,7 +183,8 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
 
         try
         {
-            await SaveWithEventAsync(record, isNew: false, now, changedBy, LogEntryTypes.ParticipationStateChanged, LogEntryDraft.ChangesData(("state", previousState, request.TargetState)), cancellationToken).ConfigureAwait(false);
+            var (teams, extraLogs) = ParticipationStates.IsTerminal(record.State) ? await LeftEffectsAsync(record, changedBy, now, cancellationToken).ConfigureAwait(false) : ([], []);
+            await SaveWithEventAsync(record, isNew: false, now, changedBy, LogEntryTypes.ParticipationStateChanged, LogEntryDraft.ChangesData(("state", previousState, request.TargetState)), cancellationToken, null, teams, extraLogs).ConfigureAwait(false);
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -176,6 +195,168 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
         }
 
         return ParticipationResult.Ok(ToParticipation(record));
+    }
+
+
+    public Task<ParticipationResult> ApproveAsync(Guid participationId, ApproveParticipationRequest request, string actor, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return CommandAsync(participationId, request.ExpectedVersion, actor, LogEntryTypes.ParticipationApproved, null, (r, now) =>
+        {
+            if (r.State != ParticipationStates.PendingApproval)
+            {
+                return ParticipationReasonCodes.NotPending;
+            }
+
+            r.State = ParticipationStates.AwaitingTeam; // FR-305 AC 3
+            return null;
+        }, cancellationToken);
+    }
+
+    public Task<ParticipationResult> RejectAsync(Guid participationId, RejectParticipationRequest request, string actor, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var reason = request.Reason?.Trim();
+        if (reason is { Length: 0 } or { Length: > 500 })
+        {
+            return Task.FromResult(ParticipationResult.Rejected(400, IncidentReasonCodes.SchemaInvalid));
+        }
+
+        return CommandAsync(participationId, request.ExpectedVersion, actor, LogEntryTypes.ParticipationRejected, reason, (r, now) =>
+        {
+            if (r.State != ParticipationStates.PendingApproval)
+            {
+                return ParticipationReasonCodes.NotPending;
+            }
+
+            End(r, ParticipationStates.Rejected, ParticipationStates.Rejected, now); // FR-305 AC 5
+            return null;
+        }, cancellationToken);
+    }
+
+    public Task<ParticipationResult> ReleaseAsync(Guid participationId, ReleaseParticipationRequest request, string actor, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return CommandAsync(participationId, request.ExpectedVersion, actor, LogEntryTypes.ParticipationReleased, null, (r, now) =>
+        {
+            End(r, ParticipationStates.CheckedOut, "released", now); // FR-318 AC 1
+            return null;
+        }, cancellationToken);
+    }
+
+    public Task<ParticipationResult> RemoveAsync(Guid participationId, RemoveParticipationRequest request, string actor, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var reason = request.Reason?.Trim();
+        if (reason is { Length: 0 } or { Length: > 500 })
+        {
+            return Task.FromResult(ParticipationResult.Rejected(400, IncidentReasonCodes.SchemaInvalid));
+        }
+
+        return CommandAsync(participationId, request.ExpectedVersion, actor, LogEntryTypes.ParticipationRemoved, reason, (r, now) =>
+        {
+            End(r, ParticipationStates.Removed, "removed", now); // FR-319 AC 2: endedAt stops telemetry acceptance
+            return null;
+        }, cancellationToken);
+    }
+
+    public Task<ParticipationResult> MarkAccountedForAsync(Guid participationId, MarkAccountedForRequest request, string actor, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var note = request.Note?.Trim();
+        if (string.IsNullOrEmpty(note) || note.Length > 1000)
+        {
+            return Task.FromResult(ParticipationResult.Rejected(400, IncidentReasonCodes.SchemaInvalid));
+        }
+
+        return CommandAsync(participationId, request.ExpectedVersion, actor, LogEntryTypes.ParticipationAccountedFor, note, (r, now) =>
+        {
+            if (r.State != ParticipationStates.Removed)
+            {
+                return ParticipationReasonCodes.NotRemoved;
+            }
+
+            if (r.AccountedForAt is not null)
+            {
+                return ParticipationReasonCodes.AlreadyAccountedFor;
+            }
+
+            r.AccountedForNote = note; // FR-212 AC 2
+            r.AccountedForBy = actor;
+            r.AccountedForAt = now;
+            return null;
+        }, cancellationToken, allowTerminal: true);
+    }
+
+    /// <summary>
+    /// A management command (ICD-004 section 1.14): version check, terminal check, the change, its stream sequence, event, and log entry in one transaction.
+    /// <paramref name="change"/> returns a reason code of a <c>422</c> rejection, or <see langword="null"/> after changing the record.
+    /// </summary>
+    private async Task<ParticipationResult> CommandAsync(
+        Guid participationId, long expectedVersion, string actor, string logType, string? logText, Func<ParticipationRecord, DateTimeOffset, string?> change,
+        CancellationToken cancellationToken, bool allowTerminal = false)
+    {
+        var record = await db.Participations.SingleOrDefaultAsync(p => p.Id == participationId, cancellationToken).ConfigureAwait(false);
+        if (record is null)
+        {
+            return ParticipationResult.Rejected(404, ParticipationReasonCodes.NotFound);
+        }
+
+        if (record.Version != expectedVersion)
+        {
+            return ParticipationResult.VersionConflict(Conflict(record)); // FR-709
+        }
+
+        if (await incidents.FindAsync(record.IncidentId, cancellationToken).ConfigureAwait(false) is not { State: "open" })
+        {
+            return ParticipationResult.Rejected(422, IncidentReasonCodes.NotOpen);
+        }
+
+        if (!allowTerminal && ParticipationStates.IsTerminal(record.State))
+        {
+            return ParticipationResult.Rejected(422, ParticipationReasonCodes.Terminal);
+        }
+
+        var now = Truncate(time.GetUtcNow());
+        var rejection = change(record, now);
+        if (rejection is not null)
+        {
+            db.ChangeTracker.Clear();
+            return ParticipationResult.Rejected(422, rejection);
+        }
+
+        record.StateChangedAt = now;
+        record.ChangedBy = actor;
+        record.Version++;
+        try
+        {
+            var (teams, extraLogs) = ParticipationStates.IsTerminal(record.State) ? await LeftEffectsAsync(record, actor, now, cancellationToken).ConfigureAwait(false) : ([], []);
+            await SaveWithEventAsync(record, isNew: false, now, actor, logType, LogEntryDraft.EmptyData, cancellationToken, logText, teams, extraLogs).ConfigureAwait(false);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            db.ChangeTracker.Clear();
+            var current = await db.Participations.AsNoTracking().SingleAsync(p => p.Id == participationId, cancellationToken).ConfigureAwait(false);
+            return ParticipationResult.VersionConflict(Conflict(current));
+        }
+
+        return ParticipationResult.Ok(ToParticipation(record));
+    }
+
+    /// <summary>Ends a participation: terminal state, end time (reports after it are rejected, FR-516), reason, closed collection window, team membership.</summary>
+    internal static void End(ParticipationRecord r, string state, string endReason, DateTimeOffset now)
+    {
+        if (r.CollectionWindows.Count > 0 && r.CollectionWindows[^1].To is null)
+        {
+            var windows = r.CollectionWindows.ToList();
+            windows[^1] = new CollectionWindow { From = windows[^1].From, To = now };
+            r.CollectionWindows = windows;
+        }
+
+        r.State = state;
+        r.EndedAt = now;
+        r.EndReason = endReason;
+        r.TeamId = null;
     }
 
     /// <summary>The participants part of the operations snapshot (ICD-002 section 4).</summary>
@@ -190,23 +371,36 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
             State = r.State,
             TrustLevel = r.TrustLevel,
             IsSimulated = r.IsSimulated,
+            TeamId = r.TeamId,
+            TaskId = r.TaskId,
+            Qualifications = r.Qualifications,
+            EndReason = r.EndReason,
+            IsAccountedFor = r.State == ParticipationStates.Removed ? r.AccountedForAt is not null : null,
             Version = r.Version,
         })];
     }
 
-    private async Task SaveWithEventAsync(ParticipationRecord record, bool isNew, DateTimeOffset now, string actor, string logType, System.Text.Json.JsonElement logData, CancellationToken cancellationToken)
+    private async Task SaveWithEventAsync(
+        ParticipationRecord record, bool isNew, DateTimeOffset now, string actor, string logType, System.Text.Json.JsonElement logData, CancellationToken cancellationToken, string? logText = null,
+        IReadOnlyList<TeamRecord>? teams = null, IReadOnlyList<LogEntryDraft>? extraLogs = null)
     {
-        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
-        var seq = await OperationsSequence.NextAsync(db, record.IncidentId, cancellationToken).ConfigureAwait(false);
         if (isNew)
         {
             db.Participations.Add(record);
         }
 
-        db.AddToOutbox(UpdatedEvent(record, seq, now), time);
-        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        await log.AppendAsync(db, new LogEntryDraft(record.IncidentId, actor, logType, [new LogRef { Kind = "participation", Id = record.Id }], logData), cancellationToken).ConfigureAwait(false);
-        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        var logs = new List<LogEntryDraft> { new(record.IncidentId, actor, logType, [new LogRef { Kind = "participation", Id = record.Id }], logData, logText) };
+        logs.AddRange(extraLogs ?? []);
+        await TeamService.CommitAsync(db, log, observers, time, [record], teams ?? [], logs, now, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>The effects of a participation that ended on its team: invitations withdrawn, a led team becomes leaderless (FR-314 AC 2).</summary>
+    private async Task<(IReadOnlyList<TeamRecord> Teams, IReadOnlyList<LogEntryDraft> Logs)> LeftEffectsAsync(ParticipationRecord record, string actor, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var logs = new List<LogEntryDraft>();
+        var cause = record.EndReason is "released" or "removed" ? record.EndReason : "checked-out";
+        var teams = await TeamService.OnLeftAsync(db, record, cause, actor, now, logs, cancellationToken).ConfigureAwait(false);
+        return (teams, logs);
     }
 
     internal static EventEnvelope UpdatedEvent(ParticipationRecord r, long seq, DateTimeOffset now) => new()
@@ -230,6 +424,10 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
                 EndedAt = r.EndedAt,
                 EndReason = r.EndReason,
                 CreatedBy = r.CreatedBy,
+                TeamId = r.TeamId,
+                TaskId = r.TaskId,
+                Qualifications = r.Qualifications,
+                AccountedFor = r.AccountedForAt is { } at ? new ParticipationAccountedForEvent { By = r.AccountedForBy!, At = at } : null,
                 Version = r.Version,
             },
             ContractJson.Options),
@@ -243,6 +441,11 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
         State = r.State,
         TrustLevel = r.TrustLevel,
         IsSimulated = r.IsSimulated,
+        Qualifications = r.Qualifications,
+        TeamId = r.TeamId,
+        TaskId = r.TaskId,
+        EndReason = r.EndReason,
+        AccountedFor = r.AccountedForAt is { } at ? new ParticipationAccountedFor { Note = r.AccountedForNote!, By = r.AccountedForBy!, At = at } : null,
         Version = r.Version,
     };
 

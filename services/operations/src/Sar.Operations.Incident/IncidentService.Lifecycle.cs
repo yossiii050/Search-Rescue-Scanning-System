@@ -36,7 +36,7 @@ internal sealed partial class IncidentService
 
         // FR-211 AC 1 (tasks closed or suspended, Sprint 6) and AC 2 (critical broadcast, Sprint 7) are added here, in the same transaction.
         record.SearchEndedAt = Truncate(time.GetUtcNow());
-        return await CommitChangeAsync(record, actor, LogEntryTypes.SearchEnded, [], cancellationToken).ConfigureAwait(false);
+        return await CommitChangeAsync(record, actor, LogEntryTypes.SearchEnded, [], cancellationToken, endSearch: true).ConfigureAwait(false);
     }
 
     public async Task<IncidentChangeResult> CloseAsync(Guid incidentId, CloseIncidentRequest request, string actor, CancellationToken cancellationToken)
@@ -72,16 +72,13 @@ internal sealed partial class IncidentService
         }
 
         // FR-213 AC 1: a non-empty accountability list rejects the close, unless it is overridden with a reason.
-        if (request.Override is null)
+        var unaccounted = await participations.ListAsync(incidentId, cancellationToken).ConfigureAwait(false);
+        if (request.Override is null && unaccounted.Count > 0)
         {
-            var unaccounted = await participations.ListAsync(incidentId, cancellationToken).ConfigureAwait(false);
-            if (unaccounted.Count > 0)
+            return IncidentChangeResult.NotAccounted(new AccountabilityNotEmptyData
             {
-                return IncidentChangeResult.NotAccounted(new AccountabilityNotEmptyData
-                {
-                    Unaccounted = [.. unaccounted.Select(u => new UnaccountedParticipation { ParticipationId = u.ParticipationId, DisplayName = u.DisplayName })],
-                });
-            }
+                Unaccounted = [.. unaccounted.Select(u => new UnaccountedParticipation { ParticipationId = u.ParticipationId, DisplayName = u.DisplayName })],
+            });
         }
 
         var now = Truncate(time.GetUtcNow());
@@ -112,8 +109,8 @@ internal sealed partial class IncidentService
                 await log.AppendAsync(
                     db,
                     new LogEntryDraft(record.Id, actor, LogEntryTypes.IncidentCloseOverridden,
-                        [incidentRef, .. ended.Select(e => new LogRef { Kind = "participation", Id = e.ParticipationId })],
-                        LogEntryDraft.DataOf(new { reason, unaccounted = ended.Select(e => new { participationId = e.ParticipationId, displayName = e.DisplayName }) })),
+                        [incidentRef, .. unaccounted.Select(e => new LogRef { Kind = "participation", Id = e.ParticipationId })],
+                        LogEntryDraft.DataOf(new { reason, unaccounted = unaccounted.Select(e => new { participationId = e.ParticipationId, displayName = e.DisplayName }) })),
                     cancellationToken).ConfigureAwait(false);
             }
 

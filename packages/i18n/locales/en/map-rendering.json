@@ -20,6 +20,23 @@
     "moveReferencePoint": "Drag to move reference point ({{type}})",
     "resizeSearchArea": "Drag to resize search area radius"
   },
+  "draw": {
+    "toolbarLabel": "Polygon drawing controls",
+    "instructionsDraw": "Click on the map to add vertices. Drag vertices to adjust.",
+    "instructionsEdit": "Drag vertices to reshape the polygon.",
+    "vertexCount": "{{count}} vertices",
+    "vertexHandle": "Vertex {{index}}",
+    "closeFirstVertex": "Close polygon at vertex 1",
+    "close": "Close polygon",
+    "undo": "Undo vertex",
+    "confirm": "Confirm area",
+    "cancel": "Cancel",
+    "error": {
+      "tooFewVertices": "Add at least 3 vertices to form an area.",
+      "selfIntersection": "Polygon edges cannot intersect.",
+      "zeroArea": "Polygon must have a non-zero area."
+    }
+  },
   "error": {
     "unavailable": "The map cannot be displayed on this device. The participant list and the rest of the screen still work."
   }

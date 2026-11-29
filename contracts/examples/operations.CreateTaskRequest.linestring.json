@@ -1,0 +1,12 @@
+{
+  "name": "Trail",
+  "type": "area-scan",
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [34.95, 31.01],
+      [34.952, 31.012]
+    ]
+  },
+  "requestId": "5f1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e71"
+}

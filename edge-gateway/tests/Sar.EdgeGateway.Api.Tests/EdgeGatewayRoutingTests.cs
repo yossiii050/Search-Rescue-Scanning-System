@@ -84,7 +84,15 @@ public sealed class EdgeGatewayRoutingTests
         {
             "operations-catalogs-api", "operations-reference-points-api", "operations-subjects-api", "subject-vault-sensitive", "subject-vault-sensitive-access",
         };
-        Assert.Equal(expected, actual.Where(route => !identityAndAuthRouteIds.Contains(route.RouteId) && !sprint5RouteIds.Contains(route.RouteId)).ToArray());
+        // S6-08 adds the teams and tasking routes (teams, team invitations, tasks, assignments); every earlier route is unchanged.
+        var sprint6RouteIds = new[]
+        {
+            "operations-assignments-api", "operations-tasks-api", "operations-team-invitations-api", "operations-teams-api",
+        };
+        Assert.Equal(expected, actual.Where(route => !identityAndAuthRouteIds.Contains(route.RouteId) && !sprint5RouteIds.Contains(route.RouteId) && !sprint6RouteIds.Contains(route.RouteId)).ToArray());
+        Assert.Equal(
+            sprint6RouteIds.Order(StringComparer.Ordinal).ToArray(),
+            actual.Select(route => route.RouteId).Where(sprint6RouteIds.Contains).ToArray());
         Assert.Equal(
             sprint5RouteIds.Order(StringComparer.Ordinal).ToArray(),
             actual.Select(route => route.RouteId).Where(sprint5RouteIds.Contains).ToArray());
@@ -362,6 +370,67 @@ public sealed class EdgeGatewayRoutingTests
         Assert.Equal(method, body.GetProperty("method").GetString());
         Assert.Equal(pathAndQuery, body.GetProperty("path").GetString() + body.GetProperty("query").GetString());
         Assert.Equal("Bearer header.payload.signature", body.GetProperty("authorization").GetString());
+    }
+
+    private const string TeamId = "66666666-6666-4666-8666-666666666666";
+    private const string TaskId = "77777777-7777-4777-8777-777777777777";
+    private const string AssignmentId = "88888888-8888-4888-8888-888888888888";
+    private const string InvitationId = "99999999-9999-4999-8999-999999999999";
+
+    /// <summary>S6-08 AC 1: every v0.5 endpoint of ICD-004 section 1.1 reaches <c>operations</c> with method, path, query, and the bearer token unchanged.</summary>
+    [Theory]
+    [InlineData("POST", $"/v1/participations/{ParticipationId}/approve")]
+    [InlineData("POST", $"/v1/participations/{ParticipationId}/reject")]
+    [InlineData("POST", $"/v1/participations/{ParticipationId}/release")]
+    [InlineData("POST", $"/v1/participations/{ParticipationId}/remove")]
+    [InlineData("POST", $"/v1/participations/{ParticipationId}/accounted-for")]
+    [InlineData("PUT", $"/v1/participations/{ParticipationId}/team")]
+    [InlineData("POST", $"/v1/incidents/{IncidentId}/teams")]
+    [InlineData("PATCH", $"/v1/teams/{TeamId}")]
+    [InlineData("PUT", $"/v1/teams/{TeamId}/leader")]
+    [InlineData("POST", $"/v1/teams/{TeamId}/invitations")]
+    [InlineData("POST", $"/v1/team-invitations/{InvitationId}/response")]
+    [InlineData("POST", $"/v1/incidents/{IncidentId}/tasks")]
+    [InlineData("PATCH", $"/v1/tasks/{TaskId}")]
+    [InlineData("POST", $"/v1/tasks/{TaskId}/close")]
+    [InlineData("POST", $"/v1/tasks/{TaskId}/suspend")]
+    [InlineData("POST", $"/v1/tasks/{TaskId}/assignments")]
+    [InlineData("POST", $"/v1/assignments/{AssignmentId}/cancel")]
+    [InlineData("POST", $"/v1/assignments/{AssignmentId}/response")]
+    [InlineData("POST", $"/v1/assignments/{AssignmentId}/outcome")]
+    public async Task Sprint_6_endpoints_are_reached_through_the_single_origin(string method, string pathAndQuery)
+    {
+        await using var harness = await EdgeGatewayTestHarness.StartAsync();
+        using var client = harness.CreateHttpClient();
+        using var request = new HttpRequestMessage(new HttpMethod(method), pathAndQuery);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", "header.payload.signature");
+
+        using var response = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("operations", body.GetProperty("upstream").GetString());
+        Assert.Equal(method, body.GetProperty("method").GetString());
+        Assert.Equal(pathAndQuery, body.GetProperty("path").GetString() + body.GetProperty("query").GetString());
+        Assert.Equal("Bearer header.payload.signature", body.GetProperty("authorization").GetString());
+    }
+
+    /// <summary>S6-08 AC 2: paths that no route names stay <c>404</c>, including look-alike prefixes of the new routes.</summary>
+    [Theory]
+    [InlineData("/v1/team")]
+    [InlineData("/v1/teamsx/1")]
+    [InlineData("/v1/task/1")]
+    [InlineData("/v1/assignment/1")]
+    [InlineData("/v1/tasksx")]
+    [InlineData("/v1/unknown")]
+    public async Task Paths_that_no_route_names_stay_not_found(string path)
+    {
+        await using var harness = await EdgeGatewayTestHarness.StartAsync();
+        using var client = harness.CreateHttpClient();
+
+        using var response = await client.GetAsync(path);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
     /// <summary>S5-13 AC 3: a photo over 6 MB is rejected at the gateway with 413 and <c>request.too-large</c>; a smaller one passes; other routes keep the default limit.</summary>

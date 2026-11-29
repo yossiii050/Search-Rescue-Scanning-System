@@ -16,6 +16,11 @@ public static class ParticipationModule
         services.AddScoped<ParticipationService>();
         services.AddScoped<IParticipationService>(sp => sp.GetRequiredService<ParticipationService>());
         services.AddScoped<IParticipantSnapshotSource>(sp => sp.GetRequiredService<ParticipationService>());
+        services.AddScoped<IParticipationTasking, ParticipationTaskingService>();
+        services.AddScoped<TeamService>();
+        services.AddScoped<ITeamService>(sp => sp.GetRequiredService<TeamService>());
+        services.AddScoped<ITeamDirectory>(sp => sp.GetRequiredService<TeamService>());
+        services.AddScoped<ITeamSnapshotSource>(sp => sp.GetRequiredService<TeamService>());
         services.AddScoped<IParticipationAccountability, ParticipationAccountability>();
         services.AddScoped<IParticipationCounts>(sp => sp.GetRequiredService<ParticipationService>());
         services.AddSingleton<IDatabaseMigration, ParticipationMigration>();

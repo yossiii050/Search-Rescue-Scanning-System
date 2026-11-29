@@ -18,6 +18,9 @@ public sealed class BearerTests(InfrastructureFixture infra)
         return (factory, tokens);
     }
 
+    /// <summary>Spec operations that the service does not serve yet; empty since S6-05 served the last ICD-004 v0.5 operations.</summary>
+    private static readonly string[] NotYetServed = [];
+
     [Fact]
     public async Task Every_endpoint_of_the_spec_rejects_a_missing_malformed_expired_or_foreign_token_an_unknown_user_and_a_blocked_user_without_a_change()
     {
@@ -26,7 +29,7 @@ public sealed class BearerTests(InfrastructureFixture infra)
         using var stranger = new TestTokenIssuer();
         using var client = factory.CreateClient();
 
-        var violations = await BearerMatrix.RunAsync(client, factory.Services, tokens, stranger, factory.ConnectionString, "operations");
+        var violations = await BearerMatrix.RunAsync(client, factory.Services, tokens, stranger, factory.ConnectionString, "operations", NotYetServed);
 
         Assert.Empty(violations);
     }

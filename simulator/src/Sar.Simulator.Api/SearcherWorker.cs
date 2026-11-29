@@ -17,6 +17,8 @@ internal sealed partial class SearcherWorker
 
     private readonly SimulatedLocationSource _source;
     private readonly ScenarioInjectionMovementModel _injections;
+    private readonly TaskSweepMovementModel? _taskSweep;
+    private Guid? _taskId;
     private readonly TimeProvider _time;
     private readonly IRandomSource _random;
     private readonly ILogger _logger;
@@ -40,8 +42,12 @@ internal sealed partial class SearcherWorker
         TimeProvider time,
         IRandomSource random,
         ILogger logger,
-        TimeSpan startGrace)
+        TimeSpan startGrace,
+        TaskSweepMovementModel? taskSweep = null,
+        int index = 0)
     {
+        Index = index;
+        _taskSweep = taskSweep;
         _startGrace = startGrace;
         _source = source;
         _injections = injections;
@@ -50,6 +56,9 @@ internal sealed partial class SearcherWorker
         _random = random;
         _logger = logger;
     }
+
+    /// <summary>The searcher's index in the run, from 1 (creation is parallel, so the order of creation is not the index).</summary>
+    public int Index { get; }
 
     public Guid ParticipationId => _source.ParticipationId;
 
@@ -84,6 +93,35 @@ internal sealed partial class SearcherWorker
 
     public void InjectDegradeAccuracy(double accuracyMeters, TimeSpan duration) =>
         _injections.InjectDegradeAccuracy(accuracyMeters, duration);
+
+    /// <summary>The task whose area the searcher sweeps, or null (S6-09).</summary>
+    public Guid? TaskId
+    {
+        get { lock (_stateGate) { return _taskId; } }
+    }
+
+    /// <summary>Sweeps the area of a task (a polygon, WGS 84), or goes back to the run's own movement with <see langword="null"/>.</summary>
+    public void SetTask(Guid? taskId, IReadOnlyList<GeoPoint>? polygon)
+    {
+        lock (_stateGate)
+        {
+            // A re-tasked area (FR-410) or a polygon that arrives later is applied too; the same task and the same area change nothing.
+            if (_taskId == taskId && SameArea(_area, polygon))
+            {
+                return;
+            }
+
+            _taskId = taskId;
+            _area = polygon is null ? null : [.. polygon];
+        }
+
+        _taskSweep?.SetTaskArea(polygon);
+    }
+
+    private IReadOnlyList<GeoPoint>? _area;
+
+    private static bool SameArea(IReadOnlyList<GeoPoint>? a, IReadOnlyList<GeoPoint>? b) =>
+        a is null ? b is null : b is not null && a.Count == b.Count && a.SequenceEqual(b);
 
     public bool IsPaused => _paused;
 
@@ -167,9 +205,9 @@ internal sealed partial class SearcherWorker
                 var now = _time.GetUtcNow();
                 if (now >= nextSample)
                 {
-                    if (!string.Equals(ParticipationState, "paused", StringComparison.Ordinal))
+                    if (string.Equals(ParticipationState, "scanning", StringComparison.Ordinal))
                     {
-                        _source.Sample();
+                        _source.Sample(); // only a scanning participation collects locations (FR-503, FR-515)
                     }
 
                     nextSample = now + _source.SamplingInterval;
