@@ -34,11 +34,20 @@ export async function runSprint6(log = () => {}) {
   const task = async (id, taskId) => (await snapshot(id)).tasks.find((t) => t.taskId === taskId);
 
   // Step 1 (Sprint 5 flow): an Exercise incident.
-  const opened = await call('POST', '/v1/incidents', {
-    name: `Sprint 6 demo ${Date.now().toString(36)}`,
-    mode: 'exercise',
-    primaryReferencePoint: { lat: 31.7683, lon: 35.2137 },
-  });
+  // The new role reaches `operations` through the bus a moment after identity shows it on /v1/me, so the first call can still be a 403 (the Sprint 5 script
+  // has several seconds of other work in between).
+  const opened = await waitFor(
+    'the commander role reaches operations',
+    async () => {
+      const result = await call('POST', '/v1/incidents', {
+        name: `Sprint 6 demo ${Date.now().toString(36)}`,
+        mode: 'exercise',
+        primaryReferencePoint: { lat: 31.7683, lon: 35.2137 },
+      });
+      return result.status === 403 ? undefined : result;
+    },
+    20_000,
+  );
   ok(opened, 201, 'open incident');
   const incident = opened.data.incidentId;
   const runs = [];
