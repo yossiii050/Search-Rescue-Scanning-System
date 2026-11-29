@@ -21,6 +21,8 @@ import type {
   RawTracksLayerDescriptor,
   ReferencePointsLayerDescriptor,
   SearchAreaLayerDescriptor,
+  TaskAreaDescriptor,
+  TasksLayerDescriptor,
 } from '../../map-layers';
 import type { Rgba } from '../../../shared/styles/token-color';
 import type { IconAtlas } from './icon-atlas';
@@ -514,4 +516,80 @@ export function buildPolygonDraftLayers(
     }),
   );
   return layers;
+}
+
+export interface TasksLayerInput extends AreaLayerInput {
+  /** Formats a task's map label (name + optional coverage % estimate, FR-608, FR-610). */
+  formatLabel: (task: TaskAreaDescriptor) => string;
+}
+
+const TASK_FILL_ALPHA = 42;
+const TASK_OUTLINE_PX = 2.5;
+const TASK_LABEL_SIZE_PX = 12;
+
+/**
+ * deck.gl layers for area tasks (S6-25, FR-401, FR-608): filled polygon tinted by task state,
+ * state-colored outline, and a terrain-lifted label with name and per-task coverage % estimate.
+ */
+export function buildTasksLayers(
+  descriptor: TasksLayerDescriptor,
+  { color, elevation, formatLabel }: TasksLayerInput,
+): Layer[] {
+  if (descriptor.tasks.length === 0) return [];
+
+  const polygons = descriptor.tasks.map((task) => ({
+    task,
+    polygon: task.rings.map((ring) =>
+      ring.map(([lon, lat]): [number, number, number] => [lon, lat, elevation(lon, lat)]),
+    ),
+  }));
+
+  const outlines = descriptor.tasks.flatMap((task) =>
+    task.rings.map((ring) => ({
+      colorToken: task.colorToken,
+      path: ring.map(([lon, lat]): [number, number, number] => [lon, lat, elevation(lon, lat)]),
+    })),
+  );
+
+  const labels = descriptor.tasks.map((task) => ({
+    text: formatLabel(task),
+    position: [
+      task.labelPosition[0],
+      task.labelPosition[1],
+      elevation(task.labelPosition[0], task.labelPosition[1]),
+    ] as [number, number, number],
+  }));
+
+  return [
+    new SolidPolygonLayer<(typeof polygons)[number]>({
+      id: 'tasks-fill',
+      data: polygons,
+      getPolygon: (item) => item.polygon,
+      getFillColor: (item) => withAlpha(color(item.task.colorToken), TASK_FILL_ALPHA),
+    }),
+    new PathLayer<(typeof outlines)[number]>({
+      id: 'tasks-outline',
+      data: outlines,
+      getPath: (item) => item.path,
+      getColor: (item) => color(item.colorToken),
+      getWidth: TASK_OUTLINE_PX,
+      widthUnits: 'pixels',
+      jointRounded: true,
+      capRounded: true,
+    }),
+    new TextLayer<(typeof labels)[number]>({
+      id: 'tasks-labels',
+      data: labels,
+      getPosition: (item) => item.position,
+      getText: (item) => item.text,
+      getColor: color('--map-label'),
+      outlineColor: color('--map-label-halo'),
+      outlineWidth: 2,
+      fontSettings: { sdf: true },
+      getSize: TASK_LABEL_SIZE_PX,
+      sizeUnits: 'pixels',
+      getTextAnchor: 'middle',
+      getAlignmentBaseline: 'center',
+    }),
+  ];
 }

@@ -44,7 +44,14 @@
     "checked-out": "סיים ויצא",
     "incident-closed": "האירוע נסגר",
     "removed": "הוסר",
-    "blocked": "נחסם"
+    "blocked": "נחסם",
+    "cancelled": "בוטלה",
+    "assignee-left": "הנמען עזב",
+    "task-closed": "המשימה נסגרה",
+    "task-suspended": "המשימה הושעתה",
+    "search-ended": "החיפוש הסתיים",
+    "released": "שוחרר",
+    "rejected": "נדחה"
   },
   "flag": {
     "clock-skew": "סטיית שעון",
@@ -99,7 +106,28 @@
     "participation-created": "הצטרפות משתתף",
     "participation-state-changed": "שינוי מצב משתתף",
     "manual-entry": "רשומה ידנית",
-    "correction": "תיקון"
+    "correction": "תיקון",
+    "participation-approved": "המשתתף אושר",
+    "participation-released": "המשתתף שוחרר",
+    "participation-rejected": "המשתתף נדחה",
+    "participation-removed": "המשתתף הוסר",
+    "participation-accounted-for": "המשתתף סומן כמטופל",
+    "participation-team-changed": "צוות המשתתף שונה",
+    "team-created": "צוות נוצר",
+    "team-changed": "צוות שונה",
+    "team-leader-appointed": "ראש צוות מונה",
+    "team-leader-missing": "ראש הצוות חסר",
+    "team-invitation-sent": "הזמנה לצוות נשלחה",
+    "team-invitation-answered": "הזמנה לצוות נענתה",
+    "task-created": "משימה נוצרה",
+    "task-changed": "משימה שונתה",
+    "task-assigned": "משימה הוקצתה",
+    "assignment-cancelled": "הקצאה בוטלה",
+    "assignment-answered": "הקצאה נענתה",
+    "assignment-outcome-reported": "תוצאת הקצאה דווחה",
+    "assignment-assignee-left": "הנמען עזב ללא דיווח תוצאה",
+    "task-closed": "משימה נסגרה",
+    "task-suspended": "משימה הושעתה"
   },
   "mode": {
     "exercise": "תרגיל",
@@ -166,7 +194,8 @@
       "not-exercise": "פעולה זו מותרת רק באירוע תרגיל",
       "not-accepting-joins": "האירוע בפירוק כוחות ואינו מקבל מצטרפים חדשים",
       "already-demobilizing": "החיפוש כבר הסתיים",
-      "accountability-not-empty": "לא ניתן לסגור כל עוד יש משתתפים שלא ביצעו יציאה"
+      "accountability-not-empty": "לא ניתן לסגור כל עוד יש משתתפים שלא ביצעו יציאה",
+      "not-accepting-tasks": "האירוע בפירוק כוחות ואינו מקבל משימות חדשות"
     },
     "log-entry": {
       "not-found": "רשומת היומן לא נמצאה"
@@ -222,6 +251,13 @@
     "subjects": {
       "limit-reached": "הגעת למספר הנעדרים המרבי באירוע זה"
     },
+    "task": {
+      "not-found": "המשימה לא נמצאה",
+      "geometry-invalid": "פוליגון שטח המשימה אינו תקין",
+      "sweep-width-out-of-range": "רוחב הסריקה מחוץ לטווח המותר",
+      "not-active": "המשימה אינה פעילה עוד",
+      "not-reported": "ניתן לסגור רק משימה שדווחה"
+    },
     "team": {
       "not-found": "הצוות לא נמצא",
       "name-taken": "כבר קיים צוות בשם זה באירוע",
@@ -238,6 +274,16 @@
     },
     "user": {
       "blocked": "המשתמש נחסם"
+    },
+    "assignment": {
+      "assignee-casual": "לא ניתן להקצות משימה ישירות למשתתף מזדמן; יש להקצות לצוות שלו",
+      "assignee-invalid": "לא ניתן להקצות משימה לנמען זה (לא מוכר, סיים, ממתין לאישור או ממתין לצוות)",
+      "duplicate": "לנמען זה כבר יש הקצאה פתוחה למשימה הזו",
+      "not-active": "ההקצאה כבר אינה פעילה",
+      "not-offered": "ההקצאה אינה ממתינה לתשובה",
+      "not-accepted": "ההקצאה טרם אושרה",
+      "outcome-reason-required": "נדרשת סיבה לתוצאה זו",
+      "not-found": "ההקצאה לא נמצאה"
     }
   },
   "referencePointConfidences": {
@@ -296,7 +342,13 @@
     "rejected": "נדחה",
     "reported": "דווחה",
     "created": "נוצרה",
-    "suspended": "הושעתה"
+    "assigned": "הוקצתה",
+    "accepted": "אושרה",
+    "in-progress": "בביצוע",
+    "suspended": "הושעתה",
+    "waiting": "ממתינה",
+    "offered": "הוצעה",
+    "ended": "הסתיימה"
   },
   "status": {
     "received": "התקבל",
@@ -347,7 +399,7 @@
     "false-alarm-cancel": "ביטול התראת שווא",
     "critical-broadcast": "הודעה קריטית",
     "incident-disconnect": "ניתוק מהאירוע",
-    "participation-removed": "הוסרה השתתפות",
+    "participation-removed": "המשתתף הוסר",
     "purge-incident-data": "מחיקת נתוני אירוע",
     "check-out-confirmed": "יציאה אושרה",
     "priority-event-resolved": "אירוע עדיפות טופל",
@@ -381,11 +433,34 @@
     "participation-state-changed": "שינוי מצב משתתף",
     "manual-entry": "רשומה ידנית",
     "correction": "תיקון",
-    "area-scan": "סריקת שטח"
+    "area-scan": "סריקת שטח",
+    "participation-approved": "המשתתף אושר",
+    "participation-released": "המשתתף שוחרר",
+    "participation-rejected": "המשתתף נדחה",
+    "participation-accounted-for": "המשתתף סומן כמטופל",
+    "participation-team-changed": "צוות המשתתף שונה",
+    "team-created": "צוות נוצר",
+    "team-changed": "צוות שונה",
+    "team-leader-appointed": "ראש צוות מונה",
+    "team-leader-missing": "ראש הצוות חסר",
+    "team-invitation-sent": "הזמנה לצוות נשלחה",
+    "team-invitation-answered": "הזמנה לצוות נענתה",
+    "task-created": "משימה נוצרה",
+    "task-changed": "משימה שונתה",
+    "task-assigned": "משימה הוקצתה",
+    "assignment-cancelled": "הקצאה בוטלה",
+    "assignment-answered": "הקצאה נענתה",
+    "assignment-outcome-reported": "תוצאת הקצאה דווחה",
+    "assignment-assignee-left": "הנמען עזב ללא דיווח תוצאה",
+    "task-closed": "משימה נסגרה",
+    "task-suspended": "משימה הושעתה"
   },
   "reason": {
     "partial-outcome": "תוצאה חלקית",
-    "unassigned": "ללא הקצאה"
+    "unassigned": "ללא הקצאה",
+    "rejected": "נדחתה על ידי הנמען",
+    "assignee-left": "חלקית: הנמען עזב",
+    "reported": "דווחה, ממתינה לסגירה"
   },
   "supervisionMode": {
     "team-leader": "ראש צוות",
@@ -402,6 +477,16 @@
     "area-scan": "סריקת שטח"
   },
   "detail": {
-    "self-intersection": "השטח חוצה את עצמו"
+    "self-intersection": "השטח חוצה את עצמו",
+    "zero-area": "לשטח יש גודל אפס",
+    "wrong-type": "נדרש שטח מסוג פוליגון"
+  },
+  "logCause": {
+    "checked-out": "יצא מהאירוע",
+    "released": "שוחרר",
+    "removed": "הוסר",
+    "moved": "עבר לצוות אחר",
+    "c2": "על ידי מפקדה",
+    "search-ended": "החיפוש הסתיים"
   }
 }

@@ -8,7 +8,8 @@
       "participants": "משתתפים",
       "rawTracks": "מסלולים גולמיים",
       "coverage": "כיסוי",
-      "coverageGaps": "החלק שטרם כוסה באזור החיפוש"
+      "coverageGaps": "החלק שטרם כוסה באזור החיפוש",
+      "tasks": "אזורי משימות"
     },
     "symbols": {
       "ok": "תקשורת תקינה",
@@ -28,7 +29,11 @@
       "trackSegmentOverFootSpeed": "מקטע מהירות מעל הליכה",
       "coverageNormal": "כוסה",
       "coverageLowAccuracy": "כוסה בדיוק נמוך",
-      "coverageGaps": "טרם כוסה"
+      "coverageGaps": "טרם כוסה",
+      "taskCreated": "משימה שנוצרה",
+      "taskActive": "משימה מוקצית / בביצוע",
+      "taskReported": "משימה שדווחה",
+      "taskClosed": "משימה סגורה / מושעית"
     },
     "estimate": "הערכה"
   },

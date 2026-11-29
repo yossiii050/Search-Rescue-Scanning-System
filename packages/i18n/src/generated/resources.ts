@@ -21,7 +21,7 @@ export const languages: readonly LanguageInfo[] = [
   }
 ];
 
-export const namespaces: readonly string[] = ["administration","app-shell","auth","codes","common","event-log","incidents","map-rendering","panels","teams"];
+export const namespaces: readonly string[] = ["administration","app-shell","auth","codes","common","event-log","incidents","map-rendering","panels","tasks","teams"];
 
 export const resources: Record<string, Record<string, Record<string, unknown>>> = {
   "en": {
@@ -213,7 +213,14 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "checked-out": "Checked out",
         "incident-closed": "Incident closed",
         "removed": "Removed",
-        "blocked": "Blocked"
+        "blocked": "Blocked",
+        "cancelled": "Cancelled",
+        "assignee-left": "Assignee left",
+        "task-closed": "Task closed",
+        "task-suspended": "Task suspended",
+        "search-ended": "Search ended",
+        "released": "Released",
+        "rejected": "Rejected"
       },
       "flag": {
         "clock-skew": "Clock skew",
@@ -268,7 +275,28 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "participation-created": "Participant joined",
         "participation-state-changed": "Participant state changed",
         "manual-entry": "Manual entry",
-        "correction": "Correction"
+        "correction": "Correction",
+        "participation-approved": "Participant approved",
+        "participation-released": "Participant released",
+        "participation-rejected": "Participant rejected",
+        "participation-removed": "Participant removed",
+        "participation-accounted-for": "Participant marked accounted for",
+        "participation-team-changed": "Participant team changed",
+        "team-created": "Team created",
+        "team-changed": "Team changed",
+        "team-leader-appointed": "Team Leader appointed",
+        "team-leader-missing": "Team Leader missing",
+        "team-invitation-sent": "Team invitation sent",
+        "team-invitation-answered": "Team invitation answered",
+        "task-created": "Task created",
+        "task-changed": "Task changed",
+        "task-assigned": "Task assigned",
+        "assignment-cancelled": "Assignment cancelled",
+        "assignment-answered": "Assignment answered",
+        "assignment-outcome-reported": "Assignment outcome reported",
+        "assignment-assignee-left": "Assignee left without outcome",
+        "task-closed": "Task closed",
+        "task-suspended": "Task suspended"
       },
       "mode": {
         "exercise": "Exercise",
@@ -335,7 +363,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "not-exercise": "This action is only allowed in Exercise incidents",
           "not-accepting-joins": "This incident is demobilizing and not accepting new joins",
           "already-demobilizing": "The search has already been ended",
-          "accountability-not-empty": "Cannot close while participants have not checked out"
+          "accountability-not-empty": "Cannot close while participants have not checked out",
+          "not-accepting-tasks": "This incident is demobilizing and not accepting new tasks"
         },
         "log-entry": {
           "not-found": "Log entry not found"
@@ -391,6 +420,13 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "subjects": {
           "limit-reached": "Maximum number of subjects for this incident reached"
         },
+        "task": {
+          "not-found": "Task not found",
+          "geometry-invalid": "The task area polygon is invalid",
+          "sweep-width-out-of-range": "Sweep width is outside the allowed range",
+          "not-active": "This task is no longer active",
+          "not-reported": "Only reported tasks can be closed"
+        },
         "team": {
           "not-found": "Team not found",
           "name-taken": "A team with this name already exists in the incident",
@@ -407,6 +443,16 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         },
         "user": {
           "blocked": "User blocked"
+        },
+        "assignment": {
+          "assignee-casual": "Casual participants cannot be assigned a task directly; assign their team instead",
+          "assignee-invalid": "This assignee cannot receive a task (unknown, ended, pending approval, or awaiting a team)",
+          "duplicate": "This assignee already has an open assignment for this task",
+          "not-active": "This assignment is no longer active",
+          "not-offered": "This assignment is not awaiting a response",
+          "not-accepted": "This assignment has not been accepted",
+          "outcome-reason-required": "A reason is required for this outcome",
+          "not-found": "Assignment not found"
         }
       },
       "referencePointConfidences": {
@@ -465,7 +511,13 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "rejected": "Rejected",
         "reported": "Reported",
         "created": "Created",
-        "suspended": "Suspended"
+        "assigned": "Assigned",
+        "accepted": "Accepted",
+        "in-progress": "In progress",
+        "suspended": "Suspended",
+        "waiting": "Waiting",
+        "offered": "Offered",
+        "ended": "Ended"
       },
       "status": {
         "received": "Received",
@@ -516,7 +568,7 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "false-alarm-cancel": "False alarm cancelled",
         "critical-broadcast": "Critical broadcast",
         "incident-disconnect": "Incident disconnect",
-        "participation-removed": "Participation removed",
+        "participation-removed": "Participant removed",
         "purge-incident-data": "Purge incident data",
         "check-out-confirmed": "Check-out confirmed",
         "priority-event-resolved": "Priority event resolved",
@@ -550,11 +602,34 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "participation-state-changed": "Participant state changed",
         "manual-entry": "Manual entry",
         "correction": "Correction",
-        "area-scan": "Area scan"
+        "area-scan": "Area scan",
+        "participation-approved": "Participant approved",
+        "participation-released": "Participant released",
+        "participation-rejected": "Participant rejected",
+        "participation-accounted-for": "Participant marked accounted for",
+        "participation-team-changed": "Participant team changed",
+        "team-created": "Team created",
+        "team-changed": "Team changed",
+        "team-leader-appointed": "Team Leader appointed",
+        "team-leader-missing": "Team Leader missing",
+        "team-invitation-sent": "Team invitation sent",
+        "team-invitation-answered": "Team invitation answered",
+        "task-created": "Task created",
+        "task-changed": "Task changed",
+        "task-assigned": "Task assigned",
+        "assignment-cancelled": "Assignment cancelled",
+        "assignment-answered": "Assignment answered",
+        "assignment-outcome-reported": "Assignment outcome reported",
+        "assignment-assignee-left": "Assignee left without outcome",
+        "task-closed": "Task closed",
+        "task-suspended": "Task suspended"
       },
       "reason": {
         "partial-outcome": "Partial outcome",
-        "unassigned": "Unassigned"
+        "unassigned": "Unassigned",
+        "rejected": "Rejected by assignee",
+        "assignee-left": "Partial: assignee left",
+        "reported": "Reported, awaiting closure"
       },
       "supervisionMode": {
         "team-leader": "Team Leader",
@@ -571,7 +646,17 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "area-scan": "Area scan"
       },
       "detail": {
-        "self-intersection": "The area crosses itself"
+        "self-intersection": "The area crosses itself",
+        "zero-area": "The area has zero size",
+        "wrong-type": "Expected a polygon area"
+      },
+      "logCause": {
+        "checked-out": "Checked out",
+        "released": "Released",
+        "removed": "Removed",
+        "moved": "Moved to another team",
+        "c2": "By C2",
+        "search-ended": "Search ended"
       }
     },
     "common": {
@@ -624,7 +709,20 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "changeItem": "{{field}}: {{oldValue}} → {{newValue}}",
         "sensitiveFields": "Changed sensitive fields: {{fields}}",
         "sensitiveFieldsAt": "Changed sensitive fields: {{fields}} ({{time}})",
-        "closeOverridden": "{{reason}} — Unaccounted: {{names}}"
+        "closeOverridden": "{{reason}} — Unaccounted: {{names}}",
+        "leaderReplaced": "Replaced the former Team Leader",
+        "leaderMissingCause": "Cause: {{cause}}",
+        "invitationAccepted": "Invitation accepted",
+        "invitationDeclined": "Invitation declined",
+        "taskCreated": "{{summary}} · sweep width {{width}}",
+        "beyondSearchArea": "extends beyond the search area",
+        "areaChanged": "Area changed",
+        "assignmentState": "State: {{state}}",
+        "assignmentAccepted": "Assignment accepted",
+        "assignmentRejected": "Assignment rejected",
+        "outcomeReported": "Outcome: {{outcome}}",
+        "outcomeReportedCoverage": "Outcome: {{outcome}} · coverage {{value}}",
+        "taskCause": "Cause: {{cause}}"
       },
       "errors": {
         "textRequired": "Entry text is required.",
@@ -804,7 +902,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "participants": "Participants",
           "rawTracks": "Raw tracks",
           "coverage": "Coverage",
-          "coverageGaps": "Uncovered part of the search area"
+          "coverageGaps": "Uncovered part of the search area",
+          "tasks": "Task areas"
         },
         "symbols": {
           "ok": "Communicating normally",
@@ -824,7 +923,11 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "trackSegmentOverFootSpeed": "Over-foot-speed segment",
           "coverageNormal": "Covered",
           "coverageLowAccuracy": "Covered with low accuracy",
-          "coverageGaps": "Not covered yet"
+          "coverageGaps": "Not covered yet",
+          "taskCreated": "Created task",
+          "taskActive": "Assigned / in-progress task",
+          "taskReported": "Reported task",
+          "taskClosed": "Closed / suspended task"
         },
         "estimate": "estimate"
       },
@@ -949,6 +1052,94 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "photoTooLarge": "Photo must be 5 MB or smaller.",
           "outcomeTextRequired": "Outcome details are required when choosing Other."
         }
+      }
+    },
+    "tasks": {
+      "title": "Tasks",
+      "empty": "No tasks created yet.",
+      "create": {
+        "button": "New area task",
+        "title": "Create area task",
+        "typeLabel": "Task type",
+        "nameLabel": "Task name",
+        "nameRequired": "Task name is required (1–100 characters).",
+        "drawButton": "Draw area on map",
+        "redrawButton": "Redraw area on map",
+        "drawingActive": "Drawing on the map — confirm or cancel in the map toolbar.",
+        "areaReady": "Area ready ({{vertices}} vertices).",
+        "areaMissing": "Draw a valid polygon area on the map before creating the task.",
+        "sweepWidthLabel": "Sweep width (metres, optional)",
+        "sweepWidthHint": "Leave blank for incident default ({{min}}–{{max}} m).",
+        "sweepWidthOutOfRange": "Sweep width must be between {{min}} and {{max}} metres.",
+        "instructionsLabel": "Instructions (optional)",
+        "submit": "Create task",
+        "submitting": "Creating…",
+        "cancel": "Cancel",
+        "beyondSearchAreaWarning": "Task \"{{name}}\" was created and extends beyond the search area."
+      },
+      "details": {
+        "typeLabel": "Type",
+        "stateLabel": "State",
+        "sweepWidthLabel": "Sweep width",
+        "instructionsLabel": "Instructions",
+        "noInstructions": "—",
+        "coverageLabel": "Coverage (estimate)",
+        "coverageValue": "{{value}} (estimate)",
+        "coverageNone": "No coverage yet",
+        "beyondSearchAreaBadge": "Extends beyond search area",
+        "editButton": "Edit task",
+        "editAreaButton": "Edit area on map",
+        "areaUpdated": "Updated area ready ({{vertices}} vertices).",
+        "save": "Save changes",
+        "saving": "Saving…",
+        "cancel": "Cancel"
+      },
+      "queue": {
+        "title": "Task queue",
+        "empty": "No tasks need attention.",
+        "reasonLabel": "Reason",
+        "sinceLabel": "In queue",
+        "sinceValue": "{{time}}",
+        "coverageLabel": "Coverage",
+        "coverageValue": "{{value}} (estimate)",
+        "coverageNone": "No coverage yet"
+      },
+      "assignments": {
+        "title": "Assignments",
+        "empty": "No assignments yet.",
+        "assigneeKindTeam": "Team",
+        "assigneeKindParticipation": "Participant",
+        "assignedAt": "Assigned: {{time}}",
+        "respondedAt": "Responded: {{time}}",
+        "rejectReason": "Rejection reason: {{reason}}",
+        "endReasonLabel": "Ended: {{reason}}",
+        "outcomeLabel": "Outcome: {{outcome}}",
+        "outcomeReason": "Reason: {{reason}}",
+        "outcomeCoverage": "Coverage at report: {{value}}",
+        "outcomeCoverageNone": "Coverage at report: not available",
+        "cancelButton": "Cancel assignment",
+        "cancelling": "Cancelling…",
+        "assign": {
+          "label": "Assign to",
+          "placeholder": "Select a team or participant",
+          "teamsGroup": "Teams",
+          "participantsGroup": "Independent participants",
+          "submit": "Assign",
+          "submitting": "Assigning…",
+          "noEligible": "No team or eligible participant to assign.",
+          "hint": "Casual participants receive tasks through their Team Leader."
+        },
+        "closeButton": "Close task",
+        "closing": "Closing…",
+        "closedNote": "This task accepts no new assignments.",
+        "suspend": {
+          "button": "Suspend task",
+          "reasonLabel": "Suspend reason (optional)",
+          "confirm": "Confirm suspend",
+          "confirming": "Suspending…",
+          "cancel": "Cancel"
+        },
+        "suspendedReason": "Suspended: {{reason}}"
       }
     },
     "teams": {
@@ -1190,7 +1381,14 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "checked-out": "סיים ויצא",
         "incident-closed": "האירוע נסגר",
         "removed": "הוסר",
-        "blocked": "נחסם"
+        "blocked": "נחסם",
+        "cancelled": "בוטלה",
+        "assignee-left": "הנמען עזב",
+        "task-closed": "המשימה נסגרה",
+        "task-suspended": "המשימה הושעתה",
+        "search-ended": "החיפוש הסתיים",
+        "released": "שוחרר",
+        "rejected": "נדחה"
       },
       "flag": {
         "clock-skew": "סטיית שעון",
@@ -1245,7 +1443,28 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "participation-created": "הצטרפות משתתף",
         "participation-state-changed": "שינוי מצב משתתף",
         "manual-entry": "רשומה ידנית",
-        "correction": "תיקון"
+        "correction": "תיקון",
+        "participation-approved": "המשתתף אושר",
+        "participation-released": "המשתתף שוחרר",
+        "participation-rejected": "המשתתף נדחה",
+        "participation-removed": "המשתתף הוסר",
+        "participation-accounted-for": "המשתתף סומן כמטופל",
+        "participation-team-changed": "צוות המשתתף שונה",
+        "team-created": "צוות נוצר",
+        "team-changed": "צוות שונה",
+        "team-leader-appointed": "ראש צוות מונה",
+        "team-leader-missing": "ראש הצוות חסר",
+        "team-invitation-sent": "הזמנה לצוות נשלחה",
+        "team-invitation-answered": "הזמנה לצוות נענתה",
+        "task-created": "משימה נוצרה",
+        "task-changed": "משימה שונתה",
+        "task-assigned": "משימה הוקצתה",
+        "assignment-cancelled": "הקצאה בוטלה",
+        "assignment-answered": "הקצאה נענתה",
+        "assignment-outcome-reported": "תוצאת הקצאה דווחה",
+        "assignment-assignee-left": "הנמען עזב ללא דיווח תוצאה",
+        "task-closed": "משימה נסגרה",
+        "task-suspended": "משימה הושעתה"
       },
       "mode": {
         "exercise": "תרגיל",
@@ -1312,7 +1531,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "not-exercise": "פעולה זו מותרת רק באירוע תרגיל",
           "not-accepting-joins": "האירוע בפירוק כוחות ואינו מקבל מצטרפים חדשים",
           "already-demobilizing": "החיפוש כבר הסתיים",
-          "accountability-not-empty": "לא ניתן לסגור כל עוד יש משתתפים שלא ביצעו יציאה"
+          "accountability-not-empty": "לא ניתן לסגור כל עוד יש משתתפים שלא ביצעו יציאה",
+          "not-accepting-tasks": "האירוע בפירוק כוחות ואינו מקבל משימות חדשות"
         },
         "log-entry": {
           "not-found": "רשומת היומן לא נמצאה"
@@ -1368,6 +1588,13 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "subjects": {
           "limit-reached": "הגעת למספר הנעדרים המרבי באירוע זה"
         },
+        "task": {
+          "not-found": "המשימה לא נמצאה",
+          "geometry-invalid": "פוליגון שטח המשימה אינו תקין",
+          "sweep-width-out-of-range": "רוחב הסריקה מחוץ לטווח המותר",
+          "not-active": "המשימה אינה פעילה עוד",
+          "not-reported": "ניתן לסגור רק משימה שדווחה"
+        },
         "team": {
           "not-found": "הצוות לא נמצא",
           "name-taken": "כבר קיים צוות בשם זה באירוע",
@@ -1384,6 +1611,16 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         },
         "user": {
           "blocked": "המשתמש נחסם"
+        },
+        "assignment": {
+          "assignee-casual": "לא ניתן להקצות משימה ישירות למשתתף מזדמן; יש להקצות לצוות שלו",
+          "assignee-invalid": "לא ניתן להקצות משימה לנמען זה (לא מוכר, סיים, ממתין לאישור או ממתין לצוות)",
+          "duplicate": "לנמען זה כבר יש הקצאה פתוחה למשימה הזו",
+          "not-active": "ההקצאה כבר אינה פעילה",
+          "not-offered": "ההקצאה אינה ממתינה לתשובה",
+          "not-accepted": "ההקצאה טרם אושרה",
+          "outcome-reason-required": "נדרשת סיבה לתוצאה זו",
+          "not-found": "ההקצאה לא נמצאה"
         }
       },
       "referencePointConfidences": {
@@ -1442,7 +1679,13 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "rejected": "נדחה",
         "reported": "דווחה",
         "created": "נוצרה",
-        "suspended": "הושעתה"
+        "assigned": "הוקצתה",
+        "accepted": "אושרה",
+        "in-progress": "בביצוע",
+        "suspended": "הושעתה",
+        "waiting": "ממתינה",
+        "offered": "הוצעה",
+        "ended": "הסתיימה"
       },
       "status": {
         "received": "התקבל",
@@ -1493,7 +1736,7 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "false-alarm-cancel": "ביטול התראת שווא",
         "critical-broadcast": "הודעה קריטית",
         "incident-disconnect": "ניתוק מהאירוע",
-        "participation-removed": "הוסרה השתתפות",
+        "participation-removed": "המשתתף הוסר",
         "purge-incident-data": "מחיקת נתוני אירוע",
         "check-out-confirmed": "יציאה אושרה",
         "priority-event-resolved": "אירוע עדיפות טופל",
@@ -1527,11 +1770,34 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "participation-state-changed": "שינוי מצב משתתף",
         "manual-entry": "רשומה ידנית",
         "correction": "תיקון",
-        "area-scan": "סריקת שטח"
+        "area-scan": "סריקת שטח",
+        "participation-approved": "המשתתף אושר",
+        "participation-released": "המשתתף שוחרר",
+        "participation-rejected": "המשתתף נדחה",
+        "participation-accounted-for": "המשתתף סומן כמטופל",
+        "participation-team-changed": "צוות המשתתף שונה",
+        "team-created": "צוות נוצר",
+        "team-changed": "צוות שונה",
+        "team-leader-appointed": "ראש צוות מונה",
+        "team-leader-missing": "ראש הצוות חסר",
+        "team-invitation-sent": "הזמנה לצוות נשלחה",
+        "team-invitation-answered": "הזמנה לצוות נענתה",
+        "task-created": "משימה נוצרה",
+        "task-changed": "משימה שונתה",
+        "task-assigned": "משימה הוקצתה",
+        "assignment-cancelled": "הקצאה בוטלה",
+        "assignment-answered": "הקצאה נענתה",
+        "assignment-outcome-reported": "תוצאת הקצאה דווחה",
+        "assignment-assignee-left": "הנמען עזב ללא דיווח תוצאה",
+        "task-closed": "משימה נסגרה",
+        "task-suspended": "משימה הושעתה"
       },
       "reason": {
         "partial-outcome": "תוצאה חלקית",
-        "unassigned": "ללא הקצאה"
+        "unassigned": "ללא הקצאה",
+        "rejected": "נדחתה על ידי הנמען",
+        "assignee-left": "חלקית: הנמען עזב",
+        "reported": "דווחה, ממתינה לסגירה"
       },
       "supervisionMode": {
         "team-leader": "ראש צוות",
@@ -1548,7 +1814,17 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "area-scan": "סריקת שטח"
       },
       "detail": {
-        "self-intersection": "השטח חוצה את עצמו"
+        "self-intersection": "השטח חוצה את עצמו",
+        "zero-area": "לשטח יש גודל אפס",
+        "wrong-type": "נדרש שטח מסוג פוליגון"
+      },
+      "logCause": {
+        "checked-out": "יצא מהאירוע",
+        "released": "שוחרר",
+        "removed": "הוסר",
+        "moved": "עבר לצוות אחר",
+        "c2": "על ידי מפקדה",
+        "search-ended": "החיפוש הסתיים"
       }
     },
     "common": {
@@ -1601,7 +1877,20 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "changeItem": "{{field}}: {{oldValue}} ← {{newValue}}",
         "sensitiveFields": "שדות רגישים שעודכנו: {{fields}}",
         "sensitiveFieldsAt": "שדות רגישים שעודכנו: {{fields}} ({{time}})",
-        "closeOverridden": "{{reason}} — לא אותרו ביציאה: {{names}}"
+        "closeOverridden": "{{reason}} — לא אותרו ביציאה: {{names}}",
+        "leaderReplaced": "הוחלף ראש הצוות הקודם",
+        "leaderMissingCause": "סיבה: {{cause}}",
+        "invitationAccepted": "ההזמנה אושרה",
+        "invitationDeclined": "ההזמנה נדחתה",
+        "taskCreated": "{{summary}} · רוחב סריקה {{width}}",
+        "beyondSearchArea": "חורגת מאזור החיפוש",
+        "areaChanged": "השטח שונה",
+        "assignmentState": "מצב: {{state}}",
+        "assignmentAccepted": "ההקצאה אושרה",
+        "assignmentRejected": "ההקצאה נדחתה",
+        "outcomeReported": "תוצאה: {{outcome}}",
+        "outcomeReportedCoverage": "תוצאה: {{outcome}} · כיסוי {{value}}",
+        "taskCause": "סיבה: {{cause}}"
       },
       "errors": {
         "textRequired": "יש להזין תוכן לרשומה.",
@@ -1781,7 +2070,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "participants": "משתתפים",
           "rawTracks": "מסלולים גולמיים",
           "coverage": "כיסוי",
-          "coverageGaps": "החלק שטרם כוסה באזור החיפוש"
+          "coverageGaps": "החלק שטרם כוסה באזור החיפוש",
+          "tasks": "אזורי משימות"
         },
         "symbols": {
           "ok": "תקשורת תקינה",
@@ -1801,7 +2091,11 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "trackSegmentOverFootSpeed": "מקטע מהירות מעל הליכה",
           "coverageNormal": "כוסה",
           "coverageLowAccuracy": "כוסה בדיוק נמוך",
-          "coverageGaps": "טרם כוסה"
+          "coverageGaps": "טרם כוסה",
+          "taskCreated": "משימה שנוצרה",
+          "taskActive": "משימה מוקצית / בביצוע",
+          "taskReported": "משימה שדווחה",
+          "taskClosed": "משימה סגורה / מושעית"
         },
         "estimate": "הערכה"
       },
@@ -1926,6 +2220,94 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "photoTooLarge": "גודל התמונה חייב להיות עד 5 MB.",
           "outcomeTextRequired": "יש להזין פירוט כאשר נבחרה תוצאה מסוג אחר."
         }
+      }
+    },
+    "tasks": {
+      "title": "משימות",
+      "empty": "טרם נוצרו משימות.",
+      "create": {
+        "button": "משימת שטח חדשה",
+        "title": "יצירת משימת שטח",
+        "typeLabel": "סוג משימה",
+        "nameLabel": "שם המשימה",
+        "nameRequired": "יש להזין שם משימה (1–100 תווים).",
+        "drawButton": "ציור שטח על המפה",
+        "redrawButton": "ציור השטח מחדש",
+        "drawingActive": "מצב ציור פעיל במפה — אשרו או בטלו בסרגל המפה.",
+        "areaReady": "השטח מוכן ({{vertices}} קודקודים).",
+        "areaMissing": "יש לצייר פוליגון תקין על המפה לפני יצירת המשימה.",
+        "sweepWidthLabel": "רוחב סריקה (מטרים, אופציונלי)",
+        "sweepWidthHint": "השאירו ריק לברירת המחדל של האירוע ({{min}}–{{max}} מ׳).",
+        "sweepWidthOutOfRange": "רוחב הסריקה חייב להיות בין {{min}} ל-{{max}} מטרים.",
+        "instructionsLabel": "הנחיות (אופציונלי)",
+        "submit": "יצירת משימה",
+        "submitting": "יוצר…",
+        "cancel": "ביטול",
+        "beyondSearchAreaWarning": "המשימה \"{{name}}\" נוצרה וחורגת מגבולות אזור החיפוש."
+      },
+      "details": {
+        "typeLabel": "סוג",
+        "stateLabel": "מצב",
+        "sweepWidthLabel": "רוחב סריקה",
+        "instructionsLabel": "הנחיות",
+        "noInstructions": "—",
+        "coverageLabel": "כיסוי (הערכה)",
+        "coverageValue": "{{value}} (הערכה)",
+        "coverageNone": "טרם נרשם כיסוי",
+        "beyondSearchAreaBadge": "חורגת מאזור החיפוש",
+        "editButton": "עריכת משימה",
+        "editAreaButton": "עריכת שטח על המפה",
+        "areaUpdated": "שטח מעודכן מוכן ({{vertices}} קודקודים).",
+        "save": "שמירת שינויים",
+        "saving": "שומר…",
+        "cancel": "ביטול"
+      },
+      "queue": {
+        "title": "תור משימות",
+        "empty": "אין משימות שדורשות טיפול.",
+        "reasonLabel": "סיבה",
+        "sinceLabel": "בתור",
+        "sinceValue": "{{time}}",
+        "coverageLabel": "כיסוי",
+        "coverageValue": "{{value}} (הערכה)",
+        "coverageNone": "אין עדיין כיסוי"
+      },
+      "assignments": {
+        "title": "הקצאות",
+        "empty": "אין עדיין הקצאות.",
+        "assigneeKindTeam": "צוות",
+        "assigneeKindParticipation": "משתתף",
+        "assignedAt": "הוקצתה: {{time}}",
+        "respondedAt": "נענתה: {{time}}",
+        "rejectReason": "סיבת דחייה: {{reason}}",
+        "endReasonLabel": "הסתיימה: {{reason}}",
+        "outcomeLabel": "תוצאה: {{outcome}}",
+        "outcomeReason": "סיבה: {{reason}}",
+        "outcomeCoverage": "כיסוי בעת הדיווח: {{value}}",
+        "outcomeCoverageNone": "כיסוי בעת הדיווח: לא זמין",
+        "cancelButton": "ביטול הקצאה",
+        "cancelling": "מבטל…",
+        "assign": {
+          "label": "הקצאה אל",
+          "placeholder": "בחרו צוות או משתתף",
+          "teamsGroup": "צוותים",
+          "participantsGroup": "משתתפים עצמאיים",
+          "submit": "הקצאה",
+          "submitting": "מקצה…",
+          "noEligible": "אין צוות או משתתף מתאים להקצאה.",
+          "hint": "משתתפים מזדמנים מקבלים משימות דרך ראש הצוות שלהם."
+        },
+        "closeButton": "סגירת משימה",
+        "closing": "סוגר…",
+        "closedNote": "משימה זו אינה מקבלת הקצאות חדשות.",
+        "suspend": {
+          "button": "השעיית משימה",
+          "reasonLabel": "סיבת השעיה (אופציונלי)",
+          "confirm": "אישור השעיה",
+          "confirming": "משעה…",
+          "cancel": "ביטול"
+        },
+        "suspendedReason": "הושעתה: {{reason}}"
       }
     },
     "teams": {

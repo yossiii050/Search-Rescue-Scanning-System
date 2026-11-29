@@ -44,7 +44,14 @@
     "checked-out": "Checked out",
     "incident-closed": "Incident closed",
     "removed": "Removed",
-    "blocked": "Blocked"
+    "blocked": "Blocked",
+    "cancelled": "Cancelled",
+    "assignee-left": "Assignee left",
+    "task-closed": "Task closed",
+    "task-suspended": "Task suspended",
+    "search-ended": "Search ended",
+    "released": "Released",
+    "rejected": "Rejected"
   },
   "flag": {
     "clock-skew": "Clock skew",
@@ -99,7 +106,28 @@
     "participation-created": "Participant joined",
     "participation-state-changed": "Participant state changed",
     "manual-entry": "Manual entry",
-    "correction": "Correction"
+    "correction": "Correction",
+    "participation-approved": "Participant approved",
+    "participation-released": "Participant released",
+    "participation-rejected": "Participant rejected",
+    "participation-removed": "Participant removed",
+    "participation-accounted-for": "Participant marked accounted for",
+    "participation-team-changed": "Participant team changed",
+    "team-created": "Team created",
+    "team-changed": "Team changed",
+    "team-leader-appointed": "Team Leader appointed",
+    "team-leader-missing": "Team Leader missing",
+    "team-invitation-sent": "Team invitation sent",
+    "team-invitation-answered": "Team invitation answered",
+    "task-created": "Task created",
+    "task-changed": "Task changed",
+    "task-assigned": "Task assigned",
+    "assignment-cancelled": "Assignment cancelled",
+    "assignment-answered": "Assignment answered",
+    "assignment-outcome-reported": "Assignment outcome reported",
+    "assignment-assignee-left": "Assignee left without outcome",
+    "task-closed": "Task closed",
+    "task-suspended": "Task suspended"
   },
   "mode": {
     "exercise": "Exercise",
@@ -166,7 +194,8 @@
       "not-exercise": "This action is only allowed in Exercise incidents",
       "not-accepting-joins": "This incident is demobilizing and not accepting new joins",
       "already-demobilizing": "The search has already been ended",
-      "accountability-not-empty": "Cannot close while participants have not checked out"
+      "accountability-not-empty": "Cannot close while participants have not checked out",
+      "not-accepting-tasks": "This incident is demobilizing and not accepting new tasks"
     },
     "log-entry": {
       "not-found": "Log entry not found"
@@ -222,6 +251,13 @@
     "subjects": {
       "limit-reached": "Maximum number of subjects for this incident reached"
     },
+    "task": {
+      "not-found": "Task not found",
+      "geometry-invalid": "The task area polygon is invalid",
+      "sweep-width-out-of-range": "Sweep width is outside the allowed range",
+      "not-active": "This task is no longer active",
+      "not-reported": "Only reported tasks can be closed"
+    },
     "team": {
       "not-found": "Team not found",
       "name-taken": "A team with this name already exists in the incident",
@@ -238,6 +274,16 @@
     },
     "user": {
       "blocked": "User blocked"
+    },
+    "assignment": {
+      "assignee-casual": "Casual participants cannot be assigned a task directly; assign their team instead",
+      "assignee-invalid": "This assignee cannot receive a task (unknown, ended, pending approval, or awaiting a team)",
+      "duplicate": "This assignee already has an open assignment for this task",
+      "not-active": "This assignment is no longer active",
+      "not-offered": "This assignment is not awaiting a response",
+      "not-accepted": "This assignment has not been accepted",
+      "outcome-reason-required": "A reason is required for this outcome",
+      "not-found": "Assignment not found"
     }
   },
   "referencePointConfidences": {
@@ -296,7 +342,13 @@
     "rejected": "Rejected",
     "reported": "Reported",
     "created": "Created",
-    "suspended": "Suspended"
+    "assigned": "Assigned",
+    "accepted": "Accepted",
+    "in-progress": "In progress",
+    "suspended": "Suspended",
+    "waiting": "Waiting",
+    "offered": "Offered",
+    "ended": "Ended"
   },
   "status": {
     "received": "Received",
@@ -347,7 +399,7 @@
     "false-alarm-cancel": "False alarm cancelled",
     "critical-broadcast": "Critical broadcast",
     "incident-disconnect": "Incident disconnect",
-    "participation-removed": "Participation removed",
+    "participation-removed": "Participant removed",
     "purge-incident-data": "Purge incident data",
     "check-out-confirmed": "Check-out confirmed",
     "priority-event-resolved": "Priority event resolved",
@@ -381,11 +433,34 @@
     "participation-state-changed": "Participant state changed",
     "manual-entry": "Manual entry",
     "correction": "Correction",
-    "area-scan": "Area scan"
+    "area-scan": "Area scan",
+    "participation-approved": "Participant approved",
+    "participation-released": "Participant released",
+    "participation-rejected": "Participant rejected",
+    "participation-accounted-for": "Participant marked accounted for",
+    "participation-team-changed": "Participant team changed",
+    "team-created": "Team created",
+    "team-changed": "Team changed",
+    "team-leader-appointed": "Team Leader appointed",
+    "team-leader-missing": "Team Leader missing",
+    "team-invitation-sent": "Team invitation sent",
+    "team-invitation-answered": "Team invitation answered",
+    "task-created": "Task created",
+    "task-changed": "Task changed",
+    "task-assigned": "Task assigned",
+    "assignment-cancelled": "Assignment cancelled",
+    "assignment-answered": "Assignment answered",
+    "assignment-outcome-reported": "Assignment outcome reported",
+    "assignment-assignee-left": "Assignee left without outcome",
+    "task-closed": "Task closed",
+    "task-suspended": "Task suspended"
   },
   "reason": {
     "partial-outcome": "Partial outcome",
-    "unassigned": "Unassigned"
+    "unassigned": "Unassigned",
+    "rejected": "Rejected by assignee",
+    "assignee-left": "Partial: assignee left",
+    "reported": "Reported, awaiting closure"
   },
   "supervisionMode": {
     "team-leader": "Team Leader",
@@ -402,6 +477,16 @@
     "area-scan": "Area scan"
   },
   "detail": {
-    "self-intersection": "The area crosses itself"
+    "self-intersection": "The area crosses itself",
+    "zero-area": "The area has zero size",
+    "wrong-type": "Expected a polygon area"
+  },
+  "logCause": {
+    "checked-out": "Checked out",
+    "released": "Released",
+    "removed": "Removed",
+    "moved": "Moved to another team",
+    "c2": "By C2",
+    "search-ended": "Search ended"
   }
 }

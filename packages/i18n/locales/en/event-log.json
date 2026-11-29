@@ -45,7 +45,20 @@
     "changeItem": "{{field}}: {{oldValue}} → {{newValue}}",
     "sensitiveFields": "Changed sensitive fields: {{fields}}",
     "sensitiveFieldsAt": "Changed sensitive fields: {{fields}} ({{time}})",
-    "closeOverridden": "{{reason}} — Unaccounted: {{names}}"
+    "closeOverridden": "{{reason}} — Unaccounted: {{names}}",
+    "leaderReplaced": "Replaced the former Team Leader",
+    "leaderMissingCause": "Cause: {{cause}}",
+    "invitationAccepted": "Invitation accepted",
+    "invitationDeclined": "Invitation declined",
+    "taskCreated": "{{summary}} · sweep width {{width}}",
+    "beyondSearchArea": "extends beyond the search area",
+    "areaChanged": "Area changed",
+    "assignmentState": "State: {{state}}",
+    "assignmentAccepted": "Assignment accepted",
+    "assignmentRejected": "Assignment rejected",
+    "outcomeReported": "Outcome: {{outcome}}",
+    "outcomeReportedCoverage": "Outcome: {{outcome}} · coverage {{value}}",
+    "taskCause": "Cause: {{cause}}"
   },
   "errors": {
     "textRequired": "Entry text is required.",
