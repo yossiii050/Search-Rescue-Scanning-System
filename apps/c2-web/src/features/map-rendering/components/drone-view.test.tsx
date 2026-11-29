@@ -1,4 +1,5 @@
-import { act, screen } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { renderWithLocale } from '../../../test/render-with-locale';
@@ -126,6 +127,75 @@ describe('the orbit (S6U-16 AC 4)', () => {
     );
     onLoad({ setBearing: engine.setBearing });
     unmount();
-    expect(cancelAnimationFrame).toHaveBeenCalled();
+    // The id of the frame that is pending, not just any cancel.
+    expect(cancelAnimationFrame).toHaveBeenCalledWith(7);
+  });
+});
+
+describe('simulated drone controls (keyboard, modes, pause)', () => {
+  const fakeMap = () => ({
+    setBearing: engine.setBearing,
+    getBearing: vi.fn(() => 0),
+    setPitch: vi.fn(),
+    getPitch: vi.fn(() => 75),
+    zoomTo: vi.fn(),
+    getZoom: vi.fn(() => 15),
+    panBy: vi.fn(),
+    easeTo: vi.fn(),
+  });
+
+  test('the initial camera is centered on the search area', () => {
+    renderWithLocale(<DroneView sources={sources} center={[34.95, 31.01]} zoom={15} />);
+    expect(engine.props.initialViewState).toMatchObject({ longitude: 34.95, latitude: 31.01 });
+  });
+
+  test('arrows move the preview and pause the orbit; Shift+arrows rotate', async () => {
+    const user = userEvent.setup();
+    const map = fakeMap();
+    renderWithLocale(<DroneView sources={sources} center={[34.95, 31.01]} zoom={15} />);
+    onLoad(map);
+    await user.click(screen.getByRole('application'));
+    fireEvent.keyDown(screen.getByRole('application'), { key: 'ArrowLeft' });
+    expect(map.panBy).toHaveBeenCalledWith([-60, 0], { duration: 0 });
+    fireEvent.keyDown(screen.getByRole('application'), { key: 'ArrowRight', shiftKey: true });
+    expect(map.setBearing).toHaveBeenCalledWith(15);
+    expect(screen.getByRole('button', { name: 'Pause orbit' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+
+  test('+ and - zoom within range, and the street level mode is closer and lower', async () => {
+    const user = userEvent.setup();
+    const map = fakeMap();
+    renderWithLocale(<DroneView sources={sources} center={[34.95, 31.01]} zoom={15} />);
+    onLoad(map);
+    fireEvent.keyDown(screen.getByRole('application'), { key: '+' });
+    expect(map.zoomTo).toHaveBeenCalledWith(15.5);
+    await user.click(screen.getByRole('button', { name: 'Street level (simulated)' }));
+    expect(map.easeTo).toHaveBeenLastCalledWith(expect.objectContaining({ zoom: 17, pitch: 80 }));
+  });
+
+  test('pausing the orbit stops the turning until it is resumed', async () => {
+    const user = userEvent.setup();
+    let clock = 0;
+    renderWithLocale(
+      <DroneView
+        sources={sources}
+        center={[34.95, 31.01]}
+        zoom={15}
+        clock={{ now: () => clock } as never}
+      />,
+    );
+    onLoad(fakeMap());
+    const tick = vi.mocked(requestAnimationFrame).mock.calls[0]?.[0] as () => void;
+    await user.click(screen.getByRole('button', { name: 'Pause orbit' }));
+    engine.setBearing.mockClear();
+    clock = 30_000;
+    act(() => tick());
+    expect(engine.setBearing).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Pause orbit' }));
+    act(() => tick());
+    expect(engine.setBearing).toHaveBeenCalled();
   });
 });
