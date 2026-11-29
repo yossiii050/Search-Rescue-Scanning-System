@@ -167,11 +167,11 @@ export async function runSprint6(log = () => {}) {
       'Alpha (leader tl-medical) has the two approved Casual searchers; Bravo (leader tl) has a Trained searcher',
     );
 
-    // Step 5: an area task partly outside the search area (warning), in the queue as unassigned.
+    // Step 5: an area task partly outside the search area (warning), in the queue as unassigned. The default search radius is 500 m, so the corners of this area (about 640 m away) are outside it.
     const created = await call('POST', `/v1/incidents/${incident}/tasks`, {
       name: 'North ridge',
       type: 'area-scan',
-      geometry: AREA(0.004, 0.002),
+      geometry: AREA(0.006, 0.003),
       sweepWidthM: 30,
       instructions: 'Scan the ridge line',
       requestId: randomUUID(),
