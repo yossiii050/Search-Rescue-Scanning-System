@@ -60,12 +60,18 @@ export function IncidentScreen() {
     if (!panelOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return;
-      if (document.querySelector('[role="dialog"], [role="menu"], [role="tooltip"]')) return;
+      if (document.querySelector('[role="dialog"], [role="menu"]')) return;
+      // A map pick or a polygon draw owns Escape first: it cancels that mode, not the panel.
+      if (pickTarget !== undefined) {
+        setPickTarget(undefined);
+        return;
+      }
+      if (drawingPolygon) return;
       closePanel();
     };
     globalThis.addEventListener('keydown', onKeyDown);
     return () => globalThis.removeEventListener('keydown', onKeyDown);
-  }, [panelOpen, closePanel]);
+  }, [panelOpen, closePanel, pickTarget, drawingPolygon]);
 
   return (
     <section className={styles.screen}>

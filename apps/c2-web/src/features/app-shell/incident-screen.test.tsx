@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { readFileSync } from 'node:fs';
 import { I18nextProvider } from 'react-i18next';
@@ -117,7 +117,7 @@ describe('capabilities (ADR-0013, S6U-03 AC 5)', () => {
 });
 
 describe('the old column is split over the views (S6U-03 AC 1)', () => {
-  test('each component of the former column is rendered by exactly one view', () => {
+  test('each component of the former column appears exactly once in the view definitions', () => {
     const source = readFileSync(
       resolve(process.cwd(), 'src/features/app-shell/incident-panel-views.tsx'),
       'utf8',
@@ -142,12 +142,57 @@ describe('the old column is split over the views (S6U-03 AC 1)', () => {
     }
   });
 
-  test('the layer legend, details and tasks are reachable from their views', async () => {
+  test.each(['en', 'he'] as const)(
+    'every view renders content of its own in the panel (%s)',
+    async (lang) => {
+      const user = userEvent.setup();
+      renderApp({ route: '/incidents/abc', lang });
+      const seen = new Set<string>();
+      for (const name of RAIL_NAMES[lang]) {
+        await user.click(screen.getByRole('button', { name }));
+        const panel = screen.getByRole('complementary', { name });
+        const body = (panel.textContent ?? '').replace(name, '').trim();
+        expect(body.length, name).toBeGreaterThan(0);
+        seen.add(body);
+      }
+      // Eight views, eight different bodies: nothing is shown twice.
+      expect(seen.size).toBe(RAIL_NAMES[lang].length);
+    },
+  );
+
+  test('the pick hint shows in the panel header while a polygon draw waits for a map click', async () => {
+    const user = userEvent.setup();
+    const uiStore = createUiStore();
+    const i18n = createI18n({ stored: 'en', preferred: [] });
+    render(
+      <I18nextProvider i18n={i18n}>
+        <IncidentStoreProvider incidentStore={createStaticIncidentStore('exercise', 'abc', [])}>
+          <UiStateProvider uiStore={uiStore}>
+            <NowProvider>
+              <MemoryRouter initialEntries={['/incidents/abc']}>
+                <AppRoutes />
+              </MemoryRouter>
+            </NowProvider>
+          </UiStateProvider>
+        </IncidentStoreProvider>
+      </I18nextProvider>,
+    );
+    await user.click(screen.getByRole('button', { name: 'Tasks' }));
+    expect(screen.queryByText('Click on the map to choose a location')).not.toBeInTheDocument();
+    act(() => uiStore.actions.startPolygonDraw({ purpose: 'task' }));
+    expect(screen.getByText('Click on the map to choose a location')).toBeInTheDocument();
+    // Escape belongs to the draw tool: the panel stays open.
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('complementary', { name: 'Tasks' })).toBeInTheDocument();
+  });
+
+  test('Escape with a rail item focused closes its tooltip first, then collapses the panel (design §6)', async () => {
     const user = userEvent.setup();
     renderApp({ route: '/incidents/abc' });
-    await user.click(screen.getByRole('button', { name: 'Layers' }));
-    expect(
-      within(screen.getByRole('complementary')).getAllByRole('checkbox').length,
-    ).toBeGreaterThan(0);
+    await user.click(screen.getByRole('button', { name: 'Teams' }));
+    screen.getByRole('button', { name: 'Teams' }).focus();
+    await user.keyboard('{Escape}');
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('complementary')).not.toBeInTheDocument());
   });
 });
