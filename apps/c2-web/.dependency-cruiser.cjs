@@ -53,10 +53,10 @@ module.exports = {
     },
     {
       name: 'ui-libs-only-in-shared-ui',
-      comment: 'Radix and Motion are used only inside shared/ui (§7 rule 7).',
+      comment: 'Radix, Motion and the icon set are used only inside shared/ui (§7 rules 7 and 8).',
       severity: 'error',
       from: { pathNot: '^src/shared/ui/' },
-      to: { path: npm('(@radix-ui|motion|framer-motion)') },
+      to: { path: npm('(@radix-ui|motion|framer-motion|@tabler/icons-react)') },
     },
     {
       name: 'transport-only-in-live-feed-and-api-client',

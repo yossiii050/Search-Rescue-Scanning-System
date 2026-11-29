@@ -122,6 +122,23 @@ const cases: { name: string; files: Record<string, string>; expected: string[] }
     expected: [],
   },
   {
+    name: 'A7 icon set in a feature',
+    files: {
+      ...features('panels'),
+      'src/features/panels/a.ts':
+        "import { IconStar } from '@tabler/icons-react';\nexport const x = IconStar;\n",
+    },
+    expected: ['ui-libs-only-in-shared-ui'],
+  },
+  {
+    name: 'A7 icon set allowed in shared/ui',
+    files: {
+      'src/shared/ui/a.ts':
+        "import { IconStar } from '@tabler/icons-react';\nexport const x = IconStar;\n",
+    },
+    expected: [],
+  },
+  {
     name: 'A6 SignalR in panels',
     files: {
       ...features('panels'),
