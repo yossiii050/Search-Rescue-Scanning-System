@@ -61,7 +61,7 @@ function renderIncident(lang: 'en' | 'he', capabilities?: readonly string[]) {
 }
 
 describe.each(['en', 'he'] as const)('chrome of the incident screen in %s', (lang) => {
-  test('the title and the incident switcher are both visible, side by side in one strip', async () => {
+  test('the title and the incident switcher are both rendered and visible, in reading order (geometry: c2-layout.spec.mjs)', async () => {
     renderIncident(lang);
     const title = await screen.findByRole('heading', { level: 1 });
     const switcher = await screen.findByRole('combobox', {
@@ -102,6 +102,19 @@ describe.each(['en', 'he'] as const)('chrome of the incident screen in %s', (lan
         name: lang === 'he' ? 'חזרה לרשימת האירועים' : 'Back to incidents',
       }),
     ).toHaveAttribute('href', '/');
+  });
+});
+
+describe('incident states without the map keep language and account controls', () => {
+  test.each([
+    ['loading', 'Loading the incident…'],
+    ['failed', 'cannot be shown'],
+  ] as const)('%s', (incident, text) => {
+    renderApp({ route: '/incidents/abc', incident });
+    expect(screen.getByText(new RegExp(text))).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Language' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Account' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to incidents' })).toBeInTheDocument();
   });
 });
 
