@@ -355,12 +355,19 @@ const rejectedEdit = await apiAs(commander, 'PATCH', `/v1/incidents/${id}`, {
   expectedVersion: overridden.data.version,
 });
 assert.equal(rejectedEdit.reasonCode, 'incident.not-open');
+// The vault checks the version before the state of the incident, so the write carries the current version (a read is still allowed on a closed incident).
+const vaultNow = await apiAs(commander, 'GET', sensitiveUrl);
+ok(vaultNow, 200, 'read the sensitive fields of the closed incident');
 const rejectedVault = await apiAs(commander, 'PUT', sensitiveUrl, {
   sensitiveBackground: 'late',
   contacts: [],
-  expectedVersion: 1,
+  expectedVersion: vaultNow.data.version,
 });
-assert.equal(rejectedVault.reasonCode, 'incident.not-open', 'the vault is read-only too');
+assert.equal(
+  rejectedVault.reasonCode,
+  'incident.not-open',
+  `the vault is read-only too (answered ${rejectedVault.status} ${rejectedVault.reasonCode ?? ''})`,
+);
 const closedList = (await apiAs(operator, 'GET', '/v1/incidents?state=closed')).data.items;
 assert.ok(
   closedList.some((i) => i.incident.incidentId === id),
