@@ -28,7 +28,9 @@ const PHOTO_PNG = Buffer.from(
 // Step 1: the two users of the demo (the Incident Commander of browser 1 and the C2 Operator of browser 2) and a Trained user without C2 access.
 const commanderUser = await provisionUser('incident-commander', 'commander');
 const operatorUser = await provisionUser('c2-operator', 'operator');
-const trainedUser = await provisionUser('trained', 'trained');
+// `trained` is a qualification, not a global role (ICD-005 §1.2: system-administrator, incident-commander, c2-operator, exercise-controller),
+// so this user gets no role: it only needs to lack the capabilities the steps below check for (a role code the server does not know answers 422).
+const trainedUser = await provisionUser(undefined, 'trained');
 const commander = await commanderUser.token();
 const operator = await operatorUser.token();
 const trained = await trainedUser.token();
