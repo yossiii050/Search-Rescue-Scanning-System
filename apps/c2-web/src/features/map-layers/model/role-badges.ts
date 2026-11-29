@@ -12,7 +12,7 @@ export const ROLE_COLOR_TOKEN: Readonly<Record<RoleCode, string>> = {
 };
 
 /** Qualification codes (open catalog) that give a badge. Any other code gives none. */
-const QUALIFICATION_ROLES: Readonly<Record<string, RoleCode>> = {
+export const QUALIFICATION_ROLES: Readonly<Record<string, RoleCode>> = {
   medical: 'medic',
   'firearm-licence': 'armed',
 };
