@@ -34,11 +34,20 @@ export async function runSprint6(log = () => {}) {
   const task = async (id, taskId) => (await snapshot(id)).tasks.find((t) => t.taskId === taskId);
 
   // Step 1 (Sprint 5 flow): an Exercise incident.
-  const opened = await call('POST', '/v1/incidents', {
-    name: `Sprint 6 demo ${Date.now().toString(36)}`,
-    mode: 'exercise',
-    primaryReferencePoint: { lat: 31.7683, lon: 35.2137 },
-  });
+  // The new role reaches `operations` through the bus a moment after identity shows it on /v1/me, so the first call can still be a 403 (the Sprint 5 script
+  // has several seconds of other work in between).
+  const opened = await waitFor(
+    'the commander role reaches operations',
+    async () => {
+      const result = await call('POST', '/v1/incidents', {
+        name: `Sprint 6 demo ${Date.now().toString(36)}`,
+        mode: 'exercise',
+        primaryReferencePoint: { lat: 31.7683, lon: 35.2137 },
+      });
+      return result.status === 403 ? undefined : result;
+    },
+    20_000,
+  );
   ok(opened, 201, 'open incident');
   const incident = opened.data.incidentId;
   const runs = [];
@@ -158,11 +167,11 @@ export async function runSprint6(log = () => {}) {
       'Alpha (leader tl-medical) has the two approved Casual searchers; Bravo (leader tl) has a Trained searcher',
     );
 
-    // Step 5: an area task partly outside the search area (warning), in the queue as unassigned.
+    // Step 5: an area task partly outside the search area (warning), in the queue as unassigned. The default search radius is 500 m, so the corners of this area (about 640 m away) are outside it.
     const created = await call('POST', `/v1/incidents/${incident}/tasks`, {
       name: 'North ridge',
       type: 'area-scan',
-      geometry: AREA(0.004, 0.002),
+      geometry: AREA(0.006, 0.003),
       sweepWidthM: 30,
       instructions: 'Scan the ridge line',
       requestId: randomUUID(),

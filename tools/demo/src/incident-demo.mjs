@@ -28,7 +28,9 @@ const PHOTO_PNG = Buffer.from(
 // Step 1: the two users of the demo (the Incident Commander of browser 1 and the C2 Operator of browser 2) and a Trained user without C2 access.
 const commanderUser = await provisionUser('incident-commander', 'commander');
 const operatorUser = await provisionUser('c2-operator', 'operator');
-const trainedUser = await provisionUser('trained', 'trained');
+// `trained` is a qualification, not a global role (ICD-005 §1.2: system-administrator, incident-commander, c2-operator, exercise-controller),
+// so this user gets no role: it only needs to lack the capabilities the steps below check for (a role code the server does not know answers 422).
+const trainedUser = await provisionUser(undefined, 'trained');
 const commander = await commanderUser.token();
 const operator = await operatorUser.token();
 const trained = await trainedUser.token();
@@ -281,9 +283,14 @@ log(
 console.log(curl(trained, 'GET', `/v1/incidents/${id}/log`));
 
 // Step 10: resolve the subjects; the search does not end by itself; end the search; joins are refused, positions keep arriving (FR-210, FR-211).
+// The version moved on with the photo and the sensitive fields (FR-709), so read the current one instead of guessing how often it changed.
+const subjectVersion = async (subjectId) =>
+  (await apiAs(commander, 'GET', `/v1/incidents/${id}/subjects`)).data.items.find(
+    (s) => s.subjectId === subjectId,
+  ).version;
 const first = await apiAs(commander, 'POST', `/v1/subjects/${subjectOne.subjectId}/resolve`, {
   outcome: 'found-alive',
-  expectedVersion: subjectOne.version + 2,
+  expectedVersion: await subjectVersion(subjectOne.subjectId),
 });
 ok(first, 200, 'resolve one');
 assert.equal(
@@ -292,7 +299,7 @@ assert.equal(
 );
 const last = await apiAs(commander, 'POST', `/v1/subjects/${subjectTwo.subjectId}/resolve`, {
   outcome: 'found-alive',
-  expectedVersion: subjectTwo.version,
+  expectedVersion: await subjectVersion(subjectTwo.subjectId),
 });
 ok(last, 200, 'resolve two');
 assert.equal(
@@ -348,11 +355,21 @@ const rejectedEdit = await apiAs(commander, 'PATCH', `/v1/incidents/${id}`, {
   expectedVersion: overridden.data.version,
 });
 assert.equal(rejectedEdit.reasonCode, 'incident.not-open');
-const rejectedVault = await apiAs(commander, 'PUT', sensitiveUrl, {
-  sensitiveBackground: 'late',
-  contacts: [],
-  expectedVersion: 1,
-});
+// The vault learns that the incident is closed from the bus (a projection), so right after the close its write can still succeed for a moment. The check waits
+// until the vault refuses. It also checks the version before the state of the incident, so every try carries the current version.
+const rejectedVault = await waitFor(
+  'the vault refuses the write of a closed incident',
+  async () => {
+    const now = await apiAs(commander, 'GET', sensitiveUrl);
+    const attempt = await apiAs(commander, 'PUT', sensitiveUrl, {
+      sensitiveBackground: 'late',
+      contacts: [],
+      expectedVersion: now.data.version,
+    });
+    return attempt.reasonCode === 'incident.not-open' ? attempt : undefined;
+  },
+  15_000,
+);
 assert.equal(rejectedVault.reasonCode, 'incident.not-open', 'the vault is read-only too');
 const closedList = (await apiAs(operator, 'GET', '/v1/incidents?state=closed')).data.items;
 assert.ok(
