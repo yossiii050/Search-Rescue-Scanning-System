@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { hasRoleBadge } from '../../map-layers';
 import { codeLabel } from '../../../shared/lib/code-label';
 import { formatPercent } from '../../../shared/lib/format';
 import { selectParticipant, selectTeams, useIncidentSelector } from '../../incident-state';
@@ -104,11 +105,14 @@ export function ParticipantRow({
               {t('panels:participants.battery', { value: formatPercent(batteryPct, language) })}
             </span>
           ) : null}
-          {qualificationItems.map(({ code, label }) => (
-            <span key={code} className={styles.badge}>
-              {label}
-            </span>
-          ))}
+          {qualificationItems
+            // A qualification with a role badge is shown by the badge only (FR-308 keeps the filter).
+            .filter(({ code }) => !hasRoleBadge(code))
+            .map(({ code, label }) => (
+              <span key={code} className={styles.badge}>
+                {label}
+              </span>
+            ))}
           {flagItems.map(({ flag, label }) => (
             <span key={flag} className={styles.overlayWarning}>
               {label}

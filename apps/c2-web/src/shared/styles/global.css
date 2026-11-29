@@ -40,3 +40,38 @@ a {
     transition-duration: 0.01ms !important;
   }
 }
+
+/*
+ * The map's attribution is a dark glass chip (design §3.6, S6U-11). The text stays visible: it is a
+ * licence duty, so only the style changes. Used by the map and by the drone preview.
+ * MapLibre styles the control with classes on the element itself: default (0,1,0), compact (0,2,0),
+ * compact-show (0,2,0, with its own padding, which is left alone) and link hover (0,2,1). These rules are
+ * 0,2,0 for the default, 0,3,0 for compact and compact-show colors, and 0,3,2 for link hover, so they win
+ * without relying on load order.
+ */
+/* stylelint-disable selector-class-pattern -- MapLibre's own class names are kebab-case, not ours. */
+.maplibregl-ctrl-attrib.maplibregl-ctrl-attrib {
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-1);
+  background-color: var(--glass-bg-strong);
+  color: var(--color-text);
+}
+
+.maplibregl-ctrl-attrib.maplibregl-ctrl-attrib.maplibregl-compact,
+.maplibregl-ctrl-attrib.maplibregl-ctrl-attrib.maplibregl-compact-show {
+  border-radius: var(--radius-1);
+  background-color: var(--glass-bg-strong);
+  color: var(--color-text);
+}
+
+/* MapLibre's info toggle is absolutely placed on the physical right in both directions. The text gets
+   equal room on both sides, on the inner element, which MapLibre does not pad. */
+.maplibregl-ctrl-attrib-inner {
+  padding-inline: var(--space-6);
+}
+
+.maplibregl-ctrl-attrib.maplibregl-ctrl-attrib a,
+.maplibregl-ctrl-attrib.maplibregl-ctrl-attrib a:hover {
+  color: var(--color-accent);
+}
+/* stylelint-enable selector-class-pattern */

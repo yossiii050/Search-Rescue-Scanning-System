@@ -20,6 +20,6 @@ export type {
   TailsLayerDescriptor,
   TasksLayerDescriptor,
 } from './model/layer-descriptors';
-export { ROLE_COLOR_TOKEN, roleBadges, type RoleCode } from './model/role-badges';
+export { hasRoleBadge, ROLE_COLOR_TOKEN, roleBadges, type RoleCode } from './model/role-badges';
 export type { LegendSymbol } from './model/legend';
 export { useLayerLegend, useMapLayers } from './use-map-layers';

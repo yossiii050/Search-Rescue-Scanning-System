@@ -17,6 +17,11 @@ const QUALIFICATION_ROLES: Readonly<Record<string, RoleCode>> = {
   'firearm-licence': 'armed',
 };
 
+/** Whether a qualification code is shown as a role badge (its own key only, never an inherited one). */
+export function hasRoleBadge(code: string): boolean {
+  return Object.hasOwn(QUALIFICATION_ROLES, code);
+}
+
 export interface RoleInput {
   /** Qualification codes of the participant; unknown ones are ignored, a hidden one is not in the data (FR-1003). */
   qualifications?: readonly string[] | undefined;
@@ -39,8 +44,7 @@ export function roleBadges({
   if (isIncidentCommander) roles.add('commander');
   if (isTeamLeader) roles.add('leader');
   for (const code of qualifications ?? []) {
-    const role = QUALIFICATION_ROLES[code];
-    if (role) roles.add(role);
+    if (hasRoleBadge(code)) roles.add(QUALIFICATION_ROLES[code] as RoleCode);
   }
   return ROLE_ORDER.filter((role) => roles.has(role));
 }
