@@ -10,6 +10,7 @@ import { type MapPickTarget } from './incident-panel-views';
 import styles from './incident-screen.module.css';
 import { MapView } from './map-view';
 import { SidePanel } from './side-panel';
+import { StreamHealthIndicator } from './stream-health-indicator';
 
 type Point = { lat: number; lon: number } | undefined;
 
@@ -100,6 +101,7 @@ export function IncidentScreen() {
         </GlassPanel>
         <GlassPanel blur className={styles.topStrip}>
           <h1 className={styles.title}>{t('app-shell:incident.title', { id: incidentId })}</h1>
+          <StreamHealthIndicator />
           <IncidentSwitcher />
         </GlassPanel>
         <SidePanel

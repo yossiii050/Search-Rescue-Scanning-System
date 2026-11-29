@@ -5,9 +5,10 @@ const css = (name: string): string => readFileSync(new URL(name, import.meta.url
 
 // jsdom does not lay out CSS, so the stacking contract of the sticky header and banner is asserted on the source.
 describe('sticky header and EXERCISE banner never overlap (FR-217, NFR-1001)', () => {
-  test('the header has a fixed size token and the banner sticks below it', () => {
+  test('the header has a fixed size token; the banner sticks to the top because the incident screen has no header', () => {
     expect(css('shell-layout.module.css')).toMatch(/block-size:\s*var\(--size-header\)/);
-    expect(css('exercise-banner.module.css')).toMatch(/inset-block-start:\s*var\(--size-header\)/);
+    expect(css('exercise-banner.module.css')).toMatch(/inset-block-start:\s*0/);
+    expect(css('screens.module.css')).toMatch(/\.incidentFrame[^}]*block-size:\s*100vb/);
   });
 
   test('the banner is above the content and below alerts in the z-index scale', () => {

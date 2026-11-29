@@ -13,11 +13,11 @@
   color: var(--color-text-muted);
 }
 
-/* The incident fills the window under the header; the screen takes what the banner leaves. */
+/* The incident fills the whole window (no header); the screen takes what the banner leaves. */
 .incidentFrame {
   display: flex;
   flex-direction: column;
-  block-size: calc(100vb - var(--size-header));
+  block-size: 100vb;
 }
 
 .mapWrap {

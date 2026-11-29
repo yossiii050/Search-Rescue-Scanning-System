@@ -115,7 +115,9 @@ describe('EXERCISE banner (FR-217, S1-03 AC 2)', () => {
   test('stays when the language changes', async () => {
     const user = userEvent.setup();
     renderApp({ route: '/incidents/abc' });
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Language' }), 'he');
+    // On the incident screen the language switch is in the rail's bottom group.
+    await user.click(screen.getByRole('button', { name: 'Language' }));
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'Language' }), 'he');
     expect(screen.getByRole('note')).toHaveTextContent('תרגיל');
   });
 });

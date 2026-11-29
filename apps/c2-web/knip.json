@@ -1,6 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "entry": ["scripts/*.ts", "src/shared/ui/index.ts"],
+  "entry": ["scripts/*.ts", "src/shared/ui/index.ts", "src/test/layout-harness.tsx"],
   "project": ["src/**/*.{ts,tsx}", "scripts/*.ts"],
   "ignoreDependencies": ["@mapbox/mapbox-gl-rtl-text", "@fontsource/heebo"]
 }

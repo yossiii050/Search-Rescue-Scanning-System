@@ -151,7 +151,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "log": "Log",
           "places": "Places",
           "layers": "Layers",
-          "back": "Back to incidents"
+          "back": "Back to incidents",
+          "language": "Language",
+          "account": "Account"
         },
         "panel": {
           "collapse": "Collapse panel",
@@ -1335,7 +1337,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "log": "יומן",
           "places": "מקומות",
           "layers": "שכבות",
-          "back": "חזרה לרשימת האירועים"
+          "back": "חזרה לרשימת האירועים",
+          "language": "שפה",
+          "account": "חשבון"
         },
         "panel": {
           "collapse": "כווץ את החלונית",
