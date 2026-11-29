@@ -49,5 +49,16 @@
   "notFound": {
     "title": "הדף לא נמצא",
     "backToList": "חזרה לאירועים"
+  },
+  "topBar": {
+    "label": "מצב האירוע",
+    "subjectOpen": "פתח את הנעדרים",
+    "noSubject": "אין נעדר",
+    "subjectsResolved": "כל הנעדרים טופלו",
+    "more": "+{{count}}",
+    "elapsed": "זמן שחלף",
+    "coverage": "כיסוי (הערכה)",
+    "searchers": "מחפשים",
+    "unknown": "—"
   }
 }

@@ -163,6 +163,17 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       "notFound": {
         "title": "Page not found",
         "backToList": "Back to incidents"
+      },
+      "topBar": {
+        "label": "Incident status",
+        "subjectOpen": "Open the subjects",
+        "noSubject": "No subject",
+        "subjectsResolved": "All subjects resolved",
+        "more": "+{{count}}",
+        "elapsed": "Elapsed",
+        "coverage": "Coverage (estimate)",
+        "searchers": "Searchers",
+        "unknown": "—"
       }
     },
     "auth": {
@@ -1349,6 +1360,17 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       "notFound": {
         "title": "הדף לא נמצא",
         "backToList": "חזרה לאירועים"
+      },
+      "topBar": {
+        "label": "מצב האירוע",
+        "subjectOpen": "פתח את הנעדרים",
+        "noSubject": "אין נעדר",
+        "subjectsResolved": "כל הנעדרים טופלו",
+        "more": "+{{count}}",
+        "elapsed": "זמן שחלף",
+        "coverage": "כיסוי (הערכה)",
+        "searchers": "מחפשים",
+        "unknown": "—"
       }
     },
     "auth": {

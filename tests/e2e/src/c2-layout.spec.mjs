@@ -81,9 +81,15 @@ describe('C2 incident screen layout', { timeout: 300_000 }, () => {
           };
           const boxes = {
             rail: await box(page.getByRole('toolbar'), 'rail'),
-            title: await box(title, 'title'),
             health: await box(health, 'stream health'),
             switcher: await box(switcher, 'incident switcher'),
+            subject: await box(
+              page.locator('[class*="subject_"], [class*="subject"]').first(),
+              'subject button',
+            ),
+            elapsed: await box(page.locator('[class*="time"]').first(), 'elapsed time'),
+            coverage: await box(page.locator('[class*="percent"]').first(), 'coverage figure'),
+            searchers: await box(page.locator('[class*="count"]').first(), 'searchers count'),
             zoom: await box(page.locator('.maplibregl-ctrl-group').first(), 'map controls'),
             language: await box(
               page.getByRole('button', { name: NAMES[lang].language, exact: true }),
@@ -112,9 +118,18 @@ describe('C2 incident screen layout', { timeout: 300_000 }, () => {
                 `${a} and ${b} overlap: ${JSON.stringify([boxes[a], boxes[b]])}`,
               );
             }
-          // The title text is not cut off (the ellipsis is only for names longer than the strip).
-          const cut = await title.evaluate((el) => el.scrollWidth > el.clientWidth);
-          if (size.width >= 1024) assert.ok(!cut, 'the title is not truncated at desktop widths');
+          // Live figures use tabular digits, so a changing value does not move its neighbours.
+          const tabular = await page
+            .locator('[class*="time"]')
+            .first()
+            .evaluate((el) => getComputedStyle(el).fontVariantNumeric);
+          assert.match(tabular, /tabular-nums/, 'the elapsed time uses tabular digits');
+          // The incident name is shown once: the heading is visually hidden while the switcher shows it.
+          const headingBox = await title.boundingBox();
+          assert.ok(
+            headingBox && headingBox.width <= 2,
+            'the heading is visually hidden (name shown once)',
+          );
           // The legal map notices, opened on purpose: shown in full, on top, inside the window.
           await page.locator('[class*="notices"] summary').click();
           const open = page.locator('[class*="notices"]');
@@ -127,14 +142,8 @@ describe('C2 incident screen layout', { timeout: 300_000 }, () => {
             { x: ob.x + ob.width / 2, y: ob.y + ob.height / 2 },
           );
           assert.ok(onTop, 'the opened notices are on top of the side panel and the map');
-          for (const other of ['zoom', 'title', 'switcher', 'health', 'rail'])
+          for (const other of ['zoom', 'switcher', 'health', 'rail'])
             assert.ok(!intersects(ob, boxes[other]), `opened notices overlap ${other}`);
-          // The title and the switcher in reading order: inline-start to inline-end.
-          const rtl = lang === 'he';
-          assert.ok(
-            rtl ? boxes.title.x > boxes.switcher.x : boxes.title.x < boxes.switcher.x,
-            'the title comes before the switcher in the reading direction',
-          );
           await context.close();
         });
       }

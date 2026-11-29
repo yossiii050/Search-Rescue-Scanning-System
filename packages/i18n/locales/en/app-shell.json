@@ -49,5 +49,16 @@
   "notFound": {
     "title": "Page not found",
     "backToList": "Back to incidents"
+  },
+  "topBar": {
+    "label": "Incident status",
+    "subjectOpen": "Open the subjects",
+    "noSubject": "No subject",
+    "subjectsResolved": "All subjects resolved",
+    "more": "+{{count}}",
+    "elapsed": "Elapsed",
+    "coverage": "Coverage (estimate)",
+    "searchers": "Searchers",
+    "unknown": "—"
   }
 }

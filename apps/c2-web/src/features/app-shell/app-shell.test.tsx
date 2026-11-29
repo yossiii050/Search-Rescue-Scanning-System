@@ -73,8 +73,8 @@ describe('language switch (NFR-1001, S1-03 AC 1)', () => {
 });
 
 describe.each([
-  { lang: 'en', dir: 'ltr', title: 'Incident abc', mode: 'EXERCISE' },
-  { lang: 'he', dir: 'rtl', title: 'אירוע abc', mode: 'תרגיל' },
+  { lang: 'en', dir: 'ltr', title: 'Test incident', mode: 'EXERCISE' },
+  { lang: 'he', dir: 'rtl', title: 'Test incident', mode: 'תרגיל' },
 ])('incident screen in $lang ($dir)', ({ lang, dir, title, mode }) => {
   test('renders with the right direction, translated text, and the banner', () => {
     renderApp({ lang, route: '/incidents/abc' });

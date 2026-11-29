@@ -12,7 +12,18 @@ import styles from './incidents.module.css';
  * Allows a C2 user viewing an incident to switch directly to another incident (FR-710, without
  * the Sprint 7 cross-incident alert indicator).
  */
-export function IncidentSwitcher() {
+export interface IncidentSwitcherProps {
+  /** Name of the open incident. It is shown once: as the title, or, with several incidents, as the selected option. */
+  name: string;
+  headingClassName?: string | undefined;
+  selectClassName?: string | undefined;
+}
+
+export function IncidentSwitcher({
+  name,
+  headingClassName,
+  selectClassName,
+}: IncidentSwitcherProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const operations = useOperationsClient();
@@ -38,7 +49,15 @@ export function IncidentSwitcher() {
     };
   }, [operations, current?.incidentId]);
 
-  if (!operations || items.length < 2 || !current) return null;
+  const incidentIdTooltip = current?.incidentId;
+  if (!operations || items.length < 2 || !current) {
+    // One incident (or no list): the name is the title; the id is only a tooltip.
+    return (
+      <h1 className={headingClassName} title={incidentIdTooltip}>
+        <bdi>{name}</bdi>
+      </h1>
+    );
+  }
 
   const options = items.map((item) => ({
     id: item.incident.incidentId,
@@ -47,12 +66,17 @@ export function IncidentSwitcher() {
 
   return (
     <div className={styles.switcher}>
-      <label htmlFor={selectId} className={styles.label}>
+      {/* The visible name is the selected option below; the heading stays for assistive technology. */}
+      <h1 className={styles.visuallyHidden}>
+        <bdi>{name}</bdi>
+      </h1>
+      <label htmlFor={selectId} className={styles.visuallyHidden}>
         {t('incidents:switcher.label')}
       </label>
       <select
         id={selectId}
-        className={styles.select}
+        title={current.incidentId}
+        className={selectClassName ? `${styles.select} ${selectClassName}` : styles.select}
         value={current.incidentId}
         onChange={(event) => {
           const nextId = event.target.value;

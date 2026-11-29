@@ -61,18 +61,27 @@ function renderIncident(lang: 'en' | 'he', capabilities?: readonly string[]) {
 }
 
 describe.each(['en', 'he'] as const)('chrome of the incident screen in %s', (lang) => {
-  test('the title and the incident switcher are both rendered and visible, in reading order (geometry: c2-layout.spec.mjs)', async () => {
+  test('with several incidents the name is shown once, as the selected option; the id is only a tooltip', async () => {
     renderIncident(lang);
-    const title = await screen.findByRole('heading', { level: 1 });
     const switcher = await screen.findByRole('combobox', {
       name: lang === 'he' ? /החלפת אירוע|אירוע/ : 'Switch incident',
     });
-    expect(title).toBeVisible();
     expect(switcher).toBeVisible();
-    expect(title).not.toContainElement(switcher);
-    expect(switcher).not.toContainElement(title);
-    // They share one strip, in reading order: title first, switcher after the stream health.
-    expect(title.compareDocumentPosition(switcher) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(switcher).toHaveDisplayValue(/Alpha/);
+    // The heading is kept for assistive technology but visually hidden: no second visible name.
+    expect(screen.getByRole('heading', { level: 1 })).toHaveClass(/visuallyHidden/);
+    expect(switcher).toHaveAttribute('title', INC);
+    expect(screen.queryByText(INC)).not.toBeInTheDocument();
+  });
+
+  test('with one incident the name is the title (visible once) and no switcher is offered', () => {
+    renderApp({ route: '/incidents/abc', lang });
+    const heading = screen.getByRole('heading', { level: 1 });
+    expect(heading).toHaveTextContent('Test incident');
+    expect(heading).not.toHaveClass(/visuallyHidden/);
+    expect(heading).toHaveAttribute('title', 'abc');
+    expect(screen.queryByRole('combobox', { name: /Switch incident|אירוע/ })).toBeNull();
+    expect(screen.queryByText('abc')).not.toBeInTheDocument();
   });
 
   test('there is no app header on the incident screen; stream health sits in the strip', async () => {

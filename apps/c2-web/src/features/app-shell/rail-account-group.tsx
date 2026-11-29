@@ -15,13 +15,17 @@ export function RailAccountGroup() {
     <div className={styles.railGroup}>
       <Popover
         label={t('app-shell:incident.rail.language')}
-        trigger={<IconButton icon="language" label={t('app-shell:incident.rail.language')} />}
+        trigger={
+          <IconButton icon="language" size="large" label={t('app-shell:incident.rail.language')} />
+        }
       >
         <LanguageSwitch />
       </Popover>
       <Popover
         label={t('app-shell:incident.rail.account')}
-        trigger={<IconButton icon="user" label={t('app-shell:incident.rail.account')} />}
+        trigger={
+          <IconButton icon="user" size="large" label={t('app-shell:incident.rail.account')} />
+        }
       >
         <div className={styles.accountMenu}>
           <UserMenu />
@@ -38,7 +42,7 @@ export function RailAccountGroup() {
         aria-label={t('app-shell:incident.rail.back')}
         title={t('app-shell:incident.rail.back')}
       >
-        <Icon name="back" mirrorInRtl />
+        <Icon name="back" size={24} mirrorInRtl />
       </Link>
     </div>
   );

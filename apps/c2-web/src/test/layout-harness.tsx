@@ -22,6 +22,11 @@ const item = (id: string, name: string): IncidentListItem => ({
   activeParticipantCount: 1,
 });
 const operations = {
+  getIncident: () =>
+    Promise.resolve({
+      ...item(INC, 'Alpha search'),
+      openedAt: '2026-11-20T08:00:00.000Z',
+    }),
   listIncidents: () =>
     Promise.resolve({ items: [item(INC, 'Alpha search'), item(OTHER, 'Beta search')] }),
 } as unknown as OperationsApiClient;

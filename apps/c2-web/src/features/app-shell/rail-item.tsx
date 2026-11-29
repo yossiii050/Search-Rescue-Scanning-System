@@ -29,7 +29,7 @@ export function RailItem({
       onClick={() => toggleView(view)}
       buttonRef={(element) => registerItem(view, element)}
     >
-      <Icon name={VIEW_ICONS[view]} />
+      <Icon name={VIEW_ICONS[view]} size={24} />
     </ToolbarButton>
   );
 }

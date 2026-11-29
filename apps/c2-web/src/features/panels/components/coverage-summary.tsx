@@ -6,6 +6,7 @@ import {
   selectCoverageStreamStatus,
   useIncidentSelector,
 } from '../../incident-state';
+import { deriveCoverageView } from '../model/coverage-view';
 import styles from './coverage-summary.module.css';
 
 /**
@@ -19,16 +20,8 @@ export function CoverageSummary() {
   const items = useIncidentSelector(selectCoverageItems);
   const stats = useIncidentSelector(selectCoverageStats);
 
-  let notice: string | undefined;
-  if (streamStatus === 'unavailable') {
-    notice = t('panels:coverage.unavailable');
-  } else if (streamStatus === 'failed') {
-    notice = t('panels:coverage.failed');
-  } else if (streamStatus === 'idle' || streamStatus === 'loading' || !stats || !items) {
-    notice = t('panels:coverage.loading');
-  } else if (Object.keys(items).length === 0) {
-    notice = t('panels:coverage.empty');
-  }
+  const view = deriveCoverageView(streamStatus, items, stats);
+  const notice = view.kind === 'notice' ? t(`panels:coverage.${view.notice}`) : undefined;
 
   return (
     <section className={styles.panel} aria-label={t('panels:coverage.title')}>
@@ -47,13 +40,17 @@ export function CoverageSummary() {
           <dt>{t('panels:coverage.searchArea')}</dt>
           <dd>
             {t('panels:coverage.estimateValue', {
-              value: formatPercent(stats!.searchArea.coveredPct, i18n.language, 1),
+              value: formatPercent(view.kind === 'value' ? view.coveredPct : 0, i18n.language, 1),
             })}
           </dd>
           <dt>{t('panels:coverage.lowAccuracyShare')}</dt>
           <dd>
             {t('panels:coverage.estimateValue', {
-              value: formatPercent(stats!.searchArea.lowAccuracySharePct, i18n.language, 1),
+              value: formatPercent(
+                view.kind === 'value' ? view.lowAccuracySharePct : 0,
+                i18n.language,
+                1,
+              ),
             })}
           </dd>
         </dl>
