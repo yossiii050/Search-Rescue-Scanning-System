@@ -17,6 +17,7 @@ export type {
   ReferencePointsLayerDescriptor,
   SearchAreaLayerDescriptor,
   TaskAreaDescriptor,
+  TailsLayerDescriptor,
   TasksLayerDescriptor,
 } from './model/layer-descriptors';
 export { ROLE_COLOR_TOKEN, roleBadges, type RoleCode } from './model/role-badges';

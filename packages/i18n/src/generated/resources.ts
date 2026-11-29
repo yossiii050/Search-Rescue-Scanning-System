@@ -953,7 +953,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "rawTracks": "Raw tracks",
           "coverage": "Coverage",
           "coverageGaps": "Uncovered part of the search area",
-          "tasks": "Task areas"
+          "tasks": "Task areas",
+          "tails": "Movement tails"
         },
         "symbols": {
           "ok": "Communicating normally",
@@ -977,7 +978,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "taskCreated": "Created task",
           "taskActive": "Assigned / in-progress task",
           "taskReported": "Reported task",
-          "taskClosed": "Closed / suspended task"
+          "taskClosed": "Closed / suspended task",
+          "tail": "Movement tail, last 2 minutes"
         },
         "estimate": "estimate"
       },
@@ -2183,7 +2185,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "rawTracks": "מסלולים גולמיים",
           "coverage": "כיסוי",
           "coverageGaps": "החלק שטרם כוסה באזור החיפוש",
-          "tasks": "אזורי משימות"
+          "tasks": "אזורי משימות",
+          "tails": "זנבות תנועה"
         },
         "symbols": {
           "ok": "תקשורת תקינה",
@@ -2207,7 +2210,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "taskCreated": "משימה שנוצרה",
           "taskActive": "משימה מוקצית / בביצוע",
           "taskReported": "משימה שדווחה",
-          "taskClosed": "משימה סגורה / מושעית"
+          "taskClosed": "משימה סגורה / מושעית",
+          "tail": "זנב תנועה, 2 הדקות האחרונות"
         },
         "estimate": "הערכה"
       },

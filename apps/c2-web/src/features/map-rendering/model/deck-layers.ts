@@ -1,5 +1,6 @@
 import {
   IconLayer,
+  LineLayer,
   PathLayer,
   ScatterplotLayer,
   SolidPolygonLayer,
@@ -14,6 +15,7 @@ import type {
   ParticipantMarker,
   PolygonRings,
   ParticipantRawTrackDescriptor,
+  TailsLayerDescriptor,
   ParticipantsLayerDescriptor,
   RawTrackDashStyle,
   RawTrackPointDescriptor,
@@ -281,6 +283,46 @@ export function buildSelectedTrailLayers(
       id: 'selected-trail-core',
       getColor: faded(colors.core),
       getWidth: TRAIL_CORE_PX,
+    }),
+  ];
+}
+
+export type TailLayerInput = AreaLayerInput;
+
+const TAIL_WIDTH_PX = 2;
+
+/**
+ * The movement tails (design §4.5): one thin line per piece, on the terrain, its alpha fading toward the
+ * oldest part. Depth is ignored, so buildings never hide a tail (NFR-904).
+ */
+export function buildTailLayers(
+  descriptor: TailsLayerDescriptor,
+  { color, elevation }: TailLayerInput,
+): Layer[] {
+  const [red, green, blue, alpha] = color('--map-tail');
+  const data = descriptor.segments.map((segment) => ({
+    from: [segment.from[0], segment.from[1], elevation(segment.from[0], segment.from[1])] as [
+      number,
+      number,
+      number,
+    ],
+    to: [segment.to[0], segment.to[1], elevation(segment.to[0], segment.to[1])] as [
+      number,
+      number,
+      number,
+    ],
+    color: [red, green, blue, Math.round(alpha * segment.alpha)] as Rgba,
+  }));
+  return [
+    new LineLayer<(typeof data)[number]>({
+      id: 'movement-tails',
+      data,
+      getSourcePosition: (d) => d.from,
+      getTargetPosition: (d) => d.to,
+      getColor: (d) => d.color,
+      getWidth: TAIL_WIDTH_PX,
+      widthUnits: 'pixels',
+      parameters: { depthCompare: 'always' as const },
     }),
   ];
 }
