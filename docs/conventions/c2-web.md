@@ -168,6 +168,7 @@ Rules:
 5. **Z-index** values come from tokens (`--z-map`, `--z-panels`, `--z-alerts`, `--z-critical`); nothing else sets `z-index`.
 6. **Motion** respects `prefers-reduced-motion` (`MotionConfig reducedMotion="user"` in `app-shell`, plus a `@media (prefers-reduced-motion)` rule for CSS animations); no essential information is carried by motion alone.
 7. Radix and Motion are imported only inside `shared/ui`; features use the wrappers.
+8. **Visual direction.** Layout, glass surfaces, map look, role badges, and motion follow `docs/design/ui-direction.md`. Icons (`@tabler/icons-react`) are imported only inside `shared/ui`, like Radix and Motion; the UI font is self-hosted (`@fontsource/heebo`), never loaded from an external host.
 
 ---
 
@@ -272,6 +273,8 @@ Recommendations with the main alternative. Versions are pinned in S1-03.
 | **Architecture checks** | dependency-cruiser (+ ESLint `no-restricted-imports` for fast feedback) | Declarative graph rules, cycles, folder boundaries, runs in CI | `eslint-plugin-boundaries` (works, less expressive for cycles and reports) |
 | **Lint stack** | typescript-eslint, eslint-plugin-react-hooks, jsx-a11y, import, unicorn, react; Stylelint | Covers section 11 | — |
 | **i18n** | i18next + react-i18next | Already decided in ADR-0008 | — |
+
+**Adoption note (2026-11-29, Sprint 6-UI planning):** Radix UI and Motion were not installed in Sprints 1–6; they are adopted in S6U-02 as recommended above. Icons (Tabler Icons, MIT) and the UI font (Heebo, SIL OFL) are added in S6U-01; their pinned versions and licences are recorded in this table by that task.
 
 All recommended libraries are open source under permissive licences (MIT, BSD, or Apache 2.0), consistent with CON-2; S1-03 records the licence of each pinned version. Decisions that change contracts or module boundaries need their own ADR (ADR-0008 item 7). None of the choices above do; the one structural choice that touches the module list (UI state in `shared/ui-state`) is recorded as an open question (section 13). After approval, DD-2 in `docs/architecture.md` §14 points here.
 
