@@ -179,6 +179,12 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "soon": "Soon",
         "title": "Drone view",
         "close": "Close the drone view"
+      },
+      "chat": {
+        "title": "Chat",
+        "expand": "Expand the chat",
+        "collapse": "Collapse the chat",
+        "empty": "Messaging will appear here"
       }
     },
     "auth": {
@@ -1411,6 +1417,12 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "soon": "בקרוב",
         "title": "תצוגת רחפן",
         "close": "סגור את תצוגת הרחפן"
+      },
+      "chat": {
+        "title": "צ'אט",
+        "expand": "פתח את הצ'אט",
+        "collapse": "כווץ את הצ'אט",
+        "empty": "ההודעות יופיעו כאן"
       }
     },
     "auth": {
