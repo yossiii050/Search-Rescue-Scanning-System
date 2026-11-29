@@ -27,7 +27,14 @@ const MAP_LIBRARIES = [
 // Transport: only features/live-feed and the generated API client (conventions §4 rule 6, A6).
 const TRANSPORT_LIBRARIES = ['@microsoft/signalr', '@microsoft/signalr/*'];
 // Headless components and animation: only shared/ui (conventions §7 rule 7).
-const UI_LIBRARIES = ['@radix-ui/*', 'motion', 'motion/*', 'framer-motion', '@tabler/icons-react'];
+const UI_LIBRARIES = [
+  '@radix-ui/*',
+  'motion',
+  'motion/*',
+  'framer-motion',
+  '@tabler/icons-react',
+  '@tabler/icons-react/*',
+];
 
 const restrictedImports = (extra = []) => ({
   'no-restricted-imports': ['error', { patterns: [...extra].map((group) => ({ group: [group] })) }],

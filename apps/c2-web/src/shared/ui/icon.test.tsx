@@ -34,4 +34,9 @@ describe('Icon', () => {
     renderWithLocale(<Icon name="close" label="Close" />, { lang: 'he' });
     expect(screen.getByRole('img', { name: 'Close' })).not.toHaveClass(/mirror/);
   });
+
+  test('start and end chevrons mirror in RTL without a flag', () => {
+    renderWithLocale(<Icon name="chevron-start" label="Start" />, { lang: 'he' });
+    expect(screen.getByRole('img', { name: 'Start' })).toHaveClass(/mirror/);
+  });
 });

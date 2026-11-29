@@ -80,7 +80,8 @@ export interface IconProps {
 
 /** The only way features draw an icon; keeps the icon library inside shared/ui (conventions §7). */
 export function Icon({ name, size = 20, label, mirrorInRtl = false }: IconProps): ReactElement {
-  const className = mirrorInRtl ? `${styles.icon} ${styles.mirror}` : styles.icon;
+  const mirror = mirrorInRtl || name === 'chevron-start' || name === 'chevron-end';
+  const className = mirror ? `${styles.icon} ${styles.mirror}` : styles.icon;
   const a11y = label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true };
   const glyph = PROJECT[name];
   if (glyph) {
