@@ -58,6 +58,8 @@ function seedTokens() {
     'hillshade-shadow',
     'hillshade-highlight',
     'hillshade-accent',
+    'building',
+    'building-top',
   ]) {
     root.setProperty(`--map-${token}`, 'rgb(1, 2, 3)');
   }

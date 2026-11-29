@@ -8,6 +8,19 @@ const incident = (radiusM: number | undefined, lat = 31.01) => ({
   searchAreaShape: radiusM === undefined ? { type: 'circle' } : { type: 'circle', radiusM },
 });
 
+describe('initialViewFor and the 3D buildings (S6U-06 AC 2, OQ-045)', () => {
+  const BUILDINGS_MIN_ZOOM = 14; // map-rendering: BUILDINGS_MIN_ZOOM (design §4.2)
+
+  test('the default view of a wide search area is below the building zoom: no buildings drawn', () => {
+    expect(initialViewFor(incident(3000)).zoom).toBeLessThan(BUILDINGS_MIN_ZOOM);
+    expect(initialViewFor(incident(10000)).zoom).toBeLessThan(BUILDINGS_MIN_ZOOM);
+  });
+
+  test('a small search area (about 1.7 km radius or less) starts at or above it: the fade shows buildings', () => {
+    expect(initialViewFor(incident(500)).zoom).toBeGreaterThanOrEqual(BUILDINGS_MIN_ZOOM);
+  });
+});
+
 describe('initialViewFor', () => {
   test('is centered on the reference point, tilted for relief, facing north', () => {
     const view = initialViewFor(incident(500));

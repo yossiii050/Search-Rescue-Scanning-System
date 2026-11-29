@@ -65,6 +65,8 @@ function renderMap(lang = 'en', onViewChange = vi.fn()) {
     'hillshade-shadow',
     'hillshade-highlight',
     'hillshade-accent',
+    'building',
+    'building-top',
   ])
     root.setProperty(`--map-${token}`, 'rgb(1, 2, 3)');
   return renderWithLocale(
