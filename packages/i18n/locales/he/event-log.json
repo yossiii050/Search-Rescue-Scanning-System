@@ -45,7 +45,20 @@
     "changeItem": "{{field}}: {{oldValue}} ← {{newValue}}",
     "sensitiveFields": "שדות רגישים שעודכנו: {{fields}}",
     "sensitiveFieldsAt": "שדות רגישים שעודכנו: {{fields}} ({{time}})",
-    "closeOverridden": "{{reason}} — לא אותרו ביציאה: {{names}}"
+    "closeOverridden": "{{reason}} — לא אותרו ביציאה: {{names}}",
+    "leaderReplaced": "הוחלף ראש הצוות הקודם",
+    "leaderMissingCause": "סיבה: {{cause}}",
+    "invitationAccepted": "ההזמנה אושרה",
+    "invitationDeclined": "ההזמנה נדחתה",
+    "taskCreated": "{{summary}} · רוחב סריקה {{width}}",
+    "beyondSearchArea": "חורגת מאזור החיפוש",
+    "areaChanged": "השטח שונה",
+    "assignmentState": "מצב: {{state}}",
+    "assignmentAccepted": "ההקצאה אושרה",
+    "assignmentRejected": "ההקצאה נדחתה",
+    "outcomeReported": "תוצאה: {{outcome}}",
+    "outcomeReportedCoverage": "תוצאה: {{outcome}} · כיסוי {{value}}",
+    "taskCause": "סיבה: {{cause}}"
   },
   "errors": {
     "textRequired": "יש להזין תוכן לרשומה.",
