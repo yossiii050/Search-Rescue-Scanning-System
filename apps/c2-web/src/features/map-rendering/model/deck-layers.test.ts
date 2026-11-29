@@ -39,6 +39,7 @@ const marker = (id: string, extra: Partial<ParticipantMarker> = {}): Participant
   lowAccuracyM: undefined,
   badges: [],
   badgesMore: 0,
+  dimmed: false,
   ...extra,
 });
 const build = (markers: ParticipantMarker[], positions: Map<string, [number, number]>) => {
@@ -531,5 +532,51 @@ describe('buildTasksLayers (S6-25, FR-401, FR-608)', () => {
     expect(labels.data).toHaveLength(1);
     expect(labels.getText(labels.data[0]!)).toBe('Sector A · 62.5%');
     expect(labels.data[0]?.position[2]).toBeCloseTo(50, 6);
+  });
+});
+
+describe('dimmed participant markers (S6U-08)', () => {
+  test('a dimmed marker keeps its color and fades in alpha only; coverage and badges follow, nothing is hidden (S6U-08)', () => {
+    const layers = Object.fromEntries(
+      buildParticipantLayers({
+        descriptor: {
+          kind: 'participants',
+          id: 'participants',
+          markers: [marker('a', { dimmed: true }), marker('b')],
+        },
+        positions: new Map([
+          ['a', [35, 31]],
+          ['b', [35.1, 31]],
+        ]),
+        color,
+        atlas,
+        elevation,
+        dimOpacity: 0.6,
+        fadeMs: 220,
+      }).map((layer) => [layer.id, layer]),
+    );
+    const markers = layers['participants-markers'] as unknown as {
+      props: {
+        data: { marker: { id: string } }[];
+        getColor: (d: unknown) => number[];
+        transitions: { getColor: number };
+      };
+    };
+    const [a, b] = markers.props.data;
+    expect(markers.props.getColor(a)).toEqual([
+      ...color('--map-participant-ok').slice(0, 3),
+      Math.round(255 * 0.6),
+    ]);
+    expect(markers.props.getColor(b)[3]).toBe(255);
+    expect(markers.props.getColor(a)[3]).toBeGreaterThan(0);
+    expect(markers.props.transitions.getColor).toBe(220);
+  });
+
+  test('no fade transition under reduced motion (fade length 0)', () => {
+    const layers = buildById([marker('a', { dimmed: true })], new Map([['a', [35, 31]]]));
+    const markers = layers['participants-markers'] as unknown as {
+      props: { transitions?: unknown };
+    };
+    expect(markers.props.transitions).toBeFalsy();
   });
 });

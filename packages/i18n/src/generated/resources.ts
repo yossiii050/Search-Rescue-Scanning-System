@@ -1090,6 +1090,12 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "armed": "Armed",
         "leader": "Team Leader",
         "commander": "Incident Commander"
+      },
+      "card": {
+        "region": "Participant card",
+        "close": "Close the card",
+        "focus": "Focus",
+        "details": "Details"
       }
     },
     "tasks": {
@@ -2296,6 +2302,12 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "armed": "חמוש",
         "leader": "ראש צוות",
         "commander": "מפקד אירוע"
+      },
+      "card": {
+        "region": "כרטיס משתתף",
+        "close": "סגור את הכרטיס",
+        "focus": "התמקד",
+        "details": "פרטים"
       }
     },
     "tasks": {

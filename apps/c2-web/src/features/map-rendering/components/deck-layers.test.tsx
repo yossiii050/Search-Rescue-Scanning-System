@@ -19,7 +19,10 @@ vi.mock('@deck.gl/mapbox', () => ({ MapboxOverlay: class {} }));
 vi.mock('../model/icon-atlas', () => ({
   createIconAtlas: () => ({ url: 'data:image/png;base64,AAAA', mapping: {} }),
 }));
-vi.mock('../../../shared/styles/token-color', () => ({ readTokenRgba: () => [1, 2, 3, 255] }));
+vi.mock('../../../shared/styles/token-color', () => ({
+  readTokenRgba: () => [1, 2, 3, 255],
+  readTokenNumber: () => 0.6,
+}));
 
 // A frame loop the test drives by hand: frames run only when the test says so.
 let frames: (() => void)[] = [];
@@ -56,6 +59,7 @@ const marker = (lon: number, lat: number): ParticipantMarker => ({
   lowAccuracyM: undefined,
   badges: [],
   badgesMore: 0,
+  dimmed: false,
 });
 const layer = (...markers: ParticipantMarker[]): LayerDescriptor[] => [
   { kind: 'participants', id: 'participants', markers },

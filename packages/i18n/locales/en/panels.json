@@ -164,5 +164,11 @@
     "armed": "Armed",
     "leader": "Team Leader",
     "commander": "Incident Commander"
+  },
+  "card": {
+    "region": "Participant card",
+    "close": "Close the card",
+    "focus": "Focus",
+    "details": "Details"
   }
 }

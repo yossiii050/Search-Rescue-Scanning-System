@@ -5,3 +5,4 @@ export { ParticipantList } from './components/participant-list';
 export { SearchAreaFocus } from './components/search-area-focus';
 export { SubjectsPanel } from './components/subjects-panel';
 export { useTopBarSummary } from './components/use-top-bar-summary';
+export { ParticipantCard } from './components/participant-card';

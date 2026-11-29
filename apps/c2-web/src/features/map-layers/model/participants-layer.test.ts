@@ -98,10 +98,11 @@ describe('selection in the markers', () => {
     const build = createParticipantsLayerBuilder();
     const byId = {
       [P1]: participant(P1, { pos: position(P1, 31.1), commStatus: 'ok' }),
-      [P2]: participant(P2, { pos: position(P2, 31.2), commStatus: 'ok' }),
-      [P3]: participant(P3, { pos: position(P3, 31.3), commStatus: 'ok' }),
+      [P2]: participant(P2, { pos: position(P2, 31.2), commStatus: 'no-comms' }),
+      [P3]: participant(P3, { pos: position(P3, 31.3), commStatus: 'lost-contact' }),
     };
     const ids = [P1, P2, P3];
+    // Markers in trouble are never dimmed, so they keep their identity when the selection changes.
     const none = build(ids, byId);
     const first = build(ids, byId, P1);
     expect(first.markers.map((m) => m.isSelected)).toEqual([true, false, false]);
@@ -212,5 +213,31 @@ describe('role badges on the markers (S6U-07)', () => {
     const promoted = build([P1], { [P1]: { ...first } }, undefined, new Set([P1]));
     expect(promoted.markers[0]).not.toBe(a.markers[0]);
     expect(promoted.markers[0]?.badges).toEqual(['leader', 'medic']);
+  });
+});
+
+const P4 = '7d3f9c1e-2a4b-4e6f-8a9b-0c1d2e3f4a04';
+
+describe('dimming while someone is selected (S6U-08, design §4.4)', () => {
+  const states = (selected: string | undefined) => {
+    const byId = {
+      [P1]: participant(P1, { pos: position(P1, 31.1), commStatus: 'ok' }),
+      [P2]: participant(P2, { pos: position(P2, 31.2), commStatus: 'ok' }),
+      [P3]: participant(P3, { pos: position(P3, 31.3), commStatus: 'no-comms' }),
+      [P4]: participant(P4, { pos: position(P4, 31.4), commStatus: 'lost-contact' }),
+    };
+    return createParticipantsLayerBuilder()([P1, P2, P3, P4], byId, selected).markers;
+  };
+
+  test('nothing is dimmed without a selection', () => {
+    expect(states(undefined).map((m) => m.dimmed)).toEqual([false, false, false, false]);
+  });
+
+  test('others with normal communication are dimmed; the selected one, No comms and Lost contact are not', () => {
+    expect(states(P1).map((m) => m.dimmed)).toEqual([false, true, false, false]);
+  });
+
+  test('a selected participant in No comms still dims the others, and is itself not dimmed', () => {
+    expect(states(P3).map((m) => m.dimmed)).toEqual([true, true, false, false]);
   });
 });

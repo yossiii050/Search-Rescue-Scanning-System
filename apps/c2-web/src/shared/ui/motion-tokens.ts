@@ -15,3 +15,8 @@ export function durationSeconds(token: keyof typeof FALLBACK_MS | string): numbe
 
 /** `--ease-out`, the easing of everything that enters. */
 export const EASE_OUT: [number, number, number, number] = [0.2, 0.8, 0.2, 1];
+
+/** The OS asks for less motion: fades and flights jump to their end state (design §5). */
+export function prefersReducedMotion(): boolean {
+  return globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+}
