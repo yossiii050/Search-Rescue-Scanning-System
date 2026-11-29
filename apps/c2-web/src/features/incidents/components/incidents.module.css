@@ -168,11 +168,6 @@
   gap: var(--space-3);
 }
 
-.dialogTitle {
-  margin: 0;
-  font-size: var(--font-size-3);
-}
-
 .formGrid {
   display: grid;
   gap: var(--space-3);

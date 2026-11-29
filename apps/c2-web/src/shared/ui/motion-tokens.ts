@@ -1,4 +1,5 @@
 /** Motion tokens read from the CSS custom properties (tokens.css is the single source, design §5). */
+// Fallbacks (jsdom has no stylesheet) must equal the values in shared/styles/tokens.css.
 const FALLBACK_MS: Record<string, number> = {
   '--duration-fast': 150,
   '--duration-base': 220,

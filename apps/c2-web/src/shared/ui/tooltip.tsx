@@ -1,5 +1,6 @@
 import * as RadixTooltip from '@radix-ui/react-tooltip';
 import type { ReactElement } from 'react';
+import { documentDirection } from './direction';
 import styles from './tooltip.module.css';
 
 export interface TooltipProps {
@@ -13,7 +14,7 @@ export interface TooltipProps {
 /** Tooltip on hover and keyboard focus; it only repeats a name, never carries information alone. */
 export function Tooltip({ content, children, side = 'top' }: TooltipProps) {
   // Radix sides are physical: `start` and `end` follow the document direction.
-  const rtl = document.documentElement.dir === 'rtl';
+  const rtl = documentDirection() === 'rtl';
   const physical =
     side === 'start' ? (rtl ? 'right' : 'left') : side === 'end' ? (rtl ? 'left' : 'right') : side;
   return (

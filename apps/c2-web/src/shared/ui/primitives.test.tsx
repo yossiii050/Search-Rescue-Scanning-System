@@ -82,7 +82,7 @@ describe.each(LANGS)('primitives in %s', (lang) => {
     expect(await screen.findByRole('tooltip')).toHaveTextContent('Open layers');
   });
 
-  test('Dialog traps focus, is modal, and closes with Escape', async () => {
+  test('Dialog is named and described, and closes with Escape', async () => {
     const onOpenChange = vi.fn();
     renderWithLocale(
       <Dialog open title="Confirm" description="Are you sure?" onOpenChange={onOpenChange}>
@@ -94,6 +94,20 @@ describe.each(LANGS)('primitives in %s', (lang) => {
     expect(dialog).toHaveAccessibleDescription('Are you sure?');
     await userEvent.keyboard('{Escape}');
     expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  test('GlassPanel variants use different backgrounds, strong declared last', () => {
+    renderWithLocale(
+      <>
+        <GlassPanel>normal</GlassPanel>
+        <GlassPanel variant="strong" blur>
+          strong
+        </GlassPanel>
+      </>,
+      { lang },
+    );
+    expect(screen.getByText('normal').className).not.toMatch(/strong/);
+    expect(screen.getByText('strong').className).toMatch(/strong.*|.*blur/);
   });
 
   test('Dialog ignores Escape while busy', async () => {

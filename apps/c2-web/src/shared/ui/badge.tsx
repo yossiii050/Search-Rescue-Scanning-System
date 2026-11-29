@@ -3,7 +3,7 @@ import styles from './badge.module.css';
 
 export interface BadgeProps {
   children: ReactNode;
-  /** CSS custom property of the color token, for example `--role-medic`. */
+  /** Visual weight of the badge. */
   tone?: 'neutral' | 'accent' | 'warning' | 'danger';
 }
 
