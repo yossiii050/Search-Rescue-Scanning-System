@@ -5,6 +5,7 @@
   max-inline-size: calc(100% - var(--space-6));
   max-block-size: 40vb;
   padding: var(--space-1);
+  position: relative;
   pointer-events: auto;
 }
 

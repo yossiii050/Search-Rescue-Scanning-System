@@ -26,7 +26,7 @@ export function ChatDock() {
           type="button"
           className={styles.toggle}
           aria-expanded={expanded}
-          aria-controls={bodyId}
+          aria-controls={expanded ? bodyId : undefined}
           aria-label={expanded ? t('app-shell:chat.collapse') : t('app-shell:chat.expand')}
           onClick={() => setChatExpanded(!expanded)}
         >

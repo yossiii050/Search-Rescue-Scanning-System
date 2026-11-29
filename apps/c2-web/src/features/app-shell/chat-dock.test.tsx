@@ -1,7 +1,9 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, test } from 'vitest';
-import { renderApp } from '../../test/render-with-locale';
+import { renderApp, renderWithLocale } from '../../test/render-with-locale';
+import { createUiStore, UiStateProvider } from '../../shared/ui-state/ui-state';
+import { ChatDock } from './chat-dock';
 
 const NAMES = {
   en: {
@@ -37,5 +39,48 @@ describe.each(['en', 'he'] as const)('chat dock in %s (S6U-12)', (lang) => {
     expand.focus();
     await user.keyboard('{Enter}');
     expect(within(dock).getByText(NAMES[lang].empty)).toBeInTheDocument();
+  });
+});
+
+describe('chat dock placement and state (S6U-12 AC 1 and 3)', () => {
+  test('the dock is chrome on the inline-end edge, so the camera keeps it clear', async () => {
+    renderApp({ route: '/incidents/abc', lang: 'en' });
+    const dock = await screen.findByRole('region', { name: 'Chat' });
+    expect(dock).toHaveAttribute('data-chrome-edge', 'end');
+  });
+
+  test('aria-controls points at the body only while the body is rendered', async () => {
+    const user = userEvent.setup();
+    renderApp({ route: '/incidents/abc', lang: 'en' });
+    const dock = await screen.findByRole('region', { name: 'Chat' });
+    const toggle = within(dock).getByRole('button', { name: 'Collapse the chat' });
+    expect(toggle).toHaveAttribute('aria-controls');
+    await user.click(toggle);
+    expect(within(dock).getByRole('button', { name: 'Expand the chat' })).not.toHaveAttribute(
+      'aria-controls',
+    );
+  });
+
+  test('the collapsed state is kept in the app store when the dock is remounted', async () => {
+    const user = userEvent.setup();
+    const uiStore = createUiStore();
+    const { unmount } = renderWithLocale(
+      <UiStateProvider uiStore={uiStore}>
+        <ChatDock />
+      </UiStateProvider>,
+      { lang: 'en' },
+    );
+    await user.click(screen.getByRole('button', { name: 'Collapse the chat' }));
+    unmount();
+    renderWithLocale(
+      <UiStateProvider uiStore={uiStore}>
+        <ChatDock />
+      </UiStateProvider>,
+      { lang: 'en' },
+    );
+    expect(screen.getByRole('button', { name: 'Expand the chat' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
   });
 });
