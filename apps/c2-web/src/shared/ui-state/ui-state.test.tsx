@@ -170,3 +170,37 @@ describe('polygon draw mode (S6-20)', () => {
     expect(store.getState().polygonResult).toBeUndefined();
   });
 });
+
+describe('side panel view (S6U-03)', () => {
+  test('starts collapsed; showView opens, a second showView of the same view does not notify', () => {
+    const { store, actions } = createUiStore();
+    expect(store.getState().panelOpen).toBe(false);
+    actions.showView('tasks');
+    expect(store.getState()).toMatchObject({ activeView: 'tasks', panelOpen: true });
+    let notified = 0;
+    store.subscribe(() => (notified += 1));
+    actions.showView('tasks');
+    expect(notified).toBe(0);
+  });
+
+  test('toggleView opens another view, collapses on the active one, reopens it again', () => {
+    const { store, actions } = createUiStore();
+    actions.toggleView('log');
+    actions.toggleView('teams');
+    expect(store.getState()).toMatchObject({ activeView: 'teams', panelOpen: true });
+    actions.toggleView('teams');
+    expect(store.getState()).toMatchObject({ activeView: 'teams', panelOpen: false });
+    actions.toggleView('teams');
+    expect(store.getState().panelOpen).toBe(true);
+  });
+
+  test('closePanel keeps the view so focus can return to its item; incident switch resets both', () => {
+    const { store, actions } = createUiStore();
+    actions.showView('places');
+    actions.closePanel();
+    expect(store.getState()).toMatchObject({ activeView: 'places', panelOpen: false });
+    actions.showView('places');
+    actions.resetForIncident();
+    expect(store.getState()).toMatchObject({ activeView: undefined, panelOpen: false });
+  });
+});

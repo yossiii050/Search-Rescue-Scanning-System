@@ -140,7 +140,23 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "backToList": "Back to incidents",
         "loading": "Loading the incident…",
         "unavailable": "The incident cannot be shown: its data is not available.",
-        "mapLoading": "Loading the map…"
+        "mapLoading": "Loading the map…",
+        "rail": {
+          "label": "Views",
+          "overview": "Overview",
+          "searchers": "Searchers",
+          "teams": "Teams",
+          "tasks": "Tasks",
+          "subjects": "Subjects",
+          "log": "Log",
+          "places": "Places",
+          "layers": "Layers",
+          "back": "Back to incidents"
+        },
+        "panel": {
+          "collapse": "Collapse panel",
+          "pickOnMap": "Click on the map to choose a location"
+        }
       },
       "notFound": {
         "title": "Page not found",
@@ -1308,7 +1324,23 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "backToList": "חזרה לאירועים",
         "loading": "טוען את האירוע…",
         "unavailable": "לא ניתן להציג את האירוע: הנתונים שלו אינם זמינים.",
-        "mapLoading": "טוען את המפה…"
+        "mapLoading": "טוען את המפה…",
+        "rail": {
+          "label": "תצוגות",
+          "overview": "סקירה",
+          "searchers": "מחפשים",
+          "teams": "צוותים",
+          "tasks": "משימות",
+          "subjects": "נעדרים",
+          "log": "יומן",
+          "places": "מקומות",
+          "layers": "שכבות",
+          "back": "חזרה לרשימת האירועים"
+        },
+        "panel": {
+          "collapse": "כווץ את החלונית",
+          "pickOnMap": "לחצו על המפה כדי לבחור מיקום"
+        }
       },
       "notFound": {
         "title": "הדף לא נמצא",

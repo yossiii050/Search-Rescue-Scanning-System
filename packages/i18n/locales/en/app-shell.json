@@ -26,7 +26,23 @@
     "backToList": "Back to incidents",
     "loading": "Loading the incident…",
     "unavailable": "The incident cannot be shown: its data is not available.",
-    "mapLoading": "Loading the map…"
+    "mapLoading": "Loading the map…",
+    "rail": {
+      "label": "Views",
+      "overview": "Overview",
+      "searchers": "Searchers",
+      "teams": "Teams",
+      "tasks": "Tasks",
+      "subjects": "Subjects",
+      "log": "Log",
+      "places": "Places",
+      "layers": "Layers",
+      "back": "Back to incidents"
+    },
+    "panel": {
+      "collapse": "Collapse panel",
+      "pickOnMap": "Click on the map to choose a location"
+    }
   },
   "notFound": {
     "title": "Page not found",

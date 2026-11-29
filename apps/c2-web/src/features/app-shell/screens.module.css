@@ -3,20 +3,6 @@
   padding-inline: var(--space-4);
 }
 
-.titleRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  margin-block-end: var(--space-3);
-}
-
-.title {
-  margin: 0;
-  font-size: var(--font-size-4);
-}
-
 .muted {
   color: var(--color-text-muted);
 }
@@ -27,25 +13,11 @@
   color: var(--color-text-muted);
 }
 
-.workspace {
-  display: grid;
-  grid-template-columns: 1fr 22rem;
-  grid-template-rows: minmax(0, 1fr);
-  gap: var(--space-4);
-
-  /*
-   * The map and the panels share one height that fits the window; the panels scroll inside it.
-   * 10rem leaves room for the exercise banner and the incident title, 32rem is the least useful height.
-   */
-  block-size: max(32rem, calc(100vb - var(--size-header) - 10rem));
-}
-
-.map {
-  min-block-size: 0;
-  min-inline-size: 0;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-2);
-  background: var(--color-surface);
+/* The incident fills the window under the header; the screen takes what the banner leaves. */
+.incidentFrame {
+  display: flex;
+  flex-direction: column;
+  block-size: calc(100vb - var(--size-header));
 }
 
 .mapWrap {
@@ -62,16 +34,4 @@
   padding-block: var(--space-2);
   padding-inline: var(--space-3);
   font-size: var(--font-size-1);
-}
-
-.panels {
-  min-block-size: 0;
-  overflow-block: auto;
-  padding: var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-2);
-  background: var(--color-surface-raised);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
 }

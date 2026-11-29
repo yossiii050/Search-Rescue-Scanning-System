@@ -56,9 +56,9 @@ export function IncidentLayoutContent({ incidentId }: { incidentId: string }) {
     );
   }
   return (
-    <>
+    <div className={styles.incidentFrame}>
       {mode === 'exercise' ? <ExerciseBanner /> : null}
       <Outlet />
-    </>
+    </div>
   );
 }
