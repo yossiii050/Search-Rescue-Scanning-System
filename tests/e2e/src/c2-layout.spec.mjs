@@ -87,13 +87,10 @@ describe('C2 incident screen layout', { timeout: 300_000 }, () => {
             rail: await box(page.getByRole('toolbar'), 'rail'),
             health: await box(health, 'stream health'),
             switcher: await box(switcher, 'incident switcher'),
-            subject: await box(
-              page.locator('[class*="subject_"], [class*="subject"]').first(),
-              'subject button',
-            ),
-            elapsed: await box(page.locator('[class*="time"]').first(), 'elapsed time'),
-            coverage: await box(page.locator('[class*="percent"]').first(), 'coverage figure'),
-            searchers: await box(page.locator('[class*="count"]').first(), 'searchers count'),
+            subject: await box(figure('subject'), 'subject button'),
+            elapsed: await box(figure('elapsed'), 'elapsed time'),
+            coverage: await box(figure('coverage'), 'coverage figure'),
+            searchers: await box(figure('searchers'), 'searchers count'),
             zoom: await box(page.locator('.maplibregl-ctrl-group').first(), 'map controls'),
             language: await box(
               page.getByRole('button', { name: NAMES[lang].language, exact: true }),
