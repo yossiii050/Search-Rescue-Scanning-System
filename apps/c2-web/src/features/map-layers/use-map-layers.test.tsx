@@ -106,6 +106,7 @@ describe('useLayerLegend (S1-09 AC 2)', () => {
       ['raw-tracks', false],
       ['coverage-gaps', false],
       ['coverage', true],
+      ['tasks', true],
       ['reference-points', true],
       ['participants', true],
     ]);

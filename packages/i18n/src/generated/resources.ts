@@ -21,7 +21,7 @@ export const languages: readonly LanguageInfo[] = [
   }
 ];
 
-export const namespaces: readonly string[] = ["administration","app-shell","auth","codes","common","event-log","incidents","map-rendering","panels","teams"];
+export const namespaces: readonly string[] = ["administration","app-shell","auth","codes","common","event-log","incidents","map-rendering","panels","tasks","teams"];
 
 export const resources: Record<string, Record<string, Record<string, unknown>>> = {
   "en": {
@@ -335,7 +335,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "not-exercise": "This action is only allowed in Exercise incidents",
           "not-accepting-joins": "This incident is demobilizing and not accepting new joins",
           "already-demobilizing": "The search has already been ended",
-          "accountability-not-empty": "Cannot close while participants have not checked out"
+          "accountability-not-empty": "Cannot close while participants have not checked out",
+          "not-accepting-tasks": "This incident is demobilizing and not accepting new tasks"
         },
         "log-entry": {
           "not-found": "Log entry not found"
@@ -390,6 +391,13 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         },
         "subjects": {
           "limit-reached": "Maximum number of subjects for this incident reached"
+        },
+        "task": {
+          "not-found": "Task not found",
+          "geometry-invalid": "The task area polygon is invalid",
+          "sweep-width-out-of-range": "Sweep width is outside the allowed range",
+          "not-active": "This task is no longer active",
+          "not-reported": "Only reported tasks can be closed"
         },
         "team": {
           "not-found": "Team not found",
@@ -465,6 +473,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "rejected": "Rejected",
         "reported": "Reported",
         "created": "Created",
+        "assigned": "Assigned",
+        "accepted": "Accepted",
+        "in-progress": "In progress",
         "suspended": "Suspended"
       },
       "status": {
@@ -571,7 +582,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "area-scan": "Area scan"
       },
       "detail": {
-        "self-intersection": "The area crosses itself"
+        "self-intersection": "The area crosses itself",
+        "zero-area": "The area has zero size",
+        "wrong-type": "Expected a polygon area"
       }
     },
     "common": {
@@ -804,7 +817,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "participants": "Participants",
           "rawTracks": "Raw tracks",
           "coverage": "Coverage",
-          "coverageGaps": "Uncovered part of the search area"
+          "coverageGaps": "Uncovered part of the search area",
+          "tasks": "Task areas"
         },
         "symbols": {
           "ok": "Communicating normally",
@@ -824,7 +838,11 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "trackSegmentOverFootSpeed": "Over-foot-speed segment",
           "coverageNormal": "Covered",
           "coverageLowAccuracy": "Covered with low accuracy",
-          "coverageGaps": "Not covered yet"
+          "coverageGaps": "Not covered yet",
+          "taskCreated": "Created task",
+          "taskActive": "Assigned / in-progress task",
+          "taskReported": "Reported task",
+          "taskClosed": "Closed / suspended task"
         },
         "estimate": "estimate"
       },
@@ -949,6 +967,47 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "photoTooLarge": "Photo must be 5 MB or smaller.",
           "outcomeTextRequired": "Outcome details are required when choosing Other."
         }
+      }
+    },
+    "tasks": {
+      "title": "Tasks",
+      "empty": "No tasks created yet.",
+      "create": {
+        "button": "New area task",
+        "title": "Create area task",
+        "typeLabel": "Task type",
+        "nameLabel": "Task name",
+        "nameRequired": "Task name is required (1–100 characters).",
+        "drawButton": "Draw area on map",
+        "redrawButton": "Redraw area on map",
+        "drawingActive": "Drawing on the map — confirm or cancel in the map toolbar.",
+        "areaReady": "Area ready ({{vertices}} vertices).",
+        "areaMissing": "Draw a valid polygon area on the map before creating the task.",
+        "sweepWidthLabel": "Sweep width (metres, optional)",
+        "sweepWidthHint": "Leave blank for incident default ({{min}}–{{max}} m).",
+        "sweepWidthOutOfRange": "Sweep width must be between {{min}} and {{max}} metres.",
+        "instructionsLabel": "Instructions (optional)",
+        "submit": "Create task",
+        "submitting": "Creating…",
+        "cancel": "Cancel",
+        "beyondSearchAreaWarning": "Task \"{{name}}\" was created and extends beyond the search area."
+      },
+      "details": {
+        "typeLabel": "Type",
+        "stateLabel": "State",
+        "sweepWidthLabel": "Sweep width",
+        "instructionsLabel": "Instructions",
+        "noInstructions": "—",
+        "coverageLabel": "Coverage (estimate)",
+        "coverageValue": "{{value}} (estimate)",
+        "coverageNone": "No coverage yet",
+        "beyondSearchAreaBadge": "Extends beyond search area",
+        "editButton": "Edit task",
+        "editAreaButton": "Edit area on map",
+        "areaUpdated": "Updated area ready ({{vertices}} vertices).",
+        "save": "Save changes",
+        "saving": "Saving…",
+        "cancel": "Cancel"
       }
     },
     "teams": {
@@ -1312,7 +1371,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "not-exercise": "פעולה זו מותרת רק באירוע תרגיל",
           "not-accepting-joins": "האירוע בפירוק כוחות ואינו מקבל מצטרפים חדשים",
           "already-demobilizing": "החיפוש כבר הסתיים",
-          "accountability-not-empty": "לא ניתן לסגור כל עוד יש משתתפים שלא ביצעו יציאה"
+          "accountability-not-empty": "לא ניתן לסגור כל עוד יש משתתפים שלא ביצעו יציאה",
+          "not-accepting-tasks": "האירוע בפירוק כוחות ואינו מקבל משימות חדשות"
         },
         "log-entry": {
           "not-found": "רשומת היומן לא נמצאה"
@@ -1367,6 +1427,13 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         },
         "subjects": {
           "limit-reached": "הגעת למספר הנעדרים המרבי באירוע זה"
+        },
+        "task": {
+          "not-found": "המשימה לא נמצאה",
+          "geometry-invalid": "פוליגון שטח המשימה אינו תקין",
+          "sweep-width-out-of-range": "רוחב הסריקה מחוץ לטווח המותר",
+          "not-active": "המשימה אינה פעילה עוד",
+          "not-reported": "ניתן לסגור רק משימה שדווחה"
         },
         "team": {
           "not-found": "הצוות לא נמצא",
@@ -1442,6 +1509,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "rejected": "נדחה",
         "reported": "דווחה",
         "created": "נוצרה",
+        "assigned": "הוקצתה",
+        "accepted": "אושרה",
+        "in-progress": "בביצוע",
         "suspended": "הושעתה"
       },
       "status": {
@@ -1548,7 +1618,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "area-scan": "סריקת שטח"
       },
       "detail": {
-        "self-intersection": "השטח חוצה את עצמו"
+        "self-intersection": "השטח חוצה את עצמו",
+        "zero-area": "לשטח יש גודל אפס",
+        "wrong-type": "נדרש שטח מסוג פוליגון"
       }
     },
     "common": {
@@ -1781,7 +1853,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "participants": "משתתפים",
           "rawTracks": "מסלולים גולמיים",
           "coverage": "כיסוי",
-          "coverageGaps": "החלק שטרם כוסה באזור החיפוש"
+          "coverageGaps": "החלק שטרם כוסה באזור החיפוש",
+          "tasks": "אזורי משימות"
         },
         "symbols": {
           "ok": "תקשורת תקינה",
@@ -1801,7 +1874,11 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "trackSegmentOverFootSpeed": "מקטע מהירות מעל הליכה",
           "coverageNormal": "כוסה",
           "coverageLowAccuracy": "כוסה בדיוק נמוך",
-          "coverageGaps": "טרם כוסה"
+          "coverageGaps": "טרם כוסה",
+          "taskCreated": "משימה שנוצרה",
+          "taskActive": "משימה מוקצית / בביצוע",
+          "taskReported": "משימה שדווחה",
+          "taskClosed": "משימה סגורה / מושעית"
         },
         "estimate": "הערכה"
       },
@@ -1926,6 +2003,47 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "photoTooLarge": "גודל התמונה חייב להיות עד 5 MB.",
           "outcomeTextRequired": "יש להזין פירוט כאשר נבחרה תוצאה מסוג אחר."
         }
+      }
+    },
+    "tasks": {
+      "title": "משימות",
+      "empty": "טרם נוצרו משימות.",
+      "create": {
+        "button": "משימת שטח חדשה",
+        "title": "יצירת משימת שטח",
+        "typeLabel": "סוג משימה",
+        "nameLabel": "שם המשימה",
+        "nameRequired": "יש להזין שם משימה (1–100 תווים).",
+        "drawButton": "ציור שטח על המפה",
+        "redrawButton": "ציור השטח מחדש",
+        "drawingActive": "מצב ציור פעיל במפה — אשרו או בטלו בסרגל המפה.",
+        "areaReady": "השטח מוכן ({{vertices}} קודקודים).",
+        "areaMissing": "יש לצייר פוליגון תקין על המפה לפני יצירת המשימה.",
+        "sweepWidthLabel": "רוחב סריקה (מטרים, אופציונלי)",
+        "sweepWidthHint": "השאירו ריק לברירת המחדל של האירוע ({{min}}–{{max}} מ׳).",
+        "sweepWidthOutOfRange": "רוחב הסריקה חייב להיות בין {{min}} ל-{{max}} מטרים.",
+        "instructionsLabel": "הנחיות (אופציונלי)",
+        "submit": "יצירת משימה",
+        "submitting": "יוצר…",
+        "cancel": "ביטול",
+        "beyondSearchAreaWarning": "המשימה \"{{name}}\" נוצרה וחורגת מגבולות אזור החיפוש."
+      },
+      "details": {
+        "typeLabel": "סוג",
+        "stateLabel": "מצב",
+        "sweepWidthLabel": "רוחב סריקה",
+        "instructionsLabel": "הנחיות",
+        "noInstructions": "—",
+        "coverageLabel": "כיסוי (הערכה)",
+        "coverageValue": "{{value}} (הערכה)",
+        "coverageNone": "טרם נרשם כיסוי",
+        "beyondSearchAreaBadge": "חורגת מאזור החיפוש",
+        "editButton": "עריכת משימה",
+        "editAreaButton": "עריכת שטח על המפה",
+        "areaUpdated": "שטח מעודכן מוכן ({{vertices}} קודקודים).",
+        "save": "שמירת שינויים",
+        "saving": "שומר…",
+        "cancel": "ביטול"
       }
     },
     "teams": {

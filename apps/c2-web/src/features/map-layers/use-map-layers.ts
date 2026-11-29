@@ -5,6 +5,9 @@ import {
   selectIncident,
   selectReferencePointIds,
   selectReferencePoints,
+  selectTaskCoverageById,
+  selectTaskIds,
+  selectTasks,
   useIncidentSelector,
   useRawTracksController,
   useRawTracksSelector,
@@ -19,6 +22,7 @@ import type { LayerDescriptor, LayerId } from './model/layer-descriptors';
 import { LEGEND, type LegendEntry } from './model/legend';
 import { createParticipantsLayerBuilder } from './model/participants-layer';
 import { createRawTracksLayerBuilder } from './model/raw-tracks-layer';
+import { tasksLayerOf } from './model/tasks-layer';
 
 interface ParticipantsInput {
   ids: readonly string[];
@@ -70,6 +74,9 @@ export function useMapLayers(): readonly LayerDescriptor[] {
   const buildCoverage = useMemo(() => createCoverageLayerBuilder(), []);
   const coverageItems = useIncidentSelector(selectCoverageItems);
   const coverageGaps = useIncidentSelector(selectCoverageGaps);
+  const taskIds = useIncidentSelector(selectTaskIds);
+  const tasks = useIncidentSelector(selectTasks);
+  const taskCoverageById = useIncidentSelector(selectTaskCoverageById);
   const visibility = useUiState(selectVisibility);
   const selectedId = useUiState((state) => selectedParticipantId(state.selection));
   const rawTracksController = useRawTracksController();
@@ -99,6 +106,10 @@ export function useMapLayers(): readonly LayerDescriptor[] {
     [buildCoverage, coverageItems],
   );
   const gapsLayer = useMemo(() => coverageGapsLayerOf(coverageGaps), [coverageGaps]);
+  const tasksLayer = useMemo(
+    () => tasksLayerOf(taskIds, tasks, taskCoverageById),
+    [taskIds, tasks, taskCoverageById],
+  );
   const referencePointsLayer = useMemo(
     () =>
       incident ? referencePointsLayerOf(incident, referencePoints, referencePointIds) : undefined,
@@ -110,6 +121,7 @@ export function useMapLayers(): readonly LayerDescriptor[] {
       'search-area': searchAreaLayer,
       'coverage-gaps': gapsLayer,
       coverage: coverageLayer,
+      tasks: tasksLayer,
       'raw-tracks': rawTracksLayer,
       'reference-points': referencePointsLayer,
       participants: participantsLayer,
@@ -124,6 +136,7 @@ export function useMapLayers(): readonly LayerDescriptor[] {
     rawTracksLayer,
     gapsLayer,
     coverageLayer,
+    tasksLayer,
     referencePointsLayer,
     participantsLayer,
     visibility,

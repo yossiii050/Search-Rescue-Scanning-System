@@ -193,3 +193,23 @@
   block-size: 0;
   border-block-start: 3px dotted var(--map-track-segment-over-foot-speed);
 }
+
+.taskCreated {
+  border: 2px solid var(--map-search-area);
+  background: color-mix(in srgb, var(--map-search-area) 18%, transparent);
+}
+
+.taskActive {
+  border: 2px solid var(--map-coverage);
+  background: color-mix(in srgb, var(--map-coverage) 18%, transparent);
+}
+
+.taskReported {
+  border: 2px dashed var(--map-participant-simulated);
+  background: color-mix(in srgb, var(--map-participant-simulated) 18%, transparent);
+}
+
+.taskClosed {
+  border: 2px dotted var(--map-track-outside-window);
+  background: color-mix(in srgb, var(--map-track-outside-window) 14%, transparent);
+}

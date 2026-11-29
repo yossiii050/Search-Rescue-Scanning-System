@@ -166,7 +166,8 @@
       "not-exercise": "This action is only allowed in Exercise incidents",
       "not-accepting-joins": "This incident is demobilizing and not accepting new joins",
       "already-demobilizing": "The search has already been ended",
-      "accountability-not-empty": "Cannot close while participants have not checked out"
+      "accountability-not-empty": "Cannot close while participants have not checked out",
+      "not-accepting-tasks": "This incident is demobilizing and not accepting new tasks"
     },
     "log-entry": {
       "not-found": "Log entry not found"
@@ -221,6 +222,13 @@
     },
     "subjects": {
       "limit-reached": "Maximum number of subjects for this incident reached"
+    },
+    "task": {
+      "not-found": "Task not found",
+      "geometry-invalid": "The task area polygon is invalid",
+      "sweep-width-out-of-range": "Sweep width is outside the allowed range",
+      "not-active": "This task is no longer active",
+      "not-reported": "Only reported tasks can be closed"
     },
     "team": {
       "not-found": "Team not found",
@@ -296,6 +304,9 @@
     "rejected": "Rejected",
     "reported": "Reported",
     "created": "Created",
+    "assigned": "Assigned",
+    "accepted": "Accepted",
+    "in-progress": "In progress",
     "suspended": "Suspended"
   },
   "status": {
@@ -402,6 +413,8 @@
     "area-scan": "Area scan"
   },
   "detail": {
-    "self-intersection": "The area crosses itself"
+    "self-intersection": "The area crosses itself",
+    "zero-area": "The area has zero size",
+    "wrong-type": "Expected a polygon area"
   }
 }

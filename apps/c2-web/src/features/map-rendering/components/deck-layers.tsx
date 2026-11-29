@@ -5,6 +5,7 @@ import { useControl, useMap } from 'react-map-gl/maplibre';
 import type { Layer } from '@deck.gl/core';
 import type { Clock } from '../../../shared/lib/clock';
 import { codeLabel } from '../../../shared/lib/code-label';
+import { formatPercent } from '../../../shared/lib/format';
 import { readTokenRgba } from '../../../shared/styles/token-color';
 import type {
   LayerDescriptor,
@@ -19,6 +20,7 @@ import {
   buildPolygonDraftLayers,
   buildReferencePointLayers,
   buildSearchAreaLayers,
+  buildTasksLayers,
   type CoverageGroupLayers,
   type PolygonDraftPreview,
 } from '../model/deck-layers';
@@ -134,6 +136,16 @@ export function DeckLayers({
             return still(layer, () => buildCoverageGapsLayers(layer, area));
           case 'coverage':
             return coverage(layer);
+          case 'tasks':
+            return stillBy(`${layer.id}:${language}`, layer, () =>
+              buildTasksLayers(layer, {
+                ...area,
+                formatLabel: (task) =>
+                  task.coveredPct !== undefined
+                    ? `${task.name} · ${t('tasks:details.coverageValue', { value: formatPercent(task.coveredPct, language, 1) })}`
+                    : task.name,
+              }),
+            );
           case 'raw-tracks': {
             if (!iconAtlas) return [];
             const seen = new Set<string>();

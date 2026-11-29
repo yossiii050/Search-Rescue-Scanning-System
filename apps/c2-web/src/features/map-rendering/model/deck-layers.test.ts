@@ -7,6 +7,7 @@ import {
   buildRawTrackLayers,
   buildReferencePointLayers,
   buildSearchAreaLayers,
+  buildTasksLayers,
 } from './deck-layers';
 
 const atlas = {
@@ -426,5 +427,64 @@ describe('raw-track deck.gl layers (FR-611, FR-603 AC 3, FR-604 AC 2, NFR-106)',
     };
     expect(p1Points.data).toHaveLength(3);
     expect(p1Points.data.map((d) => p1Points.getIcon(d))).toEqual(['dot', 'cross', 'ring']);
+  });
+});
+
+describe('buildTasksLayers (S6-25, FR-401, FR-608)', () => {
+  test('returns empty list when descriptor has no tasks', () => {
+    expect(
+      buildTasksLayers(
+        { kind: 'tasks', id: 'tasks', tasks: [] },
+        { color, elevation, formatLabel: (task) => task.name },
+      ),
+    ).toEqual([]);
+  });
+
+  test('builds fill, outline, and label layers with terrain elevation and formatted coverage %', () => {
+    const layers = buildTasksLayers(
+      {
+        kind: 'tasks',
+        id: 'tasks',
+        tasks: [
+          {
+            taskId: 'task-1',
+            name: 'Sector A',
+            state: 'in-progress',
+            rings: [
+              [
+                [34.9, 31.0],
+                [34.92, 31.0],
+                [34.92, 31.1],
+                [34.9, 31.1],
+                [34.9, 31.0],
+              ],
+            ],
+            colorToken: '--map-coverage',
+            labelPosition: [34.91, 31.05],
+            coveredPct: 62.5,
+          },
+        ],
+      },
+      {
+        color,
+        elevation,
+        formatLabel: (task) =>
+          task.coveredPct !== undefined ? `${task.name} · ${task.coveredPct}%` : task.name,
+      },
+    );
+
+    expect(layers.map((layer) => layer.id)).toEqual([
+      'tasks-fill',
+      'tasks-outline',
+      'tasks-labels',
+    ]);
+
+    const labels = layers[2]?.props as unknown as {
+      data: { text: string; position: [number, number, number] }[];
+      getText: (d: { text: string }) => string;
+    };
+    expect(labels.data).toHaveLength(1);
+    expect(labels.getText(labels.data[0]!)).toBe('Sector A · 62.5%');
+    expect(labels.data[0]?.position[2]).toBeCloseTo(50, 6);
   });
 });

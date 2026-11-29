@@ -13,6 +13,7 @@ export const LAYER_IDS = [
   'raw-tracks',
   'coverage-gaps',
   'coverage',
+  'tasks',
   'reference-points',
   'participants',
 ] as const;
@@ -144,11 +145,32 @@ export interface RawTracksLayerDescriptor {
   tracks: readonly ParticipantRawTrackDescriptor[];
 }
 
-/** Grows with each layer (tasks later). */
+/** One area task drawn on the map (S6-25, FR-401, FR-608). */
+export interface TaskAreaDescriptor {
+  readonly taskId: string;
+  readonly name: string;
+  readonly state: string;
+  readonly rings: PolygonRings;
+  readonly colorToken: string;
+  /** Centroid `[lon, lat]` of the exterior ring where the task label is drawn. */
+  readonly labelPosition: readonly [lon: number, lat: number];
+  /** Per-task covered percentage (0-100) from the coverage read model, or `undefined` when unavailable. */
+  readonly coveredPct: number | undefined;
+}
+
+/** Task polygons colored by state with per-task coverage % labels (S6-25, FR-401, FR-608). */
+export interface TasksLayerDescriptor {
+  kind: 'tasks';
+  id: 'tasks';
+  tasks: readonly TaskAreaDescriptor[];
+}
+
+/** Engine-neutral operational map layers. */
 export type LayerDescriptor =
   | SearchAreaLayerDescriptor
   | RawTracksLayerDescriptor
   | CoverageGapsLayerDescriptor
   | CoverageLayerDescriptor
+  | TasksLayerDescriptor
   | ReferencePointsLayerDescriptor
   | ParticipantsLayerDescriptor;

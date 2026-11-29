@@ -22,7 +22,11 @@ export type LegendSymbol =
   | 'track-outside-window'
   | 'track-segment-coverage'
   | 'track-segment-gap'
-  | 'track-segment-over-foot-speed';
+  | 'track-segment-over-foot-speed'
+  | 'task-created'
+  | 'task-active'
+  | 'task-reported'
+  | 'task-closed';
 
 export interface LegendEntry {
   layerId: LayerId;
@@ -58,6 +62,12 @@ export const LEGEND: readonly LegendEntry[] = [
     defaultVisible: true,
     symbols: ['coverage-normal', 'coverage-low-accuracy'],
     isEstimate: true,
+  },
+  {
+    layerId: 'tasks',
+    defaultVisible: true,
+    symbols: ['task-created', 'task-active', 'task-reported', 'task-closed'],
+    isEstimate: false,
   },
   {
     layerId: 'reference-points',

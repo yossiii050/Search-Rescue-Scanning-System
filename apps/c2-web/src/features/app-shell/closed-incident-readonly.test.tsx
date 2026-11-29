@@ -11,6 +11,7 @@ import { EventLogPanel } from '../event-log';
 import { IncidentStoreProvider, type IncidentState, type IncidentStore } from '../incident-state';
 import { IncidentDetailsPanel, IncidentLifecyclePanel, ReferencePointsPanel } from '../incidents';
 import { SubjectsPanel } from '../panels';
+import { TasksPanel } from '../tasks';
 import { TeamsPanel } from '../teams';
 
 describe('Closed incident read-only enforcement across all panels (S5-18 AC 2, FR-214 AC 1)', () => {
@@ -58,8 +59,22 @@ describe('Closed incident read-only enforcement across all panels (S5-18 AC 2, F
         },
       },
       teamIds: ['team-1'],
-      tasks: {},
-      taskIds: [],
+      tasks: {
+        'task-1': {
+          taskId: 'task-1',
+          incidentId: 'inc-closed',
+          name: 'Sector North',
+          type: 'area-scan',
+          sweepWidthM: 25,
+          state: 'created',
+          extendsBeyondSearchArea: false,
+          assignments: [],
+          createdAt: '2026-11-28T08:10:00.000Z',
+          createdBy: 'op-1',
+          version: 1,
+        },
+      },
+      taskIds: ['task-1'],
       liveLogEntries: [],
       operationsSnapshotCount: 1,
       coverage: undefined,
@@ -122,6 +137,7 @@ describe('Closed incident read-only enforcement across all panels (S5-18 AC 2, F
       'incidents.close.override',
       'teams.manage',
       'teams.invite',
+      'tasks.manage',
     ];
 
     renderWithLocale(
@@ -133,6 +149,7 @@ describe('Closed incident read-only enforcement across all panels (S5-18 AC 2, F
             <ReferencePointsPanel />
             <SubjectsPanel />
             <TeamsPanel />
+            <TasksPanel />
             <EventLogPanel />
           </IncidentStoreProvider>
         </CommandsProvider>
@@ -158,6 +175,8 @@ describe('Closed incident read-only enforcement across all panels (S5-18 AC 2, F
       'Rename',
       'Appoint leader',
       'Invite',
+      'New area task',
+      'Edit task',
     ]) {
       expect(screen.queryByRole('button', { name: label })).not.toBeInTheDocument();
     }

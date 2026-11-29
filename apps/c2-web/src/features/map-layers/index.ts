@@ -16,6 +16,8 @@ export type {
   RawTracksLayerDescriptor,
   ReferencePointsLayerDescriptor,
   SearchAreaLayerDescriptor,
+  TaskAreaDescriptor,
+  TasksLayerDescriptor,
 } from './model/layer-descriptors';
 export type { LegendSymbol } from './model/legend';
 export { useLayerLegend, useMapLayers } from './use-map-layers';
