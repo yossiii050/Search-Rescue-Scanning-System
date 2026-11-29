@@ -7,13 +7,13 @@ import {
   type TrackPoint,
   type TracksResponse,
 } from '@sar/contracts';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { INCIDENT_ID, P1, P2 } from '../../test/fixture-builders';
 import { createManualClock } from '../../test/manual-clock';
 import {
-  createRawTracksStore,
   RAW_TRACKS_FULL_MS,
   RAW_TRACKS_INCREMENTAL_MS,
+  createRawTracksStore,
   type RawTracksClient,
 } from './create-raw-tracks-store';
 
@@ -309,6 +309,18 @@ describe('clear() (S6U-09 review)', () => {
     answer?.({ tracks: [{ participationId: 'p1', points: [] }], nextFromTime: 'x' });
     await flush();
     expect(raw.store.getState().tracksById).toEqual({});
+    raw.stop();
+  });
+
+  test('clear() while enabled does not stop the refresh loop: the next refresh still fetches', async () => {
+    const getTracks = vi.fn(() => Promise.resolve({ tracks: [], nextFromTime: 'x' }));
+    const clock = createManualClock(0);
+    const raw = createRawTracksStore({ client: { getTracks } as never, clock });
+    raw.setEnabled(true, 'inc');
+    await vi.waitFor(() => expect(getTracks).toHaveBeenCalledTimes(1));
+    raw.clear();
+    clock.advance(RAW_TRACKS_INCREMENTAL_MS);
+    await vi.waitFor(() => expect(getTracks).toHaveBeenCalledTimes(2));
     raw.stop();
   });
 });

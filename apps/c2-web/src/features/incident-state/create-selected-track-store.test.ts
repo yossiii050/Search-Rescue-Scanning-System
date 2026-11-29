@@ -19,23 +19,33 @@ describe('createSelectedTrackStore (S6U-09 AC 1)', () => {
     const getTracks = vi.fn(
       (_: string, query?: { participationId?: string[] }, options?: { signal?: AbortSignal }) => {
         signals.push(options?.signal);
-        return new Promise<TracksResponse>(() => undefined); // never answers: stays in flight
+        return Promise.resolve(response(query?.participationId?.[0] ?? ''));
       },
     );
     const clock = createManualClock(0);
-    const selected = createSelectedTrackStore({
-      client: { getTracks } as never,
-      clock,
-    });
+    const selected = createSelectedTrackStore({ client: { getTracks } as never, clock });
     selected.select(INC, P1);
-    await vi.waitFor(() => expect(getTracks).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(selected.store.getState().tracksById[P1]).toBeDefined());
     expect(getTracks.mock.calls[0]?.[1]).toEqual({ participationId: [P1] });
     expect(clock.pending()).toBeGreaterThan(0);
 
     selected.select(INC, undefined);
-    expect(signals[0]?.aborted).toBe(true);
     expect(clock.pending()).toBe(0);
     expect(selected.store.getState().tracksById).toEqual({});
+  });
+
+  test('a request still in flight is aborted on deselection', async () => {
+    const signals: (AbortSignal | undefined)[] = [];
+    const getTracks = vi.fn((_: string, _q?: unknown, options?: { signal?: AbortSignal }) => {
+      signals.push(options?.signal);
+      return new Promise<TracksResponse>(() => undefined);
+    });
+    const clock = createManualClock(0);
+    const selected = createSelectedTrackStore({ client: { getTracks } as never, clock });
+    selected.select(INC, P1);
+    await vi.waitFor(() => expect(getTracks).toHaveBeenCalledTimes(1));
+    selected.select(INC, undefined);
+    expect(signals[0]?.aborted).toBe(true);
   });
 
   test('switching to another participant aborts the previous request and loads only the new one', async () => {

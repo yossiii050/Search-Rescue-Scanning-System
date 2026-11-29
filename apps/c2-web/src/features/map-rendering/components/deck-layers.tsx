@@ -6,7 +6,6 @@ import type { Layer } from '@deck.gl/core';
 import type { Clock } from '../../../shared/lib/clock';
 import { codeLabel } from '../../../shared/lib/code-label';
 import { formatPercent } from '../../../shared/lib/format';
-import { drawFraction, fadeOpacity, truncatePath } from '../model/trail-animation';
 import { durationSeconds, prefersReducedMotion } from '../../../shared/ui';
 import { readTokenNumber, readTokenRgba } from '../../../shared/styles/token-color';
 import type {
@@ -21,15 +20,16 @@ import {
   buildParticipantRawTrackLayers,
   buildPolygonDraftLayers,
   buildReferencePointLayers,
-  buildSelectedTrailLayers,
-  liftTrail,
-  trailColors,
-  type TrailColors,
   buildSearchAreaLayers,
+  buildSelectedTrailLayers,
   buildTasksLayers,
   type CoverageGroupLayers,
+  liftTrail,
   type PolygonDraftPreview,
+  type TrailColors,
+  trailColors,
 } from '../model/deck-layers';
+import { drawFraction, fadeOpacity, truncatePath } from '../model/trail-animation';
 import { createIconAtlas, type IconAtlas } from '../model/icon-atlas';
 import { pickedParticipantId } from '../model/picking';
 import { createPositionAnimator } from '../model/position-animator';
