@@ -7,13 +7,13 @@ import {
   type TrackPoint,
   type TracksResponse,
 } from '@sar/contracts';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { INCIDENT_ID, P1, P2 } from '../../test/fixture-builders';
 import { createManualClock } from '../../test/manual-clock';
 import {
-  createRawTracksStore,
   RAW_TRACKS_FULL_MS,
   RAW_TRACKS_INCREMENTAL_MS,
+  createRawTracksStore,
   type RawTracksClient,
 } from './create-raw-tracks-store';
 
@@ -286,5 +286,41 @@ describe('raw tracks toggle lifecycle, refresh cadences, cancellation, and error
     await flush();
     expect(rawTracks.store.getState().status).toBe('ready');
     rawTracks.stop();
+  });
+});
+
+describe('clear() (S6U-09 review)', () => {
+  test('cancels a request in flight, and a late response does not come back', async () => {
+    let signal: AbortSignal | undefined;
+    let answer: ((value: unknown) => void) | undefined;
+    const client = {
+      getTracks: (_id: string, _q?: unknown, options?: { signal?: AbortSignal }) => {
+        signal = options?.signal;
+        return new Promise((resolve) => {
+          answer = resolve;
+        });
+      },
+    };
+    const clock = createManualClock(0);
+    const raw = createRawTracksStore({ client: client as never, clock });
+    raw.setEnabled(true, 'inc');
+    raw.clear();
+    expect(signal?.aborted).toBe(true);
+    answer?.({ tracks: [{ participationId: 'p1', points: [] }], nextFromTime: 'x' });
+    await flush();
+    expect(raw.store.getState().tracksById).toEqual({});
+    raw.stop();
+  });
+
+  test('clear() while enabled does not stop the refresh loop: the next refresh still fetches', async () => {
+    const getTracks = vi.fn(() => Promise.resolve({ tracks: [], nextFromTime: 'x' }));
+    const clock = createManualClock(0);
+    const raw = createRawTracksStore({ client: { getTracks } as never, clock });
+    raw.setEnabled(true, 'inc');
+    await vi.waitFor(() => expect(getTracks).toHaveBeenCalledTimes(1));
+    raw.clear();
+    clock.advance(RAW_TRACKS_INCREMENTAL_MS);
+    await vi.waitFor(() => expect(getTracks).toHaveBeenCalledTimes(2));
+    raw.stop();
   });
 });

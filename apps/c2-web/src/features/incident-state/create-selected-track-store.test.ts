@@ -15,16 +15,17 @@ const response = (participationId: string): TracksResponse =>
 
 describe('createSelectedTrackStore (S6U-09 AC 1)', () => {
   test('loads the selected participant only, starts on selection and stops on deselection', async () => {
-    const getTracks = vi.fn((_: string, query?: { participationId?: string[] }) =>
-      Promise.resolve(response(query?.participationId?.[0] ?? '')),
+    const signals: (AbortSignal | undefined)[] = [];
+    const getTracks = vi.fn(
+      (_: string, query?: { participationId?: string[] }, options?: { signal?: AbortSignal }) => {
+        signals.push(options?.signal);
+        return Promise.resolve(response(query?.participationId?.[0] ?? ''));
+      },
     );
     const clock = createManualClock(0);
-    const selected = createSelectedTrackStore({
-      client: { getTracks } as never,
-      clock,
-    });
+    const selected = createSelectedTrackStore({ client: { getTracks } as never, clock });
     selected.select(INC, P1);
-    await vi.waitFor(() => expect(getTracks).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(selected.store.getState().tracksById[P1]).toBeDefined());
     expect(getTracks.mock.calls[0]?.[1]).toEqual({ participationId: [P1] });
     expect(clock.pending()).toBeGreaterThan(0);
 
@@ -33,17 +34,39 @@ describe('createSelectedTrackStore (S6U-09 AC 1)', () => {
     expect(selected.store.getState().tracksById).toEqual({});
   });
 
-  test('switching to another participant forgets the previous track at once', async () => {
-    const getTracks = vi.fn((_: string, query?: { participationId?: string[] }) =>
-      Promise.resolve(response(query?.participationId?.[0] ?? '')),
+  test('a request still in flight is aborted on deselection', async () => {
+    const signals: (AbortSignal | undefined)[] = [];
+    const getTracks = vi.fn((_: string, _q?: unknown, options?: { signal?: AbortSignal }) => {
+      signals.push(options?.signal);
+      return new Promise<TracksResponse>(() => undefined);
+    });
+    const clock = createManualClock(0);
+    const selected = createSelectedTrackStore({ client: { getTracks } as never, clock });
+    selected.select(INC, P1);
+    await vi.waitFor(() => expect(getTracks).toHaveBeenCalledTimes(1));
+    selected.select(INC, undefined);
+    expect(signals[0]?.aborted).toBe(true);
+  });
+
+  test('switching to another participant aborts the previous request and loads only the new one', async () => {
+    const signals: (AbortSignal | undefined)[] = [];
+    const getTracks = vi.fn(
+      (_: string, query?: { participationId?: string[] }, options?: { signal?: AbortSignal }) => {
+        signals.push(options?.signal);
+        // The first request never answers; the second one does.
+        return signals.length === 1
+          ? new Promise<TracksResponse>(() => undefined)
+          : Promise.resolve(response(query?.participationId?.[0] ?? ''));
+      },
     );
     const clock = createManualClock(0);
     const selected = createSelectedTrackStore({ client: { getTracks } as never, clock });
     selected.select(INC, P1);
-    await vi.waitFor(() => expect(selected.store.getState().status).toBe('ready'));
+    await vi.waitFor(() => expect(getTracks).toHaveBeenCalledTimes(1));
     selected.select(INC, P2);
+    expect(signals[0]?.aborted).toBe(true);
     expect(selected.store.getState().tracksById[P1]).toBeUndefined();
-    await vi.waitFor(() => expect(getTracks).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(selected.store.getState().tracksById[P2]).toBeDefined());
     expect(getTracks.mock.calls[1]?.[1]).toEqual({ participationId: [P2] });
   });
 });

@@ -6,7 +6,6 @@ import type { Layer } from '@deck.gl/core';
 import type { Clock } from '../../../shared/lib/clock';
 import { codeLabel } from '../../../shared/lib/code-label';
 import { formatPercent } from '../../../shared/lib/format';
-import { drawFraction, fadeOpacity, truncatePath } from '../model/trail-animation';
 import { durationSeconds, prefersReducedMotion } from '../../../shared/ui';
 import { readTokenNumber, readTokenRgba } from '../../../shared/styles/token-color';
 import type {
@@ -21,12 +20,16 @@ import {
   buildParticipantRawTrackLayers,
   buildPolygonDraftLayers,
   buildReferencePointLayers,
-  buildSelectedTrailLayers,
   buildSearchAreaLayers,
+  buildSelectedTrailLayers,
   buildTasksLayers,
   type CoverageGroupLayers,
+  liftTrail,
   type PolygonDraftPreview,
+  type TrailColors,
+  trailColors,
 } from '../model/deck-layers';
+import { drawFraction, fadeOpacity, truncatePath } from '../model/trail-animation';
 import { createIconAtlas, type IconAtlas } from '../model/icon-atlas';
 import { pickedParticipantId } from '../model/picking';
 import { createPositionAnimator } from '../model/position-animator';
@@ -36,6 +39,19 @@ import { createPositionAnimator } from '../model/position-animator';
  * Animation runs here in a render loop, outside React: a frame draws the interpolated positions
  * straight into the engine, with no React state per frame (conventions §5 rule 4, §8 rule 1).
  */
+interface TrailState {
+  id: string;
+  since: number;
+  source: readonly (readonly [number, number])[];
+  lifted: [number, number, number][];
+  terrain: number;
+  colors: TrailColors;
+  leavingSince: number | undefined;
+}
+
+/** A layer of the sequence, or the trail that is fading out (it is no longer in the descriptors). */
+type Sequenced = LayerDescriptor | { readonly kind: 'leaving-trail' };
+
 export function DeckLayers({
   layers,
   clock,
@@ -75,16 +91,9 @@ export function DeckLayers({
   const latestDraft = useRef(draftPolygon);
   const onSelectRef = useRef(onSelect);
   const anchorRef = useRef(onSelectedAnchor);
-  // The glowing trail: when it appeared, and the one that is fading out.
-  const trailState = useRef<
-    | {
-        id: string;
-        since: number;
-        path: readonly (readonly [number, number])[];
-        leaving: number | undefined;
-      }
-    | undefined
-  >(undefined);
+  // The glowing trail: when it appeared, its lifted path and colors (rebuilt only when the data or the
+  // terrain changes), and when it started to fade out after the selection ended.
+  const trailState = useRef<TrailState | undefined>(undefined);
   const lastPositions = useRef<ReadonlyMap<string, readonly [number, number]>>(new Map());
   useEffect(() => {
     onSelectRef.current = onSelect;
@@ -182,7 +191,15 @@ export function DeckLayers({
         return [...built.flatMap((b) => b.normal), ...built.flatMap((b) => b.lowAccuracy)];
       };
       let trailAnimating = false;
-      const operationalLayers = latest.current.flatMap((layer) => {
+      // A selection that just ended keeps its trail for the fade-out: it sits where the live trail sits.
+      const sequence: Sequenced[] = [...latest.current];
+      if (trailState.current && !sequence.some((layer) => layer.kind === 'selected-trail')) {
+        const at = sequence.findIndex(
+          (layer) => layer.kind === 'reference-points' || layer.kind === 'participants',
+        );
+        sequence.splice(at < 0 ? sequence.length : at, 0, { kind: 'leaving-trail' });
+      }
+      const operationalLayers = sequence.flatMap((layer) => {
         switch (layer.kind) {
           case 'search-area':
             return still(layer, () => buildSearchAreaLayers(layer, area));
@@ -222,25 +239,46 @@ export function DeckLayers({
             }
             return built;
           }
-          case 'selected-trail': {
+          case 'leaving-trail': {
             const state = trailState.current;
-            const reduced = prefersReducedMotion();
+            if (!state) return [];
             const now = clock.now();
+            state.leavingSince ??= now;
+            const opacity = fadeOpacity(
+              now - state.leavingSince,
+              durationSeconds('--duration-base') * 1000,
+              prefersReducedMotion(),
+            );
+            if (opacity <= 0) {
+              trailState.current = undefined;
+              return [];
+            }
+            trailAnimating = true;
+            return buildSelectedTrailLayers(state.lifted, state.colors, opacity);
+          }
+          case 'selected-trail': {
+            const now = clock.now();
+            let state = trailState.current;
             if (!state || state.id !== layer.participationId) {
-              trailState.current = {
+              state = {
                 id: layer.participationId,
                 since: now,
-                path: layer.path,
-                leaving: undefined,
+                source: layer.path,
+                lifted: liftTrail(layer.path, elevation),
+                terrain: terrain.current,
+                colors: trailColors(area.color),
+                leavingSince: undefined,
               };
-            } else {
-              state.path = layer.path;
-              state.leaving = undefined;
+              trailState.current = state;
+            } else if (state.source !== layer.path || state.terrain !== terrain.current) {
+              state.source = layer.path;
+              state.lifted = liftTrail(layer.path, elevation);
+              state.terrain = terrain.current;
             }
-            const current = trailState.current!;
-            const fraction = drawFraction(now - current.since, reduced);
+            state.leavingSince = undefined;
+            const fraction = drawFraction(now - state.since, prefersReducedMotion());
             if (fraction < 1) trailAnimating = true;
-            return buildSelectedTrailLayers(truncatePath(layer.path, fraction), area);
+            return buildSelectedTrailLayers(truncatePath(state.lifted, fraction), state.colors);
           }
           case 'reference-points':
             return iconAtlas
@@ -265,22 +303,6 @@ export function DeckLayers({
               : [];
         }
       });
-      // The selection ended: the trail fades out where it was, then is forgotten.
-      const leaving = trailState.current;
-      if (leaving && !latest.current.some((layer) => layer.kind === 'selected-trail')) {
-        const now = clock.now();
-        leaving.leaving ??= now;
-        const opacity = fadeOpacity(
-          now - leaving.leaving,
-          durationSeconds('--duration-base') * 1000,
-          prefersReducedMotion(),
-        );
-        if (opacity <= 0) trailState.current = undefined;
-        else {
-          trailAnimating = true;
-          operationalLayers.push(...buildSelectedTrailLayers(leaving.path, area, opacity));
-        }
-      }
       const draftLayers = latestDraft.current
         ? buildPolygonDraftLayers(latestDraft.current, area)
         : [];
