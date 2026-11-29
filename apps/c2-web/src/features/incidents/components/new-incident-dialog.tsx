@@ -10,6 +10,7 @@ import {
   type OpenIncidentFieldErrors,
   type OpenIncidentFormValues,
 } from '../model/incident-list';
+import { Dialog } from '../../../shared/ui';
 import styles from './incidents.module.css';
 
 export interface MapPickerRenderProps {
@@ -36,7 +37,6 @@ export function NewIncidentDialog({
   const { t, i18n } = useTranslation();
   const operations = useOperationsClient();
   const catalogs = useCatalogs();
-  const titleId = useId();
   const nameId = useId();
   const latId = useId();
   const lonId = useId();
@@ -124,12 +124,15 @@ export function NewIncidentDialog({
   }));
 
   return (
-    <section className={styles.dialogPanel} aria-labelledby={titleId}>
-      <h2 id={titleId} className={styles.dialogTitle}>
-        {t('incidents:new.title')}
-      </h2>
-      <p className={styles.muted}>{t('incidents:new.hint')}</p>
-
+    <Dialog
+      open
+      busy={submitting}
+      title={t('incidents:new.title')}
+      description={t('incidents:new.hint')}
+      onOpenChange={(open) => {
+        if (!open) onCancel();
+      }}
+    >
       {errors.form ? (
         <div className={styles.alertError} role="alert">
           {errors.form}
@@ -281,6 +284,6 @@ export function NewIncidentDialog({
           </button>
         </div>
       </form>
-    </section>
+    </Dialog>
   );
 }

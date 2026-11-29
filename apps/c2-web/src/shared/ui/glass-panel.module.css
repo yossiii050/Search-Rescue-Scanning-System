@@ -1,0 +1,15 @@
+.panel {
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-2);
+  color: var(--color-text);
+}
+
+.blur {
+  backdrop-filter: blur(var(--glass-blur));
+}
+
+/* Declared last: strong glass stays the more opaque one, with or without blur. */
+.strong {
+  background: var(--glass-bg-strong);
+}

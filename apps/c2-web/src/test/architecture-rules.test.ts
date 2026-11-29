@@ -122,6 +122,22 @@ const cases: { name: string; files: Record<string, string>; expected: string[] }
     expected: [],
   },
   {
+    name: 'A7 Motion in a feature',
+    files: {
+      ...features('panels'),
+      'src/features/panels/a.ts':
+        "import { motion } from 'motion/react';\nexport const x = motion;\n",
+    },
+    expected: ['ui-libs-only-in-shared-ui'],
+  },
+  {
+    name: 'A7 Motion allowed in shared/ui',
+    files: {
+      'src/shared/ui/a.ts': "import { motion } from 'motion/react';\nexport const x = motion;\n",
+    },
+    expected: [],
+  },
+  {
     name: 'A7 icon set in a feature',
     files: {
       ...features('panels'),

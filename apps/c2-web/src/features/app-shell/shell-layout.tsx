@@ -1,5 +1,6 @@
 import { Link, Outlet } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import { MotionProvider } from '../../shared/ui';
 import { RequireCapability, UserMenu } from '../auth';
 import { LanguageSwitch } from './language-switch';
 import styles from './shell-layout.module.css';
@@ -9,7 +10,7 @@ import { StreamHealthIndicator } from './stream-health-indicator';
 export function ShellLayout() {
   const { t } = useTranslation();
   return (
-    <>
+    <MotionProvider>
       <a className={styles.skip} href="#content">
         {t('app-shell:skipToContent')}
       </a>
@@ -33,6 +34,6 @@ export function ShellLayout() {
       <main id="content" tabIndex={-1}>
         <Outlet />
       </main>
-    </>
+    </MotionProvider>
   );
 }
