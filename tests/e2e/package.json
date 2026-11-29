@@ -8,11 +8,13 @@
     "e2e": "node --test --test-concurrency=1 --test-timeout=900000 src/faults.test.mjs",
     "e2e:security": "node --test --test-concurrency=1 --test-timeout=1800000 src/security.test.mjs",
     "e2e:incidents": "node --test --test-concurrency=1 --test-timeout=900000 src/incidents.test.mjs",
-    "e2e:sprint6": "node --test --test-concurrency=1 --test-timeout=1200000 src/sprint6.test.mjs"
+    "e2e:sprint6": "node --test --test-concurrency=1 --test-timeout=1200000 src/sprint6.test.mjs",
+    "e2e:sprint6-c2": "node --test --test-concurrency=1 --test-timeout=2400000 src/sprint6-c2.spec.mjs"
   },
   "dependencies": {
     "@microsoft/signalr": "10.0.11",
     "@sar/demo": "0.0.0",
+    "playwright-core": "^1.63.0",
     "tough-cookie": "6.1.0"
   }
 }
