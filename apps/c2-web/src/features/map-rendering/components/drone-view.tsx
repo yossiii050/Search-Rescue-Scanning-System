@@ -108,6 +108,7 @@ export function DroneView({ sources, center, zoom, clock = systemClock }: DroneV
   };
 
   const modeCameraNow = modeCamera(mode, zoom);
+  const reduced = prefersReducedMotion();
 
   /* eslint-disable jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/no-noninteractive-tabindex */
   return (
@@ -170,9 +171,11 @@ export function DroneView({ sources, center, zoom, clock = systemClock }: DroneV
         <button type="button" aria-pressed={mode === 'street'} onClick={() => applyMode('street')}>
           {t('map-rendering:drone.street')}
         </button>
-        <button type="button" aria-pressed={orbitPaused} onClick={toggleOrbit}>
-          {orbitPaused ? t('map-rendering:drone.resumeOrbit') : t('map-rendering:drone.pauseOrbit')}
-        </button>
+        {reduced ? null : (
+          <button type="button" aria-pressed={orbitPaused} onClick={toggleOrbit}>
+            {t('map-rendering:drone.pauseOrbit')}
+          </button>
+        )}
       </div>
       <p id={hintId} className={styles.hint}>
         {t('map-rendering:drone.keys')}

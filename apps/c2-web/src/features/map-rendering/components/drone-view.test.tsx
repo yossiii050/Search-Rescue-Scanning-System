@@ -159,7 +159,7 @@ describe('simulated drone controls (keyboard, modes, pause)', () => {
     expect(map.panBy).toHaveBeenCalledWith([-60, 0], { duration: 0 });
     fireEvent.keyDown(screen.getByRole('application'), { key: 'ArrowRight', shiftKey: true });
     expect(map.setBearing).toHaveBeenCalledWith(15);
-    expect(screen.getByRole('button', { name: 'Resume orbit' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'Pause orbit' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
@@ -194,7 +194,7 @@ describe('simulated drone controls (keyboard, modes, pause)', () => {
     clock = 30_000;
     act(() => tick());
     expect(engine.setBearing).not.toHaveBeenCalled();
-    await user.click(screen.getByRole('button', { name: 'Resume orbit' }));
+    await user.click(screen.getByRole('button', { name: 'Pause orbit' }));
     act(() => tick());
     expect(engine.setBearing).toHaveBeenCalled();
   });

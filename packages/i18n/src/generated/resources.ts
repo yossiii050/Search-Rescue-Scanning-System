@@ -937,9 +937,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "overview": "Overview",
         "street": "Street level (simulated)",
         "pauseOrbit": "Pause orbit",
-        "resumeOrbit": "Resume orbit",
         "simulated": "Simulation only – not real imagery",
-        "keys": "Arrows: move · Shift + arrows: rotate and tilt · + / −: zoom · 0: reset"
+        "keys": "Arrows: move · Shift + arrows: rotate and tilt · + / −: zoom · 0: reset",
+        "modes": "Camera modes"
       }
     },
     "panels": {
@@ -2167,9 +2167,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "overview": "מבט על",
         "street": "רמת רחוב (מדומה)",
         "pauseOrbit": "השהה סיבוב",
-        "resumeOrbit": "המשך סיבוב",
         "simulated": "סימולציה בלבד – לא תמונה אמיתית",
-        "keys": "חיצים: תנועה · Shift + חיצים: סיבוב והטיה · + / −: זום · 0: איפוס"
+        "keys": "חיצים: תנועה · Shift + חיצים: סיבוב והטיה · + / −: זום · 0: איפוס",
+        "modes": "מצבי מצלמה"
       }
     },
     "panels": {

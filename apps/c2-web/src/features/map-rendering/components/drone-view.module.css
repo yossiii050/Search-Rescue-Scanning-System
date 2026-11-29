@@ -22,7 +22,7 @@
 
 .readouts {
   position: absolute;
-  inset-block-start: 2.5rem;
+  inset-block-start: 3.6rem;
   padding-block: 2px;
   padding-inline: var(--space-2);
   border-radius: var(--radius-1);
@@ -65,7 +65,7 @@
 
 .controls {
   position: absolute;
-  inset-block-start: 4.75rem;
+  inset-block-start: 5.4rem;
   inset-inline-start: var(--space-2);
   display: flex;
   flex-wrap: wrap;
