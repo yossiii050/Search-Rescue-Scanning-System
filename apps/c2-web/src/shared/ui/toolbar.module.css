@@ -35,3 +35,8 @@
   background: var(--glow-accent-halo);
   box-shadow: 0 0 12px var(--glow-accent-halo);
 }
+
+.compact {
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+}

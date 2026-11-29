@@ -4,8 +4,12 @@
   "controls": {
     "zoomIn": "התקרבות",
     "zoomOut": "התרחקות",
-    "resetBearing": "איפוס סיבוב והטיה",
-    "toggleAttribution": "הצגת מקורות המפה"
+    "resetBearing": "איפוס סיבוב לצפון",
+    "toggleAttribution": "הצגת מקורות המפה",
+    "tiltTopDown": "מעבר לתצוגה ישרה מלמעלה",
+    "tiltTilted": "מעבר לתצוגה מוטה",
+    "frameArea": "הצג את כל אזור החיפוש",
+    "label": "בקרי מפה"
   },
   "attribution": {
     "terrain": "Terrain: Copernicus WorldDEM-30 © DLR/Airbus, EU/ESA; ASTER GDEM © METI/NASA"

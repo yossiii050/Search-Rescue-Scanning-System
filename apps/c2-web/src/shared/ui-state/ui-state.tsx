@@ -40,6 +40,8 @@ export interface UiState {
   activeView: string | undefined;
   /** Whether the side panel is shown. Collapsing keeps `activeView`, so focus can return to its rail item. */
   panelOpen: boolean;
+  /** The user switched the map to the top-down view; lasts for the session (design §4.1). */
+  topDown: boolean;
 }
 
 interface CameraRequest {
@@ -65,6 +67,8 @@ export interface UiActions {
   showView(view: string): void;
   /** Rail click: open the view, or collapse the panel when that view is already the open one. */
   toggleView(view: string): void;
+  /** Remember the top-down choice of the map for the session. */
+  setTopDown(topDown: boolean): void;
   /** Collapse the side panel. */
   closePanel(): void;
   /** Clear incident-scoped UI state (selection, camera requests, active polygon draft) when switching incidents (FR-710). */
@@ -86,6 +90,7 @@ export function createUiStore(): UiStore {
     polygonResult: undefined,
     activeView: undefined,
     panelOpen: false,
+    topDown: false,
   }));
   return {
     store,
@@ -153,6 +158,9 @@ export function createUiStore(): UiStore {
             ? { ...state, panelOpen: false }
             : { ...state, activeView: view, panelOpen: true },
         );
+      },
+      setTopDown(topDown) {
+        store.setState((state) => (state.topDown === topDown ? state : { ...state, topDown }));
       },
       closePanel() {
         store.setState((state) => (state.panelOpen ? { ...state, panelOpen: false } : state));

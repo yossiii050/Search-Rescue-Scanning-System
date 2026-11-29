@@ -22,7 +22,9 @@
      the top strip and the side panel (design §3). Never hidden: the notices are a licence duty. */
   position: absolute;
   inset-block-end: 2.75rem;
-  inset-inline-end: var(--space-2);
+
+  /* Beside the control group (design §3.6), never under it, also when opened. */
+  inset-inline-end: 4rem;
   max-inline-size: min(34rem, calc(100% - var(--space-4)));
   padding-block: var(--space-2);
   padding-inline: var(--space-3);

@@ -1,0 +1,8 @@
+/* Inline-end bottom corner, above the map notices and the attribution (design §3.6). */
+.group {
+  position: absolute;
+  inset-block-end: 5.5rem;
+  inset-inline-end: var(--space-3);
+  z-index: var(--z-panels);
+  padding: var(--space-1);
+}

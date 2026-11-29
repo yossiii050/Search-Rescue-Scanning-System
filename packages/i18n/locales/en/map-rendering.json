@@ -4,8 +4,12 @@
   "controls": {
     "zoomIn": "Zoom in",
     "zoomOut": "Zoom out",
-    "resetBearing": "Reset rotation and tilt",
-    "toggleAttribution": "Toggle map attribution"
+    "resetBearing": "Reset rotation to north",
+    "toggleAttribution": "Toggle map attribution",
+    "tiltTopDown": "Switch to top-down view",
+    "tiltTilted": "Switch to tilted view",
+    "frameArea": "Frame the search area",
+    "label": "Map controls"
   },
   "attribution": {
     "terrain": "Terrain: Copernicus WorldDEM-30 © DLR/Airbus, EU/ESA; ASTER GDEM © METI/NASA"

@@ -11,6 +11,8 @@ export interface ToolbarButtonProps {
   /** Reference to the button, for focus management (return focus after a panel closes). */
   buttonRef?: Ref<HTMLButtonElement>;
   tooltipSide?: 'top' | 'bottom' | 'start' | 'end';
+  /** 40 px target for dense groups (map controls); the rail uses the 48 px default. */
+  compact?: boolean;
   children: ReactNode;
 }
 
@@ -20,13 +22,14 @@ export function ToolbarButton({
   onClick,
   buttonRef,
   tooltipSide = 'end',
+  compact = false,
   children,
 }: ToolbarButtonProps) {
   return (
     <Tooltip content={label} side={tooltipSide}>
       <RadixToolbar.Button
         ref={buttonRef}
-        className={styles.item}
+        className={compact ? `${styles.item} ${styles.compact}` : styles.item}
         aria-label={label}
         {...(pressed === undefined ? {} : { 'aria-pressed': pressed })}
         onClick={onClick}

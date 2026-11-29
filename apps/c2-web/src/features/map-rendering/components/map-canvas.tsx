@@ -1,6 +1,6 @@
 import { useCallback, useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AttributionControl, Map, NavigationControl } from 'react-map-gl/maplibre';
+import { AttributionControl, Map } from 'react-map-gl/maplibre';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type { MapConfig } from '../../../shared/lib/config';
 import { systemClock, type Clock } from '../../../shared/lib/clock';
@@ -10,9 +10,10 @@ import {
   type LonLat,
 } from '../../../shared/lib/polygon-geometry';
 import { readTokenColor } from '../../../shared/styles/token-color';
+import { durationSeconds } from '../../../shared/ui';
 import type { LayerDescriptor } from '../../map-layers';
 import { buildMapStyle } from '../model/map-style';
-import type { CameraFocus } from '../model/camera-focus';
+import type { CameraFocus, ChromePadding } from '../model/camera-focus';
 import { MAX_PITCH_DEG, type MapViewState } from '../model/map-view';
 import { prepareEngine } from '../model/engine-setup';
 import {
@@ -29,6 +30,7 @@ import { CameraFocusController } from './camera-focus';
 import { DeckLayers } from './deck-layers';
 import { MapEditHandles } from './map-edit-handles';
 import { MapNotices } from './map-notices';
+import { MapControls } from './map-controls';
 import { PolygonDrawHandles } from './polygon-draw-handles';
 import { PolygonDrawToolbar } from './polygon-draw-toolbar';
 
@@ -49,6 +51,13 @@ export interface MapCanvasProps {
   onMapClick?: (point: { lat: number; lon: number }) => void;
   /** Frames a participant or an area when it changes to a new request (FR-711). */
   focus?: CameraFocus | undefined;
+  /** Reads the chrome covering the map when the camera moves, so a framed target is never under a panel. */
+  getChromePadding?: () => ChromePadding;
+  /** The user chose the top-down view (UI state, kept for the session). */
+  topDown?: boolean;
+  onTopDownChange?: (topDown: boolean) => void;
+  /** The "frame the search area" control was used. */
+  onFrameSearchArea?: () => void;
   /** Called when a camera movement ends. */
   onViewChange?: (view: MapViewState) => void;
   /** Enables dragging reference point markers on the map (gated by `incidents.refpoints.manage`). */
@@ -83,6 +92,10 @@ export function MapCanvas({
   onSelect,
   onMapClick,
   focus,
+  getChromePadding,
+  topDown,
+  onTopDownChange,
+  onFrameSearchArea,
   onViewChange,
   canMoveReferencePoints = false,
   canEditSearchArea = false,
@@ -225,14 +238,13 @@ export function MapCanvas({
           if (/webgl/i.test(event.error.message)) setFailed(true);
         }}
       >
-        <NavigationControl
-          key={`navigation-${endSide}`}
-          position={`top-${endSide}`}
-          showCompass
-          showZoom
-          visualizePitch
+        <MapControls onFrameSearchArea={onFrameSearchArea} onTopDownChange={onTopDownChange} />
+        <CameraFocusController
+          focus={focus}
+          getPadding={getChromePadding}
+          topDown={topDown}
+          durationMs={durationSeconds('--duration-camera') * 1000}
         />
-        <CameraFocusController focus={focus} />
         <DeckLayers
           layers={layers}
           clock={clock}

@@ -19,6 +19,8 @@ const NAMES = {
     account: 'Account',
     back: 'Back to incidents',
     bar: 'Incident status',
+    controls: 'Map controls',
+    views: 'Views',
   },
   he: {
     health: 'מצב חיבור',
@@ -27,6 +29,8 @@ const NAMES = {
     account: 'חשבון',
     back: 'חזרה לרשימת האירועים',
     bar: 'מצב האירוע',
+    controls: 'בקרי מפה',
+    views: 'תצוגות',
   },
 };
 
@@ -67,6 +71,7 @@ describe('C2 incident screen layout', { timeout: 300_000 }, () => {
             await page.getByRole('complementary').waitFor();
             await page.waitForTimeout(500); // the slide-in settles
           }
+          const controls = page.getByRole('toolbar', { name: NAMES[lang].controls });
           const figure = (name) => page.locator(`[data-figure="${name}"]`);
           const bar = page.getByRole('group', { name: NAMES[lang].bar });
           const box = async (locator, label) => {
@@ -84,14 +89,14 @@ describe('C2 incident screen layout', { timeout: 300_000 }, () => {
             return b;
           };
           const boxes = {
-            rail: await box(page.getByRole('toolbar'), 'rail'),
+            rail: await box(page.getByRole('toolbar', { name: NAMES[lang].views }), 'rail'),
             health: await box(health, 'stream health'),
             switcher: await box(switcher, 'incident switcher'),
             subject: await box(figure('subject'), 'subject button'),
             elapsed: await box(figure('elapsed'), 'elapsed time'),
             coverage: await box(figure('coverage'), 'coverage figure'),
             searchers: await box(figure('searchers'), 'searchers count'),
-            zoom: await box(page.locator('.maplibregl-ctrl-group').first(), 'map controls'),
+            zoom: await box(controls, 'map controls'),
             language: await box(
               page.getByRole('button', { name: NAMES[lang].language, exact: true }),
               'language button',
@@ -119,6 +124,19 @@ describe('C2 incident screen layout', { timeout: 300_000 }, () => {
                 `${a} and ${b} overlap: ${JSON.stringify([boxes[a], boxes[b]])}`,
               );
             }
+          // The map controls: a dark glass group at the inline-end bottom corner (design §3.6).
+          const c = boxes.zoom;
+          assert.ok(c.y > size.height / 2, 'the map controls are in the lower half');
+          assert.ok(
+            lang === 'he' ? c.x + c.width / 2 < size.width / 2 : c.x + c.width / 2 > size.width / 2,
+            'the map controls are on the inline-end side',
+          );
+          const group = await controls.evaluate((el) => {
+            const bg = getComputedStyle(el.parentElement ?? el).backgroundColor;
+            return bg;
+          });
+          const [r, g, b] = group.match(/\d+(\.\d+)?/g).map(Number);
+          assert.ok((r + g + b) / 3 < 80, `the map controls are dark glass, not white: ${group}`);
           // Nothing of the bar is clipped by it: every child lies inside the bar box.
           const barBox = await bar.boundingBox();
           for (const name of [

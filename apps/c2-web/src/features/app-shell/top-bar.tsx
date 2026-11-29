@@ -45,7 +45,13 @@ export function TopBar() {
       : t('app-shell:topBar.unknown');
 
   return (
-    <GlassPanel blur role="group" className={styles.bar} aria-label={t('app-shell:topBar.label')}>
+    <GlassPanel
+      blur
+      chromeEdge="top"
+      role="group"
+      className={styles.bar}
+      aria-label={t('app-shell:topBar.label')}
+    >
       <div className={styles.group}>
         <IncidentSwitcher
           name={name}
