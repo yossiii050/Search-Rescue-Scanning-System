@@ -1,11 +1,11 @@
 # ADR-0017: Language-Neutral Backend; Frontend Localization through Translation Resources
 
-| Field | Value |
-|---|---|
-| Status | **Accepted** (records a decision made in ConOps §3.6 and §10 item 5, and SRS NFR-1001–1003) |
-| Date | 2026-11-25 |
-| Decider | Yossi (Product Owner) |
-| Related | conops §3.6, §10 item 5; NFR-1001, NFR-1002, NFR-1003; ADR-0004, ADR-0008, ADR-0010 |
+| Field   | Value                                                                                       |
+| ------- | ------------------------------------------------------------------------------------------- |
+| Status  | **Accepted** (records a decision made in ConOps §3.6 and §10 item 5, and SRS NFR-1001–1003) |
+| Date    | 2026-11-25                                                                                  |
+| Decider | Yossi (Product Owner)                                                                       |
+| Related | conops §3.6, §10 item 5; NFR-1001, NFR-1002, NFR-1003; ADR-0004, ADR-0008, ADR-0010         |
 
 ## Context
 
@@ -13,10 +13,10 @@ Hebrew and English from P1, with RTL and LTR layouts (NFR-1001). More languages 
 
 ## Options
 
-| Option | Pros | Cons |
-|---|---|---|
-| A. Backend returns localized display text | Clients stay thin | Every language change touches the backend; clients cannot switch language without new requests; inconsistent wording across services |
-| B. Backend returns codes and data only; clients localize through translation resources | Adding a language = adding resource files; consistent text; runtime switching | Every reason code and enum needs a translation entry |
+| Option                                                                                 | Pros                                                                          | Cons                                                                                                                                 |
+| -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| A. Backend returns localized display text                                              | Clients stay thin                                                             | Every language change touches the backend; clients cannot switch language without new requests; inconsistent wording across services |
+| B. Backend returns codes and data only; clients localize through translation resources | Adding a language = adding resource files; consistent text; runtime switching | Every reason code and enum needs a translation entry                                                                                 |
 
 ## Decision
 

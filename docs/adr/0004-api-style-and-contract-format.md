@@ -1,10 +1,10 @@
 # ADR-0004: API Style and Contract Format: REST/JSON + OpenAPI, AsyncAPI for Events
 
-| Field | Value |
-|---|---|
-| Status | **Accepted** |
-| Date | 2026-11-25 |
-| Decider | Yossi (Product Owner) |
+| Field   | Value                                                                            |
+| ------- | -------------------------------------------------------------------------------- |
+| Status  | **Accepted**                                                                     |
+| Date    | 2026-11-25                                                                       |
+| Decider | Yossi (Product Owner)                                                            |
 | Related | ADR-0002, ADR-0003; FR-402, FR-501, FR-502; NFR-305, NFR-701, NFR-1102, NFR-1103 |
 
 ## Context
@@ -17,11 +17,11 @@
 
 ## Options
 
-| Option | Pros | Cons |
-|---|---|---|
+| Option                                                             | Pros                                                                                                                                                                                                                    | Cons                                                                                                                    |
+| ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | A. REST/JSON + OpenAPI; AsyncAPI for events and real-time messages | Supported by every client framework and the browser; readable and easy to debug, also for AI agents; compatible with background HTTP upload on iOS and Android; code generation for C#, TypeScript, Dart, Kotlin, Swift | JSON is larger than binary. Estimate: ~200 bytes per report; a 10-report batch is ~1 KB after gzip, well within NFR-305 |
-| B. gRPC/Protobuf everywhere | Strong typing; compact payloads; built-in evolution rules | Browser needs gRPC-Web; streaming does not fit iOS background upload; harder to debug |
-| C. Hybrid: Protobuf for telemetry, REST/JSON elsewhere | Efficiency where volume is | Two schema languages; complexity without proven need |
+| B. gRPC/Protobuf everywhere                                        | Strong typing; compact payloads; built-in evolution rules                                                                                                                                                               | Browser needs gRPC-Web; streaming does not fit iOS background upload; harder to debug                                   |
+| C. Hybrid: Protobuf for telemetry, REST/JSON elsewhere             | Efficiency where volume is                                                                                                                                                                                              | Two schema languages; complexity without proven need                                                                    |
 
 ## Decision
 

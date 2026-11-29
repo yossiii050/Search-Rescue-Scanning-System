@@ -1,0 +1,10 @@
+.content {
+  z-index: var(--z-alerts);
+  padding-block: var(--space-1);
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-1);
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg-strong);
+  color: var(--color-text);
+  font-size: 0.75rem;
+}

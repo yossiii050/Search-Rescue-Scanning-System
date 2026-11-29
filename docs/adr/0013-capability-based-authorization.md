@@ -1,10 +1,10 @@
 # ADR-0013: Capability-Based Authorization with Global Qualifications and Incident-Scoped Appointments
 
-| Field | Value |
-|---|---|
-| Status | **Accepted** (records a decision made in ConOps §2.3 and SRS Area 1) |
-| Date | 2026-11-25 |
-| Decider | Yossi (Product Owner) |
+| Field   | Value                                                                   |
+| ------- | ----------------------------------------------------------------------- |
+| Status  | **Accepted** (records a decision made in ConOps §2.3 and SRS Area 1)    |
+| Date    | 2026-11-25                                                              |
+| Decider | Yossi (Product Owner)                                                   |
 | Related | conops §2.3, §2.4, §10 item 1; FR-105–112, FR-119, Appendix A; ADR-0007 |
 
 ## Context
@@ -13,10 +13,10 @@ Users hold several roles at once (an Incident Commander may also operate the C2)
 
 ## Options
 
-| Option | Pros | Cons |
-|---|---|---|
-| A. Check role names in code (`if user is C2Operator`) | Simple at first | Every new role or combination changes code; incident scope is awkward; does not support P3 editing |
-| B. Capabilities guard actions; roles are named bundles of capabilities | New roles and combinations need configuration only; incident scope is natural; matches Appendix A of the SRS | Requires a capability catalog and evaluation logic |
+| Option                                                                 | Pros                                                                                                         | Cons                                                                                               |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| A. Check role names in code (`if user is C2Operator`)                  | Simple at first                                                                                              | Every new role or combination changes code; incident scope is awkward; does not support P3 editing |
+| B. Capabilities guard actions; roles are named bundles of capabilities | New roles and combinations need configuration only; incident scope is natural; matches Appendix A of the SRS | Requires a capability catalog and evaluation logic                                                 |
 
 ## Decision
 

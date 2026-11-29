@@ -1,10 +1,10 @@
 # C2 UI Direction
 
-| Field | Value |
-|---|---|
-| Version | v1.0 |
-| Date | 2026-11-29 |
-| Decider | Yossi (Product Owner) |
+| Field   | Value                                                                                                                                                                                                  |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Version | v1.0                                                                                                                                                                                                   |
+| Date    | 2026-11-29                                                                                                                                                                                             |
+| Decider | Yossi (Product Owner)                                                                                                                                                                                  |
 | Related | vision §7, G-5, C-1; FR-308, FR-611, FR-701–FR-711, FR-817; NFR-106, NFR-107, NFR-904, NFR-1001; ADR-0008, ADR-0009, ADR-0017; `docs/conventions/c2-web.md` §5, §7, §8; `docs/backlog/sprint-06-ui.md` |
 
 This document is the visual and interaction specification of the C2 web app. Every C2 task follows it. It changes no requirement: where it touches a requirement, the requirement wins and the conflict goes to `docs/open-questions.md`.
@@ -17,11 +17,11 @@ This document is the visual and interaction specification of the C2 web app. Eve
 
 The Product Owner chose these public design concepts as references (2026-11-29). They are concepts on Dribbble, not products; we take ideas, not assets.
 
-| Reference | What we take | What we do not take |
-|---|---|---|
-| "Maestro" logistics dashboard | Dark, nearly monochrome 3D city with dark extruded buildings; glowing cyan route line; small floating info card next to the selected unit | The fleet/logistics content; the timeline strip at the bottom |
-| "Drone Mission Control Dashboard" | Screen structure: narrow icon rail, side panel with lists, alerts, and event log; semi-transparent floating bar over the top of the map; a second floating window (used later for video or extended detail) | Satellite imagery as the only base (free imagery is ~10 m, R-4); drone-specific controls |
-| Military "Mission Center" phone concept | General feel: glass cards, large clear action buttons, calm blue palette. Kept for a future Team Leader tablet view (conops OS-07 variation, P3) | Combat semantics and iconography |
+| Reference                               | What we take                                                                                                                                                                                                | What we do not take                                                                      |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| "Maestro" logistics dashboard           | Dark, nearly monochrome 3D city with dark extruded buildings; glowing cyan route line; small floating info card next to the selected unit                                                                   | The fleet/logistics content; the timeline strip at the bottom                            |
+| "Drone Mission Control Dashboard"       | Screen structure: narrow icon rail, side panel with lists, alerts, and event log; semi-transparent floating bar over the top of the map; a second floating window (used later for video or extended detail) | Satellite imagery as the only base (free imagery is ~10 m, R-4); drone-specific controls |
+| Military "Mission Center" phone concept | General feel: glass cards, large clear action buttons, calm blue palette. Kept for a future Team Leader tablet view (conops OS-07 variation, P3)                                                            | Combat semantics and iconography                                                         |
 
 ## 2. Look
 
@@ -36,21 +36,21 @@ The Product Owner chose these public design concepts as references (2026-11-29).
 
 Colors live only in `shared/styles/tokens.css` (conventions §7 rule 1). Existing map and status tokens stay; coverage keeps its colors and estimate marking (FR-610). New tokens:
 
-| Token | Value (start point, tuned in S6U-01) | Use |
-|---|---|---|
-| `--glass-bg` | `rgba(18, 26, 34, 0.86)` | Panels, rail, card, dock |
-| `--glass-bg-strong` | `rgba(18, 26, 34, 0.94)` | Panels that hold long text (event log, forms) |
-| `--glass-border` | `rgba(163, 179, 195, 0.18)` | 1 px border of every glass element |
-| `--glass-blur` | `12px` | Backdrop blur radius; `0` in the fallback (§2.3) |
-| `--glow-accent` | `#4cc2ff` (= `--color-accent`) | Selected trail core, active rail item |
-| `--glow-accent-halo` | `rgba(76, 194, 255, 0.28)` | Wide soft line under the trail core; focus halo |
-| `--map-building` | `#1a2430` | Building sides |
-| `--map-building-top` | `#223040` | Building roofs (lighter, gives the "lit from above" look) |
-| `--map-tail` | `#4cc2ff` | Movement tails (alpha fades along the tail) |
-| `--dim-unselected` | `0.6` | Opacity of non-selected participant markers while one is selected |
-| `--role-medic` | `#ff6b6b` | Medic badge |
-| `--role-armed` | `#ffd166` | Armed badge |
-| `--role-command` | `#e8eef4` | Team Leader and Incident Commander badges |
+| Token                | Value (start point, tuned in S6U-01) | Use                                                               |
+| -------------------- | ------------------------------------ | ----------------------------------------------------------------- |
+| `--glass-bg`         | `rgba(18, 26, 34, 0.86)`             | Panels, rail, card, dock                                          |
+| `--glass-bg-strong`  | `rgba(18, 26, 34, 0.94)`             | Panels that hold long text (event log, forms)                     |
+| `--glass-border`     | `rgba(163, 179, 195, 0.18)`          | 1 px border of every glass element                                |
+| `--glass-blur`       | `12px`                               | Backdrop blur radius; `0` in the fallback (§2.3)                  |
+| `--glow-accent`      | `#4cc2ff` (= `--color-accent`)       | Selected trail core, active rail item                             |
+| `--glow-accent-halo` | `rgba(76, 194, 255, 0.28)`           | Wide soft line under the trail core; focus halo                   |
+| `--map-building`     | `#1a2430`                            | Building sides                                                    |
+| `--map-building-top` | `#223040`                            | Building roofs (lighter, gives the "lit from above" look)         |
+| `--map-tail`         | `#4cc2ff`                            | Movement tails (alpha fades along the tail)                       |
+| `--dim-unselected`   | `0.6`                                | Opacity of non-selected participant markers while one is selected |
+| `--role-medic`       | `#ff6b6b`                            | Medic badge                                                       |
+| `--role-armed`       | `#ffd166`                            | Armed badge                                                       |
+| `--role-command`     | `#e8eef4`                            | Team Leader and Incident Commander badges                         |
 
 Contrast: every text pair on glass is measured against the glass color laid over the darkest map color (`--map-hillshade-shadow`) and over the lightest (`--map-label`) and must reach 4.5:1 in both (NFR-904). Pairs are added to `contrast-pairs.json`. The glass opacity is raised until they pass; the values above are the minimum, not the target.
 
@@ -102,19 +102,20 @@ In Hebrew the whole layout mirrors (rail and side panel on the right, chat dock 
 
 A narrow vertical bar (56 px) on the inline-start edge. Each item opens one view in the side panel; the active item glows with the accent. Clicking the active item again collapses the panel (the map gets the space).
 
-| Order | Item | Opens | Existing components moved into it |
-|---|---|---|---|
-| 1 | Overview | Commander summary (FR-706) | `CoverageSummary`, `IncidentDetailsPanel`, `IncidentLifecyclePanel` |
-| 2 | Searchers | Participant list with filters | `ParticipantList`, `ParticipantDetails` (full details) |
-| 3 | Teams | Teams | `TeamsPanel` |
-| 4 | Tasks | Tasks and queue | `TasksPanel` (with its queue, details, forms) |
-| 5 | Subjects | Missing persons | `SubjectsPanel` |
-| 6 | Log | Event log | `EventLogPanel` |
-| 7 | Places | Reference points and search area | `ReferencePointsPanel`, `SearchAreaFocus` |
-| 8 | Layers | Layer toggles and legend (FR-702) | `LayerLegend` |
-| bottom | Language, user menu, back to incident list | — | `LanguageSwitch`, `UserMenu`, back link |
+| Order  | Item                                       | Opens                             | Existing components moved into it                                   |
+| ------ | ------------------------------------------ | --------------------------------- | ------------------------------------------------------------------- |
+| 1      | Overview                                   | Commander summary (FR-706)        | `CoverageSummary`, `IncidentDetailsPanel`, `IncidentLifecyclePanel` |
+| 2      | Searchers                                  | Participant list with filters     | `ParticipantList`, `ParticipantDetails` (full details)              |
+| 3      | Teams                                      | Teams                             | `TeamsPanel`                                                        |
+| 4      | Tasks                                      | Tasks and queue                   | `TasksPanel` (with its queue, details, forms)                       |
+| 5      | Subjects                                   | Missing persons                   | `SubjectsPanel`                                                     |
+| 6      | Log                                        | Event log                         | `EventLogPanel`                                                     |
+| 7      | Places                                     | Reference points and search area  | `ReferencePointsPanel`, `SearchAreaFocus`                           |
+| 8      | Layers                                     | Layer toggles and legend (FR-702) | `LayerLegend`                                                       |
+| bottom | Language, user menu, back to incident list | —                                 | `LanguageSwitch`, `UserMenu`, back link                             |
 
 Rules:
+
 - Each item has a tooltip and an accessible name from `packages/i18n`; the rail is a `tablist`-like toolbar operable with the keyboard (arrow keys move, Enter opens, Escape collapses the panel).
 - An item is shown only when the user holds the capability its view needs (existing `RequireCapability`), never by role name (ADR-0013).
 - A count badge on an item (for example the task queue size) is allowed when the number is already in the incident state.
@@ -179,11 +180,11 @@ Home, incident list, administration, and the authentication screens use the same
 - The marker keeps the existing state encoding (comm status, simulated, accuracy; FR-703 AC 3, FR-308 AC 3).
 - Role badges are small glyphs beside the marker (on the map) and beside the name (list, card, details):
 
-| Role | Source in the data | Glyph | Color token |
-|---|---|---|---|
-| Medic | qualification `medical` | Ambulance | `--role-medic` |
-| Armed | qualification `firearm-licence` | Pistol | `--role-armed` |
-| Team Leader | the participant is `leaderParticipationId` of a team in the incident state | Single star | `--role-command` |
+| Role               | Source in the data                                                                                                      | Glyph       | Color token      |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------- | ----------- | ---------------- |
+| Medic              | qualification `medical`                                                                                                 | Ambulance   | `--role-medic`   |
+| Armed              | qualification `firearm-licence`                                                                                         | Pistol      | `--role-armed`   |
+| Team Leader        | the participant is `leaderParticipationId` of a team in the incident state                                              | Single star | `--role-command` |
 | Incident Commander | not available: the live contract (ICD-002 `ParticipantSummary`) does not link a participant to the incident's commander | Double star | `--role-command` |
 
 - The Incident Commander badge is designed now (glyph, token, i18n) but not shown until the data exists; recorded as OQ-042 (contract change needed, planning decision).
@@ -214,27 +215,27 @@ Base map and hillshade → buildings → coverage and gaps → task areas → se
 
 All durations and easings are tokens; every animation is off under `prefers-reduced-motion` (it jumps to the end state).
 
-| Token | Value | Used for |
-|---|---|---|
-| `--duration-fast` | 150 ms (existing) | Hover, press, tooltip |
-| `--duration-base` | 220 ms | Panel slide, card appear, rail highlight, list row highlight |
-| `--duration-slow` | 360 ms | Page transitions, chat dock expand |
-| `--duration-camera` | 1200 ms | Camera fly-to (focus, selection, framing) |
-| `--ease-out` | `cubic-bezier(0.2, 0.8, 0.2, 1)` | Everything entering |
-| `--ease-in-out` | `cubic-bezier(0.4, 0, 0.2, 1)` | Camera, things leaving |
+| Token               | Value                            | Used for                                                     |
+| ------------------- | -------------------------------- | ------------------------------------------------------------ |
+| `--duration-fast`   | 150 ms (existing)                | Hover, press, tooltip                                        |
+| `--duration-base`   | 220 ms                           | Panel slide, card appear, rail highlight, list row highlight |
+| `--duration-slow`   | 360 ms                           | Page transitions, chat dock expand                           |
+| `--duration-camera` | 1200 ms                          | Camera fly-to (focus, selection, framing)                    |
+| `--ease-out`        | `cubic-bezier(0.2, 0.8, 0.2, 1)` | Everything entering                                          |
+| `--ease-in-out`     | `cubic-bezier(0.4, 0, 0.2, 1)`   | Camera, things leaving                                       |
 
 Behaviors:
 
-| Element | Enter | Leave |
-|---|---|---|
-| Side panel | Slides from the inline-start edge, 16 px travel plus fade, `--duration-base` | Reverse |
-| Switching views | Old view fades out while the new one fades in with 8 px travel; panel frame stays still | — |
-| Floating card | Fades and scales from 0.96, `--duration-base` | Fade |
-| Selected trail | Draws along its length in 600 ms | Fades out |
-| Dimming others | Opacity transition `--duration-base` | Reverse |
-| Camera | Fly-to with `--duration-camera`; interrupted cleanly by user input | — |
-| Page change (non-map screens) | Fade with 8 px travel, `--duration-slow` | Fade |
-| Chat dock | Height expand, `--duration-slow` | Collapse |
+| Element                       | Enter                                                                                   | Leave     |
+| ----------------------------- | --------------------------------------------------------------------------------------- | --------- |
+| Side panel                    | Slides from the inline-start edge, 16 px travel plus fade, `--duration-base`            | Reverse   |
+| Switching views               | Old view fades out while the new one fades in with 8 px travel; panel frame stays still | —         |
+| Floating card                 | Fades and scales from 0.96, `--duration-base`                                           | Fade      |
+| Selected trail                | Draws along its length in 600 ms                                                        | Fades out |
+| Dimming others                | Opacity transition `--duration-base`                                                    | Reverse   |
+| Camera                        | Fly-to with `--duration-camera`; interrupted cleanly by user input                      | —         |
+| Page change (non-map screens) | Fade with 8 px travel, `--duration-slow`                                                | Fade      |
+| Chat dock                     | Height expand, `--duration-slow`                                                        | Collapse  |
 
 Map animations (camera, trail, tails, dimming) live inside `map-rendering` (conventions §5 rule 4, §8 rule 1); DOM animations use Motion through `shared/ui` (conventions §7 rule 7). Critical alerts (Sprint 7) are mounted outside all animated containers and never wait for an animation (NFR-107).
 

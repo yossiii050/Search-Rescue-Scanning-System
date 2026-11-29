@@ -1,10 +1,10 @@
 # ADR-0001: Backend Runtime: .NET 10 LTS
 
-| Field | Value |
-|---|---|
-| Status | **Accepted** |
-| Date | 2026-11-25 |
-| Decider | Yossi (Product Owner) |
+| Field   | Value                              |
+| ------- | ---------------------------------- |
+| Status  | **Accepted**                       |
+| Date    | 2026-11-25                         |
+| Decider | Yossi (Product Owner)              |
 | Related | vision CON-3, vision §8.3, NFR-601 |
 
 ## Context
@@ -17,11 +17,11 @@ Starting new development on an unsupported runtime contradicts "security from da
 
 ## Options
 
-| Option | Pros | Cons |
-|---|---|---|
-| A. .NET 8 | Matches the original preference | Out of support since 2026-11-10; no security patches |
-| B. .NET 10 LTS | Supported until Nov 2028; LTS; mature ecosystem (EF Core 10, ASP.NET Core 10) | None significant |
-| C. .NET 11 STS | Newest features | STS; shorter lifecycle relative to its release; libraries may lag |
+| Option         | Pros                                                                          | Cons                                                              |
+| -------------- | ----------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| A. .NET 8      | Matches the original preference                                               | Out of support since 2026-11-10; no security patches              |
+| B. .NET 10 LTS | Supported until Nov 2028; LTS; mature ecosystem (EF Core 10, ASP.NET Core 10) | None significant                                                  |
+| C. .NET 11 STS | Newest features                                                               | STS; shorter lifecycle relative to its release; libraries may lag |
 
 ## Decision
 

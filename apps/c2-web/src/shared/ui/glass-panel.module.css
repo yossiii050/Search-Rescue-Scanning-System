@@ -1,0 +1,15 @@
+.panel {
+  background: var(--glass-bg-strong);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-2);
+  color: var(--color-text);
+}
+
+.blur {
+  background: var(--glass-bg);
+  backdrop-filter: blur(var(--glass-blur));
+}
+
+.strong {
+  background: var(--glass-bg-strong);
+}

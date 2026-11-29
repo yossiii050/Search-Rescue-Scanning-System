@@ -1,11 +1,11 @@
 # ADR-0020: Coverage Discs for Isolated Points and Segments Across Collection Windows
 
-| Field   | Value |
-| ------- | ----- |
+| Field   | Value                                                                                                                                                                               |
+| ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Status  | **Accepted** (decided by the architect on the Product Owner's delegation, Sprint 4 planning, 2026-11-26). Amends ADR-0018 rules 4 and 6; every other rule of ADR-0018 is unchanged. |
-| Date    | 2026-11-26 |
-| Decider | Yossi (Product Owner), delegated to the architect |
-| Related | ADR-0018; FR-601 AC 2, FR-604 AC 1, FR-606, FR-607; OQ-023 (e), OQ-025; `docs/backlog/sprint-03.md` §4 step 5 |
+| Date    | 2026-11-26                                                                                                                                                                          |
+| Decider | Yossi (Product Owner), delegated to the architect                                                                                                                                   |
+| Related | ADR-0018; FR-601 AC 2, FR-604 AC 1, FR-606, FR-607; OQ-023 (e), OQ-025; `docs/backlog/sprint-03.md` §4 step 5                                                                       |
 
 ## Context
 
@@ -15,11 +15,11 @@
 
 ## Options
 
-| Option | Pros | Cons |
-| ------ | ---- | ---- |
-| A. Keep ADR-0018 as is; document the behavior | No change | Violates FR-604 AC 1 and FR-601 AC 2 |
+| Option                                                                                                                            | Pros                                                                                     | Cons                                                                                                                                       |
+| --------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| A. Keep ADR-0018 as is; document the behavior                                                                                     | No change                                                                                | Violates FR-604 AC 1 and FR-601 AC 2                                                                                                       |
 | B. A disc only when each neighbor segment is absent or `gap`; a segment whose ends lie in different collection windows is a `gap` | Fixes both cases; stationary and sparse searchers keep their disc; a local engine change | A searcher who stops for one report between two vehicle-speed segments gets no disc (accepted: such a point is part of a vehicle movement) |
-| C. Drop discs entirely | Simplest | A stationary searcher, or one reporting rarely, produces no coverage at all |
+| C. Drop discs entirely                                                                                                            | Simplest                                                                                 | A stationary searcher, or one reporting rarely, produces no coverage at all                                                                |
 
 ## Decision
 

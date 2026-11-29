@@ -1,0 +1,31 @@
+.toolbar {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.toolbar[data-orientation='vertical'] {
+  flex-direction: column;
+}
+
+.item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-2);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.item:hover {
+  color: var(--color-text);
+  background: var(--glass-border);
+}
+
+.item[aria-pressed='true'] {
+  color: var(--glow-accent);
+  border-color: var(--glow-accent-halo);
+}

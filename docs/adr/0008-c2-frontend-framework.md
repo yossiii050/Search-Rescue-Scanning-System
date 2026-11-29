@@ -1,10 +1,10 @@
 # ADR-0008: C2 Frontend Framework: React + TypeScript
 
-| Field | Value |
-|---|---|
-| Status | **Accepted** |
-| Date | 2026-11-25 |
-| Decider | Yossi (Product Owner) |
+| Field   | Value                                                                                                    |
+| ------- | -------------------------------------------------------------------------------------------------------- |
+| Status  | **Accepted**                                                                                             |
+| Date    | 2026-11-25                                                                                               |
+| Decider | Yossi (Product Owner)                                                                                    |
 | Related | ADR-0004, ADR-0005, ADR-0009; vision C-1, G-5, §7; FR-7xx; NFR-106, NFR-107, NFR-904, NFR-1001, NFR-1002 |
 
 ## Context
@@ -18,11 +18,11 @@
 
 ## Options
 
-| Option | Pros | Cons |
-|---|---|---|
-| A. React + TypeScript (Vite) | First-class integration with deck.gl and react-map-gl (MapLibre); largest ecosystem for animation and cinematic UI; simple runtime i18n with RTL (i18next); TypeScript code can be shared with a React Native mobile app | Less built-in structure: conventions must be written and enforced by lint |
-| B. Angular | Familiar to the Product Owner; strong built-in structure (DI, Signals), good for AI agents; RTL via CDK | Built-in i18n produces one build per locale, so runtime switching needs a third-party library; no official deck.gl/MapLibre wrappers; no code sharing with mobile |
-| C. Blazor WebAssembly | C# across the system; shared contracts with the backend | The whole map goes through JS interop, which hurts performance (NFR-106, NFR-107) and complicates code; large initial download; weak ecosystem for cinematic UI |
+| Option                       | Pros                                                                                                                                                                                                                     | Cons                                                                                                                                                              |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A. React + TypeScript (Vite) | First-class integration with deck.gl and react-map-gl (MapLibre); largest ecosystem for animation and cinematic UI; simple runtime i18n with RTL (i18next); TypeScript code can be shared with a React Native mobile app | Less built-in structure: conventions must be written and enforced by lint                                                                                         |
+| B. Angular                   | Familiar to the Product Owner; strong built-in structure (DI, Signals), good for AI agents; RTL via CDK                                                                                                                  | Built-in i18n produces one build per locale, so runtime switching needs a third-party library; no official deck.gl/MapLibre wrappers; no code sharing with mobile |
+| C. Blazor WebAssembly        | C# across the system; shared contracts with the backend                                                                                                                                                                  | The whole map goes through JS interop, which hurts performance (NFR-106, NFR-107) and complicates code; large initial download; weak ecosystem for cinematic UI   |
 
 ## Decision
 

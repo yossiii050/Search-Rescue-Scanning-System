@@ -1,11 +1,11 @@
 # C2 Location Display Latency (S2-21, NFR-101, ICD2-OP-1)
 
-| Field | Value |
-| --- | --- |
-| Task | S2-21 (#61) |
+| Field       | Value                                                                                                                                                                                                           |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Task        | S2-21 (#61)                                                                                                                                                                                                     |
 | Requirement | NFR-101: display a routine location report on the C2 map within 2 seconds (95th percentile) of the server receiving it, measured with simulated searchers at MVP capacity (50 concurrent participants, NFR-201) |
-| Open point | ICD-002 §7 `ICD2-OP-1`: position batching window (500 ms) versus smoothness and NFR-101 |
-| Status | **Done. NFR-101 is met with margin ($p95 = 946\text{ ms} \le 2000\text{ ms}$ at the default 500 ms batch window).** Proposal to close `ICD2-OP-1` recorded in `docs/open-questions.md` (OQ-023). |
+| Open point  | ICD-002 §7 `ICD2-OP-1`: position batching window (500 ms) versus smoothness and NFR-101                                                                                                                         |
+| Status      | **Done. NFR-101 is met with margin ($p95 = 946\text{ ms} \le 2000\text{ ms}$ at the default 500 ms batch window).** Proposal to close `ICD2-OP-1` recorded in `docs/open-questions.md` (OQ-023).                |
 
 ## 1. What is measured
 
@@ -39,13 +39,13 @@ To show where the time goes, each sample is also split into three stages using t
 
 Measured on 2026-11-26 against the full Compose stack (`docker compose -f deploy/compose/compose.yaml --profile full up -d --build --wait`):
 
-| Item | Value |
-| --- | --- |
-| Host | Linux 6.18.57 x86_64 container VM, 2 vCPU cores, 7.8 GiB RAM (all 8 Compose containers + headless Chrome share the same 2 vCPUs) |
-| Runtime stack | Docker 29.10.0, Docker Compose v5.8.0, .NET 10 services (`operations`, `telemetry`, `realtime-gateway`, `simulator`, `edge-gateway`), PostgreSQL 17 + PostGIS 3.5, NATS 2.11 JetStream, nginx `c2-web`, Node.js v22.23.5 |
-| Browser | Headless Google Chrome 158.0.8127.36 (`1920x1080`, `devicePixelRatio: 1`), WebGL via ANGLE + SwiftShader software rasterizer (`--software-gl`) |
-| Load | 50 simulated searchers (`node tools/demo/src/demo.mjs up --count 50 --seed 1`), default 1 s sampling and 5 s upload interval (~10 position reports/s across the incident) |
-| Warmup and duration | 25 s warmup (allows initial 3D terrain and vector tile decoding under software WebGL to settle), followed by 180 s of continuous measurement (~1,770–1,785 position updates per run) |
+| Item                | Value                                                                                                                                                                                                                    |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Host                | Linux 6.18.57 x86_64 container VM, 2 vCPU cores, 7.8 GiB RAM (all 8 Compose containers + headless Chrome share the same 2 vCPUs)                                                                                         |
+| Runtime stack       | Docker 29.10.0, Docker Compose v5.8.0, .NET 10 services (`operations`, `telemetry`, `realtime-gateway`, `simulator`, `edge-gateway`), PostgreSQL 17 + PostGIS 3.5, NATS 2.11 JetStream, nginx `c2-web`, Node.js v22.23.5 |
+| Browser             | Headless Google Chrome 158.0.8127.36 (`1920x1080`, `devicePixelRatio: 1`), WebGL via ANGLE + SwiftShader software rasterizer (`--software-gl`)                                                                           |
+| Load                | 50 simulated searchers (`node tools/demo/src/demo.mjs up --count 50 --seed 1`), default 1 s sampling and 5 s upload interval (~10 position reports/s across the incident)                                                |
+| Warmup and duration | 25 s warmup (allows initial 3D terrain and vector tile decoding under software WebGL to settle), followed by 180 s of continuous measurement (~1,770–1,785 position updates per run)                                     |
 
 Because the measurement runs on a 2-vCPU machine with software WebGL (`SwiftShader`) and all backend containers co-located, the browser main-thread and CPU scheduling delays (`WebSocket → rAF display`) are a **conservative upper bound** compared to the reference C2 workstation (Intel Core i7-12700, AMD Radeon RX 6700 XT, 32 GB RAM, architecture §1.4), where frame times are ~7 ms ([c2-rendering.md](c2-rendering.md) §4).
 
@@ -56,16 +56,16 @@ Two 3-minute runs were recorded with 50 simulated searchers:
 - **500 ms batch window (default, ICD-002 §5.1):** [latency-500ms.json](latency-500ms.json) — 1,785 position samples across 289 batched `participant.positions.v1` messages (~1.61 messages/s, ~6.2 positions/message), 50 unique participants, 0 resyncs, 0 page errors, server-clock offset `-1 ms`.
 - **250 ms batch window (`Sar:RealtimeGateway:PositionBatchWindowMs=250`):** [latency-250ms.json](latency-250ms.json) — 1,770 position samples across 610 batched `participant.positions.v1` messages (~3.39 messages/s, ~2.9 positions/message), 50 unique participants, 0 resyncs, 0 page errors, server-clock offset `-1 ms`.
 
-| Batch window | Stage | p50 (ms) | p95 (ms) | p99 (ms) | Max (ms) | Mean (ms) | Verdict |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| **500 ms (default)** | **Total (`receivedAt` → C2 rAF)** | **656** | **946** | **2,992** | **4,809** | **706.0** | **PASS ($p95 \le 2000\text{ ms}$)** |
-| 500 ms | 1. Receive → Gateway message | 539 | 774 | 809 | 864 | 531.3 | — |
-| 500 ms | 2. Gateway message → WebSocket | 3 | 27 | 45 | 79 | 6.2 | — |
-| 500 ms | 3. WebSocket → rAF display | 116 | 220 | 2,508 | 4,135 | 168.5 | — |
-| **250 ms (comparison)** | **Total (`receivedAt` → C2 rAF)** | **563** | **795** | **3,334** | **5,652** | **631.0** | **PASS ($p95 \le 2000\text{ ms}$)** |
-| 250 ms | 1. Receive → Gateway message | 416 | 549 | 680 | 2,034 | 422.7 | — |
-| 250 ms | 2. Gateway message → WebSocket | 3 | 40 | 61 | 132 | 8.1 | — |
-| 250 ms | 3. WebSocket → rAF display | 132 | 268 | 2,828 | 5,263 | 200.2 | — |
+| Batch window            | Stage                             | p50 (ms) | p95 (ms) | p99 (ms)  | Max (ms)  | Mean (ms) | Verdict                             |
+| ----------------------- | --------------------------------- | -------- | -------- | --------- | --------- | --------- | ----------------------------------- |
+| **500 ms (default)**    | **Total (`receivedAt` → C2 rAF)** | **656**  | **946**  | **2,992** | **4,809** | **706.0** | **PASS ($p95 \le 2000\text{ ms}$)** |
+| 500 ms                  | 1. Receive → Gateway message      | 539      | 774      | 809       | 864       | 531.3     | —                                   |
+| 500 ms                  | 2. Gateway message → WebSocket    | 3        | 27       | 45        | 79        | 6.2       | —                                   |
+| 500 ms                  | 3. WebSocket → rAF display        | 116      | 220      | 2,508     | 4,135     | 168.5     | —                                   |
+| **250 ms (comparison)** | **Total (`receivedAt` → C2 rAF)** | **563**  | **795**  | **3,334** | **5,652** | **631.0** | **PASS ($p95 \le 2000\text{ ms}$)** |
+| 250 ms                  | 1. Receive → Gateway message      | 416      | 549      | 680       | 2,034     | 422.7     | —                                   |
+| 250 ms                  | 2. Gateway message → WebSocket    | 3        | 40       | 61        | 132       | 8.1       | —                                   |
+| 250 ms                  | 3. WebSocket → rAF display        | 132      | 268      | 2,828     | 5,263     | 200.2     | —                                   |
 
 ### Analysis
 

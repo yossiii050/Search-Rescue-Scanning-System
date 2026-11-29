@@ -1,10 +1,10 @@
 # ADR-0021: Incident Event Log
 
-| Field   | Value |
-| ------- | ----- |
-| Status  | **Accepted** (decided by the architect on the Product Owner's delegation, Sprint 5 planning, 2026-11-27) |
-| Date    | 2026-11-27 |
-| Decider | Yossi (Product Owner), delegated to the architect |
+| Field   | Value                                                                                                                                                                                                                                                            |
+| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Status  | **Accepted** (decided by the architect on the Product Owner's delegation, Sprint 5 planning, 2026-11-27)                                                                                                                                                         |
+| Date    | 2026-11-27                                                                                                                                                                                                                                                       |
+| Decider | Yossi (Product Owner), delegated to the architect                                                                                                                                                                                                                |
 | Related | ADR-0002, ADR-0003, ADR-0005, ADR-0013, ADR-0015, ADR-0017, ADR-0022, ADR-0023; ICD-002 v0.6, ICD-004 v0.4, ICD-006; FR-201 AC 4, FR-204 AC 2, FR-206 AC 4, FR-209 AC 2, FR-210 AC 4, FR-211 AC 5, FR-213 AC 3, FR-901–906; NFR-104, NFR-1002; architecture §6.2 |
 
 ## Context
@@ -17,11 +17,11 @@
 
 ## Options
 
-| Option | Pros | Cons |
-| ------ | ---- | ---- |
-| A. Event Log module in `operations`; entries appended in the transaction of the change through a public in-process interface; entries from other services consumed from the bus | A change and its entry commit or fail together (FR-902 AC 1 holds by construction); no new service; one query store | `operations` grows (AR-3); other services' entries are eventually consistent |
-| B. Separate log service fed only by bus events | Independent scaling and storage | Every entry eventually consistent; a lost or late event means a missing entry; one more service for a solo developer (ADR-0002) |
-| C. Derive the log from the existing domain events at read time | No new storage | Events carry current state, not old/new values or actor; manual entries need storage anyway; FR-904 corrections have nowhere to live |
+| Option                                                                                                                                                                          | Pros                                                                                                                | Cons                                                                                                                                 |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| A. Event Log module in `operations`; entries appended in the transaction of the change through a public in-process interface; entries from other services consumed from the bus | A change and its entry commit or fail together (FR-902 AC 1 holds by construction); no new service; one query store | `operations` grows (AR-3); other services' entries are eventually consistent                                                         |
+| B. Separate log service fed only by bus events                                                                                                                                  | Independent scaling and storage                                                                                     | Every entry eventually consistent; a lost or late event means a missing entry; one more service for a solo developer (ADR-0002)      |
+| C. Derive the log from the existing domain events at read time                                                                                                                  | No new storage                                                                                                      | Events carry current state, not old/new values or actor; manual entries need storage anyway; FR-904 corrections have nowhere to live |
 
 ## Decision
 

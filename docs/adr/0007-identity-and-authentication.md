@@ -1,10 +1,10 @@
 # ADR-0007: Identity and Authentication: Self-Hosted Keycloak, Domain-Owned Authorization
 
-| Field | Value |
-|---|---|
-| Status | **Accepted** |
-| Date | 2026-11-25 |
-| Decider | Yossi (Product Owner) |
+| Field   | Value                                                                                                                                         |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Status  | **Accepted**                                                                                                                                  |
+| Date    | 2026-11-25                                                                                                                                    |
+| Decider | Yossi (Product Owner)                                                                                                                         |
 | Related | ADR-0002, ADR-0003; research conclusions (no public-cloud lock-in); FR-101–119, FR-305, FR-1001–1005; NFR-104, NFR-601–605, NFR-902, NFR-1001 |
 
 ## Context
@@ -18,17 +18,18 @@
 
 ## Options
 
-| Option | Pros | Cons |
-|---|---|---|
-| A. Self-hosted Keycloak | Mature open-source IdP (Apache 2.0); full OIDC; brute-force protection, password hashing, security events, session revocation, admin console, localization and themes; less security code to own | Java, relatively heavy container (~0.5–1 GB RAM); login through the system browser (ASWebAuthenticationSession / Custom Tabs) with a custom theme |
-| B. In-house: ASP.NET Core Identity + OpenIddict | Pure .NET; full control; lighter; native login screens | All login security is owned in-house (throttling, reset, lockout, token handling); more code and risk |
-| C. Managed IdP (Auth0, Entra External ID, Firebase) | Least work | Cloud lock-in, contrary to the research conclusions; free-tier limits; data residency |
+| Option                                              | Pros                                                                                                                                                                                             | Cons                                                                                                                                              |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A. Self-hosted Keycloak                             | Mature open-source IdP (Apache 2.0); full OIDC; brute-force protection, password hashing, security events, session revocation, admin console, localization and themes; less security code to own | Java, relatively heavy container (~0.5–1 GB RAM); login through the system browser (ASWebAuthenticationSession / Custom Tabs) with a custom theme |
+| B. In-house: ASP.NET Core Identity + OpenIddict     | Pure .NET; full control; lighter; native login screens                                                                                                                                           | All login security is owned in-house (throttling, reset, lockout, token handling); more code and risk                                             |
+| C. Managed IdP (Auth0, Entra External ID, Firebase) | Least work                                                                                                                                                                                       | Cloud lock-in, contrary to the research conclusions; free-tier limits; data residency                                                             |
 
 ## Decision
 
 **Option A, with authorization owned by the domain.**
 
 ### Authentication (Keycloak)
+
 1. Keycloak answers only "who is this user". It is self-hosted and runs in Docker Compose.
 2. Flows:
    - C2 web and mobile: **OIDC Authorization Code + PKCE**.
@@ -38,6 +39,7 @@
 5. Login and registration pages use a custom Keycloak theme matching the product look, in Hebrew and English with RTL (NFR-1001).
 
 ### Authorization (domain)
+
 6. Tokens carry identity (`sub`) only. Roles, qualifications, capability bundles, and appointments are **not** stored in Keycloak.
 7. The `identity` service owns user profiles, global roles, qualifications and their catalog, the user administration view (FR-114), and the administrative audit trail (FR-115). It wraps the Keycloak admin API for account operations (registration completion, credential reset FR-117, enable/disable).
 8. `operations` owns incident-scoped appointments (FR-112).
@@ -45,9 +47,11 @@
 10. Every protected endpoint checks the required capability server-side (FR-105 AC 3).
 
 ### Global block (FR-113)
+
 11. Blocking disables the user in Keycloak, revokes their sessions and refresh tokens, and publishes `UserBlocked`. All services reject the user immediately on receipt, and `realtime-gateway` closes their connections. The short access-token lifetime bounds the window even if an event is delayed.
 
 ### Initial administrator (FR-104)
+
 12. The first administrator is seeded from deployment configuration into both Keycloak and `identity`.
 
 ## Consequences
