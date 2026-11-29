@@ -251,4 +251,22 @@ public sealed class FieldTests : IClassFixture<SimulatorFactory>
 
         Assert.Contains("OperationsClient", source, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task A_scheduled_check_out_names_the_searcher_by_its_index_in_the_run_not_by_its_name()
+    {
+        var incident = NewIncident();
+        // Names sort differently from indexes: tl-001 is index 1, casual-002 and casual-003 follow.
+        var run = await StartAsync(Request(incident, new FieldBehaviourRequest { CheckOuts = [new CheckOutRequest { Searcher = 1, AfterSec = 0, OnlyWhileOnTask = false }] },
+            new PersonaRequest { Name = "tl", TrustLevel = "tl-qualified", Count = 1 },
+            new PersonaRequest { Name = "casual", TrustLevel = "casual", Count = 2 }));
+        var byName = run.Searchers.ToDictionary(s => s.DisplayName, s => s.ParticipationId);
+        var first = byName.Single(s => s.Key.StartsWith("tl-", StringComparison.Ordinal)).Value;
+
+        await WaitAsync(() => _factory.Backend.Participations().Single(p => p.ParticipationId == first).State == "checked-out", "the check-out of searcher 1");
+
+        Assert.All(byName.Where(s => s.Value != first), s => Assert.NotEqual("checked-out", _factory.Backend.Participations().Single(p => p.ParticipationId == s.Value).State));
+        using var stop = await _factory.Controller().PostAsync($"/v1/simulator/runs/{run.RunId:D}/stop", null);
+        Assert.Equal(HttpStatusCode.OK, stop.StatusCode);
+    }
 }

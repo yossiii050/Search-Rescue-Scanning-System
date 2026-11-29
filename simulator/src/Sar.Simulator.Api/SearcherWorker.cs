@@ -43,8 +43,10 @@ internal sealed partial class SearcherWorker
         IRandomSource random,
         ILogger logger,
         TimeSpan startGrace,
-        TaskSweepMovementModel? taskSweep = null)
+        TaskSweepMovementModel? taskSweep = null,
+        int index = 0)
     {
+        Index = index;
         _taskSweep = taskSweep;
         _startGrace = startGrace;
         _source = source;
@@ -54,6 +56,9 @@ internal sealed partial class SearcherWorker
         _random = random;
         _logger = logger;
     }
+
+    /// <summary>The searcher's index in the run, from 1 (creation is parallel, so the order of creation is not the index).</summary>
+    public int Index { get; }
 
     public Guid ParticipationId => _source.ParticipationId;
 
@@ -100,16 +105,23 @@ internal sealed partial class SearcherWorker
     {
         lock (_stateGate)
         {
-            if (_taskId == taskId)
+            // A re-tasked area (FR-410) or a polygon that arrives later is applied too; the same task and the same area change nothing.
+            if (_taskId == taskId && SameArea(_area, polygon))
             {
                 return;
             }
 
             _taskId = taskId;
+            _area = polygon is null ? null : [.. polygon];
         }
 
         _taskSweep?.SetTaskArea(polygon);
     }
+
+    private IReadOnlyList<GeoPoint>? _area;
+
+    private static bool SameArea(IReadOnlyList<GeoPoint>? a, IReadOnlyList<GeoPoint>? b) =>
+        a is null ? b is null : b is not null && a.Count == b.Count && a.SequenceEqual(b);
 
     public bool IsPaused => _paused;
 
