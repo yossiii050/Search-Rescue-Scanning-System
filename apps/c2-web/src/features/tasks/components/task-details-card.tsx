@@ -5,6 +5,7 @@ import { codeLabel } from '../../../shared/lib/code-label';
 import { formatMetres, formatPercent } from '../../../shared/lib/format';
 import { selectTaskCoverage, useIncidentSelector } from '../../incident-state';
 import { isTaskEditable } from '../model/task-validation';
+import { TaskAssignmentsSection } from './task-assignments-section';
 import { TaskEditForm } from './task-edit-form';
 import styles from './tasks.module.css';
 
@@ -82,6 +83,8 @@ export function TaskDetailsCard({ task, canManage, onTaskUpdated }: TaskDetailsC
           onCancel={() => setEditing(false)}
         />
       ) : null}
+
+      <TaskAssignmentsSection task={task} canManage={canManage} />
     </article>
   );
 }

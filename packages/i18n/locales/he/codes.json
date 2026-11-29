@@ -44,7 +44,14 @@
     "checked-out": "סיים ויצא",
     "incident-closed": "האירוע נסגר",
     "removed": "הוסר",
-    "blocked": "נחסם"
+    "blocked": "נחסם",
+    "cancelled": "בוטלה",
+    "assignee-left": "הנמען עזב",
+    "task-closed": "המשימה נסגרה",
+    "task-suspended": "המשימה הושעתה",
+    "search-ended": "החיפוש הסתיים",
+    "released": "שוחרר",
+    "rejected": "נדחה"
   },
   "flag": {
     "clock-skew": "סטיית שעון",
@@ -246,6 +253,16 @@
     },
     "user": {
       "blocked": "המשתמש נחסם"
+    },
+    "assignment": {
+      "assignee-casual": "לא ניתן להקצות משימה ישירות למשתתף מזדמן; יש להקצות לצוות שלו",
+      "assignee-invalid": "לא ניתן להקצות משימה לנמען זה (לא מוכר, סיים, ממתין לאישור או ממתין לצוות)",
+      "duplicate": "לנמען זה כבר יש הקצאה פתוחה למשימה הזו",
+      "not-active": "ההקצאה כבר אינה פעילה",
+      "not-offered": "ההקצאה אינה ממתינה לתשובה",
+      "not-accepted": "ההקצאה טרם אושרה",
+      "outcome-reason-required": "נדרשת סיבה לתוצאה זו",
+      "not-found": "ההקצאה לא נמצאה"
     }
   },
   "referencePointConfidences": {
@@ -307,7 +324,10 @@
     "assigned": "הוקצתה",
     "accepted": "אושרה",
     "in-progress": "בביצוע",
-    "suspended": "הושעתה"
+    "suspended": "הושעתה",
+    "waiting": "ממתינה",
+    "offered": "הוצעה",
+    "ended": "הסתיימה"
   },
   "status": {
     "received": "התקבל",
@@ -396,7 +416,10 @@
   },
   "reason": {
     "partial-outcome": "תוצאה חלקית",
-    "unassigned": "ללא הקצאה"
+    "unassigned": "ללא הקצאה",
+    "rejected": "נדחתה על ידי הנמען",
+    "assignee-left": "חלקית: הנמען עזב",
+    "reported": "דווחה, ממתינה לסגירה"
   },
   "supervisionMode": {
     "team-leader": "ראש צוות",

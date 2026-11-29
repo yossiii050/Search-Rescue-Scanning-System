@@ -213,7 +213,14 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "checked-out": "Checked out",
         "incident-closed": "Incident closed",
         "removed": "Removed",
-        "blocked": "Blocked"
+        "blocked": "Blocked",
+        "cancelled": "Cancelled",
+        "assignee-left": "Assignee left",
+        "task-closed": "Task closed",
+        "task-suspended": "Task suspended",
+        "search-ended": "Search ended",
+        "released": "Released",
+        "rejected": "Rejected"
       },
       "flag": {
         "clock-skew": "Clock skew",
@@ -415,6 +422,16 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         },
         "user": {
           "blocked": "User blocked"
+        },
+        "assignment": {
+          "assignee-casual": "Casual participants cannot be assigned a task directly; assign their team instead",
+          "assignee-invalid": "This assignee cannot receive a task (unknown, ended, pending approval, or awaiting a team)",
+          "duplicate": "This assignee already has an open assignment for this task",
+          "not-active": "This assignment is no longer active",
+          "not-offered": "This assignment is not awaiting a response",
+          "not-accepted": "This assignment has not been accepted",
+          "outcome-reason-required": "A reason is required for this outcome",
+          "not-found": "Assignment not found"
         }
       },
       "referencePointConfidences": {
@@ -476,7 +493,10 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "assigned": "Assigned",
         "accepted": "Accepted",
         "in-progress": "In progress",
-        "suspended": "Suspended"
+        "suspended": "Suspended",
+        "waiting": "Waiting",
+        "offered": "Offered",
+        "ended": "Ended"
       },
       "status": {
         "received": "Received",
@@ -565,7 +585,10 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       },
       "reason": {
         "partial-outcome": "Partial outcome",
-        "unassigned": "Unassigned"
+        "unassigned": "Unassigned",
+        "rejected": "Rejected by assignee",
+        "assignee-left": "Partial: assignee left",
+        "reported": "Reported, awaiting closure"
       },
       "supervisionMode": {
         "team-leader": "Team Leader",
@@ -1008,6 +1031,53 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "save": "Save changes",
         "saving": "Saving…",
         "cancel": "Cancel"
+      },
+      "queue": {
+        "title": "Task queue",
+        "empty": "No tasks need attention.",
+        "reasonLabel": "Reason",
+        "sinceLabel": "In queue",
+        "sinceValue": "{{time}}",
+        "coverageLabel": "Coverage",
+        "coverageValue": "{{value}} (estimate)",
+        "coverageNone": "No coverage yet"
+      },
+      "assignments": {
+        "title": "Assignments",
+        "empty": "No assignments yet.",
+        "assigneeKindTeam": "Team",
+        "assigneeKindParticipation": "Participant",
+        "assignedAt": "Assigned: {{time}}",
+        "respondedAt": "Responded: {{time}}",
+        "rejectReason": "Rejection reason: {{reason}}",
+        "endReasonLabel": "Ended: {{reason}}",
+        "outcomeLabel": "Outcome: {{outcome}}",
+        "outcomeReason": "Reason: {{reason}}",
+        "outcomeCoverage": "Coverage at report: {{value}}",
+        "outcomeCoverageNone": "Coverage at report: not available",
+        "cancelButton": "Cancel assignment",
+        "cancelling": "Cancelling…",
+        "assign": {
+          "label": "Assign to",
+          "placeholder": "Select a team or participant",
+          "teamsGroup": "Teams",
+          "participantsGroup": "Independent participants",
+          "submit": "Assign",
+          "submitting": "Assigning…",
+          "noEligible": "No team or eligible participant to assign.",
+          "hint": "Casual participants receive tasks through their Team Leader."
+        },
+        "closeButton": "Close task",
+        "closing": "Closing…",
+        "closedNote": "This task accepts no new assignments.",
+        "suspend": {
+          "button": "Suspend task",
+          "reasonLabel": "Suspend reason (optional)",
+          "confirm": "Confirm suspend",
+          "confirming": "Suspending…",
+          "cancel": "Cancel"
+        },
+        "suspendedReason": "Suspended: {{reason}}"
       }
     },
     "teams": {
@@ -1249,7 +1319,14 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "checked-out": "סיים ויצא",
         "incident-closed": "האירוע נסגר",
         "removed": "הוסר",
-        "blocked": "נחסם"
+        "blocked": "נחסם",
+        "cancelled": "בוטלה",
+        "assignee-left": "הנמען עזב",
+        "task-closed": "המשימה נסגרה",
+        "task-suspended": "המשימה הושעתה",
+        "search-ended": "החיפוש הסתיים",
+        "released": "שוחרר",
+        "rejected": "נדחה"
       },
       "flag": {
         "clock-skew": "סטיית שעון",
@@ -1451,6 +1528,16 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         },
         "user": {
           "blocked": "המשתמש נחסם"
+        },
+        "assignment": {
+          "assignee-casual": "לא ניתן להקצות משימה ישירות למשתתף מזדמן; יש להקצות לצוות שלו",
+          "assignee-invalid": "לא ניתן להקצות משימה לנמען זה (לא מוכר, סיים, ממתין לאישור או ממתין לצוות)",
+          "duplicate": "לנמען זה כבר יש הקצאה פתוחה למשימה הזו",
+          "not-active": "ההקצאה כבר אינה פעילה",
+          "not-offered": "ההקצאה אינה ממתינה לתשובה",
+          "not-accepted": "ההקצאה טרם אושרה",
+          "outcome-reason-required": "נדרשת סיבה לתוצאה זו",
+          "not-found": "ההקצאה לא נמצאה"
         }
       },
       "referencePointConfidences": {
@@ -1512,7 +1599,10 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "assigned": "הוקצתה",
         "accepted": "אושרה",
         "in-progress": "בביצוע",
-        "suspended": "הושעתה"
+        "suspended": "הושעתה",
+        "waiting": "ממתינה",
+        "offered": "הוצעה",
+        "ended": "הסתיימה"
       },
       "status": {
         "received": "התקבל",
@@ -1601,7 +1691,10 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       },
       "reason": {
         "partial-outcome": "תוצאה חלקית",
-        "unassigned": "ללא הקצאה"
+        "unassigned": "ללא הקצאה",
+        "rejected": "נדחתה על ידי הנמען",
+        "assignee-left": "חלקית: הנמען עזב",
+        "reported": "דווחה, ממתינה לסגירה"
       },
       "supervisionMode": {
         "team-leader": "ראש צוות",
@@ -2044,6 +2137,53 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "save": "שמירת שינויים",
         "saving": "שומר…",
         "cancel": "ביטול"
+      },
+      "queue": {
+        "title": "תור משימות",
+        "empty": "אין משימות שדורשות טיפול.",
+        "reasonLabel": "סיבה",
+        "sinceLabel": "בתור",
+        "sinceValue": "{{time}}",
+        "coverageLabel": "כיסוי",
+        "coverageValue": "{{value}} (הערכה)",
+        "coverageNone": "אין עדיין כיסוי"
+      },
+      "assignments": {
+        "title": "הקצאות",
+        "empty": "אין עדיין הקצאות.",
+        "assigneeKindTeam": "צוות",
+        "assigneeKindParticipation": "משתתף",
+        "assignedAt": "הוקצתה: {{time}}",
+        "respondedAt": "נענתה: {{time}}",
+        "rejectReason": "סיבת דחייה: {{reason}}",
+        "endReasonLabel": "הסתיימה: {{reason}}",
+        "outcomeLabel": "תוצאה: {{outcome}}",
+        "outcomeReason": "סיבה: {{reason}}",
+        "outcomeCoverage": "כיסוי בעת הדיווח: {{value}}",
+        "outcomeCoverageNone": "כיסוי בעת הדיווח: לא זמין",
+        "cancelButton": "ביטול הקצאה",
+        "cancelling": "מבטל…",
+        "assign": {
+          "label": "הקצאה אל",
+          "placeholder": "בחרו צוות או משתתף",
+          "teamsGroup": "צוותים",
+          "participantsGroup": "משתתפים עצמאיים",
+          "submit": "הקצאה",
+          "submitting": "מקצה…",
+          "noEligible": "אין צוות או משתתף מתאים להקצאה.",
+          "hint": "משתתפים מזדמנים מקבלים משימות דרך ראש הצוות שלהם."
+        },
+        "closeButton": "סגירת משימה",
+        "closing": "סוגר…",
+        "closedNote": "משימה זו אינה מקבלת הקצאות חדשות.",
+        "suspend": {
+          "button": "השעיית משימה",
+          "reasonLabel": "סיבת השעיה (אופציונלי)",
+          "confirm": "אישור השעיה",
+          "confirming": "משעה…",
+          "cancel": "ביטול"
+        },
+        "suspendedReason": "הושעתה: {{reason}}"
       }
     },
     "teams": {
