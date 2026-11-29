@@ -26,7 +26,8 @@ export type LegendSymbol =
   | 'task-created'
   | 'task-active'
   | 'task-reported'
-  | 'task-closed';
+  | 'task-closed'
+  | 'tail';
 
 export interface LegendEntry {
   layerId: LayerId;
@@ -69,6 +70,7 @@ export const LEGEND: readonly LegendEntry[] = [
     symbols: ['task-created', 'task-active', 'task-reported', 'task-closed'],
     isEstimate: false,
   },
+  { layerId: 'tails', defaultVisible: true, symbols: ['tail'], isEstimate: false },
   {
     layerId: 'reference-points',
     defaultVisible: true,

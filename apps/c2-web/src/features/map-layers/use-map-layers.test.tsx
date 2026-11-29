@@ -33,18 +33,18 @@ describe('useMapLayers (S1-09 AC 1)', () => {
   test('every layer is on by default, bottom layer first', () => {
     const { wrapper } = setup();
     const { result } = renderHook(() => useMapLayers().map((l) => l.id), { wrapper });
-    expect(result.current).toEqual(['search-area', 'reference-points', 'participants']);
+    expect(result.current).toEqual(['search-area', 'tails', 'reference-points', 'participants']);
   });
 
   test('turning one layer off removes only that layer and turning it on brings it back', () => {
     const { wrapper, uiStore } = setup();
     const { result } = renderHook(() => useMapLayers().map((l) => l.id), { wrapper });
     act(() => uiStore.actions.setLayerVisible('reference-points', false));
-    expect(result.current).toEqual(['search-area', 'participants']);
+    expect(result.current).toEqual(['search-area', 'tails', 'participants']);
     act(() => uiStore.actions.setLayerVisible('search-area', false));
-    expect(result.current).toEqual(['participants']);
+    expect(result.current).toEqual(['tails', 'participants']);
     act(() => uiStore.actions.setLayerVisible('reference-points', true));
-    expect(result.current).toEqual(['reference-points', 'participants']);
+    expect(result.current).toEqual(['tails', 'reference-points', 'participants']);
   });
 
   test('a layer that stays on keeps its descriptor object when another layer is toggled', () => {
@@ -58,7 +58,7 @@ describe('useMapLayers (S1-09 AC 1)', () => {
   test('the layers that need the incident wait for it', () => {
     const { wrapper } = setup('loading');
     const { result } = renderHook(() => useMapLayers().map((l) => l.id), { wrapper });
-    expect(result.current).toEqual(['participants']);
+    expect(result.current).toEqual(['tails', 'participants']);
   });
 });
 
@@ -112,6 +112,7 @@ describe('useLayerLegend (S1-09 AC 2)', () => {
       ['coverage-gaps', false],
       ['coverage', true],
       ['tasks', true],
+      ['tails', true],
       ['reference-points', true],
       ['participants', true],
     ]);

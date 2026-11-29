@@ -22,6 +22,7 @@ import {
   buildReferencePointLayers,
   buildSearchAreaLayers,
   buildSelectedTrailLayers,
+  buildTailLayers,
   buildTasksLayers,
   type CoverageGroupLayers,
   liftTrail,
@@ -280,6 +281,8 @@ export function DeckLayers({
             if (fraction < 1) trailAnimating = true;
             return buildSelectedTrailLayers(truncatePath(state.lifted, fraction), state.colors);
           }
+          case 'tails':
+            return still(layer, () => buildTailLayers(layer, area));
           case 'reference-points':
             return iconAtlas
               ? stillBy(`${layer.id}:${language}`, layer, () =>

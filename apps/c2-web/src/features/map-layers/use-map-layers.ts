@@ -27,6 +27,7 @@ import { LEGEND, type LegendEntry } from './model/legend';
 import { createParticipantsLayerBuilder } from './model/participants-layer';
 import { createRawTracksLayerBuilder } from './model/raw-tracks-layer';
 import { createSelectedTrailBuilder } from './model/selected-trail-layer';
+import { createTailsBuilder } from './model/tails';
 import { tasksLayerOf } from './model/tasks-layer';
 
 interface ParticipantsInput {
@@ -70,6 +71,7 @@ const RAW_TRACKS_ENTRY = LEGEND.find((entry) => entry.layerId === 'raw-tracks')!
 export function useMapLayers(): readonly LayerDescriptor[] {
   const select = useMemo(() => createInputSelector(), []);
   const build = useMemo(() => createParticipantsLayerBuilder(), []);
+  const buildTails = useMemo(() => createTailsBuilder(), []);
   const selectTracks = useMemo(() => createRawTracksInputSelector(), []);
   const buildRawTracks = useMemo(() => createRawTracksLayerBuilder(), []);
   const input = useIncidentSelector(select);
@@ -126,6 +128,7 @@ export function useMapLayers(): readonly LayerDescriptor[] {
     return ids;
   }, [teams, teamIds]);
   const participantsLayer = build(input.ids, input.byId, selectedId, leaderIds);
+  const tailsLayer = buildTails(incident?.incidentId, input.ids, input.byId);
   const rawTracksLayer = rawTracksVisible
     ? buildRawTracks(rawTracksInput.ids, rawTracksInput.byId)
     : undefined;
@@ -158,6 +161,7 @@ export function useMapLayers(): readonly LayerDescriptor[] {
       'raw-tracks': rawTracksLayer,
       'reference-points': referencePointsLayer,
       participants: participantsLayer,
+      tails: tailsLayer,
     };
     // The legend lists the layers bottom first: that is also the drawing order.
     return LEGEND.flatMap((entry) => {
@@ -176,6 +180,7 @@ export function useMapLayers(): readonly LayerDescriptor[] {
     tasksLayer,
     referencePointsLayer,
     participantsLayer,
+    tailsLayer,
     selectedTrailLayer,
     visibility,
   ]);

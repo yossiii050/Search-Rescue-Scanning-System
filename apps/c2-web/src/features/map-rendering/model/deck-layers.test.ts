@@ -4,6 +4,7 @@ import {
   buildCoverageGapsLayers,
   buildCoverageGroupLayers,
   buildParticipantLayers,
+  buildTailLayers,
   buildRawTrackLayers,
   buildReferencePointLayers,
   buildSearchAreaLayers,
@@ -578,5 +579,33 @@ describe('dimmed participant markers (S6U-08)', () => {
       props: { transitions?: unknown };
     };
     expect(markers.props.transitions).toBeFalsy();
+  });
+});
+
+describe('movement tails (S6U-10 AC 2)', () => {
+  test('a tail is a thin line on the terrain, alpha from its age, depth ignored', () => {
+    const layers = buildTailLayers(
+      {
+        kind: 'tails',
+        id: 'tails',
+        segments: [
+          { from: [35, 31], to: [35.1, 31], alpha: 0.5 },
+          { from: [35.1, 31], to: [35.2, 31], alpha: 1 },
+        ],
+      },
+      { color, elevation },
+    );
+    const line = layers[0] as unknown as {
+      id: string;
+      props: {
+        data: { from: number[]; to: number[]; color: number[] }[];
+        parameters: { depthCompare: string };
+      };
+    };
+    expect(line.id).toBe('movement-tails');
+    expect(line.props.data[0]?.from[2]).toBeCloseTo(0, 6); // elevation at lat 31 is 0
+    expect(line.props.data[0]?.color[3]).toBe(Math.round(255 * 0.5));
+    expect(line.props.data[1]?.color[3]).toBe(255);
+    expect(line.props.parameters.depthCompare).toBe('always');
   });
 });

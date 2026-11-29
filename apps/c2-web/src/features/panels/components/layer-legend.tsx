@@ -21,6 +21,8 @@ function layerLabel(t: TFunction, layerId: LayerId): string {
       return t('panels:legend.layers.coverageGaps');
     case 'tasks':
       return t('panels:legend.layers.tasks');
+    case 'tails':
+      return t('panels:legend.layers.tails');
   }
 }
 
@@ -70,6 +72,8 @@ function symbolLabel(t: TFunction, symbol: LegendSymbol): string {
       return t('panels:legend.symbols.taskReported');
     case 'task-closed':
       return t('panels:legend.symbols.taskClosed');
+    case 'tail':
+      return t('panels:legend.symbols.tail');
   }
 }
 
@@ -96,6 +100,7 @@ const SWATCH: Record<LegendSymbol, string> = {
   'task-active': styles.taskActive ?? '',
   'task-reported': styles.taskReported ?? '',
   'task-closed': styles.taskClosed ?? '',
+  tail: styles.tail ?? '',
 };
 
 /**
