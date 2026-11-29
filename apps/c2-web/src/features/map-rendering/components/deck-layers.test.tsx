@@ -210,6 +210,22 @@ describe('DeckLayers: the glowing trail (S6U-09 AC 4)', () => {
     expect(core.props.data[0]?.path.at(-1)?.slice(0, 2)).toEqual([35.1, 31]);
   });
 
+  test('the fading trail is drawn below the participant markers, where the live trail was (design §4.6)', () => {
+    const clock = createManualClock();
+    const markers = layer(marker(35.05, 31));
+    const { rerender } = render(<DeckLayers layers={[trail, ...markers]} clock={clock} />);
+    clock.advance(10_000);
+    runFrame();
+    rerender(<DeckLayers layers={markers} clock={clock} />);
+    runFrame();
+    const ids = (
+      overlay.setProps.mock.calls.at(-1)?.[0] as { layers: { id: string }[] }
+    ).layers.map((l) => l.id);
+    const fading = ids.indexOf('selected-trail-core');
+    expect(fading).toBeGreaterThanOrEqual(0);
+    expect(fading).toBeLessThan(ids.indexOf('participants-markers'));
+  });
+
   test('when the selection ends the trail fades out over the base duration, then is gone', () => {
     const clock = createManualClock();
     const { rerender } = render(<DeckLayers layers={[trail]} clock={clock} />);

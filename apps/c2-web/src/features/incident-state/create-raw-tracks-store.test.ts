@@ -288,3 +288,27 @@ describe('raw tracks toggle lifecycle, refresh cadences, cancellation, and error
     rawTracks.stop();
   });
 });
+
+describe('clear() (S6U-09 review)', () => {
+  test('cancels a request in flight, and a late response does not come back', async () => {
+    let signal: AbortSignal | undefined;
+    let answer: ((value: unknown) => void) | undefined;
+    const client = {
+      getTracks: (_id: string, _q?: unknown, options?: { signal?: AbortSignal }) => {
+        signal = options?.signal;
+        return new Promise((resolve) => {
+          answer = resolve;
+        });
+      },
+    };
+    const clock = createManualClock(0);
+    const raw = createRawTracksStore({ client: client as never, clock });
+    raw.setEnabled(true, 'inc');
+    raw.clear();
+    expect(signal?.aborted).toBe(true);
+    answer?.({ tracks: [{ participationId: 'p1', points: [] }], nextFromTime: 'x' });
+    await flush();
+    expect(raw.store.getState().tracksById).toEqual({});
+    raw.stop();
+  });
+});
