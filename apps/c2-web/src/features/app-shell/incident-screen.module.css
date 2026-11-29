@@ -59,45 +59,20 @@
   justify-content: space-between;
 }
 
+/* Same 48 px target and bright icon as the rail items. */
 .railLink {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  inline-size: 2.5rem;
-  block-size: 2.5rem;
+  inline-size: 3rem;
+  block-size: 3rem;
   border-radius: var(--radius-2);
-  color: var(--color-text-muted);
+  color: var(--color-text);
 }
 
 .railLink:hover {
   color: var(--color-text);
   background: var(--glass-border);
-}
-
-/* Placeholder strip until the top bar of S6U-04: the incident title and the switcher. */
-.topStrip {
-  position: absolute;
-  inset-block-start: var(--space-3);
-  inset-inline-start: calc(var(--space-3) * 2 + 3.5rem);
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-
-  /* Between the rail and the map controls at the inline-end edge. */
-  max-inline-size: calc(100% - var(--space-3) * 4 - 3.5rem - 3rem);
-  padding-block: var(--space-1);
-  padding-inline: var(--space-3);
-}
-
-.title {
-  flex: 1 1 auto;
-  min-inline-size: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  margin: 0;
-  font-size: var(--font-size-2);
-  font-weight: 500;
 }
 
 .panelSlot {

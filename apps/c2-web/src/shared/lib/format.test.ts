@@ -1,5 +1,12 @@
 import { describe, expect, test } from 'vitest';
-import { formatAgo, formatCoordinates, formatMetres, formatPercent } from './format';
+import {
+  formatAgo,
+  formatCount,
+  formatElapsed,
+  formatCoordinates,
+  formatMetres,
+  formatPercent,
+} from './format';
 
 describe('formatAgo', () => {
   test.each([
@@ -39,5 +46,21 @@ describe('other formats', () => {
 
   test('coordinates in a fixed order and notation', () => {
     expect(formatCoordinates(31.0107, 34.9506)).toBe('31.01070, 34.95060');
+  });
+});
+
+describe('formatElapsed', () => {
+  test('shows h:mm:ss, hours beyond 24, and never a negative time', () => {
+    expect(formatElapsed(0, 'en')).toBe('0:00:00');
+    expect(formatElapsed(3_723_000, 'en')).toBe('1:02:03');
+    expect(formatElapsed(30 * 3_600_000 + 5_000, 'he')).toBe('30:00:05');
+    expect(formatElapsed(-5000, 'en')).toBe('0:00:00');
+  });
+});
+
+describe('formatCount', () => {
+  test('writes a whole number without grouping', () => {
+    expect(formatCount(1234, 'en')).toBe('1234');
+    expect(formatCount(0, 'he')).toBe('0');
   });
 });

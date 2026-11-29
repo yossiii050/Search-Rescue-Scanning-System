@@ -122,3 +122,19 @@ describe('glass fallback and motion tokens (design §2.3, §5)', () => {
     expect(global + css).not.toMatch(/https?:\/\/|fonts\.googleapis/);
   });
 });
+
+describe('rail icons (NFR-904, design §3.1)', () => {
+  test('rail items and links use --color-text, a pair listed over the glass and both map extremes', () => {
+    const toolbar = read('../ui/toolbar.module.css');
+    expect(toolbar).toMatch(/\.item\s*\{[^}]*color:\s*var\(--color-text\)/);
+    expect(toolbar).toMatch(/inline-size:\s*3rem/);
+    const pairs = JSON.parse(read('contrast-pairs.json')) as ContrastPair[];
+    expect(
+      pairs.some(
+        (p) => p.text === '--color-text' && p.background === '--glass-bg' && p.over?.length === 2,
+      ),
+    ).toBe(true);
+    // The active item uses the accent glow, also listed.
+    expect(toolbar).toMatch(/\[aria-pressed='true'\]\s*\{[^}]*var\(--glow-accent\)/);
+  });
+});

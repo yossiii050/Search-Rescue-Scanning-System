@@ -3,14 +3,13 @@ import { useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { GlassPanel } from '../../shared/ui';
 import { selectedParticipantId, useUiActions, useUiState } from '../../shared/ui-state/ui-state';
-import { IncidentSwitcher } from '../incidents';
 import { IncidentRail } from './incident-rail';
 import { isViewId, type ViewId } from './incident-views';
 import { type MapPickTarget } from './incident-panel-views';
 import styles from './incident-screen.module.css';
 import { MapView } from './map-view';
 import { SidePanel } from './side-panel';
-import { StreamHealthIndicator } from './stream-health-indicator';
+import { TopBar } from './top-bar';
 
 type Point = { lat: number; lon: number } | undefined;
 
@@ -99,11 +98,7 @@ export function IncidentScreen() {
         >
           <IncidentRail registerItem={registerItem} />
         </GlassPanel>
-        <GlassPanel blur className={styles.topStrip}>
-          <h1 className={styles.title}>{t('app-shell:incident.title', { id: incidentId })}</h1>
-          <StreamHealthIndicator />
-          <IncidentSwitcher />
-        </GlassPanel>
+        <TopBar />
         <SidePanel
           panelRef={panelRef}
           picking={pickTarget !== undefined || drawingPolygon}

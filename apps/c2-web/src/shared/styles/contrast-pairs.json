@@ -102,5 +102,15 @@
     "text": "--role-command",
     "background": "--glass-bg-strong",
     "over": ["--map-hillshade-shadow", "--map-label"]
+  },
+  {
+    "text": "--glow-accent",
+    "background": "--glass-bg",
+    "over": ["--map-hillshade-shadow", "--map-label"]
+  },
+  {
+    "text": "--glow-accent",
+    "background": "--glass-bg-strong",
+    "over": ["--map-hillshade-shadow", "--map-label"]
   }
 ]

@@ -1,0 +1,94 @@
+import { useTranslation } from 'react-i18next';
+import { formatCount, formatElapsed, formatPercent } from '../../shared/lib/format';
+import { useNow } from '../../shared/lib/use-now';
+import { GlassPanel, Icon } from '../../shared/ui';
+import { useUiActions } from '../../shared/ui-state/ui-state';
+import { IncidentSwitcher, useIncidentTimes } from '../incidents';
+import { selectIncident, useIncidentSelector } from '../incident-state';
+import { useTopBarSummary } from '../panels';
+import { StreamHealthIndicator } from './stream-health-indicator';
+import styles from './top-bar.module.css';
+
+/**
+ * The floating top bar (design §3.3): incident name and switcher, the first unresolved subject, elapsed
+ * time, coverage % (an estimate, FR-610), active searchers, stream health, and a reserved alerts slot.
+ * Every figure comes from the incident state; time from the injected clock.
+ */
+export function TopBar() {
+  const { t, i18n } = useTranslation();
+  const language = i18n.resolvedLanguage ?? i18n.language;
+  const { showView } = useUiActions();
+  const incident = useIncidentSelector(selectIncident);
+  const summary = useTopBarSummary();
+  const times = useIncidentTimes();
+  const now = useNow();
+
+  // Never the id: it is only a tooltip of the name.
+  const name = incident?.name ?? t('app-shell:topBar.unknown');
+  const elapsed =
+    times.openedAt === undefined
+      ? t('app-shell:topBar.unknown')
+      : formatElapsed((times.closedAt ?? now) - times.openedAt, language);
+
+  let subject: string;
+  if (summary.subject) {
+    subject = summary.subject.label;
+  } else {
+    subject = summary.subjectsResolved
+      ? t('app-shell:topBar.subjectsResolved')
+      : t('app-shell:topBar.noSubject');
+  }
+
+  const coverage =
+    summary.coverage.kind === 'value'
+      ? t('panels:coverage.estimateValue', {
+          value: formatPercent(summary.coverage.coveredPct, language, 1),
+        })
+      : t('app-shell:topBar.unknown');
+
+  return (
+    <GlassPanel blur role="group" className={styles.bar} aria-label={t('app-shell:topBar.label')}>
+      <div className={styles.group}>
+        <IncidentSwitcher
+          name={name}
+          headingClassName={styles.name}
+          selectClassName={styles.nameSelect}
+        />
+      </div>
+      <button
+        type="button"
+        className={styles.subject}
+        onClick={() => showView('subjects')}
+        aria-label={t('app-shell:topBar.subjectOpen')}
+      >
+        <Icon name="subjects" size={16} />
+        <span className={styles.subjectLabel}>
+          <bdi>{subject}</bdi>
+        </span>
+        {summary.subject && summary.subject.more > 0 ? (
+          <span className={styles.more}>
+            {t('app-shell:topBar.more', { count: summary.subject.more })}
+          </span>
+        ) : null}
+      </button>
+      <dl className={styles.figures}>
+        <div className={styles.figure}>
+          <dt>{t('app-shell:topBar.elapsed')}</dt>
+          <dd className={`${styles.value} ${styles.time}`}>{elapsed}</dd>
+        </div>
+        <div className={styles.figure}>
+          <dt>{t('app-shell:topBar.coverage')}</dt>
+          <dd className={`${styles.value} ${styles.percent}`}>{coverage}</dd>
+        </div>
+        <div className={styles.figure}>
+          <dt>{t('app-shell:topBar.searchers')}</dt>
+          <dd className={`${styles.value} ${styles.count}`}>
+            {formatCount(summary.activeSearchers, language)}
+          </dd>
+        </div>
+      </dl>
+      <StreamHealthIndicator />
+      <div className={styles.alertsSlot} data-slot="alerts" />
+    </GlassPanel>
+  );
+}

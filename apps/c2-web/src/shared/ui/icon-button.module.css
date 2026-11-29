@@ -28,3 +28,9 @@
   color: var(--glow-accent);
   border-color: var(--glow-accent-halo);
 }
+
+.large {
+  inline-size: 3rem;
+  block-size: 3rem;
+  color: var(--color-text);
+}
