@@ -230,6 +230,49 @@ export function buildSearchAreaLayers(
   ];
 }
 
+const TRAIL_HALO_PX = 10;
+const TRAIL_CORE_PX = 2.5;
+
+/**
+ * The glowing trail of the selected participant (design §4.4): a wide soft halo under a thin bright
+ * core, on the terrain. `fraction` draws only the first part (the draw-in), `opacity` fades it out.
+ * Depth is ignored, so buildings never hide it (NFR-904).
+ */
+export function buildSelectedTrailLayers(
+  path: readonly (readonly [number, number])[],
+  { color, elevation }: AreaLayerInput,
+  opacity = 1,
+): Layer[] {
+  const lifted = path.map(([lon, lat]): [number, number, number] => [
+    lon,
+    lat,
+    elevation(lon, lat),
+  ]);
+  const faded = (rgba: Rgba): Rgba => [rgba[0], rgba[1], rgba[2], Math.round(rgba[3] * opacity)];
+  const common = {
+    data: [{ path: lifted }],
+    getPath: (item: { path: [number, number, number][] }) => item.path,
+    widthUnits: 'pixels' as const,
+    jointRounded: true,
+    capRounded: true,
+    parameters: { depthCompare: 'always' as const },
+  };
+  return [
+    new PathLayer<{ path: [number, number, number][] }>({
+      ...common,
+      id: 'selected-trail-halo',
+      getColor: faded(color('--glow-accent-halo')),
+      getWidth: TRAIL_HALO_PX,
+    }),
+    new PathLayer<{ path: [number, number, number][] }>({
+      ...common,
+      id: 'selected-trail-core',
+      getColor: faded(color('--glow-accent')),
+      getWidth: TRAIL_CORE_PX,
+    }),
+  ];
+}
+
 export interface ReferencePointLayerInput extends IconLayerInput {
   /** Resolves a reference point type code into a localised short label (FR-206 AC 1, ADR-0017). */
   typeLabel?: (typeCode: string) => string;

@@ -45,6 +45,19 @@ export interface ParticipantMarker {
   dimmed: boolean;
 }
 
+/**
+ * The glowing track of the selected participant (design §4.4 item 2): reports the track marks as used
+ * or low-accuracy, from the incident start to the latest known position. Not a toggle: it exists while
+ * a participant is selected.
+ */
+export interface SelectedTrailLayerDescriptor {
+  kind: 'selected-trail';
+  id: 'selected-trail';
+  participationId: string;
+  /** WGS 84 `[lon, lat]` in time order; ends at the latest known position. */
+  path: readonly (readonly [lon: number, lat: number])[];
+}
+
 export interface ParticipantsLayerDescriptor {
   kind: 'participants';
   id: 'participants';
@@ -182,5 +195,6 @@ export type LayerDescriptor =
   | CoverageGapsLayerDescriptor
   | CoverageLayerDescriptor
   | TasksLayerDescriptor
+  | SelectedTrailLayerDescriptor
   | ReferencePointsLayerDescriptor
   | ParticipantsLayerDescriptor;

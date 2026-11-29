@@ -6,6 +6,7 @@ import type { Layer } from '@deck.gl/core';
 import type { Clock } from '../../../shared/lib/clock';
 import { codeLabel } from '../../../shared/lib/code-label';
 import { formatPercent } from '../../../shared/lib/format';
+import { drawFraction, fadeOpacity, truncatePath } from '../model/trail-animation';
 import { durationSeconds, prefersReducedMotion } from '../../../shared/ui';
 import { readTokenNumber, readTokenRgba } from '../../../shared/styles/token-color';
 import type {
@@ -20,6 +21,7 @@ import {
   buildParticipantRawTrackLayers,
   buildPolygonDraftLayers,
   buildReferencePointLayers,
+  buildSelectedTrailLayers,
   buildSearchAreaLayers,
   buildTasksLayers,
   type CoverageGroupLayers,
@@ -73,6 +75,16 @@ export function DeckLayers({
   const latestDraft = useRef(draftPolygon);
   const onSelectRef = useRef(onSelect);
   const anchorRef = useRef(onSelectedAnchor);
+  // The glowing trail: when it appeared, and the one that is fading out.
+  const trailState = useRef<
+    | {
+        id: string;
+        since: number;
+        path: readonly (readonly [number, number])[];
+        leaving: number | undefined;
+      }
+    | undefined
+  >(undefined);
   const lastPositions = useRef<ReadonlyMap<string, readonly [number, number]>>(new Map());
   useEffect(() => {
     onSelectRef.current = onSelect;
@@ -169,6 +181,7 @@ export function DeckLayers({
         // All normal coverage first, then low-accuracy coverage, which is drawn only where there is no normal coverage.
         return [...built.flatMap((b) => b.normal), ...built.flatMap((b) => b.lowAccuracy)];
       };
+      let trailAnimating = false;
       const operationalLayers = latest.current.flatMap((layer) => {
         switch (layer.kind) {
           case 'search-area':
@@ -209,6 +222,26 @@ export function DeckLayers({
             }
             return built;
           }
+          case 'selected-trail': {
+            const state = trailState.current;
+            const reduced = prefersReducedMotion();
+            const now = clock.now();
+            if (!state || state.id !== layer.participationId) {
+              trailState.current = {
+                id: layer.participationId,
+                since: now,
+                path: layer.path,
+                leaving: undefined,
+              };
+            } else {
+              state.path = layer.path;
+              state.leaving = undefined;
+            }
+            const current = trailState.current!;
+            const fraction = drawFraction(now - current.since, reduced);
+            if (fraction < 1) trailAnimating = true;
+            return buildSelectedTrailLayers(truncatePath(layer.path, fraction), area);
+          }
           case 'reference-points':
             return iconAtlas
               ? stillBy(`${layer.id}:${language}`, layer, () =>
@@ -232,6 +265,22 @@ export function DeckLayers({
               : [];
         }
       });
+      // The selection ended: the trail fades out where it was, then is forgotten.
+      const leaving = trailState.current;
+      if (leaving && !latest.current.some((layer) => layer.kind === 'selected-trail')) {
+        const now = clock.now();
+        leaving.leaving ??= now;
+        const opacity = fadeOpacity(
+          now - leaving.leaving,
+          durationSeconds('--duration-base') * 1000,
+          prefersReducedMotion(),
+        );
+        if (opacity <= 0) trailState.current = undefined;
+        else {
+          trailAnimating = true;
+          operationalLayers.push(...buildSelectedTrailLayers(leaving.path, area, opacity));
+        }
+      }
       const draftLayers = latestDraft.current
         ? buildPolygonDraftLayers(latestDraft.current, area)
         : [];
@@ -241,7 +290,7 @@ export function DeckLayers({
       for (const key of stillLayers.current.keys()) {
         if (key.startsWith('coverage:') && !coverageKeys.has(key)) stillLayers.current.delete(key); // a participation that is gone
       }
-      if (animating) frame.current = requestAnimationFrame(draw);
+      if (animating || trailAnimating) frame.current = requestAnimationFrame(draw);
     };
     // Terrain tiles arrive after the markers: when the map settles, draw again at the right heights.
     const redraw = () => {
