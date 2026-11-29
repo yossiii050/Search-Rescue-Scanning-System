@@ -710,7 +710,10 @@ describe('the store cannot tell the feed implementation (S1-05 AC 3)', () => {
     const { feed, state } = await started();
     for (const { message } of messages) feed.emit(message);
 
-    expect(mock.store.getState()).toEqual(state());
+    // Same data; only the recorded run reports when it opened (OQ-044).
+    const { openedAt, ...recorded } = mock.store.getState();
+    expect(openedAt).toBeDefined();
+    expect(recorded).toEqual(state());
     expect(mock.store.getState().participants[P2]?.position?.lat).toBe(31.2);
   });
 

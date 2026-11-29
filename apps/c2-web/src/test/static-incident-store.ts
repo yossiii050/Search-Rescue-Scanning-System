@@ -45,6 +45,7 @@ export function createStaticIncidentStore(
     liveLogEntries: [],
     operationsSnapshotCount: 0,
     coverage: undefined,
+    openedAt: undefined,
     streams: {
       telemetry: idle,
       operations: incident === 'failed' ? { status: 'failed', lastSeq: undefined } : idle,

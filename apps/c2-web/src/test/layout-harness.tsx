@@ -21,14 +21,17 @@ const item = (id: string, name: string): IncidentListItem => ({
   openedAt: '2026-11-27T08:00:00.000Z',
   activeParticipantCount: 1,
 });
+const long = new URLSearchParams(globalThis.location.search).has('long');
+const NAME = long
+  ? 'Exercise Negev 1: a very long incident name that must be cut, never overlap'
+  : 'Alpha search';
 const operations = {
   getIncident: () =>
     Promise.resolve({
-      ...item(INC, 'Alpha search'),
+      ...item(INC, NAME),
       openedAt: '2026-11-20T08:00:00.000Z',
     }),
-  listIncidents: () =>
-    Promise.resolve({ items: [item(INC, 'Alpha search'), item(OTHER, 'Beta search')] }),
+  listIncidents: () => Promise.resolve({ items: [item(INC, NAME), item(OTHER, 'Beta search')] }),
 } as unknown as OperationsApiClient;
 
 const lang = new URLSearchParams(globalThis.location.search).get('lang') === 'he' ? 'he' : 'en';

@@ -135,7 +135,6 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "empty": "The incident list will appear here."
       },
       "incident": {
-        "title": "Incident {{id}}",
         "panels": "Panels",
         "backToList": "Back to incidents",
         "loading": "Loading the incident…",
@@ -1332,7 +1331,6 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "empty": "רשימת האירועים תופיע כאן."
       },
       "incident": {
-        "title": "אירוע {{id}}",
         "panels": "פאנלים",
         "backToList": "חזרה לאירועים",
         "loading": "טוען את האירוע…",

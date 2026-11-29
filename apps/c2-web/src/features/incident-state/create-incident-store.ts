@@ -27,6 +27,8 @@ interface StreamInfo {
 
 export interface IncidentState extends IncidentData {
   streams: Readonly<Record<StreamName, StreamInfo>>;
+  /** When the feed says the incident opened (ISO), if it does; REST is the other source (OQ-044). */
+  openedAt?: string | undefined;
 }
 
 export interface IncidentStore {
@@ -88,6 +90,7 @@ export function createIncidentStore(feed: LiveIncidentFeed): IncidentStore {
   const store = createStore<IncidentState>(() => ({
     ...EMPTY_INCIDENT_DATA,
     streams: initialStreams(),
+    openedAt: undefined,
   }));
   const controllers = new Map<StreamName, StreamController>();
   let incidentId: string | undefined;
@@ -258,6 +261,7 @@ export function createIncidentStore(feed: LiveIncidentFeed): IncidentStore {
       (info) => {
         if (stopped) return;
         incidentId = info.incidentId;
+        if (info.openedAt) store.setState({ openedAt: info.openedAt });
         const served = new Set<StreamName>(info.streams);
         for (const stream of ALL_STREAMS) {
           if (!served.has(stream)) {

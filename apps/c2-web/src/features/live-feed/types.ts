@@ -39,6 +39,8 @@ export interface FeedInfo {
   streams: readonly StreamName[];
   /** Server time at subscription, in strict UTC milliseconds (ICD-002 sections 2.1 and 6). */
   serverTime?: Time;
+  /** When the incident opened, if the feed knows it (the recorded run: when playback started; OQ-044). */
+  openedAt?: Time;
 }
 
 /**

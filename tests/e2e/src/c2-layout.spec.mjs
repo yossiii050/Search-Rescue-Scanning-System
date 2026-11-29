@@ -18,6 +18,7 @@ const NAMES = {
     language: 'Language',
     account: 'Account',
     back: 'Back to incidents',
+    bar: 'Incident status',
   },
   he: {
     health: 'מצב חיבור',
@@ -25,6 +26,7 @@ const NAMES = {
     language: 'שפה',
     account: 'חשבון',
     back: 'חזרה לרשימת האירועים',
+    bar: 'מצב האירוע',
   },
 };
 
@@ -54,7 +56,7 @@ describe('C2 incident screen layout', { timeout: 300_000 }, () => {
         it(`nothing overlaps: ${lang}, ${size.width}x${size.height}, panel ${panel ? 'open' : 'closed'}`, async () => {
           const context = await browser.newContext({ viewport: size });
           const page = await context.newPage();
-          await page.goto(`${C2}/layout-harness.html?lang=${lang}`);
+          await page.goto(`${C2}/layout-harness.html?lang=${lang}&long=1`);
           const title = page.getByRole('heading', { level: 1 });
           await title.waitFor();
           const health = page.getByRole('group', { name: NAMES[lang].health });
@@ -65,6 +67,8 @@ describe('C2 incident screen layout', { timeout: 300_000 }, () => {
             await page.getByRole('complementary').waitFor();
             await page.waitForTimeout(500); // the slide-in settles
           }
+          const figure = (name) => page.locator(`[data-figure="${name}"]`);
+          const bar = page.getByRole('group', { name: NAMES[lang].bar });
           const box = async (locator, label) => {
             await locator.first().waitFor();
             assert.ok(await locator.first().isVisible(), `${label} is visible`);
@@ -83,13 +87,10 @@ describe('C2 incident screen layout', { timeout: 300_000 }, () => {
             rail: await box(page.getByRole('toolbar'), 'rail'),
             health: await box(health, 'stream health'),
             switcher: await box(switcher, 'incident switcher'),
-            subject: await box(
-              page.locator('[class*="subject_"], [class*="subject"]').first(),
-              'subject button',
-            ),
-            elapsed: await box(page.locator('[class*="time"]').first(), 'elapsed time'),
-            coverage: await box(page.locator('[class*="percent"]').first(), 'coverage figure'),
-            searchers: await box(page.locator('[class*="count"]').first(), 'searchers count'),
+            subject: await box(figure('subject'), 'subject button'),
+            elapsed: await box(figure('elapsed'), 'elapsed time'),
+            coverage: await box(figure('coverage'), 'coverage figure'),
+            searchers: await box(figure('searchers'), 'searchers count'),
             zoom: await box(page.locator('.maplibregl-ctrl-group').first(), 'map controls'),
             language: await box(
               page.getByRole('button', { name: NAMES[lang].language, exact: true }),
@@ -118,11 +119,34 @@ describe('C2 incident screen layout', { timeout: 300_000 }, () => {
                 `${a} and ${b} overlap: ${JSON.stringify([boxes[a], boxes[b]])}`,
               );
             }
+          // Nothing of the bar is clipped by it: every child lies inside the bar box.
+          const barBox = await bar.boundingBox();
+          for (const name of [
+            'switcher',
+            'subject',
+            'elapsed',
+            'coverage',
+            'searchers',
+            'health',
+          ]) {
+            const b = boxes[name];
+            assert.ok(
+              b.x >= barBox.x - 0.5 && b.x + b.width <= barBox.x + barBox.width + 0.5,
+              `${name} lies inside the top bar: ${JSON.stringify([b, barBox])}`,
+            );
+          }
+          // Two different values do not move the neighbours: the widest values of each figure
+          // (up to 99:59:59 and 100.0 %) keep the x position of the figure after it.
+          const xOf = async (name) => (await figure(name).boundingBox()).x;
+          const before = [await xOf('elapsed'), await xOf('coverage'), await xOf('searchers')];
+          await figure('elapsed').evaluate((el) => (el.textContent = '99:59:59'));
+          await figure('coverage').evaluate((el) => (el.textContent = '100.0%'));
+          const after = [await xOf('elapsed'), await xOf('coverage'), await xOf('searchers')];
+          assert.deepEqual(after, before, 'changing the figures does not shift the layout');
           // Live figures use tabular digits, so a changing value does not move its neighbours.
-          const tabular = await page
-            .locator('[class*="time"]')
-            .first()
-            .evaluate((el) => getComputedStyle(el).fontVariantNumeric);
+          const tabular = await figure('elapsed').evaluate(
+            (el) => getComputedStyle(el).fontVariantNumeric,
+          );
           assert.match(tabular, /tabular-nums/, 'the elapsed time uses tabular digits');
           // The incident name is shown once: the heading is visually hidden while the switcher shows it.
           const headingBox = await title.boundingBox();

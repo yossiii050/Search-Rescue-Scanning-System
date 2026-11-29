@@ -20,6 +20,7 @@ export {
   selectCoverageItems,
   selectCoverageStats,
   selectCoverageStreamStatus,
+  selectFeedOpenedAt,
   selectIncident,
   selectIncidentLoadFailed,
   selectLiveLogEntries,

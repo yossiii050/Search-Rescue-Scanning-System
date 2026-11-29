@@ -59,7 +59,12 @@ const ITEM = {
 
 function setup(
   lang: 'en' | 'he',
-  options: { subjects?: Subject[]; withTimes?: boolean; coverage?: boolean } = {},
+  options: {
+    subjects?: Subject[];
+    withTimes?: boolean;
+    feedOpenedAt?: boolean;
+    coverage?: boolean;
+  } = {},
 ) {
   const fixture = baseFixture();
   const operationsSnapshot = {
@@ -74,6 +79,7 @@ function setup(
   const feed = createControllableFeed({
     info: {
       incidentId: INCIDENT_ID,
+      ...(options.feedOpenedAt ? { openedAt: new Date(OPENED).toISOString() } : {}),
       streams: options.coverage
         ? ['telemetry', 'operations', 'coverage']
         : ['telemetry', 'operations'],
@@ -167,8 +173,10 @@ describe.each(['en', 'he'] as const)('top bar in %s (S6U-04)', (lang) => {
     });
     const covered = within(overview).getAllByRole('definition')[0];
     const barFigures = within(bar()).getAllByRole('definition');
-    expect(barFigures.some((d) => d.textContent === covered?.textContent)).toBe(true);
+    // The bar shows the number; the estimate marking is in its label, once (FR-610), not repeated in the value.
     expect(covered).toHaveTextContent('12.5%');
+    expect(barFigures.some((d) => d.textContent === '12.5%')).toBe(true);
+    expect(within(bar()).getAllByText(/estimate|הערכה/)).toHaveLength(1);
   });
 
   test('without coverage the figure is a dash, never a made-up 0 %', async () => {
@@ -219,6 +227,12 @@ describe.each(['en', 'he'] as const)('top bar in %s (S6U-04)', (lang) => {
     await start();
     await user.click(within(bar()).getByRole('button'));
     expect(uiStore.store.getState()).toMatchObject({ activeView: 'subjects', panelOpen: true });
+  });
+
+  test('without REST (the recorded run) the elapsed time comes from what the feed reports', async () => {
+    const { start, bar } = setup(lang, { feedOpenedAt: true });
+    await start();
+    expect(within(bar()).getByText('1:02:03')).toBeInTheDocument();
   });
 
   test('the elapsed time follows the injected clock, one tick per second', async () => {
