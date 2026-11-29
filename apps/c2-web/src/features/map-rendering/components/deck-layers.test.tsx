@@ -54,6 +54,8 @@ const marker = (lon: number, lat: number): ParticipantMarker => ({
   isSimulated: false,
   isSelected: false,
   lowAccuracyM: undefined,
+  badges: [],
+  badgesMore: 0,
 });
 const layer = (...markers: ParticipantMarker[]): LayerDescriptor[] => [
   { kind: 'participants', id: 'participants', markers },

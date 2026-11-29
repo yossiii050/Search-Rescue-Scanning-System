@@ -1,12 +1,26 @@
-import type { MarkerShape } from '../../map-layers';
+import type { MarkerShape, RoleCode } from '../../map-layers';
+import { ROLE_GLYPHS } from '../../../shared/ui';
 
 const CELL = 64;
 const SHAPES: readonly MarkerShape[] = ['dot', 'ring', 'cross', 'diamond', 'square', 'triangle'];
+/** Role badges (the same glyph paths as the DOM badges) and the "+" of a participant with more roles. */
+type BadgeIcon = `badge-${RoleCode}` | 'badge-more';
+const BADGES: readonly BadgeIcon[] = [
+  'badge-commander',
+  'badge-leader',
+  'badge-medic',
+  'badge-armed',
+  'badge-more',
+];
+const GLYPH_GRID = 24;
 
 export interface IconAtlas {
   /** The sprite sheet as a data URL, which is what the renderer loads. */
   url: string;
-  mapping: Record<MarkerShape, { x: number; y: number; width: number; height: number; mask: true }>;
+  mapping: Record<
+    MarkerShape | BadgeIcon,
+    { x: number; y: number; width: number; height: number; mask: true }
+  >;
 }
 
 /**
@@ -16,7 +30,7 @@ export interface IconAtlas {
  */
 export function createIconAtlas(): IconAtlas {
   const canvas = document.createElement('canvas');
-  canvas.width = CELL * SHAPES.length;
+  canvas.width = CELL * (SHAPES.length + BADGES.length);
   canvas.height = CELL;
   const context = canvas.getContext('2d');
   if (!context) throw new Error('A 2D canvas is needed to draw the marker shapes');
@@ -67,6 +81,29 @@ export function createIconAtlas(): IconAtlas {
       context.lineTo(cx - 11, cy + 11);
       context.stroke();
     }
+  });
+  BADGES.forEach((badge, index) => {
+    const column = SHAPES.length + index;
+    mapping[badge] = { x: column * CELL, y: 0, width: CELL, height: CELL, mask: true };
+    context.save();
+    context.translate(column * CELL, 0);
+    context.scale(CELL / GLYPH_GRID, CELL / GLYPH_GRID);
+    context.lineWidth = 1.75;
+    context.lineJoin = 'round';
+    context.lineCap = 'round';
+    if (badge === 'badge-more') {
+      // A plus: more roles than fit next to the marker.
+      context.beginPath();
+      context.moveTo(12, 5);
+      context.lineTo(12, 19);
+      context.moveTo(5, 12);
+      context.lineTo(19, 12);
+      context.stroke();
+    } else {
+      const role = badge.slice('badge-'.length) as RoleCode;
+      for (const d of ROLE_GLYPHS[role].paths) context.stroke(new Path2D(d));
+    }
+    context.restore();
   });
   return { url: canvas.toDataURL('image/png'), mapping };
 }

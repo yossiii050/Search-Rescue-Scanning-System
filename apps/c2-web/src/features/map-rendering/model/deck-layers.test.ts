@@ -19,6 +19,11 @@ const atlas = {
     diamond: { x: 192, y: 0, width: 64, height: 64, mask: true as const },
     square: { x: 256, y: 0, width: 64, height: 64, mask: true as const },
     triangle: { x: 320, y: 0, width: 64, height: 64, mask: true as const },
+    'badge-commander': { x: 384, y: 0, width: 64, height: 64, mask: true as const },
+    'badge-leader': { x: 448, y: 0, width: 64, height: 64, mask: true as const },
+    'badge-medic': { x: 512, y: 0, width: 64, height: 64, mask: true as const },
+    'badge-armed': { x: 576, y: 0, width: 64, height: 64, mask: true as const },
+    'badge-more': { x: 640, y: 0, width: 64, height: 64, mask: true as const },
   },
 };
 const color = (token: string): [number, number, number, number] => [token.length, 2, 3, 255];
@@ -32,6 +37,8 @@ const marker = (id: string, extra: Partial<ParticipantMarker> = {}): Participant
   isSimulated: false,
   isSelected: false,
   lowAccuracyM: undefined,
+  badges: [],
+  badgesMore: 0,
   ...extra,
 });
 const build = (markers: ParticipantMarker[], positions: Map<string, [number, number]>) => {
@@ -143,8 +150,46 @@ describe('buildParticipantLayers', () => {
       'participants-accuracy',
       'participants-simulated',
       'participants-selected',
+      'participants-badges',
       'participants-markers',
     ]);
+  });
+
+  test('role badges are drawn beside the marker: one icon per badge, a "+" for the rest, role colors (S6U-07)', () => {
+    const layers = buildById(
+      [
+        marker('a', { badges: ['leader', 'medic'], badgesMore: 1 }),
+        marker('b', { badges: ['armed'], badgesMore: 0 }),
+        marker('c'),
+      ],
+      new Map([
+        ['a', [35, 31]],
+        ['b', [35.1, 31]],
+        ['c', [35.2, 31]],
+      ]),
+    );
+    const badges = layers['participants-badges'] as unknown as {
+      props: {
+        data: { icon: string; colorToken: string; offset: [number, number] }[];
+        parameters: { depthCompare: string };
+      };
+    };
+    expect(badges.props.data.map((b) => b.icon)).toEqual([
+      'badge-leader',
+      'badge-medic',
+      'badge-more',
+      'badge-armed',
+    ]);
+    expect(badges.props.data.map((b) => b.colorToken)).toEqual([
+      '--role-command',
+      '--role-medic',
+      '--role-command',
+      '--role-armed',
+    ]);
+    // Side by side, to the upper right of the marker; never under buildings or other layers.
+    const xs = badges.props.data.slice(0, 3).map((b) => b.offset[0]);
+    expect(xs).toEqual([...xs].sort((p, q) => p - q));
+    expect(badges.props.parameters.depthCompare).toBe('always');
   });
 });
 

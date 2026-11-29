@@ -1,6 +1,7 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
 import { renderWithLocale } from '../../test/render-with-locale';
+import { ROLE_GLYPHS } from './icons/glyphs';
 import { ICON_NAMES, Icon } from './icon';
 
 describe('Icon', () => {
@@ -39,4 +40,15 @@ describe('Icon', () => {
     renderWithLocale(<Icon name="chevron-start" label="Start" />, { lang: 'he' });
     expect(screen.getByRole('img', { name: 'Start' })).toHaveClass(/mirror/);
   });
+});
+
+describe('role glyphs are one source for the DOM and the map atlas (S6U-07)', () => {
+  test.each(['medic', 'armed', 'leader', 'commander'] as const)(
+    '%s draws the shared glyph paths',
+    (role) => {
+      renderWithLocale(<Icon name={role} label={role} />);
+      const svg = screen.getByRole('img', { name: role });
+      for (const d of ROLE_GLYPHS[role].paths) expect(svg.outerHTML).toContain(`d="${d}"`);
+    },
+  );
 });

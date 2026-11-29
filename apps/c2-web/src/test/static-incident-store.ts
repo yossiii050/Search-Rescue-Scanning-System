@@ -1,4 +1,4 @@
-import type { IncidentSummary } from '@sar/contracts';
+import type { IncidentSummary, Team } from '@sar/contracts';
 import { createStore } from 'zustand/vanilla';
 import type { IncidentState, IncidentStore, Participant } from '../features/incident-state';
 
@@ -25,6 +25,7 @@ export function createStaticIncidentStore(
   incident: StaticIncident,
   incidentId: string,
   participants: readonly Participant[] = [],
+  teams: readonly Team[] = [],
 ): IncidentStore {
   const idle = { status: 'idle', lastSeq: undefined } as const;
   const state: IncidentState = {
@@ -38,8 +39,8 @@ export function createStaticIncidentStore(
     referencePointIds: [],
     subjects: {},
     subjectIds: [],
-    teams: {},
-    teamIds: [],
+    teams: Object.fromEntries(teams.map((team) => [team.teamId, team])),
+    teamIds: teams.map((team) => team.teamId),
     tasks: {},
     taskIds: [],
     liveLogEntries: [],

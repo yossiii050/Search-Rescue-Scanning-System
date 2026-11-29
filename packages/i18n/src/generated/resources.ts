@@ -1084,6 +1084,12 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "photoTooLarge": "Photo must be 5 MB or smaller.",
           "outcomeTextRequired": "Outcome details are required when choosing Other."
         }
+      },
+      "roles": {
+        "medic": "Medic",
+        "armed": "Armed",
+        "leader": "Team Leader",
+        "commander": "Incident Commander"
       }
     },
     "tasks": {
@@ -2284,6 +2290,12 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "photoTooLarge": "גודל התמונה חייב להיות עד 5 MB.",
           "outcomeTextRequired": "יש להזין פירוט כאשר נבחרה תוצאה מסוג אחר."
         }
+      },
+      "roles": {
+        "medic": "חובש",
+        "armed": "חמוש",
+        "leader": "ראש צוות",
+        "commander": "מפקד אירוע"
       }
     },
     "tasks": {

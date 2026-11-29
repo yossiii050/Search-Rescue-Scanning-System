@@ -6,6 +6,7 @@ import { selectParticipant, selectTeams, useIncidentSelector } from '../../incid
 import { lastUpdateMs } from '../model/last-update';
 import { CRITICAL_BATTERY_PCT } from '../model/participant-filters';
 import styles from './participant-list.module.css';
+import { ParticipantRoleBadges } from './role-badges';
 import { TimeSince } from './time-since';
 
 /**
@@ -67,7 +68,8 @@ export function ParticipantRow({
         }}
       >
         <span className={styles.name}>
-          <bdi>{summary?.displayName ?? participationId}</bdi>
+          <bdi>{summary?.displayName ?? participationId}</bdi>{' '}
+          <ParticipantRoleBadges participationId={participationId} />
         </span>
         <span className={styles.badges}>
           {summary?.isSimulated ? (

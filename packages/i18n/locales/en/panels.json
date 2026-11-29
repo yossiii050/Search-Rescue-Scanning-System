@@ -158,5 +158,11 @@
       "photoTooLarge": "Photo must be 5 MB or smaller.",
       "outcomeTextRequired": "Outcome details are required when choosing Other."
     }
+  },
+  "roles": {
+    "medic": "Medic",
+    "armed": "Armed",
+    "leader": "Team Leader",
+    "commander": "Incident Commander"
   }
 }
