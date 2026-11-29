@@ -883,8 +883,12 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       "controls": {
         "zoomIn": "Zoom in",
         "zoomOut": "Zoom out",
-        "resetBearing": "Reset rotation and tilt",
-        "toggleAttribution": "Toggle map attribution"
+        "resetBearing": "Reset rotation to north",
+        "toggleAttribution": "Toggle map attribution",
+        "tiltTopDown": "Switch to top-down view",
+        "tiltTilted": "Switch to tilted view",
+        "frameArea": "Frame the search area",
+        "label": "Map controls"
       },
       "attribution": {
         "terrain": "Terrain: Copernicus WorldDEM-30 © DLR/Airbus, EU/ESA; ASTER GDEM © METI/NASA"
@@ -2079,8 +2083,12 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       "controls": {
         "zoomIn": "התקרבות",
         "zoomOut": "התרחקות",
-        "resetBearing": "איפוס סיבוב והטיה",
-        "toggleAttribution": "הצגת מקורות המפה"
+        "resetBearing": "איפוס סיבוב לצפון",
+        "toggleAttribution": "הצגת מקורות המפה",
+        "tiltTopDown": "מעבר לתצוגה ישרה מלמעלה",
+        "tiltTilted": "מעבר לתצוגה מוטה",
+        "frameArea": "הצג את כל אזור החיפוש",
+        "label": "בקרי מפה"
       },
       "attribution": {
         "terrain": "Terrain: Copernicus WorldDEM-30 © DLR/Airbus, EU/ESA; ASTER GDEM © METI/NASA"

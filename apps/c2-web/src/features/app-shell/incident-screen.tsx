@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { GlassPanel } from '../../shared/ui';
+import { documentDirection, GlassPanel } from '../../shared/ui';
 import { selectedParticipantId, useUiActions, useUiState } from '../../shared/ui-state/ui-state';
+import { readChromePadding } from './chrome-padding';
 import { IncidentRail } from './incident-rail';
 import { isViewId, type ViewId } from './incident-views';
 import { type MapPickTarget } from './incident-panel-views';
@@ -30,6 +31,11 @@ export function IncidentScreen() {
   const [pickedLogLocation, setPickedLogLocation] = useState<Point>(undefined);
   const [endSearchRequested, setEndSearchRequested] = useState(false);
 
+  const screenRef = useRef<HTMLElement | null>(null);
+  const getChromePadding = useCallback(
+    () => readChromePadding(screenRef.current, documentDirection()),
+    [],
+  );
   const railItems = useRef(new Map<ViewId, HTMLButtonElement>());
   const panelTitle = useRef<HTMLElement | null>(null);
   const registerItem = useCallback((view: ViewId, element: HTMLButtonElement | null) => {
@@ -74,10 +80,11 @@ export function IncidentScreen() {
   }, [panelOpen, closePanel, pickTarget, drawingPolygon]);
 
   return (
-    <section className={styles.screen}>
+    <section ref={screenRef} className={styles.screen}>
       <div className={styles.map}>
         <MapView
           key={incidentId}
+          getChromePadding={getChromePadding}
           onMapClick={
             pickTarget
               ? (point) => {
@@ -93,6 +100,7 @@ export function IncidentScreen() {
         <GlassPanel
           as="nav"
           blur
+          chromeEdge="start"
           className={styles.rail}
           aria-label={t('app-shell:incident.panels')}
         >

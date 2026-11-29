@@ -25,6 +25,7 @@ export function SidePanel({ viewProps, picking, panelRef }: SidePanelProps) {
         <GlassPanel
           as="aside"
           blur
+          chromeEdge="start"
           className={styles.panel}
           aria-label={t(`app-shell:incident.rail.${view}`)}
         >

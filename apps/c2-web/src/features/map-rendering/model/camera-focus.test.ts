@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { cameraFor, POINT_ZOOM, type CameraFocus } from './camera-focus';
+import { cameraFor, NO_PADDING, POINT_ZOOM, type CameraFocus } from './camera-focus';
 
 const viewport = { width: 900, height: 700 };
 const bounds = (west: number, south: number, east: number, north: number): CameraFocus => ({
@@ -22,16 +22,62 @@ describe('cameraFor (FR-711 AC 1)', () => {
     expect(center).toEqual([34.95, 31.01]);
   });
 
-  test('an area is shown north-up and top-down; a participant leaves bearing and tilt alone', () => {
-    expect(cameraFor(bounds(34.9, 30.97, 35.0, 31.05), viewport, { zoom: 5 })).toMatchObject({
-      bearing: 0,
-      pitch: 0,
-    });
+  test('a focus keeps the bearing and the tilt of the user (S6U-05 AC 1)', () => {
+    const area = cameraFor(bounds(34.9, 30.97, 35.0, 31.05), viewport, { zoom: 5, pitch: 60 });
+    expect(area).not.toHaveProperty('bearing');
+    expect(area).not.toHaveProperty('pitch');
     const point = cameraFor({ requestId: 1, kind: 'point', position: [34.95, 31.01] }, viewport, {
       zoom: 5,
+      pitch: 60,
     });
-    expect(point.bearing).toBeUndefined();
-    expect(point.pitch).toBeUndefined();
+    expect(point).not.toHaveProperty('bearing');
+    expect(point).not.toHaveProperty('pitch');
+  });
+
+  test('top-down mode yields pitch 0 for a participant and for an area', () => {
+    const at = { requestId: 1, kind: 'point', position: [34.95, 31.01] } as const;
+    expect(cameraFor(at, viewport, { zoom: 5, pitch: 60 }, NO_PADDING, true).pitch).toBe(0);
+    expect(
+      cameraFor(
+        bounds(34.9, 30.97, 35.0, 31.05),
+        viewport,
+        { zoom: 5, pitch: 60 },
+        NO_PADDING,
+        true,
+      ).pitch,
+    ).toBe(0);
+  });
+
+  test('the chrome padding is handed to the engine, which centers the target in the visible area', () => {
+    const padding = { top: 60, bottom: 40, left: 440, right: 20 };
+    const target = cameraFor(
+      { requestId: 1, kind: 'point', position: [34.95, 31.01] },
+      viewport,
+      { zoom: 12 },
+      padding,
+    );
+    expect(target.padding).toEqual(padding);
+    expect(target.center).toEqual([34.95, 31.01]);
+  });
+
+  test('an area fits inside the visible rectangle, for a collapsed and for an open panel (FR-711 AC 1)', () => {
+    const area = bounds(34.9, 30.97, 35.0, 31.05);
+    const collapsed = { top: 60, bottom: 40, left: 70, right: 20 };
+    const open = { top: 60, bottom: 40, left: 70 + 360 + 12, right: 20 };
+    for (const padding of [collapsed, open]) {
+      const { zoom } = cameraFor(area, viewport, { zoom: 5, pitch: 60 }, padding);
+      const visibleWidth = viewport.width - padding.left - padding.right;
+      const visibleHeight = viewport.height - padding.top - padding.bottom;
+      expect(widthPx(34.9, 35.0, zoom)).toBeLessThan(visibleWidth);
+      // the height of the area in pixels (Web Mercator) also fits the visible height
+      const mercY = (lat: number) =>
+        (1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2;
+      expect((mercY(30.97) - mercY(31.05)) * 512 * 2 ** zoom).toBeLessThan(visibleHeight);
+    }
+    // An open panel leaves less room, so the same area needs a lower zoom.
+    expect(cameraFor(area, viewport, { zoom: 5 }, open).zoom).toBeLessThan(
+      cameraFor(area, viewport, { zoom: 5 }, collapsed).zoom,
+    );
   });
 
   test('a participant is framed at the participant zoom, or closer if the view already is', () => {

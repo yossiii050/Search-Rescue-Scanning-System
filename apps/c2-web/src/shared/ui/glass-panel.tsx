@@ -12,6 +12,8 @@ export interface GlassPanelProps {
   'aria-label'?: string;
   'aria-labelledby'?: string;
   role?: string;
+  /** Marks floating chrome that covers the map: the camera keeps its targets out from under it. */
+  chromeEdge?: 'start' | 'end' | 'top' | 'bottom';
 }
 
 /** Translucent chrome over the map. The blur and opacity fall back through `data-glass="off"`. */
@@ -21,6 +23,7 @@ export function GlassPanel({
   as: Tag = 'div',
   className,
   children,
+  chromeEdge,
   ...rest
 }: GlassPanelProps) {
   const classes = [
@@ -32,7 +35,7 @@ export function GlassPanel({
     .filter(Boolean)
     .join(' ');
   return (
-    <Tag className={classes} {...rest}>
+    <Tag className={classes} {...(chromeEdge ? { 'data-chrome-edge': chromeEdge } : {})} {...rest}>
       {children}
     </Tag>
   );
