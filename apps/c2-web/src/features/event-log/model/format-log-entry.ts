@@ -1,7 +1,12 @@
 import type { LogEntry } from '@sar/contracts';
 import type { TFunction } from 'i18next';
 import { codeLabel } from '../../../shared/lib/code-label';
-import { formatCoordinates, formatDateTime, formatMetres } from '../../../shared/lib/format';
+import {
+  formatCoordinates,
+  formatDateTime,
+  formatMetres,
+  formatPercent,
+} from '../../../shared/lib/format';
 
 /** All 20 log entry types of D7 (ICD-004 §6, ADR-0021). */
 export const D7_LOG_ENTRY_TYPES = [
@@ -25,6 +30,31 @@ export const D7_LOG_ENTRY_TYPES = [
   'participation-state-changed',
   'manual-entry',
   'correction',
+] as const;
+
+/** The 21 log entry types added by ICD-004 v0.5 §6 (Sprint 6: participation, team, task, assignment). */
+export const V5_LOG_ENTRY_TYPES = [
+  'participation-approved',
+  'participation-released',
+  'participation-rejected',
+  'participation-removed',
+  'participation-accounted-for',
+  'participation-team-changed',
+  'team-created',
+  'team-changed',
+  'team-leader-appointed',
+  'team-leader-missing',
+  'team-invitation-sent',
+  'team-invitation-answered',
+  'task-created',
+  'task-changed',
+  'task-assigned',
+  'assignment-cancelled',
+  'assignment-answered',
+  'assignment-outcome-reported',
+  'assignment-assignee-left',
+  'task-closed',
+  'task-suspended',
 ] as const;
 
 interface FieldChange {
@@ -51,12 +81,16 @@ function stringifyValue(value: unknown): string {
   return JSON.stringify(value);
 }
 
-function formatChanges(data: Record<string, unknown>, t: TFunction): string {
+function formatChanges(
+  data: Record<string, unknown>,
+  t: TFunction,
+  skipFields: readonly string[] = [],
+): string {
   if (!Array.isArray(data.changes)) return '';
   const parts: string[] = [];
   for (const item of data.changes) {
     const rec = asRecord(item) as FieldChange | undefined;
-    if (!rec || typeof rec.field !== 'string') continue;
+    if (!rec || typeof rec.field !== 'string' || skipFields.includes(rec.field)) continue;
     parts.push(
       t('event-log:details.changeItem', {
         field: rec.field,
@@ -148,6 +182,75 @@ export function formatLogEntryDetails(entry: LogEntry, t: TFunction, language: s
     }
     case 'participation-created':
       return typeof data.displayName === 'string' ? data.displayName : '';
+    case 'participation-team-changed':
+    case 'team-changed':
+      return formatChanges(data, t);
+    case 'team-created':
+      return typeof data.name === 'string' ? data.name : '';
+    case 'team-leader-appointed':
+      return data.replaced === true ? t('event-log:details.leaderReplaced') : '';
+    case 'team-leader-missing':
+      return typeof data.cause === 'string'
+        ? t('event-log:details.leaderMissingCause', { cause: codeLabel(t, 'logCause', data.cause) })
+        : '';
+    case 'team-invitation-answered':
+      if (typeof data.accepted !== 'boolean') return '';
+      return data.accepted
+        ? t('event-log:details.invitationAccepted')
+        : t('event-log:details.invitationDeclined');
+    case 'task-created': {
+      const name = typeof data.name === 'string' ? data.name : '';
+      const type = typeof data.type === 'string' ? codeLabel(t, 'taskTypes', data.type) : '';
+      const width =
+        typeof data.sweepWidthM === 'number' ? formatMetres(data.sweepWidthM, language) : '';
+      const base = [name, type].filter(Boolean).join(' · ');
+      const withWidth = width ? t('event-log:details.taskCreated', { summary: base, width }) : base;
+      return data.extendsBeyondSearchArea === true
+        ? `${withWidth} · ${t('event-log:details.beyondSearchArea')}`
+        : withWidth;
+    }
+    case 'task-changed': {
+      const changed = formatChanges(data, t, ['geometry']);
+      const geometryChanged =
+        data.geometryChanged === true ||
+        (Array.isArray(data.changes) &&
+          data.changes.some((item) => asRecord(item)?.field === 'geometry'));
+      return [changed, geometryChanged ? t('event-log:details.areaChanged') : '']
+        .filter(Boolean)
+        .join('; ');
+    }
+    case 'task-assigned':
+    case 'assignment-cancelled':
+      return typeof data.state === 'string'
+        ? t('event-log:details.assignmentState', { state: codeLabel(t, 'state', data.state) })
+        : '';
+    case 'assignment-answered':
+      if (typeof data.accepted !== 'boolean') return '';
+      return data.accepted
+        ? t('event-log:details.assignmentAccepted')
+        : t('event-log:details.assignmentRejected');
+    case 'assignment-outcome-reported': {
+      if (typeof data.outcome !== 'string') return '';
+      const outcome = codeLabel(t, 'taskOutcome', data.outcome);
+      return typeof data.coveredPct === 'number'
+        ? t('event-log:details.outcomeReportedCoverage', {
+            outcome,
+            value: formatPercent(data.coveredPct, language, 1),
+          })
+        : t('event-log:details.outcomeReported', { outcome });
+    }
+    case 'task-closed':
+    case 'task-suspended':
+      return typeof data.cause === 'string'
+        ? t('event-log:details.taskCause', { cause: codeLabel(t, 'logCause', data.cause) })
+        : '';
+    case 'participation-approved':
+    case 'participation-released':
+    case 'participation-rejected':
+    case 'participation-removed':
+    case 'participation-accounted-for':
+    case 'team-invitation-sent':
+    case 'assignment-assignee-left':
     case 'search-ended':
     case 'subject-photo-changed':
     case 'subject-photo-removed':

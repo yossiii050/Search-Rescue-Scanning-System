@@ -10,7 +10,7 @@ import {
   selectOperationsSnapshotCount,
   useIncidentSelector,
 } from '../../incident-state';
-import { D7_LOG_ENTRY_TYPES } from '../model/format-log-entry';
+import { D7_LOG_ENTRY_TYPES, V5_LOG_ENTRY_TYPES } from '../model/format-log-entry';
 import { EMPTY_LOG_FILTERS, mergeLogEntries, type LogFilters } from '../model/log-merge';
 import { LogEntryRow } from './log-entry-row';
 import { LogManualEntryForm } from './log-manual-entry-form';
@@ -129,7 +129,9 @@ export function EventLogPanel({
   const isLoading = Boolean(operations) && loadedKey !== requestKey;
 
   const availableTypes =
-    catalogs.logEntryTypes.length > 0 ? catalogs.logEntryTypes : [...D7_LOG_ENTRY_TYPES];
+    catalogs.logEntryTypes.length > 0
+      ? catalogs.logEntryTypes
+      : [...D7_LOG_ENTRY_TYPES, ...V5_LOG_ENTRY_TYPES];
   const typeChipOptions = availableTypes.map((code) => ({
     code,
     label: codeLabel(t, 'logEntryTypes', code),
