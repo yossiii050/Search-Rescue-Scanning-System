@@ -1,3 +1,6 @@
+@import url('@fontsource/heebo/400.css');
+@import url('@fontsource/heebo/500.css');
+@import url('@fontsource/heebo/600.css');
 @import url('./tokens.css');
 
 *,

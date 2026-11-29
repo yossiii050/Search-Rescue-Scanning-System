@@ -1,0 +1,7 @@
+.icon {
+  flex: none;
+}
+
+.mirror:dir(rtl) {
+  transform: scaleX(-1);
+}

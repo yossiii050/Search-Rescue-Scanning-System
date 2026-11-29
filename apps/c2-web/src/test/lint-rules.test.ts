@@ -15,6 +15,19 @@ async function rulesFor(filePath: string, code: string): Promise<string[]> {
 }
 
 const cases: { name: string; file: string; code: string; expected: string[] }[] = [
+  // A7: the icon set only in shared/ui
+  {
+    name: 'A7 icon set in a feature',
+    file: 'src/features/panels/a.ts',
+    code: "import { IconStar } from '@tabler/icons-react';\nexport const x = IconStar;\n",
+    expected: ['no-restricted-imports'],
+  },
+  {
+    name: 'A7 icon set allowed in shared/ui',
+    file: 'src/shared/ui/a.ts',
+    code: "import { IconStar } from '@tabler/icons-react';\nexport const x = IconStar;\n",
+    expected: [],
+  },
   // A1: map libraries only in map-rendering
   {
     name: 'A1 map library in panels',
