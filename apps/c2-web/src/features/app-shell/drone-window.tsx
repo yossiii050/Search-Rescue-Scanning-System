@@ -5,7 +5,7 @@ import { GlassPanel, IconButton } from '../../shared/ui';
 import { useUiActions } from '../../shared/ui-state/ui-state';
 import styles from './drone-window.module.css';
 
-// The map engine is a separate chunk, loaded only when the window opens (as the incident map is).
+// Loaded through the map-rendering module when the window opens; the engine code is shared with the incident map.
 const DroneView = lazy(() =>
   import('../map-rendering').then((module) => ({ default: module.DroneView })),
 );

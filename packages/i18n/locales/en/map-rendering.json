@@ -47,6 +47,13 @@
   "drone": {
     "label": "Drone view – in future development",
     "altitude": "Altitude",
-    "heading": "Heading"
+    "heading": "Heading",
+    "controls": "Simulated drone camera",
+    "overview": "Overview",
+    "street": "Street level (simulated)",
+    "pauseOrbit": "Pause orbit",
+    "resumeOrbit": "Resume orbit",
+    "simulated": "Simulation only – not real imagery",
+    "keys": "Arrows: move · Shift + arrows: rotate and tilt · + / −: zoom · 0: reset"
   }
 }
