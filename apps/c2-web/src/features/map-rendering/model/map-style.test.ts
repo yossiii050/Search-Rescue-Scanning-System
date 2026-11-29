@@ -141,8 +141,16 @@ describe('buildMapStyle: 3D buildings (S6U-06, design §4.2, §4.6)', () => {
       'source-layer': 'building',
       minzoom: BUILDINGS_MIN_ZOOM,
     });
-    expect(layer().paint['fill-extrusion-height']).toEqual(['get', 'render_height']);
-    expect(layer().paint['fill-extrusion-base']).toEqual(['get', 'render_min_height']);
+    expect(layer().paint['fill-extrusion-height']).toEqual([
+      'coalesce',
+      ['get', 'render_height'],
+      5,
+    ]);
+    expect(layer().paint['fill-extrusion-base']).toEqual([
+      'coalesce',
+      ['get', 'render_min_height'],
+      0,
+    ]);
   });
 
   test('visible from zoom 14, fading in to 85 % opacity at zoom 15', () => {

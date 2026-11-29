@@ -161,14 +161,15 @@ export function buildMapStyle({ sources, language, color }: MapStyleInput): Styl
           'fill-extrusion-color': [
             'interpolate',
             ['linear'],
-            ['get', 'render_height'],
+            ['coalesce', ['get', 'render_height'], 5],
             0,
             color('--map-building'),
             60,
             color('--map-building-top'),
           ],
-          'fill-extrusion-height': ['get', 'render_height'],
-          'fill-extrusion-base': ['get', 'render_min_height'],
+          // The tile field, or the OpenMapTiles default (5 m) when a source lacks it.
+          'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 5],
+          'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
           'fill-extrusion-vertical-gradient': true,
           'fill-extrusion-opacity': [
             'interpolate',
