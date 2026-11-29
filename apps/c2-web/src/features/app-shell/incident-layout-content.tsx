@@ -4,6 +4,7 @@ import { codeLabel } from '../../shared/lib/code-label';
 import { ExerciseBanner } from './exercise-banner';
 import { useFeedHealth } from './feed-health-context';
 import { useIncidentMode } from './incident-mode';
+import { StreamHealthIndicator } from './stream-health-indicator';
 import styles from './screens.module.css';
 
 /**
@@ -24,6 +25,7 @@ export function IncidentLayoutContent({ incidentId }: { incidentId: string }) {
         <p className={styles.muted} role="alert">
           {notFoundMessage}
         </p>
+        <StreamHealthIndicator />
         <Link to="/">{t('app-shell:incident.backToList')}</Link>
       </section>
     );
@@ -39,6 +41,8 @@ export function IncidentLayoutContent({ incidentId }: { incidentId: string }) {
         <p className={styles.muted} role="status">
           {loadingMessage}
         </p>
+        <StreamHealthIndicator />
+        <Link to="/">{t('app-shell:incident.backToList')}</Link>
       </section>
     );
   }
@@ -51,6 +55,7 @@ export function IncidentLayoutContent({ incidentId }: { incidentId: string }) {
         <p className={styles.muted} role="alert">
           {unavailableMessage}
         </p>
+        <StreamHealthIndicator />
         <Link to="/">{t('app-shell:incident.backToList')}</Link>
       </section>
     );

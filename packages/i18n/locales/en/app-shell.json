@@ -37,7 +37,9 @@
       "log": "Log",
       "places": "Places",
       "layers": "Layers",
-      "back": "Back to incidents"
+      "back": "Back to incidents",
+      "language": "Language",
+      "account": "Account"
     },
     "panel": {
       "collapse": "Collapse panel",

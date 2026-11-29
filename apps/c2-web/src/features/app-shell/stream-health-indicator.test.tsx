@@ -14,6 +14,7 @@ import {
 import { FeedHealthProvider, type FeedHealthSource } from './feed-health-context';
 import { IncidentLayout } from './incident-layout';
 import { ShellLayout } from './shell-layout';
+import { StreamHealthIndicator } from './stream-health-indicator';
 
 function createHealthSource(
   initial: FeedHealth,
@@ -47,7 +48,15 @@ function renderShellWithHealth(
           <Routes>
             <Route element={<ShellLayout />}>
               <Route path="incidents/:incidentId" element={<IncidentLayout />}>
-                <Route index element={<p>content</p>} />
+                <Route
+                  index
+                  element={
+                    <>
+                      <p>content</p>
+                      <StreamHealthIndicator />
+                    </>
+                  }
+                />
               </Route>
             </Route>
           </Routes>
@@ -59,7 +68,7 @@ function renderShellWithHealth(
   return { ...view, source };
 }
 
-describe('StreamHealthIndicator in app-shell header (ICD-002 §1.1 rule 6, D4)', () => {
+describe('StreamHealthIndicator in the incident screen (ICD-002 §1.1 rule 6, D4)', () => {
   test.each([
     {
       lang: 'en' as const,
@@ -181,7 +190,15 @@ describe('StreamHealthIndicator in app-shell header (ICD-002 §1.1 rule 6, D4)',
             <Routes>
               <Route element={<ShellLayout />}>
                 <Route path="incidents/:incidentId" element={<IncidentLayout />}>
-                  <Route index element={<p>incident workspace</p>} />
+                  <Route
+                    index
+                    element={
+                      <>
+                        <p>incident workspace</p>
+                        <StreamHealthIndicator />
+                      </>
+                    }
+                  />
                 </Route>
               </Route>
             </Routes>

@@ -1,6 +1,6 @@
-import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Icon, Toolbar } from '../../shared/ui';
+import { Toolbar } from '../../shared/ui';
+import { RailAccountGroup } from './rail-account-group';
 import { RailItem } from './rail-item';
 import { VIEW_IDS, type ViewId } from './incident-views';
 import styles from './incident-screen.module.css';
@@ -20,14 +20,7 @@ export function IncidentRail({ registerItem }: IncidentRailProps) {
           <RailItem key={view} view={view} registerItem={registerItem} />
         ))}
       </Toolbar>
-      <Link
-        className={styles.railLink}
-        to="/"
-        aria-label={t('app-shell:incident.rail.back')}
-        title={t('app-shell:incident.rail.back')}
-      >
-        <Icon name="back" mirrorInRtl />
-      </Link>
+      <RailAccountGroup />
     </div>
   );
 }
