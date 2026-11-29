@@ -171,3 +171,46 @@ describe('createParticipantsLayerBuilder', () => {
     expect(build([P1], { [P1]: byId[P1] as Participant }).markers.map((m) => m.id)).toEqual([P1]);
   });
 });
+
+describe('role badges on the markers (S6U-07)', () => {
+  const withRoles = (qualifications: string[]) =>
+    participant(P1, {
+      pos: position(P1, 31),
+      commStatus: 'ok',
+      summary: { ...summary(P1, 'A'), qualifications },
+    });
+
+  test('the marker carries at most two badges in order, and counts the rest', () => {
+    const leaders = new Set([P1]);
+    const marker = markerOf(withRoles(['firearm-licence', 'medical']), undefined, leaders);
+    expect(marker?.badges).toEqual(['leader', 'medic']);
+    expect(marker?.badgesMore).toBe(1);
+  });
+
+  test('without roles: no badges; an unknown qualification is ignored', () => {
+    expect(markerOf(withRoles([]))).toMatchObject({ badges: [], badgesMore: 0 });
+    expect(markerOf(withRoles(['climbing']))).toMatchObject({ badges: [], badgesMore: 0 });
+  });
+
+  test('badge data stays engine-neutral: plain role codes and a count (conventions §5 rule 2)', () => {
+    const marker = markerOf(withRoles(['medical']));
+    expect(JSON.parse(JSON.stringify(marker))).toEqual(marker);
+    expect(marker?.badges.every((role) => typeof role === 'string')).toBe(true);
+  });
+
+  test('an unchanged participant keeps the same marker object; a new role makes a new one (§8 rule 2)', () => {
+    const build = createParticipantsLayerBuilder();
+    const first = participant(P1, {
+      pos: position(P1, 31),
+      commStatus: 'ok',
+      summary: { ...summary(P1, 'A'), qualifications: ['medical'] },
+    });
+    const byId = { [P1]: first };
+    const a = build([P1], byId, undefined, new Set());
+    const same = build([P1], { [P1]: { ...first } }, undefined, new Set());
+    expect(same.markers[0]).toBe(a.markers[0]);
+    const promoted = build([P1], { [P1]: { ...first } }, undefined, new Set([P1]));
+    expect(promoted.markers[0]).not.toBe(a.markers[0]);
+    expect(promoted.markers[0]?.badges).toEqual(['leader', 'medic']);
+  });
+});

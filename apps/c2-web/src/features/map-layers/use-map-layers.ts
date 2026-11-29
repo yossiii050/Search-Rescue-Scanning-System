@@ -7,6 +7,8 @@ import {
   selectReferencePoints,
   selectTaskCoverageById,
   selectTaskIds,
+  selectTeamIds,
+  selectTeams,
   selectTasks,
   useIncidentSelector,
   useRawTracksController,
@@ -92,7 +94,17 @@ export function useMapLayers(): readonly LayerDescriptor[] {
   }, [rawTracksController, rawTracksVisible, incident?.incidentId]);
 
   // `build` keeps the previous markers to preserve their identity; for equal input it is idempotent.
-  const participantsLayer = build(input.ids, input.byId, selectedId);
+  const teams = useIncidentSelector(selectTeams);
+  const teamIds = useIncidentSelector(selectTeamIds);
+  const leaderIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const id of teamIds) {
+      const leader = teams[id]?.leaderParticipationId;
+      if (leader) ids.add(leader);
+    }
+    return ids;
+  }, [teams, teamIds]);
+  const participantsLayer = build(input.ids, input.byId, selectedId, leaderIds);
   const rawTracksLayer = rawTracksVisible
     ? buildRawTracks(rawTracksInput.ids, rawTracksInput.byId)
     : undefined;

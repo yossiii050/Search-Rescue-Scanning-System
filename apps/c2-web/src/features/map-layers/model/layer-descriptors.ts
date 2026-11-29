@@ -1,3 +1,4 @@
+import type { RoleCode } from './role-badges';
 /**
  * Engine-neutral descriptors of the map layers (ADR-0009, conventions §5 rule 2): plain data that a
  * renderer turns into pixels. No function or type of a map library appears here, and colors are
@@ -33,6 +34,10 @@ export interface ParticipantMarker {
   isSelected: boolean;
   /** Reported horizontal accuracy in metres, present only when the server flags it as low (FR-512). */
   lowAccuracyM: number | undefined;
+  /** Role badges drawn beside the marker: at most two, in order (design §4.3). */
+  badges: readonly RoleCode[];
+  /** More roles than fit: a small "+" is drawn after the badges. */
+  badgesMore: number;
 }
 
 export interface ParticipantsLayerDescriptor {

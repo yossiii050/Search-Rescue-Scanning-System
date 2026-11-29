@@ -158,5 +158,11 @@
       "photoTooLarge": "גודל התמונה חייב להיות עד 5 MB.",
       "outcomeTextRequired": "יש להזין פירוט כאשר נבחרה תוצאה מסוג אחר."
     }
+  },
+  "roles": {
+    "medic": "חובש",
+    "armed": "חמוש",
+    "leader": "ראש צוות",
+    "commander": "מפקד אירוע"
   }
 }

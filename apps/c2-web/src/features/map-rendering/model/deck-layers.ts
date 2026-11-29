@@ -26,6 +26,7 @@ import type {
 } from '../../map-layers';
 import type { Rgba } from '../../../shared/styles/token-color';
 import type { IconAtlas } from './icon-atlas';
+import { ROLE_COLOR_TOKEN } from '../../map-layers';
 
 export interface DeckLayerInput {
   descriptor: ParticipantsLayerDescriptor;
@@ -46,6 +47,18 @@ interface Drawn {
 const MARKER_SIZE_PX = 22;
 const SIMULATED_RING_RADIUS_PX = 14;
 const SELECTED_RING_RADIUS_PX = 20;
+const BADGE_SIZE_PX = 16;
+/** Badges sit beside the marker, on the upper right, side by side. */
+const BADGE_OFFSET_X_PX = 18;
+const BADGE_STEP_PX = 15;
+const BADGE_OFFSET_Y_PX = -12;
+
+interface DrawnBadge {
+  position: [number, number, number];
+  icon: string;
+  colorToken: string;
+  offset: [number, number];
+}
 
 const withAlpha = ([r, g, b]: Rgba, alpha: number): Rgba => [r, g, b, alpha];
 
@@ -116,6 +129,34 @@ export function buildParticipantLayers({
       getLineColor: color('--map-selected'),
       getLineWidth: 3,
       lineWidthUnits: 'pixels',
+    }),
+    new IconLayer<DrawnBadge>({
+      id: 'participants-badges',
+      data: drawn.flatMap((d): DrawnBadge[] => {
+        const items: DrawnBadge[] = d.marker.badges.map((role, index) => ({
+          position: d.position,
+          icon: `badge-${role}`,
+          colorToken: ROLE_COLOR_TOKEN[role],
+          offset: [BADGE_OFFSET_X_PX + index * BADGE_STEP_PX, BADGE_OFFSET_Y_PX],
+        }));
+        if (d.marker.badgesMore > 0)
+          items.push({
+            position: d.position,
+            icon: 'badge-more',
+            colorToken: '--role-command',
+            offset: [BADGE_OFFSET_X_PX + d.marker.badges.length * BADGE_STEP_PX, BADGE_OFFSET_Y_PX],
+          });
+        return items;
+      }),
+      getPosition: (b) => b.position,
+      getIcon: (b) => b.icon,
+      getColor: (b) => color(b.colorToken),
+      getPixelOffset: (b) => b.offset,
+      getSize: BADGE_SIZE_PX,
+      sizeUnits: 'pixels',
+      iconAtlas: atlas.url,
+      iconMapping: atlas.mapping,
+      parameters: { depthCompare: 'always' as const },
     }),
     new IconLayer<Drawn>({
       id: 'participants-markers',

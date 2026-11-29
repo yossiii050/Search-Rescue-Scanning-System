@@ -16,6 +16,7 @@ import {
 } from '../../incident-state';
 import { lastUpdateMs } from '../model/last-update';
 import { ParticipantActions } from './participant-actions';
+import { ParticipantRoleBadges } from './role-badges';
 import styles from './participant-details.module.css';
 import { TimeSince } from './time-since';
 
@@ -54,6 +55,7 @@ export function ParticipantDetails() {
         <h2 className={styles.title}>
           <bdi>{summary?.displayName ?? selectedId}</bdi>
         </h2>
+        <ParticipantRoleBadges participationId={participant.participationId} focusable />
         <button
           type="button"
           className={styles.close}

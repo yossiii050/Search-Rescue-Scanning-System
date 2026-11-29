@@ -1,5 +1,4 @@
 import {
-  IconAmbulance,
   IconArrowBackUp,
   IconChevronDown,
   IconChevronLeft,
@@ -17,7 +16,6 @@ import {
   IconPerspective,
   IconPlus,
   IconStack2,
-  IconStar,
   IconUser,
   IconUserSearch,
   IconUsers,
@@ -26,7 +24,7 @@ import {
   type Icon as TablerIcon,
 } from '@tabler/icons-react';
 import type { ReactElement } from 'react';
-import { DOUBLE_STAR_GLYPH, PISTOL_GLYPH, type Glyph } from './icons/glyphs';
+import { ROLE_GLYPHS, type Glyph } from './icons/glyphs';
 import styles from './icon.module.css';
 
 const TABLER = {
@@ -52,14 +50,9 @@ const TABLER = {
   plus: IconPlus,
   minus: IconMinus,
   chat: IconMessageCircle,
-  medic: IconAmbulance,
-  leader: IconStar,
 } as const satisfies Record<string, TablerIcon>;
 
-const PROJECT: Record<string, Glyph> = {
-  armed: PISTOL_GLYPH,
-  commander: DOUBLE_STAR_GLYPH,
-};
+const PROJECT: Record<string, Glyph> = ROLE_GLYPHS;
 
 export type IconName = keyof typeof TABLER | keyof typeof PROJECT;
 
