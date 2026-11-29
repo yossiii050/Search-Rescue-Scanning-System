@@ -194,6 +194,8 @@ describe('selection is the same on the map and in the list (S1-10 AC 1)', () => 
     const user = userEvent.setup();
     renderApp({ route: '/incidents/abc', participants });
     expect(mapText()).toHaveTextContent('nobody');
+    await user.click(await screen.findByRole('button', { name: 'Searchers' }));
+
     expect(screen.queryByRole('region', { name: 'Participant details' })).not.toBeInTheDocument();
 
     await user.click(await screen.findByRole('button', { name: /Searcher 01/ }));
@@ -221,6 +223,7 @@ describe('selection is the same on the map and in the list (S1-10 AC 1)', () => 
   test('a click on bare map and the close button both clear the selection everywhere', async () => {
     const user = userEvent.setup();
     renderApp({ route: '/incidents/abc', participants });
+    await user.click(await screen.findByRole('button', { name: 'Searchers' }));
     await user.click(await screen.findByRole('button', { name: /Searcher 01/ }));
     await user.click(screen.getByRole('button', { name: 'click bare map' }));
     expect(screen.queryByRole('region', { name: 'Participant details' })).not.toBeInTheDocument();
@@ -235,6 +238,7 @@ describe('selection is the same on the map and in the list (S1-10 AC 1)', () => 
   test('a participant selected in the list stays highlighted when positions move', async () => {
     const user = userEvent.setup();
     renderApp({ route: '/incidents/abc', participants, lang: 'he' });
+    await user.click(await screen.findByRole('button', { name: 'מחפשים' }));
     await user.click(await screen.findByRole('button', { name: /Searcher 01/ }));
     expect(screen.getByRole('region', { name: 'פרטי משתתף' })).toBeInTheDocument();
     expect(document.documentElement).toHaveAttribute('dir', 'rtl');
