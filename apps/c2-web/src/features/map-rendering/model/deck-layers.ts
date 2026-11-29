@@ -289,6 +289,8 @@ export function buildSelectedTrailLayers(
 
 export type TailLayerInput = AreaLayerInput;
 
+const TAIL_WIDTH_PX = 2;
+
 /**
  * The movement tails (design §4.5): one thin line per piece, on the terrain, its alpha fading toward the
  * oldest part. Depth is ignored, so buildings never hide a tail (NFR-904).
@@ -324,8 +326,6 @@ export function buildTailLayers(
     }),
   ];
 }
-
-const TAIL_WIDTH_PX = 2;
 
 export interface ReferencePointLayerInput extends IconLayerInput {
   /** Resolves a reference point type code into a localised short label (FR-206 AC 1, ADR-0017). */

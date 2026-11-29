@@ -18,12 +18,18 @@ import {
 import { LAYER_IDS } from './model/layer-descriptors';
 import { LEGEND } from './model/legend';
 import { useLayerLegend, useMapLayers } from './use-map-layers';
+import { NowProvider } from '../../shared/lib/use-now';
+
+const T0_MS = Date.parse('2026-11-25T08:00:00.000Z');
 
 function setup(incident: 'exercise' | 'loading' = 'exercise') {
   const uiStore: UiStore = createUiStore();
+  const clock = createManualClock(T0_MS);
   const wrapper = ({ children }: { children: ReactNode }) => (
     <IncidentStoreProvider incidentStore={createStaticIncidentStore(incident, 'x')}>
-      <UiStateProvider uiStore={uiStore}>{children}</UiStateProvider>
+      <UiStateProvider uiStore={uiStore}>
+        <NowProvider clock={clock}>{children}</NowProvider>
+      </UiStateProvider>
     </IncidentStoreProvider>
   );
   return { uiStore, wrapper };
@@ -74,7 +80,9 @@ describe('selection reaches the markers', () => {
       <IncidentStoreProvider
         incidentStore={createStaticIncidentStore('exercise', 'x', participants)}
       >
-        <UiStateProvider uiStore={uiStore}>{children}</UiStateProvider>
+        <UiStateProvider uiStore={uiStore}>
+          <NowProvider clock={createManualClock(T0_MS)}>{children}</NowProvider>
+        </UiStateProvider>
       </IncidentStoreProvider>
     );
     const { result } = renderHook(

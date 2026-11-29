@@ -1,4 +1,5 @@
 import { useEffect, useMemo } from 'react';
+import { useNow } from '../../shared/lib/use-now';
 import {
   selectCoverageGaps,
   selectCoverageItems,
@@ -72,6 +73,8 @@ export function useMapLayers(): readonly LayerDescriptor[] {
   const select = useMemo(() => createInputSelector(), []);
   const build = useMemo(() => createParticipantsLayerBuilder(), []);
   const buildTails = useMemo(() => createTailsBuilder(), []);
+  // The wall clock: a tail fades and ends two minutes after its last report, even if the participant stopped.
+  const now = useNow();
   const selectTracks = useMemo(() => createRawTracksInputSelector(), []);
   const buildRawTracks = useMemo(() => createRawTracksLayerBuilder(), []);
   const input = useIncidentSelector(select);
@@ -128,7 +131,7 @@ export function useMapLayers(): readonly LayerDescriptor[] {
     return ids;
   }, [teams, teamIds]);
   const participantsLayer = build(input.ids, input.byId, selectedId, leaderIds);
-  const tailsLayer = buildTails(incident?.incidentId, input.ids, input.byId);
+  const tailsLayer = buildTails(incident?.incidentId, input.ids, input.byId, now);
   const rawTracksLayer = rawTracksVisible
     ? buildRawTracks(rawTracksInput.ids, rawTracksInput.byId)
     : undefined;

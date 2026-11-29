@@ -26,12 +26,16 @@ export function createTailsBuilder() {
   const histories = new Map<string, TailPoint[]>();
   let last: TailsLayerDescriptor = EMPTY;
 
+  let lastNow: number | undefined;
+
   return (
     incidentId: string | undefined,
     ids: readonly string[],
     byId: Readonly<Record<string, Participant>>,
+    now: number,
   ): TailsLayerDescriptor => {
-    let changed = false;
+    let changed = now !== lastNow;
+    lastNow = now;
     if (incidentId !== incident) {
       incident = incidentId;
       histories.clear();
@@ -51,6 +55,8 @@ export function createTailsBuilder() {
       let drop = 0;
       while (drop < points.length && points[drop]!.at < at - TAIL_WINDOW_MS) drop += 1;
       drop = Math.max(drop, points.length - TAIL_MAX_POINTS);
+      // A tail is also dropped by the wall clock, so a participant that stopped reporting fades away.
+      while (drop < points.length && points[drop]!.at < now - TAIL_WINDOW_MS) drop += 1;
       if (drop > 0) {
         points.splice(0, drop);
         changed = true;
@@ -65,20 +71,21 @@ export function createTailsBuilder() {
       }
     }
     if (!changed) return last;
-    last = { kind: 'tails', id: 'tails', segments: segmentsOf(histories) };
+    last = { kind: 'tails', id: 'tails', segments: segmentsOf(histories, now) };
     return last;
   };
 }
 
-function segmentsOf(histories: ReadonlyMap<string, readonly TailPoint[]>): TailSegment[] {
+function segmentsOf(
+  histories: ReadonlyMap<string, readonly TailPoint[]>,
+  now: number,
+): TailSegment[] {
   const segments: TailSegment[] = [];
   for (const points of histories.values()) {
-    const newest = points[points.length - 1]?.at;
-    if (newest === undefined) continue;
     for (let i = 1; i < points.length; i += 1) {
       const from = points[i - 1]!;
       const to = points[i]!;
-      const age = (newest - to.at) / TAIL_WINDOW_MS;
+      const age = (now - to.at) / TAIL_WINDOW_MS;
       segments.push({
         from: [from.lon, from.lat],
         to: [to.lon, to.lat],
