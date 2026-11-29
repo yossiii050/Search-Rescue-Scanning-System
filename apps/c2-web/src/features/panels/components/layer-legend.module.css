@@ -213,3 +213,8 @@
   border: 2px dotted var(--map-track-outside-window);
   background: color-mix(in srgb, var(--map-track-outside-window) 14%, transparent);
 }
+
+.tail {
+  background: var(--map-tail);
+  block-size: 2px;
+}

@@ -15,6 +15,7 @@ export const LAYER_IDS = [
   'coverage-gaps',
   'coverage',
   'tasks',
+  'tails',
   'reference-points',
   'participants',
 ] as const;
@@ -43,6 +44,20 @@ export interface ParticipantMarker {
    * never No comms or Lost contact, so a searcher in trouble is never dimmed.
    */
   dimmed: boolean;
+}
+
+/** One piece of a movement tail: the newer point is `to`; `alpha` fades toward the oldest (design §4.5). */
+export interface TailSegment {
+  from: readonly [lon: number, lat: number];
+  to: readonly [lon: number, lat: number];
+  alpha: number;
+}
+
+/** Movement tails of all participants: the recent movement of each, bounded in time and count. */
+export interface TailsLayerDescriptor {
+  kind: 'tails';
+  id: 'tails';
+  segments: readonly TailSegment[];
 }
 
 /**
@@ -195,6 +210,7 @@ export type LayerDescriptor =
   | CoverageGapsLayerDescriptor
   | CoverageLayerDescriptor
   | TasksLayerDescriptor
+  | TailsLayerDescriptor
   | SelectedTrailLayerDescriptor
   | ReferencePointsLayerDescriptor
   | ParticipantsLayerDescriptor;

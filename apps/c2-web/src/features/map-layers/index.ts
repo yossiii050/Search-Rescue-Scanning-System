@@ -17,6 +17,7 @@ export type {
   ReferencePointsLayerDescriptor,
   SearchAreaLayerDescriptor,
   TaskAreaDescriptor,
+  TailsLayerDescriptor,
   TasksLayerDescriptor,
 } from './model/layer-descriptors';
 export {
