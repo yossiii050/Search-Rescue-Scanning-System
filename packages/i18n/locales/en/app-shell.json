@@ -59,5 +59,11 @@
     "coverage": "Coverage (estimate)",
     "searchers": "Searchers",
     "unknown": "—"
+  },
+  "drone": {
+    "button": "Drone view",
+    "soon": "Soon",
+    "title": "Drone view",
+    "close": "Close the drone view"
   }
 }

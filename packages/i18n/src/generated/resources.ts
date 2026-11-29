@@ -173,6 +173,12 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "coverage": "Coverage (estimate)",
         "searchers": "Searchers",
         "unknown": "—"
+      },
+      "drone": {
+        "button": "Drone view",
+        "soon": "Soon",
+        "title": "Drone view",
+        "close": "Close the drone view"
       }
     },
     "auth": {
@@ -922,6 +928,11 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       },
       "error": {
         "unavailable": "The map cannot be displayed on this device. The participant list and the rest of the screen still work."
+      },
+      "drone": {
+        "label": "Drone view – in future development",
+        "altitude": "Altitude",
+        "heading": "Heading"
       }
     },
     "panels": {
@@ -1385,6 +1396,12 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "coverage": "כיסוי (הערכה)",
         "searchers": "מחפשים",
         "unknown": "—"
+      },
+      "drone": {
+        "button": "תצוגת רחפן",
+        "soon": "בקרוב",
+        "title": "תצוגת רחפן",
+        "close": "סגור את תצוגת הרחפן"
       }
     },
     "auth": {
@@ -2134,6 +2151,11 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       },
       "error": {
         "unavailable": "לא ניתן להציג את המפה במכשיר זה. רשימת המשתתפים ושאר המסך ממשיכים לעבוד."
+      },
+      "drone": {
+        "label": "תצוגת רחפן – בפיתוח עתידי",
+        "altitude": "גובה",
+        "heading": "כיוון"
       }
     },
     "panels": {

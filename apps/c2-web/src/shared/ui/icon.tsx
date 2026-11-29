@@ -5,6 +5,7 @@ import {
   IconChevronRight,
   IconChevronUp,
   IconClipboardList,
+  IconDrone,
   IconCompass,
   IconFocusCentered,
   IconLanguage,
@@ -50,6 +51,7 @@ const TABLER = {
   plus: IconPlus,
   minus: IconMinus,
   chat: IconMessageCircle,
+  drone: IconDrone,
 } as const satisfies Record<string, TablerIcon>;
 
 const PROJECT: Record<string, Glyph> = ROLE_GLYPHS;

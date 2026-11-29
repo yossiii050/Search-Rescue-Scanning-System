@@ -225,7 +225,7 @@ describe.each(['en', 'he'] as const)('top bar in %s (S6U-04)', (lang) => {
     const user = userEvent.setup();
     const { start, bar, uiStore } = setup(lang, { subjects: [subject('s2', 'Dana')] });
     await start();
-    await user.click(within(bar()).getByRole('button'));
+    await user.click(within(bar()).getByRole('button', { name: /subjects|הנעדרים/ }));
     expect(uiStore.store.getState()).toMatchObject({ activeView: 'subjects', panelOpen: true });
   });
 

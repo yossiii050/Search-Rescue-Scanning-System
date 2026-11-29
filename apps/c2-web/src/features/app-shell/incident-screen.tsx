@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { documentDirection, GlassPanel } from '../../shared/ui';
@@ -9,6 +9,9 @@ import {
   useUiState,
 } from '../../shared/ui-state/ui-state';
 import { readChromePadding } from './chrome-padding';
+import { initialViewFor } from './incident-view';
+import { useIncidentSelector, selectIncident } from '../incident-state';
+import { DroneWindow } from './drone-window';
 import { FloatingParticipantCard, type AnchorPoint } from './floating-card';
 import { IncidentRail } from './incident-rail';
 import { isViewId, type ViewId } from './incident-views';
@@ -27,7 +30,14 @@ type Point = { lat: number; lon: number } | undefined;
 export function IncidentScreen() {
   const { t } = useTranslation();
   const { incidentId = '' } = useParams();
-  const { showView, closePanel } = useUiActions();
+  const { showView, closePanel, setDroneOpen } = useUiActions();
+  const droneOpen = useUiState((state) => state.droneOpen);
+  const incidentForView = useIncidentSelector(selectIncident);
+  const droneView = useMemo(() => {
+    const view = incidentForView ? initialViewFor(incidentForView) : undefined;
+    // The window is about 420 px wide, the first view fits 900 px: one zoom level out keeps the area in it.
+    return { center: view?.center ?? [0, 0], zoom: (view?.zoom ?? 12) - 1 };
+  }, [incidentForView]);
   const panelOpen = useUiState((state) => state.panelOpen);
   const activeView = useUiState((state) => state.activeView);
   const selectedId = useUiState((state) => selectedParticipantId(state.selection));
@@ -75,7 +85,7 @@ export function IncidentScreen() {
 
   // Escape collapses the panel, unless a dialog or another floating element owns the key.
   useEffect(() => {
-    if (!panelOpen && !selectedId) return;
+    if (!panelOpen && !selectedId && !droneOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return;
       if (document.querySelector('[role="dialog"], [role="menu"]')) return;
@@ -89,6 +99,11 @@ export function IncidentScreen() {
         return;
       }
       if (drawingPolygon) return;
+      // The teaser window closes before the selection and the panel.
+      if (droneOpen) {
+        setDroneOpen(false);
+        return;
+      }
       // Then the selection, the topmost floating thing: Escape clears it (card, dimming, trail).
       if (selectedId) {
         setSelection(undefined);
@@ -98,7 +113,16 @@ export function IncidentScreen() {
     };
     globalThis.addEventListener('keydown', onKeyDown);
     return () => globalThis.removeEventListener('keydown', onKeyDown);
-  }, [panelOpen, closePanel, pickTarget, drawingPolygon, selectedId, setSelection]);
+  }, [
+    panelOpen,
+    closePanel,
+    pickTarget,
+    drawingPolygon,
+    selectedId,
+    setSelection,
+    droneOpen,
+    setDroneOpen,
+  ]);
 
   return (
     <section ref={screenRef} className={styles.screen}>
@@ -129,6 +153,7 @@ export function IncidentScreen() {
           <IncidentRail registerItem={registerItem} />
         </GlassPanel>
         <TopBar />
+        {droneOpen ? <DroneWindow center={droneView.center} zoom={droneView.zoom} /> : null}
         <FloatingParticipantCard
           registerAnchor={registerAnchor}
           getChromePadding={getChromePadding}

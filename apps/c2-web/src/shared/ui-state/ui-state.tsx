@@ -42,6 +42,8 @@ export interface UiState {
   panelOpen: boolean;
   /** The user switched the map to the top-down view; lasts for the session (design §4.1). */
   topDown: boolean;
+  /** The drone-view teaser window is open (design §3.8); it is not persisted. */
+  droneOpen: boolean;
 }
 
 interface CameraRequest {
@@ -69,6 +71,8 @@ export interface UiActions {
   toggleView(view: string): void;
   /** Remember the top-down choice of the map for the session. */
   setTopDown(topDown: boolean): void;
+  /** Open or close the drone-view teaser window. */
+  setDroneOpen(open: boolean): void;
   /** Collapse the side panel. */
   closePanel(): void;
   /** Clear incident-scoped UI state (selection, camera requests, active polygon draft) when switching incidents (FR-710). */
@@ -91,6 +95,7 @@ export function createUiStore(): UiStore {
     activeView: undefined,
     panelOpen: false,
     topDown: false,
+    droneOpen: false,
   }));
   return {
     store,
@@ -162,6 +167,11 @@ export function createUiStore(): UiStore {
       setTopDown(topDown) {
         store.setState((state) => (state.topDown === topDown ? state : { ...state, topDown }));
       },
+      setDroneOpen(open) {
+        store.setState((state) =>
+          state.droneOpen === open ? state : { ...state, droneOpen: open },
+        );
+      },
       closePanel() {
         store.setState((state) => (state.panelOpen ? { ...state, panelOpen: false } : state));
       },
@@ -172,7 +182,8 @@ export function createUiStore(): UiStore {
           state.polygonDraw === undefined &&
           state.polygonResult === undefined &&
           state.activeView === undefined &&
-          !state.panelOpen
+          !state.panelOpen &&
+          !state.droneOpen
             ? state
             : {
                 ...state,
@@ -182,6 +193,7 @@ export function createUiStore(): UiStore {
                 polygonResult: undefined,
                 activeView: undefined,
                 panelOpen: false,
+                droneOpen: false,
               },
         );
       },

@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { formatCount, formatElapsed, formatPercent } from '../../shared/lib/format';
 import { useNow } from '../../shared/lib/use-now';
 import { GlassPanel, Icon } from '../../shared/ui';
-import { useUiActions } from '../../shared/ui-state/ui-state';
+import { useUiActions, useUiState } from '../../shared/ui-state/ui-state';
 import { IncidentSwitcher, useIncidentTimes } from '../incidents';
 import { selectIncident, useIncidentSelector } from '../incident-state';
 import { useTopBarSummary } from '../panels';
@@ -17,7 +17,8 @@ import styles from './top-bar.module.css';
 export function TopBar() {
   const { t, i18n } = useTranslation();
   const language = i18n.resolvedLanguage ?? i18n.language;
-  const { showView } = useUiActions();
+  const { showView, setDroneOpen } = useUiActions();
+  const droneOpen = useUiState((state) => state.droneOpen);
   const incident = useIncidentSelector(selectIncident);
   const summary = useTopBarSummary();
   const times = useIncidentTimes();
@@ -97,6 +98,17 @@ export function TopBar() {
         </div>
       </dl>
       <StreamHealthIndicator />
+      <button
+        type="button"
+        data-figure="drone"
+        className={styles.drone}
+        aria-pressed={droneOpen}
+        onClick={() => setDroneOpen(!droneOpen)}
+      >
+        <Icon name="drone" size={16} />
+        <span>{t('app-shell:drone.button')}</span>
+        <span className={styles.soon}>{t('app-shell:drone.soon')}</span>
+      </button>
       <div className={styles.alertsSlot} data-slot="alerts" />
     </GlassPanel>
   );

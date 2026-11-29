@@ -1,0 +1,19 @@
+/* A floating window under the top bar on the inline-end side (design §3.8): 420 x 280 px. */
+.window {
+  position: absolute;
+  inset-block-start: 4.25rem;
+  inset-inline-end: var(--space-3);
+  inline-size: 420px;
+  block-size: 280px;
+  max-inline-size: calc(100% - var(--space-6));
+  max-block-size: 40vb;
+  padding: var(--space-1);
+  pointer-events: auto;
+}
+
+.close {
+  position: absolute;
+  inset-block-start: var(--space-2);
+  inset-inline-end: var(--space-2);
+  z-index: var(--z-panels);
+}
