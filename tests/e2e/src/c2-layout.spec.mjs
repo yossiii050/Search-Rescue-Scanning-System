@@ -13,12 +13,19 @@ import { chromium } from 'playwright-core';
 const C2 = process.env.SAR_C2_URL ?? 'http://localhost:5173';
 const NAMES = {
   en: {
-    rail: 'Panels',
     health: 'Connection status',
-    switcher: 'Switch incident',
     searchers: 'Searchers',
+    language: 'Language',
+    account: 'Account',
+    back: 'Back to incidents',
   },
-  he: { rail: null, health: 'מצב חיבור', switcher: null, searchers: 'מחפשים' },
+  he: {
+    health: 'מצב חיבור',
+    searchers: 'מחפשים',
+    language: 'שפה',
+    account: 'חשבון',
+    back: 'חזרה לרשימת האירועים',
+  },
 };
 
 const intersects = (a, b) =>
@@ -41,6 +48,7 @@ describe('C2 incident screen layout', { timeout: 300_000 }, () => {
     for (const size of [
       { width: 1440, height: 860 },
       { width: 1024, height: 700 },
+      { width: 768, height: 640 },
     ]) {
       for (const panel of [false, true]) {
         it(`nothing overlaps: ${lang}, ${size.width}x${size.height}, panel ${panel ? 'open' : 'closed'}`, async () => {
@@ -77,6 +85,16 @@ describe('C2 incident screen layout', { timeout: 300_000 }, () => {
             health: await box(health, 'stream health'),
             switcher: await box(switcher, 'incident switcher'),
             zoom: await box(page.locator('.maplibregl-ctrl-group').first(), 'map controls'),
+            language: await box(
+              page.getByRole('button', { name: NAMES[lang].language, exact: true }),
+              'language button',
+            ),
+            account: await box(
+              page.getByRole('button', { name: NAMES[lang].account, exact: true }),
+              'account button',
+            ),
+            back: await box(page.getByRole('link', { name: NAMES[lang].back }), 'back link'),
+            banner: await box(page.getByRole('note'), 'EXERCISE banner'),
             notices: await box(page.locator('[class*="notices"] summary'), 'map notices'),
             attribution: await box(
               page.locator('.maplibregl-ctrl-attrib').first(),
@@ -94,6 +112,23 @@ describe('C2 incident screen layout', { timeout: 300_000 }, () => {
                 `${a} and ${b} overlap: ${JSON.stringify([boxes[a], boxes[b]])}`,
               );
             }
+          // The title text is not cut off (the ellipsis is only for names longer than the strip).
+          const cut = await title.evaluate((el) => el.scrollWidth > el.clientWidth);
+          if (size.width >= 1024) assert.ok(!cut, 'the title is not truncated at desktop widths');
+          // The legal map notices, opened on purpose: shown in full, on top, inside the window.
+          await page.locator('[class*="notices"] summary').click();
+          const open = page.locator('[class*="notices"]');
+          const ob = await box(open, 'opened map notices');
+          const onTop = await page.evaluate(
+            ({ x, y }) => {
+              const hit = document.elementFromPoint(x, y);
+              return Boolean(hit?.closest('[class*="notices"]'));
+            },
+            { x: ob.x + ob.width / 2, y: ob.y + ob.height / 2 },
+          );
+          assert.ok(onTop, 'the opened notices are on top of the side panel and the map');
+          for (const other of ['zoom', 'title', 'switcher', 'health', 'rail'])
+            assert.ok(!intersects(ob, boxes[other]), `opened notices overlap ${other}`);
           // The title and the switcher in reading order: inline-start to inline-end.
           const rtl = lang === 'he';
           assert.ok(

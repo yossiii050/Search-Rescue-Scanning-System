@@ -102,7 +102,7 @@
 
 .panelSlot {
   position: absolute;
-  inset-block: 4.25rem var(--space-3);
+  inset-block: 4.25rem 2.75rem; /* leaves the bottom row to the map attribution */
   inset-inline-start: calc(var(--space-3) * 2 + 3.5rem);
   inline-size: clamp(20rem, 26vi, 27.5rem);
   pointer-events: none;

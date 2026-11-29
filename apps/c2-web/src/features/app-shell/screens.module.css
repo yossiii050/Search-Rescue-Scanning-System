@@ -35,3 +35,9 @@
   padding-inline: var(--space-3);
   font-size: var(--font-size-1);
 }
+
+/* Language and account controls on the incident states that have no rail (loading, not found). */
+.stateTools {
+  display: inline-flex;
+  margin-block: var(--space-3);
+}

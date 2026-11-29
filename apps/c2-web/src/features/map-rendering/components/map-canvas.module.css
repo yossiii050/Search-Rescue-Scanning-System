@@ -33,6 +33,11 @@
   font-size: var(--font-size-1);
 }
 
+.notices[open] {
+  /* Opened on purpose: the legal text is shown in full, above the side panel if they meet. */
+  z-index: var(--z-header);
+}
+
 .notices summary {
   cursor: pointer;
 }

@@ -1,9 +1,10 @@
-import { Link, Outlet } from 'react-router';
+import { Outlet } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { codeLabel } from '../../shared/lib/code-label';
 import { ExerciseBanner } from './exercise-banner';
 import { useFeedHealth } from './feed-health-context';
 import { useIncidentMode } from './incident-mode';
+import { RailAccountGroup } from './rail-account-group';
 import { StreamHealthIndicator } from './stream-health-indicator';
 import styles from './screens.module.css';
 
@@ -26,7 +27,9 @@ export function IncidentLayoutContent({ incidentId }: { incidentId: string }) {
           {notFoundMessage}
         </p>
         <StreamHealthIndicator />
-        <Link to="/">{t('app-shell:incident.backToList')}</Link>
+        <div className={styles.stateTools}>
+          <RailAccountGroup />
+        </div>
       </section>
     );
   }
@@ -42,7 +45,9 @@ export function IncidentLayoutContent({ incidentId }: { incidentId: string }) {
           {loadingMessage}
         </p>
         <StreamHealthIndicator />
-        <Link to="/">{t('app-shell:incident.backToList')}</Link>
+        <div className={styles.stateTools}>
+          <RailAccountGroup />
+        </div>
       </section>
     );
   }
@@ -56,7 +61,9 @@ export function IncidentLayoutContent({ incidentId }: { incidentId: string }) {
           {unavailableMessage}
         </p>
         <StreamHealthIndicator />
-        <Link to="/">{t('app-shell:incident.backToList')}</Link>
+        <div className={styles.stateTools}>
+          <RailAccountGroup />
+        </div>
       </section>
     );
   }
