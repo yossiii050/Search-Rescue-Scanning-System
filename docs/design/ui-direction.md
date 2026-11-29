@@ -158,6 +158,15 @@ Zoom, rotate/reset north, tilt toggle, and "frame search area" as a small glass 
 
 Home, incident list, administration, and the authentication screens use the same tokens, type, glass cards, and page transitions (§5), without a map. They keep their structure.
 
+### 3.8 Drone view teaser
+
+A teaser of a future feature (Product Owner decision, 2026-11-29): a "Drone view" button in the top bar, at the inline-end side before the alerts slot, with a drone icon and a small "Soon" badge. It opens a floating glass window of about 420 × 280 px, docked under the top bar on the inline-end side (the second floating window of the Drone Mission Control reference, §1), closed with the X button or Escape.
+
+- **Content:** a 3D preview of the real map from a low oblique "drone" camera (pitch about 75°) that slowly orbits the search-area center, with a thin viewfinder overlay: corner brackets, a center cross, and heading and altitude readouts drawn as decoration.
+- **It must never look like a live feed.** The window carries the label "Drone view – in future development" (he: "תצוגת רחפן – בפיתוח עתידי") at all times. No "LIVE", no REC dot, no numbers that change as if they were telemetry; the readouts are fixed or follow the camera preset only.
+- **Cost:** the preview is a second small map view in `map-rendering`, mounted only while the window is open and destroyed when it closes. Reduced motion: no orbit, a still view. If the performance measurement (S6U-15) fails with the window open, the preview becomes a static illustration.
+- **Layout:** the window sits in the same stack as the chat dock (§3.5) and never covers the map controls (§3.6) or the selected participant's card (§3.4); it counts in the camera padding while open.
+
 ## 4. Map
 
 ### 4.1 Default view

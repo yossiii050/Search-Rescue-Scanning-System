@@ -119,6 +119,11 @@ The glass dock under the top bar on the inline-end side, collapsible to its head
 - AC: 1. Expand and collapse with mouse and keyboard; state kept for the session. 2. Mirrored in Hebrew. 3. The dock never covers the map controls or the selected participant's card (card placement takes the dock into account).
 - Dependencies: S6U-03, S6U-05.
 
+**S6U-16 (#287): Drone view teaser.** Owner: `app-shell` (top bar, window), `map-rendering` (second small map view), `shared/ui`. Design §3.8. Product Owner decision 2026-11-29.
+A "Drone view" button with a drone icon and a small "Soon" badge in the top bar, at the inline-end side before the alerts slot. It opens a floating glass window (about 420 × 280 px) docked under the top bar on the inline-end side, closable with the X button or Escape. Inside: a 3D preview of the real map seen by a low oblique "drone" camera (pitch about 75°) that slowly orbits the search-area center, with a thin viewfinder overlay (corner brackets, center cross, heading and altitude readouts drawn as decoration). A clear label over it: "Drone view – in future development" (he: "תצוגת רחפן – בפיתוח עתידי"). It never looks like a live feed: no "LIVE", no REC dot, no telemetry numbers that change as if real (the readouts are fixed decoration or derived from the camera preset only). The map view lives in `map-rendering` (conventions §5), is mounted only while the window is open and is destroyed when it closes. With reduced motion there is no orbit, a still view.
+- AC: 1. The button, the "Soon" badge, and the window open and close (X, Escape, the button again) in `he`/RTL and `en`/LTR. 2. The label is always present and is never missing while the window is open; no text or element reads as live (test: no "LIVE", no REC indicator, no changing numbers). 3. The second map view is not mounted while the window is closed and is removed when it closes (test with a map stub: mount count and unmount). 4. Reduced motion: no orbit (test of the camera function and of the animation loop). 5. The orbit is a pure function of time (unit-tested: pitch near 75°, a full circle, the center stays the search-area center). 6. All text from `packages/i18n` in Hebrew and English; the window and its overlay mirror in RTL. 7. If the S6U-15 FPS measurement with the window open fails NFR-106, the live preview is replaced by a static illustration in the same PR; the result is noted there. 8. The look of the real map is **pending Product Owner check**.
+- Dependencies: S6U-04, S6U-05, S6U-12.
+
 **S6U-13 (#273): Other screens and page transitions.** Owner: `app-shell`, `incidents`, `administration`, `auth`. Design §3.7, §5.
 Home, incident list, administration, and authentication screens use the tokens, font, glass cards, and primitives; route changes fade with `--duration-slow`; user menu gains the "Glass effects" switch (design §2.3).
 - AC: 1. Existing tests pass, updated only for structure. 2. Reduced motion removes the page transition. 3. Glass switch toggles `data-glass` for the session. 4. Contrast audit passes.
@@ -127,7 +132,7 @@ Home, incident list, administration, and authentication screens use the tokens, 
 **S6U-14 (#274): End-to-end specs and demo runbook.** Owner: `tests/e2e`, `docs/runbooks`.
 Update the C2 end-to-end specs of S6-28 for the new navigation (rail views instead of the column) and add specs for: open and collapse a view, select a participant (card, dimming, trail present), Escape deselects, language switch mirrors the rail. Update the demo runbook with §4 of this file.
 - AC: 1. All C2 end-to-end specs pass locally against the fixture setup of S6-28. 2. The runbook lists every demo step of §4 with expected results.
-- Dependencies: S6U-04 to S6U-13.
+- Dependencies: S6U-04 to S6U-13 and S6U-16.
 
 **S6U-15 (#275): Performance and design review.** Owner: `apps/c2-web`, `docs/performance`.
 Measure FPS on the reference C2 workstation (method of S1-12) with 50 participants, buildings in view, tails on, a selected trail, panel open, glass on; then with glass off. Run the contrast audit of all screens. Record results and decide the glass default (design §2.3 rule 3).
@@ -136,7 +141,7 @@ Measure FPS on the reference C2 workstation (method of S1-12) with 50 participan
 
 ## 7. Execution Rules (one lane: Claude Code)
 
-Order: S6U-00 → S6U-01 → S6U-02 → S6U-03 → S6U-04 → S6U-05 → S6U-06 → S6U-07 → S6U-08 → S6U-09 → S6U-10 → S6U-11 (a–e) → S6U-12 → S6U-13 → S6U-14 → S6U-15.
+Order: S6U-00 → S6U-01 → S6U-02 → S6U-03 → S6U-04 → S6U-05 → S6U-06 → S6U-07 → S6U-08 → S6U-09 → S6U-10 → S6U-11 (a–e) → S6U-12 → S6U-16 → S6U-13 → S6U-14 → S6U-15.
 
 The rules of `sprint-06.md` §8.1 apply, with `integration/sprint-06-ui` in place of `integration/sprint-06` and without the gate of rule 7:
 
@@ -180,6 +185,9 @@ flowchart LR
   U07 --> U11
   U03 --> U12[S6U-12 Chat dock]
   U05 --> U12
+  U04 --> U16[S6U-16 Drone view teaser]
+  U05 --> U16
+  U12 --> U16
   U02 --> U13[S6U-13 Other screens]
   U04 --> U14[S6U-14 E2E and runbook]
   U06 --> U14
@@ -188,5 +196,6 @@ flowchart LR
   U11 --> U14
   U12 --> U14
   U13 --> U14
+  U16 --> U14
   U14 --> U15[S6U-15 Performance and review]
 ```
