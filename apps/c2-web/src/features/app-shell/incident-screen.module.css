@@ -133,8 +133,11 @@
   flex-direction: column;
   gap: var(--space-2);
 
-  /* Interim (OQ-049): the stack never runs into the map controls at the bottom; it scrolls instead. */
-  max-block-size: calc(100vb - 4.25rem - 9rem);
+  /*
+   * Interim (OQ-049): the stack ends above the map controls (anchored at 5.5rem from the bottom, about
+   * 14rem tall with the drone-view group) plus a margin, and scrolls when it does not fit.
+   */
+  max-block-size: calc(100vb - 4.25rem - 20rem);
   overflow-block: auto;
   pointer-events: none;
 }
