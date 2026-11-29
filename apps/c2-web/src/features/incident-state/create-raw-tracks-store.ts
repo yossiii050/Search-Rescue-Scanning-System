@@ -33,7 +33,7 @@ export interface RawTracksStore {
   setEnabled(enabled: boolean, incidentId: string | undefined): void;
   /** Stop timers and abort any in-flight request. */
   stop(): void;
-  /** Forget every loaded track (used when the followed participant changes). */
+  /** Forget every loaded track and cancel in-flight loads (used when the followed participant changes). */
   clear(): void;
 }
 
@@ -168,7 +168,10 @@ export function createRawTracksStore(options: {
     scheduleLoops(incidentId, gen);
   };
 
+  // Forgets the tracks and cancels whatever is still loading: a late response must not come back.
   const clear = () => {
+    generation += 1;
+    abortInFlight();
     store.setState(EMPTY_RAW_TRACKS_STATE);
   };
 

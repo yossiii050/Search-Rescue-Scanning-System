@@ -233,21 +233,33 @@ export function buildSearchAreaLayers(
 const TRAIL_HALO_PX = 10;
 const TRAIL_CORE_PX = 2.5;
 
+export interface TrailColors {
+  halo: Rgba;
+  core: Rgba;
+}
+
+/** The two colors of the glowing trail, read from the tokens once (conventions §5 rule 8). */
+export function trailColors(color: AreaLayerInput['color']): TrailColors {
+  return { halo: color('--glow-accent-halo'), core: color('--glow-accent') };
+}
+
+/** The trail on the terrain: `[lon, lat, height]` per point, computed once per path and terrain. */
+export function liftTrail(
+  path: readonly (readonly [number, number])[],
+  elevation: AreaLayerInput['elevation'],
+): [number, number, number][] {
+  return path.map(([lon, lat]): [number, number, number] => [lon, lat, elevation(lon, lat)]);
+}
+
 /**
  * The glowing trail of the selected participant (design §4.4): a wide soft halo under a thin bright
- * core, on the terrain. `fraction` draws only the first part (the draw-in), `opacity` fades it out.
- * Depth is ignored, so buildings never hide it (NFR-904).
+ * core. `opacity` fades it out. Depth is ignored, so buildings never hide it (NFR-904).
  */
 export function buildSelectedTrailLayers(
-  path: readonly (readonly [number, number])[],
-  { color, elevation }: AreaLayerInput,
+  lifted: readonly [number, number, number][],
+  colors: TrailColors,
   opacity = 1,
 ): Layer[] {
-  const lifted = path.map(([lon, lat]): [number, number, number] => [
-    lon,
-    lat,
-    elevation(lon, lat),
-  ]);
   const faded = (rgba: Rgba): Rgba => [rgba[0], rgba[1], rgba[2], Math.round(rgba[3] * opacity)];
   const common = {
     data: [{ path: lifted }],
@@ -261,13 +273,13 @@ export function buildSelectedTrailLayers(
     new PathLayer<{ path: [number, number, number][] }>({
       ...common,
       id: 'selected-trail-halo',
-      getColor: faded(color('--glow-accent-halo')),
+      getColor: faded(colors.halo),
       getWidth: TRAIL_HALO_PX,
     }),
     new PathLayer<{ path: [number, number, number][] }>({
       ...common,
       id: 'selected-trail-core',
-      getColor: faded(color('--glow-accent')),
+      getColor: faded(colors.core),
       getWidth: TRAIL_CORE_PX,
     }),
   ];

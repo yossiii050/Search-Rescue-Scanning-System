@@ -178,6 +178,61 @@ describe('DeckLayers on the terrain', () => {
   });
 });
 
+describe('DeckLayers: the glowing trail (S6U-09 AC 4)', () => {
+  const trail: LayerDescriptor = {
+    kind: 'selected-trail',
+    id: 'selected-trail',
+    participationId: 'p1',
+    path: [
+      [35, 31],
+      [35.1, 31],
+    ],
+  };
+  const trailIds = () =>
+    (overlay.setProps.mock.calls.at(-1)?.[0] as { layers: { id: string }[] }).layers
+      .map((l) => l.id)
+      .filter((id) => id.startsWith('selected-trail'));
+  const trailWidth = () => {
+    const call = overlay.setProps.mock.calls.at(-1)?.[0] as { layers: { id: string }[] };
+    return call.layers.find((l) => l.id === 'selected-trail-core');
+  };
+
+  test('draws in over 600 ms, then the frame loop stops; the line ends at the last position', () => {
+    const clock = createManualClock();
+    render(<DeckLayers layers={[trail]} clock={clock} />);
+    runFrame();
+    expect(trailIds()).toEqual(['selected-trail-halo', 'selected-trail-core']);
+    expect(frames).toHaveLength(1); // still drawing in: another frame is requested
+    clock.advance(10_000);
+    runFrame();
+    expect(frames).toHaveLength(0); // drawn in: the loop stops
+    const core = trailWidth() as unknown as { props: { data: { path: number[][] }[] } };
+    expect(core.props.data[0]?.path.at(-1)?.slice(0, 2)).toEqual([35.1, 31]);
+  });
+
+  test('when the selection ends the trail fades out over the base duration, then is gone', () => {
+    const clock = createManualClock();
+    const { rerender } = render(<DeckLayers layers={[trail]} clock={clock} />);
+    clock.advance(10_000);
+    runFrame();
+    rerender(<DeckLayers layers={[]} clock={clock} />);
+    runFrame();
+    expect(trailIds()).toEqual(['selected-trail-halo', 'selected-trail-core']); // still fading
+    clock.advance(10_000);
+    runFrame();
+    expect(trailIds()).toEqual([]);
+    expect(frames).toHaveLength(0);
+  });
+
+  test('the trail is cancelled when the component unmounts', () => {
+    const clock = createManualClock();
+    const { unmount } = render(<DeckLayers layers={[trail]} clock={clock} />);
+    expect(frames).toHaveLength(1);
+    unmount();
+    expect(frames).toHaveLength(0);
+  });
+});
+
 describe('DeckLayers: layers that do not move', () => {
   const searchArea: LayerDescriptor = {
     kind: 'search-area',

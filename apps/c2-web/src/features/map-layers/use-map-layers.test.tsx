@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
+import { createManualClock } from '../../test/manual-clock';
 import { createStaticIncidentStore } from '../../test/static-incident-store';
 import { P1, P2, position } from '../../test/fixture-builders';
 import {
@@ -9,7 +10,11 @@ import {
   UiStateProvider,
   type UiStore,
 } from '../../shared/ui-state/ui-state';
-import { IncidentStoreProvider } from '../incident-state';
+import {
+  createSelectedTrackStore,
+  IncidentStoreProvider,
+  SelectedTrackProvider,
+} from '../incident-state';
 import { LAYER_IDS } from './model/layer-descriptors';
 import { LEGEND } from './model/legend';
 import { useLayerLegend, useMapLayers } from './use-map-layers';
@@ -127,5 +132,48 @@ describe('useLayerLegend (S1-09 AC 2)', () => {
         'participant-lost-contact',
       ]),
     );
+  });
+});
+
+describe('the glowing trail follows the selection (S6U-09 AC 1 and order)', () => {
+  const point = (lon: number, lat: number) =>
+    ({
+      lon,
+      lat,
+      status: 'used',
+      deviceTime: '2026-11-25T08:00:00.000Z',
+      horizontalAccuracyM: 5,
+    }) as never;
+
+  test('selecting loads that participant track and draws it before the reference points; deselecting stops loading', async () => {
+    const { wrapper, uiStore } = setup();
+    const getTracks = vi.fn(() =>
+      Promise.resolve({
+        tracks: [{ participationId: P1, points: [point(35, 31), point(35.1, 31)] }],
+        nextFromTime: '2026-11-25T08:10:00.000Z',
+      }),
+    );
+    const clock = createManualClock(0);
+    const selected = createSelectedTrackStore({ client: { getTracks } as never, clock });
+    const withTrack = ({ children }: { children: ReactNode }) => (
+      <SelectedTrackProvider selectedTrackStore={selected}>
+        {wrapper({ children })}
+      </SelectedTrackProvider>
+    );
+    const { result } = renderHook(() => useMapLayers().map((l) => l.id), { wrapper: withTrack });
+    expect(getTracks).not.toHaveBeenCalled();
+
+    act(() => uiStore.actions.select(participantTarget(P1)));
+    await vi.waitFor(() => expect(result.current).toContain('selected-trail'));
+    expect((getTracks.mock.calls as unknown as unknown[][][])[0]?.[1]).toEqual({
+      participationId: [P1],
+    });
+    expect(result.current.indexOf('selected-trail')).toBeLessThan(
+      result.current.indexOf('reference-points'),
+    );
+
+    act(() => uiStore.actions.select(undefined));
+    expect(result.current).not.toContain('selected-trail');
+    expect(clock.pending()).toBe(0);
   });
 });
