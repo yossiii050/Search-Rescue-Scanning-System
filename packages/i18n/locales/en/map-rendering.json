@@ -43,5 +43,10 @@
   },
   "error": {
     "unavailable": "The map cannot be displayed on this device. The participant list and the rest of the screen still work."
+  },
+  "drone": {
+    "label": "Drone view – in future development",
+    "altitude": "Altitude",
+    "heading": "Heading"
   }
 }

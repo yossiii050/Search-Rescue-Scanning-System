@@ -1,0 +1,49 @@
+.root {
+  position: relative;
+  inline-size: 100%;
+  block-size: 100%;
+  overflow: hidden;
+  border-radius: var(--radius-2);
+  background: var(--color-bg);
+}
+
+.viewfinder {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  pointer-events: none;
+  fill: none;
+  stroke: var(--color-text);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+  opacity: 0.7;
+}
+
+.readouts {
+  position: absolute;
+  inset-block-start: 2.5rem;
+  inset-inline-start: var(--space-2);
+  display: flex;
+  gap: var(--space-3);
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.label {
+  position: absolute;
+  inset-block-start: var(--space-2);
+  inset-inline-start: var(--space-2);
+  max-inline-size: calc(100% - 4rem);
+  margin: 0;
+  padding-block: var(--space-1);
+  padding-inline: var(--space-2);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-1);
+  background: var(--glass-bg-strong);
+  color: var(--color-text);
+  font-size: 0.75rem;
+  pointer-events: none;
+}
