@@ -1,10 +1,10 @@
 # ADR-0014: Two Telemetry Message Classes: Routine (Batched) and Priority (Immediate)
 
-| Field   | Value                                                                                                         |
-| ------- | ------------------------------------------------------------------------------------------------------------- |
-| Status  | **Accepted** (records a decision made in ConOps §4.7 and SRS Area 5)                                          |
-| Date    | 2026-11-25                                                                                                    |
-| Decider | Yossi (Product Owner)                                                                                         |
+| Field | Value |
+|---|---|
+| Status | **Accepted** (records a decision made in ConOps §4.7 and SRS Area 5) |
+| Date | 2026-11-25 |
+| Decider | Yossi (Product Owner) |
 | Related | conops §4.7, §10 item 2; FR-504, FR-505, FR-508, FR-509, FR-811; NFR-102, NFR-103, NFR-303, NFR-501; ADR-0005 |
 
 ## Context
@@ -13,11 +13,11 @@ Battery life is the key constraint in the field (conops §3.4): continuous trans
 
 ## Options
 
-| Option                                                                   | Pros                                      | Cons                                                             |
-| ------------------------------------------------------------------------ | ----------------------------------------- | ---------------------------------------------------------------- |
-| A. Single channel, frequent uploads                                      | Simple                                    | High battery use; critical events still wait for the next upload |
-| B. Single channel, batched uploads                                       | Saves battery                             | Critical events delayed by the upload interval                   |
-| C. Two classes: routine batched + priority immediate, in both directions | Battery saving and fast critical delivery | Two code paths with different retry and storage rules            |
+| Option | Pros | Cons |
+|---|---|---|
+| A. Single channel, frequent uploads | Simple | High battery use; critical events still wait for the next upload |
+| B. Single channel, batched uploads | Saves battery | Critical events delayed by the upload interval |
+| C. Two classes: routine batched + priority immediate, in both directions | Battery saving and fast critical delivery | Two code paths with different retry and storage rules |
 
 ## Decision
 

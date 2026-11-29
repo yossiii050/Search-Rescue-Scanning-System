@@ -1,10 +1,10 @@
 # ADR-0010: Mobile Framework: React Native with Expo (Development Builds)
 
-| Field   | Value                                                                                                                                                                                                                 |
-| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Status  | **Accepted** (amended 2026-11-25: spike fallback, §6)                                                                                                                                                                 |
-| Date    | 2026-11-25                                                                                                                                                                                                            |
-| Decider | Yossi (Product Owner)                                                                                                                                                                                                 |
+| Field | Value |
+|---|---|
+| Status | **Accepted** (amended 2026-11-25: spike fallback, §6) |
+| Date | 2026-11-25 |
+| Decider | Yossi (Product Owner) |
 | Related | ADR-0004, ADR-0005, ADR-0008, ADR-0011, ADR-0012; vision CON-1, CON-4, CON-5, CON-6, A-5, A-6, R-2, R-3; FR-304, FR-505, FR-508, FR-515, FR-1008–1012; NFR-301, NFR-303, NFR-501, NFR-502, NFR-606, NFR-905, NFR-1001 |
 
 ## Context
@@ -19,11 +19,11 @@
 
 ## Options
 
-| Option                                             | Pros                                                                                                                                                                                                                                                                                                                                                                                   | Cons                                                                                                                                                                                                                                                                            |
-| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A. React Native + Expo (development builds)        | Shares TypeScript with the C2 (generated contracts, i18n resources, domain logic); official SignalR JS client; background location through expo-location + TaskManager on Android and iOS; SQLite for the buffer; expected (to be verified) that a development client installed once on the iPhone receives JS updates over the LAN from Windows without rebuilding, which reduces R-3 | Known background-location limitations (on Android, the expo-location background task does not survive swipe-to-kill); a custom native module may be needed, and its Swift code compiles only in CI; the leading commercial location plugin needs a paid Android release licence |
-| B. Flutter                                         | Rich UI and performance; good Codemagic support                                                                                                                                                                                                                                                                                                                                        | Dart, no code sharing with the C2; community SignalR client; hot reload on a physical iPhone requires a Mac, so every change means a CI build and re-sideload; leading background-location plugin is paid (A-5)                                                                 |
-| C. Native (Kotlin + Swift) or Kotlin Multiplatform | Full control and maximum background reliability                                                                                                                                                                                                                                                                                                                                        | Two codebases for a solo developer; Swift development without a Mac (no Xcode, no debugger) is impractical; effectively conflicts with CON-1 and CON-5                                                                                                                          |
+| Option | Pros | Cons |
+|---|---|---|
+| A. React Native + Expo (development builds) | Shares TypeScript with the C2 (generated contracts, i18n resources, domain logic); official SignalR JS client; background location through expo-location + TaskManager on Android and iOS; SQLite for the buffer; expected (to be verified) that a development client installed once on the iPhone receives JS updates over the LAN from Windows without rebuilding, which reduces R-3 | Known background-location limitations (on Android, the expo-location background task does not survive swipe-to-kill); a custom native module may be needed, and its Swift code compiles only in CI; the leading commercial location plugin needs a paid Android release licence |
+| B. Flutter | Rich UI and performance; good Codemagic support | Dart, no code sharing with the C2; community SignalR client; hot reload on a physical iPhone requires a Mac, so every change means a CI build and re-sideload; leading background-location plugin is paid (A-5) |
+| C. Native (Kotlin + Swift) or Kotlin Multiplatform | Full control and maximum background reliability | Two codebases for a solo developer; Swift development without a Mac (no Xcode, no debugger) is impractical; effectively conflicts with CON-1 and CON-5 |
 
 .NET MAUI was excluded earlier (vision A-6, R-3).
 

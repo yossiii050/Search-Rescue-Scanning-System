@@ -1,10 +1,10 @@
 # ADR-0006: Database and Geospatial Storage: PostgreSQL + PostGIS, NetTopologySuite for Computation
 
-| Field   | Value                                                                                                                      |
-| ------- | -------------------------------------------------------------------------------------------------------------------------- |
-| Status  | **Accepted**                                                                                                               |
-| Date    | 2026-11-25                                                                                                                 |
-| Decider | Yossi (Product Owner)                                                                                                      |
+| Field | Value |
+|---|---|
+| Status | **Accepted** |
+| Date | 2026-11-25 |
+| Decider | Yossi (Product Owner) |
 | Related | ADR-0002, ADR-0004; vision CON-2; FR-506, FR-601–608, FR-615, FR-904, FR-1006; NFR-202, NFR-203, NFR-403, NFR-801, NFR-804 |
 
 ## Context
@@ -17,11 +17,11 @@
 
 ## Options
 
-| Option                                                                       | Pros                                                                                                                                                                                                       | Cons                                                                                                                                    |
-| ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| A. PostgreSQL + PostGIS for all services                                     | One technology; PostGIS is the GIS standard; NetTopologySuite + EF Core (Npgsql) well supported in .NET; native time partitioning for telemetry; fully open source; table-level GRANTs enforce append-only | Very high volumes require partition and retention design (sufficient for NFR-202)                                                       |
-| B. PostgreSQL + PostGIS, plus a dedicated time-series database for telemetry | Built for very large telemetry volumes                                                                                                                                                                     | Another technology to operate and learn, without a proven need; some TimescaleDB features are not under Apache 2.0                      |
-| C. SQL Server                                                                | Familiar; built-in spatial types                                                                                                                                                                           | Express limited to 10 GB per database; paid production licensing as the project grows (CON-2); weaker spatial capabilities than PostGIS |
+| Option | Pros | Cons |
+|---|---|---|
+| A. PostgreSQL + PostGIS for all services | One technology; PostGIS is the GIS standard; NetTopologySuite + EF Core (Npgsql) well supported in .NET; native time partitioning for telemetry; fully open source; table-level GRANTs enforce append-only | Very high volumes require partition and retention design (sufficient for NFR-202) |
+| B. PostgreSQL + PostGIS, plus a dedicated time-series database for telemetry | Built for very large telemetry volumes | Another technology to operate and learn, without a proven need; some TimescaleDB features are not under Apache 2.0 |
+| C. SQL Server | Familiar; built-in spatial types | Express limited to 10 GB per database; paid production licensing as the project grows (CON-2); weaker spatial capabilities than PostGIS |
 
 ## Decision
 

@@ -1,10 +1,10 @@
 # ADR-0011: Location Source Abstraction and Simulator Design
 
-| Field   | Value                                                                                                                                                                                              |
-| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Status  | **Accepted**                                                                                                                                                                                       |
-| Date    | 2026-11-25                                                                                                                                                                                         |
-| Decider | Yossi (Product Owner)                                                                                                                                                                              |
+| Field | Value |
+|---|---|
+| Status | **Accepted** |
+| Date | 2026-11-25 |
+| Decider | Yossi (Product Owner) |
 | Related | Project principle "location source abstraction"; ADR-0002, ADR-0004, ADR-0010; vision C-3, C-4, §8.2, §9.3; FR-501, FR-502, FR-507, FR-513, FR-514; NFR-403, NFR-803, NFR-1101, NFR-1104, NFR-1105 |
 
 ## Context
@@ -18,34 +18,30 @@
 
 ## Options
 
-| Option                                                                                                                                                                                     | Pros                                                                                                                                                                      | Cons                                                                |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| A. The public contract is the only abstraction                                                                                                                                             | Simple; satisfies NFR-1101                                                                                                                                                | Hardware that cannot speak HTTPS/JSON is not supported              |
-| B. Adapter plugins inside `telemetry`                                                                                                                                                      | New hardware enters in one place                                                                                                                                          | Every new format changes a core service; hurts NFR-803 and NFR-1104 |
-| C. Two layers: the canonical contract is the abstraction; a separate `source-gateway` with adapters for devices that cannot speak it; a `LocationProvider` interface inside the mobile app | `telemetry` never changes for new hardware; "dumb" hardware supported without breaking the principle; the phone can switch between internal GNSS and an external receiver | An extra layer, built only when such hardware arrives               |
+| Option | Pros | Cons |
+|---|---|---|
+| A. The public contract is the only abstraction | Simple; satisfies NFR-1101 | Hardware that cannot speak HTTPS/JSON is not supported |
+| B. Adapter plugins inside `telemetry` | New hardware enters in one place | Every new format changes a core service; hurts NFR-803 and NFR-1104 |
+| C. Two layers: the canonical contract is the abstraction; a separate `source-gateway` with adapters for devices that cannot speak it; a `LocationProvider` interface inside the mobile app | `telemetry` never changes for new hardware; "dumb" hardware supported without breaking the principle; the phone can switch between internal GNSS and an external receiver | An extra layer, built only when such hardware arrives |
 
 ## Decision
 
 **Option C.**
 
 ### 1. Canonical contract (the scanner interface)
-
 - `LocationReport` (routine channel) and `PriorityEvent` (priority channel), specified in `docs/icd/` and `contracts/` (ADR-0004), are the scanner interface.
 - Every report identifies `sourceType` (open catalog: `phone`, `simulator`, future types) and `precisionClass`.
 - Every source, whatever its type, submits through the same `telemetry` endpoints and is processed identically (FR-501).
 
 ### 2. Source gateway (future)
-
 - Devices that cannot speak the canonical contract connect to a separate `source-gateway` service. Per-protocol adapters translate their data into canonical reports and submit them through the public `telemetry` API.
 - The gateway is **not built in MVP**. It is introduced by its own ADR when the first such device is promoted from the backlog.
 
 ### 3. Mobile app
-
 - `LocationProvider` (internal interface): emits position samples with accuracy and timestamps. Initial implementation: device GNSS (ADR-0010). Future: external Bluetooth GNSS receiver.
 - `TelemetryPipeline`: receives samples from the active provider, buffers, batches, uploads, and handles the downlink. It does not know where samples come from.
 
 ### 4. Simulator
-
 - **Process:** one .NET 10 service runs N simulated sources, each with its own `sourceId`.
 - **Control:** a control API, protected by the `simulation.manage` capability, to launch, configure, and stop simulated searchers (FR-513). Only Exercise-mode incidents are accepted.
 - **Participation:** the simulator creates simulated participations through the public `operations` API, as Trained participants marked simulated (FR-513 AC 3, AC 5).

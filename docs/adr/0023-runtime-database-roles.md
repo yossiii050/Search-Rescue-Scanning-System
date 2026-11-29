@@ -1,10 +1,10 @@
 # ADR-0023: Runtime Database Roles
 
-| Field   | Value                                                                                                       |
-| ------- | ----------------------------------------------------------------------------------------------------------- |
-| Status  | **Accepted** (decided by the architect on the Product Owner's delegation, Sprint 5 planning, 2026-11-27)    |
-| Date    | 2026-11-27                                                                                                  |
-| Decider | Yossi (Product Owner), delegated to the architect                                                           |
+| Field   | Value |
+| ------- | ----- |
+| Status  | **Accepted** (decided by the architect on the Product Owner's delegation, Sprint 5 planning, 2026-11-27) |
+| Date    | 2026-11-27 |
+| Decider | Yossi (Product Owner), delegated to the architect |
 | Related | ADR-0006, ADR-0012, ADR-0019, ADR-0021, ADR-0022; FR-115 AC 2, FR-904, FR-1007 AC 2; NFR-605; OQ-032; DD-10 |
 
 ## Context
@@ -15,9 +15,9 @@
 
 ## Options
 
-| Option                                                     | Pros                                                                       | Cons                                                            |
-| ---------------------------------------------------------- | -------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| A. Triggers only                                           | No deployment change                                                       | Owner can bypass; AC not met                                    |
+| Option | Pros | Cons |
+| ------ | ---- | ---- |
+| A. Triggers only | No deployment change | Owner can bypass; AC not met |
 | B. Owner role for migrations, runtime role for the service | Least privilege; append-only enforced by grants, triggers as a second line | Two credentials per database; migrations become a separate step |
 
 ## Decision

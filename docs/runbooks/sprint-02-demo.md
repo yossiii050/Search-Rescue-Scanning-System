@@ -1,11 +1,11 @@
 # Sprint 1 and Sprint 2 Demo Runbook (S2-24)
 
-| Field        | Value                                                                                                                           |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------- |
-| Task         | S2-24 (#63, extends S1-14 #15 and S2-20 #60)                                                                                    |
-| Demo scripts | [sprint-01.md](../backlog/sprint-01.md) §2 (recorded feed) and [sprint-02.md](../backlog/sprint-02.md) §4 (live feed)           |
-| Audience     | Product Owner or any developer starting from a clean checkout                                                                   |
-| Time         | Part 1 (Sprint 1 recorded feed): ~5 min setup, ~3 min run · Part 2 (Sprint 2 live feed): ~5 min first Compose build, ~5 min run |
+| Field | Value |
+| --- | --- |
+| Task | S2-24 (#63, extends S1-14 #15 and S2-20 #60) |
+| Demo scripts | [sprint-01.md](../backlog/sprint-01.md) §2 (recorded feed) and [sprint-02.md](../backlog/sprint-02.md) §4 (live feed) |
+| Audience | Product Owner or any developer starting from a clean checkout |
+| Time | Part 1 (Sprint 1 recorded feed): ~5 min setup, ~3 min run · Part 2 (Sprint 2 live feed): ~5 min first Compose build, ~5 min run |
 
 This runbook covers both demos end to end from a clean checkout:
 
@@ -16,13 +16,13 @@ This runbook covers both demos end to end from a clean checkout:
 
 ## 1. Prerequisites and Windows Notes
 
-| Item                           | Used by         | Requirement                                                                                                                                                                                                       |
-| ------------------------------ | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Node.js 22                     | Part 1 & Part 2 | `node -v` must print `v22.x` (`.nvmrc`)                                                                                                                                                                           |
-| Git                            | Part 1 & Part 2 | Clean clone of the repository                                                                                                                                                                                     |
-| Chrome (or Chromium)           | Part 1 & Part 2 | Hardware acceleration on (`chrome://gpu` shows WebGL "Hardware accelerated")                                                                                                                                      |
-| Internet access in the browser | Part 1 & Part 2 | Map vector tiles and terrain DEM come from hosted OpenFreeMap and Mapterhorn (DD-1, `docs/research/map-sources.md`; accepted for synthetic exercises only, OQ-012)                                                |
-| Docker & Docker Compose v2.30+ | Part 2 only     | Needed for `--wait` with the one-shot `db-init` container. Ports `5000` (edge gateway), `5173` (C2), `5432` (PostgreSQL), `4222` & `8222` (NATS), `18888` & `4317` (Aspire Dashboard) must be free on `127.0.0.1` |
+| Item | Used by | Requirement |
+| --- | --- | --- |
+| Node.js 22 | Part 1 & Part 2 | `node -v` must print `v22.x` (`.nvmrc`) |
+| Git | Part 1 & Part 2 | Clean clone of the repository |
+| Chrome (or Chromium) | Part 1 & Part 2 | Hardware acceleration on (`chrome://gpu` shows WebGL "Hardware accelerated") |
+| Internet access in the browser | Part 1 & Part 2 | Map vector tiles and terrain DEM come from hosted OpenFreeMap and Mapterhorn (DD-1, `docs/research/map-sources.md`; accepted for synthetic exercises only, OQ-012) |
+| Docker & Docker Compose v2.30+ | Part 2 only | Needed for `--wait` with the one-shot `db-init` container. Ports `5000` (edge gateway), `5173` (C2), `5432` (PostgreSQL), `4222` & `8222` (NATS), `18888` & `4317` (Aspire Dashboard) must be free on `127.0.0.1` |
 
 ### Windows Notes
 
@@ -65,12 +65,12 @@ Note (S2-18, ICD-002 §6): `MockFeed` automatically rebases all fixture timestam
 
 ### 2.2 Fixture options and incident URL
 
-| Scenario                                   | Command options for `npx sar-fixture-gen`                                       |
-| ------------------------------------------ | ------------------------------------------------------------------------------- |
-| Default demo (40 searchers, 30 min, Negev) | `--out apps/c2-web/public/fixtures/demo.json`                                   |
-| 50 searchers, 60 minutes                   | `--count 50 --duration-min 60 --out apps/c2-web/public/fixtures/demo.json`      |
-| Custom center or radius                    | `--center 31.7,35.2 --radius-m 800 --out apps/c2-web/public/fixtures/demo.json` |
-| Different deterministic walk               | `--seed other-name --out apps/c2-web/public/fixtures/demo.json`                 |
+| Scenario | Command options for `npx sar-fixture-gen` |
+| --- | --- |
+| Default demo (40 searchers, 30 min, Negev) | `--out apps/c2-web/public/fixtures/demo.json` |
+| 50 searchers, 60 minutes | `--count 50 --duration-min 60 --out apps/c2-web/public/fixtures/demo.json` |
+| Custom center or radius | `--center 31.7,35.2 --radius-m 800 --out apps/c2-web/public/fixtures/demo.json` |
+| Different deterministic walk | `--seed other-name --out apps/c2-web/public/fixtures/demo.json` |
 
 All generator options are documented in [`tools/fixture-gen/README.md`](../../tools/fixture-gen/README.md). With the default seed (`42`), the incident ID is always `abaff4db-13f0-4382-9254-b965b2f84827`, so the incident URL is:
 
@@ -88,15 +88,15 @@ node -e "console.log(require('./apps/c2-web/public/fixtures/demo.json').snapshot
 
 Open the incident URL in Chrome (`1440×900` or larger) and follow the steps of [sprint-01.md](../backlog/sprint-01.md) §2:
 
-| #   | Action                                                                                                                                           | Expected observation                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Open `http://localhost:5173/incidents/abaff4db-13f0-4382-9254-b965b2f84827`                                                                      | The orange **EXERCISE** banner ("Exercise incident: this is not a real operation") is permanently visible under the header (FR-217) and cannot be dismissed. The home page (`/`) has no banner. The stream health indicator in the header shows **Live**. ![Sprint 1 overview](img/01-overview.png)                                                                                                                                                 |
-| 2   | Drag with left mouse button to pan; drag with right mouse button (or `Shift` + arrow keys) to rotate and tilt; scroll wheel (or `+`/`-`) to zoom | Dark 3D terrain with relief when tilted (FR-701). Layer checkboxes in the legend toggle the search area, reference points, and participants independently (FR-702).                                                                                                                                                                                                                                                                                 |
-| 3   | Watch the searchers move for ~2 minutes                                                                                                          | 40 simulated searchers glide smoothly inside the yellow search-area circle around the primary reference point diamond, without extrapolating past their last received position (FR-703). About **1 min 43 s** after page load, **Sim-02** stops reporting and transitions from `OK` to **`No comms`** (and its map marker changes to a ring). ![Sprint 1 No comms](img/02-no-comms.png)                                                             |
-| 4a  | Click a searcher marker on the map (or a row in the participant list)                                                                            | The searcher highlights in both the list and on the map, and the slide-in details panel opens with state, communication status, live-ticking "Last update", coordinates, accuracy, and battery (FR-704, FR-308). ![Selected participant](img/03-selected-on-map.png)                                                                                                                                                                                |
-| 4b  | Click **Focus on participant** in the details panel, then click **Focus on the search area**                                                     | **Focus on participant** frames that searcher; **Focus on the search area** frames the entire search-area circle, north-up (FR-711). ![Search area focus](img/04-search-area-focus.png)                                                                                                                                                                                                                                                             |
-| 5   | Select **עברית** in the header language selector                                                                                                 | The entire layout flips to right-to-left (`dir="rtl"`) and all strings switch to Hebrew **without reloading the page** (NFR-1001). Select **English** to return to LTR. ![Hebrew RTL](img/05-hebrew-rtl.png)                                                                                                                                                                                                                                        |
-| 6   | Show the NFR-106 FPS measurement and the mobile spike report                                                                                     | Rendering performance report: [`docs/performance/c2-rendering.md`](../performance/c2-rendering.md) (all 4 scenarios exceed the 60 FPS target on the reference workstation: 115.7–142.9 avg FPS with 50 participants). Mobile feasibility spike report (S1-13 / S2-23): [`spikes/mobile-feasibility/REPORT.md`](../../spikes/mobile-feasibility/REPORT.md) and [`spikes/mobile-feasibility/RUNBOOK.md`](../../spikes/mobile-feasibility/RUNBOOK.md). |
+| # | Action | Expected observation |
+| --- | --- | --- |
+| 1 | Open `http://localhost:5173/incidents/abaff4db-13f0-4382-9254-b965b2f84827` | The orange **EXERCISE** banner ("Exercise incident: this is not a real operation") is permanently visible under the header (FR-217) and cannot be dismissed. The home page (`/`) has no banner. The stream health indicator in the header shows **Live**. ![Sprint 1 overview](img/01-overview.png) |
+| 2 | Drag with left mouse button to pan; drag with right mouse button (or `Shift` + arrow keys) to rotate and tilt; scroll wheel (or `+`/`-`) to zoom | Dark 3D terrain with relief when tilted (FR-701). Layer checkboxes in the legend toggle the search area, reference points, and participants independently (FR-702). |
+| 3 | Watch the searchers move for ~2 minutes | 40 simulated searchers glide smoothly inside the yellow search-area circle around the primary reference point diamond, without extrapolating past their last received position (FR-703). About **1 min 43 s** after page load, **Sim-02** stops reporting and transitions from `OK` to **`No comms`** (and its map marker changes to a ring). ![Sprint 1 No comms](img/02-no-comms.png) |
+| 4a | Click a searcher marker on the map (or a row in the participant list) | The searcher highlights in both the list and on the map, and the slide-in details panel opens with state, communication status, live-ticking "Last update", coordinates, accuracy, and battery (FR-704, FR-308). ![Selected participant](img/03-selected-on-map.png) |
+| 4b | Click **Focus on participant** in the details panel, then click **Focus on the search area** | **Focus on participant** frames that searcher; **Focus on the search area** frames the entire search-area circle, north-up (FR-711). ![Search area focus](img/04-search-area-focus.png) |
+| 5 | Select **עברית** in the header language selector | The entire layout flips to right-to-left (`dir="rtl"`) and all strings switch to Hebrew **without reloading the page** (NFR-1001). Select **English** to return to LTR. ![Hebrew RTL](img/05-hebrew-rtl.png) |
+| 6 | Show the NFR-106 FPS measurement and the mobile spike report | Rendering performance report: [`docs/performance/c2-rendering.md`](../performance/c2-rendering.md) (all 4 scenarios exceed the 60 FPS target on the reference workstation: 115.7–142.9 avg FPS with 50 participants). Mobile feasibility spike report (S1-13 / S2-23): [`spikes/mobile-feasibility/REPORT.md`](../../spikes/mobile-feasibility/REPORT.md) and [`spikes/mobile-feasibility/RUNBOOK.md`](../../spikes/mobile-feasibility/RUNBOOK.md). |
 
 Stop the Vite dev server with `Ctrl+C` before starting Part 2 so port `5173` is free.
 
@@ -231,15 +231,15 @@ docker compose -f deploy/compose/compose.yaml --profile full down    # add --vol
 
 ## 4. Troubleshooting
 
-| Symptom                                                              | Cause and fix                                                                                                                                                                                                                                                                                                                                                       |
-| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `docker compose` cannot connect to the engine on Windows             | Make sure Docker Desktop is running ("Engine running" with WSL 2) and `$env:DOCKER_HOST` (PowerShell) / `$DOCKER_HOST` (Bash) is empty.                                                                                                                                                                                                                             |
-| `docker compose ... --wait` fails on an older Compose version        | Upgrade to Docker Compose v2.30+ (`docker compose version`); `--wait` with the one-shot `db-init` container requires v2.30 or later.                                                                                                                                                                                                                                |
+| Symptom | Cause and fix |
+| --- | --- |
+| `docker compose` cannot connect to the engine on Windows | Make sure Docker Desktop is running ("Engine running" with WSL 2) and `$env:DOCKER_HOST` (PowerShell) / `$DOCKER_HOST` (Bash) is empty. |
+| `docker compose ... --wait` fails on an older Compose version | Upgrade to Docker Compose v2.30+ (`docker compose version`); `--wait` with the one-shot `db-init` container requires v2.30 or later. |
 | C2 header indicator stays on **Reconnecting** or **Failed** (Part 2) | Check container health with `docker compose -f deploy/compose/compose.yaml --profile full ps` and inspect logs with `docker compose -f deploy/compose/compose.yaml --profile full logs edge-gateway realtime-gateway`. Also open the C2 via `http://localhost:5173` (not `http://127.0.0.1:5173`) so the browser `Origin` matches `Sar:EdgeGateway:AllowedOrigins`. |
-| `demo.mjs open` fails with `ECONNREFUSED`                            | The Compose stack is not up yet, or `SAR_EDGE_URL` does not point to `http://localhost:5000`.                                                                                                                                                                                                                                                                       |
-| Part 1 shows "The incident cannot be shown" or a `VITE_FEED` error   | Check that `apps/c2-web/.env.local` exists (copied from `.env.example` with `VITE_FEED=mock`) and `apps/c2-web/public/fixtures/demo.json` was generated (§2.1).                                                                                                                                                                                                     |
-| The map canvas is gray or has no 3D relief                           | The browser cannot reach the hosted OpenFreeMap (`https://tiles.openfreemap.org/planet`) or Mapterhorn tile sources (DD-1).                                                                                                                                                                                                                                         |
-| Inspect backend traces, structured logs, and metrics (Part 2)        | Open the Aspire Dashboard at `http://localhost:18888`.                                                                                                                                                                                                                                                                                                              |
+| `demo.mjs open` fails with `ECONNREFUSED` | The Compose stack is not up yet, or `SAR_EDGE_URL` does not point to `http://localhost:5000`. |
+| Part 1 shows "The incident cannot be shown" or a `VITE_FEED` error | Check that `apps/c2-web/.env.local` exists (copied from `.env.example` with `VITE_FEED=mock`) and `apps/c2-web/public/fixtures/demo.json` was generated (§2.1). |
+| The map canvas is gray or has no 3D relief | The browser cannot reach the hosted OpenFreeMap (`https://tiles.openfreemap.org/planet`) or Mapterhorn tile sources (DD-1). |
+| Inspect backend traces, structured logs, and metrics (Part 2) | Open the Aspire Dashboard at `http://localhost:18888`. |
 
 ---
 

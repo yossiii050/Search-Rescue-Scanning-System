@@ -1,11 +1,11 @@
 # ADR-NNNN: Title
 
-| Field   | Value                                                         |
-| ------- | ------------------------------------------------------------- |
-| Status  | **Proposed** (Proposed, Accepted, Superseded by ADR-XXXX)     |
-| Date    | YYYY-MM-DD                                                    |
-| Decider | Yossi (Product Owner)                                         |
-| Related | SRS IDs, vision items, related ADRs, deferred decision (DD-n) |
+| Field   | Value                                                                  |
+| ------- | ---------------------------------------------------------------------- |
+| Status  | **Proposed** (Proposed, Accepted, Superseded by ADR-XXXX)              |
+| Date    | YYYY-MM-DD                                                             |
+| Decider | Yossi (Product Owner)                                                  |
+| Related | SRS IDs, vision items, related ADRs, deferred decision (DD-n)          |
 
 ## Context
 

@@ -1,10 +1,10 @@
 # ADR-0009: 3D Map Engine: MapLibre GL JS + deck.gl
 
-| Field   | Value                                                                                                                                                                          |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Status  | **Accepted**                                                                                                                                                                   |
-| Date    | 2026-11-25                                                                                                                                                                     |
-| Decider | Yossi (Product Owner)                                                                                                                                                          |
+| Field | Value |
+|---|---|
+| Status | **Accepted** |
+| Date | 2026-11-25 |
+| Decider | Yossi (Product Owner) |
 | Related | ADR-0008; vision C-1, C-2, G-5, A-4, R-4, CON-2, §9.3; research conclusions (3D is functional); FR-701–703, FR-707, FR-711, FR-610, FR-614; NFR-105, NFR-106, NFR-107, NFR-904 |
 
 ## Context
@@ -19,11 +19,11 @@
 
 ## Options
 
-| Option                      | Pros                                                                                                                                                                                                                                          | Cons                                                                                                                                                                                                                  |
-| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A. CesiumJS                 | True 3D globe with geodetic accuracy; strong for altitude, drones, and time-dynamic replay; Apache 2.0                                                                                                                                        | The cinematic dark style takes more work; free terrain requires Cesium ion Community (non-commercial) or self-prepared quantized-mesh; lower performance for frequently updated ground-clamped polygons; heavy bundle |
-| B. MapLibre GL JS + deck.gl | Styled dark vector maps are MapLibre's strength (R-4); free terrain from raster DEM tiles (Mapterhorn); globe and tilt; deck.gl renders many tracks, polygons, and animated icons on the GPU, including trail effects; open source (BSD, MIT) | 2.5D: terrain and pitch, not a full 3D globe. True-altitude tracks are drawn as deck.gl layers. Two libraries to learn                                                                                                |
-| C. MapLibre GL JS only      | Simple; one dependency                                                                                                                                                                                                                        | Performance and effects limited for live coverage polygons and many animated points, which weakens G-5                                                                                                                |
+| Option | Pros | Cons |
+|---|---|---|
+| A. CesiumJS | True 3D globe with geodetic accuracy; strong for altitude, drones, and time-dynamic replay; Apache 2.0 | The cinematic dark style takes more work; free terrain requires Cesium ion Community (non-commercial) or self-prepared quantized-mesh; lower performance for frequently updated ground-clamped polygons; heavy bundle |
+| B. MapLibre GL JS + deck.gl | Styled dark vector maps are MapLibre's strength (R-4); free terrain from raster DEM tiles (Mapterhorn); globe and tilt; deck.gl renders many tracks, polygons, and animated icons on the GPU, including trail effects; open source (BSD, MIT) | 2.5D: terrain and pitch, not a full 3D globe. True-altitude tracks are drawn as deck.gl layers. Two libraries to learn |
+| C. MapLibre GL JS only | Simple; one dependency | Performance and effects limited for live coverage polygons and many animated points, which weakens G-5 |
 
 ## Decision
 

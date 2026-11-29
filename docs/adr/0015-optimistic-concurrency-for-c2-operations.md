@@ -1,10 +1,10 @@
 # ADR-0015: Optimistic Concurrency for C2 Operations
 
-| Field   | Value                                                                             |
-| ------- | --------------------------------------------------------------------------------- |
-| Status  | **Accepted** (records a decision made in ConOps §10 and SRS FR-709)               |
-| Date    | 2026-11-25                                                                        |
-| Decider | Yossi (Product Owner)                                                             |
+| Field | Value |
+|---|---|
+| Status | **Accepted** (records a decision made in ConOps §10 and SRS FR-709) |
+| Date | 2026-11-25 |
+| Decider | Yossi (Product Owner) |
 | Related | conops OS-06.5, DM-09, §10 item 3; FR-403 AC 3, FR-708, FR-709; NFR-104; ADR-0004 |
 
 ## Context
@@ -13,11 +13,11 @@ Several C2 operators work on the same incident at once (OS-06.5). An action base
 
 ## Options
 
-| Option                                                                                                    | Pros                                          | Cons                                                                          |
-| --------------------------------------------------------------------------------------------------------- | --------------------------------------------- | ----------------------------------------------------------------------------- |
-| A. Last write wins                                                                                        | Simple                                        | Silently overwrites a colleague's action; violates FR-709                     |
-| B. Pessimistic locking (operator locks an entity while editing)                                           | No conflicts                                  | Locks held by idle or disconnected operators block others during an emergency |
-| C. Optimistic concurrency: every command carries the version it was based on; a stale version is rejected | No blocking; conflicts detected and explained | Clients must send versions and handle rejections                              |
+| Option | Pros | Cons |
+|---|---|---|
+| A. Last write wins | Simple | Silently overwrites a colleague's action; violates FR-709 |
+| B. Pessimistic locking (operator locks an entity while editing) | No conflicts | Locks held by idle or disconnected operators block others during an emergency |
+| C. Optimistic concurrency: every command carries the version it was based on; a stale version is rejected | No blocking; conflicts detected and explained | Clients must send versions and handle rejections |
 
 ## Decision
 

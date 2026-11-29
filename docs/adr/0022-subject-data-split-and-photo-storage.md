@@ -1,10 +1,10 @@
 # ADR-0022: Subject Data Split and Photo Storage
 
-| Field   | Value                                                                                                                                                                                                                       |
-| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Status  | **Accepted** (decided by the architect on the Product Owner's delegation, Sprint 5 planning, 2026-11-27)                                                                                                                    |
-| Date    | 2026-11-27                                                                                                                                                                                                                  |
-| Decider | Yossi (Product Owner), delegated to the architect                                                                                                                                                                           |
+| Field   | Value |
+| ------- | ----- |
+| Status  | **Accepted** (decided by the architect on the Product Owner's delegation, Sprint 5 planning, 2026-11-27) |
+| Date    | 2026-11-27 |
+| Decider | Yossi (Product Owner), delegated to the architect |
 | Related | ADR-0002, ADR-0003, ADR-0006, ADR-0013, ADR-0016, ADR-0021, ADR-0023; ICD-004 v0.4, ICD-006 v0.1; FR-208, FR-209, FR-210, FR-214, FR-705, FR-1001, FR-1006, FR-1007, FR-1011; NFR-701, NFR-702; architecture §6.2, §6.6, §9 |
 
 ## Context
@@ -19,25 +19,24 @@
 
 **Sensitive data path**
 
-| Option                                                                                                                                                              | Pros                                                                  | Cons                                                                                                                                  |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| A. The C2 reads and writes sensitive fields directly at `subject-vault` (through the edge gateway); the vault learns subjects and incidents from `sar.operations.*` | `operations` never handles sensitive values; separation is structural | Eventual consistency between creating a subject and writing its sensitive fields                                                      |
-| B. `operations` proxies all subject calls to the vault                                                                                                              | One API for the C2; synchronous consistency                           | Sensitive values pass through `operations` (memory, logs, request tracing), weakening FR-1006; synchronous coupling (ADR-0002 rule 2) |
+| Option | Pros | Cons |
+| ------ | ---- | ---- |
+| A. The C2 reads and writes sensitive fields directly at `subject-vault` (through the edge gateway); the vault learns subjects and incidents from `sar.operations.*` | `operations` never handles sensitive values; separation is structural | Eventual consistency between creating a subject and writing its sensitive fields |
+| B. `operations` proxies all subject calls to the vault | One API for the C2; synchronous consistency | Sensitive values pass through `operations` (memory, logs, request tracing), weakening FR-1006; synchronous coupling (ADR-0002 rule 2) |
 
 **Photo storage**
 
-| Option                                                                                   | Pros                                                                               | Cons                                                               |
-| ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| A. PostgreSQL `bytea` in the `operations` database, separate table, behind `IPhotoStore` | No new infrastructure; transactional with the subject; backed up with the database | Database size grows with photos (bounded: a few per incident)      |
-| B. S3-compatible object store in Compose                                                 | Standard for blobs; scales                                                         | New service, credentials, license review, backup of a second store |
-| C. Files on a Docker volume                                                              | Simple                                                                             | No transactions, separate backup, path handling                    |
+| Option | Pros | Cons |
+| ------ | ---- | ---- |
+| A. PostgreSQL `bytea` in the `operations` database, separate table, behind `IPhotoStore` | No new infrastructure; transactional with the subject; backed up with the database | Database size grows with photos (bounded: a few per incident) |
+| B. S3-compatible object store in Compose | Standard for blobs; scales | New service, credentials, license review, backup of a second store |
+| C. Files on a Docker volume | Simple | No transactions, separate backup, path handling |
 
 ## Decision
 
 **Sensitive data path: Option A. Photo storage: Option A.**
 
 ### Subject split
-
 1. `operations` owns the subject aggregate: `subjectId`, `incidentId`, `displayLabel` (required, "Unknown" allowed), name, age, general description, clothing, equipment, circumstances of disappearance, photo reference, resolution (`outcome`, `outcomeText`, `resolvedAt`), `version`. It publishes `sar.operations.subject-upserted.v1` with the non-sensitive state (ICD-004 v0.4).
 2. `subject-vault` owns `sensitiveBackground` and `contacts` per `subjectId`, with their own `version` (ADR-0015). No other service stores them, and no event carries them.
 3. The C2 calls `GET`/`PUT /v1/subjects/{subjectId}/sensitive` on `subject-vault` through the edge gateway (ICD-006). Reads require `subjects.sensitive.view`, writes `subjects.manage`; both are scoped by the incident mode (qualifier E, ICD-005 §3).
@@ -49,11 +48,9 @@
 9. Responses that carry sensitive fields are sent with `Cache-Control: no-store`. The C2 keeps them only while the panel is open (sprint-05 S5-16).
 
 ### Visibility tiers (FR-1001)
-
 10. The field-to-tier mapping is configuration in `operations` (initial mapping of FR-1001). Tier capabilities: `subjects.view.basic` (photo, first name, age, general description, display label, resolution), `subjects.view.extended` (also clothing, equipment, circumstances). `operations` builds every API response and snapshot at the caller's tier (every C2 role holds `subjects.view.extended`); bus events, which go only to services, carry the extended tier, and `realtime-gateway` forwards them only to C2 connections. Field devices (Sprint 8) receive the tier of the user. A subject's `resolution` (outcome) is returned only to holders of `c2.view` (A-SRS-18, FR-809).
 
 ### Photo
-
 11. One photo per subject, stored by `operations` behind `IPhotoStore`; implementation in MVP: a `subject_photos` table (`bytea`) in the `operations` database.
 12. Upload: `PUT /v1/subjects/{subjectId}/photo` with the raw image body, `image/jpeg`, `image/png`, or `image/webp`, at most 5 MB (`413 photo.too-large`, `415 photo.unsupported-type`, `422 photo.undecodable`). The service decodes and re-encodes the image as JPEG (quality 85), scaled to at most 1024 px on the long side, which drops all metadata (EXIF, XMP, ICC); orientation is applied before re-encoding. Library: SkiaSharp (MIT).
 13. Download: `GET /v1/subjects/{subjectId}/photo` with `subjects.view.basic`, `Cache-Control: private, max-age=300`, `ETag` = photo version. A photo can be replaced or removed (`DELETE`) while the incident is open (FR-209); a closed incident is read-only (FR-214 AC 1), so its photos stay (FR-1011).

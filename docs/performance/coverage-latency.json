@@ -25,7 +25,10 @@
     "last": 22.908623770379837,
     "lastLowAccuracySharePct": 0
   },
-  "domCoverageSummary": ["22.9% (estimate)", "0.0% (estimate)"],
+  "domCoverageSummary": [
+    "22.9% (estimate)",
+    "0.0% (estimate)"
+  ],
   "resyncCount": 0,
   "pageErrors": [],
   "requiredP95Ms": 5000,

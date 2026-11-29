@@ -1,12 +1,12 @@
 # Sprint 3 Demo Runbook (S3-19)
 
-| Field       | Value                                                                                  |
-| ----------- | -------------------------------------------------------------------------------------- |
-| Task        | S3-19 (#106)                                                                           |
-| Demo script | [sprint-03.md](../backlog/sprint-03.md) §4                                             |
-| Builds on   | [sprint-02-demo.md](sprint-02-demo.md) (prerequisites, Windows notes, troubleshooting) |
-| Audience    | Product Owner or any developer starting from a clean checkout                          |
-| Time        | ~5 min first Compose build, ~10 min run                                                |
+| Field | Value |
+| --- | --- |
+| Task | S3-19 (#106) |
+| Demo script | [sprint-03.md](../backlog/sprint-03.md) §4 |
+| Builds on | [sprint-02-demo.md](sprint-02-demo.md) (prerequisites, Windows notes, troubleshooting) |
+| Audience | Product Owner or any developer starting from a clean checkout |
+| Time | ~5 min first Compose build, ~10 min run |
 
 What this demo shows: the C2 map displays **swept-area coverage** (the tracks of the simulated searchers widened by the sweep width), the coverage summary (search-area coverage %, low-accuracy share), the gaps layer (uncovered part of the search area), and the raw-track view with excluded reports and segments flagged. Every coverage display is marked as an **estimate** (FR-610). Path: `simulator` → `telemetry` → NATS → `coverage` → NATS → `realtime-gateway` → C2 (ADR-0018).
 
@@ -34,16 +34,16 @@ The orange **EXERCISE** banner is visible and the stream indicator shows **Live*
 
 Run the injection commands in a second terminal while the C2 is open. Searcher numbers are the 1-based numbers of `demo.mjs status`.
 
-| #   | Action                                                                                                                                    | Expected observation                                                                                                                                                                                                                                             |
-| --- | ----------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2   | Watch the map for about a minute. Show the numbers with `node tools/demo/src/demo.mjs coverage`.                                          | Covered areas spread along the searchers' lanes. The **Coverage summary** panel shows the search-area coverage %, rising, with the low-accuracy share and the **Estimate** badge. Overlapping coverage does not look darker.                                     |
-| 3   | In the layer legend, turn on **Uncovered part of the search area**.                                                                       | The uncovered part of the search area is drawn and shrinks as coverage grows. The layer toggles independently of **Coverage**.                                                                                                                                   |
-| 4   | `node tools/demo/src/demo.mjs degrade 1 30 15`, then `node tools/demo/src/demo.mjs degrade 1 80 15`                                       | 30 m accuracy: searcher 1's new coverage appears in the **Covered with low accuracy** style and the low-accuracy share rises. 80 m: no new coverage for searcher 1.                                                                                              |
-| 5a  | `node tools/demo/src/demo.mjs burst 2 40 10` and `node tools/demo/src/demo.mjs jump 3 500`                                                | No coverage is added by searcher 2 during the burst or by the jump of searcher 3.                                                                                                                                                                                |
-| 5b  | Turn on **Raw tracks** in the legend (or select the searcher first), and show `node tools/demo/src/demo.mjs tracks 2` and `... tracks 3`. | The raw tracks load only now (nothing is requested while the toggle is off). Searcher 2 shows **Over-foot-speed segment**, searcher 3 shows **Excluded: impossible jump**, searcher 1 shows **Excluded: poor accuracy** reports. The legend explains the styles. |
-| 6   | `node tools/demo/src/demo.mjs sweep-width 40`                                                                                             | New coverage is 40 m wide; earlier coverage keeps its width. `demo.mjs coverage` lists items by sweep width (20 and 40).                                                                                                                                         |
-| 7   | `node tools/demo/src/demo.mjs pause 4`, wait 3 minutes, then `node tools/demo/src/demo.mjs resume 4`                                      | Searcher 4's status goes to **No comms** and its coverage stops growing. After the resume the buffered reports fill in the missing strip.                                                                                                                        |
-| 8   | NFR-105 measurement                                                                                                                       | Pending: [docs/performance/coverage-latency.md](../performance/coverage-latency.md) is delivered by S3-18 (#105). Until it is merged, this step is not demonstrable.                                                                                             |
+| # | Action | Expected observation |
+| --- | --- | --- |
+| 2 | Watch the map for about a minute. Show the numbers with `node tools/demo/src/demo.mjs coverage`. | Covered areas spread along the searchers' lanes. The **Coverage summary** panel shows the search-area coverage %, rising, with the low-accuracy share and the **Estimate** badge. Overlapping coverage does not look darker. |
+| 3 | In the layer legend, turn on **Uncovered part of the search area**. | The uncovered part of the search area is drawn and shrinks as coverage grows. The layer toggles independently of **Coverage**. |
+| 4 | `node tools/demo/src/demo.mjs degrade 1 30 15`, then `node tools/demo/src/demo.mjs degrade 1 80 15` | 30 m accuracy: searcher 1's new coverage appears in the **Covered with low accuracy** style and the low-accuracy share rises. 80 m: no new coverage for searcher 1. |
+| 5a | `node tools/demo/src/demo.mjs burst 2 40 10` and `node tools/demo/src/demo.mjs jump 3 500` | No coverage is added by searcher 2 during the burst or by the jump of searcher 3. |
+| 5b | Turn on **Raw tracks** in the legend (or select the searcher first), and show `node tools/demo/src/demo.mjs tracks 2` and `... tracks 3`. | The raw tracks load only now (nothing is requested while the toggle is off). Searcher 2 shows **Over-foot-speed segment**, searcher 3 shows **Excluded: impossible jump**, searcher 1 shows **Excluded: poor accuracy** reports. The legend explains the styles. |
+| 6 | `node tools/demo/src/demo.mjs sweep-width 40` | New coverage is 40 m wide; earlier coverage keeps its width. `demo.mjs coverage` lists items by sweep width (20 and 40). |
+| 7 | `node tools/demo/src/demo.mjs pause 4`, wait 3 minutes, then `node tools/demo/src/demo.mjs resume 4` | Searcher 4's status goes to **No comms** and its coverage stops growing. After the resume the buffered reports fill in the missing strip. |
+| 8 | NFR-105 measurement | Pending: [docs/performance/coverage-latency.md](../performance/coverage-latency.md) is delivered by S3-18 (#105). Until it is merged, this step is not demonstrable. |
 
 Language check (optional): switch to **עברית** in the header. The summary and legend switch to Hebrew and the layout flips to RTL without a reload.
 
@@ -62,12 +62,12 @@ docker compose -f deploy/compose/compose.yaml --profile full down    # add --vol
 
 See [sprint-02-demo.md](sprint-02-demo.md) §4. Additionally:
 
-| Symptom                                                      | Cause and fix                                                                                                        |
-| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
-| The summary shows "Coverage is not available for this feed." | The C2 runs on a fixture without coverage (`VITE_FEED=mock`); use the live feed.                                     |
-| Coverage appears in chunks, about a minute behind            | The compose `coverage` service uses one-minute buckets (`Sar__Coverage__BucketSeconds`); items are final per bucket. |
-| `demo.mjs coverage` prints "gaps not computed yet"           | Gaps are published at most every 5 s; wait and repeat.                                                               |
-| `No run yet`                                                 | Run `up` first; the state is in `tools/demo/.last-run.json`.                                                         |
+| Symptom | Cause and fix |
+| --- | --- |
+| The summary shows "Coverage is not available for this feed." | The C2 runs on a fixture without coverage (`VITE_FEED=mock`); use the live feed. |
+| Coverage appears in chunks, about a minute behind | The compose `coverage` service uses one-minute buckets (`Sar__Coverage__BucketSeconds`); items are final per bucket. |
+| `demo.mjs coverage` prints "gaps not computed yet" | Gaps are published at most every 5 s; wait and repeat. |
+| `No run yet` | Run `up` first; the state is in `tools/demo/.last-run.json`. |
 
 ## 7. Verification Record
 
