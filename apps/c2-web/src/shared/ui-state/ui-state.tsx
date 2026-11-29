@@ -44,6 +44,8 @@ export interface UiState {
   topDown: boolean;
   /** The drone-view teaser window is open (design §3.8); it is not persisted. */
   droneOpen: boolean;
+  /** The chat dock is expanded (design §3.5); kept for the session, not persisted. */
+  chatExpanded: boolean;
 }
 
 interface CameraRequest {
@@ -73,6 +75,8 @@ export interface UiActions {
   setTopDown(topDown: boolean): void;
   /** Open or close the drone-view teaser window. */
   setDroneOpen(open: boolean): void;
+  /** Expand or collapse the chat dock. */
+  setChatExpanded(expanded: boolean): void;
   /** Collapse the side panel. */
   closePanel(): void;
   /** Clear incident-scoped UI state (selection, camera requests, active polygon draft) when switching incidents (FR-710). */
@@ -96,6 +100,7 @@ export function createUiStore(): UiStore {
     panelOpen: false,
     topDown: false,
     droneOpen: false,
+    chatExpanded: true,
   }));
   return {
     store,
@@ -166,6 +171,11 @@ export function createUiStore(): UiStore {
       },
       setTopDown(topDown) {
         store.setState((state) => (state.topDown === topDown ? state : { ...state, topDown }));
+      },
+      setChatExpanded(expanded) {
+        store.setState((state) =>
+          state.chatExpanded === expanded ? state : { ...state, chatExpanded: expanded },
+        );
       },
       setDroneOpen(open) {
         store.setState((state) =>

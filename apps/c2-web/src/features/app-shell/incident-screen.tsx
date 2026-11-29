@@ -11,6 +11,7 @@ import {
 import { readChromePadding } from './chrome-padding';
 import { initialViewFor } from './incident-view';
 import { useIncidentSelector, selectIncident } from '../incident-state';
+import { ChatDock } from './chat-dock';
 import { DroneWindow } from './drone-window';
 import { FloatingParticipantCard, type AnchorPoint } from './floating-card';
 import { IncidentRail } from './incident-rail';
@@ -162,7 +163,10 @@ export function IncidentScreen() {
           <IncidentRail registerItem={registerItem} />
         </GlassPanel>
         <TopBar />
-        {droneOpen ? <DroneWindow center={droneView.center} zoom={droneView.zoom} /> : null}
+        <div className={styles.endStack}>
+          <ChatDock />
+          {droneOpen ? <DroneWindow center={droneView.center} zoom={droneView.zoom} /> : null}
+        </div>
         <FloatingParticipantCard
           registerAnchor={registerAnchor}
           getChromePadding={getChromePadding}

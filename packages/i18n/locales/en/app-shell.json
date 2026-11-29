@@ -65,5 +65,11 @@
     "soon": "Soon",
     "title": "Drone view",
     "close": "Close the drone view"
+  },
+  "chat": {
+    "title": "Chat",
+    "expand": "Expand the chat",
+    "collapse": "Collapse the chat",
+    "empty": "Messaging will appear here"
   }
 }
