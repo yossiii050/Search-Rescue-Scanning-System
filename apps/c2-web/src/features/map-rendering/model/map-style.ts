@@ -9,6 +9,11 @@ export const VECTOR_SOURCE_ID = 'base';
 export const TERRAIN_SOURCE_ID = 'terrain-dem';
 export const HILLSHADE_SOURCE_ID = 'hillshade-dem';
 
+/** Buildings appear from this zoom (neighborhood level) and are fully drawn one level later (design §4.2). */
+export const BUILDINGS_MIN_ZOOM = 14;
+export const BUILDINGS_FULL_ZOOM = 15;
+export const BUILDINGS_OPACITY = 0.85;
+
 /** Vertical exaggeration of the 3D terrain: modest, so cliffs and wadis read without distorting slopes. */
 export const TERRAIN_EXAGGERATION = 1.4;
 
@@ -34,7 +39,7 @@ export function labelExpression(language: string): TextField {
  * The dark operational style (ADR-0009, FR-701): a compact style of our own over the OpenMapTiles
  * schema, with 3D terrain and hillshading from two raster-dem sources (one for the terrain mesh, one
  * for the shading, as MapLibre recommends). Layer order is fixed here: land, shading, water, roads,
- * labels, so overlays added later sit above the shading and below nothing they must not hide.
+ * buildings (design §4.6), labels, so overlays added later sit above the shading and below nothing they must not hide.
  */
 export function buildMapStyle({ sources, language, color }: MapStyleInput): StyleSpecification {
   const label = labelExpression(language);
@@ -144,6 +149,38 @@ export function buildMapStyle({ sources, language, color }: MapStyleInput): Styl
       ),
       road('road-major', ['primary', 'trunk'], '--map-road-major', 2.5),
       road('road-motorway', ['motorway'], '--map-road-motorway', 3),
+      {
+        id: 'buildings',
+        type: 'fill-extrusion',
+        source: VECTOR_SOURCE_ID,
+        'source-layer': 'building',
+        minzoom: BUILDINGS_MIN_ZOOM,
+        paint: {
+          // Dark sides, lighter roofs of taller buildings: "lit from above". Height and base come from
+          // the tile schema (OpenMapTiles); a building without OSM height gets the schema default.
+          'fill-extrusion-color': [
+            'interpolate',
+            ['linear'],
+            ['get', 'render_height'],
+            0,
+            color('--map-building'),
+            60,
+            color('--map-building-top'),
+          ],
+          'fill-extrusion-height': ['get', 'render_height'],
+          'fill-extrusion-base': ['get', 'render_min_height'],
+          'fill-extrusion-vertical-gradient': true,
+          'fill-extrusion-opacity': [
+            'interpolate',
+            ['linear'],
+            ['zoom'],
+            BUILDINGS_MIN_ZOOM,
+            0,
+            BUILDINGS_FULL_ZOOM,
+            BUILDINGS_OPACITY,
+          ],
+        },
+      },
       {
         id: 'label-water',
         type: 'symbol',
