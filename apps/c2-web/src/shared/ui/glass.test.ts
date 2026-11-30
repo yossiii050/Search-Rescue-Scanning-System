@@ -15,3 +15,20 @@ describe('glass mode (design §2.3)', () => {
     expect(initialGlass(() => ({ matches: false }))).toBe('on');
   });
 });
+
+describe('the session glass mode (S6U-13 AC 3)', () => {
+  test('setGlassMode sets data-glass on the document root and notifies subscribers', async () => {
+    const { setGlassMode, getGlassMode, subscribeGlass } = await import('./glass');
+    const seen: string[] = [];
+    const unsubscribe = subscribeGlass(() => seen.push(getGlassMode()));
+    setGlassMode('off');
+    expect(document.documentElement.dataset.glass).toBe('off');
+    setGlassMode('on');
+    expect(document.documentElement.dataset.glass).toBeUndefined();
+    expect(seen).toEqual(['off', 'on']);
+    unsubscribe();
+    setGlassMode('off');
+    expect(seen).toEqual(['off', 'on']);
+    setGlassMode('on');
+  });
+});

@@ -4,7 +4,15 @@ export { Card, type CardProps } from './card';
 export { CrossFade, type CrossFadeProps } from './cross-fade';
 export { Dialog, type DialogProps } from './dialog';
 export { slideFrom, documentDirection, type Side } from './direction';
-export { applyGlass, initialGlass, type GlassMode } from './glass';
+export {
+  applyGlass,
+  getGlassMode,
+  initialGlass,
+  setGlassMode,
+  startGlass,
+  subscribeGlass,
+  type GlassMode,
+} from './glass';
 export { durationSeconds, prefersReducedMotion } from './motion-tokens';
 export { GlassPanel, type GlassPanelProps } from './glass-panel';
 export { ICON_NAMES, Icon, type IconName, type IconProps } from './icon';

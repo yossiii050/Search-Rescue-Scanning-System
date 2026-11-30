@@ -1,4 +1,4 @@
-import { Link, Outlet, useMatch } from 'react-router';
+import { Link, Outlet, useLocation, useMatch } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { MotionProvider } from '../../shared/ui';
 import { RequireCapability, UserMenu } from '../auth';
@@ -11,6 +11,7 @@ export function ShellLayout() {
   const { t } = useTranslation();
   // The incident screen has no header: its rail and floating strip carry these controls (design §3).
   const onIncidentScreen = useMatch('/incidents/:incidentId') !== null;
+  const location = useLocation();
   return (
     <MotionProvider>
       <a className={styles.skip} href="#content">
@@ -36,7 +37,10 @@ export function ShellLayout() {
         </header>
       )}
       <main id="content" tabIndex={-1}>
-        <Outlet />
+        {/* Keyed by path: a route change fades in (design §3.7); reduced motion turns the fade off. */}
+        <div key={location.pathname} className={styles.routeFade}>
+          <Outlet />
+        </div>
       </main>
     </MotionProvider>
   );

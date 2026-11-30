@@ -205,7 +205,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       "callbackError": {
         "title": "Sign-in could not be completed",
         "body": "The sign-in response could not be verified. Please try signing in again."
-      }
+      },
+      "glassEffects": "Glass effects"
     },
     "codes": {
       "action": {
@@ -1443,7 +1444,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       "callbackError": {
         "title": "לא ניתן להשלים את ההתחברות",
         "body": "לא ניתן היה לאמת את תשובת ההתחברות. נסה להתחבר שוב."
-      }
+      },
+      "glassEffects": "אפקטים זכוכית"
     },
     "codes": {
       "action": {

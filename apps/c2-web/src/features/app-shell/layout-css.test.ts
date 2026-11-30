@@ -35,3 +35,14 @@ describe('the inline-end stack never runs into the map controls (S6U-12 AC 3)', 
     expect(css('drone-window.module.css')).toMatch(/\.window\s*\{[^}]*position:\s*relative/);
   });
 });
+
+// Page transitions (S6U-13 AC 1 and 2): a route change fades in with --duration-slow; reduced motion removes it.
+describe('route transitions (S6U-13)', () => {
+  test('the content fades in with the slow duration token, and reduced motion removes the animation', () => {
+    const shell = css('shell-layout.module.css');
+    expect(shell).toMatch(/\.routeFade\s*\{[^}]*animation:\s*route-fade var\(--duration-slow\)/);
+    expect(shell).toMatch(
+      /@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.routeFade\s*\{\s*animation:\s*none;/,
+    );
+  });
+});
