@@ -23,8 +23,7 @@ import {
 } from '../model/team-rules';
 import { TeamMemberRow } from './team-member-row';
 import styles from './teams.module.css';
-import { EmptyState } from '../../../shared/ui';
-import { Badge } from '../../../shared/ui';
+import { Badge, EmptyState } from '../../../shared/ui';
 
 type ActiveForm = 'rename' | 'leader' | 'invite' | 'add-member' | undefined;
 

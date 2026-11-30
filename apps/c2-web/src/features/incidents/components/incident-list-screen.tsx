@@ -203,7 +203,7 @@ export function IncidentListScreen({ renderMapPicker }: IncidentListScreenProps)
                           <span className={styles.mono}>{incident.incidentId}</span>
                         </td>
                         <td>
-                          <Badge tone={isExercise ? 'accent' : 'neutral'}>{modeLabel}</Badge>
+                          <Badge tone={isExercise ? 'warning' : 'neutral'}>{modeLabel}</Badge>
                         </td>
                         <td>
                           <Badge>{stateLabel}</Badge>

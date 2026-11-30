@@ -22,8 +22,7 @@ import {
 } from '../model/task-assignment-rules';
 import { formatTaskCommandError } from '../model/task-validation';
 import styles from './tasks.module.css';
-import { EmptyState } from '../../../shared/ui';
-import { Badge } from '../../../shared/ui';
+import { Badge, EmptyState } from '../../../shared/ui';
 
 interface TaskAssignmentsSectionProps {
   readonly task: IncidentTask;

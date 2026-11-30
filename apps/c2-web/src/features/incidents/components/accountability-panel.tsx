@@ -13,8 +13,7 @@ import {
 } from '../../incident-state';
 import { AccountabilityMarkForm } from './accountability-mark-form';
 import styles from './incidents.module.css';
-import { EmptyState } from '../../../shared/ui';
-import { Badge } from '../../../shared/ui';
+import { Badge, EmptyState } from '../../../shared/ui';
 
 /**
  * Unaccounted participants list (FR-212, ICD-004 §1.11 & §1.14, S6-23). Joins each
