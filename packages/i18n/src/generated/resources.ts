@@ -1445,7 +1445,7 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "title": "לא ניתן להשלים את ההתחברות",
         "body": "לא ניתן היה לאמת את תשובת ההתחברות. נסה להתחבר שוב."
       },
-      "glassEffects": "אפקטים זכוכית"
+      "glassEffects": "אפקטי זכוכית"
     },
     "codes": {
       "action": {
