@@ -12,6 +12,7 @@ import {
 } from '../model/incident-list';
 import { Dialog } from '../../../shared/ui';
 import styles from './incidents.module.css';
+import { EmptyState } from '../../../shared/ui';
 
 export interface MapPickerRenderProps {
   readonly point: { lat: number; lon: number } | undefined;
@@ -178,7 +179,7 @@ export function NewIncidentDialog({
               })}
             </p>
           ) : (
-            <p className={styles.muted}>{t('incidents:new.pickOnMapHint')}</p>
+            <EmptyState>{t('incidents:new.pickOnMapHint')}</EmptyState>
           )}
           <div className={styles.fieldRow}>
             <div className={styles.field}>

@@ -22,6 +22,8 @@ import {
 } from '../model/task-assignment-rules';
 import { formatTaskCommandError } from '../model/task-validation';
 import styles from './tasks.module.css';
+import { EmptyState } from '../../../shared/ui';
+import { Badge } from '../../../shared/ui';
 
 interface TaskAssignmentsSectionProps {
   readonly task: IncidentTask;
@@ -144,7 +146,7 @@ export function TaskAssignmentsSection({ task, canManage }: TaskAssignmentsSecti
       </h4>
 
       {task.assignments.length === 0 ? (
-        <p className={styles.muted}>{t('tasks:assignments.empty')}</p>
+        <EmptyState>{t('tasks:assignments.empty')}</EmptyState>
       ) : (
         <ul className={styles.list}>
           {assignmentRows.map(({ assignment, stateLabel }) => {
@@ -161,7 +163,7 @@ export function TaskAssignmentsSection({ task, canManage }: TaskAssignmentsSecti
                       )
                     </span>
                   </span>
-                  <span className={styles.badge}>{stateLabel}</span>
+                  <Badge>{stateLabel}</Badge>
                 </div>
                 <p className={styles.hint}>
                   {t('tasks:assignments.assignedAt', {
@@ -288,7 +290,7 @@ export function TaskAssignmentsSection({ task, canManage }: TaskAssignmentsSecti
               </div>
             </>
           ) : (
-            <p className={styles.muted}>{t('tasks:assignments.assign.noEligible')}</p>
+            <EmptyState>{t('tasks:assignments.assign.noEligible')}</EmptyState>
           )}
         </div>
       ) : null}

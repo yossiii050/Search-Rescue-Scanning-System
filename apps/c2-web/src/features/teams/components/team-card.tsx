@@ -23,6 +23,8 @@ import {
 } from '../model/team-rules';
 import { TeamMemberRow } from './team-member-row';
 import styles from './teams.module.css';
+import { EmptyState } from '../../../shared/ui';
+import { Badge } from '../../../shared/ui';
 
 type ActiveForm = 'rename' | 'leader' | 'invite' | 'add-member' | undefined;
 
@@ -229,7 +231,7 @@ export function TeamCard({
             {isLeaderMissing ? (
               <span className={styles.warningBadge}>{t('teams:overview.leaderMissingBadge')}</span>
             ) : null}
-            <span className={styles.badge}>{supervisionLabel}</span>
+            <Badge>{supervisionLabel}</Badge>
           </span>
         </div>
 
@@ -357,7 +359,7 @@ export function TeamCard({
         {activeForm === 'leader' ? (
           <form className={styles.formBox} onSubmit={handleLeaderSubmit}>
             {eligibleLeaders.length === 0 ? (
-              <p className={styles.muted}>{t('teams:actions.noEligibleLeaders')}</p>
+              <EmptyState>{t('teams:actions.noEligibleLeaders')}</EmptyState>
             ) : (
               <>
                 <label htmlFor={leaderSelectId} className={styles.label}>
@@ -415,7 +417,7 @@ export function TeamCard({
         {activeForm === 'invite' ? (
           <form className={styles.formBox} onSubmit={handleInviteSubmit}>
             {eligibleInvitees.length === 0 ? (
-              <p className={styles.muted}>{t('teams:actions.noEligibleInvitees')}</p>
+              <EmptyState>{t('teams:actions.noEligibleInvitees')}</EmptyState>
             ) : (
               <>
                 <label htmlFor={inviteSelectId} className={styles.label}>
@@ -491,7 +493,7 @@ export function TeamCard({
             {t('teams:overview.membersHeading', { count: members.length })}
           </h4>
           {members.length === 0 ? (
-            <p className={styles.muted}>{t('teams:overview.noMembers')}</p>
+            <EmptyState>{t('teams:overview.noMembers')}</EmptyState>
           ) : (
             <ul className={styles.list}>
               {members.map((member) => (

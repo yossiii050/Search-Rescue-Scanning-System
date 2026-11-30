@@ -8,6 +8,7 @@ import { isTaskEditable } from '../model/task-validation';
 import { TaskAssignmentsSection } from './task-assignments-section';
 import { TaskEditForm } from './task-edit-form';
 import styles from './tasks.module.css';
+import { Badge } from '../../../shared/ui';
 
 interface TaskDetailsCardProps {
   readonly task: IncidentTask;
@@ -45,7 +46,7 @@ export function TaskDetailsCard({ task, canManage, onTaskUpdated }: TaskDetailsC
           {task.name}
         </h3>
         <div className={styles.badges}>
-          <span className={styles.badge}>{stateLabel}</span>
+          <Badge>{stateLabel}</Badge>
           {task.extendsBeyondSearchArea ? (
             <span className={styles.warningBadge}>{t('tasks:details.beyondSearchAreaBadge')}</span>
           ) : null}

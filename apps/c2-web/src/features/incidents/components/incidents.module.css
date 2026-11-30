@@ -302,3 +302,8 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* A row of the incident list is a link target: it shows the hover state of a list row (design §3.2). */
+.table tbody tr:hover {
+  background: var(--glass-bg-strong);
+}
