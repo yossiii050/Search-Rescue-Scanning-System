@@ -4,6 +4,7 @@
   flex-direction: column;
   inline-size: 320px;
   block-size: 360px;
+  flex: none;
   max-block-size: 60vb;
   pointer-events: auto;
 }

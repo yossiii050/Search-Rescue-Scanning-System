@@ -46,3 +46,12 @@ describe('route transitions (S6U-13)', () => {
     );
   });
 });
+
+// The end stack scrolls instead of squeezing its windows (the drone window and the dock keep their size).
+describe('the inline-end stack keeps its windows at full size', () => {
+  test('the drone window and the dock do not shrink in the column', () => {
+    expect(css('drone-window.module.css')).toMatch(/\.window\s*\{[^}]*flex:\s*none/);
+    expect(css('chat-dock.module.css')).toMatch(/\.dock\s*\{[^}]*flex:\s*none/);
+    expect(css('incident-screen.module.css')).toMatch(/\.endStack\s*\{[^}]*inline-size:\s*420px/);
+  });
+});
