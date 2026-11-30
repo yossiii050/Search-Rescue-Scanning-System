@@ -6,7 +6,6 @@
   /* The end stack scrolls instead of squeezing the window (OQ-049). */
   flex: none;
   max-inline-size: 100%;
-  max-block-size: 40vb;
   padding: var(--space-1);
   position: relative;
   pointer-events: auto;
