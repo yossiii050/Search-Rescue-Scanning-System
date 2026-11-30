@@ -3,6 +3,7 @@ export { CountBadge, type CountBadgeProps } from './count-badge';
 export { Card, type CardProps } from './card';
 export { CrossFade, type CrossFadeProps } from './cross-fade';
 export { Dialog, type DialogProps } from './dialog';
+export { EmptyState, type EmptyStateProps } from './empty-state';
 export { slideFrom, documentDirection, type Side } from './direction';
 export {
   applyGlass,

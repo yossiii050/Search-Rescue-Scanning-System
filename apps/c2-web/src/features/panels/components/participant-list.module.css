@@ -109,14 +109,6 @@
   gap: var(--space-1) var(--space-2);
 }
 
-.badge,
-.stateBadge {
-  padding-inline: var(--space-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-1);
-  font-size: var(--font-size-1);
-}
-
 .overlayWarning {
   padding-inline: var(--space-1);
   border-radius: var(--radius-1);

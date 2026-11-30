@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useHasCapability } from '../../auth';
 import { describeCommandError, useCommandsClock, useSubjectVaultClient } from '../../commands';
 import styles from './subjects-panel.module.css';
+import { EmptyState } from '../../../shared/ui';
 
 const MAX_CONTACTS = 10;
 const RETRY_DELAY_MS = 250;
@@ -209,7 +210,7 @@ export function SubjectSensitiveSection({
           <div>
             <span className={styles.label}>{t('panels:subjects.sensitive.contactsLabel')}</span>
             {contacts.length === 0 ? (
-              <p className={styles.muted}>{t('panels:subjects.sensitive.noContacts')}</p>
+              <EmptyState>{t('panels:subjects.sensitive.noContacts')}</EmptyState>
             ) : (
               <ul className={styles.list}>
                 {contacts.map((contact, idx) => (

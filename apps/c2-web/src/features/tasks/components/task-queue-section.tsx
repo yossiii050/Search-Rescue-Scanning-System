@@ -4,6 +4,7 @@ import { formatAgo, formatPercent } from '../../../shared/lib/format';
 import { useNow } from '../../../shared/lib/use-now';
 import { selectTaskCoverageById, selectTaskQueue, useIncidentSelector } from '../../incident-state';
 import styles from './tasks.module.css';
+import { EmptyState } from '../../../shared/ui';
 
 /**
  * C2 task queue (FR-409): tasks that need attention, oldest first, each with the reason it is in
@@ -28,7 +29,7 @@ export function TaskQueueSection() {
     <section className={styles.queue} aria-label={t('tasks:queue.title')}>
       <h3 className={styles.sectionTitle}>{t('tasks:queue.title')}</h3>
       {queue.length === 0 ? (
-        <p className={styles.muted}>{t('tasks:queue.empty')}</p>
+        <EmptyState>{t('tasks:queue.empty')}</EmptyState>
       ) : (
         <ul className={styles.list}>
           {rows.map(({ task, entry, reasonLabel }) => {

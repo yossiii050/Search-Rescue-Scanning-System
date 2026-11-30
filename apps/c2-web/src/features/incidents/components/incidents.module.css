@@ -146,13 +146,6 @@
   border: 1px solid var(--color-border);
 }
 
-.badgeExercise {
-  background: var(--color-warning-bg);
-  color: var(--color-warning-text);
-  border-color: var(--color-warning-bg);
-  font-weight: 600;
-}
-
 .badgeSubStatus {
   margin-inline-start: var(--space-2);
   border-color: var(--color-warning-bg);
@@ -301,4 +294,9 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* A row of the incident list shows the hover state of a list row (design §3.2); its name is the link. */
+.table tbody tr:hover {
+  background: var(--glass-bg-strong);
 }
