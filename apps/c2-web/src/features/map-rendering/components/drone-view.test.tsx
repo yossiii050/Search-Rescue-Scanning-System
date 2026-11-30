@@ -9,13 +9,27 @@ const engine = vi.hoisted(() => ({
   props: {} as Record<string, unknown>,
   setBearing: vi.fn(),
 }));
-vi.mock('react-map-gl/maplibre', () => ({
-  Map: (props: Record<string, unknown> & { children?: ReactNode }) => {
-    engine.props = props;
-    return <div data-map>{props.children}</div>;
-  },
-  AttributionControl: () => <span aria-label="map attribution" />,
-}));
+vi.mock('react-map-gl/maplibre', async () => {
+  const React = await import('react');
+  // Like react-map-gl: a control outside a Map throws (the real library reads the map context).
+  const MapContext = React.createContext(false);
+  return {
+    Map: (props: Record<string, unknown> & { children?: ReactNode }) => {
+      engine.props = props;
+      return (
+        <MapContext.Provider value>
+          <div data-map>{props.children}</div>
+        </MapContext.Provider>
+      );
+    },
+    AttributionControl: () => {
+      if (!React.useContext(MapContext)) {
+        throw new Error("Cannot destructure property 'mapLib' of 'object null' as it is null.");
+      }
+      return <span aria-label="map attribution" />;
+    },
+  };
+});
 
 vi.mock('maplibre-gl', () => ({
   getRTLTextPluginStatus: () => 'unavailable',
