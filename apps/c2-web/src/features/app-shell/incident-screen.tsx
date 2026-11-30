@@ -164,8 +164,8 @@ export function IncidentScreen() {
         </GlassPanel>
         <TopBar />
         <div className={styles.endStack}>
-          <ChatDock />
           {droneOpen ? <DroneWindow center={droneView.center} zoom={droneView.zoom} /> : null}
+          <ChatDock />
         </div>
         <FloatingParticipantCard
           registerAnchor={registerAnchor}

@@ -9,6 +9,7 @@ import { describeCommandError, useCommandsClock, useOperationsClient } from '../
 import { filterAndSortIncidents, type IncidentStateFilter } from '../model/incident-list';
 import styles from './incidents.module.css';
 import { NewIncidentDialog, type MapPickerRenderProps } from './new-incident-dialog';
+import { Badge, EmptyState } from '../../../shared/ui';
 
 /** Live refresh interval for the incident list (aligns with NFR-104 propagation budget). */
 export const INCIDENT_LIST_POLL_MS = 5000;
@@ -123,7 +124,7 @@ export function IncidentListScreen({ renderMapPicker }: IncidentListScreenProps)
       ) : null}
 
       {!operations ? (
-        <p className={styles.muted}>{t('app-shell:home.empty')}</p>
+        <EmptyState>{t('app-shell:home.empty')}</EmptyState>
       ) : (
         <>
           <div className={styles.toolbar}>
@@ -170,7 +171,7 @@ export function IncidentListScreen({ renderMapPicker }: IncidentListScreenProps)
               {t('incidents:list.loading')}
             </p>
           ) : visibleItems.length === 0 ? (
-            <p className={styles.muted}>{t('incidents:list.empty')}</p>
+            <EmptyState>{t('incidents:list.empty')}</EmptyState>
           ) : (
             <div className={styles.tableWrap}>
               <table className={styles.table}>
@@ -202,16 +203,10 @@ export function IncidentListScreen({ renderMapPicker }: IncidentListScreenProps)
                           <span className={styles.mono}>{incident.incidentId}</span>
                         </td>
                         <td>
-                          <span
-                            className={[styles.badge, isExercise ? styles.badgeExercise : '']
-                              .filter(Boolean)
-                              .join(' ')}
-                          >
-                            {modeLabel}
-                          </span>
+                          <Badge tone={isExercise ? 'warning' : 'neutral'}>{modeLabel}</Badge>
                         </td>
                         <td>
-                          <span className={styles.badge}>{stateLabel}</span>
+                          <Badge>{stateLabel}</Badge>
                           {subStatusLabel ? (
                             <span className={[styles.badge, styles.badgeSubStatus].join(' ')}>
                               {subStatusLabel}

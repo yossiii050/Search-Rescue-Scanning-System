@@ -15,6 +15,7 @@ import { SubjectPhoto } from './subject-photo';
 import { SubjectResolveForm } from './subject-resolve-form';
 import { SubjectSensitiveSection } from './subject-sensitive-section';
 import styles from './subjects-panel.module.css';
+import { EmptyState } from '../../../shared/ui';
 
 export interface SubjectsPanelProps {
   /** Optional handler invoked when the user clicks the "End search" prompt after all subjects are resolved (FR-210 AC 3). */
@@ -107,7 +108,7 @@ export function SubjectsPanel({ onPromptEndSearch }: SubjectsPanelProps = {}) {
       ) : null}
 
       {renderedSubjects.length === 0 ? (
-        <p className={styles.muted}>{t('panels:subjects.empty')}</p>
+        <EmptyState>{t('panels:subjects.empty')}</EmptyState>
       ) : (
         <ul className={styles.list}>
           {renderedSubjects.map(({ subject, resolutionLabel }) => {

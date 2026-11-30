@@ -9,6 +9,7 @@ import { CRITICAL_BATTERY_PCT } from '../model/participant-filters';
 import styles from './participant-list.module.css';
 import { ParticipantRoleBadges } from './role-badges';
 import { TimeSince } from './time-since';
+import { Badge } from '../../../shared/ui';
 
 /**
  * One participant in the FR-308 list: name, state, overlay statuses, trust level, team name,
@@ -73,10 +74,8 @@ export function ParticipantRow({
           <ParticipantRoleBadges participationId={participationId} />
         </span>
         <span className={styles.badges}>
-          {summary?.isSimulated ? (
-            <span className={styles.badge}>{t('panels:participants.simulated')}</span>
-          ) : null}
-          {stateLabel ? <span className={styles.stateBadge}>{stateLabel}</span> : null}
+          {summary?.isSimulated ? <Badge>{t('panels:participants.simulated')}</Badge> : null}
+          {stateLabel ? <Badge>{stateLabel}</Badge> : null}
         </span>
 
         <span className={styles.meta}>
@@ -109,9 +108,7 @@ export function ParticipantRow({
             // A qualification with a role badge is shown by the badge only (FR-308 keeps the filter).
             .filter(({ code }) => !hasRoleBadge(code))
             .map(({ code, label }) => (
-              <span key={code} className={styles.badge}>
-                {label}
-              </span>
+              <Badge key={code}>{label}</Badge>
             ))}
           {flagItems.map(({ flag, label }) => (
             <span key={flag} className={styles.overlayWarning}>

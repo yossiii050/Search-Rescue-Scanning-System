@@ -12,6 +12,7 @@ import { TaskCreateForm } from './task-create-form';
 import { TaskDetailsCard } from './task-details-card';
 import { TaskQueueSection } from './task-queue-section';
 import styles from './tasks.module.css';
+import { EmptyState } from '../../../shared/ui';
 
 /**
  * Tasks panel (S6-25): area-task creation (FR-401, FR-402 AC 1), beyond-search-area warning,
@@ -86,7 +87,7 @@ export function TasksPanel() {
       <TaskQueueSection />
 
       {visibleTasks.length === 0 ? (
-        <p className={styles.muted}>{t('tasks:empty')}</p>
+        <EmptyState>{t('tasks:empty')}</EmptyState>
       ) : (
         <ul className={styles.list}>
           {visibleTasks.map((task) => (

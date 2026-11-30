@@ -15,6 +15,7 @@ import { EMPTY_LOG_FILTERS, mergeLogEntries, type LogFilters } from '../model/lo
 import { LogEntryRow } from './log-entry-row';
 import { LogManualEntryForm } from './log-manual-entry-form';
 import styles from './event-log-panel.module.css';
+import { EmptyState } from '../../../shared/ui';
 
 const PAGE_LIMIT = 50;
 
@@ -294,7 +295,7 @@ export function EventLogPanel({
           {t('event-log:loading')}
         </p>
       ) : entries.length === 0 ? (
-        <p className={styles.muted}>{t('event-log:empty')}</p>
+        <EmptyState>{t('event-log:empty')}</EmptyState>
       ) : (
         <ul className={styles.list}>
           {entries.map((entry) => (

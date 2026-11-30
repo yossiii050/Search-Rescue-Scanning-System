@@ -2,8 +2,10 @@
 .window {
   inline-size: 420px;
   block-size: 280px;
-  max-inline-size: calc(100% - var(--space-6));
-  max-block-size: 40vb;
+
+  /* The end stack scrolls instead of squeezing the window (OQ-049). */
+  flex: none;
+  max-inline-size: 100%;
   padding: var(--space-1);
   position: relative;
   pointer-events: auto;

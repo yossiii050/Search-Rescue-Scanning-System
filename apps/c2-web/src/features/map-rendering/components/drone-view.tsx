@@ -145,12 +145,13 @@ export function DroneView({ sources, center, zoom, clock = systemClock }: DroneV
           };
           if (!prefersReducedMotion()) frame.current = requestAnimationFrame(tick);
         }}
-      />
-      <AttributionControl
-        compact
-        position="bottom-right"
-        customAttribution={t('map-rendering:attribution.terrain')}
-      />
+      >
+        <AttributionControl
+          compact
+          position="bottom-right"
+          customAttribution={t('map-rendering:attribution.terrain')}
+        />
+      </Map>
       <DroneViewfinder />
       <div className={styles.label}>
         <p>{t('map-rendering:drone.label')}</p>
