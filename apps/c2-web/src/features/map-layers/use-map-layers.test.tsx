@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
+import { createManualClock } from '../../test/manual-clock';
 import { createStaticIncidentStore } from '../../test/static-incident-store';
 import { P1, P2, position } from '../../test/fixture-builders';
 import {
@@ -9,16 +10,26 @@ import {
   UiStateProvider,
   type UiStore,
 } from '../../shared/ui-state/ui-state';
-import { IncidentStoreProvider } from '../incident-state';
+import {
+  createSelectedTrackStore,
+  IncidentStoreProvider,
+  SelectedTrackProvider,
+} from '../incident-state';
 import { LAYER_IDS } from './model/layer-descriptors';
 import { LEGEND } from './model/legend';
 import { useLayerLegend, useMapLayers } from './use-map-layers';
+import { NowProvider } from '../../shared/lib/use-now';
+
+const T0_MS = Date.parse('2026-11-25T08:00:00.000Z');
 
 function setup(incident: 'exercise' | 'loading' = 'exercise') {
   const uiStore: UiStore = createUiStore();
+  const clock = createManualClock(T0_MS);
   const wrapper = ({ children }: { children: ReactNode }) => (
     <IncidentStoreProvider incidentStore={createStaticIncidentStore(incident, 'x')}>
-      <UiStateProvider uiStore={uiStore}>{children}</UiStateProvider>
+      <UiStateProvider uiStore={uiStore}>
+        <NowProvider clock={clock}>{children}</NowProvider>
+      </UiStateProvider>
     </IncidentStoreProvider>
   );
   return { uiStore, wrapper };
@@ -28,18 +39,18 @@ describe('useMapLayers (S1-09 AC 1)', () => {
   test('every layer is on by default, bottom layer first', () => {
     const { wrapper } = setup();
     const { result } = renderHook(() => useMapLayers().map((l) => l.id), { wrapper });
-    expect(result.current).toEqual(['search-area', 'reference-points', 'participants']);
+    expect(result.current).toEqual(['search-area', 'tails', 'reference-points', 'participants']);
   });
 
   test('turning one layer off removes only that layer and turning it on brings it back', () => {
     const { wrapper, uiStore } = setup();
     const { result } = renderHook(() => useMapLayers().map((l) => l.id), { wrapper });
     act(() => uiStore.actions.setLayerVisible('reference-points', false));
-    expect(result.current).toEqual(['search-area', 'participants']);
+    expect(result.current).toEqual(['search-area', 'tails', 'participants']);
     act(() => uiStore.actions.setLayerVisible('search-area', false));
-    expect(result.current).toEqual(['participants']);
+    expect(result.current).toEqual(['tails', 'participants']);
     act(() => uiStore.actions.setLayerVisible('reference-points', true));
-    expect(result.current).toEqual(['reference-points', 'participants']);
+    expect(result.current).toEqual(['tails', 'reference-points', 'participants']);
   });
 
   test('a layer that stays on keeps its descriptor object when another layer is toggled', () => {
@@ -53,7 +64,7 @@ describe('useMapLayers (S1-09 AC 1)', () => {
   test('the layers that need the incident wait for it', () => {
     const { wrapper } = setup('loading');
     const { result } = renderHook(() => useMapLayers().map((l) => l.id), { wrapper });
-    expect(result.current).toEqual(['participants']);
+    expect(result.current).toEqual(['tails', 'participants']);
   });
 });
 
@@ -69,7 +80,9 @@ describe('selection reaches the markers', () => {
       <IncidentStoreProvider
         incidentStore={createStaticIncidentStore('exercise', 'x', participants)}
       >
-        <UiStateProvider uiStore={uiStore}>{children}</UiStateProvider>
+        <UiStateProvider uiStore={uiStore}>
+          <NowProvider clock={createManualClock(T0_MS)}>{children}</NowProvider>
+        </UiStateProvider>
       </IncidentStoreProvider>
     );
     const { result } = renderHook(
@@ -107,6 +120,7 @@ describe('useLayerLegend (S1-09 AC 2)', () => {
       ['coverage-gaps', false],
       ['coverage', true],
       ['tasks', true],
+      ['tails', true],
       ['reference-points', true],
       ['participants', true],
     ]);
@@ -127,5 +141,48 @@ describe('useLayerLegend (S1-09 AC 2)', () => {
         'participant-lost-contact',
       ]),
     );
+  });
+});
+
+describe('the glowing trail follows the selection (S6U-09 AC 1 and order)', () => {
+  const point = (lon: number, lat: number) =>
+    ({
+      lon,
+      lat,
+      status: 'used',
+      deviceTime: '2026-11-25T08:00:00.000Z',
+      horizontalAccuracyM: 5,
+    }) as never;
+
+  test('selecting loads that participant track and draws it before the reference points; deselecting stops loading', async () => {
+    const { wrapper, uiStore } = setup();
+    const getTracks = vi.fn(() =>
+      Promise.resolve({
+        tracks: [{ participationId: P1, points: [point(35, 31), point(35.1, 31)] }],
+        nextFromTime: '2026-11-25T08:10:00.000Z',
+      }),
+    );
+    const clock = createManualClock(0);
+    const selected = createSelectedTrackStore({ client: { getTracks } as never, clock });
+    const withTrack = ({ children }: { children: ReactNode }) => (
+      <SelectedTrackProvider selectedTrackStore={selected}>
+        {wrapper({ children })}
+      </SelectedTrackProvider>
+    );
+    const { result } = renderHook(() => useMapLayers().map((l) => l.id), { wrapper: withTrack });
+    expect(getTracks).not.toHaveBeenCalled();
+
+    act(() => uiStore.actions.select(participantTarget(P1)));
+    await vi.waitFor(() => expect(result.current).toContain('selected-trail'));
+    expect((getTracks.mock.calls as unknown as unknown[][][])[0]?.[1]).toEqual({
+      participationId: [P1],
+    });
+    expect(result.current.indexOf('selected-trail')).toBeLessThan(
+      result.current.indexOf('reference-points'),
+    );
+
+    act(() => uiStore.actions.select(undefined));
+    expect(result.current).not.toContain('selected-trail');
+    expect(clock.pending()).toBe(0);
   });
 });

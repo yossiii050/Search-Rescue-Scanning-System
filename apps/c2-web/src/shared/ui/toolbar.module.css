@@ -1,0 +1,42 @@
+.toolbar {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.toolbar[data-orientation='vertical'] {
+  flex-direction: column;
+}
+
+/* Rail items: 48 px target, bright icon (4.5:1 on the glass, contrast-pairs.json), accent glow when active. */
+.item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 3rem;
+  block-size: 3rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-2);
+  background: transparent;
+  color: var(--color-text);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-base) var(--ease-out),
+    color var(--duration-base) var(--ease-out),
+    box-shadow var(--duration-base) var(--ease-out);
+}
+
+.item:hover {
+  background: var(--glass-border);
+}
+
+.item[aria-pressed='true'] {
+  color: var(--glow-accent);
+  border-color: var(--glow-accent-halo);
+  background: var(--glow-accent-halo);
+  box-shadow: 0 0 12px var(--glow-accent-halo);
+}
+
+.compact {
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+}

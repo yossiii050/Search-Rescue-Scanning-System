@@ -1,13 +1,116 @@
 [
-  { "text": "--color-text", "background": "--color-bg" },
-  { "text": "--color-text", "background": "--color-surface" },
-  { "text": "--color-text", "background": "--color-surface-raised" },
-  { "text": "--color-text-muted", "background": "--color-bg" },
-  { "text": "--color-text-muted", "background": "--color-surface" },
-  { "text": "--color-text-muted", "background": "--color-surface-raised" },
-  { "text": "--color-accent", "background": "--color-bg" },
-  { "text": "--color-accent", "background": "--color-surface" },
-  { "text": "--color-accent", "background": "--color-surface-raised" },
-  { "text": "--color-warning-text", "background": "--color-warning-bg" },
-  { "text": "--color-danger-text", "background": "--color-danger-bg" }
+  {
+    "text": "--color-text",
+    "background": "--color-bg"
+  },
+  {
+    "text": "--color-text",
+    "background": "--color-surface"
+  },
+  {
+    "text": "--color-text",
+    "background": "--color-surface-raised"
+  },
+  {
+    "text": "--color-text-muted",
+    "background": "--color-bg"
+  },
+  {
+    "text": "--color-text-muted",
+    "background": "--color-surface"
+  },
+  {
+    "text": "--color-text-muted",
+    "background": "--color-surface-raised"
+  },
+  {
+    "text": "--color-accent",
+    "background": "--color-bg"
+  },
+  {
+    "text": "--color-accent",
+    "background": "--color-surface"
+  },
+  {
+    "text": "--color-accent",
+    "background": "--color-surface-raised"
+  },
+  {
+    "text": "--color-warning-text",
+    "background": "--color-warning-bg"
+  },
+  {
+    "text": "--color-danger-text",
+    "background": "--color-danger-bg"
+  },
+  {
+    "text": "--color-text",
+    "background": "--glass-bg",
+    "over": ["--map-hillshade-shadow", "--map-label"]
+  },
+  {
+    "text": "--color-text-muted",
+    "background": "--glass-bg",
+    "over": ["--map-hillshade-shadow", "--map-label"]
+  },
+  {
+    "text": "--color-accent",
+    "background": "--glass-bg",
+    "over": ["--map-hillshade-shadow", "--map-label"]
+  },
+  {
+    "text": "--role-medic",
+    "background": "--glass-bg",
+    "over": ["--map-hillshade-shadow", "--map-label"]
+  },
+  {
+    "text": "--role-armed",
+    "background": "--glass-bg",
+    "over": ["--map-hillshade-shadow", "--map-label"]
+  },
+  {
+    "text": "--role-command",
+    "background": "--glass-bg",
+    "over": ["--map-hillshade-shadow", "--map-label"]
+  },
+  {
+    "text": "--color-text",
+    "background": "--glass-bg-strong",
+    "over": ["--map-hillshade-shadow", "--map-label"]
+  },
+  {
+    "text": "--color-text-muted",
+    "background": "--glass-bg-strong",
+    "over": ["--map-hillshade-shadow", "--map-label"]
+  },
+  {
+    "text": "--color-accent",
+    "background": "--glass-bg-strong",
+    "over": ["--map-hillshade-shadow", "--map-label"]
+  },
+  {
+    "text": "--role-medic",
+    "background": "--glass-bg-strong",
+    "over": ["--map-hillshade-shadow", "--map-label"]
+  },
+  {
+    "text": "--role-armed",
+    "background": "--glass-bg-strong",
+    "over": ["--map-hillshade-shadow", "--map-label"]
+  },
+  {
+    "text": "--role-command",
+    "background": "--glass-bg-strong",
+    "over": ["--map-hillshade-shadow", "--map-label"]
+  },
+  {
+    "text": "--glow-accent",
+    "background": "--glass-bg",
+    "over": ["--map-hillshade-shadow", "--map-label"]
+  },
+  {
+    "text": "--glow-accent",
+    "background": "--glass-bg-strong",
+    "over": ["--map-hillshade-shadow", "--map-label"]
+  }
 ]

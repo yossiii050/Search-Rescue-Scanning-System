@@ -10,8 +10,14 @@ import {
   useIncidentStateReader,
 } from '../incident-state';
 import { useMapLayers } from '../map-layers';
-import type { PolygonDrawConfig } from '../map-rendering';
-import { participantTarget, useUiActions, useUiState } from '../../shared/ui-state/ui-state';
+import type { ChromePadding, PolygonDrawConfig } from '../map-rendering';
+import {
+  participantTarget,
+  SEARCH_AREA_TARGET,
+  useUiActions,
+  useUiState,
+} from '../../shared/ui-state/ui-state';
+import type { AnchorPoint } from './floating-card';
 import { resolveFocus } from './focus-target';
 import { initialViewFor } from './incident-view';
 import styles from './screens.module.css';
@@ -22,6 +28,10 @@ const MapCanvas = lazy(() =>
 );
 
 export interface MapViewProps {
+  /** Reads the chrome that covers the map when the camera moves (rail, panel, top bar). */
+  getChromePadding?: (() => ChromePadding) | undefined;
+  /** Receives the screen position of the selected participant on every frame (for the floating card). */
+  onSelectedAnchor?: ((point: AnchorPoint) => void) | undefined;
   /** Optional map-click coordinate picker callback (e.g. placing a new reference point). */
   onMapClick?: ((point: { lat: number; lon: number }) => void) | undefined;
 }
@@ -30,7 +40,7 @@ export interface MapViewProps {
  * The map of the open incident. Connects the incident state to `map-rendering` (conventions §2.2):
  * the first camera comes from the incident, the sources from configuration.
  */
-export function MapView({ onMapClick }: MapViewProps = {}) {
+export function MapView({ onMapClick, getChromePadding, onSelectedAnchor }: MapViewProps = {}) {
   const { t, i18n } = useTranslation();
   const language = i18n.resolvedLanguage ?? i18n.language;
   const incident = useIncidentSelector(selectIncident);
@@ -42,11 +52,22 @@ export function MapView({ onMapClick }: MapViewProps = {}) {
   const hasSearchAreaCap = useHasCapability('incidents.searcharea.edit', scopeMode);
   const sources = useMemo(() => readConfig().map, []);
   const layers = useMapLayers();
-  const { select, completePolygonDraw, cancelPolygonDraw } = useUiActions();
+  const {
+    select,
+    focus: requestFocus,
+    setTopDown,
+    completePolygonDraw,
+    cancelPolygonDraw,
+  } = useUiActions();
+  const topDown = useUiState((state) => state.topDown);
   const activePolygonDraw = useUiState((state) => state.polygonDraw);
   const [editError, setEditError] = useState<string | undefined>(undefined);
   // The camera is the user's after the first view: later incident updates must not move it.
-  const [initialView] = useState(() => (incident ? initialViewFor(incident) : undefined));
+  const [initialView] = useState(() => {
+    if (!incident) return undefined;
+    const view = initialViewFor(incident);
+    return topDown ? { ...view, pitch: 0 } : view;
+  });
   // A request made before this map existed (an earlier incident) is not replayed on it.
   const currentRequestId = useUiState((state) => state.cameraRequest?.id ?? 0);
   const [requestAtMount] = useState(currentRequestId);
@@ -139,6 +160,11 @@ export function MapView({ onMapClick }: MapViewProps = {}) {
           initialView={initialView}
           layers={layers}
           focus={focus}
+          {...(getChromePadding ? { getChromePadding } : {})}
+          topDown={topDown}
+          {...(onSelectedAnchor ? { onSelectedAnchor } : {})}
+          onTopDownChange={setTopDown}
+          onFrameSearchArea={() => requestFocus(SEARCH_AREA_TARGET)}
           onSelect={(participationId) => {
             select(participationId === undefined ? undefined : participantTarget(participationId));
           }}

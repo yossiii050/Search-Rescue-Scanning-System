@@ -135,16 +135,56 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "empty": "The incident list will appear here."
       },
       "incident": {
-        "title": "Incident {{id}}",
         "panels": "Panels",
         "backToList": "Back to incidents",
         "loading": "Loading the incident…",
         "unavailable": "The incident cannot be shown: its data is not available.",
-        "mapLoading": "Loading the map…"
+        "mapLoading": "Loading the map…",
+        "rail": {
+          "label": "Views",
+          "overview": "Overview",
+          "searchers": "Searchers",
+          "teams": "Teams",
+          "tasks": "Tasks",
+          "subjects": "Subjects",
+          "log": "Log",
+          "places": "Places",
+          "layers": "Layers",
+          "back": "Back to incidents",
+          "language": "Language",
+          "account": "Account"
+        },
+        "panel": {
+          "collapse": "Collapse panel",
+          "pickOnMap": "Click on the map to choose a location"
+        }
       },
       "notFound": {
         "title": "Page not found",
         "backToList": "Back to incidents"
+      },
+      "topBar": {
+        "label": "Incident status",
+        "subjectOpen": "Open the subjects",
+        "noSubject": "No subject",
+        "subjectsResolved": "All subjects resolved",
+        "more": "+{{count}}",
+        "elapsed": "Elapsed",
+        "coverage": "Coverage (estimate)",
+        "searchers": "Searchers",
+        "unknown": "—"
+      },
+      "drone": {
+        "button": "Drone view",
+        "soon": "Soon",
+        "title": "Drone view",
+        "close": "Close the drone view"
+      },
+      "chat": {
+        "title": "Chat",
+        "expand": "Expand the chat",
+        "collapse": "Collapse the chat",
+        "empty": "Messaging will appear here"
       }
     },
     "auth": {
@@ -165,7 +205,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       "callbackError": {
         "title": "Sign-in could not be completed",
         "body": "The sign-in response could not be verified. Please try signing in again."
-      }
+      },
+      "glassEffects": "Glass effects"
     },
     "codes": {
       "action": {
@@ -855,8 +896,12 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       "controls": {
         "zoomIn": "Zoom in",
         "zoomOut": "Zoom out",
-        "resetBearing": "Reset rotation and tilt",
-        "toggleAttribution": "Toggle map attribution"
+        "resetBearing": "Reset rotation to north",
+        "toggleAttribution": "Toggle map attribution",
+        "tiltTopDown": "Switch to top-down view",
+        "tiltTilted": "Switch to tilted view",
+        "frameArea": "Frame the search area",
+        "label": "Map controls"
       },
       "attribution": {
         "terrain": "Terrain: Copernicus WorldDEM-30 © DLR/Airbus, EU/ESA; ASTER GDEM © METI/NASA"
@@ -890,6 +935,18 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       },
       "error": {
         "unavailable": "The map cannot be displayed on this device. The participant list and the rest of the screen still work."
+      },
+      "drone": {
+        "label": "Drone view – in future development",
+        "altitude": "Altitude",
+        "heading": "Heading",
+        "controls": "Simulated drone camera",
+        "overview": "Overview",
+        "street": "Street level (simulated)",
+        "pauseOrbit": "Pause orbit",
+        "simulated": "Simulation only – not real imagery",
+        "keys": "Arrows: move · Shift + arrows: rotate and tilt · + / −: zoom · 0: reset",
+        "modes": "Camera modes"
       }
     },
     "panels": {
@@ -903,7 +960,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "rawTracks": "Raw tracks",
           "coverage": "Coverage",
           "coverageGaps": "Uncovered part of the search area",
-          "tasks": "Task areas"
+          "tasks": "Task areas",
+          "tails": "Movement tails"
         },
         "symbols": {
           "ok": "Communicating normally",
@@ -927,7 +985,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "taskCreated": "Created task",
           "taskActive": "Assigned / in-progress task",
           "taskReported": "Reported task",
-          "taskClosed": "Closed / suspended task"
+          "taskClosed": "Closed / suspended task",
+          "tail": "Movement tail, last 2 minutes"
         },
         "estimate": "estimate"
       },
@@ -1052,6 +1111,18 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "photoTooLarge": "Photo must be 5 MB or smaller.",
           "outcomeTextRequired": "Outcome details are required when choosing Other."
         }
+      },
+      "roles": {
+        "medic": "Medic",
+        "armed": "Armed",
+        "leader": "Team Leader",
+        "commander": "Incident Commander"
+      },
+      "card": {
+        "region": "Participant card",
+        "close": "Close the card",
+        "focus": "Focus",
+        "details": "Details"
       }
     },
     "tasks": {
@@ -1303,16 +1374,56 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "empty": "רשימת האירועים תופיע כאן."
       },
       "incident": {
-        "title": "אירוע {{id}}",
         "panels": "פאנלים",
         "backToList": "חזרה לאירועים",
         "loading": "טוען את האירוע…",
         "unavailable": "לא ניתן להציג את האירוע: הנתונים שלו אינם זמינים.",
-        "mapLoading": "טוען את המפה…"
+        "mapLoading": "טוען את המפה…",
+        "rail": {
+          "label": "תצוגות",
+          "overview": "סקירה",
+          "searchers": "מחפשים",
+          "teams": "צוותים",
+          "tasks": "משימות",
+          "subjects": "נעדרים",
+          "log": "יומן",
+          "places": "מקומות",
+          "layers": "שכבות",
+          "back": "חזרה לרשימת האירועים",
+          "language": "שפה",
+          "account": "חשבון"
+        },
+        "panel": {
+          "collapse": "כווץ את החלונית",
+          "pickOnMap": "לחצו על המפה כדי לבחור מיקום"
+        }
       },
       "notFound": {
         "title": "הדף לא נמצא",
         "backToList": "חזרה לאירועים"
+      },
+      "topBar": {
+        "label": "מצב האירוע",
+        "subjectOpen": "פתח את הנעדרים",
+        "noSubject": "אין נעדר",
+        "subjectsResolved": "כל הנעדרים טופלו",
+        "more": "+{{count}}",
+        "elapsed": "זמן שחלף",
+        "coverage": "כיסוי (הערכה)",
+        "searchers": "מחפשים",
+        "unknown": "—"
+      },
+      "drone": {
+        "button": "תצוגת רחפן",
+        "soon": "בקרוב",
+        "title": "תצוגת רחפן",
+        "close": "סגור את תצוגת הרחפן"
+      },
+      "chat": {
+        "title": "צ'אט",
+        "expand": "פתח את הצ'אט",
+        "collapse": "כווץ את הצ'אט",
+        "empty": "ההודעות יופיעו כאן"
       }
     },
     "auth": {
@@ -1333,7 +1444,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       "callbackError": {
         "title": "לא ניתן להשלים את ההתחברות",
         "body": "לא ניתן היה לאמת את תשובת ההתחברות. נסה להתחבר שוב."
-      }
+      },
+      "glassEffects": "אפקטי זכוכית"
     },
     "codes": {
       "action": {
@@ -2023,8 +2135,12 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       "controls": {
         "zoomIn": "התקרבות",
         "zoomOut": "התרחקות",
-        "resetBearing": "איפוס סיבוב והטיה",
-        "toggleAttribution": "הצגת מקורות המפה"
+        "resetBearing": "איפוס סיבוב לצפון",
+        "toggleAttribution": "הצגת מקורות המפה",
+        "tiltTopDown": "מעבר לתצוגה ישרה מלמעלה",
+        "tiltTilted": "מעבר לתצוגה מוטה",
+        "frameArea": "הצג את כל אזור החיפוש",
+        "label": "בקרי מפה"
       },
       "attribution": {
         "terrain": "Terrain: Copernicus WorldDEM-30 © DLR/Airbus, EU/ESA; ASTER GDEM © METI/NASA"
@@ -2058,6 +2174,18 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       },
       "error": {
         "unavailable": "לא ניתן להציג את המפה במכשיר זה. רשימת המשתתפים ושאר המסך ממשיכים לעבוד."
+      },
+      "drone": {
+        "label": "תצוגת רחפן – בפיתוח עתידי",
+        "altitude": "גובה",
+        "heading": "כיוון",
+        "controls": "מצלמת רחפן מדומה",
+        "overview": "מבט על",
+        "street": "רמת רחוב (מדומה)",
+        "pauseOrbit": "השהה סיבוב",
+        "simulated": "סימולציה בלבד – לא תמונה אמיתית",
+        "keys": "חיצים: תנועה · Shift + חיצים: סיבוב והטיה · + / −: זום · 0: איפוס",
+        "modes": "מצבי מצלמה"
       }
     },
     "panels": {
@@ -2071,7 +2199,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "rawTracks": "מסלולים גולמיים",
           "coverage": "כיסוי",
           "coverageGaps": "החלק שטרם כוסה באזור החיפוש",
-          "tasks": "אזורי משימות"
+          "tasks": "אזורי משימות",
+          "tails": "זנבות תנועה"
         },
         "symbols": {
           "ok": "תקשורת תקינה",
@@ -2095,7 +2224,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "taskCreated": "משימה שנוצרה",
           "taskActive": "משימה מוקצית / בביצוע",
           "taskReported": "משימה שדווחה",
-          "taskClosed": "משימה סגורה / מושעית"
+          "taskClosed": "משימה סגורה / מושעית",
+          "tail": "זנב תנועה, 2 הדקות האחרונות"
         },
         "estimate": "הערכה"
       },
@@ -2220,6 +2350,18 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "photoTooLarge": "גודל התמונה חייב להיות עד 5 MB.",
           "outcomeTextRequired": "יש להזין פירוט כאשר נבחרה תוצאה מסוג אחר."
         }
+      },
+      "roles": {
+        "medic": "חובש",
+        "armed": "חמוש",
+        "leader": "ראש צוות",
+        "commander": "מפקד אירוע"
+      },
+      "card": {
+        "region": "כרטיס משתתף",
+        "close": "סגור את הכרטיס",
+        "focus": "התמקד",
+        "details": "פרטים"
       }
     },
     "tasks": {

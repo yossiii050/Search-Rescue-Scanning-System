@@ -276,6 +276,20 @@ Recommendations with the main alternative. Versions are pinned in S1-03.
 
 **Adoption note (2026-11-29, Sprint 6-UI planning):** Radix UI and Motion were not installed in Sprints 1–6; they are adopted in S6U-02 as recommended above. Icons (Tabler Icons, MIT) and the UI font (Heebo, SIL OFL) are added in S6U-01; their pinned versions and licences are recorded in this table by that task.
 
+**Pinned versions and licences of the Sprint 6-UI libraries** (S6U-01 and S6U-02):
+
+| Package | Version | Licence | Use |
+|---|---|---|---|
+| `@tabler/icons-react` | 3.53.0 | MIT | DOM icons, only inside `shared/ui` (`Icon`) |
+| `motion` | 14.14.0 | MIT | Enter and leave animations, only inside `shared/ui` (`SlideIn`, `CrossFade`, `MotionProvider`) |
+| `@radix-ui/react-dialog` | 1.3.1 | MIT | `Dialog` |
+| `@radix-ui/react-tooltip` | 1.4.1 | MIT | `Tooltip` |
+| `@radix-ui/react-popover` | 1.3.1 | MIT | `Popover` |
+| `@radix-ui/react-toolbar` | 1.2.1 | MIT | `Toolbar` (roving focus) |
+| `@fontsource/heebo` | 5.3.0 | SIL OFL 1.1 (font) | UI font, weights 400, 500, 600, self-hosted (no external font request) |
+
+A root `react@19.3.1` dev dependency keeps one React at the repository root: the AsyncAPI tooling hoisted React 18 there, and UI libraries that list React as a peer would otherwise resolve it.
+
 All recommended libraries are open source under permissive licences (MIT, BSD, or Apache 2.0), consistent with CON-2; S1-03 records the licence of each pinned version. Decisions that change contracts or module boundaries need their own ADR (ADR-0008 item 7). None of the choices above do; the one structural choice that touches the module list (UI state in `shared/ui-state`) is recorded as an open question (section 13). After approval, DD-2 in `docs/architecture.md` §14 points here.
 
 ---

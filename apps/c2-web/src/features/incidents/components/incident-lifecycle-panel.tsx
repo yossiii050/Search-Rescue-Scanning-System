@@ -7,6 +7,7 @@ import { selectIncident, useIncidentResync, useIncidentSelector } from '../../in
 import { AccountabilityPanel } from './accountability-panel';
 import { CloseIncidentDialog } from './close-incident-dialog';
 import styles from './incidents.module.css';
+import { EmptyState } from '../../../shared/ui';
 
 export interface IncidentLifecyclePanelProps {
   /** Opens the end-search confirmation when triggered from another panel (e.g. all subjects resolved). */
@@ -141,7 +142,7 @@ export function IncidentLifecyclePanel({
           aria-label={t('incidents:lifecycle.endSearch.title')}
         >
           <strong>{t('incidents:lifecycle.endSearch.title')}</strong>
-          <p className={styles.muted}>{t('incidents:lifecycle.endSearch.warning')}</p>
+          <EmptyState>{t('incidents:lifecycle.endSearch.warning')}</EmptyState>
           <div className={styles.actionsRow}>
             <button
               type="button"

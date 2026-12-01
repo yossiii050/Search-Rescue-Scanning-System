@@ -33,6 +33,9 @@ const taskCoverageByIdCache = new WeakMap<
   Readonly<Record<string, TaskCoverageStat>>
 >();
 
+/** When the feed reported the incident opened (ISO), if it did. */
+export const selectFeedOpenedAt = (state: IncidentState): string | undefined => state.openedAt;
+
 export const selectIncident = (state: IncidentState): IncidentSummary | undefined => state.incident;
 
 /** Whether the incident could not be loaded: the operations stream failed and no incident is held. */

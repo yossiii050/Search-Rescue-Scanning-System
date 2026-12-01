@@ -1,0 +1,147 @@
+/* The incident screen: a full-screen map with floating glass chrome (design §3). */
+.screen {
+  position: relative;
+  flex: 1;
+  min-block-size: 0;
+  overflow: hidden;
+}
+
+.map {
+  position: absolute;
+  inset: 0;
+}
+
+/* The chrome layer lets clicks through to the map except on its own elements. */
+.chrome {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-panels);
+  pointer-events: none;
+}
+
+.chrome > * {
+  pointer-events: auto;
+}
+
+.rail {
+  position: absolute;
+  inset-block: var(--space-3);
+  inset-inline-start: var(--space-3);
+  inline-size: 3.5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-block: var(--space-2);
+}
+
+.railGroup {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.accountMenu {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.accountLink {
+  color: var(--color-accent);
+}
+
+.railBody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* Same 48 px target and bright icon as the rail items. */
+.railLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 3rem;
+  block-size: 3rem;
+  border-radius: var(--radius-2);
+  color: var(--color-text);
+}
+
+.railLink:hover {
+  color: var(--color-text);
+  background: var(--glass-border);
+}
+
+.panelSlot {
+  position: absolute;
+  inset-block: 4.25rem 2.75rem; /* leaves the bottom row to the map attribution */
+  inset-inline-start: calc(var(--space-3) * 2 + 3.5rem);
+  inline-size: clamp(20rem, 26vi, 27.5rem);
+  pointer-events: none;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  block-size: 100%;
+  pointer-events: auto;
+}
+
+.panelHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: var(--space-2);
+  padding-inline: var(--space-4) var(--space-2);
+  border-block-end: 1px solid var(--glass-border);
+}
+
+.panelTitle {
+  margin: 0;
+  font-size: var(--font-size-3);
+  font-weight: 500;
+}
+
+.pickHint {
+  margin: 0;
+  padding-block: var(--space-2);
+  padding-inline: var(--space-4);
+  background: var(--glow-accent-halo);
+  color: var(--color-text);
+  font-size: var(--font-size-1);
+}
+
+.panelBody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-block-size: 0;
+  overflow-block: auto;
+  padding: var(--space-3);
+}
+
+/* The inline-end stack under the top bar: the chat dock, then the drone window (design §3.5, §3.8). */
+.endStack {
+  position: absolute;
+  inset-block-start: 4.25rem;
+  inset-inline-end: var(--space-3);
+  inline-size: 420px;
+  max-inline-size: calc(100% - var(--space-6));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-2);
+
+  /*
+   * Interim (OQ-049): the stack ends above the map controls. Both are positioned in .chrome (inset 0), so
+   * the cap is a percentage of that box, which keeps it right in exercise mode, where the banner pushes
+   * the screen down. The controls are about 5.5rem from the bottom and about 14rem tall. Scrolls when it does not fit.
+   */
+  max-block-size: calc(100% - 4.25rem - 20rem);
+  overflow-block: auto;
+  pointer-events: none;
+}

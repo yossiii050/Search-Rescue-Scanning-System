@@ -1,0 +1,60 @@
+/* Chat dock (design §3.5): 320 x 360, collapsing to the 40 px header. Part of the inline-end stack. */
+.dock {
+  display: flex;
+  flex-direction: column;
+  inline-size: 320px;
+  block-size: 360px;
+  flex: none;
+  max-block-size: 60vb;
+  pointer-events: auto;
+}
+
+.collapsed {
+  block-size: 40px;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  block-size: 40px;
+  padding-inline: var(--space-3) var(--space-2);
+  border-block-end: 1px solid var(--glass-border);
+}
+
+.title {
+  font-size: var(--font-size-1);
+  font-weight: 500;
+}
+
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 2rem;
+  block-size: 2rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-1);
+  background: transparent;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.toggle:hover {
+  border-color: var(--glass-border);
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-3);
+}
+
+.empty {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-1);
+  text-align: center;
+}

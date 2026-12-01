@@ -1,8 +1,6 @@
 .banner {
   position: sticky;
-
-  /* Below the sticky header, so the two never overlap while scrolling. */
-  inset-block-start: var(--size-header);
+  inset-block-start: 0;
   z-index: var(--z-banner);
   display: flex;
   align-items: center;

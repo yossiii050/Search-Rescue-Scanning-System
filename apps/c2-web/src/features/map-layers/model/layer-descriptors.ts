@@ -1,3 +1,4 @@
+import type { RoleCode } from './role-badges';
 /**
  * Engine-neutral descriptors of the map layers (ADR-0009, conventions §5 rule 2): plain data that a
  * renderer turns into pixels. No function or type of a map library appears here, and colors are
@@ -14,6 +15,7 @@ export const LAYER_IDS = [
   'coverage-gaps',
   'coverage',
   'tasks',
+  'tails',
   'reference-points',
   'participants',
 ] as const;
@@ -33,6 +35,42 @@ export interface ParticipantMarker {
   isSelected: boolean;
   /** Reported horizontal accuracy in metres, present only when the server flags it as low (FR-512). */
   lowAccuracyM: number | undefined;
+  /** Role badges drawn beside the marker: at most two, in order (design §4.3). */
+  badges: readonly RoleCode[];
+  /** More roles than fit: a small "+" is drawn after the badges. */
+  badgesMore: number;
+  /**
+   * Faded while another participant is selected (design §4.4): only markers with normal communication,
+   * never No comms or Lost contact, so a searcher in trouble is never dimmed.
+   */
+  dimmed: boolean;
+}
+
+/** One piece of a movement tail: the newer point is `to`; `alpha` fades toward the oldest (design §4.5). */
+export interface TailSegment {
+  from: readonly [lon: number, lat: number];
+  to: readonly [lon: number, lat: number];
+  alpha: number;
+}
+
+/** Movement tails of all participants: the recent movement of each, bounded in time and count. */
+export interface TailsLayerDescriptor {
+  kind: 'tails';
+  id: 'tails';
+  segments: readonly TailSegment[];
+}
+
+/**
+ * The glowing track of the selected participant (design §4.4 item 2): reports the track marks as used
+ * or low-accuracy, from the incident start to the latest known position. Not a toggle: it exists while
+ * a participant is selected.
+ */
+export interface SelectedTrailLayerDescriptor {
+  kind: 'selected-trail';
+  id: 'selected-trail';
+  participationId: string;
+  /** WGS 84 `[lon, lat]` in time order; ends at the latest known position. */
+  path: readonly (readonly [lon: number, lat: number])[];
 }
 
 export interface ParticipantsLayerDescriptor {
@@ -172,5 +210,7 @@ export type LayerDescriptor =
   | CoverageGapsLayerDescriptor
   | CoverageLayerDescriptor
   | TasksLayerDescriptor
+  | TailsLayerDescriptor
+  | SelectedTrailLayerDescriptor
   | ReferencePointsLayerDescriptor
   | ParticipantsLayerDescriptor;

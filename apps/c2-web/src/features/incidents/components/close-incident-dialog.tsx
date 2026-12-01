@@ -5,6 +5,7 @@ import { codeLabel } from '../../../shared/lib/code-label';
 import { useHasCapability } from '../../auth';
 import { describeCommandError, useCatalogs, useOperationsClient } from '../../commands';
 import { useIncidentResync } from '../../incident-state';
+import { Dialog } from '../../../shared/ui';
 import styles from './incidents.module.css';
 
 export interface CloseIncidentDialogProps {
@@ -43,7 +44,6 @@ function extractUnaccounted(
 export function CloseIncidentDialog({ incident, onClosed, onCancel }: CloseIncidentDialogProps) {
   const { t, i18n } = useTranslation();
   const language = i18n.resolvedLanguage ?? i18n.language;
-  const headingId = useId();
   const outcomeId = useId();
   const outcomeTextId = useId();
   const overrideCheckId = useId();
@@ -114,11 +114,14 @@ export function CloseIncidentDialog({ incident, onClosed, onCancel }: CloseIncid
   };
 
   return (
-    <div role="dialog" aria-labelledby={headingId} className={styles.dialogPanel}>
-      <h3 id={headingId} className={styles.dialogTitle}>
-        {t('incidents:lifecycle.close.title')}
-      </h3>
-
+    <Dialog
+      open
+      busy={submitting}
+      title={t('incidents:lifecycle.close.title')}
+      onOpenChange={(open) => {
+        if (!open) onCancel();
+      }}
+    >
       {errorMessage ? (
         <div role="alert" className={styles.alertError}>
           <p>{errorMessage}</p>
@@ -219,6 +222,6 @@ export function CloseIncidentDialog({ incident, onClosed, onCancel }: CloseIncid
           </button>
         </div>
       </form>
-    </div>
+    </Dialog>
   );
 }

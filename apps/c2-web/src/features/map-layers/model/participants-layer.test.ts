@@ -98,10 +98,11 @@ describe('selection in the markers', () => {
     const build = createParticipantsLayerBuilder();
     const byId = {
       [P1]: participant(P1, { pos: position(P1, 31.1), commStatus: 'ok' }),
-      [P2]: participant(P2, { pos: position(P2, 31.2), commStatus: 'ok' }),
-      [P3]: participant(P3, { pos: position(P3, 31.3), commStatus: 'ok' }),
+      [P2]: participant(P2, { pos: position(P2, 31.2), commStatus: 'no-comms' }),
+      [P3]: participant(P3, { pos: position(P3, 31.3), commStatus: 'lost-contact' }),
     };
     const ids = [P1, P2, P3];
+    // Markers in trouble are never dimmed, so they keep their identity when the selection changes.
     const none = build(ids, byId);
     const first = build(ids, byId, P1);
     expect(first.markers.map((m) => m.isSelected)).toEqual([true, false, false]);
@@ -169,5 +170,74 @@ describe('createParticipantsLayerBuilder', () => {
     };
     expect(build(ids, withP2).markers.map((m) => m.id)).toEqual([P1, P2, P3]);
     expect(build([P1], { [P1]: byId[P1] as Participant }).markers.map((m) => m.id)).toEqual([P1]);
+  });
+});
+
+describe('role badges on the markers (S6U-07)', () => {
+  const withRoles = (qualifications: string[]) =>
+    participant(P1, {
+      pos: position(P1, 31),
+      commStatus: 'ok',
+      summary: { ...summary(P1, 'A'), qualifications },
+    });
+
+  test('the marker carries at most two badges in order, and counts the rest', () => {
+    const leaders = new Set([P1]);
+    const marker = markerOf(withRoles(['firearm-licence', 'medical']), undefined, leaders);
+    expect(marker?.badges).toEqual(['leader', 'medic']);
+    expect(marker?.badgesMore).toBe(1);
+  });
+
+  test('without roles: no badges; an unknown qualification is ignored', () => {
+    expect(markerOf(withRoles([]))).toMatchObject({ badges: [], badgesMore: 0 });
+    expect(markerOf(withRoles(['climbing']))).toMatchObject({ badges: [], badgesMore: 0 });
+  });
+
+  test('badge data stays engine-neutral: plain role codes and a count (conventions §5 rule 2)', () => {
+    const marker = markerOf(withRoles(['medical']));
+    expect(JSON.parse(JSON.stringify(marker))).toEqual(marker);
+    expect(marker?.badges.every((role) => typeof role === 'string')).toBe(true);
+  });
+
+  test('an unchanged participant keeps the same marker object; a new role makes a new one (§8 rule 2)', () => {
+    const build = createParticipantsLayerBuilder();
+    const first = participant(P1, {
+      pos: position(P1, 31),
+      commStatus: 'ok',
+      summary: { ...summary(P1, 'A'), qualifications: ['medical'] },
+    });
+    const byId = { [P1]: first };
+    const a = build([P1], byId, undefined, new Set());
+    const same = build([P1], { [P1]: { ...first } }, undefined, new Set());
+    expect(same.markers[0]).toBe(a.markers[0]);
+    const promoted = build([P1], { [P1]: { ...first } }, undefined, new Set([P1]));
+    expect(promoted.markers[0]).not.toBe(a.markers[0]);
+    expect(promoted.markers[0]?.badges).toEqual(['leader', 'medic']);
+  });
+});
+
+const P4 = '7d3f9c1e-2a4b-4e6f-8a9b-0c1d2e3f4a04';
+
+describe('dimming while someone is selected (S6U-08, design §4.4)', () => {
+  const states = (selected: string | undefined) => {
+    const byId = {
+      [P1]: participant(P1, { pos: position(P1, 31.1), commStatus: 'ok' }),
+      [P2]: participant(P2, { pos: position(P2, 31.2), commStatus: 'ok' }),
+      [P3]: participant(P3, { pos: position(P3, 31.3), commStatus: 'no-comms' }),
+      [P4]: participant(P4, { pos: position(P4, 31.4), commStatus: 'lost-contact' }),
+    };
+    return createParticipantsLayerBuilder()([P1, P2, P3, P4], byId, selected).markers;
+  };
+
+  test('nothing is dimmed without a selection', () => {
+    expect(states(undefined).map((m) => m.dimmed)).toEqual([false, false, false, false]);
+  });
+
+  test('others with normal communication are dimmed; the selected one, No comms and Lost contact are not', () => {
+    expect(states(P1).map((m) => m.dimmed)).toEqual([false, true, false, false]);
+  });
+
+  test('a selected participant in No comms still dims the others, and is itself not dimmed', () => {
+    expect(states(P3).map((m) => m.dimmed)).toEqual([true, true, false, false]);
   });
 });

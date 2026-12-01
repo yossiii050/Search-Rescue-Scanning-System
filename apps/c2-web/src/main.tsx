@@ -22,14 +22,17 @@ import { CommandsProvider } from './features/commands';
 import {
   createIncidentStore,
   createRawTracksStore,
+  createSelectedTrackStore,
   IncidentStoreProvider,
   RawTracksProvider,
+  SelectedTrackProvider,
 } from './features/incident-state';
 import { createFeed, type LiveIncidentFeed } from './features/live-feed';
 import { systemClock, type Clock } from './shared/lib/clock';
 import { readConfig } from './shared/lib/config';
 import { NowProvider } from './shared/lib/use-now';
 import { createUiStore, UiStateProvider } from './shared/ui-state/ui-state';
+import { startGlass } from './shared/ui';
 import './shared/styles/global.css';
 
 const config = readConfig(); // fail at startup, with a clear message, when the configuration is invalid
@@ -137,6 +140,10 @@ const serverClock: Clock = {
 
 const incidentStore = createIncidentStore(feed);
 const rawTracksStore = createRawTracksStore({ client: rawTracksClient, clock: systemClock });
+const selectedTrackStore = createSelectedTrackStore({
+  client: rawTracksClient,
+  clock: systemClock,
+});
 const uiStore = createUiStore();
 
 let feedStarted = false;
@@ -167,6 +174,7 @@ if (config.auth.kind === 'oidc') {
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root element');
+startGlass();
 
 createRoot(root).render(
   <StrictMode>
@@ -187,13 +195,15 @@ createRoot(root).render(
               <FeedHealthProvider feed={feed}>
                 <IncidentStoreProvider incidentStore={incidentStore}>
                   <RawTracksProvider rawTracksStore={rawTracksStore}>
-                    <UiStateProvider uiStore={uiStore}>
-                      <NowProvider clock={serverClock}>
-                        <BrowserRouter>
-                          <AppRoutes />
-                        </BrowserRouter>
-                      </NowProvider>
-                    </UiStateProvider>
+                    <SelectedTrackProvider selectedTrackStore={selectedTrackStore}>
+                      <UiStateProvider uiStore={uiStore}>
+                        <NowProvider clock={serverClock}>
+                          <BrowserRouter>
+                            <AppRoutes />
+                          </BrowserRouter>
+                        </NowProvider>
+                      </UiStateProvider>
+                    </SelectedTrackProvider>
                   </RawTracksProvider>
                 </IncidentStoreProvider>
               </FeedHealthProvider>

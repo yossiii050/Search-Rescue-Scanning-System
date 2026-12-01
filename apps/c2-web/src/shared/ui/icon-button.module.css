@@ -1,0 +1,36 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-2);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.button:enabled:hover {
+  background: var(--glass-border);
+  color: var(--color-text);
+}
+
+.button[aria-pressed='true'] {
+  color: var(--glow-accent);
+  border-color: var(--glow-accent-halo);
+}
+
+.large {
+  inline-size: 3rem;
+  block-size: 3rem;
+  color: var(--color-text);
+}

@@ -18,6 +18,21 @@ export function formatAgo(elapsedMs: number, language: string): string {
   return formatter.format(-Math.floor(elapsed / DAY), 'day');
 }
 
+/** Elapsed time as `h:mm:ss` (hours grow beyond 24); digits follow the language, the layout never changes. */
+export function formatElapsed(elapsedMs: number, language: string): string {
+  const total = Math.floor(Math.max(0, elapsedMs) / SECOND);
+  const two = new Intl.NumberFormat(language, { minimumIntegerDigits: 2, useGrouping: false });
+  const one = new Intl.NumberFormat(language, { useGrouping: false });
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  return `${one.format(hours)}:${two.format(minutes)}:${two.format(total % 60)}`;
+}
+
+/** A whole count (searchers, tasks) with the digits of the language. */
+export function formatCount(count: number, language: string): string {
+  return new Intl.NumberFormat(language, { useGrouping: false }).format(count);
+}
+
 /** A percentage given as 0-100, for example battery level (0 decimals) or coverage % (1 decimal). */
 export function formatPercent(percent: number, language: string, fractionDigits = 0): string {
   return new Intl.NumberFormat(language, {

@@ -6,7 +6,8 @@ import type { Layer } from '@deck.gl/core';
 import type { Clock } from '../../../shared/lib/clock';
 import { codeLabel } from '../../../shared/lib/code-label';
 import { formatPercent } from '../../../shared/lib/format';
-import { readTokenRgba } from '../../../shared/styles/token-color';
+import { durationSeconds, prefersReducedMotion } from '../../../shared/ui';
+import { readTokenNumber, readTokenRgba } from '../../../shared/styles/token-color';
 import type {
   LayerDescriptor,
   ParticipantMarker,
@@ -20,10 +21,16 @@ import {
   buildPolygonDraftLayers,
   buildReferencePointLayers,
   buildSearchAreaLayers,
+  buildSelectedTrailLayers,
+  buildTailLayers,
   buildTasksLayers,
   type CoverageGroupLayers,
+  liftTrail,
   type PolygonDraftPreview,
+  type TrailColors,
+  trailColors,
 } from '../model/deck-layers';
+import { drawFraction, fadeOpacity, truncatePath } from '../model/trail-animation';
 import { createIconAtlas, type IconAtlas } from '../model/icon-atlas';
 import { pickedParticipantId } from '../model/picking';
 import { createPositionAnimator } from '../model/position-animator';
@@ -33,11 +40,25 @@ import { createPositionAnimator } from '../model/position-animator';
  * Animation runs here in a render loop, outside React: a frame draws the interpolated positions
  * straight into the engine, with no React state per frame (conventions §5 rule 4, §8 rule 1).
  */
+interface TrailState {
+  id: string;
+  since: number;
+  source: readonly (readonly [number, number])[];
+  lifted: [number, number, number][];
+  terrain: number;
+  colors: TrailColors;
+  leavingSince: number | undefined;
+}
+
+/** A layer of the sequence, or the trail that is fading out (it is no longer in the descriptors). */
+type Sequenced = LayerDescriptor | { readonly kind: 'leaving-trail' };
+
 export function DeckLayers({
   layers,
   clock,
   onSelect,
   draftPolygon,
+  onSelectedAnchor,
 }: {
   layers: readonly LayerDescriptor[];
   clock: Clock;
@@ -45,6 +66,12 @@ export function DeckLayers({
   onSelect?: ((participationId: string | undefined) => void) | undefined;
   /** Optional in-progress polygon draft rendered above operational layers (S6-20). */
   draftPolygon?: PolygonDraftPreview | undefined;
+  /** Receives the screen position of the selected participant (or `undefined`), on every frame and move; no React state (conventions §8 rule 1). */
+  onSelectedAnchor?:
+    | ((
+        point: { x: number; y: number; others: readonly { x: number; y: number }[] } | undefined,
+      ) => void)
+    | undefined;
 }) {
   const { t, i18n } = useTranslation();
   const language = i18n.resolvedLanguage ?? i18n.language;
@@ -64,9 +91,17 @@ export function DeckLayers({
   const latest = useRef(layers);
   const latestDraft = useRef(draftPolygon);
   const onSelectRef = useRef(onSelect);
+  const anchorRef = useRef(onSelectedAnchor);
+  // The glowing trail: when it appeared, its lifted path and colors (rebuilt only when the data or the
+  // terrain changes), and when it started to fade out after the selection ended.
+  const trailState = useRef<TrailState | undefined>(undefined);
+  const lastPositions = useRef<ReadonlyMap<string, readonly [number, number]>>(new Map());
   useEffect(() => {
     onSelectRef.current = onSelect;
   }, [onSelect]);
+  useEffect(() => {
+    anchorRef.current = onSelectedAnchor;
+  }, [onSelectedAnchor]);
   useEffect(() => {
     overlay.setProps({
       onClick: (info) => {
@@ -92,9 +127,37 @@ export function DeckLayers({
     // Switching the participants layer off and on starts the markers where they are, without a glide.
     animator.update(markers, clock.now());
 
+    // Where the selected participant is on screen now: handed to the floating card, which moves
+    // itself without a React render. Called on every animation frame and on every camera move.
+    const reportAnchor = () => {
+      const cb = anchorRef.current;
+      if (!cb || !map) return;
+      const selected = latest.current
+        .flatMap((layer) => (layer.kind === 'participants' ? layer.markers : []))
+        .find((marker) => marker.isSelected);
+      if (!selected) {
+        cb(undefined);
+        return;
+      }
+      const at = lastPositions.current.get(selected.id) ?? selected.position;
+      const point = map.project([at[0], at[1]]);
+      // The others, so the card can go where it hides fewer markers (cheap: a projection each).
+      const others: { x: number; y: number }[] = [];
+      for (const [id, position] of lastPositions.current) {
+        if (id === selected.id) continue;
+        const p = map.project([position[0], position[1]]);
+        others.push({ x: p.x, y: p.y });
+      }
+      cb({ x: point.x, y: point.y, others });
+    };
+    const onMove = () => reportAnchor();
+    map?.on('move', onMove);
+
     const draw = () => {
       frame.current = undefined;
       const { positions, animating } = animator.positionsAt(clock.now());
+      lastPositions.current = positions;
+      reportAnchor();
       const needsAtlas = latest.current.some(
         (layer) =>
           layer.kind === 'participants' ||
@@ -128,7 +191,16 @@ export function DeckLayers({
         // All normal coverage first, then low-accuracy coverage, which is drawn only where there is no normal coverage.
         return [...built.flatMap((b) => b.normal), ...built.flatMap((b) => b.lowAccuracy)];
       };
-      const operationalLayers = latest.current.flatMap((layer) => {
+      let trailAnimating = false;
+      // A selection that just ended keeps its trail for the fade-out: it sits where the live trail sits.
+      const sequence: Sequenced[] = [...latest.current];
+      if (trailState.current && !sequence.some((layer) => layer.kind === 'selected-trail')) {
+        const at = sequence.findIndex(
+          (layer) => layer.kind === 'reference-points' || layer.kind === 'participants',
+        );
+        sequence.splice(at < 0 ? sequence.length : at, 0, { kind: 'leaving-trail' });
+      }
+      const operationalLayers = sequence.flatMap((layer) => {
         switch (layer.kind) {
           case 'search-area':
             return still(layer, () => buildSearchAreaLayers(layer, area));
@@ -168,6 +240,49 @@ export function DeckLayers({
             }
             return built;
           }
+          case 'leaving-trail': {
+            const state = trailState.current;
+            if (!state) return [];
+            const now = clock.now();
+            state.leavingSince ??= now;
+            const opacity = fadeOpacity(
+              now - state.leavingSince,
+              durationSeconds('--duration-base') * 1000,
+              prefersReducedMotion(),
+            );
+            if (opacity <= 0) {
+              trailState.current = undefined;
+              return [];
+            }
+            trailAnimating = true;
+            return buildSelectedTrailLayers(state.lifted, state.colors, opacity);
+          }
+          case 'selected-trail': {
+            const now = clock.now();
+            let state = trailState.current;
+            if (!state || state.id !== layer.participationId) {
+              state = {
+                id: layer.participationId,
+                since: now,
+                source: layer.path,
+                lifted: liftTrail(layer.path, elevation),
+                terrain: terrain.current,
+                colors: trailColors(area.color),
+                leavingSince: undefined,
+              };
+              trailState.current = state;
+            } else if (state.source !== layer.path || state.terrain !== terrain.current) {
+              state.source = layer.path;
+              state.lifted = liftTrail(layer.path, elevation);
+              state.terrain = terrain.current;
+            }
+            state.leavingSince = undefined;
+            const fraction = drawFraction(now - state.since, prefersReducedMotion());
+            if (fraction < 1) trailAnimating = true;
+            return buildSelectedTrailLayers(truncatePath(state.lifted, fraction), state.colors);
+          }
+          case 'tails':
+            return still(layer, () => buildTailLayers(layer, area));
           case 'reference-points':
             return iconAtlas
               ? stillBy(`${layer.id}:${language}`, layer, () =>
@@ -185,6 +300,8 @@ export function DeckLayers({
                   positions,
                   ...area,
                   atlas: iconAtlas,
+                  dimOpacity: readTokenNumber('--dim-unselected'),
+                  fadeMs: prefersReducedMotion() ? 0 : durationSeconds('--duration-base') * 1000,
                 })
               : [];
         }
@@ -198,7 +315,7 @@ export function DeckLayers({
       for (const key of stillLayers.current.keys()) {
         if (key.startsWith('coverage:') && !coverageKeys.has(key)) stillLayers.current.delete(key); // a participation that is gone
       }
-      if (animating) frame.current = requestAnimationFrame(draw);
+      if (animating || trailAnimating) frame.current = requestAnimationFrame(draw);
     };
     // Terrain tiles arrive after the markers: when the map settles, draw again at the right heights.
     const redraw = () => {
@@ -210,6 +327,7 @@ export function DeckLayers({
     if (frame.current === undefined) frame.current = requestAnimationFrame(draw);
     return () => {
       map?.off('idle', redraw);
+      map?.off('move', onMove);
     };
   }, [layers, draftPolygon, animator, clock, overlay, map, t, language]);
 

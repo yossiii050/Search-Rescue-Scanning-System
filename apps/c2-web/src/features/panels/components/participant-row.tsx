@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { hasRoleBadge } from '../../map-layers';
 import { codeLabel } from '../../../shared/lib/code-label';
 import { formatPercent } from '../../../shared/lib/format';
 import { selectParticipant, selectTeams, useIncidentSelector } from '../../incident-state';
 import { lastUpdateMs } from '../model/last-update';
 import { CRITICAL_BATTERY_PCT } from '../model/participant-filters';
 import styles from './participant-list.module.css';
+import { ParticipantRoleBadges } from './role-badges';
 import { TimeSince } from './time-since';
+import { Badge } from '../../../shared/ui';
 
 /**
  * One participant in the FR-308 list: name, state, overlay statuses, trust level, team name,
@@ -67,13 +70,12 @@ export function ParticipantRow({
         }}
       >
         <span className={styles.name}>
-          <bdi>{summary?.displayName ?? participationId}</bdi>
+          <bdi>{summary?.displayName ?? participationId}</bdi>{' '}
+          <ParticipantRoleBadges participationId={participationId} />
         </span>
         <span className={styles.badges}>
-          {summary?.isSimulated ? (
-            <span className={styles.badge}>{t('panels:participants.simulated')}</span>
-          ) : null}
-          {stateLabel ? <span className={styles.stateBadge}>{stateLabel}</span> : null}
+          {summary?.isSimulated ? <Badge>{t('panels:participants.simulated')}</Badge> : null}
+          {stateLabel ? <Badge>{stateLabel}</Badge> : null}
         </span>
 
         <span className={styles.meta}>
@@ -102,11 +104,12 @@ export function ParticipantRow({
               {t('panels:participants.battery', { value: formatPercent(batteryPct, language) })}
             </span>
           ) : null}
-          {qualificationItems.map(({ code, label }) => (
-            <span key={code} className={styles.badge}>
-              {label}
-            </span>
-          ))}
+          {qualificationItems
+            // A qualification with a role badge is shown by the badge only (FR-308 keeps the filter).
+            .filter(({ code }) => !hasRoleBadge(code))
+            .map(({ code, label }) => (
+              <Badge key={code}>{label}</Badge>
+            ))}
           {flagItems.map(({ flag, label }) => (
             <span key={flag} className={styles.overlayWarning}>
               {label}

@@ -19,7 +19,10 @@ vi.mock('@deck.gl/mapbox', () => ({ MapboxOverlay: class {} }));
 vi.mock('../model/icon-atlas', () => ({
   createIconAtlas: () => ({ url: 'data:image/png;base64,AAAA', mapping: {} }),
 }));
-vi.mock('../../../shared/styles/token-color', () => ({ readTokenRgba: () => [1, 2, 3, 255] }));
+vi.mock('../../../shared/styles/token-color', () => ({
+  readTokenRgba: () => [1, 2, 3, 255],
+  readTokenNumber: () => 0.6,
+}));
 
 // A frame loop the test drives by hand: frames run only when the test says so.
 let frames: (() => void)[] = [];
@@ -54,6 +57,9 @@ const marker = (lon: number, lat: number): ParticipantMarker => ({
   isSimulated: false,
   isSelected: false,
   lowAccuracyM: undefined,
+  badges: [],
+  badgesMore: 0,
+  dimmed: false,
 });
 const layer = (...markers: ParticipantMarker[]): LayerDescriptor[] => [
   { kind: 'participants', id: 'participants', markers },
@@ -169,6 +175,77 @@ describe('DeckLayers on the terrain', () => {
     );
     unmount();
     expect(map.off).toHaveBeenCalledWith('idle', expect.any(Function));
+  });
+});
+
+describe('DeckLayers: the glowing trail (S6U-09 AC 4)', () => {
+  const trail: LayerDescriptor = {
+    kind: 'selected-trail',
+    id: 'selected-trail',
+    participationId: 'p1',
+    path: [
+      [35, 31],
+      [35.1, 31],
+    ],
+  };
+  const trailIds = () =>
+    (overlay.setProps.mock.calls.at(-1)?.[0] as { layers: { id: string }[] }).layers
+      .map((l) => l.id)
+      .filter((id) => id.startsWith('selected-trail'));
+  const trailWidth = () => {
+    const call = overlay.setProps.mock.calls.at(-1)?.[0] as { layers: { id: string }[] };
+    return call.layers.find((l) => l.id === 'selected-trail-core');
+  };
+
+  test('draws in over 600 ms, then the frame loop stops; the line ends at the last position', () => {
+    const clock = createManualClock();
+    render(<DeckLayers layers={[trail]} clock={clock} />);
+    runFrame();
+    expect(trailIds()).toEqual(['selected-trail-halo', 'selected-trail-core']);
+    expect(frames).toHaveLength(1); // still drawing in: another frame is requested
+    clock.advance(10_000);
+    runFrame();
+    expect(frames).toHaveLength(0); // drawn in: the loop stops
+    const core = trailWidth() as unknown as { props: { data: { path: number[][] }[] } };
+    expect(core.props.data[0]?.path.at(-1)?.slice(0, 2)).toEqual([35.1, 31]);
+  });
+
+  test('the fading trail is drawn below the participant markers, where the live trail was (design §4.6)', () => {
+    const clock = createManualClock();
+    const markers = layer(marker(35.05, 31));
+    const { rerender } = render(<DeckLayers layers={[trail, ...markers]} clock={clock} />);
+    clock.advance(10_000);
+    runFrame();
+    rerender(<DeckLayers layers={markers} clock={clock} />);
+    runFrame();
+    const ids = (
+      overlay.setProps.mock.calls.at(-1)?.[0] as { layers: { id: string }[] }
+    ).layers.map((l) => l.id);
+    const fading = ids.indexOf('selected-trail-core');
+    expect(fading).toBeGreaterThanOrEqual(0);
+    expect(fading).toBeLessThan(ids.indexOf('participants-markers'));
+  });
+
+  test('when the selection ends the trail fades out over the base duration, then is gone', () => {
+    const clock = createManualClock();
+    const { rerender } = render(<DeckLayers layers={[trail]} clock={clock} />);
+    clock.advance(10_000);
+    runFrame();
+    rerender(<DeckLayers layers={[]} clock={clock} />);
+    runFrame();
+    expect(trailIds()).toEqual(['selected-trail-halo', 'selected-trail-core']); // still fading
+    clock.advance(10_000);
+    runFrame();
+    expect(trailIds()).toEqual([]);
+    expect(frames).toHaveLength(0);
+  });
+
+  test('the trail is cancelled when the component unmounts', () => {
+    const clock = createManualClock();
+    const { unmount } = render(<DeckLayers layers={[trail]} clock={clock} />);
+    expect(frames).toHaveLength(1);
+    unmount();
+    expect(frames).toHaveLength(0);
   });
 });
 

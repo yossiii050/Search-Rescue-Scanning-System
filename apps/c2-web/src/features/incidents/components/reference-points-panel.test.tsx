@@ -49,6 +49,7 @@ function makeStore(
     liveLogEntries: [],
     operationsSnapshotCount: 0,
     coverage: undefined,
+    openedAt: undefined,
     streams: { telemetry: idle, operations: idle, coverage: idle },
   };
   return {

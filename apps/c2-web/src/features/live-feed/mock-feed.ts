@@ -68,6 +68,8 @@ export class MockFeed implements LiveIncidentFeed {
           incidentId: fixture.incidentId,
           streams,
           serverTime: formatStrictTime(this.clock.now()),
+          // The recorded run "opens" when playback starts (its timestamps are rebased to that moment).
+          openedAt: formatStrictTime(this.clock.now()),
         };
       },
       (error) => {

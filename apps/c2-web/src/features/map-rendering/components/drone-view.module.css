@@ -1,0 +1,111 @@
+.root {
+  position: relative;
+  inline-size: 100%;
+  block-size: 100%;
+  overflow: hidden;
+  border-radius: var(--radius-2);
+  background: var(--color-bg);
+}
+
+.viewfinder {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  pointer-events: none;
+  fill: none;
+  stroke: var(--color-text);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+  opacity: 0.7;
+}
+
+.readouts {
+  position: absolute;
+  inset-block-start: 3.6rem;
+  padding-block: 2px;
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-1);
+  background: var(--glass-bg-strong);
+  inset-inline-start: var(--space-2);
+  display: flex;
+  gap: var(--space-3);
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.label {
+  position: absolute;
+  inset-block-start: var(--space-2);
+  inset-inline-start: var(--space-2);
+  max-inline-size: calc(100% - 4rem);
+  margin: 0;
+  padding-block: var(--space-1);
+  padding-inline: var(--space-2);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-1);
+  background: var(--glass-bg-strong);
+  color: var(--color-text);
+  font-size: 0.75rem;
+  pointer-events: none;
+}
+
+/* Glass backing for the label over the map (design §2.2: text is measured on glass). */
+
+.label p {
+  margin: 0;
+}
+
+.simulated {
+  color: var(--color-text-muted);
+  font-size: 0.6875rem;
+}
+
+.controls {
+  position: absolute;
+  inset-block-start: 5.4rem;
+  inset-inline-start: var(--space-2);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  max-inline-size: calc(100% - 4rem);
+}
+
+.controls button {
+  padding-block: var(--space-1);
+  padding-inline: var(--space-2);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-1);
+  background: var(--glass-bg-strong);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.controls button[aria-pressed='true'] {
+  border-color: var(--glow-accent-halo);
+  color: var(--glow-accent);
+}
+
+.hint {
+  position: absolute;
+  inset-block-end: 2.25rem;
+  inset-inline-start: var(--space-2);
+  margin: 0;
+  max-inline-size: calc(100% - 4rem);
+  padding-block: 2px;
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-1);
+  background: var(--glass-bg-strong);
+  color: var(--color-text-muted);
+  font-size: 0.6875rem;
+  pointer-events: none;
+}
+
+.root:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}

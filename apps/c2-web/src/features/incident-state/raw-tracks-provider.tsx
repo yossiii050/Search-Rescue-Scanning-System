@@ -11,6 +11,7 @@ const NOOP_CONTROLLER: RawTracksStore = {
   store: FALLBACK_STORE,
   setEnabled: () => undefined,
   stop: () => undefined,
+  clear: () => undefined,
 };
 
 const RawTracksContext = createContext<RawTracksStore>(NOOP_CONTROLLER);

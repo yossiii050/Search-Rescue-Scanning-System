@@ -10,6 +10,7 @@ import {
 } from '../../incident-state';
 import { TeamCard } from './team-card';
 import styles from './teams.module.css';
+import { EmptyState } from '../../../shared/ui';
 
 /**
  * Teams overview and management panel (FR-309 to FR-315, S6-24).
@@ -135,7 +136,7 @@ export function TeamsPanel() {
       ) : null}
 
       {teamIds.length === 0 ? (
-        <p className={styles.muted}>{t('teams:empty')}</p>
+        <EmptyState>{t('teams:empty')}</EmptyState>
       ) : (
         <ul className={styles.list}>
           {teamIds.map((teamId) => {

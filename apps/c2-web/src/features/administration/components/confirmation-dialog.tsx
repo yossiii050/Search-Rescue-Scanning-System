@@ -1,5 +1,5 @@
-import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Dialog } from '../../../shared/ui';
 import styles from './administration.module.css';
 
 export interface ConfirmationDialogProps {
@@ -22,40 +22,24 @@ export function ConfirmationDialog({
 }: ConfirmationDialogProps) {
   const { t } = useTranslation();
 
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !busy) onCancel();
-    };
-    globalThis.addEventListener('keydown', onKeyDown);
-    return () => globalThis.removeEventListener('keydown', onKeyDown);
-  }, [busy, onCancel]);
-
   return (
-    <div className={styles.dialogBackdrop}>
-      <div
-        className={styles.dialog}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="admin-confirm-title"
-      >
-        <h2 id="admin-confirm-title" className={styles.sectionTitle}>
-          {title}
-        </h2>
-        <p className={styles.muted}>{body}</p>
-        <div className={styles.actions}>
-          <button type="button" className={styles.dangerButton} disabled={busy} onClick={onConfirm}>
-            {confirmLabel}
-          </button>
-          <button
-            type="button"
-            className={styles.secondaryButton}
-            disabled={busy}
-            onClick={onCancel}
-          >
-            {t('administration:confirm.cancel')}
-          </button>
-        </div>
+    <Dialog
+      open
+      busy={busy}
+      title={title}
+      onOpenChange={(open) => {
+        if (!open) onCancel();
+      }}
+    >
+      <p className={styles.muted}>{body}</p>
+      <div className={styles.actions}>
+        <button type="button" className={styles.dangerButton} disabled={busy} onClick={onConfirm}>
+          {confirmLabel}
+        </button>
+        <button type="button" className={styles.secondaryButton} disabled={busy} onClick={onCancel}>
+          {t('administration:confirm.cancel')}
+        </button>
       </div>
-    </div>
+    </Dialog>
   );
 }

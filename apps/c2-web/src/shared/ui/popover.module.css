@@ -1,0 +1,8 @@
+.content {
+  z-index: var(--z-alerts);
+  padding: var(--space-3);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-2);
+  background: var(--glass-bg-strong);
+  color: var(--color-text);
+}

@@ -20,6 +20,7 @@ import {
 } from '../model/participant-filters';
 import styles from './participant-list.module.css';
 import { ParticipantRow } from './participant-row';
+import { EmptyState } from '../../../shared/ui';
 
 /**
  * C2 participant list (FR-308, FR-306 AC 3). Shows every participant of the incident including
@@ -130,9 +131,9 @@ export function ParticipantList() {
       ) : null}
 
       {ids.length === 0 ? (
-        <p className={styles.empty}>{t('panels:participants.empty')}</p>
+        <EmptyState>{t('panels:participants.empty')}</EmptyState>
       ) : filteredIds.length === 0 ? (
-        <p className={styles.empty}>{t('panels:participants.noMatch')}</p>
+        <EmptyState>{t('panels:participants.noMatch')}</EmptyState>
       ) : (
         <>
           {awaitingTeam.length > 0 ? (

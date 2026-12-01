@@ -21,15 +21,55 @@
     "empty": "רשימת האירועים תופיע כאן."
   },
   "incident": {
-    "title": "אירוע {{id}}",
     "panels": "פאנלים",
     "backToList": "חזרה לאירועים",
     "loading": "טוען את האירוע…",
     "unavailable": "לא ניתן להציג את האירוע: הנתונים שלו אינם זמינים.",
-    "mapLoading": "טוען את המפה…"
+    "mapLoading": "טוען את המפה…",
+    "rail": {
+      "label": "תצוגות",
+      "overview": "סקירה",
+      "searchers": "מחפשים",
+      "teams": "צוותים",
+      "tasks": "משימות",
+      "subjects": "נעדרים",
+      "log": "יומן",
+      "places": "מקומות",
+      "layers": "שכבות",
+      "back": "חזרה לרשימת האירועים",
+      "language": "שפה",
+      "account": "חשבון"
+    },
+    "panel": {
+      "collapse": "כווץ את החלונית",
+      "pickOnMap": "לחצו על המפה כדי לבחור מיקום"
+    }
   },
   "notFound": {
     "title": "הדף לא נמצא",
     "backToList": "חזרה לאירועים"
+  },
+  "topBar": {
+    "label": "מצב האירוע",
+    "subjectOpen": "פתח את הנעדרים",
+    "noSubject": "אין נעדר",
+    "subjectsResolved": "כל הנעדרים טופלו",
+    "more": "+{{count}}",
+    "elapsed": "זמן שחלף",
+    "coverage": "כיסוי (הערכה)",
+    "searchers": "מחפשים",
+    "unknown": "—"
+  },
+  "drone": {
+    "button": "תצוגת רחפן",
+    "soon": "בקרוב",
+    "title": "תצוגת רחפן",
+    "close": "סגור את תצוגת הרחפן"
+  },
+  "chat": {
+    "title": "צ'אט",
+    "expand": "פתח את הצ'אט",
+    "collapse": "כווץ את הצ'אט",
+    "empty": "ההודעות יופיעו כאן"
   }
 }

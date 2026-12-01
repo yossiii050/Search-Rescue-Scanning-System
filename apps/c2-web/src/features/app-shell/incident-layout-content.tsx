@@ -1,9 +1,11 @@
-import { Link, Outlet } from 'react-router';
+import { Outlet } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { codeLabel } from '../../shared/lib/code-label';
 import { ExerciseBanner } from './exercise-banner';
 import { useFeedHealth } from './feed-health-context';
 import { useIncidentMode } from './incident-mode';
+import { RailAccountGroup } from './rail-account-group';
+import { StreamHealthIndicator } from './stream-health-indicator';
 import styles from './screens.module.css';
 
 /**
@@ -24,7 +26,10 @@ export function IncidentLayoutContent({ incidentId }: { incidentId: string }) {
         <p className={styles.muted} role="alert">
           {notFoundMessage}
         </p>
-        <Link to="/">{t('app-shell:incident.backToList')}</Link>
+        <StreamHealthIndicator />
+        <div className={styles.stateTools}>
+          <RailAccountGroup />
+        </div>
       </section>
     );
   }
@@ -39,6 +44,10 @@ export function IncidentLayoutContent({ incidentId }: { incidentId: string }) {
         <p className={styles.muted} role="status">
           {loadingMessage}
         </p>
+        <StreamHealthIndicator />
+        <div className={styles.stateTools}>
+          <RailAccountGroup />
+        </div>
       </section>
     );
   }
@@ -51,14 +60,17 @@ export function IncidentLayoutContent({ incidentId }: { incidentId: string }) {
         <p className={styles.muted} role="alert">
           {unavailableMessage}
         </p>
-        <Link to="/">{t('app-shell:incident.backToList')}</Link>
+        <StreamHealthIndicator />
+        <div className={styles.stateTools}>
+          <RailAccountGroup />
+        </div>
       </section>
     );
   }
   return (
-    <>
+    <div className={styles.incidentFrame}>
       {mode === 'exercise' ? <ExerciseBanner /> : null}
       <Outlet />
-    </>
+    </div>
   );
 }

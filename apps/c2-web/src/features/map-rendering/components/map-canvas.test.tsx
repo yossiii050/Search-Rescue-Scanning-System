@@ -65,6 +65,8 @@ function renderMap(lang = 'en', onViewChange = vi.fn()) {
     'hillshade-shadow',
     'hillshade-highlight',
     'hillshade-accent',
+    'building',
+    'building-top',
   ])
     root.setProperty(`--map-${token}`, 'rgb(1, 2, 3)');
   return renderWithLocale(
@@ -94,11 +96,10 @@ describe('MapCanvas: all interactions with mouse and keyboard (FR-701 AC 2)', ()
 
   test('zoom, rotation, and tilt can be done with visible controls', () => {
     renderMap();
-    expect(engine.navigation).toMatchObject({
-      showZoom: true,
-      showCompass: true,
-      visualizePitch: true,
-    });
+    // The stock engine controls are replaced by the dark glass group (S6U-05, design §3.6).
+    expect(Object.keys(engine.navigation)).toHaveLength(0);
+    expect(screen.getByRole('toolbar', { name: 'Map controls' })).toBeInTheDocument();
+    expect(within(screen.getByRole('toolbar')).getAllByRole('button')).toHaveLength(5);
   });
 
   test('the first camera is the one given, and the engine is told nothing else', () => {
@@ -146,7 +147,6 @@ describe.each([
   test('the controls are on the inline-end side, opposite the notices, in both directions', () => {
     renderMap(lang);
     const side = lang === 'he' ? 'left' : 'right';
-    expect(engine.navigation.position).toBe(`top-${side}`);
     expect(engine.attribution.position).toBe(`bottom-${side}`);
   });
 

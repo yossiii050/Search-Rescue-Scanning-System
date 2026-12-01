@@ -1,0 +1,162 @@
+/* Floating top bar (design §3.3): inset from the rail and from the map controls at the inline-end edge. */
+.bar {
+  position: absolute;
+  inset-block-start: var(--space-3);
+  inset-inline: calc(var(--space-3) * 2 + 3.5rem) calc(var(--space-3) + 3rem);
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  block-size: 3rem;
+  padding-inline: var(--space-3);
+  overflow: hidden;
+}
+
+.group {
+  display: flex;
+  flex: 0 1 16rem;
+  align-items: center;
+  gap: var(--space-2);
+
+  /* The incident name keeps its own width: the subject button shrinks (ellipsis) before the name overlaps it. */
+  min-inline-size: min-content;
+}
+
+.group > * {
+  min-inline-size: 0;
+}
+
+.name {
+  min-inline-size: 0;
+  max-inline-size: 16rem;
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--font-size-2);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nameSelect {
+  inline-size: 100%;
+  min-inline-size: 0;
+  max-inline-size: 16rem;
+  text-overflow: ellipsis;
+  border-color: transparent;
+  background: transparent;
+  font-size: var(--font-size-2);
+  font-weight: 500;
+}
+
+.nameSelect:hover {
+  border-color: var(--glass-border);
+}
+
+.subject {
+  flex: 0 1 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  max-inline-size: 14rem;
+  padding-block: var(--space-1);
+  padding-inline: var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-1);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.subject:hover {
+  border-color: var(--glass-border);
+}
+
+.subjectLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.more {
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.figures {
+  display: flex;
+  flex: none;
+  gap: var(--space-4);
+  margin: 0;
+}
+
+.figure {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+}
+
+.figure dt {
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  line-height: 1.1;
+}
+
+.figure dd {
+  margin: 0;
+}
+
+/* Figures that change live: tabular digits and a width reserved for the widest value, so the bar never shifts. */
+.value {
+  font-size: var(--font-size-2);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.time {
+  min-inline-size: 8ch;
+}
+
+.percent {
+  min-inline-size: 7ch;
+}
+
+.count {
+  min-inline-size: 3ch;
+}
+
+.alertsSlot {
+  flex: 1 1 0;
+  min-inline-size: 0;
+}
+
+.drone {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  padding-block: var(--space-1);
+  padding-inline: var(--space-2);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-1);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.drone[aria-pressed='true'] {
+  border-color: var(--glow-accent-halo);
+  color: var(--glow-accent);
+}
+
+.soon {
+  padding-inline: var(--space-1);
+  border-radius: 999px;
+  background: var(--color-surface-raised);
+  color: var(--color-text-muted);
+  font-size: 0.625rem;
+}

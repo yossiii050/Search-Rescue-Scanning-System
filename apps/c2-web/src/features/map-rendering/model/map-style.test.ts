@@ -1,5 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import {
+  BUILDINGS_FULL_ZOOM,
+  BUILDINGS_MIN_ZOOM,
+  BUILDINGS_OPACITY,
   HILLSHADE_SOURCE_ID,
   TERRAIN_EXAGGERATION,
   TERRAIN_SOURCE_ID,
@@ -120,5 +123,89 @@ describe('labels follow the UI language (NFR-1001)', () => {
       expect(layer.layout?.['text-field']).toEqual(labelExpression('he'));
       expect(layer.layout?.['text-font']).toEqual(['Noto Sans Regular']);
     }
+  });
+});
+
+describe('buildMapStyle: 3D buildings (S6U-06, design §4.2, §4.6)', () => {
+  type Paint = Record<string, unknown>;
+  const layer = () =>
+    build().layers.find((l) => l.id === 'buildings') as unknown as { paint: Paint } & Record<
+      string,
+      unknown
+    >;
+
+  test('an extrusion layer from the building source layer, with height and base from the tile fields', () => {
+    expect(layer()).toMatchObject({
+      type: 'fill-extrusion',
+      source: VECTOR_SOURCE_ID,
+      'source-layer': 'building',
+      minzoom: BUILDINGS_MIN_ZOOM,
+    });
+    expect(layer().paint['fill-extrusion-height']).toEqual([
+      'coalesce',
+      ['get', 'render_height'],
+      5,
+    ]);
+    expect(layer().paint['fill-extrusion-base']).toEqual([
+      'coalesce',
+      ['get', 'render_min_height'],
+      0,
+    ]);
+  });
+
+  test('visible from zoom 14, fading in to 85 % opacity at zoom 15', () => {
+    expect(BUILDINGS_MIN_ZOOM).toBe(14);
+    expect(BUILDINGS_FULL_ZOOM).toBe(15);
+    expect(layer().paint['fill-extrusion-opacity']).toEqual([
+      'interpolate',
+      ['linear'],
+      ['zoom'],
+      14,
+      0,
+      15,
+      0.85,
+    ]);
+    expect(BUILDINGS_OPACITY).toBe(0.85);
+  });
+
+  test('colors come from the design tokens, none is a literal', () => {
+    const json = JSON.stringify(layer().paint['fill-extrusion-color']);
+    expect(json).toContain('color(--map-building)');
+    expect(json).toContain('color(--map-building-top)');
+    expect(json).not.toMatch(/#[0-9a-f]{3,8}|rgb/i);
+  });
+
+  test('layer order: above land, shading, water and roads, below every label (design §4.6)', () => {
+    const ids = build().layers.map((l) => l.id);
+    const buildings = ids.indexOf('buildings');
+    for (const below of [
+      'background',
+      'landcover',
+      'hillshade',
+      'water',
+      'road-major',
+      'road-motorway',
+    ])
+      expect(ids.indexOf(below)).toBeLessThan(buildings);
+    for (const above of ['label-water', 'label-road', 'label-place-city'])
+      expect(ids.indexOf(above)).toBeGreaterThan(buildings);
+  });
+});
+
+describe('operational symbols stay above buildings (design §4.2, NFR-904)', () => {
+  test('the deck.gl overlay is a separate canvas over the base map and ignores depth', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { resolve } = await import('node:path');
+    const overlay = readFileSync(
+      resolve(process.cwd(), 'src/features/map-rendering/components/deck-layers.tsx'),
+      'utf8',
+    );
+    const layers = readFileSync(
+      resolve(process.cwd(), 'src/features/map-rendering/model/deck-layers.ts'),
+      'utf8',
+    );
+    // Not interleaved: the buildings (a base-map layer) can never occlude a marker, a trail or coverage.
+    expect(overlay).toMatch(/interleaved:\s*false/);
+    expect(layers).toMatch(/depthCompare:\s*'always'/);
   });
 });

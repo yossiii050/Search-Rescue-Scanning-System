@@ -33,6 +33,8 @@ export interface RawTracksStore {
   setEnabled(enabled: boolean, incidentId: string | undefined): void;
   /** Stop timers and abort any in-flight request. */
   stop(): void;
+  /** Forget every loaded track and cancel in-flight loads (used when the followed participant changes). */
+  clear(): void;
 }
 
 export const EMPTY_RAW_TRACKS_STATE: RawTracksState = {
@@ -87,7 +89,13 @@ export function createRawTracksStore(options: {
     const query = fromTime !== undefined ? { fromTime } : undefined;
     client.getTracks(incidentId, query, { signal: controller.signal }).then(
       (response) => {
-        if (!enabled || gen !== generation || activeIncidentId !== incidentId) return;
+        if (
+          controller.signal.aborted ||
+          !enabled ||
+          gen !== generation ||
+          activeIncidentId !== incidentId
+        )
+          return;
         if (abortController === controller) abortController = undefined;
         const merged = mergeRawTracks(store.getState().tracksById, response.tracks, fromTime);
         store.setState({
@@ -98,7 +106,13 @@ export function createRawTracksStore(options: {
         });
       },
       (error: unknown) => {
-        if (!enabled || gen !== generation || activeIncidentId !== incidentId) return;
+        if (
+          controller.signal.aborted ||
+          !enabled ||
+          gen !== generation ||
+          activeIncidentId !== incidentId
+        )
+          return;
         if (abortController === controller) abortController = undefined;
         if (isAbortError(error)) return;
         // Keep the last loaded tracks on error; never crash (S3-15).
@@ -166,7 +180,14 @@ export function createRawTracksStore(options: {
     scheduleLoops(incidentId, gen);
   };
 
-  return { store, setEnabled, stop };
+  // Forgets the tracks and cancels the request in flight. The loops keep running (they are owned by
+  // setEnabled and stop); a response that was aborted is ignored by its own signal check.
+  const clear = () => {
+    abortInFlight();
+    store.setState(EMPTY_RAW_TRACKS_STATE);
+  };
+
+  return { store, setEnabled, stop, clear };
 }
 
 function isAbortError(error: unknown): boolean {

@@ -259,7 +259,7 @@ describe('IncidentListScreen (S5-14, FR-201, FR-216, FR-217)', () => {
     await renderIncidentList({ operations });
     await user.click(await screen.findByRole('button', { name: 'New incident' }));
 
-    const formRegion = screen.getByRole('region', { name: 'Open new incident' });
+    const formRegion = screen.getByRole('dialog', { name: 'Open new incident' });
     // Submitting empty form shows both field errors (FR-201 AC 2)
     await user.click(within(formRegion).getByRole('button', { name: 'Open incident' }));
     expect(within(formRegion).getByText('Incident name is required.')).toBeInTheDocument();

@@ -79,6 +79,7 @@ describe('incident switching state isolation (S5-14 AC 3, FR-710)', () => {
     const feedsById: Record<string, ControllableFeed> = { [INC_A]: feedA, [INC_B]: feedB };
 
     const operations = {
+      getIncident: vi.fn(() => new Promise(() => undefined)),
       listIncidents: vi.fn(() =>
         Promise.resolve({
           items: [makeListItem(INC_A, 'Incident Alpha'), makeListItem(INC_B, 'Incident Beta')],
@@ -107,6 +108,7 @@ describe('incident switching state isolation (S5-14 AC 3, FR-710)', () => {
       </I18nextProvider>,
     );
 
+    await user.click(await screen.findByRole('button', { name: 'Searchers' }));
     const alphaButton = await screen.findByRole('button', { name: /Alpha Searcher/ });
     await user.click(alphaButton);
     expect(uiStore.store.getState().selection).toBe(`participant:${P1}`);
@@ -146,6 +148,8 @@ describe('incident switching state isolation (S5-14 AC 3, FR-710)', () => {
         },
       });
 
+    // The panel collapses when the incident changes: open the Searchers view again.
+    await user.click(await screen.findByRole('button', { name: 'Searchers' }));
     expect(await screen.findByRole('button', { name: /Beta Searcher/ })).toBeInTheDocument();
     expect(screen.queryByText(/Alpha Searcher/)).not.toBeInTheDocument();
   });

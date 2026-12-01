@@ -36,6 +36,16 @@ export interface UiState {
   polygonDraw: PolygonDraftMode | undefined;
   /** Last confirmed polygon from the map drawing tool, cleared once consumed (S6-20). */
   polygonResult: PolygonDraftResult | undefined;
+  /** The view of the side panel that was opened last (generic id, for example `searchers`). */
+  activeView: string | undefined;
+  /** Whether the side panel is shown. Collapsing keeps `activeView`, so focus can return to its rail item. */
+  panelOpen: boolean;
+  /** The user switched the map to the top-down view; lasts for the session (design §4.1). */
+  topDown: boolean;
+  /** The drone-view teaser window is open (design §3.8); it is not persisted. */
+  droneOpen: boolean;
+  /** The chat dock is expanded (design §3.5); kept for the session, not persisted. */
+  chatExpanded: boolean;
 }
 
 interface CameraRequest {
@@ -57,6 +67,18 @@ export interface UiActions {
   cancelPolygonDraw(): void;
   /** Clear the last confirmed polygon result after a consumer has read it (S6-20). */
   clearPolygonResult(): void;
+  /** Show a view in the side panel (opens the panel if collapsed). */
+  showView(view: string): void;
+  /** Rail click: open the view, or collapse the panel when that view is already the open one. */
+  toggleView(view: string): void;
+  /** Remember the top-down choice of the map for the session. */
+  setTopDown(topDown: boolean): void;
+  /** Open or close the drone-view teaser window. */
+  setDroneOpen(open: boolean): void;
+  /** Expand or collapse the chat dock. */
+  setChatExpanded(expanded: boolean): void;
+  /** Collapse the side panel. */
+  closePanel(): void;
   /** Clear incident-scoped UI state (selection, camera requests, active polygon draft) when switching incidents (FR-710). */
   resetForIncident(): void;
 }
@@ -74,6 +96,11 @@ export function createUiStore(): UiStore {
     cameraRequest: undefined,
     polygonDraw: undefined,
     polygonResult: undefined,
+    activeView: undefined,
+    panelOpen: false,
+    topDown: false,
+    droneOpen: false,
+    chatExpanded: true,
   }));
   return {
     store,
@@ -128,12 +155,45 @@ export function createUiStore(): UiStore {
           state.polygonResult === undefined ? state : { ...state, polygonResult: undefined },
         );
       },
+      showView(view) {
+        store.setState((state) =>
+          state.activeView === view && state.panelOpen
+            ? state
+            : { ...state, activeView: view, panelOpen: true },
+        );
+      },
+      toggleView(view) {
+        store.setState((state) =>
+          state.activeView === view && state.panelOpen
+            ? { ...state, panelOpen: false }
+            : { ...state, activeView: view, panelOpen: true },
+        );
+      },
+      setTopDown(topDown) {
+        store.setState((state) => (state.topDown === topDown ? state : { ...state, topDown }));
+      },
+      setChatExpanded(expanded) {
+        store.setState((state) =>
+          state.chatExpanded === expanded ? state : { ...state, chatExpanded: expanded },
+        );
+      },
+      setDroneOpen(open) {
+        store.setState((state) =>
+          state.droneOpen === open ? state : { ...state, droneOpen: open },
+        );
+      },
+      closePanel() {
+        store.setState((state) => (state.panelOpen ? { ...state, panelOpen: false } : state));
+      },
       resetForIncident() {
         store.setState((state) =>
           state.selection === undefined &&
           state.cameraRequest === undefined &&
           state.polygonDraw === undefined &&
-          state.polygonResult === undefined
+          state.polygonResult === undefined &&
+          state.activeView === undefined &&
+          !state.panelOpen &&
+          !state.droneOpen
             ? state
             : {
                 ...state,
@@ -141,6 +201,9 @@ export function createUiStore(): UiStore {
                 cameraRequest: undefined,
                 polygonDraw: undefined,
                 polygonResult: undefined,
+                activeView: undefined,
+                panelOpen: false,
+                droneOpen: false,
               },
         );
       },

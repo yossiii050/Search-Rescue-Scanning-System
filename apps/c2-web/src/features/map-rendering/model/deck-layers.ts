@@ -1,5 +1,6 @@
 import {
   IconLayer,
+  LineLayer,
   PathLayer,
   ScatterplotLayer,
   SolidPolygonLayer,
@@ -14,6 +15,7 @@ import type {
   ParticipantMarker,
   PolygonRings,
   ParticipantRawTrackDescriptor,
+  TailsLayerDescriptor,
   ParticipantsLayerDescriptor,
   RawTrackDashStyle,
   RawTrackPointDescriptor,
@@ -26,6 +28,7 @@ import type {
 } from '../../map-layers';
 import type { Rgba } from '../../../shared/styles/token-color';
 import type { IconAtlas } from './icon-atlas';
+import { ROLE_COLOR_TOKEN } from '../../map-layers';
 
 export interface DeckLayerInput {
   descriptor: ParticipantsLayerDescriptor;
@@ -36,6 +39,10 @@ export interface DeckLayerInput {
   atlas: IconAtlas;
   /** Height of the terrain at a position, in metres as drawn (exaggeration included); 0 where it is not known yet. */
   elevation: (lon: number, lat: number) => number;
+  /** Opacity of markers faded while another participant is selected (`--dim-unselected`); 1 when not given. */
+  dimOpacity?: number;
+  /** Length of the fade in milliseconds (`--duration-base`; 0 under reduced motion). */
+  fadeMs?: number;
 }
 
 interface Drawn {
@@ -46,6 +53,19 @@ interface Drawn {
 const MARKER_SIZE_PX = 22;
 const SIMULATED_RING_RADIUS_PX = 14;
 const SELECTED_RING_RADIUS_PX = 20;
+const BADGE_SIZE_PX = 16;
+/** Badges sit beside the marker, on the upper right, side by side. */
+const BADGE_OFFSET_X_PX = 18;
+const BADGE_STEP_PX = 15;
+const BADGE_OFFSET_Y_PX = -12;
+
+interface DrawnBadge {
+  position: [number, number, number];
+  icon: string;
+  colorToken: string;
+  offset: [number, number];
+  dimmed: boolean;
+}
 
 const withAlpha = ([r, g, b]: Rgba, alpha: number): Rgba => [r, g, b, alpha];
 
@@ -60,7 +80,13 @@ export function buildParticipantLayers({
   color,
   atlas,
   elevation,
+  dimOpacity = 1,
+  fadeMs = 0,
 }: DeckLayerInput): Layer[] {
+  // A dimmed marker keeps its color and fades in alpha only: never hidden (NFR-904).
+  const faded = (rgba: Rgba, dimmed: boolean): Rgba =>
+    dimmed ? [rgba[0], rgba[1], rgba[2], Math.round(rgba[3] * dimOpacity)] : rgba;
+  const fade = fadeMs > 0 ? { transitions: { getColor: fadeMs } } : {};
   const drawn: Drawn[] = descriptor.markers.flatMap((marker) => {
     const position = positions.get(marker.id);
     // The marker is put on the terrain surface; at height 0 it would sink into the relief in a tilted view.
@@ -101,7 +127,8 @@ export function buildParticipantLayers({
       radiusUnits: 'pixels',
       filled: false,
       stroked: true,
-      getLineColor: color('--map-participant-simulated'),
+      getLineColor: (d) => faded(color('--map-participant-simulated'), d.marker.dimmed),
+      ...fade,
       getLineWidth: 2,
       lineWidthUnits: 'pixels',
     }),
@@ -117,13 +144,45 @@ export function buildParticipantLayers({
       getLineWidth: 3,
       lineWidthUnits: 'pixels',
     }),
+    new IconLayer<DrawnBadge>({
+      id: 'participants-badges',
+      data: drawn.flatMap((d): DrawnBadge[] => {
+        const items: DrawnBadge[] = d.marker.badges.map((role, index) => ({
+          position: d.position,
+          icon: `badge-${role}`,
+          colorToken: ROLE_COLOR_TOKEN[role],
+          offset: [BADGE_OFFSET_X_PX + index * BADGE_STEP_PX, BADGE_OFFSET_Y_PX],
+          dimmed: d.marker.dimmed,
+        }));
+        if (d.marker.badgesMore > 0)
+          items.push({
+            position: d.position,
+            icon: 'badge-more',
+            colorToken: '--role-command',
+            offset: [BADGE_OFFSET_X_PX + d.marker.badges.length * BADGE_STEP_PX, BADGE_OFFSET_Y_PX],
+            dimmed: d.marker.dimmed,
+          });
+        return items;
+      }),
+      getPosition: (b) => b.position,
+      getIcon: (b) => b.icon,
+      getColor: (b) => faded(color(b.colorToken), b.dimmed),
+      ...fade,
+      getPixelOffset: (b) => b.offset,
+      getSize: BADGE_SIZE_PX,
+      sizeUnits: 'pixels',
+      iconAtlas: atlas.url,
+      iconMapping: atlas.mapping,
+      parameters: { depthCompare: 'always' as const },
+    }),
     new IconLayer<Drawn>({
       id: 'participants-markers',
       pickable: true,
       data: drawn,
       getPosition,
       getIcon: (d) => d.marker.shape,
-      getColor: (d) => color(d.marker.colorToken),
+      getColor: (d) => faded(color(d.marker.colorToken), d.marker.dimmed),
+      ...fade,
       getSize: MARKER_SIZE_PX,
       sizeUnits: 'pixels',
       iconAtlas: atlas.url,
@@ -169,6 +228,101 @@ export function buildSearchAreaLayers(
       widthUnits: 'pixels',
       jointRounded: true,
       capRounded: true,
+    }),
+  ];
+}
+
+const TRAIL_HALO_PX = 10;
+const TRAIL_CORE_PX = 2.5;
+
+export interface TrailColors {
+  halo: Rgba;
+  core: Rgba;
+}
+
+/** The two colors of the glowing trail, read from the tokens once (conventions §5 rule 8). */
+export function trailColors(color: AreaLayerInput['color']): TrailColors {
+  return { halo: color('--glow-accent-halo'), core: color('--glow-accent') };
+}
+
+/** The trail on the terrain: `[lon, lat, height]` per point, computed once per path and terrain. */
+export function liftTrail(
+  path: readonly (readonly [number, number])[],
+  elevation: AreaLayerInput['elevation'],
+): [number, number, number][] {
+  return path.map(([lon, lat]): [number, number, number] => [lon, lat, elevation(lon, lat)]);
+}
+
+/**
+ * The glowing trail of the selected participant (design §4.4): a wide soft halo under a thin bright
+ * core. `opacity` fades it out. Depth is ignored, so buildings never hide it (NFR-904).
+ */
+export function buildSelectedTrailLayers(
+  lifted: readonly [number, number, number][],
+  colors: TrailColors,
+  opacity = 1,
+): Layer[] {
+  const faded = (rgba: Rgba): Rgba => [rgba[0], rgba[1], rgba[2], Math.round(rgba[3] * opacity)];
+  const common = {
+    data: [{ path: lifted }],
+    getPath: (item: { path: [number, number, number][] }) => item.path,
+    widthUnits: 'pixels' as const,
+    jointRounded: true,
+    capRounded: true,
+    parameters: { depthCompare: 'always' as const },
+  };
+  return [
+    new PathLayer<{ path: [number, number, number][] }>({
+      ...common,
+      id: 'selected-trail-halo',
+      getColor: faded(colors.halo),
+      getWidth: TRAIL_HALO_PX,
+    }),
+    new PathLayer<{ path: [number, number, number][] }>({
+      ...common,
+      id: 'selected-trail-core',
+      getColor: faded(colors.core),
+      getWidth: TRAIL_CORE_PX,
+    }),
+  ];
+}
+
+export type TailLayerInput = AreaLayerInput;
+
+const TAIL_WIDTH_PX = 2;
+
+/**
+ * The movement tails (design §4.5): one thin line per piece, on the terrain, its alpha fading toward the
+ * oldest part. Depth is ignored, so buildings never hide a tail (NFR-904).
+ */
+export function buildTailLayers(
+  descriptor: TailsLayerDescriptor,
+  { color, elevation }: TailLayerInput,
+): Layer[] {
+  const [red, green, blue, alpha] = color('--map-tail');
+  const data = descriptor.segments.map((segment) => ({
+    from: [segment.from[0], segment.from[1], elevation(segment.from[0], segment.from[1])] as [
+      number,
+      number,
+      number,
+    ],
+    to: [segment.to[0], segment.to[1], elevation(segment.to[0], segment.to[1])] as [
+      number,
+      number,
+      number,
+    ],
+    color: [red, green, blue, Math.round(alpha * segment.alpha)] as Rgba,
+  }));
+  return [
+    new LineLayer<(typeof data)[number]>({
+      id: 'movement-tails',
+      data,
+      getSourcePosition: (d) => d.from,
+      getTargetPosition: (d) => d.to,
+      getColor: (d) => d.color,
+      getWidth: TAIL_WIDTH_PX,
+      widthUnits: 'pixels',
+      parameters: { depthCompare: 'always' as const },
     }),
   ];
 }

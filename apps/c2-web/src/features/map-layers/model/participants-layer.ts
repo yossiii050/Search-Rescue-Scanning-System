@@ -4,6 +4,7 @@ import type {
   ParticipantMarker,
   ParticipantsLayerDescriptor,
 } from './layer-descriptors';
+import { mapBadges, roleBadges, type RoleCode } from './role-badges';
 
 interface MarkerStyle {
   shape: MarkerShape;
@@ -22,11 +23,13 @@ export const MARKER_STYLES: Readonly<Record<string, MarkerStyle>> = {
   'lost-contact': { shape: 'cross', colorToken: '--map-participant-lost-contact' },
   'probably-battery-depleted': { shape: 'cross', colorToken: '--map-participant-lost-contact' },
 };
+const NO_LEADERS: ReadonlySet<string> = new Set();
 const UNKNOWN_STYLE: MarkerStyle = { shape: 'dot', colorToken: '--map-participant-unknown' };
 
 export function markerOf(
   participant: Participant,
   selectedId?: string,
+  leaderIds: ReadonlySet<string> = NO_LEADERS,
 ): ParticipantMarker | undefined {
   const { position } = participant;
   if (!position) return undefined; // listed in the participant list, not drawn (ICD-002 section 4.1)
@@ -39,10 +42,27 @@ export function markerOf(
     colorToken: style.colorToken,
     isSimulated: participant.summary?.isSimulated ?? false,
     isSelected: participant.participationId === selectedId,
+    dimmed:
+      selectedId !== undefined &&
+      participant.participationId !== selectedId &&
+      participant.commStatus === 'ok',
     // The server decides what is low accuracy: its threshold is configurable per incident (FR-512, NFR-402).
     lowAccuracyM: position.lowAccuracy ? position.horizontalAccuracyM : undefined,
+    ...badgesOf(participant, leaderIds),
   };
 }
+
+function badgesOf(participant: Participant, leaderIds: ReadonlySet<string>) {
+  const roles = roleBadges({
+    qualifications: participant.summary?.qualifications,
+    isTeamLeader: leaderIds.has(participant.participationId),
+  });
+  const { shown, more } = mapBadges(roles);
+  return { badges: shown, badgesMore: more };
+}
+
+const sameBadges = (a: readonly RoleCode[], b: readonly RoleCode[]) =>
+  a.length === b.length && a.every((role, index) => role === b[index]);
 
 const sameMarker = (a: ParticipantMarker, b: ParticipantMarker) =>
   a.id === b.id &&
@@ -52,7 +72,10 @@ const sameMarker = (a: ParticipantMarker, b: ParticipantMarker) =>
   a.colorToken === b.colorToken &&
   a.isSimulated === b.isSimulated &&
   a.isSelected === b.isSelected &&
-  a.lowAccuracyM === b.lowAccuracyM;
+  a.dimmed === b.dimmed &&
+  a.lowAccuracyM === b.lowAccuracyM &&
+  a.badgesMore === b.badgesMore &&
+  sameBadges(a.badges, b.badges);
 
 /**
  * Builds the participants layer from the incident state. A participant that did not change keeps its
@@ -63,6 +86,7 @@ export function createParticipantsLayerBuilder() {
   let lastIds: readonly string[] | undefined;
   let lastParticipants: Readonly<Record<string, Participant>> | undefined;
   let lastSelected: string | undefined;
+  let lastLeaders: ReadonlySet<string> | undefined;
   let last: ParticipantsLayerDescriptor = { kind: 'participants', id: 'participants', markers: [] };
   const previous = new Map<string, ParticipantMarker>();
 
@@ -70,22 +94,25 @@ export function createParticipantsLayerBuilder() {
     participantIds: readonly string[],
     participants: Readonly<Record<string, Participant>>,
     selectedId?: string,
+    leaderIds: ReadonlySet<string> = NO_LEADERS,
   ): ParticipantsLayerDescriptor => {
     if (
       participantIds === lastIds &&
       participants === lastParticipants &&
-      selectedId === lastSelected
+      selectedId === lastSelected &&
+      leaderIds === lastLeaders
     ) {
       return last;
     }
     lastIds = participantIds;
     lastParticipants = participants;
     lastSelected = selectedId;
+    lastLeaders = leaderIds;
     const markers: ParticipantMarker[] = [];
     let changed = false;
     for (const id of participantIds) {
       const participant = participants[id];
-      const fresh = participant ? markerOf(participant, selectedId) : undefined;
+      const fresh = participant ? markerOf(participant, selectedId, leaderIds) : undefined;
       if (!fresh) continue;
       const before = previous.get(id);
       const marker = before && sameMarker(before, fresh) ? before : fresh;

@@ -33,6 +33,7 @@ function makeStore(incident: IncidentSummary, resync: () => void = vi.fn()): Inc
     liveLogEntries: [],
     operationsSnapshotCount: 0,
     coverage: undefined,
+    openedAt: undefined,
     streams: { telemetry: idle, operations: idle, coverage: idle },
   };
   return {

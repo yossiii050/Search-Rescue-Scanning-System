@@ -4,8 +4,12 @@
   "controls": {
     "zoomIn": "התקרבות",
     "zoomOut": "התרחקות",
-    "resetBearing": "איפוס סיבוב והטיה",
-    "toggleAttribution": "הצגת מקורות המפה"
+    "resetBearing": "איפוס סיבוב לצפון",
+    "toggleAttribution": "הצגת מקורות המפה",
+    "tiltTopDown": "מעבר לתצוגה ישרה מלמעלה",
+    "tiltTilted": "מעבר לתצוגה מוטה",
+    "frameArea": "הצג את כל אזור החיפוש",
+    "label": "בקרי מפה"
   },
   "attribution": {
     "terrain": "Terrain: Copernicus WorldDEM-30 © DLR/Airbus, EU/ESA; ASTER GDEM © METI/NASA"
@@ -39,5 +43,17 @@
   },
   "error": {
     "unavailable": "לא ניתן להציג את המפה במכשיר זה. רשימת המשתתפים ושאר המסך ממשיכים לעבוד."
+  },
+  "drone": {
+    "label": "תצוגת רחפן – בפיתוח עתידי",
+    "altitude": "גובה",
+    "heading": "כיוון",
+    "controls": "מצלמת רחפן מדומה",
+    "overview": "מבט על",
+    "street": "רמת רחוב (מדומה)",
+    "pauseOrbit": "השהה סיבוב",
+    "simulated": "סימולציה בלבד – לא תמונה אמיתית",
+    "keys": "חיצים: תנועה · Shift + חיצים: סיבוב והטיה · + / −: זום · 0: איפוס",
+    "modes": "מצבי מצלמה"
   }
 }

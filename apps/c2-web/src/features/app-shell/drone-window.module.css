@@ -1,0 +1,19 @@
+/* A floating window under the top bar on the inline-end side (design §3.8): 420 x 280 px. */
+.window {
+  inline-size: 420px;
+  block-size: 280px;
+
+  /* The end stack scrolls instead of squeezing the window (OQ-049). */
+  flex: none;
+  max-inline-size: 100%;
+  padding: var(--space-1);
+  position: relative;
+  pointer-events: auto;
+}
+
+.close {
+  position: absolute;
+  inset-block-start: var(--space-2);
+  inset-inline-end: var(--space-2);
+  z-index: var(--z-panels);
+}

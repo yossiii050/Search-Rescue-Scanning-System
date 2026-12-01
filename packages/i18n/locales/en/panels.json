@@ -9,7 +9,8 @@
       "rawTracks": "Raw tracks",
       "coverage": "Coverage",
       "coverageGaps": "Uncovered part of the search area",
-      "tasks": "Task areas"
+      "tasks": "Task areas",
+      "tails": "Movement tails"
     },
     "symbols": {
       "ok": "Communicating normally",
@@ -33,7 +34,8 @@
       "taskCreated": "Created task",
       "taskActive": "Assigned / in-progress task",
       "taskReported": "Reported task",
-      "taskClosed": "Closed / suspended task"
+      "taskClosed": "Closed / suspended task",
+      "tail": "Movement tail, last 2 minutes"
     },
     "estimate": "estimate"
   },
@@ -158,5 +160,17 @@
       "photoTooLarge": "Photo must be 5 MB or smaller.",
       "outcomeTextRequired": "Outcome details are required when choosing Other."
     }
+  },
+  "roles": {
+    "medic": "Medic",
+    "armed": "Armed",
+    "leader": "Team Leader",
+    "commander": "Incident Commander"
+  },
+  "card": {
+    "region": "Participant card",
+    "close": "Close the card",
+    "focus": "Focus",
+    "details": "Details"
   }
 }

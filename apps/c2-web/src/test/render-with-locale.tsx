@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router';
 import type { ReactElement } from 'react';
 import { AppRoutes, createI18n } from '../features/app-shell';
 import { IncidentStoreProvider, type Participant } from '../features/incident-state';
+import { recordMissingKey } from './missing-keys';
 import { NowProvider } from '../shared/lib/use-now';
 import { createUiStore, UiStateProvider } from '../shared/ui-state/ui-state';
 import { createStaticIncidentStore, type StaticIncident } from './static-incident-store';
@@ -21,7 +22,11 @@ export function renderApp(
     participants?: readonly Participant[];
   } = {},
 ) {
-  const i18n = createI18n({ stored: options.lang ?? 'en', preferred: [] });
+  const i18n = createI18n({
+    stored: options.lang ?? 'en',
+    preferred: [],
+    onMissingKey: recordMissingKey,
+  });
   return {
     i18n,
     ...render(
@@ -48,6 +53,10 @@ export function renderApp(
 
 /** Render any element in a language, for component tests. */
 export function renderWithLocale(ui: ReactElement, options: { lang?: string } = {}) {
-  const i18n = createI18n({ stored: options.lang ?? 'en', preferred: [] });
+  const i18n = createI18n({
+    stored: options.lang ?? 'en',
+    preferred: [],
+    onMissingKey: recordMissingKey,
+  });
   return { i18n, ...render(<I18nextProvider i18n={i18n}>{ui}</I18nextProvider>) };
 }

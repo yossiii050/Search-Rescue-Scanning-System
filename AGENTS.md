@@ -29,7 +29,7 @@ Read [docs/architecture.md](docs/architecture.md) before any task. Accepted deci
 - Services: `telemetry`, `operations`, `coverage`, `realtime-gateway`, `identity`, `subject-vault`, `simulator`, `edge-gateway` (architecture §6).
 - C2: React + TypeScript (Vite), MapLibre + deck.gl isolated in `map-rendering` (ADR-0008, 0009). Mobile: React Native + Expo (ADR-0010).
 - Contracts: REST/JSON + OpenAPI 3.1, AsyncAPI 3, JSON Schema (ADR-0004). Real-time: SignalR plus durable per-recipient downlink (ADR-0005).
-- Repo, CI, local dev: [ADR-0012](docs/adr/0012-repository-ci-and-local-development.md). Current work: [docs/backlog/sprint-06.md](docs/backlog/sprint-06.md) (execution lanes per agent and the overnight run rules: its section 8; carry-over in its section 7.0).
+- Repo, CI, local dev: [ADR-0012](docs/adr/0012-repository-ci-and-local-development.md). Current work: [docs/backlog/sprint-06-ui.md](docs/backlog/sprint-06-ui.md) (Sprint 6-UI side sprint, C2 look and feel; overnight run rules: its section 7; visual spec: [docs/design/ui-direction.md](docs/design/ui-direction.md)).
 
 ## Rules
 
@@ -64,7 +64,7 @@ A task is done only when:
 
 Every task = **GitHub issue → branch → PR with tests → Product Owner approves the merge.**
 
-**Sprint 6 overnight run (temporary, Product Owner decision 2026-11-28):** [docs/backlog/sprint-06.md](docs/backlog/sprint-06.md) §8.1 replaces, for Sprint 6 task branches only, the base branch (`integration/sprint-06` instead of `main`), plan approval (no waiting), "CI is green" (local checks, D11), and the merge rule (the lane agent merges its own reviewed task PR into `integration/sprint-06`, never into `main`, D12). Everything else in this file applies unchanged.
+**Sprint 6-UI overnight run (temporary, same rules as the Sprint 6 run of Product Owner decision 2026-11-28):** [docs/backlog/sprint-06-ui.md](docs/backlog/sprint-06-ui.md) §7 replaces, for Sprint 6-UI task branches only, the base branch (`integration/sprint-06-ui` instead of `main`), plan approval (no waiting), "CI is green" (local checks, D11), and the merge rule (the lane agent merges its own reviewed task PR into `integration/sprint-06-ui`, never into `main`, D12). Everything else in this file applies unchanged.
 
 - Work one task at a time, in the order given in the current `docs/backlog/sprint-NN.md`.
 - Do not implement beyond the issue's scope.

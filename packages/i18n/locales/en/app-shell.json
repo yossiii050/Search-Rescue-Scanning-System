@@ -21,15 +21,55 @@
     "empty": "The incident list will appear here."
   },
   "incident": {
-    "title": "Incident {{id}}",
     "panels": "Panels",
     "backToList": "Back to incidents",
     "loading": "Loading the incident…",
     "unavailable": "The incident cannot be shown: its data is not available.",
-    "mapLoading": "Loading the map…"
+    "mapLoading": "Loading the map…",
+    "rail": {
+      "label": "Views",
+      "overview": "Overview",
+      "searchers": "Searchers",
+      "teams": "Teams",
+      "tasks": "Tasks",
+      "subjects": "Subjects",
+      "log": "Log",
+      "places": "Places",
+      "layers": "Layers",
+      "back": "Back to incidents",
+      "language": "Language",
+      "account": "Account"
+    },
+    "panel": {
+      "collapse": "Collapse panel",
+      "pickOnMap": "Click on the map to choose a location"
+    }
   },
   "notFound": {
     "title": "Page not found",
     "backToList": "Back to incidents"
+  },
+  "topBar": {
+    "label": "Incident status",
+    "subjectOpen": "Open the subjects",
+    "noSubject": "No subject",
+    "subjectsResolved": "All subjects resolved",
+    "more": "+{{count}}",
+    "elapsed": "Elapsed",
+    "coverage": "Coverage (estimate)",
+    "searchers": "Searchers",
+    "unknown": "—"
+  },
+  "drone": {
+    "button": "Drone view",
+    "soon": "Soon",
+    "title": "Drone view",
+    "close": "Close the drone view"
+  },
+  "chat": {
+    "title": "Chat",
+    "expand": "Expand the chat",
+    "collapse": "Collapse the chat",
+    "empty": "Messaging will appear here"
   }
 }
