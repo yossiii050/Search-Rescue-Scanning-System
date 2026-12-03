@@ -17,6 +17,9 @@ const { values: args } = parseArgs({
     'chrome-path': { type: 'string' },
     'software-gl': { type: 'boolean', default: false },
     out: { type: 'string' },
+    // S6U-15: the glass switch of the user menu (design §2.3) and the side panel with a selected participant.
+    glass: { type: 'string', default: 'on' },
+    panel: { type: 'boolean', default: false },
   },
 });
 
@@ -196,6 +199,15 @@ async function main(): Promise<void> {
     // Playback, tiles, and the first frames settle before anything is measured.
     await sleep(WARMUP_MS);
 
+    if (args.glass === 'off')
+      await page.evaluate(() => (document.documentElement.dataset.glass = 'off'));
+    if (args.panel) {
+      // The Searchers view open and the first participant selected: the card, the dimming, and the trail.
+      await page.getByRole('button', { name: 'Searchers', exact: true }).click();
+      await page.getByRole('button', { name: /^Sim-01 / }).click();
+      await sleep(2000);
+    }
+
     const environment = await page.evaluate(() => {
       const gl = document.createElement('canvas').getContext('webgl2');
       const info = gl?.getExtension('WEBGL_debug_renderer_info');
@@ -204,6 +216,8 @@ async function main(): Promise<void> {
         gpu: gl && info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : 'unknown',
         devicePixelRatio: window.devicePixelRatio,
         canvases: document.querySelectorAll('canvas').length,
+        glass: document.documentElement.dataset.glass ?? 'on',
+        panelOpen: document.querySelector('aside') !== null,
       };
     });
 
