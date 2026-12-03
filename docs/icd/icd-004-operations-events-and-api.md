@@ -2,14 +2,14 @@
 
 | Field | Value |
 |---|---|
-| Version | Draft v0.5 (Sprint 6 subset) |
-| Date | 2026-11-28 |
+| Version | Draft v0.6 (Sprint 7 subset) |
+| Date | 2026-12-03 |
 | Provider | `operations` |
 | Consumers | Bus events: `telemetry`, `coverage`, `realtime-gateway`, `subject-vault` (v0.4). API: C2 web (v0.4), `realtime-gateway` (incident lookup, v0.4), `simulator`, demo tooling, later the mobile app (through the edge gateway) |
 | Spec | `contracts/openapi/operations.v1.yaml` (API, extends the existing snapshot spec); `contracts/asyncapi/bus-operations.v1.yaml` (events, new); shared schemas in `contracts/schemas/` |
-| Related | ADR-0002, ADR-0003, ADR-0004, ADR-0011, ADR-0013, ADR-0015, ADR-0016, ADR-0021, ADR-0022, ADR-0023, ADR-0024 (v0.5); ICD-006; ICD-001 §2.3, ICD-002 §4, §5.4, §5.5, ICD-003 §1, §4; ADR-0018; FR-201–216, FR-705, FR-707, FR-901–906, FR-1001, FR-1011, FR-307, FR-308, FR-513, FR-515, FR-516, FR-601, FR-612; FR-302, FR-305–315, FR-318, FR-319, FR-401–412, FR-608 (v0.5); NFR-104, NFR-402, NFR-803; architecture DD-4 |
+| Related | ADR-0002, ADR-0003, ADR-0004, ADR-0011, ADR-0013, ADR-0015, ADR-0016, ADR-0021, ADR-0022, ADR-0023, ADR-0024 (v0.5), ADR-0025 (v0.6); ICD-006; ICD-001 §2.3, ICD-002 §4, §5.4, §5.5, ICD-003 §1, §4; ADR-0018; FR-201–216, FR-705, FR-707, FR-901–906, FR-1001, FR-1011, FR-307, FR-308, FR-513, FR-515, FR-516, FR-601, FR-612; FR-302, FR-305–315, FR-318, FR-319, FR-401–412, FR-608 (v0.5); FR-211 AC 2, FR-304 AC 4, FR-509, FR-710, FR-801–811 (v0.6); NFR-104, NFR-402, NFR-803; architecture DD-4 |
 
-This ICD resolves **DD-4a**: the `sar.operations.*` events that `telemetry` and `realtime-gateway` need in Sprint 2, and the minimal `operations` API needed to run an Exercise incident with simulated searchers. **DD-4b** (field real-time hub `/hubs/field`, alerts, teams, tasks, incident closure) is deferred to later revisions.
+This ICD resolves **DD-4a**: the `sar.operations.*` events that `telemetry` and `realtime-gateway` need in Sprint 2, and the minimal `operations` API needed to run an Exercise incident with simulated searchers. **DD-4b** (field real-time hub `/hubs/field`, alerts, teams, tasks, incident closure) was resolved step by step: closure in v0.4, teams and tasks in v0.5, alerts, downlink, and the field hub in v0.6 (ADR-0025).
 
 ### Change Log
 
@@ -20,6 +20,7 @@ This ICD resolves **DD-4a**: the `sar.operations.*` events that `telemetry` and 
 | 0.3 | 2026-11-26 | Sprint 4 planning (no wire change): actor identifiers for `changedBy` (§1.7, ICD-005 §1.8; resolves the open item of OQ-017); bearer authentication with Keycloak tokens on every endpoint; `401`/`403` reason codes shared with ICD-005 §1.9. |
 | 0.4 | 2026-11-27 | Sprint 5 planning (all changes additive): incident list, lookup, edit, search area, catalogs (§1.8); reference points (§1.9); subjects with visibility tiers and photo (§1.10, ADR-0022); end search, accountability, close (§1.11); event log API (§1.12, ADR-0021); effects on existing endpoints and the actor of simulated participations (§1.13, OQ-034); `incident-updated` produces `closedAt` and adds lifecycle fields, `participation-upserted` adds `endReason` (§2.2, §2.3); new events `subject-upserted`, `reference-point-upserted`, `log-entry-appended` (§2.4–§2.6); log entry type catalog (§6). Opening is now recorded in the log (§1.2 step 4). |
 | 0.5 | 2026-11-28 | Sprint 6 planning (all changes additive, ADR-0024): participation management (§1.14: trust level and qualifications for simulated participations, approval, rejection, release, removal, accounted-for marking, team rule for Casual scanning); teams (§1.15); tasks and assignments (§1.16, §1.17); catalogs add `taskTypes` and `taskSweepWidthM`; end search closes or suspends tasks (§1.11, FR-211 AC 1); accountability adds removed participations and `teamId` (§1.11, FR-212 AC 2–3); `participation-upserted` produces `teamId`, `taskId`, adds `qualifications`, `accountedFor` and end reasons `released`, `removed`, `rejected` (§2.3); new events `team-upserted`, `task-upserted` (§2.8, §2.9); `operations` consumes `sar.coverage.updated.v1` task statistics (§2.10); new log types (§6). |
+| 0.6 | 2026-12-03 | Sprint 7 planning (all changes additive, ADR-0025; closes DD-4b): alerts (§1.18), critical broadcasts (§1.19), downlink queues and field notifications (§1.20), cross-incident alert summary (§1.18); simulated participations add `batteryPctAtJoin` and `appointments` (§1.3, OQ-042); `Participation` adds `appointments` (§1.5); `IncidentSummary` adds `openedAt`, filled by `operations` in the snapshot and in `incident-updated` (§2.2, ICD-002 v0.8, OQ-044); end search sends the `search-ended-return` broadcast (§1.11, FR-211 AC 2); catalogs add `alertTypes` and `broadcastTemplates`; operations snapshot adds `alerts` and `broadcasts`; new events `alert-upserted`, `broadcast-upserted`, `downlink-enqueued` (§2.11–§2.13); consumed telemetry events (§2.14); new log types (§6). |
 
 Common conventions (time, coordinates, catalogs, errors, classification) follow the ICD README. Req. column rule: a field that is not marked optional is required.
 
@@ -74,6 +75,15 @@ Common conventions (time, coordinates, catalogs, errors, classification) follow 
 | `POST` | `/v1/assignments/{assignmentId}/cancel` | `tasks.manage` | Cancel an assignment (FR-410 reassignment). v0.5. |
 | `POST` | `/v1/assignments/{assignmentId}/response` | `tasks.respond` (mobile sprint); `simulation.manage` (scope `E`) for a simulated respondent | Accept or reject (FR-404). v0.5. |
 | `POST` | `/v1/assignments/{assignmentId}/outcome` | `tasks.respond` (mobile sprint); `simulation.manage` (scope `E`) for a simulated respondent | Report the outcome (FR-408). v0.5. |
+| `GET` | `/v1/incidents/{incidentId}/alerts?state=` | `c2.view` | Alerts of the incident; `subject-found` only with `alerts.subjectfound.receive` (FR-801, FR-809). v0.6, §1.18. |
+| `POST` | `/v1/alerts/{alertId}/acknowledge` | `alerts.acknowledge` | Acknowledge a Critical alert (FR-802). v0.6. |
+| `POST` | `/v1/alerts/{alertId}/handle` | `alerts.acknowledge` | Mark a Warning or a Critical finding handled (FR-803, FR-810). v0.6. |
+| `POST` | `/v1/alerts/{alertId}/resolve-sos` | `sos.resolve` | Resolve an SOS with a note (FR-808). v0.6. |
+| `POST` | `/v1/alerts/{alertId}/verification` | `reports.verify` | Verify or reject a Subject found report (FR-809). v0.6. |
+| `GET` | `/v1/alerts/{alertId}/report-text` | `alerts.subjectfound.receive` | Sensitive text of a Subject found report (FR-809). v0.6. |
+| `GET` | `/v1/c2/alerts/summary` | `c2.view` | Unacknowledged Critical alerts per open incident (FR-710). v0.6. |
+| `POST` | `/v1/incidents/{incidentId}/broadcasts` | `broadcast.critical.send` | Send a critical broadcast (FR-811). v0.6, §1.19. |
+| `GET` | `/v1/incidents/{incidentId}/broadcasts` | `c2.view` | Broadcasts with per-recipient delivery status (FR-509 AC 3, FR-811 AC 3). v0.6. |
 
 All mutating endpoints of v0.4 reject a change to a closed incident with `422 incident.not-open` (FR-214 AC 1). Capabilities with qualifier E (SRS Appendix A) are evaluated against the incident's `mode`.
 
@@ -116,6 +126,8 @@ Request `CreateSimulatedParticipationRequest`:
 | `requestId` | uuid | Yes | Int | Client-generated idempotency key; a repeated `requestId` returns the original result. |
 | `trustLevel` | string | Optional | Int | v0.5. `casual`, `trained` (default), `tl-qualified`. |
 | `qualifications` | string[] | Optional | Int | v0.5. Qualification codes (identity qualification catalog, ICD-005); default empty. Unknown codes are accepted as given (the C2 shows an unknown code as is). |
+| `batteryPctAtJoin` | number (0–100) | Optional | Int | v0.6. Battery level reported by the (simulated) device when joining. Below the incident's `lowBatteryPct` it raises the `low-battery-at-join` Warning (FR-304 AC 4, ADR-0025 rule 10). |
+| `appointments` | string[] | Optional | Int | v0.6. Incident appointments; only `incident-commander` (ADR-0025 rule 19, OQ-042). At most one participation per incident holds it: `409 participation.appointment-taken`. |
 
 Processing: the participation is created with `isSimulated = true` (FR-513 AC 3, AC 5; A-SRS-25), version 1, in state `joined`, or in `pending-approval` when `trustLevel = casual` (v0.5, FR-305 AC 1–2).
 
@@ -160,6 +172,7 @@ Response `200 OK`: `Participation` (§1.5).
 | `teamId`, `taskId` | uuid | Optional | Int | v0.5 (ADR-0024 rules 2, 12). |
 | `endReason` | string | Optional | Int | v0.4 codes plus `released`, `removed`, `rejected` (v0.5). |
 | `accountedFor` | `{ note, by, at }` | Optional | Pers | v0.5. Set by §1.14 accounted-for; `note` 1–1000 characters, `by` actor identifier. |
+| `appointments` | string[] | Optional | Int | v0.6. Incident appointments (`incident-commander`, ADR-0025 rule 19). Always sent by v0.6+ producers (empty when none). The Team Leader appointment stays on `Team.leaderParticipationId`. |
 | `version` | int | Yes | Int | ADR-0015. |
 
 ### 1.6 `PUT /v1/incidents/{incidentId}/coverage-settings`
@@ -227,6 +240,8 @@ Response `200 OK`: `IncidentSummary` (ICD-002 §5.5).
 | `searchArea` | `{ defaultRadiusM, minRadiusM, maxRadiusM }` | Deployment configuration (FR-207 AC 1, ICD4-OP-2). |
 | `taskTypes` | string[] | v0.5. Initial `area-scan` (FR-402 AC 1). Optional in the v1 schema, always sent by v0.5+ producers. |
 | `taskSweepWidthM` | `{ minM, maxM }` | v0.5. Allowed task sweep width; initial 2–200 m, the same limits as the incident setting (FR-401 AC 2). Optional in the v1 schema, always sent by v0.5+. |
+| `alertTypes` | `[{ code, level }]` | v0.6. The alert catalog of §1.18 (FR-805 AC 3). Optional in the v1 schema, always sent by v0.6+. |
+| `broadcastTemplates` | string[] | v0.6. Template codes of §1.19 (FR-811 AC 1). Optional in the v1 schema, always sent by v0.6+. |
 
 All catalogs are deployment configuration (NFR-1103); adding a code needs no code change. Every catalog field in a request is validated against the current catalog (`422 catalog.unknown-code` with `field` and `value`).
 
@@ -289,7 +304,7 @@ Photo endpoints: ADR-0022 rules 11–13. `PUT` body is the raw image (`Content-T
 
 ### 1.11 End Search, Accountability, Close (v0.4)
 
-`POST /v1/incidents/{incidentId}/end-search`: `{ expectedVersion }`. The incident stays `open` with `subStatus = demobilizing` (FR-211). Effects in v0.4: new simulated participations are rejected (`422 incident.not-accepting-joins`, FR-211 AC 3); telemetry continues for participations that have not checked out (FR-211 AC 4). v0.5 (AC 1, ADR-0024 rule 16): in the same transaction every `reported` task is closed and every other non-terminal task is suspended, and their active assignments end with `endReason = search-ended`; new tasks are rejected with `422 incident.not-accepting-tasks` (AC 3). The "search ended" critical broadcast (AC 2, Sprint 7) is added by a later revision as part of this same transaction. A second call is `422 incident.already-demobilizing`. Log entry `search-ended`. Response `200`: `IncidentSummary`.
+`POST /v1/incidents/{incidentId}/end-search`: `{ expectedVersion }`. The incident stays `open` with `subStatus = demobilizing` (FR-211). Effects in v0.4: new simulated participations are rejected (`422 incident.not-accepting-joins`, FR-211 AC 3); telemetry continues for participations that have not checked out (FR-211 AC 4). v0.5 (AC 1, ADR-0024 rule 16): in the same transaction every `reported` task is closed and every other non-terminal task is suspended, and their active assignments end with `endReason = search-ended`; new tasks are rejected with `422 incident.not-accepting-tasks` (AC 3). v0.6 (AC 2): the same transaction sends the `search-ended-return` critical broadcast to every recipient (§1.19). A second call is `422 incident.already-demobilizing`. Log entry `search-ended`. Response `200`: `IncidentSummary`.
 
 `GET /v1/incidents/{incidentId}/accountability` response `{ items: [AccountabilityItem] }`, every participation not in a terminal state (`checked-out`, `rejected`), in v0.4 (FR-212 AC 1, AC 3):
 
@@ -310,6 +325,7 @@ Last known position and last update time come from the telemetry snapshot, joine
 2. With `override`, the caller needs `incidents.close.override`, and `reason` must be 1–1000 characters (`400 request.schema-invalid` otherwise, FR-213 AC 2).
 3. On success: `state = closed`, `closedAt` = commit time, `outcome` stored; every non-terminal participation moves to `checked-out` with `endReason = incident-closed` and `endedAt = closedAt` (FR-214); all in one transaction with `incident-updated` and the `participation-upserted` events. Log entries `incident-closed` and, with override, `incident-close-overridden` with the reason and the unaccounted list (FR-213 AC 3).
 4. Response `200`: `IncidentSummary`.
+5. v0.6: the same transaction resolves every open alert of the incident with cause `incident-closed` (§1.18).
 
 ### 1.12 Event Log API (v0.4, ADR-0021)
 
@@ -450,6 +466,105 @@ Assignment resolution after each change (same transaction): when an `accepted` a
 
 Additional errors (v0.5): `404 team.not-found`, `task.not-found`, `assignment.not-found`, `team-invitation.not-found`; `422 incident.not-accepting-tasks`; the codes named in §1.14–§1.17.
 
+### 1.18 Alerts (v0.6, ADR-0025 rules 1–11, 17)
+
+`Alert`:
+
+| Field | Type | Req. | Class | Description |
+|---|---|---|---|---|
+| `alertId` | uuid | Yes | Int | |
+| `incidentId` | uuid | Yes | Int | |
+| `type` | string | Yes | Int | Open catalog, table below (`alertTypes` in `GET /v1/catalogs`). |
+| `level` | string | Yes | Int | `critical`, `warning`, `info` (FR-801). Fixed per type by the catalog. |
+| `state` | string | Yes | Int | `open`, `resolved`. Info alerts are created `resolved` (ADR-0025 rule 3). |
+| `raisedAt` | time | Yes | Int | Server time. Critical alerts are presented in `raisedAt` order (FR-802 AC 2). |
+| `participationId` | uuid | Optional | Int | The participation the alert concerns (sender of a priority event, silent participant, joiner). |
+| `teamId` | uuid | Optional | Int | Team of the participation when raised, or the team itself for `team-without-leader`. |
+| `taskId` | uuid | Optional | Int | For task Info alerts. |
+| `position` | `{ lat, lon, horizontalAccuracyM? }` | Optional | Pers | Position of the priority event, or last known position for `lost-contact` (FR-511 AC 2). |
+| `sourceEventId` | uuid | Optional | Int | The priority event that raised it; idempotency key (ADR-0025 rule 9). |
+| `text` | string (1–1000) | Optional | Pers | Text sent with an `sos` or `critical-finding` priority event, or an assignment rejection reason. Never set for `subject-found`. |
+| `hasReportText` | boolean | Optional | Int | `subject-found` only: `true` when the report came with text. The text is Sensitive (ICD-001 §3.2) and is read on demand (below), so that no Sensitive property enters `Alert`, the snapshot, or the log (ICD README rule 6). |
+| `data` | object | Yes | Int | Type-specific, codes and numbers only, table below. May be empty. |
+| `acknowledgement` | `{ by, at }` | Optional | Int | Critical only (FR-802 AC 1). `by` actor identifier. |
+| `resolution` | `{ cause, by?, at, note? }` | Optional | Pers | Present when `resolved`. `cause`: `resolved`, `verified`, `rejected`, `false-alarm`, `handled`, `auto-cleared`, `incident-closed`, `info`. `note` 1–1000 (rejection reason 1–500). `by` absent for automatic causes. |
+| `version` | int | Yes | Int | ADR-0015. |
+
+Catalog (MVP, FR-805; Team Leader delivery per ADR-0025 rule 13):
+
+| `type` | Level | Raised by | Auto-clear | TL delivery | `data` |
+|---|---|---|---|---|---|
+| `sos` | critical | priority event `sos` | — | own-team-member | `{ batteryPct? }` |
+| `subject-found` | critical | priority event `subject-found` | — | sender-team (capability) | `{}` |
+| `critical-finding` | critical | priority event `critical-finding` | — | sender-team | `{}` |
+| `lost-contact` | warning | `comm-status-changed` → `lost-contact` | status back to `ok` or `no-comms` | own-team-member | `{ lastDataReceivedAt, hasPhone }` |
+| `battery-critical` | warning | priority event `battery-critical` | — (handled only) | own-team-member | `{ batteryPct? }` |
+| `probably-battery-depleted` | warning | `comm-status-changed` → `probably-battery-depleted` | status back to `ok` or `no-comms` | none | `{ lastDataReceivedAt }` |
+| `team-without-leader` | warning | `leaderMissingSince` set, or leader `lost-contact` / `probably-battery-depleted` | leader appointed, `supervisionMode = c2`, or leader comm back | none | `{ cause }` (`checked-out`, `released`, `removed`, `moved`, `lost-contact`, `probably-battery-depleted`) |
+| `low-battery-at-join` | warning | participation created with `batteryPctAtJoin` < `lowBatteryPct` | — | none | `{ batteryPct }` |
+| `tl-qualification-revoked` | warning | `IAlerts` hook (wired to identity in the mobile sprint, ADR-0025 rule 11) | — | none | `{}` |
+| `participant-joined` | info | participation reaches `joined` or `awaiting-team` (simulated creation or approval) | — | none | `{}` |
+| `join-request-pending` | info | participation created in `pending-approval` | — | none | `{}` |
+| `assignment-accepted`, `assignment-rejected` | info | §1.17 response | — | none | `{ assignmentId }` (rejection reason in `text`, Pers) |
+| `task-outcome-reported` | info | §1.17 outcome | — | none | `{ assignmentId, outcome, coveredPct? }` |
+| `team-invitation-declined` | info | §1.15 invitation response, decline (FR-310 AC 3) | — | none | `{ invitationId }` |
+| `participant-checked-out` | info | priority event `check-out`, or release (§1.14) | — | none | `{ endReason }` |
+
+`hasPhone` tells the C2 whether the participation details (accountability, §1.11) hold a phone number (FR-511 AC 2); the number itself is not on the alert (NFR-702).
+
+One open alert per cause (ADR-0025 rule 9): Warnings are unique per `(type, participationId)`, `team-without-leader` per `(type, teamId)`; Critical alerts are unique per `sourceEventId`. A `false-alarm-cancel` priority event (ICD-001 §3.2) resolves the alert whose `sourceEventId` equals `cancelsEventId` and whose `participationId` is the sender, with cause `false-alarm`; otherwise it is only logged. In distress (FR-808, FR-511 AC 4) is not a field: a participation is In distress while it has an open `sos` alert.
+
+Commands (all carry `expectedVersion` of the alert; response `200 Alert`):
+
+- `POST /v1/alerts/{alertId}/acknowledge`: `{ expectedVersion }`. Only `critical` (`422 alert.not-critical`); already acknowledged: `409 alert.already-acknowledged`; resolved: `422 alert.not-open`. Does not resolve (FR-802 AC 3).
+- `POST /v1/alerts/{alertId}/handle`: `{ note?, expectedVersion }`. Allowed for `warning` alerts and `critical-finding`; otherwise `422 alert.not-handleable`. → `resolved`, cause `handled`.
+- `POST /v1/alerts/{alertId}/resolve-sos`: `{ note, expectedVersion }`. Only `sos` (`422 alert.not-sos`); `note` 1–1000 (FR-808 AC 2). → `resolved`, cause `resolved`.
+- `POST /v1/alerts/{alertId}/verification`: `{ decision, reason?, expectedVersion }`. Only `subject-found` (`422 alert.not-subject-found`); `decision` `verified` or `rejected`; `reason` required for `rejected` (`422 alert.reason-required`, FR-809 AC 3). → `resolved`, cause `verified` or `rejected`. The subject is not resolved by this call (FR-809 AC 2: the C2 prompts for FR-210).
+- Every command on a `resolved` alert: `422 alert.not-open`; on a closed incident: `422 incident.not-open`. A `subject-found` alert is `404 alert.not-found` for a caller without `alerts.subjectfound.receive` (FR-809 AC 1).
+
+Reads:
+
+- `GET /v1/incidents/{incidentId}/alerts?state=open|all&limit=&beforeRaisedAt=` → `{ items: [Alert], nextBeforeRaisedAt? }`, newest first; default `state=open`, `limit` 1–200, default 100. Filtered by `alerts.subjectfound.receive`.
+- `GET /v1/alerts/{alertId}/report-text` (`alerts.subjectfound.receive`) → `AlertReportText` `{ alertId, text }`, `text` Sens. Only for `subject-found` with `hasReportText`; otherwise `404 alert.not-found`. Each read is recorded as an access entry like subject-vault reads (ADR-0022), not as a log `data` field.
+- `GET /v1/c2/alerts/summary` → `{ items: [{ incidentId, unacknowledgedCritical }] }`: every open incident visible to the caller (FR-119) with at least one open, unacknowledged Critical alert that the caller may receive (FR-710 AC 1).
+
+Every alert change appends its log entry (§6) and publishes `alert-upserted` (§2.11) in the same transaction (FR-801 AC 2). Closing the incident (§1.11) resolves its open alerts with cause `incident-closed` in the close transaction.
+
+### 1.19 Critical Broadcasts (v0.6, ADR-0025 rule 16)
+
+`Broadcast`:
+
+| Field | Type | Req. | Class | Description |
+|---|---|---|---|---|
+| `broadcastId` | uuid | Yes | Int | |
+| `incidentId` | uuid | Yes | Int | |
+| `scope` | `{ kind, teamId? }` | Yes | Int | `kind`: `all` or `team`. |
+| `templateCode` | string | Optional | Int | `broadcastTemplates` catalog: `search-ended-return` (FR-811 AC 1), `stop-and-hold-position`, `return-to-assembly-point`. |
+| `text` | string (1–500) | Yes | Pers | The message as sent; for a template, the template text in the sender's language (ADR-0017). |
+| `createdAt`, `createdBy` | time, string | Yes | Int | `createdBy` = `system` for the end-search broadcast. |
+| `recipients` | `[{ participationId, messageId, status, deliveredAt?, acknowledgedAt? }]` | Yes | Int | `status`: `pending`, `delivered`, `acknowledged` (FR-509 AC 3). |
+| `version` | int | Yes | Int | Increases on every recipient status change. |
+
+- `POST /v1/incidents/{incidentId}/broadcasts`: `{ scope, templateCode?, text, requestId }` → `201 Broadcast`. Recipients: the participations in scope that are not terminal and not `pending-approval` at send time. Empty recipient set: `422 broadcast.no-recipients`. Unknown team: `404 team.not-found`. Closed incident: `422 incident.not-open`. Allowed in `demobilizing`.
+- `GET /v1/incidents/{incidentId}/broadcasts` → `{ items: [Broadcast] }`, newest first.
+- End search (§1.11, FR-211 AC 2) creates, in its transaction, a broadcast with scope `all`, `templateCode = search-ended-return`, `createdBy = system`, and `text` = the code itself (the backend has no display text, ADR-0017; the C2 and field app render the template from the code). It carries no incident details. With no recipients, no broadcast is created.
+
+### 1.20 Downlink Queues and Field Notifications (v0.6, ADR-0025 rules 12–15)
+
+`operations` owns one queue per participation (ADR-0005). Each message gets the next `recipientSeq` of that participation in the transaction of its cause and is published as `downlink-enqueued` (§2.13); `telemetry` serves it (ICD-001 §4). Message types produced in v0.6 (shapes in ICD-001 §4.2):
+
+| Type | Produced when | `requiresAck` |
+|---|---|---|
+| `critical-broadcast` | §1.19, one per recipient | `true` |
+| `alert` | Team Leader copy of an alert, and again on acknowledgement and resolution (ADR-0025 rule 13) | `false` |
+| `priority-event-resolved` | The sender's own `sos`, `subject-found`, or `critical-finding` alert is resolved (cause in payload) | `false` |
+| `field-notification` | ADR-0024 rule 18 hooks, codes below | `false` |
+
+`field-notification` codes (open catalog): `team-invitation` (to the invitee, FR-310 AC 1), `team-invitation-declined` (to the inviting Team Leader, when the inviter was one, FR-310 AC 3), `team-changed` (to the moved participation and to the leaders of the old and new team, FR-313 AC 1), `participation-released` (FR-318 AC 1), `assignment-offered` (to the assignee, or the team's leader), `assignment-ended` (to the working participations, with `endReason`), `task-closed` and `task-suspended` (to the working participations, FR-412 AC 2), `team-without-leader` (to the members, FR-314). Payload: `{ code, refs: { teamId?, taskId?, assignmentId?, invitationId? }, data: {} }`, codes only.
+
+Delivery status: `operations` consumes `sar.telemetry.downlink-acknowledged.v1` (§2.14) and sets `delivered` for every message up to `throughSeq`, and `acknowledged` for every id in `userAcknowledgedMessageIds`. A broadcast recipient status change publishes `broadcast-upserted`.
+
+
 ---
 
 ## 2. Bus Events
@@ -496,7 +611,7 @@ Published on every change to an incident (creation; coverage-settings change sin
 
 The device-side values (`samplingIntervalSec`, `uploadIntervalSec`, thresholds) reach devices through the ICD-001 downlink `config`; this event is how `telemetry` learns them. Coverage thresholds are in `coverageSettingsHistory` (v0.2).
 
-Gateway mapping: `incident.updated.v1.data` = `incident`. `settings`, `coverageSettingsHistory`, `openedAt`, `closedAt`, `searchEndedAt`, and `outcome` are not forwarded; the C2 reads them through `GET /v1/incidents/{incidentId}` (§1.8). `IncidentSummary.state` is `closed` once closed and `subStatus` is `demobilizing` after the end of search.
+Gateway mapping: `incident.updated.v1.data` = `incident`. `settings`, `coverageSettingsHistory`, `closedAt`, `searchEndedAt`, and `outcome` are not forwarded; from v0.6 `incident.openedAt` (inside `IncidentSummary`) carries the same value as `openedAt` (ICD-002 v0.8, OQ-044); the C2 reads them through `GET /v1/incidents/{incidentId}` (§1.8). `IncidentSummary.state` is `closed` once closed and `subStatus` is `demobilizing` after the end of search.
 
 ### 2.3 `sar.operations.participation-upserted.v1`
 
@@ -513,6 +628,7 @@ Published on every change to a participation. Consumers: `telemetry` (participat
 | `teamId`, `taskId` | uuid | Optional | Int | Produced from v0.5 (ADR-0024 rules 2, 12). |
 | `qualifications` | string[] | Optional | Int | v0.5. |
 | `accountedFor` | `{ by, at }` | Optional | Int | v0.5. The note stays in `operations` (log and API). |
+| `appointments` | string[] | Optional | Int | v0.6 (§1.5). |
 | `isSimulated` | boolean | Yes | Int | |
 | `collectionWindows` | array of `{ from, to? }` | Yes | Int | All periods, in ascending order, in which location collection was allowed (FR-515): Scanning in Sprint 2; safety tracking added later. An open window has no `to`. Empty when collection was never allowed. |
 | `endedAt` | time | Optional | Int | Time of check-out, removal, or block (FR-516). Reports with `deviceTime` after it are rejected. |
@@ -522,7 +638,7 @@ Published on every change to a participation. Consumers: `telemetry` (participat
 
 `telemetry` rule: a report is inside the collection window when `deviceTime` falls in some `[from, to)` of `collectionWindows` and is not after `endedAt`. This replaces the planned "collection window events" of ICD-003 §4.
 
-Gateway mapping: `participant.upserted.v1.data` = `ParticipantSummary` (ICD-002 §5.4) built from `participationId`, `displayName`, `state`, `trustLevel`, `teamId`, `isSimulated`, `taskId`, `version`; v0.5 adds `qualifications`, `endReason`, and `isAccountedFor` (from `accountedFor`). `userId`, `stateChangedAt`, `collectionWindows`, and `endedAt` are not forwarded (NFR-702).
+Gateway mapping: `participant.upserted.v1.data` = `ParticipantSummary` (ICD-002 §5.4) built from `participationId`, `displayName`, `state`, `trustLevel`, `teamId`, `isSimulated`, `taskId`, `version`; v0.5 adds `qualifications`, `endReason`, and `isAccountedFor` (from `accountedFor`); v0.6 adds `appointments`. `userId`, `stateChangedAt`, `collectionWindows`, and `endedAt` are not forwarded (NFR-702).
 
 ### 2.4 `sar.operations.subject-upserted.v1` (v0.4)
 
@@ -554,16 +670,43 @@ Published on every change to a task or one of its assignments. Data: `Task` (§1
 
 `operations` consumes `sar.coverage.updated.v1` (ICD-003 §3.6) and keeps only `stats.tasks` per task (latest by stream order), for the outcome `coveredPct` (ADR-0024 rule 14). Idempotent by event `id`; no other coverage data is stored.
 
+### 2.11 `sar.operations.alert-upserted.v1` (v0.6)
+
+Published on every change to an alert, Info alerts included. Data: `Alert` (§1.18). Consumer: `realtime-gateway` (forwarded as ICD-002 `alert.upserted.v1`; `subject-found` only to holders of `alerts.subjectfound.receive`; triggers the `alerts.summary-changed.v1` hint when a Critical alert is raised, acknowledged, or resolved).
+
+### 2.12 `sar.operations.broadcast-upserted.v1` (v0.6)
+
+Published when a broadcast is created and on every recipient status change. Data: `Broadcast` (§1.19). Consumer: `realtime-gateway` (forwarded as ICD-002 `broadcast.upserted.v1`).
+
+### 2.13 `sar.operations.downlink-enqueued.v1` (v0.6)
+
+Published for every queued message, in the transaction that queues it. Not part of the operations live stream (no `streamseq`; the C2 never receives it). Consumers: `telemetry` (replicated queue, ICD-001 §4), `realtime-gateway` (push on `/hubs/field`, ADR-0025 rule 15).
+
+| Field | Type | Req. | Class | Description |
+|---|---|---|---|---|
+| `participationId` | uuid | Yes | Int | Recipient. |
+| `message` | `DownlinkMessage` | Yes | by type | ICD-001 §4.2. |
+
+Subject: `sar.operations.downlink-enqueued.<incidentId>`. `telemetry` stores messages by `(participationId, recipientSeq)` idempotently; a gap in `recipientSeq` is not possible at the producer, and `telemetry` serves only the contiguous prefix it holds.
+
+### 2.14 Consumed Telemetry Events (v0.6)
+
+`operations` consumes (idempotent by event `id`):
+
+- `sar.telemetry.priority-event-received.v1` (ICD-003 §3.4): raises and resolves alerts (§1.18); `check-out` ends the participation as `checked-out` with `taskOutcome` applied to its accepted assignment (FR-317, FR-408), then `participant-checked-out` (Info). An event for an unknown or terminal participation is logged and dropped.
+- `sar.telemetry.comm-status-changed.v1` (ICD-003 §3.2): raises and clears `lost-contact`, `probably-battery-depleted`, and the communication part of `team-without-leader`.
+- `sar.telemetry.downlink-acknowledged.v1` (ICD-003 §3.5): delivery status (§1.20).
+
 ---
 
 ## 3. Operations Live-Stream Sequence
 
-`operations` is the producer of the ICD-002 `operations` stream. It assigns the per-incident sequence (`streamseq`) to every event that maps to a C2 live message (§2.2–§2.6), in the same database transaction as the change. `logSeq` (§1.12) is a separate sequence, used only for log paging. The operations snapshot returns `asOfSeq` = the highest sequence committed before the snapshot was read, so snapshot and live messages are consistent (ICD-002 §1).
+`operations` is the producer of the ICD-002 `operations` stream. It assigns the per-incident sequence (`streamseq`) to every event that maps to a C2 live message (§2.2–§2.6, §2.8, §2.9, §2.11, §2.12), in the same database transaction as the change. `logSeq` (§1.12) is a separate sequence, used only for log paging. The operations snapshot returns `asOfSeq` = the highest sequence committed before the snapshot was read, so snapshot and live messages are consistent (ICD-002 §1).
 
 ---
 
 ## 4. Planned (later revisions, DD-4b)
-Field real-time hub `/hubs/field`; telemetry settings changes; Team Leader distribution of a team's task (FR-405) and Team Leader approval into the team (FR-305 AC 4); alerts and downlink queue events (`sar.operations.downlink-enqueued`, `sar.operations.alert-raised`; with the "search ended" broadcast of §1.11); user participation flows (join, approval, check-out by the user, removal, accountability marking); changing the primary reference point; exports.
+Telemetry settings changes; Team Leader distribution of a team's task (FR-405) and Team Leader approval into the team (FR-305 AC 4); wiring `tl-qualification-revoked` to identity events (ADR-0025 rule 11); user participation flows (join, approval, check-out by the user, removal, accountability marking); changing the primary reference point; exports.
 
 ## 5. Open Points
 
@@ -621,4 +764,14 @@ v0.5 adds:
 | `assignment-assignee-left` | task, team or participation | `{ assignmentId }` | FR-411 |
 | `task-closed`, `task-suspended` | task | `{ cause }` (`c2`, `search-ended`) (`text` = suspend reason) | FR-412, FR-211 AC 1 |
 
-Later sprints add their types (alerts, broadcasts, disconnects, exports, FR-902).
+v0.6 adds (Sensitive text never enters `data`; for `subject-found` the log keeps only the alert id):
+
+| Type | Refs | `data` | SRS |
+|---|---|---|---|
+| `alert-raised` | alert, participation or team | `{ alertId, type, level }` | FR-801 AC 2 |
+| `alert-acknowledged` | alert | `{ alertId }` | FR-802 AC 1 |
+| `alert-resolved` | alert, participation or team | `{ alertId, cause }` (`text` = note or rejection reason) | FR-803, FR-807 AC 2, FR-808 AC 2, FR-809 |
+| `broadcast-sent` | broadcast, team (scope `team`) | `{ broadcastId, scope, templateCode?, recipientCount }` (`text` = message) | FR-811, FR-211 AC 2 |
+| `priority-event-received` | participation | `{ eventId, type }` | FR-508, FR-902 |
+
+Refs `kind` adds `alert` and `broadcast` (open catalog). Info alerts produce `alert-raised` only. Later sprints add disconnects and exports (FR-902).

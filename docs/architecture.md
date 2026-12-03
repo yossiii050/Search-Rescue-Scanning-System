@@ -3,9 +3,9 @@
 | Field | Value |
 |---|---|
 | Document | architecture.md |
-| Version | 0.9.6 (draft for Product Owner review) |
-| Status | Draft. ADRs 0001–0023 accepted (0001–0017 on 2026-11-25, 0018–0020 on 2026-11-26, 0021–0023 on 2026-11-27); ADR-0024 proposed (2026-11-28, architect on Product Owner delegation) |
-| Date | 2026-11-28 |
+| Version | 0.9.7 (draft for Product Owner review) |
+| Status | Draft. ADRs 0001–0023 accepted (0001–0017 on 2026-11-25, 0018–0020 on 2026-11-26, 0021–0023 on 2026-11-27); ADR-0024 proposed (2026-11-28) and ADR-0025 proposed (2026-12-03), both by the architect on Product Owner delegation |
+| Date | 2026-12-03 |
 | Product Owner | Yossi |
 | Related | `docs/vision.md` (v1.2), `docs/conops.md` (v1.2), `docs/srs.md` (v1.1), `docs/adr/`, `docs/icd/` |
  
@@ -20,6 +20,7 @@
 | 0.9.4 | 2026-11-26 | Sprint 4 planning: `identity` provisioning, events, and security event log (§6.5, ADR-0019, ICD-005); C2 module diagram aligned with the conventions, `auth` and `administration` features added (§7.1, resolves OQ-009); development-only authentication limited to `Development` and tests (§10); DD-2 accepted, DD-8 deferred with FR-118 (§14); ADR-0018 rules 4 and 6 amended by ADR-0020. |
 | 0.9.5 | 2026-11-27 | Sprint 5 planning: Event Log and Subject modules of `operations` (§6.2, ADR-0021); `subject-vault` data path, read model, and access record (§6.6, ADR-0022); `realtime-gateway` incident lookup and per-message recipient capability (§6.4, OQ-035); photo storage and runtime database roles (§9.1, §9.5, ADR-0022, ADR-0023); DD-3b input from OQ-029 (§14). |
 | 0.9.6 | 2026-11-28 | Sprint 6 planning: teams and tasking model of `operations` (§6.2, ADR-0024), new Tasking module; `coverage` consumes task events and computes per-task statistics (§6.3); `operations` consumes coverage task statistics; DD-4b narrowed: teams and tasks events resolved by ICD-004 v0.5, field hub, alerts and downlink remain (§14). |
+| 0.9.7 | 2026-12-03 | Sprint 7 planning: alerts, priority channel, critical broadcasts, and downlink queues in the Alerts & Messaging module of `operations` (§6.2, ADR-0025); `telemetry` serves priority events and the replicated downlink (§6.1); `realtime-gateway` serves `/hubs/field` as a push-only speed channel (§6.4); DD-4b closed (§14). |
  
 ---
  
@@ -231,7 +232,8 @@ The algorithm (projection, filtering, time-bucketed items with deterministic ids
  
 ### 6.4 `realtime-gateway`
 **Responsibilities**
-- SignalR hubs: `/hubs/c2` (ICD-002) and `/hubs/field` (planned ICD).
+- SignalR hubs: `/hubs/c2` (ICD-002) and `/hubs/field` (ICD-001 §4.4, push of downlink messages only, ADR-0025 rule 15).
+- Send `subject-found` alerts only to holders of `alerts.subjectfound.receive`, and the cross-incident hint `alerts.summary-changed.v1` to every C2 connection (ICD-002 §5.14, §5.16).
 - Subscribe to NATS; map events to live messages; batch positions (500 ms window).
 - Apply per-recipient filtering before sending: C2 receives the whole incident; a Team Leader only their team; a searcher only their own data.
 - Close connections of blocked or removed users on the corresponding events.
@@ -573,7 +575,7 @@ Decisions not needed before Sprint 1. Each gets an ADR (or a recorded choice) wh
 | DD-3 | Coverage algorithm: incremental union strategy, simplification for transport, tiling at growth capacity | **Resolved** 2026-11-26 for MVP capacity: ADR-0018. Growth capacity (compaction, tiling) split off as DD-3b. |
 | DD-3b | Coverage compaction and tiling at growth capacity (NFR-202, NFR-203) | When the ADR-0018 revisit trigger fires in a load run. Input (OQ-029, 2026-11-26): a 24-hour extrapolation of a 2-hour 50-searcher run exceeds the 5 MB compressed trigger; decide before the 24-hour verification campaign (E16, NFR-203) |
 | DD-4a | `sar.operations.*` events and minimal `operations` API needed by Sprint 2 | **Resolved** 2026-11-25: ICD-004 (OQ-016) |
-| DD-4b | Field real-time hub (`/hubs/field`), remaining `sar.operations.*` events (alerts, downlink) | Before the sprint that introduces them (ICD-004 revisions). Closure resolved by ICD-004 v0.4 (Sprint 5); teams, tasks, and assignments by ICD-004 v0.5 and ADR-0024 (Sprint 6) |
+| DD-4b | Field real-time hub (`/hubs/field`), remaining `sar.operations.*` events (alerts, downlink) | **Resolved** 2026-12-03 (Sprint 7 planning): closure by ICD-004 v0.4 (Sprint 5); teams, tasks, and assignments by ICD-004 v0.5 and ADR-0024 (Sprint 6); alerts, broadcasts, downlink queues, and the field hub by ADR-0025, ICD-004 v0.6, ICD-001 v0.3, ICD-002 v0.8 |
 | DD-5 | Mobile map engine (for example MapLibre React Native) | Mobile sprint |
 | DD-6 | Mobile background-location implementation (expo-location vs custom native module) | Result of the iPhone/Android spike |
 | DD-7 | iOS build path if the spike fails (Mac + paid account, CON-5/CON-6 revision) | Before the mobile sprint |
