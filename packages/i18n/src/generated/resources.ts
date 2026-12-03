@@ -146,6 +146,24 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "unacknowledged": "Unacknowledged",
         "focus": "Focus"
       },
+      "resolution": {
+        "resolveSos": "Resolve SOS",
+        "resolveSosNoteLabel": "Resolution note (required)",
+        "resolveSosNotePlaceholder": "Describe how the distress was resolved…",
+        "resolveSosNoteRequired": "A resolution note (1–1000 characters) is required",
+        "confirmResolveSos": "Confirm resolution",
+        "verifySubjectFound": "Verify",
+        "rejectSubjectFound": "Reject",
+        "rejectReasonLabel": "Rejection reason (required)",
+        "rejectReasonPlaceholder": "Explain why the report was rejected…",
+        "rejectReasonRequired": "A rejection reason (1–500 characters) is required",
+        "confirmReject": "Confirm rejection",
+        "verifiedPrompt": "Report verified. Open Subjects to resolve the missing person?",
+        "openSubjects": "Open subjects",
+        "markFindingHandled": "Mark handled",
+        "cancel": "Cancel",
+        "submitting": "Saving…"
+      },
       "toasts": {
         "regionLabel": "Info notifications",
         "dismiss": "Dismiss notification"
@@ -1523,6 +1541,24 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "handledNotice": "סומן כטופל",
         "unacknowledged": "ממתין לאישור קבלה",
         "focus": "מיקוד"
+      },
+      "resolution": {
+        "resolveSos": "פתרון SOS",
+        "resolveSosNoteLabel": "הערת פתרון (חובה)",
+        "resolveSosNotePlaceholder": "תאר כיצד טופל אירוע המצוקה…",
+        "resolveSosNoteRequired": "נדרשת הערת פתרון (1–1000 תווים)",
+        "confirmResolveSos": "אישור פתרון",
+        "verifySubjectFound": "אימות דיווח",
+        "rejectSubjectFound": "דחיית דיווח",
+        "rejectReasonLabel": "סיבת דחייה (חובה)",
+        "rejectReasonPlaceholder": "הסבר מדוע הדיווח נדחה…",
+        "rejectReasonRequired": "נדרשת סיבת דחייה (1–500 תווים)",
+        "confirmReject": "אישור דחייה",
+        "verifiedPrompt": "הדיווח אומת. לפתוח את תצוגת הנעדרים כדי לסגור את הטיפול בנעדר?",
+        "openSubjects": "פתיחת נעדרים",
+        "markFindingHandled": "סמן כטופל",
+        "cancel": "ביטול",
+        "submitting": "שומר…"
       },
       "toasts": {
         "regionLabel": "הודעות מידע",

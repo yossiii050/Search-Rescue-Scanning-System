@@ -32,6 +32,24 @@
     "unacknowledged": "ממתין לאישור קבלה",
     "focus": "מיקוד"
   },
+  "resolution": {
+    "resolveSos": "פתרון SOS",
+    "resolveSosNoteLabel": "הערת פתרון (חובה)",
+    "resolveSosNotePlaceholder": "תאר כיצד טופל אירוע המצוקה…",
+    "resolveSosNoteRequired": "נדרשת הערת פתרון (1–1000 תווים)",
+    "confirmResolveSos": "אישור פתרון",
+    "verifySubjectFound": "אימות דיווח",
+    "rejectSubjectFound": "דחיית דיווח",
+    "rejectReasonLabel": "סיבת דחייה (חובה)",
+    "rejectReasonPlaceholder": "הסבר מדוע הדיווח נדחה…",
+    "rejectReasonRequired": "נדרשת סיבת דחייה (1–500 תווים)",
+    "confirmReject": "אישור דחייה",
+    "verifiedPrompt": "הדיווח אומת. לפתוח את תצוגת הנעדרים כדי לסגור את הטיפול בנעדר?",
+    "openSubjects": "פתיחת נעדרים",
+    "markFindingHandled": "סמן כטופל",
+    "cancel": "ביטול",
+    "submitting": "שומר…"
+  },
   "toasts": {
     "regionLabel": "הודעות מידע",
     "dismiss": "סגור הודעה"

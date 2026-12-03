@@ -15,6 +15,7 @@ import {
 } from '../../incident-state';
 import { useAlertCommands } from '../hooks/use-alert-commands';
 import { getAlertTypeLabel } from '../model/alert-labels';
+import { AlertResolutionActions } from './alert-resolution-actions';
 import styles from './alerts-panel.module.css';
 
 export interface AlertsPanelProps {
@@ -136,7 +137,11 @@ export function AlertsPanel({
                         {t('alerts:panel.focus')}
                       </button>
                     ) : null}
-                    {renderCriticalActions?.(alert)}
+                    {renderCriticalActions ? (
+                      renderCriticalActions(alert)
+                    ) : (
+                      <AlertResolutionActions alert={alert} />
+                    )}
                   </div>
                 </li>
               );

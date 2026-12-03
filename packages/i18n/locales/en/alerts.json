@@ -32,6 +32,24 @@
     "unacknowledged": "Unacknowledged",
     "focus": "Focus"
   },
+  "resolution": {
+    "resolveSos": "Resolve SOS",
+    "resolveSosNoteLabel": "Resolution note (required)",
+    "resolveSosNotePlaceholder": "Describe how the distress was resolved…",
+    "resolveSosNoteRequired": "A resolution note (1–1000 characters) is required",
+    "confirmResolveSos": "Confirm resolution",
+    "verifySubjectFound": "Verify",
+    "rejectSubjectFound": "Reject",
+    "rejectReasonLabel": "Rejection reason (required)",
+    "rejectReasonPlaceholder": "Explain why the report was rejected…",
+    "rejectReasonRequired": "A rejection reason (1–500 characters) is required",
+    "confirmReject": "Confirm rejection",
+    "verifiedPrompt": "Report verified. Open Subjects to resolve the missing person?",
+    "openSubjects": "Open subjects",
+    "markFindingHandled": "Mark handled",
+    "cancel": "Cancel",
+    "submitting": "Saving…"
+  },
   "toasts": {
     "regionLabel": "Info notifications",
     "dismiss": "Dismiss notification"

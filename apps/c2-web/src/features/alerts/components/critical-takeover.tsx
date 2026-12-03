@@ -28,6 +28,7 @@ import {
   unlockAlertAudio,
   useAlertSoundState,
 } from '../model/alert-sound';
+import { AlertResolutionActions } from './alert-resolution-actions';
 import styles from './critical-takeover.module.css';
 
 const ACKNOWLEDGED_BANNER_MS = 2_000;
@@ -396,7 +397,11 @@ export function CriticalTakeover({
             ) : (
               <p className={styles.mutedHint}>{t('alerts:takeover.noAcknowledgePermission')}</p>
             )}
-            {renderResolutionActions?.(currentAlert)}
+            {renderResolutionActions ? (
+              renderResolutionActions(currentAlert)
+            ) : (
+              <AlertResolutionActions alert={currentAlert} />
+            )}
           </div>
         </div>
       </div>
