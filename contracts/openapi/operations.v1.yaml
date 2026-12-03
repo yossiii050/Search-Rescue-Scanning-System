@@ -234,9 +234,10 @@ paths:
       operationId: createSimulatedParticipation
       summary: Create a simulated participation
       description: |
-        Creates a participation in state `joined`, trust level `trained`, `isSimulated = true`,
-        version 1 (FR-513 AC 3, AC 5; ADR-0011 section 4). Requires `simulation.manage` with
-        Exercise scope. A repeated `requestId` returns the original result.
+        Creates a participation in state `joined`, trust level `trained` (v0.5: or the requested one),
+        `isSimulated = true`, version 1 (FR-513 AC 3, AC 5; ADR-0011 section 4). Requires `simulation.manage` with
+        Exercise scope. A repeated `requestId` returns the original result. v0.6: optional `batteryPctAtJoin`
+        and `appointments`; a second holder of `incident-commander` gets `409 participation.appointment-taken`.
       parameters:
         - name: incidentId
           in: path
@@ -268,6 +269,12 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           description: 'Unknown incident. `reasonCode`: `incident.not-found`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '409':
+          description: 'The `incident-commander` appointment is already held (`participation.appointment-taken`, ADR-0025 rule 19).'
           content:
             application/problem+json:
               schema:
@@ -839,7 +846,7 @@ paths:
         - Lifecycle
       operationId: endSearch
       summary: End the search
-      description: 'FR-211 subset: `subStatus = demobilizing`; new joins are rejected. Requires `incidents.endsearch`.'
+      description: 'FR-211 subset: `subStatus = demobilizing`; new joins are rejected. v0.6: also sends the `search-ended-return` critical broadcast (ICD-004 section 1.11). Requires `incidents.endsearch`.'
       parameters:
         - name: incidentId
           in: path
@@ -2504,7 +2511,7 @@ paths:
               schema:
                 $ref: ../schemas/common.schema.json#/$defs/Problem
         '409':
-          description: '`expectedVersion` differs from the current version (`concurrency.version-conflict`, ADR-0015 rule 3) or another conflict named in the description.'
+          description: 'Conflict on the idempotency key `requestId` (a repeated `requestId` with a different body).'
           content:
             application/problem+json:
               schema:

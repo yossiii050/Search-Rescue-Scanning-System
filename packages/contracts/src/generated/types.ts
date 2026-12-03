@@ -152,7 +152,7 @@ export type DownlinkCheckOutConfirmed = DownlinkMessageCommon & {
   payload?: Record<string, unknown>;
 };
 /**
- * Downlink message `priority-event-resolved`.
+ * Downlink message `priority-event-resolved`. v0.3 payload: `eventId`, `eventType`, `cause` (ICD-001 section 4.2); the payload stays an untyped object so the shipped variant is not tightened.
  *
  * This interface was referenced by `Contracts`'s JSON-Schema
  * via the `definition` "DownlinkPriorityEventResolved".

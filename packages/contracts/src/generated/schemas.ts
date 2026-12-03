@@ -1187,7 +1187,7 @@ export const schemas: object[] = [
         ]
       },
       "DownlinkPriorityEventResolved": {
-        "description": "Downlink message `priority-event-resolved`.",
+        "description": "Downlink message `priority-event-resolved`. v0.3 payload: `eventId`, `eventType`, `cause` (ICD-001 section 4.2); the payload stays an untyped object so the shipped variant is not tightened.",
         "allOf": [
           {
             "$ref": "#/$defs/DownlinkMessageCommon"
@@ -6132,7 +6132,7 @@ export const schemas: object[] = [
           "teamId": {
             "$ref": "common.schema.json#/$defs/Uuid",
             "x-classification": "Internal",
-            "description": "Required when `kind = team`."
+            "description": "Required when `kind = team`; the service answers `422` otherwise (not enforced by the schema)."
           }
         }
       },

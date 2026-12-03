@@ -108,7 +108,9 @@
     "session-revoked": "ההתחברות בוטלה",
     "token-refresh-failed": "רענון אסימון נכשל",
     "team": "צוות",
-    "all": "כולם"
+    "all": "כולם",
+    "alert": "התראה",
+    "broadcast": "שידור"
   },
   "logEntryTypes": {
     "incident-opened": "פתיחת אירוע",

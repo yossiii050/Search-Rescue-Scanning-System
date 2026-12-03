@@ -62,6 +62,10 @@ All options have defaults; both `--option value` and `--option=value` forms are 
   - This is **mock quality**: a simple buffer, no union, no probability of detection, not the ADR-0018 coverage engine.
 - **Without the coverage flags** the output is byte-identical to the output before S3-12 (covered by a test).
 
+## Alerts scenario (Sprint 7)
+
+`--scenario alerts` writes the recorded alerts feed (S7-02); see [samples/alerts.README.md](samples/alerts.README.md) for the demo step each message covers. Only `--seed` and `--start-time` apply.
+
 ## How determinism works (NFR-1105, ADR-0011)
 
 The same seed and options always produce a byte-identical JSON file across runs and platforms:

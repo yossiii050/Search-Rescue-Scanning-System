@@ -2689,7 +2689,7 @@
         "teamId": {
           "$ref": "common.schema.json#/$defs/Uuid",
           "x-classification": "Internal",
-          "description": "Required when `kind = team`."
+          "description": "Required when `kind = team`; the service answers `422` otherwise (not enforced by the schema)."
         }
       }
     },

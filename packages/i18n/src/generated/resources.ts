@@ -317,7 +317,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "session-revoked": "Session revoked",
         "token-refresh-failed": "Token refresh failed",
         "team": "Team",
-        "all": "All"
+        "all": "All",
+        "alert": "Alert",
+        "broadcast": "Broadcast"
       },
       "logEntryTypes": {
         "incident-opened": "Incident opened",
@@ -1653,7 +1655,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "session-revoked": "ההתחברות בוטלה",
         "token-refresh-failed": "רענון אסימון נכשל",
         "team": "צוות",
-        "all": "כולם"
+        "all": "כולם",
+        "alert": "התראה",
+        "broadcast": "שידור"
       },
       "logEntryTypes": {
         "incident-opened": "פתיחת אירוע",

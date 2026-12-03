@@ -807,7 +807,7 @@ namespace Sar.Contracts;
         public required string Kind { get; init; }
 
         /// <summary>
-        /// Required when `kind = team`.
+        /// Required when `kind = team`; the service answers `422` otherwise (not enforced by the schema).
         /// </summary>
         [JsonPropertyName("teamId")]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -2182,7 +2182,7 @@ namespace Sar.Contracts;
     }
 
     /// <summary>
-    /// Downlink message `priority-event-resolved`.
+    /// Downlink message `priority-event-resolved`. v0.3 payload: `eventId`, `eventType`, `cause` (ICD-001 section 4.2); the payload stays an untyped object so the shipped variant is not tightened.
     /// </summary>
     public sealed partial record DownlinkPriorityEventResolved : DownlinkMessage
     {

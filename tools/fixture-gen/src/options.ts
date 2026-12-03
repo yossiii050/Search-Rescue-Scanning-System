@@ -49,6 +49,8 @@ export interface ValidationMode {
 export interface CliParseResult {
   options: FixtureOptions;
   outPath?: string;
+  /** Named recorded scenario (`alerts`, S7-02); absent for the Sprint 1 movement fixture. */
+  scenario?: 'alerts';
   help: boolean;
 }
 
@@ -215,6 +217,7 @@ export function parseCliArgs(argv: string[]): CliParseResult {
     startTime: DEFAULT_OPTIONS.startTime,
   };
   let outPath: string | undefined;
+  let scenario: 'alerts' | undefined;
   let durationExplicit = false;
 
   for (let i = 0; i < argv.length; i++) {
@@ -271,6 +274,12 @@ export function parseCliArgs(argv: string[]): CliParseResult {
       case '--start-time':
         options.startTime = value;
         break;
+      case '--scenario':
+        if (value !== 'alerts') {
+          throw new Error(`Invalid --scenario "${value}": the only scenario is "alerts".`);
+        }
+        scenario = value;
+        break;
       case '--out':
         if (value.trim().length === 0) {
           throw new Error('Invalid --out: file path cannot be empty.');
@@ -289,6 +298,7 @@ export function parseCliArgs(argv: string[]): CliParseResult {
   return {
     options: validateOptions(options, { enforceDemoRange: true }),
     outPath,
+    ...(scenario ? { scenario } : {}),
     help: false,
   };
 }
@@ -307,6 +317,7 @@ export const CLI_USAGE = [
   `  --start-time <iso>   Strict UTC start time (default: ${DEFAULT_OPTIONS.startTime})`,
   '  --with-coverage      Emit coverage snapshot, coverage.updated.v1, and coverage.gaps.v1 messages (S3-12)',
   `  --long-run           Emit a 2-hour (${LONG_RUN_DURATION_MIN} min) run with coverage for performance checks`,
+  '  --scenario alerts    Sprint 7 alerts scenario (4 participants, 2 min; only --seed and --start-time apply, S7-02)',
   '  --out <file>         Output file path (default: stdout)',
   '  -h, --help           Show this help text',
 ].join('\n');

@@ -108,7 +108,9 @@
     "session-revoked": "Session revoked",
     "token-refresh-failed": "Token refresh failed",
     "team": "Team",
-    "all": "All"
+    "all": "All",
+    "alert": "Alert",
+    "broadcast": "Broadcast"
   },
   "logEntryTypes": {
     "incident-opened": "Incident opened",
