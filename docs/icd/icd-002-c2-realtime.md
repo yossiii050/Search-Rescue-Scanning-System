@@ -2,12 +2,12 @@
  
 | Field | Value |
 |---|---|
-| Version | Draft v0.7 |
-| Date | 2026-11-28 |
+| Version | Draft v0.8 |
+| Date | 2026-12-03 |
 | Provider | `realtime-gateway` (live messages); `telemetry`, `coverage`, `operations` (snapshots), through the edge gateway |
 | Consumer | C2 web app |
 | Spec | `contracts/asyncapi/c2-realtime.v1.yaml` (live messages); snapshot endpoints in the provider specs `contracts/openapi/telemetry.v1.yaml`, `contracts/openapi/coverage.v1.yaml`, `contracts/openapi/operations.v1.yaml`; shared schemas in `contracts/schemas/c2.schema.json` |
-| Related | ADR-0005, ADR-0008, ADR-0009, ADR-0018; ICD-003, ICD-004; FR-308, FR-511, FR-512, FR-601–614, FR-702, FR-703, FR-704, FR-708; NFR-101, NFR-104, NFR-105, NFR-702, NFR-801; ADR-0007, ADR-0019, ICD-005 (v0.5); ADR-0021, ADR-0022, FR-205, FR-206, FR-705, FR-901, FR-905, FR-906, FR-1001, FR-1006 (v0.6); ADR-0024, FR-305–315, FR-401–412, FR-608 (v0.7) |
+| Related | ADR-0005, ADR-0008, ADR-0009, ADR-0018; ICD-003, ICD-004; FR-308, FR-511, FR-512, FR-601–614, FR-702, FR-703, FR-704, FR-708; NFR-101, NFR-104, NFR-105, NFR-702, NFR-801; ADR-0007, ADR-0019, ICD-005 (v0.5); ADR-0021, ADR-0022, FR-205, FR-206, FR-705, FR-901, FR-905, FR-906, FR-1001, FR-1006 (v0.6); ADR-0024, FR-305–315, FR-401–412, FR-608 (v0.7); ADR-0025, FR-509, FR-710, FR-801–811, NFR-107 (v0.8) |
 
 ### Change Log
 
@@ -20,6 +20,7 @@
 | 0.5 | 2026-11-26 | Sprint 4 planning (additive): hub authentication with the Keycloak access token, re-validation, and FR-119 incident visibility (§2.2); connection close with reason `session.revoked` when the user is blocked or loses `c2.view` (§2.2, FR-113 AC 1; resolves OQ-020 (d)); `ICD2-OP-1` closed, 500 ms batching kept (§7, OQ-024). |
 | 0.6 | 2026-11-27 | Sprint 5 planning (additive): incident lookup on a cache miss with the `realtime-gateway` client (§2.2 rule 3, resolves OQ-035); per-message recipient capability (§2.2 rule 6); `IncidentSummary` adds `type`, `sensitivity` (§5.5); operations snapshot adds `subjects` and `referencePoints` (§4); new messages `subject.updated.v1`, `reference-point.upserted.v1`, `log.entry-added.v1` (§5.9–§5.11). |
 | 0.7 | 2026-11-28 | Sprint 6 planning (additive, ADR-0024): operations snapshot adds `teams` and `tasks` (§4); `ParticipantSummary` adds `qualifications`, `endReason`, `isAccountedFor`, and produces `teamId`, `taskId` (§5.4); `CoverageItem` produces `teamId`, `taskId` and `CoverageStats.tasks` is filled (§5.3, ADR-0024 rule 17); new messages `team.upserted.v1`, `task.upserted.v1` (§5.12, §5.13). |
+| 0.8 | 2026-12-03 | Sprint 7 planning (additive, ADR-0025): operations snapshot adds `alerts` and `broadcasts` (§4); `ParticipantSummary` adds `appointments` (§5.4, OQ-042); `IncidentSummary` adds `openedAt` (§5.5, OQ-044); new messages `alert.upserted.v1`, `broadcast.upserted.v1` (§5.14, §5.15) and the control hint `alerts.summary-changed.v1` (§5.16); `subject-found` alerts need the recipient capability `alerts.subjectfound.receive` (§2.2 rule 6); §5.8 replaced. |
 
 The C2 keeps a live picture by loading a **snapshot** per stream and applying **live messages** in sequence. Live delivery is a speed channel; the snapshot is the recovery path (ADR-0005).
  
@@ -91,7 +92,7 @@ Displayed durations based on server times ("time since last update", FR-511 AC 5
 3. **Visibility (FR-119).** `subscribeIncident` requires `c2.view` and an existing incident; a user with a C2 role may subscribe to every incident without assignment (FR-119 AC 1). Rejections are hub errors with `reasonCode` `auth.capability-missing` or `incident.not-found`. The checks run again on every (re)subscription. The gateway knows incidents from the `incident-updated` events it consumes; for an incident it does not know, it asks `operations` (`GET /v1/incidents/{incidentId}`, ICD-004 §1.8) with its own client credentials (client `realtime-gateway`, ICD-005 v0.2 §3 rule 5) and caches the answer. Only a `404` from `operations` yields `incident.not-found`; `operations` unavailable (no answer within 2 s) yields `incident.lookup-unavailable` and the client retries (Hebrew and English text in `packages/i18n`, S5-14). Since v0.6 (OQ-035).
 4. **Revocation.** When the gateway receives `sar.identity.user-blocked.v1`, or a `UserAuthState` in which the user no longer holds `c2.view`, it closes every connection of that user within 1 s with a SignalR close error whose message is the code `session.revoked` (open catalog). The client must not reconnect automatically after `session.revoked`; it goes to the login page and shows the general notice (FR-113 AC 2).
 5. Revocation affects only that user's connections (FR-113 AC 1: other users unaffected).
-6. **Recipient capability (v0.6).** A message type may require a capability beyond `c2.view` (§5 "Recipients"). The gateway sends such a message only to connections whose user currently holds it, evaluated per message from the identity read model. A connection that does not receive a message must not see a false gap: the next message of that stream sent to that connection carries `fromSeq` covering the skipped sequences (§1), the same mechanism as absorbed source-flag events (§5.2). In v0.6 only `log.entry-added.v1` requires a capability (`log.view`); every C2 role holds it (SRS Appendix A), so in practice no C2 connection skips it.
+6. **Recipient capability (v0.6).** A message type may require a capability beyond `c2.view` (§5 "Recipients"). The gateway sends such a message only to connections whose user currently holds it, evaluated per message from the identity read model. A connection that does not receive a message must not see a false gap: the next message of that stream sent to that connection carries `fromSeq` covering the skipped sequences (§1), the same mechanism as absorbed source-flag events (§5.2). In v0.6 only `log.entry-added.v1` requires a capability (`log.view`); every C2 role holds it (SRS Appendix A), so in practice no C2 connection skips it. v0.8: `alert.upserted.v1` whose alert `type` is `subject-found` requires `alerts.subjectfound.receive` (FR-809 AC 1); the rule is evaluated per message, so other alert types still reach every `c2.view` connection.
 
 ## 3. `LiveMessage` Envelope
 
@@ -115,9 +116,9 @@ Each provider owns the OpenAPI spec of its snapshot endpoint (contract-first); t
 |---|---|---|---|
 | `telemetry` | `GET /v1/c2/incidents/{incidentId}/telemetry-snapshot` | `{ asOfSeq, participants: [TelemetrySnapshotItem] }` | `telemetry.v1.yaml` |
 | `coverage` | `GET /v1/c2/incidents/{incidentId}/coverage-snapshot` | `{ asOfSeq, items: [CoverageItem], stats: CoverageStats, gaps? }` | `coverage.v1.yaml` |
-| `operations` | `GET /v1/c2/incidents/{incidentId}/operations-snapshot` | `{ asOfSeq, incident: IncidentSummary, participants: [ParticipantSummary], subjects?: [Subject], referencePoints?: [ReferencePoint], teams?: [Team], tasks?: [Task] }` | `operations.v1.yaml` |
+| `operations` | `GET /v1/c2/incidents/{incidentId}/operations-snapshot` | `{ asOfSeq, incident: IncidentSummary, participants: [ParticipantSummary], subjects?: [Subject], referencePoints?: [ReferencePoint], teams?: [Team], tasks?: [Task], alerts?: [Alert], broadcasts?: [Broadcast] }` | `operations.v1.yaml` |
 
-All snapshot response fields (`asOfSeq`, `participants`, `items`, `stats`, `incident`) are required. `gaps` (coverage snapshot, added in v0.3) is optional: the `CoverageGaps` object of §5.7, omitted until the first gaps computation of the incident. `subjects` and `referencePoints` (operations snapshot, added in v0.6) are optional in the v1 schema and always sent by v0.6+ producers: `Subject` (ICD-004 §1.10, at the caller's tier, never sensitive fields) and `ReferencePoint` (ICD-004 §1.9). `teams` and `tasks` (added in v0.7) are optional in the v1 schema and always sent by v0.7+ producers: `Team` (ICD-004 §1.15) and every task of the incident, including closed and suspended ones, `Task` (ICD-004 §1.16). The event log is not part of the snapshot (§5.11).
+All snapshot response fields (`asOfSeq`, `participants`, `items`, `stats`, `incident`) are required. `gaps` (coverage snapshot, added in v0.3) is optional: the `CoverageGaps` object of §5.7, omitted until the first gaps computation of the incident. `subjects` and `referencePoints` (operations snapshot, added in v0.6) are optional in the v1 schema and always sent by v0.6+ producers: `Subject` (ICD-004 §1.10, at the caller's tier, never sensitive fields) and `ReferencePoint` (ICD-004 §1.9). `teams` and `tasks` (added in v0.7) are optional in the v1 schema and always sent by v0.7+ producers: `Team` (ICD-004 §1.15) and every task of the incident, including closed and suspended ones, `Task` (ICD-004 §1.16). `alerts` and `broadcasts` (added in v0.8) are optional in the v1 schema and always sent by v0.8+ producers: every `open` alert plus the alerts resolved in the last 10 minutes (Info included), filtered by the caller's `alerts.subjectfound.receive` (ICD-004 §1.18, ADR-0025 rule 17); every broadcast of the incident (ICD-004 §1.19). The event log is not part of the snapshot (§5.11).
 
 ### 4.1 `TelemetrySnapshotItem`
 
@@ -243,6 +244,7 @@ Item lifecycle: the client keeps items by `itemId`. An upserted item replaces th
 | `qualifications` | string[] | Optional | Int | v0.7; always sent by v0.7+ (empty when none). |
 | `endReason` | string | Optional | Int | v0.7. ICD-004 §2.3. |
 | `isAccountedFor` | boolean | Optional | Int | v0.7. `true` once a removed participation is marked accounted for (FR-212 AC 2). |
+| `appointments` | string[] | Optional | Int | v0.8. Incident appointments; `incident-commander` shows the Incident Commander badge (ADR-0025 rule 19, OQ-042). Always sent by v0.8+ (empty when none). |
 | `version` | int | Yes | Int | ADR-0015. |
 
 ### 5.5 `incident.updated.v1` (stream `operations`, minimal in v0.1)
@@ -261,6 +263,7 @@ Item lifecycle: the client keeps items by `itemId`. An upserted item replaces th
 | `searchAreaShape` | `{ type, radiusM? }` | Yes | Int | Exact shape (FR-207). `type` is an open catalog; MVP value `circle`, centered on `primaryReferencePoint`; future `polygon`, `sector` (FR-207 AC 4). `radiusM` (meters, > 0) is required when `type` is `circle` (validated by the schema and at runtime). |
 | `type` | string | Optional | Int | Incident type code (FR-203). Optional in the v1 schema; always sent by v0.6+ producers. |
 | `sensitivity` | string | Optional | Int | `standard` or `sensitive` (FR-203). Same rule. |
+| `openedAt` | time | Optional | Int | v0.8. Time the incident was opened (top bar elapsed time, OQ-044). Optional in the v1 schema; always sent by v0.8+ producers. |
 | `version` | int | Yes | Int | ADR-0015. |
 
 `state` values: `open`, `closed`. `subStatus`: `demobilizing` (FR-211), absent otherwise.
@@ -286,7 +289,7 @@ Added in v0.3 (FR-614). Producer event: `sar.coverage.gaps-updated.v1` (ICD-003 
 A client that does not know this type ignores it (§1.1 rule 5).
 
 ### 5.8 Planned (later ICD revisions)
-`alert.raised`, `alert.updated`.
+Replaced in v0.8 by §5.14–§5.16 (the planned `alert.raised` and `alert.updated` became one self-contained `alert.upserted.v1`).
 
 ### 5.9 `subject.updated.v1` (stream `operations`, v0.6)
 
@@ -309,6 +312,26 @@ Client rule: the log panel loads the newest page with `GET /v1/incidents/{incide
 ### 5.13 `task.upserted.v1` (stream `operations`, v0.7)
 
 `data`: `Task` (ICD-004 §1.16) with its assignments. Producer event: `sar.operations.task-upserted.v1` (ICD-004 §2.9). Kept by `taskId`, replaced on higher `version`. Per-task coverage comes from `CoverageStats.tasks` on the coverage stream, joined by `taskId`. Recipients: `c2.view`.
+
+### 5.14 `alert.upserted.v1` (stream `operations`, v0.8)
+
+`data`: `Alert` (ICD-004 §1.18). Producer event: `sar.operations.alert-upserted.v1` (ICD-004 §2.11). Kept by `alertId`, replaced on higher `version`. **Recipients:** `c2.view`; for `type = subject-found` also `alerts.subjectfound.receive` (§2.2 rule 6).
+
+Client rules (ADR-0025 rules 3–5, 18):
+1. A `critical` alert that is `open` and has no `acknowledgement` enters the takeover queue, ordered by `raisedAt`; it leaves the queue when the alert is acknowledged by anyone or resolved (FR-802).
+2. The takeover is shown within 1 s of receiving the message, whatever the render load (NFR-107); it is never delayed by an animation.
+3. A `warning` alert that is `open` is listed in the warnings panel until `resolved` (FR-803).
+4. An `info` alert (always `resolved`) is shown transiently once, when received live and `raisedAt` is less than 60 s old by the server clock (§2.1); alerts loaded from the snapshot are not shown as toasts (FR-804).
+5. In distress: a participant is shown In distress while an `open` `sos` alert has its `participationId` (FR-808 AC 1).
+6. An unknown `type` is shown with the generic text of its `level`.
+
+### 5.15 `broadcast.upserted.v1` (stream `operations`, v0.8)
+
+`data`: `Broadcast` (ICD-004 §1.19). Producer event: `sar.operations.broadcast-upserted.v1` (ICD-004 §2.12). Kept by `broadcastId`, replaced on higher `version`. Recipient statuses are shown per participant (FR-509 AC 3, FR-811 AC 3). Recipients: `c2.view`.
+
+### 5.16 `alerts.summary-changed.v1` (stream `control`, v0.8)
+
+No `seq`. Sent to **every** `c2.view` connection of the gateway, whatever incident it subscribed to, when the number of unacknowledged Critical alerts of an incident may have changed (a Critical alert raised, acknowledged, or resolved; an incident closed). `data`: `{ incidentId }` only. The client then reloads `GET /v1/c2/alerts/summary` (ICD-004 §1.18), at most once per second, and on (re)connection. The indicator shows the other incidents with their counts (FR-710 AC 1). The hint carries no alert content, so no recipient filtering is needed.
 
 ---
 

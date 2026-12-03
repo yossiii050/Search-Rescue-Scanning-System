@@ -2,12 +2,12 @@
  
 | Field | Value |
 |---|---|
-| Version | Draft v0.2 |
-| Date | 2026-11-26 |
+| Version | Draft v0.3 |
+| Date | 2026-12-03 |
 | Provider | `telemetry` service (field ingress), through the edge gateway |
 | Consumers | Every location source: mobile app, simulator, future hardware via `source-gateway` (ADR-0011) |
 | Spec | `contracts/openapi/telemetry.v1.yaml` |
-| Related | ADR-0004, ADR-0005, ADR-0011, ADR-0014; FR-501–516, FR-1008, FR-1012; NFR-301–305, NFR-401–403, NFR-701, NFR-802 |
+| Related | ADR-0004, ADR-0005, ADR-0011, ADR-0014, ADR-0025 (v0.3); FR-501–516, FR-1008, FR-1012; NFR-301–305, NFR-401–403, NFR-701, NFR-802 |
  
 ### Change Log
 
@@ -15,6 +15,7 @@
 |---|---|---|
 | 0.1 | 2026-11-25 | First draft. |
 | 0.2 | 2026-11-26 | Sprint 3 planning (additive, resolves OQ-019): `404 participation.not-found` (retryable for a short time) and `409 batch.id-conflict` added to §2.6. |
+| 0.3 | 2026-12-03 | Sprint 7 planning (additive, ADR-0025): downlink types `alert` and `field-notification`, payloads of `critical-broadcast` (`templateCode`) and `priority-event-resolved` (§4.2); field hub `/hubs/field` (§4.4, closes DD-4b). |
 
 This contract **is** the scanner interface (ADR-0011). Every location source uses it unchanged, and `telemetry` processes reports identically regardless of source type (FR-501).
  
@@ -178,11 +179,22 @@ Errors follow section 2.6. A priority event is retried until it receives `202` o
 |---|---|---|
 | `recipientSeq` | int64 | Per-participation sequence, contiguous. |
 | `messageId` | uuid | |
-| `type` | string (catalog) | `critical-broadcast`, `incident-disconnect`, `participation-removed`, `user-blocked`, `purge-incident-data`, `check-out-confirmed`, `priority-event-resolved`. |
+| `type` | string (catalog) | `critical-broadcast`, `incident-disconnect`, `participation-removed`, `user-blocked`, `purge-incident-data`, `check-out-confirmed`, `priority-event-resolved`; v0.3 adds `alert`, `field-notification`. |
 | `createdAt` | time | |
 | `requiresAck` | boolean | True for user-visible critical messages (FR-811 AC 2). |
 | `payload` | object | Type-specific, discriminated by `type` (`oneOf` in the schema); codes and data only (NFR-1002). Default class Int; the free text of a `critical-broadcast` (`payload.text`, required) is Pers. |
  
+Payloads produced from v0.3 (ADR-0025 rules 12–16; all additive variants of the `oneOf`):
+
+| `type` | Payload | Class |
+|---|---|---|
+| `critical-broadcast` | `text` (required, 1–500), `templateCode?` (v0.3), `broadcastId` (v0.3, optional in the schema) | `text` Pers |
+| `priority-event-resolved` | `eventId`, `eventType` (`sos`, `subject-found`, `critical-finding`), `cause` (alert resolution cause, ICD-004 §1.18) | Int |
+| `alert` | `alertId`, `type`, `level`, `state`, `isAcknowledged`, `concernsParticipationId?`, `position?`, `raisedAt` | `position` Pers, rest Int |
+| `field-notification` | `code`, `refs: { teamId?, taskId?, assignmentId?, invitationId? }`, `data: {}` | Int |
+
+A client shows an unknown `field-notification` code or alert `type` with a generic text, and shows a `critical-broadcast` with a known `templateCode` in the reader's language, otherwise its `text`.
+
 **Client rules:**
 1. Process messages in `recipientSeq` order. A gap triggers a pull with the last contiguous sequence.
 2. `incident-disconnect`, `participation-removed`, `user-blocked`, and `purge-incident-data` are processed **before** any other incident data, and purge cached incident data immediately (FR-1008, FR-1009, FR-1012).
@@ -193,6 +205,20 @@ Errors follow section 2.6. A priority event is retried until it receives `202` o
 - `POST /v1/telemetry/downlink/ack` with `{ participationId, throughSeq, userAcknowledgedMessageIds?[] }` → `204`.
   - `throughSeq`: delivery acknowledgement (all messages up to this sequence were processed).
   - `userAcknowledgedMessageIds`: messages the user explicitly acknowledged (FR-811 AC 2). C2 sees pending / delivered / acknowledged per recipient (FR-509 AC 3).
+
+### 4.4 Field Hub `/hubs/field` (v0.3, ADR-0025 rule 15)
+
+A speed channel only: every message it pushes is also in the downlink, and delivery and acknowledgement still go through §4.3.
+
+| Item | Value |
+|---|---|
+| Provider | `realtime-gateway`, through the edge gateway |
+| Endpoint | `/hubs/field` (SignalR, WebSocket transport) |
+| Authentication | Bearer access token as on `/hubs/c2` (ICD-002 §2.2 rules 1–2). A user may subscribe to a participation they own (mobile sprint); the `simulator-client` may subscribe to simulated participations of Exercise incidents (`simulation.manage`, scope `E`). |
+| Client → server | `subscribeParticipation(participationId)` → `{ serverTime }`; `unsubscribeParticipation(participationId)`. Rejections: `auth.capability-missing`, `participation.not-found`. |
+| Server → client | `onDownlink(participationId, DownlinkMessage)`. |
+
+Client rule: on `onDownlink` with `recipientSeq` greater than the last processed one plus 1, the client pulls (§4.3) instead of applying it (§4.2 rule 1). A message pushed and then pulled again is processed once, by `recipientSeq`.
 ---
  
 ## 5. Non-Functional Notes

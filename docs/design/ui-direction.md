@@ -2,10 +2,10 @@
 
 | Field | Value |
 |---|---|
-| Version | v1.0 |
-| Date | 2026-11-29 |
+| Version | v1.1 (v1.0 2026-11-29; v1.1 adds §3.9 alerts, Sprint 7 planning) |
+| Date | 2026-12-03 |
 | Decider | Yossi (Product Owner) |
-| Related | vision §7, G-5, C-1; FR-308, FR-611, FR-701–FR-711, FR-817; NFR-106, NFR-107, NFR-904, NFR-1001; ADR-0008, ADR-0009, ADR-0017; `docs/conventions/c2-web.md` §5, §7, §8; `docs/backlog/sprint-06-ui.md` |
+| Related | vision §7, G-5, C-1; FR-308, FR-611, FR-701–FR-711, FR-801–811, FR-817; NFR-106, NFR-107, NFR-904, NFR-1001; ADR-0008, ADR-0009, ADR-0017; `docs/conventions/c2-web.md` §5, §7, §8; `docs/backlog/sprint-06-ui.md` |
 
 This document is the visual and interaction specification of the C2 web app. Every C2 task follows it. It changes no requirement: where it touches a requirement, the requirement wins and the conflict goes to `docs/open-questions.md`.
 
@@ -136,7 +136,7 @@ Floating glass strip over the map, inset 12 px from the edges, height 48 px. Fro
 4. Coverage % of the search area, with the estimate indication (FR-610).
 5. Active searchers count (participants whose state counts as active in the incident state).
 6. Stream health (`StreamHealthIndicator`).
-7. A reserved slot for alerts and notifications (Sprint 7, FR-8xx); empty until then.
+7. Alerts slot (v1.1): a bell with the count of open Warnings (opens the Alerts view of the rail), the cross-incident indicator (FR-710, §3.9), and the mute switch of the alert sound. The top bar also shows the elapsed time from `IncidentSummary.openedAt` (OQ-044).
 
 All figures come from the existing incident state selectors; the top bar adds no data source.
 
@@ -166,6 +166,33 @@ A teaser of a future feature (Product Owner decision, 2026-11-29): a "Drone view
 - **It must never look like a live feed.** The window carries the label "Drone view – in future development" (he: "תצוגת רחפן – בפיתוח עתידי") at all times. No "LIVE", no REC dot, no numbers that change as if they were telemetry; the readouts are fixed or follow the camera preset only.
 - **Cost:** the preview is a second small map view in `map-rendering`, mounted only while the window is open and destroyed when it closes. Reduced motion: no orbit, a still view. If the performance measurement (S6U-15) fails with the window open, the preview becomes a static illustration.
 - **Layout:** the window sits in the same stack as the chat dock (§3.5) and never covers the map controls (§3.6) or the selected participant's card (§3.4); it counts in the camera padding while open.
+
+### 3.9 Alerts (v1.1, Sprint 7)
+
+Product Owner direction (2026-12-03): a Critical alert appears **in the middle of the screen**, as a **transparent glass panel that pulses in red**, with a **sound**.
+
+**Critical takeover (FR-802, NFR-107).**
+- A centered glass panel, about 560 × 320 px, above everything (also above the drone window and dialogs). Behind it a full-screen scrim, `--alert-scrim`, that keeps the map visible but dimmed.
+- Panel: `--glass-bg-strong` with blur, a 2 px border in `--alert-critical`, and an outer red glow (`--alert-critical-glow`) that **pulses**: the glow and the border fade between 40% and 100% opacity at 1 Hz. This is never faster than 3 flashes per second (WCAG 2.3.1), and it is never a full-screen strobe. Under reduced motion the glow is steady.
+- Content: type icon and title ("SOS", "Subject found", "Critical finding"), who and which team, time since raised (live), position text with a "Focus" action, battery if known, the sent text (for subject found, loaded on demand by holders of `alerts.subjectfound.receive`, ICD-004 §1.18). Buttons: **Acknowledge** (primary, `alerts.acknowledge`), and the resolution action of the type (Resolve SOS with note; Verify / Reject; Mark handled for a finding) for holders of its capability.
+- Queue: "1 of 3" with the next alert behind it; acknowledging shows the next one in `raisedAt` order (FR-802 AC 2). When someone else acknowledges, the panel shows "Acknowledged by {name}" for 2 s and closes.
+- It is mounted in a portal at the app root, outside every animated container, and rendered before the map work of the same frame (NFR-107). It has no enter animation longer than `--duration-fast`.
+- Keyboard: focus moves to the Acknowledge button; Escape does **not** close it; it is announced with `role="alertdialog"` and `aria-live="assertive"`.
+
+**Sound.**
+- A short two-tone alarm, synthesized with the Web Audio API (no audio file, no licence): it plays once per new Critical alert and again every 10 s while the queue is not empty, until acknowledged.
+- A mute switch in the top bar (§3.3 item 7) remembers its state per browser (local storage, wrapped in try/catch). Muting never hides the visual takeover.
+- Browsers block sound until the user has interacted with the page: the first click anywhere in the incident screen unlocks it; until then the top bar shows a small "Sound off: click to enable" chip.
+
+**Map.** A participant In distress gets a red pulsing ring (`--alert-critical`, 1 Hz, steady under reduced motion) and is never dimmed or hidden by selection (§4.4). A Critical finding is a red diamond marker at its position until resolved. Clicking either opens the alert.
+
+**Warnings.** An "Alerts" item in the rail (bell icon, count badge) opens a list of open Warnings, newest first, each with the participant or team, time since raised, and "Mark handled". Auto-cleared warnings leave the list with a short fade.
+
+**Info.** Toasts at the bottom of the inline-start side, glass, at most 3 visible, each gone after 6 s, never over the takeover.
+
+**Broadcast.** "Critical broadcast" in the Alerts view: scope (all, or one team), template or free text, a confirmation step, then a list of recipients with pending / delivered / acknowledged chips that update live (FR-811 AC 3).
+
+New tokens: `--alert-critical` (`#ff4d5a`), `--alert-critical-glow` (`rgba(255, 77, 90, 0.55)`), `--alert-scrim` (`rgba(6, 10, 14, 0.55)`), `--alert-warning` (= `--color-warning-bg`). Contrast pairs added to `contrast-pairs.json` (NFR-904).
 
 ## 4. Map
 
@@ -245,7 +272,7 @@ Behaviors:
 | Page change (non-map screens) | Fade with 8 px travel, `--duration-slow` | Fade |
 | Chat dock | Height expand, `--duration-slow` | Collapse |
 
-Map animations (camera, trail, tails, dimming) live inside `map-rendering` (conventions §5 rule 4, §8 rule 1); DOM animations use Motion through `shared/ui` (conventions §7 rule 7). Critical alerts (Sprint 7) are mounted outside all animated containers and never wait for an animation (NFR-107).
+Map animations (camera, trail, tails, dimming) live inside `map-rendering` (conventions §5 rule 4, §8 rule 1); DOM animations use Motion through `shared/ui` (conventions §7 rule 7). Critical alerts are mounted outside all animated containers and never wait for an animation (NFR-107, §3.9).
 
 ## 6. Accessibility and Language
 
@@ -257,5 +284,5 @@ Map animations (camera, trail, tails, dimming) live inside `map-rendering` (conv
 
 - Satellite base map (R-4); a style switch can be added later as a new base-map source without layout changes.
 - Photorealistic 3D city models (paid or licence-restricted).
-- Team chat content (FR-817), alerts content (Sprint 7), video windows.
+- Team chat content (FR-817), video windows.
 - Mobile app styling (Sprints 8–9) and a Team Leader tablet view (P3).

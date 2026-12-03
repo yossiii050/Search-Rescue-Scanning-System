@@ -6,10 +6,10 @@ Each ICD describes one interface in prose. The machine-readable specifications i
  
 | ICD | Interface | Provider → Consumer | Spec | Status |
 |---|---|---|---|---|
-| [ICD-001](icd-001-location-telemetry.md) | Location telemetry: routine batches, priority events, downlink | Location sources (mobile, simulator, future) → `telemetry` | `contracts/openapi/telemetry.v1.yaml` | Draft v0.2 |
-| [ICD-002](icd-002-c2-realtime.md) | C2 real-time feed: snapshots and live messages | `realtime-gateway` (+ snapshot endpoints) → C2 web | `contracts/asyncapi/c2-realtime.v1.yaml`; snapshots: `contracts/openapi/telemetry.v1.yaml`, `contracts/openapi/coverage.v1.yaml`, `contracts/openapi/operations.v1.yaml` | Draft v0.7 |
+| [ICD-001](icd-001-location-telemetry.md) | Location telemetry: routine batches, priority events, downlink | Location sources (mobile, simulator, future) → `telemetry`; `/hubs/field` push from `realtime-gateway` (v0.3) | `contracts/openapi/telemetry.v1.yaml`, `contracts/asyncapi/field-realtime.v1.yaml` (v0.3) | Draft v0.3 |
+| [ICD-002](icd-002-c2-realtime.md) | C2 real-time feed: snapshots and live messages | `realtime-gateway` (+ snapshot endpoints) → C2 web | `contracts/asyncapi/c2-realtime.v1.yaml`; snapshots: `contracts/openapi/telemetry.v1.yaml`, `contracts/openapi/coverage.v1.yaml`, `contracts/openapi/operations.v1.yaml` | Draft v0.8 |
 | [ICD-003](icd-003-telemetry-and-coverage-events.md) | Bus events: telemetry and coverage | `telemetry`, `coverage` → `coverage`, `realtime-gateway`, `operations` | `contracts/asyncapi/bus-telemetry.v1.yaml` | Draft v0.2 |
-| [ICD-004](icd-004-operations-events-and-api.md) | Operations bus events and API (Sprint 6 subset: incidents, reference points, subjects, lifecycle, event log, participation management, teams, tasks) | `operations` → `telemetry`, `coverage`, `realtime-gateway`, `subject-vault` (events); C2 web, `realtime-gateway`, simulator, demo tooling (API) | `contracts/openapi/operations.v1.yaml`, `contracts/asyncapi/bus-operations.v1.yaml` | Draft v0.5 |
+| [ICD-004](icd-004-operations-events-and-api.md) | Operations bus events and API (Sprint 7 subset: incidents, reference points, subjects, lifecycle, event log, participation management, teams, tasks, alerts, broadcasts, downlink) | `operations` → `telemetry`, `coverage`, `realtime-gateway`, `subject-vault` (events); C2 web, `realtime-gateway`, simulator, demo tooling (API) | `contracts/openapi/operations.v1.yaml`, `contracts/asyncapi/bus-operations.v1.yaml` | Draft v0.6 |
 | [ICD-005](icd-005-identity-api-and-events.md) | Identity API and events | `identity` → C2 web, demo tooling (API); every capability-checking service (events) | `contracts/openapi/identity.v1.yaml`, `contracts/asyncapi/bus-identity.v1.yaml` | Draft v0.2 |
 | [ICD-006](icd-006-subject-vault.md) | Subject vault API and events (sensitive subject fields) | `subject-vault` → C2 web (API); `operations` (events) | `contracts/openapi/subject-vault.v1.yaml`, `contracts/asyncapi/bus-subject-vault.v1.yaml` | Draft v0.1 |
  
@@ -21,7 +21,9 @@ Sprint 5 (ICD-004 v0.4, ICD-002 v0.6, ICD-005 v0.2, ICD-006 v0.1): incident mana
 
 Sprint 6 (ICD-004 v0.5, ICD-002 v0.7): participation management, teams, tasks and assignments, per-task coverage statistics; see ADR-0024.
 
-Planned: field real-time and field incident APIs (mobile ↔ `operations`), remaining `operations` C2 command API and bus events (teams, tasks, alerts; ICD-004 revisions, DD-4b), simulator control API (internal to the demo tooling in Sprint 2; documented in the simulator README until an external client needs it).
+Sprint 7 (ICD-004 v0.6, ICD-002 v0.8, ICD-001 v0.3): alerts, critical broadcasts, downlink queues and field notifications, field hub, cross-incident alert summary; see ADR-0025 (closes DD-4b).
+
+Planned: field real-time and field incident APIs (mobile ↔ `operations`), remaining `operations` field-user flows (join, check-out by the user; mobile sprint), simulator control API (internal to the demo tooling in Sprint 2; documented in the simulator README until an external client needs it).
  
 ## Common Conventions
  
