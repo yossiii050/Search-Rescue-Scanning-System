@@ -21,7 +21,7 @@ export const languages: readonly LanguageInfo[] = [
   }
 ];
 
-export const namespaces: readonly string[] = ["administration","app-shell","auth","codes","common","event-log","incidents","map-rendering","panels","tasks","teams"];
+export const namespaces: readonly string[] = ["administration","alerts","app-shell","auth","codes","common","event-log","incidents","map-rendering","panels","tasks","teams"];
 
 export const resources: Record<string, Record<string, Record<string, unknown>>> = {
   "en": {
@@ -110,6 +110,30 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "colOldValue": "Old value",
         "colNewValue": "New value",
         "none": "—"
+      }
+    },
+    "alerts": {
+      "takeover": {
+        "queueCounter": "{{index}} of {{total}}",
+        "acknowledge": "Acknowledge",
+        "acknowledging": "Acknowledging…",
+        "acknowledgedBy": "Acknowledged by {{actor}}",
+        "focusPosition": "Focus on map",
+        "raisedAgo": "Raised {{ago}}",
+        "sender": "Searcher",
+        "team": "Team",
+        "position": "Position",
+        "battery": "Battery",
+        "message": "Message",
+        "reportText": "Sensitive report text",
+        "loadReportText": "Load report text",
+        "loadingReportText": "Loading report text…",
+        "noAcknowledgePermission": "Waiting for an authorized operator to acknowledge"
+      },
+      "sound": {
+        "mute": "Mute alert sound",
+        "unmute": "Unmute alert sound",
+        "enableChip": "Sound off: click to enable"
       }
     },
     "app-shell": {
@@ -1448,6 +1472,30 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "colOldValue": "ערך קודם",
         "colNewValue": "ערך חדש",
         "none": "—"
+      }
+    },
+    "alerts": {
+      "takeover": {
+        "queueCounter": "{{index}} מתוך {{total}}",
+        "acknowledge": "אישור קבלה",
+        "acknowledging": "מאשר קבלה…",
+        "acknowledgedBy": "אושר על ידי {{actor}}",
+        "focusPosition": "מיקוד במפה",
+        "raisedAgo": "הופעלה {{ago}}",
+        "sender": "מחפש",
+        "team": "צוות",
+        "position": "מיקום",
+        "battery": "סוללה",
+        "message": "הודעה",
+        "reportText": "טקסט דיווח רגיש",
+        "loadReportText": "טען טקסט דיווח",
+        "loadingReportText": "טוען טקסט דיווח…",
+        "noAcknowledgePermission": "ממתין למפעיל מורשה לאישור קבלה"
+      },
+      "sound": {
+        "mute": "השתק צליל התרעה",
+        "unmute": "בטל השתקה של צליל התרעה",
+        "enableChip": "צליל כבוי: לחץ להפעלה"
       }
     },
     "app-shell": {

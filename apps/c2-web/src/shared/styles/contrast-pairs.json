@@ -112,5 +112,15 @@
     "text": "--glow-accent",
     "background": "--glass-bg-strong",
     "over": ["--map-hillshade-shadow", "--map-label"]
+  },
+  {
+    "text": "--alert-critical",
+    "background": "--glass-bg-strong",
+    "over": ["--map-hillshade-shadow", "--map-label"]
+  },
+  {
+    "text": "--alert-warning",
+    "background": "--glass-bg-strong",
+    "over": ["--map-hillshade-shadow", "--map-label"]
   }
 ]

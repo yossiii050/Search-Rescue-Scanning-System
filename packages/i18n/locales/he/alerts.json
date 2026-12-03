@@ -1,0 +1,24 @@
+{
+  "takeover": {
+    "queueCounter": "{{index}} מתוך {{total}}",
+    "acknowledge": "אישור קבלה",
+    "acknowledging": "מאשר קבלה…",
+    "acknowledgedBy": "אושר על ידי {{actor}}",
+    "focusPosition": "מיקוד במפה",
+    "raisedAgo": "הופעלה {{ago}}",
+    "sender": "מחפש",
+    "team": "צוות",
+    "position": "מיקום",
+    "battery": "סוללה",
+    "message": "הודעה",
+    "reportText": "טקסט דיווח רגיש",
+    "loadReportText": "טען טקסט דיווח",
+    "loadingReportText": "טוען טקסט דיווח…",
+    "noAcknowledgePermission": "ממתין למפעיל מורשה לאישור קבלה"
+  },
+  "sound": {
+    "mute": "השתק צליל התרעה",
+    "unmute": "בטל השתקה של צליל התרעה",
+    "enableChip": "צליל כבוי: לחץ להפעלה"
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "takeover": {
+    "queueCounter": "{{index}} of {{total}}",
+    "acknowledge": "Acknowledge",
+    "acknowledging": "Acknowledging…",
+    "acknowledgedBy": "Acknowledged by {{actor}}",
+    "focusPosition": "Focus on map",
+    "raisedAgo": "Raised {{ago}}",
+    "sender": "Searcher",
+    "team": "Team",
+    "position": "Position",
+    "battery": "Battery",
+    "message": "Message",
+    "reportText": "Sensitive report text",
+    "loadReportText": "Load report text",
+    "loadingReportText": "Loading report text…",
+    "noAcknowledgePermission": "Waiting for an authorized operator to acknowledge"
+  },
+  "sound": {
+    "mute": "Mute alert sound",
+    "unmute": "Unmute alert sound",
+    "enableChip": "Sound off: click to enable"
+  }
+}

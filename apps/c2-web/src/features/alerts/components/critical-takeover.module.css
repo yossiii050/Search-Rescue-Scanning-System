@@ -1,0 +1,221 @@
+/* Critical takeover overlay (ui-direction.md §3.9, NFR-107, WCAG 2.3.1).
+   Mounted in a portal outside all animated containers. Logical CSS properties only. */
+
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-critical);
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+  background: var(--alert-scrim);
+}
+
+.stackWrap {
+  position: relative;
+  inline-size: min(560px, calc(100vi - 2rem));
+}
+
+.stackHint {
+  position: absolute;
+  inset-block: 8px -8px;
+  inset-inline: 10px;
+  border: 1px solid var(--alert-critical-glow);
+  border-radius: var(--radius-2);
+  background: var(--glass-bg-strong);
+  opacity: 0.65;
+  pointer-events: none;
+}
+
+.panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-block-size: 280px;
+  padding: var(--space-6);
+  border: 2px solid var(--alert-critical);
+  border-radius: var(--radius-2);
+  background: var(--glass-bg-strong);
+  backdrop-filter: blur(var(--glass-blur));
+  color: var(--color-text);
+  box-shadow: 0 0 28px var(--alert-critical-glow);
+  animation: critical-pulse 1s ease-in-out infinite;
+}
+
+@keyframes critical-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 32px var(--alert-critical-glow);
+    border-color: var(--alert-critical);
+  }
+
+  50% {
+    box-shadow: 0 0 12px var(--alert-critical-glow);
+    border-color: var(--alert-critical-glow);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel {
+    animation: none;
+    box-shadow: 0 0 24px var(--alert-critical-glow);
+    border-color: var(--alert-critical);
+  }
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.titleGroup {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--alert-critical);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--font-size-3);
+  font-weight: 600;
+  color: var(--alert-critical);
+}
+
+.queueBadge {
+  padding-block: var(--space-1);
+  padding-inline: var(--space-2);
+  border: 1px solid var(--alert-critical);
+  border-radius: var(--radius-1);
+  font-size: var(--font-size-1);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--alert-critical);
+}
+
+.meta {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  font-size: var(--font-size-1);
+}
+
+.meta dt {
+  color: var(--color-text-muted);
+  font-weight: 500;
+}
+
+.meta dd {
+  margin: 0;
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.positionRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.coords {
+  font-variant-numeric: tabular-nums;
+}
+
+.focusButton {
+  padding-block: var(--space-1);
+  padding-inline: var(--space-2);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-1);
+  background: transparent;
+  color: var(--color-accent);
+  font-size: var(--font-size-1);
+  cursor: pointer;
+}
+
+.focusButton:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.reportTextBox {
+  padding: var(--space-3);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-1);
+  background: var(--color-surface);
+  font-size: var(--font-size-1);
+}
+
+.acknowledgedNotice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-1);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  font-size: var(--font-size-2);
+  font-weight: 500;
+}
+
+.error {
+  margin: 0;
+  color: var(--alert-critical);
+  font-size: var(--font-size-1);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-block-start: auto;
+}
+
+.ackButton {
+  padding-block: var(--space-3);
+  padding-inline: var(--space-6);
+  border: none;
+  border-radius: var(--radius-1);
+  background: var(--color-danger-bg);
+  color: var(--color-danger-text);
+  font-size: var(--font-size-2);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ackButton:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.ackButton:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.secondaryButton {
+  padding-block: var(--space-2);
+  padding-inline: var(--space-4);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-1);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  font-size: var(--font-size-1);
+  cursor: pointer;
+}
+
+.secondaryButton:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.mutedHint {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-1);
+}
