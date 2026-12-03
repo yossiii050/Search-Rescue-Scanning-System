@@ -2,7 +2,7 @@ import type { LogEntry } from '@sar/contracts';
 import { useTranslation } from 'react-i18next';
 import { codeLabel } from '../../../shared/lib/code-label';
 import { formatCoordinates, formatDateTime } from '../../../shared/lib/format';
-import { formatLogEntryDetails } from '../model/format-log-entry';
+import { formatLogEntryDetails, isSensitiveSubjectFoundEntry } from '../model/format-log-entry';
 import { LogCorrectionForm } from './log-correction-form';
 import styles from './event-log-panel.module.css';
 
@@ -39,6 +39,10 @@ export function LogEntryRow({
   const typeLabel = codeLabel(t, 'logEntryTypes', entry.type);
   const timeLabel = formatDateTime(entry.serverTime, language);
   const detailsText = formatLogEntryDetails(entry, t, language);
+  const showEntryText = Boolean(entry.text) && !isSensitiveSubjectFoundEntry(entry);
+  const alertOrBroadcastRefs = entry.refs.filter(
+    (ref) => ref.kind === 'alert' || ref.kind === 'broadcast',
+  );
   const coordsText = entry.location
     ? formatCoordinates(entry.location.lat, entry.location.lon)
     : undefined;
@@ -65,6 +69,11 @@ export function LogEntryRow({
         <span className={styles.muted}>
           <bdi>{entry.actor}</bdi>
         </span>
+        {alertOrBroadcastRefs.map((ref) => (
+          <span key={`${ref.kind}:${ref.id}`} className={styles.badge} title={ref.id}>
+            {ref.kind === 'alert' ? t('event-log:refs.alert') : t('event-log:refs.broadcast')}
+          </span>
+        ))}
         {correctsLabel ? (
           <span className={`${styles.badge} ${styles.correctionBadge}`}>{correctsLabel}</span>
         ) : null}
@@ -79,7 +88,7 @@ export function LogEntryRow({
         </p>
       ) : null}
 
-      {entry.text ? (
+      {showEntryText ? (
         <p className={styles.entryText}>
           <bdi>{entry.text}</bdi>
         </p>

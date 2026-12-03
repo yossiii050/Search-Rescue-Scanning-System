@@ -944,7 +944,18 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "assignmentRejected": "Assignment rejected",
         "outcomeReported": "Outcome: {{outcome}}",
         "outcomeReportedCoverage": "Outcome: {{outcome}} · coverage {{value}}",
-        "taskCause": "Cause: {{cause}}"
+        "taskCause": "Cause: {{cause}}",
+        "alertRaised": "{{type}} · {{level}}",
+        "alertResolvedCause": "Cause: {{cause}}",
+        "broadcastScopeAll": "All participants",
+        "broadcastScopeTeam": "Team",
+        "broadcastSent": "{{scope}} · {{count}} recipients",
+        "broadcastSentTemplate": "{{scope}} · {{template}} · {{count}} recipients",
+        "priorityEventReceived": "Event: {{type}}"
+      },
+      "refs": {
+        "alert": "Alert",
+        "broadcast": "Broadcast"
       },
       "errors": {
         "textRequired": "Entry text is required.",
@@ -2363,7 +2374,18 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "assignmentRejected": "ההקצאה נדחתה",
         "outcomeReported": "תוצאה: {{outcome}}",
         "outcomeReportedCoverage": "תוצאה: {{outcome}} · כיסוי {{value}}",
-        "taskCause": "סיבה: {{cause}}"
+        "taskCause": "סיבה: {{cause}}",
+        "alertRaised": "{{type}} · {{level}}",
+        "alertResolvedCause": "סיבה: {{cause}}",
+        "broadcastScopeAll": "כל המשתתפים",
+        "broadcastScopeTeam": "צוות",
+        "broadcastSent": "{{scope}} · {{count}} נמענים",
+        "broadcastSentTemplate": "{{scope}} · {{template}} · {{count}} נמענים",
+        "priorityEventReceived": "אירוע: {{type}}"
+      },
+      "refs": {
+        "alert": "התראה",
+        "broadcast": "שידור"
       },
       "errors": {
         "textRequired": "יש להזין תוכן לרשומה.",

@@ -3,7 +3,12 @@ import { resources } from '@sar/i18n';
 import i18next from 'i18next';
 import { describe, expect, test } from 'vitest';
 import { codeLabel } from '../../../shared/lib/code-label';
-import { D7_LOG_ENTRY_TYPES, V5_LOG_ENTRY_TYPES, formatLogEntryDetails } from './format-log-entry';
+import {
+  D7_LOG_ENTRY_TYPES,
+  V5_LOG_ENTRY_TYPES,
+  V6_LOG_ENTRY_TYPES,
+  formatLogEntryDetails,
+} from './format-log-entry';
 
 async function makeT(lng: 'en' | 'he') {
   const instance = i18next.createInstance();
@@ -236,5 +241,107 @@ describe('ICD-004 v0.5 log types (S6-27)', () => {
       formatLogEntryDetails(entryOf('task-assigned', { state: 'future-state' }), t, 'en'),
     ).toBe('State: future-state');
     expect(formatLogEntryDetails(entryOf('future-type', { x: 1 }), t, 'en')).toBe('');
+  });
+});
+
+describe('ICD-004 v0.6 log types (S7-27)', () => {
+  test.each(['en', 'he'] as const)(
+    'every v0.6 type has a localised label in %s (AC 1)',
+    async (lang) => {
+      const t = await makeT(lang);
+      expect(V6_LOG_ENTRY_TYPES).toHaveLength(5);
+      for (const code of V6_LOG_ENTRY_TYPES) {
+        const label = codeLabel(t, 'logEntryTypes', code);
+        expect(label, `${lang} logEntryTypes ${code}`).toBeTruthy();
+        expect(label, `${lang} logEntryTypes ${code}`).not.toBe(code);
+      }
+    },
+  );
+
+  test.each([
+    ['alert-raised', { alertId: 'a-1', type: 'sos', level: 'critical' }, 'SOS · Critical'],
+    ['alert-acknowledged', { alertId: 'a-1' }, ''],
+    ['alert-resolved', { alertId: 'a-1', cause: 'resolved' }, 'Cause: Resolved'],
+    [
+      'broadcast-sent',
+      {
+        broadcastId: 'b-1',
+        scope: 'all',
+        templateCode: 'search-ended-return',
+        recipientCount: 4,
+      },
+      'All participants · Search ended. Return to the assembly point. · 4 recipients',
+    ],
+    [
+      'broadcast-sent',
+      { broadcastId: 'b-2', scope: 'team', recipientCount: 2 },
+      'Team · 2 recipients',
+    ],
+    ['priority-event-received', { eventId: 'e-1', type: 'subject-found' }, 'Event: Subject found'],
+  ])('formats %s %j in English (AC 1)', async (type, data, expected) => {
+    const t = await makeT('en');
+    expect(formatLogEntryDetails(entryOf(type, data), t, 'en')).toBe(expected);
+  });
+
+  test('formats v0.6 entries in Hebrew (AC 1)', async () => {
+    const t = await makeT('he');
+    expect(
+      formatLogEntryDetails(
+        entryOf('alert-raised', { alertId: 'a-1', type: 'sos', level: 'critical' }),
+        t,
+        'he',
+      ),
+    ).toBe('מצוקה (SOS) · קריטי');
+    expect(
+      formatLogEntryDetails(
+        entryOf('alert-resolved', { alertId: 'a-1', cause: 'handled' }),
+        t,
+        'he',
+      ),
+    ).toBe('סיבה: טופל');
+    expect(
+      formatLogEntryDetails(
+        entryOf('broadcast-sent', { broadcastId: 'b-1', scope: 'all', recipientCount: 3 }),
+        t,
+        'he',
+      ),
+    ).toBe('כל המשתתפים · 3 נמענים');
+    expect(
+      formatLogEntryDetails(
+        entryOf('priority-event-received', { eventId: 'e-1', type: 'critical-finding' }),
+        t,
+        'he',
+      ),
+    ).toBe('אירוע: ממצא קריטי');
+  });
+
+  test('never leaks subject-found sensitive report text from data (AC 2)', async () => {
+    const t = await makeT('en');
+    const secret = 'SENSITIVE_SUBJECT_FOUND_DETAILS';
+    const eventEntry = entryOf('priority-event-received', {
+      eventId: 'e-1',
+      type: 'subject-found',
+      text: secret,
+      reportText: secret,
+      note: secret,
+    });
+    const alertEntry = entryOf('alert-raised', {
+      alertId: 'a-1',
+      type: 'subject-found',
+      level: 'critical',
+      text: secret,
+      reportText: secret,
+    });
+    expect(formatLogEntryDetails(eventEntry, t, 'en')).toBe('Event: Subject found');
+    expect(formatLogEntryDetails(eventEntry, t, 'en')).not.toContain(secret);
+    expect(formatLogEntryDetails(alertEntry, t, 'en')).toBe('Subject found · Critical');
+    expect(formatLogEntryDetails(alertEntry, t, 'en')).not.toContain(secret);
+  });
+
+  test('every v0.6 type never throws on empty data', async () => {
+    const t = await makeT('en');
+    for (const type of V6_LOG_ENTRY_TYPES) {
+      expect(() => formatLogEntryDetails(entryOf(type), t, 'en'), type).not.toThrow();
+    }
   });
 });

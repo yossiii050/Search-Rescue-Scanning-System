@@ -58,7 +58,18 @@
     "assignmentRejected": "ההקצאה נדחתה",
     "outcomeReported": "תוצאה: {{outcome}}",
     "outcomeReportedCoverage": "תוצאה: {{outcome}} · כיסוי {{value}}",
-    "taskCause": "סיבה: {{cause}}"
+    "taskCause": "סיבה: {{cause}}",
+    "alertRaised": "{{type}} · {{level}}",
+    "alertResolvedCause": "סיבה: {{cause}}",
+    "broadcastScopeAll": "כל המשתתפים",
+    "broadcastScopeTeam": "צוות",
+    "broadcastSent": "{{scope}} · {{count}} נמענים",
+    "broadcastSentTemplate": "{{scope}} · {{template}} · {{count}} נמענים",
+    "priorityEventReceived": "אירוע: {{type}}"
+  },
+  "refs": {
+    "alert": "התראה",
+    "broadcast": "שידור"
   },
   "errors": {
     "textRequired": "יש להזין תוכן לרשומה.",
