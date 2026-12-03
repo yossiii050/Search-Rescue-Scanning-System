@@ -164,6 +164,27 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "cancel": "Cancel",
         "submitting": "Saving…"
       },
+      "broadcast": {
+        "heading": "Critical broadcast",
+        "scopeLabel": "Recipients",
+        "scopeAll": "All searchers",
+        "scopeTeam": "One team",
+        "teamLabel": "Team",
+        "teamRequired": "Choose a team",
+        "templateLabel": "Template",
+        "templateFreeText": "Free text",
+        "textLabel": "Message",
+        "textPlaceholder": "Write a critical message for the field…",
+        "textRequired": "Message text (1–500 characters) is required",
+        "review": "Review broadcast",
+        "confirmTitle": "Confirm critical broadcast",
+        "confirmSend": "Send broadcast",
+        "sending": "Sending…",
+        "back": "Back",
+        "historyHeading": "Sent broadcasts",
+        "historyEmpty": "No critical broadcasts sent yet",
+        "recipientsSummary": "{{acked}} / {{total}} acknowledged"
+      },
       "toasts": {
         "regionLabel": "Info notifications",
         "dismiss": "Dismiss notification"
@@ -1559,6 +1580,27 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "markFindingHandled": "סמן כטופל",
         "cancel": "ביטול",
         "submitting": "שומר…"
+      },
+      "broadcast": {
+        "heading": "שידור קריטי",
+        "scopeLabel": "נמענים",
+        "scopeAll": "כל המחפשים",
+        "scopeTeam": "צוות אחד",
+        "teamLabel": "צוות",
+        "teamRequired": "בחר צוות",
+        "templateLabel": "תבנית",
+        "templateFreeText": "טקסט חופשי",
+        "textLabel": "הודעה",
+        "textPlaceholder": "כתוב הודעה קריטית לשטח…",
+        "textRequired": "נדרש טקסט הודעה (1–500 תווים)",
+        "review": "בדיקת שידור",
+        "confirmTitle": "אישור שידור קריטי",
+        "confirmSend": "שלח שידור",
+        "sending": "שולח…",
+        "back": "חזרה",
+        "historyHeading": "שידורים שנשלחו",
+        "historyEmpty": "טרם נשלחו שידורים קריטיים",
+        "recipientsSummary": "{{acked}} / {{total}} אישרו קבלה"
       },
       "toasts": {
         "regionLabel": "הודעות מידע",

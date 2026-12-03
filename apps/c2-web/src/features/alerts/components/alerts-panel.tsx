@@ -16,6 +16,7 @@ import {
 import { useAlertCommands } from '../hooks/use-alert-commands';
 import { getAlertTypeLabel } from '../model/alert-labels';
 import { AlertResolutionActions } from './alert-resolution-actions';
+import { CriticalBroadcastPanel } from './critical-broadcast-panel';
 import styles from './alerts-panel.module.css';
 
 export interface AlertsPanelProps {
@@ -206,7 +207,7 @@ export function AlertsPanel({
         )}
       </section>
 
-      {broadcastSection}
+      {broadcastSection ?? <CriticalBroadcastPanel />}
     </div>
   );
 }

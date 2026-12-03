@@ -50,6 +50,27 @@
     "cancel": "ביטול",
     "submitting": "שומר…"
   },
+  "broadcast": {
+    "heading": "שידור קריטי",
+    "scopeLabel": "נמענים",
+    "scopeAll": "כל המחפשים",
+    "scopeTeam": "צוות אחד",
+    "teamLabel": "צוות",
+    "teamRequired": "בחר צוות",
+    "templateLabel": "תבנית",
+    "templateFreeText": "טקסט חופשי",
+    "textLabel": "הודעה",
+    "textPlaceholder": "כתוב הודעה קריטית לשטח…",
+    "textRequired": "נדרש טקסט הודעה (1–500 תווים)",
+    "review": "בדיקת שידור",
+    "confirmTitle": "אישור שידור קריטי",
+    "confirmSend": "שלח שידור",
+    "sending": "שולח…",
+    "back": "חזרה",
+    "historyHeading": "שידורים שנשלחו",
+    "historyEmpty": "טרם נשלחו שידורים קריטיים",
+    "recipientsSummary": "{{acked}} / {{total}} אישרו קבלה"
+  },
   "toasts": {
     "regionLabel": "הודעות מידע",
     "dismiss": "סגור הודעה"
