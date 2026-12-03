@@ -103,15 +103,17 @@ export function CriticalTakeover({
   const currentAlert = queue[0];
   const currentAlertId = currentAlert?.alertId;
 
-  // Unlock Web Audio on first user interaction anywhere in the window (ui-direction.md §3.9).
+  // Unlock Web Audio on first user interaction anywhere in the window (ui-direction.md §3.9). The unlock listens for `click`, not `pointerdown`:
+  // it removes the "Sound off" chip from the top bar, and a layout shift between pointerdown and pointerup makes the browser drop the click (the bell of
+  // the top bar was ignored on the first press, OQ-070). The activation of the earlier press is sticky, so resuming the audio context on click is allowed.
   useEffect(() => {
     const handleGesture = () => {
       unlockAlertAudio();
     };
-    globalThis.addEventListener('pointerdown', handleGesture, { passive: true });
+    globalThis.addEventListener('click', handleGesture, { passive: true, capture: true });
     globalThis.addEventListener('keydown', handleGesture, { passive: true });
     return () => {
-      globalThis.removeEventListener('pointerdown', handleGesture);
+      globalThis.removeEventListener('click', handleGesture, true);
       globalThis.removeEventListener('keydown', handleGesture);
     };
   }, []);
@@ -167,8 +169,13 @@ export function CriticalTakeover({
     return () => globalThis.removeEventListener('keydown', onKeyDown, true);
   }, [banner, currentAlert]);
 
-  // Play Web Audio two-tone alarm for each new Critical alert and repeat every 10 s while queue is non-empty.
+  // Play Web Audio two-tone alarm for each new Critical alert and repeat every 10 s while queue is non-empty. The effect depends on the ids in the queue,
+  // not on its identity: an unrelated alert update must not restart the repeat timer.
+  const queueIds = queue.map((alert) => alert.alertId).join(',');
+  const queueRef = useRef(queue);
+  queueRef.current = queue;
   useEffect(() => {
+    const queue = queueRef.current;
     if (queue.length === 0 || muted) return;
     let hasNew = false;
     for (const alert of queue) {
@@ -195,7 +202,7 @@ export function CriticalTakeover({
       cancelled = true;
       cancelTimer?.();
     };
-  }, [clock, muted, queue]);
+  }, [clock, muted, queueIds]);
 
   if (!currentAlert && !banner) return null;
 

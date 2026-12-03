@@ -368,6 +368,20 @@ describe('CriticalTakeover (S7-21, FR-802, NFR-107)', () => {
     expect(screen.getByRole('alertdialog')).toBeInTheDocument();
   });
 
+  it('OQ-070: the first press does not remove the "Sound off" chip (no layout shift between pointerdown and pointerup); the click does', async () => {
+    const a1 = makeAlert({ alertId: 'a-chip', type: 'sos' });
+    await renderTakeover({ initialAlerts: [a1], includeSoundControls: true });
+    const chip = () => screen.queryByRole('button', { name: 'Sound off: click to enable' });
+    expect(chip()).toBeInTheDocument();
+
+    fireEvent.pointerDown(document.body);
+    expect(chip()).toBeInTheDocument();
+
+    fireEvent.click(document.body);
+    await flush();
+    expect(chip()).not.toBeInTheDocument();
+  });
+
   it('AC 6: renders cleanly in Hebrew (RTL) and English (LTR)', async () => {
     const a1 = makeAlert({ alertId: 'a-he', type: 'sos', text: 'זקוק לעזרה' });
     const { unmount: unmountHe } = await renderTakeover({ lang: 'he', initialAlerts: [a1] });
