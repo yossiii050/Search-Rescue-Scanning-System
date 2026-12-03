@@ -50,6 +50,12 @@ public sealed record PersonaRequest
     public IReadOnlyList<string>? Qualifications { get; init; }
 
     public int Count { get; init; } = 1;
+
+    /// <summary>Battery level at join (0 to 100); also the level reported until a scenario step drains it (S7-10, FR-511).</summary>
+    public double? BatteryPctAtJoin { get; init; }
+
+    /// <summary>Appointments of the persona, for example <c>incident-commander</c> (S7-10: the persona "Cmdr Dana").</summary>
+    public IReadOnlyList<string>? Appointments { get; init; }
 }
 
 /// <summary>Behaviour of the simulated field (S6-09): decisions are deterministic functions of <see cref="StartRunRequest.Seed"/> and the id answered (NFR-1105).</summary>
@@ -78,6 +84,65 @@ public sealed record FieldBehaviourRequest
 
     /// <summary>Check-outs during a task (FR-411 scenario): a searcher leaves after the given seconds, optionally only while it works on a task.</summary>
     public IReadOnlyList<CheckOutRequest>? CheckOuts { get; init; }
+
+    /// <summary>Seconds after a downlink message arrives before it is acknowledged as delivered, and a message that asks for it as read (S7-10; default 2).</summary>
+    public double AckDelaySec { get; init; } = 2;
+
+    /// <summary>Probability that a message that <c>requiresAck</c> is never acknowledged by the user, a deterministic function of the seed and the message id (default 0).</summary>
+    public double NoAckProbability { get; init; }
+
+    /// <summary>Seconds between pulls of the downlink of each searcher; 0 pulls never (the batch responses and a push still deliver) (default 5).</summary>
+    public double DownlinkPullIntervalSec { get; init; } = 5;
+
+    /// <summary>Scripted actions of the field (S7-10): priority events, a battery drain, a leader that goes silent.</summary>
+    public IReadOnlyList<FieldStepRequest>? Steps { get; init; }
+}
+
+public static class FieldActions
+{
+    public const string Sos = "sos";
+    public const string SubjectFound = "subject-found";
+    public const string CriticalFinding = "critical-finding";
+    public const string FalseAlarmCancel = "false-alarm-cancel";
+
+    /// <summary>The battery falls from <c>fromPct</c> to <c>toPct</c> over <c>durationSec</c>; a <c>battery-critical</c> event is sent once when it reaches <c>criticalPct</c>.</summary>
+    public const string BatteryDrain = "battery-drain";
+
+    /// <summary>The searcher stops uploading (a leader that goes silent, FR-511); after <c>durationSec</c> it resumes when that is given.</summary>
+    public const string GoSilent = "go-silent";
+
+    public static readonly IReadOnlyList<string> All = [Sos, SubjectFound, CriticalFinding, FalseAlarmCancel, BatteryDrain, GoSilent];
+}
+
+/// <summary>One scripted action of one simulated searcher (S7-10). It happens once, <see cref="AfterSec"/> after the run started.</summary>
+public sealed record FieldStepRequest
+{
+    /// <summary>The searcher's index in the run, from 1.</summary>
+    public required int Searcher { get; init; }
+
+    public required double AfterSec { get; init; }
+
+    /// <summary>One of <see cref="FieldActions"/>.</summary>
+    public required string Action { get; init; }
+
+    /// <summary>Free text of the priority event, if any (a code or a short note; the backend shows no text of its own).</summary>
+    public string? Text { get; init; }
+
+    /// <summary>For <c>false-alarm-cancel</c>: the 1-based index, in <see cref="FieldBehaviourRequest.Steps"/>, of the step whose event is cancelled.</summary>
+    public int? CancelsStep { get; init; }
+
+    public double? FromPct { get; init; }
+
+    public double? ToPct { get; init; }
+
+    /// <summary>Battery level at which the <c>battery-critical</c> event is sent (default 10).</summary>
+    public double CriticalPct { get; init; } = 10;
+
+    /// <summary>For <c>battery-drain</c>: the drain time; for <c>go-silent</c>: how long the silence lasts (absent: for the rest of the run).</summary>
+    public double? DurationSec { get; init; }
+
+    /// <summary>For <c>battery-drain</c>: the searcher also goes silent when the drain ends (battery depleted).</summary>
+    public bool GoSilentWhenDone { get; init; }
 }
 
 /// <summary>A scheduled check-out of one simulated searcher (S6-09, FR-411).</summary>
@@ -174,6 +239,9 @@ public sealed record SearcherStatus
     public string? LastReasonCode { get; init; }
 
     public int ConsecutiveFailures { get; init; }
+
+    /// <summary>Downlink messages received so far by type (S7-10).</summary>
+    public IReadOnlyDictionary<string, int>? Downlink { get; init; }
 }
 
 public sealed record RunStatus

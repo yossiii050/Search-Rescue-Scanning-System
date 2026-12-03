@@ -17,6 +17,13 @@ public sealed class SimulatorOptions
     [Url]
     public string? TelemetryBaseUrl { get; set; }
 
+    /// <summary>
+    /// Optional URL of the field hub (<c>.../hubs/field</c>, ICD-001 section 4.4). When set, the downlink of every simulated participation is also pushed;
+    /// without it the downlink arrives with the batch responses and by pull (S7-10).
+    /// </summary>
+    [Url]
+    public string? FieldHubUrl { get; set; }
+
     /// <summary>OAuth2 token endpoint of the Keycloak realm (<c>.../protocol/openid-connect/token</c>).</summary>
     [Required(ErrorMessage = "Sar:Simulator:TokenEndpoint is required for OAuth2 client-credentials authentication.")]
     [Url]

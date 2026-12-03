@@ -22,6 +22,53 @@ public sealed class FakeBackend : HttpMessageHandler
     private readonly Dictionary<Guid, int> _failuresToInject = [];
     private readonly Dictionary<Guid, Guid> _batchOwners = [];
     private int _createCalls;
+    private readonly List<JsonElement> _priorityEvents = [];
+    private readonly List<DownlinkAck> _acks = [];
+    private readonly Dictionary<Guid, List<DownlinkMessage>> _downlink = [];
+    private readonly Dictionary<Guid, CreateSimulatedParticipationRequest> _createRequests = [];
+    private int _downlinkPulls;
+    private int _priorityFailures;
+
+    // ---- S7-10: priority events and the downlink of a participation ----
+
+    /// <summary>The priority events received, as sent (JSON).</summary>
+    public IReadOnlyList<JsonElement> PriorityEvents() { lock (_gate) { return [.. _priorityEvents]; } }
+
+    public IReadOnlyList<DownlinkAck> Acks() { lock (_gate) { return [.. _acks]; } }
+
+    public int DownlinkPulls { get { lock (_gate) { return _downlinkPulls; } } }
+
+    /// <summary>The create request of a participation (battery at join, appointments).</summary>
+    public CreateSimulatedParticipationRequest? CreateRequestOf(Guid participation) { lock (_gate) { return _createRequests.GetValueOrDefault(participation); } }
+
+    /// <summary>The next <paramref name="count"/> priority events answer 503.</summary>
+    public void FailNextPriorityEvents(int count) { lock (_gate) { _priorityFailures = count; } }
+
+    /// <summary>Puts a field notification into the participation's downlink; it is delivered with the next batch response and by pull, until acknowledged.</summary>
+    public void EnqueueDownlink(Guid participation, long recipientSeq, Guid messageId, bool requiresAck)
+    {
+        lock (_gate)
+        {
+            if (!_downlink.TryGetValue(participation, out var list))
+            {
+                _downlink[participation] = list = [];
+            }
+
+            list.Add(new DownlinkFieldNotification
+            {
+                RecipientSeq = recipientSeq,
+                MessageId = messageId,
+                CreatedAt = DateTimeOffset.UtcNow,
+                RequiresAck = requiresAck,
+                Payload = new FieldNotificationPayload { Code = "task.assigned", Refs = new FieldNotificationRefs() },
+            });
+        }
+    }
+
+    private List<DownlinkMessage> PendingDownlink(Guid participation, long after) =>
+        [.. _downlink.GetValueOrDefault(participation, []).Where(m => DownlinkSeq(m) > after).OrderBy(DownlinkSeq)];
+
+    private static long DownlinkSeq(DownlinkMessage message) => message is DownlinkFieldNotification n ? n.RecipientSeq : 0;
 
     public int? FailCreateAtCall { get; set; }
 
@@ -182,6 +229,39 @@ public sealed class FakeBackend : HttpMessageHandler
                 return Json(HttpStatusCode.OK, task);
             }
 
+            if (request.Method == HttpMethod.Post && segments is ["v1", "telemetry", "priority-events"])
+            {
+                if (_priorityFailures > 0)
+                {
+                    _priorityFailures--;
+                    return Problem(HttpStatusCode.ServiceUnavailable, "dependency.unavailable");
+                }
+
+                var element = JsonDocument.Parse(body!).RootElement.Clone();
+                var eventId = element.GetProperty("eventId").GetGuid();
+                if (!_priorityEvents.Any(e => e.GetProperty("eventId").GetGuid() == eventId))
+                {
+                    _priorityEvents.Add(element); // an event id is idempotent (NFR-303)
+                }
+
+                return Json(HttpStatusCode.Accepted, new PriorityEventResult { EventId = eventId, ReceivedAt = DateTimeOffset.UtcNow, Status = "accepted" });
+            }
+
+            if (request.Method == HttpMethod.Get && segments is ["v1", "telemetry", "downlink"])
+            {
+                _downlinkPulls++;
+                var query = System.Web.HttpUtility.ParseQueryString(request.RequestUri!.Query);
+                var id = Guid.Parse(query["participationId"]!);
+                var after = long.TryParse(query["afterSeq"], out var parsed) ? parsed : 0;
+                return Json(HttpStatusCode.OK, new Downlink { Messages = PendingDownlink(id, after), Collection = new DownlinkCollection { Mode = "scanning" }, ConfigVersion = 1 });
+            }
+
+            if (request.Method == HttpMethod.Post && segments is ["v1", "telemetry", "downlink", "ack"])
+            {
+                _acks.Add(JsonSerializer.Deserialize<DownlinkAck>(body!, ContractJson.Options)!);
+                return new HttpResponseMessage(HttpStatusCode.NoContent);
+            }
+
             if (request.Method == HttpMethod.Post && segments is ["v1", "telemetry", "batches"])
             {
                 _rawBatches.Add(body!);
@@ -227,6 +307,7 @@ public sealed class FakeBackend : HttpMessageHandler
             Version = 1,
         };
         _participations[participation.ParticipationId] = participation;
+        _createRequests[participation.ParticipationId] = request;
         _byRequest[request.RequestId] = participation.ParticipationId;
         return Json(HttpStatusCode.Created, participation);
     }
@@ -335,7 +416,7 @@ public sealed class FakeBackend : HttpMessageHandler
             DuplicateCount = 0,
             Rejected = [],
             ServerTime = DateTimeOffset.UtcNow,
-            Downlink = new Downlink { Messages = [], Collection = new DownlinkCollection { Mode = DownlinkMode }, ConfigVersion = 1 },
+            Downlink = new Downlink { Messages = PendingDownlink(batch.ParticipationId, _acks.Where(a => a.ParticipationId == batch.ParticipationId).Select(a => a.ThroughSeq).DefaultIfEmpty(0).Max()), Collection = new DownlinkCollection { Mode = DownlinkMode }, ConfigVersion = 1 },
         });
     }
 
