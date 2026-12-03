@@ -61,6 +61,7 @@ public sealed partial class LiveFeedPipeline(ILiveMessageSink sink, ISubscriptio
                 }
             }
 
+            var hint = false;
             if (envelope.Type == ConsumedEvents.ReportsAccepted)
             {
                 // Positions are batched per incident (ICD-002 section 5.1): the latest position per participation inside the window.
@@ -77,15 +78,26 @@ public sealed partial class LiveFeedPipeline(ILiveMessageSink sink, ISubscriptio
                 {
                     // A message of this stream leaves after the pending batch, so messages leave in ascending sequence order (ICD-002 section 1).
                     await FlushAsync(state, envelope.IncidentId, cancellationToken).ConfigureAwait(false);
-                    await sink.SendAsync(WithFromSeq(message, state.AbsorbedFrom, seq), cancellationToken).ConfigureAwait(false);
+                    var earlier = state.AbsorbedFrom;
+                    await sink.SendAsync(WithFromSeq(message, earlier, seq), cancellationToken).ConfigureAwait(false);
 
-                    // A log message reaches only the holders of log.view (ICD-002 section 2.2 rule 6): the next message, which everybody gets, covers its sequence
-                    // number, so a connection that did not receive it sees no false gap.
-                    state.AbsorbedFrom = message is LiveMessageLogEntryAdded ? seq : null;
+                    // A restricted message (a log entry for log.view, a subject-found alert for alerts.subjectfound.receive) reaches only some connections
+                    // (ICD-002 section 2.2 rule 6): the next message, which everybody gets, covers its sequence number and any earlier uncovered one,
+                    // so a connection that did not receive it sees no false gap.
+                    state.AbsorbedFrom = LiveMessageMapper.IsRecipientRestricted(message) ? earlier ?? seq : null;
+
+                    hint = LiveMessageMapper.ChangesAlertSummary(message);
                 }
             }
 
             state.LastSeen = seq;
+
+            // The hint of ICD-002 section 5.16 goes to every c2.view connection, after the message it follows from. It is sent once the sequence is
+            // recorded, so a redelivery after a failed send does not repeat the message with a wrong fromSeq.
+            if (hint)
+            {
+                await sink.SendAsync(LiveMessageMapper.AlertsSummaryChanged(envelope.IncidentId, time.GetUtcNow()), cancellationToken).ConfigureAwait(false);
+            }
         }
         finally
         {
@@ -285,6 +297,12 @@ public sealed partial class LiveFeedPipeline(ILiveMessageSink sink, ISubscriptio
             case ConsumedEvents.TaskUpserted:
                 return LiveMessageMapper.TaskUpserted(envelope, seq, now);
 
+            case ConsumedEvents.AlertUpserted:
+                return LiveMessageMapper.AlertUpserted(envelope, seq, now);
+
+            case ConsumedEvents.BroadcastUpserted:
+                return LiveMessageMapper.BroadcastUpserted(envelope, seq, now);
+
             // Coverage messages are not batched: the cycle of `coverage` already sends at most one per second per incident (ADR-0018 rule 13).
             case ConsumedEvents.CoverageUpdated:
                 return LiveMessageMapper.CoverageUpdated(envelope, seq, now);
@@ -312,6 +330,8 @@ public sealed partial class LiveFeedPipeline(ILiveMessageSink sink, ISubscriptio
                 LiveMessageLogEntryAdded m => m with { FromSeq = from },
                 LiveMessageTeamUpserted m => m with { FromSeq = from },
                 LiveMessageTaskUpserted m => m with { FromSeq = from },
+                LiveMessageAlertUpserted m => m with { FromSeq = from },
+                LiveMessageBroadcastUpserted m => m with { FromSeq = from },
                 _ => message,
             }
             : message;

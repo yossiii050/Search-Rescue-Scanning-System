@@ -24,8 +24,11 @@ builder.Services.AddSingleton<SubscriptionRegistry>();
 // Hub connections are tracked by user so that a block or the loss of c2.view closes them (ICD-002 section 2.2).
 builder.Services.AddSingleton<RevocableLifetimeManager<C2Hub>>();
 builder.Services.AddSingleton<HubLifetimeManager<C2Hub>>(sp => sp.GetRequiredService<RevocableLifetimeManager<C2Hub>>());
-builder.Services.AddSingleton<IConnectionRevoker>(sp => sp.GetRequiredService<RevocableLifetimeManager<C2Hub>>());
+builder.Services.AddSingleton<RevocableLifetimeManager<FieldHub>>();
+builder.Services.AddSingleton<HubLifetimeManager<FieldHub>>(sp => sp.GetRequiredService<RevocableLifetimeManager<FieldHub>>());
+builder.Services.AddSingleton<IConnectionRevoker, CompositeConnectionRevoker>();
 builder.Services.AddSingleton<KnownIncidents>();
+builder.Services.AddSingleton<KnownParticipations>();
 builder.Services.AddOptions<IncidentLookupOptions>().BindConfiguration(IncidentLookupOptions.Section); // optional section: without it the lookup is unavailable
 builder.Services.AddHttpClient(OperationsIncidentLookup.ClientName);
 builder.Services.AddSingleton<IIncidentLookup, OperationsIncidentLookup>();
@@ -49,6 +52,9 @@ builder.Services.AddSingleton<IHostedService>(sp => new IdentityRevocation(
     sp.GetRequiredService<IEventBus>(), sp.GetRequiredService<IdentityEventApplier>(), sp.GetRequiredService<IIdentityStore>(), sp.GetRequiredService<IConnectionRevoker>(),
     sp.GetRequiredService<IOptions<AuthorizationOptions>>(), instance));
 builder.Services.AddSingleton<IHostedService>(sp => new IncidentCatalog(sp.GetRequiredService<IEventBus>(), sp.GetRequiredService<KnownIncidents>(), instance));
+builder.Services.AddSingleton<IHostedService>(sp => new ParticipationCatalog(sp.GetRequiredService<IEventBus>(), sp.GetRequiredService<KnownParticipations>(), instance));
+builder.Services.AddSingleton<IHostedService>(sp => new FieldDownlinkConsumer(
+    sp.GetRequiredService<IEventBus>(), sp.GetRequiredService<IHubContext<FieldHub>>(), sp.GetRequiredService<ILogger<FieldDownlinkConsumer>>(), instance));
 builder.Services.AddHostedService<StreamBootstrap>();
 
 var app = builder.Build();
@@ -57,6 +63,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 // A connection needs a valid token (ICD-002 section 2.2 rule 1), and a blocked user is refused when negotiating.
 app.MapHub<C2Hub>("/hubs/c2").RequireAuthorization(policy => policy.RequireAuthenticatedUser().RequireAssertion(context => !context.User.HasClaim(SarClaimTypes.Blocked, "true")));
+app.MapHub<FieldHub>("/hubs/field").RequireAuthorization(policy => policy.RequireAuthenticatedUser().RequireAssertion(context => !context.User.HasClaim(SarClaimTypes.Blocked, "true")));
 await app.RunAsync();
 
 /// <summary>Entry point type, public so that tests can start the service.</summary>
