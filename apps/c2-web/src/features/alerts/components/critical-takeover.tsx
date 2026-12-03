@@ -117,6 +117,14 @@ export function CriticalTakeover({
   }, []);
 
   // Detect when another user acknowledges the currently shown alert -> show "Acknowledged by …" for 2 s.
+  const bannerTimerRef = useRef<(() => void) | undefined>(undefined);
+  useEffect(() => {
+    return () => {
+      bannerTimerRef.current?.();
+      bannerTimerRef.current = undefined;
+    };
+  }, []);
+
   useEffect(() => {
     const prevId = activeAlertIdRef.current;
     activeAlertIdRef.current = currentAlertId;
@@ -124,19 +132,19 @@ export function CriticalTakeover({
     if (prevId && prevId !== currentAlertId) {
       const prev = alerts[prevId];
       if (prev?.acknowledgement && !selfAckedIdsRef.current.has(prevId)) {
+        bannerTimerRef.current?.();
         setBanner({
           alertId: prevId,
           type: prev.type,
           level: prev.level,
           actor: prev.acknowledgement.by,
         });
-        const cancel = clock.setTimeout(() => {
+        bannerTimerRef.current = clock.setTimeout(() => {
+          bannerTimerRef.current = undefined;
           setBanner((current) => (current?.alertId === prevId ? undefined : current));
         }, ACKNOWLEDGED_BANNER_MS);
-        return cancel;
       }
     }
-    return undefined;
   }, [alerts, clock, currentAlertId]);
 
   // Move focus to the Acknowledge button whenever a new alert becomes active (AC 4).
