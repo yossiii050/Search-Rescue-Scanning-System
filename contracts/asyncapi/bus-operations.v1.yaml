@@ -82,6 +82,30 @@ channels:
     messages:
       taskUpserted:
         $ref: '#/components/messages/TaskUpserted'
+  alertUpserted:
+    address: 'sar.operations.alert-upserted.{incidentId}'
+    parameters:
+      incidentId:
+        description: Incident identifier.
+    messages:
+      alertUpserted:
+        $ref: '#/components/messages/AlertUpserted'
+  broadcastUpserted:
+    address: 'sar.operations.broadcast-upserted.{incidentId}'
+    parameters:
+      incidentId:
+        description: Incident identifier.
+    messages:
+      broadcastUpserted:
+        $ref: '#/components/messages/BroadcastUpserted'
+  downlinkEnqueued:
+    address: 'sar.operations.downlink-enqueued.{incidentId}'
+    parameters:
+      incidentId:
+        description: Incident identifier.
+    messages:
+      downlinkEnqueued:
+        $ref: '#/components/messages/DownlinkEnqueued'
 operations:
   publishIncidentUpdated:
     action: send
@@ -139,6 +163,30 @@ operations:
     description: 'Producer: `operations`. Consumers: `realtime-gateway` (forwarded as `task.upserted.v1`), `coverage` (task geometry and sweep-width history, per-task statistics; ADR-0024 rule 17).'
     messages:
       - $ref: '#/channels/taskUpserted/messages/taskUpserted'
+  publishAlertUpserted:
+    action: send
+    channel:
+      $ref: '#/channels/alertUpserted'
+    summary: Published on every change to an alert, Info alerts included (ICD-004 v0.6 section 2.11)
+    description: 'Producer: `operations`. Consumers: `realtime-gateway` (forwarded as `alert.upserted.v1`; `subject-found` only to holders of `alerts.subjectfound.receive`; triggers the `alerts.summary-changed.v1` hint).'
+    messages:
+      - $ref: '#/channels/alertUpserted/messages/alertUpserted'
+  publishBroadcastUpserted:
+    action: send
+    channel:
+      $ref: '#/channels/broadcastUpserted'
+    summary: Published when a broadcast is created and on every recipient status change (ICD-004 v0.6 section 2.12)
+    description: 'Producer: `operations`. Consumers: `realtime-gateway` (forwarded as `broadcast.upserted.v1`).'
+    messages:
+      - $ref: '#/channels/broadcastUpserted/messages/broadcastUpserted'
+  publishDownlinkEnqueued:
+    action: send
+    channel:
+      $ref: '#/channels/downlinkEnqueued'
+    summary: Published for every queued downlink message, in the transaction that queues it (ICD-004 v0.6 section 2.13). Not part of the C2 live stream (no `streamseq`)
+    description: 'Producer: `operations`. Consumers: `telemetry` (replicated queue, ICD-001 section 4), `realtime-gateway` (push on `/hubs/field`, ADR-0025 rule 15).'
+    messages:
+      - $ref: '#/channels/downlinkEnqueued/messages/downlinkEnqueued'
 components:
   messages:
     IncidentUpdated:
@@ -183,6 +231,24 @@ components:
         $ref: '#/components/schemas/NatsHeaders'
       payload:
         $ref: '#/components/schemas/TaskUpsertedEvent'
+    AlertUpserted:
+      name: sar.operations.alert-upserted.v1
+      headers:
+        $ref: '#/components/schemas/NatsHeaders'
+      payload:
+        $ref: '#/components/schemas/AlertUpsertedEvent'
+    BroadcastUpserted:
+      name: sar.operations.broadcast-upserted.v1
+      headers:
+        $ref: '#/components/schemas/NatsHeaders'
+      payload:
+        $ref: '#/components/schemas/BroadcastUpsertedEvent'
+    DownlinkEnqueued:
+      name: sar.operations.downlink-enqueued.v1
+      headers:
+        $ref: '#/components/schemas/NatsHeaders'
+      payload:
+        $ref: '#/components/schemas/DownlinkEnqueuedEvent'
   schemas:
     NatsHeaders:
       type: object
@@ -290,4 +356,46 @@ components:
               x-classification: Internal
             data:
               $ref: ../schemas/operations.schema.json#/$defs/IncidentTask
+              x-classification: Personal
+    AlertUpsertedEvent:
+      allOf:
+        - $ref: ../schemas/events.schema.json#/$defs/EventEnvelope
+        - type: object
+          properties:
+            type:
+              const: sar.operations.alert-upserted.v1
+              x-classification: Internal
+            source:
+              const: operations
+              x-classification: Internal
+            data:
+              $ref: ../schemas/operations.schema.json#/$defs/Alert
+              x-classification: Personal
+    BroadcastUpsertedEvent:
+      allOf:
+        - $ref: ../schemas/events.schema.json#/$defs/EventEnvelope
+        - type: object
+          properties:
+            type:
+              const: sar.operations.broadcast-upserted.v1
+              x-classification: Internal
+            source:
+              const: operations
+              x-classification: Internal
+            data:
+              $ref: ../schemas/operations.schema.json#/$defs/Broadcast
+              x-classification: Personal
+    DownlinkEnqueuedEvent:
+      allOf:
+        - $ref: ../schemas/events.schema.json#/$defs/EventEnvelope
+        - type: object
+          properties:
+            type:
+              const: sar.operations.downlink-enqueued.v1
+              x-classification: Internal
+            source:
+              const: operations
+              x-classification: Internal
+            data:
+              $ref: ../schemas/operations.schema.json#/$defs/DownlinkEnqueuedData
               x-classification: Personal

@@ -2,12 +2,19 @@
 
 import type {
   AccountabilityList,
+  AcknowledgeAlertRequest,
+  Alert,
+  AlertList,
+  AlertReportText,
+  AlertsSummary,
   AppointLeaderRequest,
   ApproveParticipationRequest,
   AssignTaskRequest,
   AuditPage,
   BatchResult,
   BlockRequest,
+  Broadcast,
+  BroadcastList,
   CancelAssignmentRequest,
   Catalogs,
   ChangeCoverageSettingsRequest,
@@ -34,6 +41,7 @@ import type {
   EditTaskRequest,
   EditTeamRequest,
   EndSearchRequest,
+  HandleAlertRequest,
   IncidentListItem,
   IncidentListPage,
   IncidentSummary,
@@ -58,10 +66,12 @@ import type {
   ReplaceQualificationsRequest,
   ReplaceRolesRequest,
   ReportOutcomeRequest,
+  ResolveSosRequest,
   ResolveSubjectRequest,
   RespondToAssignmentRequest,
   RespondToInvitationRequest,
   SecurityEventPage,
+  SendBroadcastRequest,
   SensitiveAccessPage,
   SensitiveSubjectData,
   SensitiveWriteResult,
@@ -74,6 +84,7 @@ import type {
   UnblockRequest,
   User,
   UserPage,
+  VerifySubjectFoundRequest,
 } from '@sar/contracts';
 import { requestBinaryDownload, requestBinaryUpload, requestJson, type ApiClientConfig, type RequestOptions } from '../http.js';
 
@@ -255,6 +266,24 @@ export interface OperationsApiClient {
   respondToAssignment(assignmentId: string, body: RespondToAssignmentRequest, options?: RequestOptions): Promise<IncidentTask>;
   /** Report the outcome of an assignment (POST /v1/assignments/{assignmentId}/outcome). */
   reportAssignmentOutcome(assignmentId: string, body: ReportOutcomeRequest, options?: RequestOptions): Promise<IncidentTask>;
+  /** Alerts of an incident (GET /v1/incidents/{incidentId}/alerts). */
+  listAlerts(incidentId: string, query?: { state?: string; limit?: number; beforeRaisedAt?: string }, options?: RequestOptions): Promise<AlertList>;
+  /** Acknowledge a Critical alert (POST /v1/alerts/{alertId}/acknowledge). */
+  acknowledgeAlert(alertId: string, body: AcknowledgeAlertRequest, options?: RequestOptions): Promise<Alert>;
+  /** Mark a Warning or a Critical finding handled (POST /v1/alerts/{alertId}/handle). */
+  handleAlert(alertId: string, body: HandleAlertRequest, options?: RequestOptions): Promise<Alert>;
+  /** Resolve an SOS with a note (POST /v1/alerts/{alertId}/resolve-sos). */
+  resolveSos(alertId: string, body: ResolveSosRequest, options?: RequestOptions): Promise<Alert>;
+  /** Verify or reject a Subject found report (POST /v1/alerts/{alertId}/verification). */
+  verifySubjectFound(alertId: string, body: VerifySubjectFoundRequest, options?: RequestOptions): Promise<Alert>;
+  /** Sensitive text of a Subject found report (GET /v1/alerts/{alertId}/report-text). */
+  getAlertReportText(alertId: string, options?: RequestOptions): Promise<AlertReportText>;
+  /** Unacknowledged Critical alerts per open incident (GET /v1/c2/alerts/summary). */
+  getAlertsSummary(options?: RequestOptions): Promise<AlertsSummary>;
+  /** Broadcasts with per-recipient status (GET /v1/incidents/{incidentId}/broadcasts). */
+  listBroadcasts(incidentId: string, options?: RequestOptions): Promise<BroadcastList>;
+  /** Send a critical broadcast (POST /v1/incidents/{incidentId}/broadcasts). */
+  sendBroadcast(incidentId: string, body: SendBroadcastRequest, options?: RequestOptions): Promise<Broadcast>;
 }
 
 export function createOperationsClient(config: ApiClientConfig): OperationsApiClient {
@@ -390,6 +419,33 @@ export function createOperationsClient(config: ApiClientConfig): OperationsApiCl
     },
     reportAssignmentOutcome(assignmentId: string, body: ReportOutcomeRequest, options?: RequestOptions): Promise<IncidentTask> {
       return requestJson<IncidentTask>(config, 'POST', `/v1/assignments/${encodeURIComponent(assignmentId)}/outcome`, { body, ...(options?.signal ? { signal: options.signal } : {}) });
+    },
+    listAlerts(incidentId: string, query?: { state?: string; limit?: number; beforeRaisedAt?: string }, options?: RequestOptions): Promise<AlertList> {
+      return requestJson<AlertList>(config, 'GET', `/v1/incidents/${encodeURIComponent(incidentId)}/alerts`, { ...(query ? { query } : {}), ...(options?.signal ? { signal: options.signal } : {}) });
+    },
+    acknowledgeAlert(alertId: string, body: AcknowledgeAlertRequest, options?: RequestOptions): Promise<Alert> {
+      return requestJson<Alert>(config, 'POST', `/v1/alerts/${encodeURIComponent(alertId)}/acknowledge`, { body, ...(options?.signal ? { signal: options.signal } : {}) });
+    },
+    handleAlert(alertId: string, body: HandleAlertRequest, options?: RequestOptions): Promise<Alert> {
+      return requestJson<Alert>(config, 'POST', `/v1/alerts/${encodeURIComponent(alertId)}/handle`, { body, ...(options?.signal ? { signal: options.signal } : {}) });
+    },
+    resolveSos(alertId: string, body: ResolveSosRequest, options?: RequestOptions): Promise<Alert> {
+      return requestJson<Alert>(config, 'POST', `/v1/alerts/${encodeURIComponent(alertId)}/resolve-sos`, { body, ...(options?.signal ? { signal: options.signal } : {}) });
+    },
+    verifySubjectFound(alertId: string, body: VerifySubjectFoundRequest, options?: RequestOptions): Promise<Alert> {
+      return requestJson<Alert>(config, 'POST', `/v1/alerts/${encodeURIComponent(alertId)}/verification`, { body, ...(options?.signal ? { signal: options.signal } : {}) });
+    },
+    getAlertReportText(alertId: string, options?: RequestOptions): Promise<AlertReportText> {
+      return requestJson<AlertReportText>(config, 'GET', `/v1/alerts/${encodeURIComponent(alertId)}/report-text`, { ...(options?.signal ? { signal: options.signal } : {}) });
+    },
+    getAlertsSummary(options?: RequestOptions): Promise<AlertsSummary> {
+      return requestJson<AlertsSummary>(config, 'GET', `/v1/c2/alerts/summary`, { ...(options?.signal ? { signal: options.signal } : {}) });
+    },
+    listBroadcasts(incidentId: string, options?: RequestOptions): Promise<BroadcastList> {
+      return requestJson<BroadcastList>(config, 'GET', `/v1/incidents/${encodeURIComponent(incidentId)}/broadcasts`, { ...(options?.signal ? { signal: options.signal } : {}) });
+    },
+    sendBroadcast(incidentId: string, body: SendBroadcastRequest, options?: RequestOptions): Promise<Broadcast> {
+      return requestJson<Broadcast>(config, 'POST', `/v1/incidents/${encodeURIComponent(incidentId)}/broadcasts`, { body, ...(options?.signal ? { signal: options.signal } : {}) });
     },
   };
 }

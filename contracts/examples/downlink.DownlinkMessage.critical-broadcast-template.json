@@ -1,0 +1,12 @@
+{
+  "recipientSeq": 5,
+  "messageId": "c1b2c3d4-0000-4000-8000-000000000012",
+  "createdAt": "2026-12-03T09:20:00.000Z",
+  "requiresAck": true,
+  "type": "critical-broadcast",
+  "payload": {
+    "text": "search-ended-return",
+    "templateCode": "search-ended-return",
+    "broadcastId": "b1b2c3d4-0000-4000-8000-000000000001"
+  }
+}

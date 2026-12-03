@@ -228,7 +228,30 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "firearm-licence": "Firearm licence",
         "tl-qualified": "Team Leader qualified",
         "partially-completed": "Partially completed",
-        "completed": "Completed"
+        "completed": "Completed",
+        "sos": "SOS",
+        "subject-found": "Subject found",
+        "critical-finding": "Critical finding",
+        "lost-contact": "Lost contact",
+        "battery-critical": "Battery critical",
+        "probably-battery-depleted": "Probably battery depleted",
+        "team-without-leader": "Team without a leader",
+        "low-battery-at-join": "Low battery at join",
+        "tl-qualification-revoked": "Team Leader qualification revoked",
+        "participant-joined": "Participant joined",
+        "join-request-pending": "Join request pending",
+        "assignment-accepted": "Assignment accepted",
+        "assignment-rejected": "Assignment rejected",
+        "task-outcome-reported": "Task outcome reported",
+        "team-invitation-declined": "Team invitation declined",
+        "participant-checked-out": "Participant checked out",
+        "team-invitation": "Team invitation",
+        "team-changed": "Your team changed",
+        "participation-released": "Participation released",
+        "assignment-offered": "Assignment offered",
+        "assignment-ended": "Assignment ended",
+        "task-closed": "Task closed",
+        "task-suspended": "Task suspended"
       },
       "codes": {
         "trained": "Trained",
@@ -293,7 +316,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "login-locked": "Login locked",
         "session-revoked": "Session revoked",
         "token-refresh-failed": "Token refresh failed",
-        "team": "Team"
+        "team": "Team",
+        "all": "All"
       },
       "logEntryTypes": {
         "incident-opened": "Incident opened",
@@ -336,7 +360,12 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "assignment-outcome-reported": "Assignment outcome reported",
         "assignment-assignee-left": "Assignee left without outcome",
         "task-closed": "Task closed",
-        "task-suspended": "Task suspended"
+        "task-suspended": "Task suspended",
+        "alert-raised": "Alert raised",
+        "alert-acknowledged": "Alert acknowledged",
+        "alert-resolved": "Alert resolved",
+        "broadcast-sent": "Critical broadcast sent",
+        "priority-event-received": "Priority event received"
       },
       "mode": {
         "exercise": "Exercise",
@@ -424,7 +453,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "not-removed": "Participant is not in removed state",
           "already-accounted-for": "Participant is already marked accounted for",
           "not-approved": "Participant is not approved yet",
-          "casual-must-stay-in-team": "A scanning or paused Casual participant cannot be removed from a team"
+          "casual-must-stay-in-team": "A scanning or paused Casual participant cannot be removed from a team",
+          "appointment-taken": "The appointment is already held by another participant"
         },
         "photo": {
           "not-found": "Photo not found",
@@ -493,6 +523,19 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "not-accepted": "This assignment has not been accepted",
           "outcome-reason-required": "A reason is required for this outcome",
           "not-found": "Assignment not found"
+        },
+        "alert": {
+          "not-found": "Alert not found",
+          "not-critical": "Only a Critical alert can be acknowledged",
+          "already-acknowledged": "The alert is already acknowledged",
+          "not-open": "The alert is already resolved",
+          "not-handleable": "This alert cannot be marked handled",
+          "not-sos": "This action is only for an SOS alert",
+          "not-subject-found": "This action is only for a Subject found report",
+          "reason-required": "A reason is required to reject"
+        },
+        "broadcast": {
+          "no-recipients": "The broadcast has no recipients"
         }
       },
       "referencePointConfidences": {
@@ -557,7 +600,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "suspended": "Suspended",
         "waiting": "Waiting",
         "offered": "Offered",
-        "ended": "Ended"
+        "ended": "Ended",
+        "resolved": "Resolved"
       },
       "status": {
         "received": "Received",
@@ -567,7 +611,10 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "excluded-jump": "Excluded: position jump",
         "outside-window": "Outside the collection window",
         "blocked": "Blocked",
-        "active": "Active"
+        "active": "Active",
+        "pending": "Pending",
+        "delivered": "Delivered",
+        "acknowledged": "Acknowledged"
       },
       "stream": {
         "control": "Control",
@@ -662,7 +709,21 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "assignment-outcome-reported": "Assignment outcome reported",
         "assignment-assignee-left": "Assignee left without outcome",
         "task-closed": "Task closed",
-        "task-suspended": "Task suspended"
+        "task-suspended": "Task suspended",
+        "lost-contact": "Lost contact",
+        "probably-battery-depleted": "Probably battery depleted",
+        "team-without-leader": "Team without a leader",
+        "low-battery-at-join": "Low battery at join",
+        "tl-qualification-revoked": "Team Leader qualification revoked",
+        "participant-joined": "Participant joined",
+        "join-request-pending": "Join request pending",
+        "assignment-accepted": "Assignment accepted",
+        "assignment-rejected": "Assignment rejected",
+        "task-outcome-reported": "Task outcome reported",
+        "team-invitation-declined": "Team invitation declined",
+        "participant-checked-out": "Participant checked out",
+        "alert": "Alert",
+        "field-notification": "Field notification"
       },
       "reason": {
         "partial-outcome": "Partial outcome",
@@ -697,6 +758,44 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "moved": "Moved to another team",
         "c2": "By C2",
         "search-ended": "Search ended"
+      },
+      "level": {
+        "critical": "Critical",
+        "warning": "Warning",
+        "info": "Info"
+      },
+      "cause": {
+        "resolved": "Resolved",
+        "verified": "Verified",
+        "rejected": "Rejected",
+        "false-alarm": "False alarm",
+        "handled": "Handled",
+        "auto-cleared": "Cleared automatically",
+        "incident-closed": "Incident closed",
+        "info": "Info",
+        "checked-out": "Checked out",
+        "released": "Released",
+        "removed": "Removed",
+        "moved": "Moved",
+        "lost-contact": "Lost contact",
+        "probably-battery-depleted": "Probably battery depleted"
+      },
+      "decision": {
+        "verified": "Verified",
+        "rejected": "Rejected"
+      },
+      "appointments": {
+        "incident-commander": "Incident Commander"
+      },
+      "templateCode": {
+        "search-ended-return": "Search ended. Return to the assembly point.",
+        "stop-and-hold-position": "Stop and hold your position.",
+        "return-to-assembly-point": "Return to the assembly point."
+      },
+      "broadcastTemplates": {
+        "search-ended-return": "Search ended. Return to the assembly point.",
+        "stop-and-hold-position": "Stop and hold your position.",
+        "return-to-assembly-point": "Return to the assembly point."
       }
     },
     "common": {
@@ -1465,7 +1564,30 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "firearm-licence": "רישיון נשק",
         "tl-qualified": "מוסמך ראש צוות",
         "partially-completed": "הושלמה חלקית",
-        "completed": "הושלמה"
+        "completed": "הושלמה",
+        "sos": "מצוקה (SOS)",
+        "subject-found": "נמצא נעדר",
+        "critical-finding": "ממצא קריטי",
+        "lost-contact": "אובדן קשר",
+        "battery-critical": "סוללה קריטית",
+        "probably-battery-depleted": "סוללה כנראה התרוקנה",
+        "team-without-leader": "צוות ללא ראש צוות",
+        "low-battery-at-join": "סוללה חלשה בהצטרפות",
+        "tl-qualification-revoked": "הסמכת ראש צוות בוטלה",
+        "participant-joined": "משתתף הצטרף",
+        "join-request-pending": "בקשת הצטרפות ממתינה",
+        "assignment-accepted": "השמה התקבלה",
+        "assignment-rejected": "השמה נדחתה",
+        "task-outcome-reported": "תוצאת משימה דווחה",
+        "team-invitation-declined": "הזמנה לצוות נדחתה",
+        "participant-checked-out": "משתתף סיים",
+        "team-invitation": "הזמנה לצוות",
+        "team-changed": "הצוות שלך השתנה",
+        "participation-released": "ההשתתפות שוחררה",
+        "assignment-offered": "הוצעה השמה",
+        "assignment-ended": "ההשמה הסתיימה",
+        "task-closed": "המשימה נסגרה",
+        "task-suspended": "המשימה הושהתה"
       },
       "codes": {
         "trained": "מיומן",
@@ -1530,7 +1652,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "login-locked": "כניסה ננעלה",
         "session-revoked": "ההתחברות בוטלה",
         "token-refresh-failed": "רענון אסימון נכשל",
-        "team": "צוות"
+        "team": "צוות",
+        "all": "כולם"
       },
       "logEntryTypes": {
         "incident-opened": "פתיחת אירוע",
@@ -1573,7 +1696,12 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "assignment-outcome-reported": "תוצאת הקצאה דווחה",
         "assignment-assignee-left": "הנמען עזב ללא דיווח תוצאה",
         "task-closed": "משימה נסגרה",
-        "task-suspended": "משימה הושעתה"
+        "task-suspended": "משימה הושעתה",
+        "alert-raised": "התראה הופעלה",
+        "alert-acknowledged": "התראה אושרה",
+        "alert-resolved": "התראה נפתרה",
+        "broadcast-sent": "שידור קריטי נשלח",
+        "priority-event-received": "אירוע עדיפות התקבל"
       },
       "mode": {
         "exercise": "תרגיל",
@@ -1661,7 +1789,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "not-removed": "המשתתף אינו במצב הוסר",
           "already-accounted-for": "המשתתף כבר סומן כנמצא בבטחה",
           "not-approved": "המשתתף טרם אושר",
-          "casual-must-stay-in-team": "לא ניתן להוציא משתתף מזדמן מצוות בזמן סריקה או השהיה"
+          "casual-must-stay-in-team": "לא ניתן להוציא משתתף מזדמן מצוות בזמן סריקה או השהיה",
+          "appointment-taken": "המינוי כבר מוחזק על ידי משתתף אחר"
         },
         "photo": {
           "not-found": "התמונה לא נמצאה",
@@ -1730,6 +1859,19 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "not-accepted": "ההקצאה טרם אושרה",
           "outcome-reason-required": "נדרשת סיבה לתוצאה זו",
           "not-found": "ההקצאה לא נמצאה"
+        },
+        "alert": {
+          "not-found": "ההתראה לא נמצאה",
+          "not-critical": "רק התראה קריטית ניתנת לאישור",
+          "already-acknowledged": "ההתראה כבר אושרה",
+          "not-open": "ההתראה כבר נפתרה",
+          "not-handleable": "לא ניתן לסמן התראה זו כמטופלת",
+          "not-sos": "הפעולה מתאימה רק להתראת SOS",
+          "not-subject-found": "הפעולה מתאימה רק לדיווח על מציאת נעדר",
+          "reason-required": "נדרשת סיבה לדחייה"
+        },
+        "broadcast": {
+          "no-recipients": "אין נמענים לשידור"
         }
       },
       "referencePointConfidences": {
@@ -1794,7 +1936,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "suspended": "הושעתה",
         "waiting": "ממתינה",
         "offered": "הוצעה",
-        "ended": "הסתיימה"
+        "ended": "הסתיימה",
+        "resolved": "נפתר"
       },
       "status": {
         "received": "התקבל",
@@ -1804,7 +1947,10 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "excluded-jump": "הוחרג: קפיצת מיקום",
         "outside-window": "מחוץ לחלון האיסוף",
         "blocked": "חסום",
-        "active": "פעיל"
+        "active": "פעיל",
+        "pending": "ממתין",
+        "delivered": "נמסר",
+        "acknowledged": "אושרה קבלה"
       },
       "stream": {
         "control": "בקרה",
@@ -1899,7 +2045,21 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "assignment-outcome-reported": "תוצאת הקצאה דווחה",
         "assignment-assignee-left": "הנמען עזב ללא דיווח תוצאה",
         "task-closed": "משימה נסגרה",
-        "task-suspended": "משימה הושעתה"
+        "task-suspended": "משימה הושעתה",
+        "lost-contact": "אובדן קשר",
+        "probably-battery-depleted": "סוללה כנראה התרוקנה",
+        "team-without-leader": "צוות ללא ראש צוות",
+        "low-battery-at-join": "סוללה חלשה בהצטרפות",
+        "tl-qualification-revoked": "הסמכת ראש צוות בוטלה",
+        "participant-joined": "משתתף הצטרף",
+        "join-request-pending": "בקשת הצטרפות ממתינה",
+        "assignment-accepted": "השמה התקבלה",
+        "assignment-rejected": "השמה נדחתה",
+        "task-outcome-reported": "תוצאת משימה דווחה",
+        "team-invitation-declined": "הזמנה לצוות נדחתה",
+        "participant-checked-out": "משתתף סיים",
+        "alert": "התראה",
+        "field-notification": "הודעת שטח"
       },
       "reason": {
         "partial-outcome": "תוצאה חלקית",
@@ -1934,6 +2094,44 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "moved": "עבר לצוות אחר",
         "c2": "על ידי מפקדה",
         "search-ended": "החיפוש הסתיים"
+      },
+      "level": {
+        "critical": "קריטי",
+        "warning": "אזהרה",
+        "info": "מידע"
+      },
+      "cause": {
+        "resolved": "נפתר",
+        "verified": "אומת",
+        "rejected": "נדחה",
+        "false-alarm": "אזעקת שווא",
+        "handled": "טופל",
+        "auto-cleared": "התנקה אוטומטית",
+        "incident-closed": "האירוע נסגר",
+        "info": "מידע",
+        "checked-out": "סיים",
+        "released": "שוחרר",
+        "removed": "הוסר",
+        "moved": "הועבר",
+        "lost-contact": "אובדן קשר",
+        "probably-battery-depleted": "סוללה כנראה התרוקנה"
+      },
+      "decision": {
+        "verified": "אומת",
+        "rejected": "נדחה"
+      },
+      "appointments": {
+        "incident-commander": "מפקד אירוע"
+      },
+      "templateCode": {
+        "search-ended-return": "החיפוש הסתיים. יש לחזור לנקודת הכינוס.",
+        "stop-and-hold-position": "עצרו והישארו במקומכם.",
+        "return-to-assembly-point": "חזרו לנקודת הכינוס."
+      },
+      "broadcastTemplates": {
+        "search-ended-return": "החיפוש הסתיים. יש לחזור לנקודת הכינוס.",
+        "stop-and-hold-position": "עצרו והישארו במקומכם.",
+        "return-to-assembly-point": "חזרו לנקודת הכינוס."
       }
     },
     "common": {

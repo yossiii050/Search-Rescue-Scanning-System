@@ -73,7 +73,9 @@ export type DownlinkMessage =
   | DownlinkUserBlocked
   | DownlinkPurgeIncidentData
   | DownlinkCheckOutConfirmed
-  | DownlinkPriorityEventResolved;
+  | DownlinkPriorityEventResolved
+  | DownlinkAlert
+  | DownlinkFieldNotification;
 /**
  * Downlink message `critical-broadcast`.
  *
@@ -161,6 +163,26 @@ export type DownlinkPriorityEventResolved = DownlinkMessageCommon & {
    * Type-specific; codes and data only (NFR-1002).
    */
   payload?: Record<string, unknown>;
+};
+/**
+ * Downlink message `alert` (v0.3).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "DownlinkAlert".
+ */
+export type DownlinkAlert = DownlinkMessageCommon & {
+  type: "alert";
+  payload: AlertPayload;
+};
+/**
+ * Downlink message `field-notification` (v0.3).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "DownlinkFieldNotification".
+ */
+export type DownlinkFieldNotification = DownlinkMessageCommon & {
+  type: "field-notification";
+  payload: FieldNotificationPayload;
 };
 /**
  * POST /v1/telemetry/priority-events body (ICD-001 section 3). One variant per event type, discriminated by `type`; a new type is an additive new variant.
@@ -324,7 +346,10 @@ export type AnyLiveMessage =
   | LiveMessageReferencePointUpserted
   | LiveMessageLogEntryAdded
   | LiveMessageTeamUpserted
-  | LiveMessageTaskUpserted;
+  | LiveMessageTaskUpserted
+  | LiveMessageAlertUpserted
+  | LiveMessageBroadcastUpserted
+  | LiveMessageAlertsSummaryChanged;
 /**
  * `coverage.gaps.v1` on stream `coverage`.
  *
@@ -396,6 +421,42 @@ export type LiveMessageTaskUpserted = LiveMessage & {
   stream: "operations";
   data: IncidentTask;
   seq: number;
+};
+/**
+ * `alert.upserted.v1` on stream `operations` (ICD-002 section 5.14). Recipients: `c2.view`; for `subject-found` also `alerts.subjectfound.receive`.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "LiveMessageAlertUpserted".
+ */
+export type LiveMessageAlertUpserted = LiveMessage & {
+  type: "alert.upserted.v1";
+  stream: "operations";
+  data: Alert;
+  seq: number;
+};
+/**
+ * `broadcast.upserted.v1` on stream `operations` (ICD-002 section 5.15). Recipients: `c2.view`.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "LiveMessageBroadcastUpserted".
+ */
+export type LiveMessageBroadcastUpserted = LiveMessage & {
+  type: "broadcast.upserted.v1";
+  stream: "operations";
+  data: Broadcast;
+  seq: number;
+};
+/**
+ * `alerts.summary-changed.v1` on stream `control` (ICD-002 section 5.16). Sent to every `c2.view` connection; no `seq`.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "LiveMessageAlertsSummaryChanged".
+ */
+export type LiveMessageAlertsSummaryChanged = LiveMessage & {
+  type: "alerts.summary-changed.v1";
+  stream: "control";
+  data: AlertsSummaryChangedData;
+  seq?: never;
 };
 /**
  * Accepted LocationReport plus server fields (ICD-003 section 3.1).
@@ -638,6 +699,61 @@ export interface CriticalBroadcastPayload {
    * Free text entered by the commander.
    */
   text: string;
+  templateCode?: Code;
+  broadcastId?: Uuid;
+}
+/**
+ * Payload of the downlink message `alert` (ICD-001 section 4.2): a Team Leader copy of an alert.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "AlertPayload".
+ */
+export interface AlertPayload {
+  alertId: Uuid;
+  type: Code;
+  level: Code;
+  state: Code;
+  isAcknowledged: boolean;
+  concernsParticipationId?: Uuid;
+  position?: AlertPosition;
+  raisedAt: Time;
+}
+/**
+ * Position of an alert (ICD-004 section 1.18).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "AlertPosition".
+ */
+export interface AlertPosition {
+  lat: number;
+  lon: number;
+  horizontalAccuracyM?: number;
+}
+/**
+ * Payload of the downlink message `field-notification` (ICD-001 section 4.2, ADR-0024 rule 18). Codes only.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "FieldNotificationPayload".
+ */
+export interface FieldNotificationPayload {
+  code: Code;
+  refs: FieldNotificationRefs;
+  /**
+   * Codes and numbers only.
+   */
+  data?: Record<string, unknown>;
+}
+/**
+ * Identifiers a field notification points to.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "FieldNotificationRefs".
+ */
+export interface FieldNotificationRefs {
+  teamId?: Uuid;
+  taskId?: Uuid;
+  assignmentId?: Uuid;
+  invitationId?: Uuid;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -897,6 +1013,10 @@ export interface ParticipantSummary {
    * v0.7. `true` once a removed participation is marked accounted for (FR-212 AC 2).
    */
   isAccountedFor?: boolean;
+  /**
+   * v0.8. Incident appointments; `incident-commander` shows the Incident Commander badge (ADR-0025 rule 19). Always sent by v0.8+ (empty when none).
+   */
+  appointments?: Code[];
 }
 /**
  * Incident header (ICD-002 section 5.5).
@@ -916,6 +1036,7 @@ export interface IncidentSummary {
   searchAreaShape: SearchAreaShape;
   type?: Code;
   sensitivity?: Code;
+  openedAt?: Time;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -1223,6 +1344,130 @@ export interface AssignmentOutcome {
   reportedAt: Time;
 }
 /**
+ * Alert as returned by the operations API and carried by `alert-upserted` and `alert.upserted.v1` (ICD-004 section 1.18, ADR-0025). Sensitive report text of a `subject-found` alert is never part of it.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "Alert".
+ */
+export interface Alert {
+  alertId: Uuid;
+  incidentId: Uuid;
+  type: Code;
+  level: Code;
+  state: Code;
+  raisedAt: Time;
+  participationId?: Uuid;
+  teamId?: Uuid;
+  taskId?: Uuid;
+  position?: AlertPosition;
+  sourceEventId?: Uuid;
+  /**
+   * Text of an `sos` or `critical-finding` priority event, or an assignment rejection reason. Never set for `subject-found`.
+   */
+  text?: string;
+  /**
+   * `subject-found` only: `true` when the report came with text. The text is Sensitive and is read on demand with `GET /v1/alerts/{alertId}/report-text`.
+   */
+  hasReportText?: boolean;
+  /**
+   * Type-specific, codes and numbers only (ICD-004 section 1.18). May be empty.
+   */
+  data: Record<string, unknown>;
+  acknowledgement?: AlertAcknowledgement;
+  resolution?: AlertResolution;
+  /**
+   * ADR-0015.
+   */
+  version: number;
+}
+/**
+ * Shared acknowledgement of a Critical alert (FR-802 AC 1).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "AlertAcknowledgement".
+ */
+export interface AlertAcknowledgement {
+  /**
+   * Actor identifier.
+   */
+  by: string;
+  at: Time;
+}
+/**
+ * Why and by whom an alert was resolved (ICD-004 section 1.18).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "AlertResolution".
+ */
+export interface AlertResolution {
+  cause: Code;
+  /**
+   * Actor identifier; absent for automatic causes.
+   */
+  by?: string;
+  at: Time;
+  /**
+   * Resolution note 1-1000 characters; the rejection reason of a Subject found report is 1-500.
+   */
+  note?: string;
+}
+/**
+ * Critical broadcast with per-recipient status (ICD-004 section 1.19, ADR-0025 rule 16).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "Broadcast".
+ */
+export interface Broadcast {
+  broadcastId: Uuid;
+  incidentId: Uuid;
+  scope: BroadcastScope;
+  templateCode?: Code;
+  /**
+   * The message as sent; for the end-search broadcast the template code itself (the backend has no display text, ADR-0017).
+   */
+  text: string;
+  createdAt: Time;
+  /**
+   * Actor identifier, or `system` for the end-search broadcast.
+   */
+  createdBy: string;
+  recipients: BroadcastRecipient[];
+  /**
+   * ADR-0015.
+   */
+  version: number;
+}
+/**
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "BroadcastScope".
+ */
+export interface BroadcastScope {
+  kind: Code;
+  teamId?: Uuid;
+}
+/**
+ * Delivery status of one recipient (FR-509 AC 3).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "BroadcastRecipient".
+ */
+export interface BroadcastRecipient {
+  participationId: Uuid;
+  messageId: Uuid;
+  status: Code;
+  deliveredAt?: Time;
+  acknowledgedAt?: Time;
+}
+/**
+ * `data` of `alerts.summary-changed.v1`: the incident whose count may have changed.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "AlertsSummaryChangedData".
+ */
+export interface AlertsSummaryChangedData {
+  incidentId: Uuid;
+}
+/**
  * This interface was referenced by `Contracts`'s JSON-Schema
  * via the `definition` "SubscribeIncidentResult".
  */
@@ -1297,6 +1542,14 @@ export interface OperationsSnapshot {
    * v0.7. Every task of the incident, including closed and suspended. Same rule.
    */
   tasks?: IncidentTask[];
+  /**
+   * v0.8. Every open alert plus alerts resolved in the last 10 minutes (Info included), filtered by `alerts.subjectfound.receive`. Optional in the v1 schema; always sent by v0.8+ producers.
+   */
+  alerts?: Alert[];
+  /**
+   * v0.8. Every broadcast of the incident. Same rule.
+   */
+  broadcasts?: Broadcast[];
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -1499,6 +1752,14 @@ export interface CreateSimulatedParticipationRequest {
    * v0.5. Qualification codes (ICD-005 catalog); default empty. Unknown codes are accepted as given.
    */
   qualifications?: Code[];
+  /**
+   * v0.6. Battery level reported by the simulated device when joining; below the incident's `lowBatteryPct` it raises `low-battery-at-join` (FR-304 AC 4).
+   */
+  batteryPctAtJoin?: number;
+  /**
+   * v0.6. Only `incident-commander`, only in Exercise incidents; at most one participation per incident (`409 participation.appointment-taken`, ADR-0025 rule 19).
+   */
+  appointments?: Code[];
 }
 /**
  * Body of `POST /v1/participations/{participationId}/state` (ICD-004 section 1.4).
@@ -1538,6 +1799,10 @@ export interface Participation {
   taskId?: Uuid;
   endReason?: Code;
   accountedFor?: ParticipationAccountedFor;
+  /**
+   * v0.6. Incident appointments (ADR-0025 rule 19). Always sent by v0.6+ producers (empty when none).
+   */
+  appointments?: Code[];
 }
 /**
  * `accountedFor` of a removed participation (ICD-004 section 1.5).
@@ -1668,6 +1933,10 @@ export interface ParticipationUpsertedData {
    */
   qualifications?: Code[];
   accountedFor?: ParticipationAccountedForEvent;
+  /**
+   * v0.6 (section 1.5).
+   */
+  appointments?: Code[];
 }
 /**
  * `accountedFor` as published on the bus; the note stays in `operations` (ICD-004 section 2.3).
@@ -1798,6 +2067,14 @@ export interface Catalogs {
    */
   taskTypes?: Code[];
   taskSweepWidthM?: TaskSweepWidthLimits;
+  /**
+   * v0.6. The alert catalog of section 1.18. Optional in the v1 schema, always sent by v0.6+ producers.
+   */
+  alertTypes?: AlertTypeEntry[];
+  /**
+   * v0.6. Template codes of section 1.19. Optional in the v1 schema, always sent by v0.6+ producers.
+   */
+  broadcastTemplates?: Code[];
 }
 /**
  * Allowed task sweep width in metres (FR-401 AC 2).
@@ -1808,6 +2085,16 @@ export interface Catalogs {
 export interface TaskSweepWidthLimits {
   minM: number;
   maxM: number;
+}
+/**
+ * One entry of the alert catalog (FR-805 AC 3).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "AlertTypeEntry".
+ */
+export interface AlertTypeEntry {
+  code: Code;
+  level: Code;
 }
 /**
  * `data` of `422 catalog.unknown-code`.
@@ -2317,6 +2604,126 @@ export interface ReportOutcomeRequest {
  */
 export interface TaskGeometryInvalidData {
   detail: Code;
+}
+/**
+ * Body of `POST /v1/alerts/{alertId}/acknowledge` (section 1.18).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "AcknowledgeAlertRequest".
+ */
+export interface AcknowledgeAlertRequest {
+  /**
+   * ADR-0015 rule 2: the version the caller last saw.
+   */
+  expectedVersion: number;
+}
+/**
+ * Body of `POST /v1/alerts/{alertId}/handle` (section 1.18).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "HandleAlertRequest".
+ */
+export interface HandleAlertRequest {
+  note?: string;
+  /**
+   * ADR-0015 rule 2: the version the caller last saw.
+   */
+  expectedVersion: number;
+}
+/**
+ * Body of `POST /v1/alerts/{alertId}/resolve-sos` (section 1.18, FR-808 AC 2).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "ResolveSosRequest".
+ */
+export interface ResolveSosRequest {
+  note: string;
+  /**
+   * ADR-0015 rule 2: the version the caller last saw.
+   */
+  expectedVersion: number;
+}
+/**
+ * Body of `POST /v1/alerts/{alertId}/verification` (section 1.18, FR-809). `reason` is required for `rejected`; the schema allows its absence and the service answers `422 alert.reason-required`.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "VerifySubjectFoundRequest".
+ */
+export interface VerifySubjectFoundRequest {
+  decision: Code;
+  reason?: string;
+  /**
+   * ADR-0015 rule 2: the version the caller last saw.
+   */
+  expectedVersion: number;
+}
+/**
+ * Response of `GET /v1/incidents/{incidentId}/alerts`, newest first.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "AlertList".
+ */
+export interface AlertList {
+  items: Alert[];
+  nextBeforeRaisedAt?: Time;
+}
+/**
+ * Response of `GET /v1/alerts/{alertId}/report-text` (section 1.18). Sensitive; every read is recorded.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "AlertReportText".
+ */
+export interface AlertReportText {
+  alertId: Uuid;
+  text: string;
+}
+/**
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "AlertsSummaryItem".
+ */
+export interface AlertsSummaryItem {
+  incidentId: Uuid;
+  unacknowledgedCritical: number;
+}
+/**
+ * Response of `GET /v1/c2/alerts/summary` (FR-710).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "AlertsSummary".
+ */
+export interface AlertsSummary {
+  items: AlertsSummaryItem[];
+}
+/**
+ * Body of `POST /v1/incidents/{incidentId}/broadcasts` (section 1.19).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "SendBroadcastRequest".
+ */
+export interface SendBroadcastRequest {
+  scope: BroadcastScope;
+  templateCode?: Code;
+  text: string;
+  requestId: Uuid;
+}
+/**
+ * Response of `GET /v1/incidents/{incidentId}/broadcasts`, newest first.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "BroadcastList".
+ */
+export interface BroadcastList {
+  items: Broadcast[];
+}
+/**
+ * `data` of `sar.operations.downlink-enqueued.v1` (ICD-004 section 2.13).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "DownlinkEnqueuedData".
+ */
+export interface DownlinkEnqueuedData {
+  participationId: Uuid;
+  message: DownlinkMessage;
 }
 /**
  * A qualification tag held by a user (ICD-005 section 1.2).

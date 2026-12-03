@@ -60,6 +60,12 @@ function describe(message: AnyLiveMessage): string {
       return `team:${message.data.name}`;
     case 'task.upserted.v1':
       return `task:${message.data.assignments.length}`;
+    case 'alert.upserted.v1':
+      return `alert:${message.data.level}`;
+    case 'broadcast.upserted.v1':
+      return `broadcast:${message.data.recipients.length}`;
+    case 'alerts.summary-changed.v1':
+      return `alerts-summary:${message.data.incidentId}`;
   }
 }
 

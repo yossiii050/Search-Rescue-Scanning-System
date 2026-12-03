@@ -1,0 +1,8 @@
+{
+  "scope": {
+    "kind": "all"
+  },
+  "templateCode": "return-to-assembly-point",
+  "text": "Return to the assembly point",
+  "requestId": "d1b2c3d4-0000-4000-8000-000000000001"
+}

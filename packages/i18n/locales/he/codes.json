@@ -19,7 +19,30 @@
     "firearm-licence": "רישיון נשק",
     "tl-qualified": "מוסמך ראש צוות",
     "partially-completed": "הושלמה חלקית",
-    "completed": "הושלמה"
+    "completed": "הושלמה",
+    "sos": "מצוקה (SOS)",
+    "subject-found": "נמצא נעדר",
+    "critical-finding": "ממצא קריטי",
+    "lost-contact": "אובדן קשר",
+    "battery-critical": "סוללה קריטית",
+    "probably-battery-depleted": "סוללה כנראה התרוקנה",
+    "team-without-leader": "צוות ללא ראש צוות",
+    "low-battery-at-join": "סוללה חלשה בהצטרפות",
+    "tl-qualification-revoked": "הסמכת ראש צוות בוטלה",
+    "participant-joined": "משתתף הצטרף",
+    "join-request-pending": "בקשת הצטרפות ממתינה",
+    "assignment-accepted": "השמה התקבלה",
+    "assignment-rejected": "השמה נדחתה",
+    "task-outcome-reported": "תוצאת משימה דווחה",
+    "team-invitation-declined": "הזמנה לצוות נדחתה",
+    "participant-checked-out": "משתתף סיים",
+    "team-invitation": "הזמנה לצוות",
+    "team-changed": "הצוות שלך השתנה",
+    "participation-released": "ההשתתפות שוחררה",
+    "assignment-offered": "הוצעה השמה",
+    "assignment-ended": "ההשמה הסתיימה",
+    "task-closed": "המשימה נסגרה",
+    "task-suspended": "המשימה הושהתה"
   },
   "codes": {
     "trained": "מיומן",
@@ -84,7 +107,8 @@
     "login-locked": "כניסה ננעלה",
     "session-revoked": "ההתחברות בוטלה",
     "token-refresh-failed": "רענון אסימון נכשל",
-    "team": "צוות"
+    "team": "צוות",
+    "all": "כולם"
   },
   "logEntryTypes": {
     "incident-opened": "פתיחת אירוע",
@@ -127,7 +151,12 @@
     "assignment-outcome-reported": "תוצאת הקצאה דווחה",
     "assignment-assignee-left": "הנמען עזב ללא דיווח תוצאה",
     "task-closed": "משימה נסגרה",
-    "task-suspended": "משימה הושעתה"
+    "task-suspended": "משימה הושעתה",
+    "alert-raised": "התראה הופעלה",
+    "alert-acknowledged": "התראה אושרה",
+    "alert-resolved": "התראה נפתרה",
+    "broadcast-sent": "שידור קריטי נשלח",
+    "priority-event-received": "אירוע עדיפות התקבל"
   },
   "mode": {
     "exercise": "תרגיל",
@@ -215,7 +244,8 @@
       "not-removed": "המשתתף אינו במצב הוסר",
       "already-accounted-for": "המשתתף כבר סומן כנמצא בבטחה",
       "not-approved": "המשתתף טרם אושר",
-      "casual-must-stay-in-team": "לא ניתן להוציא משתתף מזדמן מצוות בזמן סריקה או השהיה"
+      "casual-must-stay-in-team": "לא ניתן להוציא משתתף מזדמן מצוות בזמן סריקה או השהיה",
+      "appointment-taken": "המינוי כבר מוחזק על ידי משתתף אחר"
     },
     "photo": {
       "not-found": "התמונה לא נמצאה",
@@ -284,6 +314,19 @@
       "not-accepted": "ההקצאה טרם אושרה",
       "outcome-reason-required": "נדרשת סיבה לתוצאה זו",
       "not-found": "ההקצאה לא נמצאה"
+    },
+    "alert": {
+      "not-found": "ההתראה לא נמצאה",
+      "not-critical": "רק התראה קריטית ניתנת לאישור",
+      "already-acknowledged": "ההתראה כבר אושרה",
+      "not-open": "ההתראה כבר נפתרה",
+      "not-handleable": "לא ניתן לסמן התראה זו כמטופלת",
+      "not-sos": "הפעולה מתאימה רק להתראת SOS",
+      "not-subject-found": "הפעולה מתאימה רק לדיווח על מציאת נעדר",
+      "reason-required": "נדרשת סיבה לדחייה"
+    },
+    "broadcast": {
+      "no-recipients": "אין נמענים לשידור"
     }
   },
   "referencePointConfidences": {
@@ -348,7 +391,8 @@
     "suspended": "הושעתה",
     "waiting": "ממתינה",
     "offered": "הוצעה",
-    "ended": "הסתיימה"
+    "ended": "הסתיימה",
+    "resolved": "נפתר"
   },
   "status": {
     "received": "התקבל",
@@ -358,7 +402,10 @@
     "excluded-jump": "הוחרג: קפיצת מיקום",
     "outside-window": "מחוץ לחלון האיסוף",
     "blocked": "חסום",
-    "active": "פעיל"
+    "active": "פעיל",
+    "pending": "ממתין",
+    "delivered": "נמסר",
+    "acknowledged": "אושרה קבלה"
   },
   "stream": {
     "control": "בקרה",
@@ -453,7 +500,21 @@
     "assignment-outcome-reported": "תוצאת הקצאה דווחה",
     "assignment-assignee-left": "הנמען עזב ללא דיווח תוצאה",
     "task-closed": "משימה נסגרה",
-    "task-suspended": "משימה הושעתה"
+    "task-suspended": "משימה הושעתה",
+    "lost-contact": "אובדן קשר",
+    "probably-battery-depleted": "סוללה כנראה התרוקנה",
+    "team-without-leader": "צוות ללא ראש צוות",
+    "low-battery-at-join": "סוללה חלשה בהצטרפות",
+    "tl-qualification-revoked": "הסמכת ראש צוות בוטלה",
+    "participant-joined": "משתתף הצטרף",
+    "join-request-pending": "בקשת הצטרפות ממתינה",
+    "assignment-accepted": "השמה התקבלה",
+    "assignment-rejected": "השמה נדחתה",
+    "task-outcome-reported": "תוצאת משימה דווחה",
+    "team-invitation-declined": "הזמנה לצוות נדחתה",
+    "participant-checked-out": "משתתף סיים",
+    "alert": "התראה",
+    "field-notification": "הודעת שטח"
   },
   "reason": {
     "partial-outcome": "תוצאה חלקית",
@@ -488,5 +549,43 @@
     "moved": "עבר לצוות אחר",
     "c2": "על ידי מפקדה",
     "search-ended": "החיפוש הסתיים"
+  },
+  "level": {
+    "critical": "קריטי",
+    "warning": "אזהרה",
+    "info": "מידע"
+  },
+  "cause": {
+    "resolved": "נפתר",
+    "verified": "אומת",
+    "rejected": "נדחה",
+    "false-alarm": "אזעקת שווא",
+    "handled": "טופל",
+    "auto-cleared": "התנקה אוטומטית",
+    "incident-closed": "האירוע נסגר",
+    "info": "מידע",
+    "checked-out": "סיים",
+    "released": "שוחרר",
+    "removed": "הוסר",
+    "moved": "הועבר",
+    "lost-contact": "אובדן קשר",
+    "probably-battery-depleted": "סוללה כנראה התרוקנה"
+  },
+  "decision": {
+    "verified": "אומת",
+    "rejected": "נדחה"
+  },
+  "appointments": {
+    "incident-commander": "מפקד אירוע"
+  },
+  "templateCode": {
+    "search-ended-return": "החיפוש הסתיים. יש לחזור לנקודת הכינוס.",
+    "stop-and-hold-position": "עצרו והישארו במקומכם.",
+    "return-to-assembly-point": "חזרו לנקודת הכינוס."
+  },
+  "broadcastTemplates": {
+    "search-ended-return": "החיפוש הסתיים. יש לחזור לנקודת הכינוס.",
+    "stop-and-hold-position": "עצרו והישארו במקומכם.",
+    "return-to-assembly-point": "חזרו לנקודת הכינוס."
   }
 }

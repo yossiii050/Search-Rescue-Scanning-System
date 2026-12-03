@@ -1,0 +1,21 @@
+{
+  "recipientSeq": 3,
+  "messageId": "c1b2c3d4-0000-4000-8000-000000000010",
+  "createdAt": "2026-12-03T09:00:01.000Z",
+  "requiresAck": false,
+  "type": "alert",
+  "payload": {
+    "alertId": "a1b2c3d4-0000-4000-8000-000000000001",
+    "type": "sos",
+    "level": "critical",
+    "state": "open",
+    "isAcknowledged": false,
+    "concernsParticipationId": "3a1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e21",
+    "position": {
+      "lat": 31.0121,
+      "lon": 34.9503,
+      "horizontalAccuracyM": 8.5
+    },
+    "raisedAt": "2026-12-03T09:00:00.000Z"
+  }
+}

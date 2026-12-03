@@ -864,6 +864,12 @@ export const schemas: object[] = [
           },
           {
             "$ref": "#/$defs/DownlinkPriorityEventResolved"
+          },
+          {
+            "$ref": "#/$defs/DownlinkAlert"
+          },
+          {
+            "$ref": "#/$defs/DownlinkFieldNotification"
           }
         ]
       },
@@ -1011,6 +1017,16 @@ export const schemas: object[] = [
             "minLength": 1,
             "maxLength": 2000,
             "description": "Free text entered by the commander."
+          },
+          "templateCode": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Internal",
+            "description": "v0.3. Template code (ICD-004 section 1.19); a field app shows a known template in the reader's language, otherwise `text`."
+          },
+          "broadcastId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal",
+            "description": "v0.3. The broadcast this message belongs to."
           }
         }
       },
@@ -1191,6 +1207,154 @@ export const schemas: object[] = [
                 "type": "object",
                 "x-classification": "Internal",
                 "description": "Type-specific; codes and data only (NFR-1002)."
+              }
+            }
+          }
+        ]
+      },
+      "AlertPayload": {
+        "description": "Payload of the downlink message `alert` (ICD-001 section 4.2): a Team Leader copy of an alert.",
+        "type": "object",
+        "required": [
+          "alertId",
+          "type",
+          "level",
+          "state",
+          "isAcknowledged",
+          "raisedAt"
+        ],
+        "properties": {
+          "alertId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal"
+          },
+          "type": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Internal",
+            "description": "Open catalog."
+          },
+          "level": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Internal"
+          },
+          "state": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Internal",
+            "description": "`open` or `resolved`."
+          },
+          "isAcknowledged": {
+            "type": "boolean",
+            "x-classification": "Internal"
+          },
+          "concernsParticipationId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal",
+            "description": "The participation the alert concerns."
+          },
+          "position": {
+            "$ref": "operations.schema.json#/$defs/AlertPosition",
+            "x-classification": "Personal"
+          },
+          "raisedAt": {
+            "$ref": "common.schema.json#/$defs/Time",
+            "x-classification": "Internal"
+          }
+        }
+      },
+      "FieldNotificationRefs": {
+        "description": "Identifiers a field notification points to.",
+        "type": "object",
+        "required": [],
+        "properties": {
+          "teamId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal"
+          },
+          "taskId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal"
+          },
+          "assignmentId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal"
+          },
+          "invitationId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal"
+          }
+        }
+      },
+      "FieldNotificationPayload": {
+        "description": "Payload of the downlink message `field-notification` (ICD-001 section 4.2, ADR-0024 rule 18). Codes only.",
+        "type": "object",
+        "required": [
+          "code",
+          "refs"
+        ],
+        "properties": {
+          "code": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Internal",
+            "description": "Open catalog (ICD-004 section 1.20)."
+          },
+          "refs": {
+            "$ref": "#/$defs/FieldNotificationRefs",
+            "x-classification": "Internal"
+          },
+          "data": {
+            "type": "object",
+            "x-classification": "Internal",
+            "description": "Codes and numbers only."
+          }
+        }
+      },
+      "DownlinkAlert": {
+        "description": "Downlink message `alert` (v0.3).",
+        "allOf": [
+          {
+            "$ref": "#/$defs/DownlinkMessageCommon"
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "payload"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "alert",
+                "x-classification": "Internal"
+              },
+              "payload": {
+                "$ref": "#/$defs/AlertPayload",
+                "x-classification": "Personal"
+              }
+            }
+          }
+        ]
+      },
+      "DownlinkFieldNotification": {
+        "description": "Downlink message `field-notification` (v0.3).",
+        "allOf": [
+          {
+            "$ref": "#/$defs/DownlinkMessageCommon"
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "payload"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "field-notification",
+                "x-classification": "Internal"
+              },
+              "payload": {
+                "$ref": "#/$defs/FieldNotificationPayload",
+                "x-classification": "Internal"
               }
             }
           }
@@ -1618,6 +1782,15 @@ export const schemas: object[] = [
             "type": "boolean",
             "x-classification": "Internal",
             "description": "v0.7. `true` once a removed participation is marked accounted for (FR-212 AC 2)."
+          },
+          "appointments": {
+            "type": "array",
+            "items": {
+              "$ref": "common.schema.json#/$defs/Code",
+              "x-classification": "Internal"
+            },
+            "x-classification": "Internal",
+            "description": "v0.8. Incident appointments; `incident-commander` shows the Incident Commander badge (ADR-0025 rule 19). Always sent by v0.8+ (empty when none)."
           }
         }
       },
@@ -1685,6 +1858,11 @@ export const schemas: object[] = [
             "$ref": "common.schema.json#/$defs/Code",
             "x-classification": "Internal",
             "description": "`standard` or `sensitive` (FR-203). Same rule."
+          },
+          "openedAt": {
+            "$ref": "common.schema.json#/$defs/Time",
+            "x-classification": "Internal",
+            "description": "v0.8. Time the incident was opened (top bar elapsed time, OQ-044). Optional in the v1 schema; always sent by v0.8+ producers."
           }
         }
       },
@@ -1991,6 +2169,15 @@ export const schemas: object[] = [
           },
           {
             "$ref": "#/$defs/LiveMessageTaskUpserted"
+          },
+          {
+            "$ref": "#/$defs/LiveMessageAlertUpserted"
+          },
+          {
+            "$ref": "#/$defs/LiveMessageBroadcastUpserted"
+          },
+          {
+            "$ref": "#/$defs/LiveMessageAlertsSummaryChanged"
           }
         ]
       },
@@ -2143,6 +2330,22 @@ export const schemas: object[] = [
             },
             "x-classification": "Personal",
             "description": "v0.7. Every task of the incident, including closed and suspended. Same rule."
+          },
+          "alerts": {
+            "type": "array",
+            "items": {
+              "$ref": "operations.schema.json#/$defs/Alert"
+            },
+            "x-classification": "Personal",
+            "description": "v0.8. Every open alert plus alerts resolved in the last 10 minutes (Info included), filtered by `alerts.subjectfound.receive`. Optional in the v1 schema; always sent by v0.8+ producers."
+          },
+          "broadcasts": {
+            "type": "array",
+            "items": {
+              "$ref": "operations.schema.json#/$defs/Broadcast"
+            },
+            "x-classification": "Personal",
+            "description": "v0.8. Every broadcast of the incident. Same rule."
           }
         }
       },
@@ -2634,6 +2837,132 @@ export const schemas: object[] = [
             }
           }
         ]
+      },
+      "AlertsSummaryChangedData": {
+        "description": "`data` of `alerts.summary-changed.v1`: the incident whose count may have changed.",
+        "type": "object",
+        "required": [
+          "incidentId"
+        ],
+        "properties": {
+          "incidentId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal"
+          }
+        }
+      },
+      "LiveMessageAlertUpserted": {
+        "description": "`alert.upserted.v1` on stream `operations` (ICD-002 section 5.14). Recipients: `c2.view`; for `subject-found` also `alerts.subjectfound.receive`.",
+        "allOf": [
+          {
+            "$ref": "#/$defs/LiveMessage"
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "stream",
+              "data",
+              "seq"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "alert.upserted.v1",
+                "x-classification": "Public"
+              },
+              "stream": {
+                "type": "string",
+                "const": "operations",
+                "x-classification": "Public"
+              },
+              "data": {
+                "$ref": "operations.schema.json#/$defs/Alert",
+                "x-classification": "Personal"
+              },
+              "seq": {
+                "type": "integer",
+                "x-classification": "Internal",
+                "minimum": 0
+              }
+            }
+          }
+        ]
+      },
+      "LiveMessageBroadcastUpserted": {
+        "description": "`broadcast.upserted.v1` on stream `operations` (ICD-002 section 5.15). Recipients: `c2.view`.",
+        "allOf": [
+          {
+            "$ref": "#/$defs/LiveMessage"
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "stream",
+              "data",
+              "seq"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "broadcast.upserted.v1",
+                "x-classification": "Public"
+              },
+              "stream": {
+                "type": "string",
+                "const": "operations",
+                "x-classification": "Public"
+              },
+              "data": {
+                "$ref": "operations.schema.json#/$defs/Broadcast",
+                "x-classification": "Personal"
+              },
+              "seq": {
+                "type": "integer",
+                "x-classification": "Internal",
+                "minimum": 0
+              }
+            }
+          }
+        ]
+      },
+      "LiveMessageAlertsSummaryChanged": {
+        "description": "`alerts.summary-changed.v1` on stream `control` (ICD-002 section 5.16). Sent to every `c2.view` connection; no `seq`.",
+        "allOf": [
+          {
+            "$ref": "#/$defs/LiveMessage"
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "stream",
+              "data"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "alerts.summary-changed.v1",
+                "x-classification": "Public"
+              },
+              "stream": {
+                "type": "string",
+                "const": "control",
+                "x-classification": "Public"
+              },
+              "data": {
+                "$ref": "#/$defs/AlertsSummaryChangedData",
+                "x-classification": "Internal"
+              },
+              "seq": {
+                "not": {},
+                "x-classification": "Internal",
+                "description": "Absent for the control stream (ICD-002 section 3)."
+              }
+            }
+          }
+        ]
       }
     }
   },
@@ -2967,6 +3296,22 @@ export const schemas: object[] = [
             },
             "x-classification": "Internal",
             "description": "v0.5. Qualification codes (ICD-005 catalog); default empty. Unknown codes are accepted as given."
+          },
+          "batteryPctAtJoin": {
+            "type": "number",
+            "x-classification": "Internal",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "v0.6. Battery level reported by the simulated device when joining; below the incident's `lowBatteryPct` it raises `low-battery-at-join` (FR-304 AC 4)."
+          },
+          "appointments": {
+            "type": "array",
+            "items": {
+              "$ref": "common.schema.json#/$defs/Code",
+              "x-classification": "Internal"
+            },
+            "x-classification": "Internal",
+            "description": "v0.6. Only `incident-commander`, only in Exercise incidents; at most one participation per incident (`409 participation.appointment-taken`, ADR-0025 rule 19)."
           }
         }
       },
@@ -3065,6 +3410,15 @@ export const schemas: object[] = [
           "accountedFor": {
             "$ref": "#/$defs/ParticipationAccountedFor",
             "x-classification": "Personal"
+          },
+          "appointments": {
+            "type": "array",
+            "items": {
+              "$ref": "common.schema.json#/$defs/Code",
+              "x-classification": "Internal"
+            },
+            "x-classification": "Internal",
+            "description": "v0.6. Incident appointments (ADR-0025 rule 19). Always sent by v0.6+ producers (empty when none)."
           }
         }
       },
@@ -3316,6 +3670,15 @@ export const schemas: object[] = [
           "accountedFor": {
             "$ref": "#/$defs/ParticipationAccountedForEvent",
             "x-classification": "Internal"
+          },
+          "appointments": {
+            "type": "array",
+            "items": {
+              "$ref": "common.schema.json#/$defs/Code",
+              "x-classification": "Internal"
+            },
+            "x-classification": "Internal",
+            "description": "v0.6 (section 1.5)."
           }
         }
       },
@@ -3645,6 +4008,23 @@ export const schemas: object[] = [
           "taskSweepWidthM": {
             "$ref": "#/$defs/TaskSweepWidthLimits",
             "x-classification": "Internal"
+          },
+          "alertTypes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/AlertTypeEntry"
+            },
+            "x-classification": "Internal",
+            "description": "v0.6. The alert catalog of section 1.18. Optional in the v1 schema, always sent by v0.6+ producers."
+          },
+          "broadcastTemplates": {
+            "type": "array",
+            "items": {
+              "$ref": "common.schema.json#/$defs/Code",
+              "x-classification": "Internal"
+            },
+            "x-classification": "Internal",
+            "description": "v0.6. Template codes of section 1.19. Optional in the v1 schema, always sent by v0.6+ producers."
           }
         }
       },
@@ -5378,6 +5758,544 @@ export const schemas: object[] = [
             "description": "`self-intersection`, `zero-area`, `wrong-type`."
           }
         }
+      },
+      "AlertPosition": {
+        "description": "Position of an alert (ICD-004 section 1.18).",
+        "type": "object",
+        "required": [
+          "lat",
+          "lon"
+        ],
+        "properties": {
+          "lat": {
+            "type": "number",
+            "x-classification": "Personal",
+            "minimum": -90,
+            "maximum": 90
+          },
+          "lon": {
+            "type": "number",
+            "x-classification": "Personal",
+            "minimum": -180,
+            "maximum": 180
+          },
+          "horizontalAccuracyM": {
+            "type": "number",
+            "x-classification": "Personal",
+            "minimum": 0
+          }
+        }
+      },
+      "AlertAcknowledgement": {
+        "description": "Shared acknowledgement of a Critical alert (FR-802 AC 1).",
+        "type": "object",
+        "required": [
+          "by",
+          "at"
+        ],
+        "properties": {
+          "by": {
+            "type": "string",
+            "x-classification": "Internal",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Actor identifier."
+          },
+          "at": {
+            "$ref": "common.schema.json#/$defs/Time",
+            "x-classification": "Internal"
+          }
+        }
+      },
+      "AlertResolution": {
+        "description": "Why and by whom an alert was resolved (ICD-004 section 1.18).",
+        "type": "object",
+        "required": [
+          "cause",
+          "at"
+        ],
+        "properties": {
+          "cause": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Internal",
+            "description": "`resolved`, `verified`, `rejected`, `false-alarm`, `handled`, `auto-cleared`, `incident-closed`, `info` (open catalog)."
+          },
+          "by": {
+            "type": "string",
+            "x-classification": "Internal",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Actor identifier; absent for automatic causes."
+          },
+          "at": {
+            "$ref": "common.schema.json#/$defs/Time",
+            "x-classification": "Internal"
+          },
+          "note": {
+            "type": "string",
+            "x-classification": "Personal",
+            "minLength": 1,
+            "maxLength": 1000,
+            "description": "Resolution note 1-1000 characters; the rejection reason of a Subject found report is 1-500."
+          }
+        }
+      },
+      "Alert": {
+        "description": "Alert as returned by the operations API and carried by `alert-upserted` and `alert.upserted.v1` (ICD-004 section 1.18, ADR-0025). Sensitive report text of a `subject-found` alert is never part of it.",
+        "type": "object",
+        "required": [
+          "alertId",
+          "incidentId",
+          "type",
+          "level",
+          "state",
+          "raisedAt",
+          "data",
+          "version"
+        ],
+        "properties": {
+          "alertId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal"
+          },
+          "incidentId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal"
+          },
+          "type": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Internal",
+            "description": "Open catalog (`alertTypes` in `GET /v1/catalogs`). Unknown types are shown with the generic text of their level."
+          },
+          "level": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Internal",
+            "description": "`critical`, `warning`, `info` (FR-801). Fixed per type by the catalog."
+          },
+          "state": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Internal",
+            "description": "`open` or `resolved`. Info alerts are created `resolved` (ADR-0025 rule 3)."
+          },
+          "raisedAt": {
+            "$ref": "common.schema.json#/$defs/Time",
+            "x-classification": "Internal",
+            "description": "Server time. Critical alerts are presented in `raisedAt` order (FR-802 AC 2)."
+          },
+          "participationId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal",
+            "description": "The participation the alert concerns."
+          },
+          "teamId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal",
+            "description": "Team of the participation when raised, or the team itself for `team-without-leader`."
+          },
+          "taskId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal",
+            "description": "For task Info alerts."
+          },
+          "position": {
+            "$ref": "#/$defs/AlertPosition",
+            "x-classification": "Personal"
+          },
+          "sourceEventId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal",
+            "description": "The priority event that raised it; idempotency key (ADR-0025 rule 9)."
+          },
+          "text": {
+            "type": "string",
+            "x-classification": "Personal",
+            "minLength": 1,
+            "maxLength": 1000,
+            "description": "Text of an `sos` or `critical-finding` priority event, or an assignment rejection reason. Never set for `subject-found`."
+          },
+          "hasReportText": {
+            "type": "boolean",
+            "x-classification": "Internal",
+            "description": "`subject-found` only: `true` when the report came with text. The text is Sensitive and is read on demand with `GET /v1/alerts/{alertId}/report-text`."
+          },
+          "data": {
+            "type": "object",
+            "x-classification": "Internal",
+            "description": "Type-specific, codes and numbers only (ICD-004 section 1.18). May be empty."
+          },
+          "acknowledgement": {
+            "$ref": "#/$defs/AlertAcknowledgement",
+            "x-classification": "Internal"
+          },
+          "resolution": {
+            "$ref": "#/$defs/AlertResolution",
+            "x-classification": "Personal"
+          },
+          "version": {
+            "type": "integer",
+            "x-classification": "Internal",
+            "minimum": 1,
+            "description": "ADR-0015."
+          }
+        }
+      },
+      "AcknowledgeAlertRequest": {
+        "description": "Body of `POST /v1/alerts/{alertId}/acknowledge` (section 1.18).",
+        "type": "object",
+        "required": [
+          "expectedVersion"
+        ],
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "x-classification": "Internal",
+            "minimum": 0,
+            "description": "ADR-0015 rule 2: the version the caller last saw."
+          }
+        }
+      },
+      "HandleAlertRequest": {
+        "description": "Body of `POST /v1/alerts/{alertId}/handle` (section 1.18).",
+        "type": "object",
+        "required": [
+          "expectedVersion"
+        ],
+        "properties": {
+          "note": {
+            "type": "string",
+            "x-classification": "Personal",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "expectedVersion": {
+            "type": "integer",
+            "x-classification": "Internal",
+            "minimum": 0,
+            "description": "ADR-0015 rule 2: the version the caller last saw."
+          }
+        }
+      },
+      "ResolveSosRequest": {
+        "description": "Body of `POST /v1/alerts/{alertId}/resolve-sos` (section 1.18, FR-808 AC 2).",
+        "type": "object",
+        "required": [
+          "note",
+          "expectedVersion"
+        ],
+        "properties": {
+          "note": {
+            "type": "string",
+            "x-classification": "Personal",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "expectedVersion": {
+            "type": "integer",
+            "x-classification": "Internal",
+            "minimum": 0,
+            "description": "ADR-0015 rule 2: the version the caller last saw."
+          }
+        }
+      },
+      "VerifySubjectFoundRequest": {
+        "description": "Body of `POST /v1/alerts/{alertId}/verification` (section 1.18, FR-809). `reason` is required for `rejected`; the schema allows its absence and the service answers `422 alert.reason-required`.",
+        "type": "object",
+        "required": [
+          "decision",
+          "expectedVersion"
+        ],
+        "properties": {
+          "decision": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Internal",
+            "description": "`verified` or `rejected`."
+          },
+          "reason": {
+            "type": "string",
+            "x-classification": "Personal",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "expectedVersion": {
+            "type": "integer",
+            "x-classification": "Internal",
+            "minimum": 0,
+            "description": "ADR-0015 rule 2: the version the caller last saw."
+          }
+        }
+      },
+      "AlertList": {
+        "description": "Response of `GET /v1/incidents/{incidentId}/alerts`, newest first.",
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Alert"
+            },
+            "x-classification": "Personal"
+          },
+          "nextBeforeRaisedAt": {
+            "$ref": "common.schema.json#/$defs/Time",
+            "x-classification": "Internal",
+            "description": "Pass as `beforeRaisedAt` for the next page."
+          }
+        }
+      },
+      "AlertReportText": {
+        "description": "Response of `GET /v1/alerts/{alertId}/report-text` (section 1.18). Sensitive; every read is recorded.",
+        "type": "object",
+        "required": [
+          "alertId",
+          "text"
+        ],
+        "properties": {
+          "alertId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal"
+          },
+          "text": {
+            "type": "string",
+            "x-classification": "Sensitive",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        }
+      },
+      "AlertsSummaryItem": {
+        "type": "object",
+        "required": [
+          "incidentId",
+          "unacknowledgedCritical"
+        ],
+        "properties": {
+          "incidentId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal"
+          },
+          "unacknowledgedCritical": {
+            "type": "integer",
+            "x-classification": "Internal",
+            "minimum": 1
+          }
+        }
+      },
+      "AlertsSummary": {
+        "description": "Response of `GET /v1/c2/alerts/summary` (FR-710).",
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/AlertsSummaryItem"
+            },
+            "x-classification": "Internal"
+          }
+        }
+      },
+      "AlertTypeEntry": {
+        "description": "One entry of the alert catalog (FR-805 AC 3).",
+        "type": "object",
+        "required": [
+          "code",
+          "level"
+        ],
+        "properties": {
+          "code": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Internal"
+          },
+          "level": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Internal",
+            "description": "`critical`, `warning`, `info`."
+          }
+        }
+      },
+      "BroadcastScope": {
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Internal",
+            "description": "`all` or `team`."
+          },
+          "teamId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal",
+            "description": "Required when `kind = team`."
+          }
+        }
+      },
+      "BroadcastRecipient": {
+        "description": "Delivery status of one recipient (FR-509 AC 3).",
+        "type": "object",
+        "required": [
+          "participationId",
+          "messageId",
+          "status"
+        ],
+        "properties": {
+          "participationId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal"
+          },
+          "messageId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal"
+          },
+          "status": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Internal",
+            "description": "`pending`, `delivered`, `acknowledged`."
+          },
+          "deliveredAt": {
+            "$ref": "common.schema.json#/$defs/Time",
+            "x-classification": "Internal"
+          },
+          "acknowledgedAt": {
+            "$ref": "common.schema.json#/$defs/Time",
+            "x-classification": "Internal"
+          }
+        }
+      },
+      "Broadcast": {
+        "description": "Critical broadcast with per-recipient status (ICD-004 section 1.19, ADR-0025 rule 16).",
+        "type": "object",
+        "required": [
+          "broadcastId",
+          "incidentId",
+          "scope",
+          "text",
+          "createdAt",
+          "createdBy",
+          "recipients",
+          "version"
+        ],
+        "properties": {
+          "broadcastId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal"
+          },
+          "incidentId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal"
+          },
+          "scope": {
+            "$ref": "#/$defs/BroadcastScope",
+            "x-classification": "Internal"
+          },
+          "templateCode": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Internal",
+            "description": "`broadcastTemplates` catalog: `search-ended-return`, `stop-and-hold-position`, `return-to-assembly-point`."
+          },
+          "text": {
+            "type": "string",
+            "x-classification": "Personal",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "The message as sent; for the end-search broadcast the template code itself (the backend has no display text, ADR-0017)."
+          },
+          "createdAt": {
+            "$ref": "common.schema.json#/$defs/Time",
+            "x-classification": "Internal"
+          },
+          "createdBy": {
+            "type": "string",
+            "x-classification": "Internal",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Actor identifier, or `system` for the end-search broadcast."
+          },
+          "recipients": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/BroadcastRecipient"
+            },
+            "x-classification": "Internal"
+          },
+          "version": {
+            "type": "integer",
+            "x-classification": "Internal",
+            "minimum": 1,
+            "description": "ADR-0015."
+          }
+        }
+      },
+      "SendBroadcastRequest": {
+        "description": "Body of `POST /v1/incidents/{incidentId}/broadcasts` (section 1.19).",
+        "type": "object",
+        "required": [
+          "scope",
+          "text",
+          "requestId"
+        ],
+        "properties": {
+          "scope": {
+            "$ref": "#/$defs/BroadcastScope",
+            "x-classification": "Internal"
+          },
+          "templateCode": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Internal"
+          },
+          "text": {
+            "type": "string",
+            "x-classification": "Personal",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "requestId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal",
+            "description": "Client-generated idempotency key."
+          }
+        }
+      },
+      "BroadcastList": {
+        "description": "Response of `GET /v1/incidents/{incidentId}/broadcasts`, newest first.",
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Broadcast"
+            },
+            "x-classification": "Personal"
+          }
+        }
+      },
+      "DownlinkEnqueuedData": {
+        "description": "`data` of `sar.operations.downlink-enqueued.v1` (ICD-004 section 2.13).",
+        "type": "object",
+        "required": [
+          "participationId",
+          "message"
+        ],
+        "properties": {
+          "participationId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal",
+            "description": "Recipient."
+          },
+          "message": {
+            "$ref": "downlink.schema.json#/$defs/DownlinkMessage",
+            "x-classification": "Personal"
+          }
+        }
       }
     }
   },
@@ -6250,5 +7168,8 @@ export const liveMessageVariants: Readonly<Record<string, string>> = {
   "reference-point.upserted.v1": "LiveMessageReferencePointUpserted",
   "log.entry-added.v1": "LiveMessageLogEntryAdded",
   "team.upserted.v1": "LiveMessageTeamUpserted",
-  "task.upserted.v1": "LiveMessageTaskUpserted"
+  "task.upserted.v1": "LiveMessageTaskUpserted",
+  "alert.upserted.v1": "LiveMessageAlertUpserted",
+  "broadcast.upserted.v1": "LiveMessageBroadcastUpserted",
+  "alerts.summary-changed.v1": "LiveMessageAlertsSummaryChanged"
 };

@@ -1,0 +1,7 @@
+{
+  "recipientSeq": 3,
+  "messageId": "c1b2c3d4-0000-4000-8000-000000000010",
+  "createdAt": "2026-12-03T09:00:01.000Z",
+  "requiresAck": false,
+  "type": "alert"
+}

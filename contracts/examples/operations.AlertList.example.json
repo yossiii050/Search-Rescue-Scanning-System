@@ -1,0 +1,50 @@
+{
+  "items": [
+    {
+      "alertId": "a1b2c3d4-0000-4000-8000-000000000001",
+      "incidentId": "0b8f4f0a-5f0e-4c2b-9d7e-1a2b3c4d5e01",
+      "type": "sos",
+      "level": "critical",
+      "state": "open",
+      "raisedAt": "2026-12-03T09:00:00.000Z",
+      "data": {
+        "batteryPct": 62
+      },
+      "version": 2,
+      "participationId": "3a1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e21",
+      "teamId": "7b1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e31",
+      "position": {
+        "lat": 31.0121,
+        "lon": 34.9503,
+        "horizontalAccuracyM": 8.5
+      },
+      "sourceEventId": "e1b2c3d4-0000-4000-8000-000000000001",
+      "text": "Twisted ankle, cannot walk",
+      "acknowledgement": {
+        "by": "operator-1",
+        "at": "2026-12-03T09:00:05.000Z"
+      }
+    },
+    {
+      "alertId": "a1b2c3d4-0000-4000-8000-000000000004",
+      "incidentId": "0b8f4f0a-5f0e-4c2b-9d7e-1a2b3c4d5e01",
+      "type": "lost-contact",
+      "level": "warning",
+      "state": "open",
+      "raisedAt": "2026-12-03T09:00:00.000Z",
+      "data": {
+        "lastDataReceivedAt": "2026-12-03T08:58:00.000Z",
+        "hasPhone": true
+      },
+      "version": 1,
+      "participationId": "3a1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e21",
+      "teamId": "7b1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e31",
+      "position": {
+        "lat": 31.0121,
+        "lon": 34.9503,
+        "horizontalAccuracyM": 8.5
+      }
+    }
+  ],
+  "nextBeforeRaisedAt": "2026-12-03T08:00:00.000Z"
+}

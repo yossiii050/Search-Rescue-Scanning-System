@@ -140,6 +140,335 @@ namespace Sar.Contracts;
     }
 
     /// <summary>
+    /// Body of `POST /v1/alerts/{alertId}/acknowledge` (section 1.18).
+    /// </summary>
+    public sealed partial record AcknowledgeAlertRequest
+    {
+        /// <summary>
+        /// ADR-0015 rule 2: the version the caller last saw.
+        /// </summary>
+        [JsonPropertyName("expectedVersion")]
+        public required long ExpectedVersion { get; init; }
+    }
+
+    /// <summary>
+    /// Alert as returned by the operations API and carried by `alert-upserted` and `alert.upserted.v1` (ICD-004 section 1.18, ADR-0025). Sensitive report text of a `subject-found` alert is never part of it.
+    /// </summary>
+    public sealed partial record Alert
+    {
+        [JsonPropertyName("alertId")]
+        public required Guid AlertId { get; init; }
+
+        [JsonPropertyName("incidentId")]
+        public required Guid IncidentId { get; init; }
+
+        /// <summary>
+        /// Open catalog (`alertTypes` in `GET /v1/catalogs`). Unknown types are shown with the generic text of their level.
+        /// </summary>
+        [JsonPropertyName("type")]
+        public required string Type { get; init; }
+
+        /// <summary>
+        /// `critical`, `warning`, `info` (FR-801). Fixed per type by the catalog.
+        /// </summary>
+        [JsonPropertyName("level")]
+        public required string Level { get; init; }
+
+        /// <summary>
+        /// `open` or `resolved`. Info alerts are created `resolved` (ADR-0025 rule 3).
+        /// </summary>
+        [JsonPropertyName("state")]
+        public required string State { get; init; }
+
+        /// <summary>
+        /// Server time. Critical alerts are presented in `raisedAt` order (FR-802 AC 2).
+        /// </summary>
+        [JsonPropertyName("raisedAt")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset RaisedAt { get; init; }
+
+        /// <summary>
+        /// The participation the alert concerns.
+        /// </summary>
+        [JsonPropertyName("participationId")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public Guid? ParticipationId { get; init; }
+
+        /// <summary>
+        /// Team of the participation when raised, or the team itself for `team-without-leader`.
+        /// </summary>
+        [JsonPropertyName("teamId")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public Guid? TeamId { get; init; }
+
+        /// <summary>
+        /// For task Info alerts.
+        /// </summary>
+        [JsonPropertyName("taskId")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public Guid? TaskId { get; init; }
+
+        [JsonPropertyName("position")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public AlertPosition? Position { get; init; }
+
+        /// <summary>
+        /// The priority event that raised it; idempotency key (ADR-0025 rule 9).
+        /// </summary>
+        [JsonPropertyName("sourceEventId")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public Guid? SourceEventId { get; init; }
+
+        /// <summary>
+        /// Text of an `sos` or `critical-finding` priority event, or an assignment rejection reason. Never set for `subject-found`.
+        /// </summary>
+        [JsonPropertyName("text")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Text { get; init; }
+
+        /// <summary>
+        /// `subject-found` only: `true` when the report came with text. The text is Sensitive and is read on demand with `GET /v1/alerts/{alertId}/report-text`.
+        /// </summary>
+        [JsonPropertyName("hasReportText")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public bool? HasReportText { get; init; }
+
+        /// <summary>
+        /// Type-specific, codes and numbers only (ICD-004 section 1.18). May be empty.
+        /// </summary>
+        [JsonPropertyName("data")]
+        public required JsonElement Data { get; init; }
+
+        [JsonPropertyName("acknowledgement")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public AlertAcknowledgement? Acknowledgement { get; init; }
+
+        [JsonPropertyName("resolution")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public AlertResolution? Resolution { get; init; }
+
+        /// <summary>
+        /// ADR-0015.
+        /// </summary>
+        [JsonPropertyName("version")]
+        public required long Version { get; init; }
+    }
+
+    /// <summary>
+    /// Shared acknowledgement of a Critical alert (FR-802 AC 1).
+    /// </summary>
+    public sealed partial record AlertAcknowledgement
+    {
+        /// <summary>
+        /// Actor identifier.
+        /// </summary>
+        [JsonPropertyName("by")]
+        public required string By { get; init; }
+
+        [JsonPropertyName("at")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset At { get; init; }
+    }
+
+    /// <summary>
+    /// Response of `GET /v1/incidents/{incidentId}/alerts`, newest first.
+    /// </summary>
+    public sealed partial record AlertList
+    {
+        [JsonPropertyName("items")]
+        public required IReadOnlyList<Alert> Items { get; init; }
+
+        /// <summary>
+        /// Pass as `beforeRaisedAt` for the next page.
+        /// </summary>
+        [JsonPropertyName("nextBeforeRaisedAt")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public DateTimeOffset? NextBeforeRaisedAt { get; init; }
+    }
+
+    /// <summary>
+    /// Payload of the downlink message `alert` (ICD-001 section 4.2): a Team Leader copy of an alert.
+    /// </summary>
+    public sealed partial record AlertPayload
+    {
+        [JsonPropertyName("alertId")]
+        public required Guid AlertId { get; init; }
+
+        /// <summary>
+        /// Open catalog.
+        /// </summary>
+        [JsonPropertyName("type")]
+        public required string Type { get; init; }
+
+        [JsonPropertyName("level")]
+        public required string Level { get; init; }
+
+        /// <summary>
+        /// `open` or `resolved`.
+        /// </summary>
+        [JsonPropertyName("state")]
+        public required string State { get; init; }
+
+        [JsonPropertyName("isAcknowledged")]
+        public required bool IsAcknowledged { get; init; }
+
+        /// <summary>
+        /// The participation the alert concerns.
+        /// </summary>
+        [JsonPropertyName("concernsParticipationId")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public Guid? ConcernsParticipationId { get; init; }
+
+        [JsonPropertyName("position")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public AlertPosition? Position { get; init; }
+
+        [JsonPropertyName("raisedAt")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset RaisedAt { get; init; }
+    }
+
+    /// <summary>
+    /// Position of an alert (ICD-004 section 1.18).
+    /// </summary>
+    public sealed partial record AlertPosition
+    {
+        [JsonPropertyName("lat")]
+        public required double Lat { get; init; }
+
+        [JsonPropertyName("lon")]
+        public required double Lon { get; init; }
+
+        [JsonPropertyName("horizontalAccuracyM")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public double? HorizontalAccuracyM { get; init; }
+    }
+
+    /// <summary>
+    /// Response of `GET /v1/alerts/{alertId}/report-text` (section 1.18). Sensitive; every read is recorded.
+    /// </summary>
+    public sealed partial record AlertReportText
+    {
+        [JsonPropertyName("alertId")]
+        public required Guid AlertId { get; init; }
+
+        [JsonPropertyName("text")]
+        public required string Text { get; init; }
+    }
+
+    /// <summary>
+    /// Why and by whom an alert was resolved (ICD-004 section 1.18).
+    /// </summary>
+    public sealed partial record AlertResolution
+    {
+        /// <summary>
+        /// `resolved`, `verified`, `rejected`, `false-alarm`, `handled`, `auto-cleared`, `incident-closed`, `info` (open catalog).
+        /// </summary>
+        [JsonPropertyName("cause")]
+        public required string Cause { get; init; }
+
+        /// <summary>
+        /// Actor identifier; absent for automatic causes.
+        /// </summary>
+        [JsonPropertyName("by")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? By { get; init; }
+
+        [JsonPropertyName("at")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset At { get; init; }
+
+        /// <summary>
+        /// Resolution note 1-1000 characters; the rejection reason of a Subject found report is 1-500.
+        /// </summary>
+        [JsonPropertyName("note")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Note { get; init; }
+    }
+
+    /// <summary>
+    /// Response of `GET /v1/c2/alerts/summary` (FR-710).
+    /// </summary>
+    public sealed partial record AlertsSummary
+    {
+        [JsonPropertyName("items")]
+        public required IReadOnlyList<AlertsSummaryItem> Items { get; init; }
+    }
+
+    /// <summary>
+    /// `data` of `alerts.summary-changed.v1`: the incident whose count may have changed.
+    /// </summary>
+    public sealed partial record AlertsSummaryChangedData
+    {
+        [JsonPropertyName("incidentId")]
+        public required Guid IncidentId { get; init; }
+    }
+
+    public sealed partial record AlertsSummaryItem
+    {
+        [JsonPropertyName("incidentId")]
+        public required Guid IncidentId { get; init; }
+
+        [JsonPropertyName("unacknowledgedCritical")]
+        public required long UnacknowledgedCritical { get; init; }
+    }
+
+    /// <summary>
+    /// One entry of the alert catalog (FR-805 AC 3).
+    /// </summary>
+    public sealed partial record AlertTypeEntry
+    {
+        [JsonPropertyName("code")]
+        public required string Code { get; init; }
+
+        /// <summary>
+        /// `critical`, `warning`, `info`.
+        /// </summary>
+        [JsonPropertyName("level")]
+        public required string Level { get; init; }
+    }
+
+    public sealed partial record AlertUpsertedEvent
+    {
+        /// <summary>
+        /// Also the Nats-Msg-Id header.
+        /// </summary>
+        [JsonPropertyName("id")]
+        public required Guid Id { get; init; }
+
+        /// <summary>
+        /// For example `sar.telemetry.reports-accepted.v1`.
+        /// </summary>
+        [JsonPropertyName("type")]
+        public string Type { get; init; } = "sar.operations.alert-upserted.v1";
+
+        [JsonPropertyName("source")]
+        public string Source { get; init; } = "operations";
+
+        [JsonPropertyName("time")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset Time { get; init; }
+
+        [JsonPropertyName("specversion")]
+        public string Specversion { get; init; } = "1.0";
+
+        [JsonPropertyName("incidentid")]
+        public required Guid Incidentid { get; init; }
+
+        [JsonPropertyName("streamseq")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public long? Streamseq { get; init; }
+
+        [JsonPropertyName("dataschema")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Dataschema { get; init; }
+
+        [JsonPropertyName("data")]
+        public required Alert Data { get; init; }
+    }
+
+    /// <summary>
     /// Body of `PUT /v1/teams/{teamId}/leader` (section 1.15).
     /// </summary>
     public sealed partial record AppointLeaderRequest
@@ -386,6 +715,145 @@ namespace Sar.Contracts;
     }
 
     /// <summary>
+    /// Critical broadcast with per-recipient status (ICD-004 section 1.19, ADR-0025 rule 16).
+    /// </summary>
+    public sealed partial record Broadcast
+    {
+        [JsonPropertyName("broadcastId")]
+        public required Guid BroadcastId { get; init; }
+
+        [JsonPropertyName("incidentId")]
+        public required Guid IncidentId { get; init; }
+
+        [JsonPropertyName("scope")]
+        public required BroadcastScope Scope { get; init; }
+
+        /// <summary>
+        /// `broadcastTemplates` catalog: `search-ended-return`, `stop-and-hold-position`, `return-to-assembly-point`.
+        /// </summary>
+        [JsonPropertyName("templateCode")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? TemplateCode { get; init; }
+
+        /// <summary>
+        /// The message as sent; for the end-search broadcast the template code itself (the backend has no display text, ADR-0017).
+        /// </summary>
+        [JsonPropertyName("text")]
+        public required string Text { get; init; }
+
+        [JsonPropertyName("createdAt")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset CreatedAt { get; init; }
+
+        /// <summary>
+        /// Actor identifier, or `system` for the end-search broadcast.
+        /// </summary>
+        [JsonPropertyName("createdBy")]
+        public required string CreatedBy { get; init; }
+
+        [JsonPropertyName("recipients")]
+        public required IReadOnlyList<BroadcastRecipient> Recipients { get; init; }
+
+        /// <summary>
+        /// ADR-0015.
+        /// </summary>
+        [JsonPropertyName("version")]
+        public required long Version { get; init; }
+    }
+
+    /// <summary>
+    /// Response of `GET /v1/incidents/{incidentId}/broadcasts`, newest first.
+    /// </summary>
+    public sealed partial record BroadcastList
+    {
+        [JsonPropertyName("items")]
+        public required IReadOnlyList<Broadcast> Items { get; init; }
+    }
+
+    /// <summary>
+    /// Delivery status of one recipient (FR-509 AC 3).
+    /// </summary>
+    public sealed partial record BroadcastRecipient
+    {
+        [JsonPropertyName("participationId")]
+        public required Guid ParticipationId { get; init; }
+
+        [JsonPropertyName("messageId")]
+        public required Guid MessageId { get; init; }
+
+        /// <summary>
+        /// `pending`, `delivered`, `acknowledged`.
+        /// </summary>
+        [JsonPropertyName("status")]
+        public required string Status { get; init; }
+
+        [JsonPropertyName("deliveredAt")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public DateTimeOffset? DeliveredAt { get; init; }
+
+        [JsonPropertyName("acknowledgedAt")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public DateTimeOffset? AcknowledgedAt { get; init; }
+    }
+
+    public sealed partial record BroadcastScope
+    {
+        /// <summary>
+        /// `all` or `team`.
+        /// </summary>
+        [JsonPropertyName("kind")]
+        public required string Kind { get; init; }
+
+        /// <summary>
+        /// Required when `kind = team`.
+        /// </summary>
+        [JsonPropertyName("teamId")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public Guid? TeamId { get; init; }
+    }
+
+    public sealed partial record BroadcastUpsertedEvent
+    {
+        /// <summary>
+        /// Also the Nats-Msg-Id header.
+        /// </summary>
+        [JsonPropertyName("id")]
+        public required Guid Id { get; init; }
+
+        /// <summary>
+        /// For example `sar.telemetry.reports-accepted.v1`.
+        /// </summary>
+        [JsonPropertyName("type")]
+        public string Type { get; init; } = "sar.operations.broadcast-upserted.v1";
+
+        [JsonPropertyName("source")]
+        public string Source { get; init; } = "operations";
+
+        [JsonPropertyName("time")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset Time { get; init; }
+
+        [JsonPropertyName("specversion")]
+        public string Specversion { get; init; } = "1.0";
+
+        [JsonPropertyName("incidentid")]
+        public required Guid Incidentid { get; init; }
+
+        [JsonPropertyName("streamseq")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public long? Streamseq { get; init; }
+
+        [JsonPropertyName("dataschema")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Dataschema { get; init; }
+
+        [JsonPropertyName("data")]
+        public required Broadcast Data { get; init; }
+    }
+
+    /// <summary>
     /// Body of `POST /v1/assignments/{assignmentId}/cancel` (section 1.17); `expectedVersion` is the task version.
     /// </summary>
     public sealed partial record CancelAssignmentRequest
@@ -454,6 +922,20 @@ namespace Sar.Contracts;
         [JsonPropertyName("taskSweepWidthM")]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public TaskSweepWidthLimits? TaskSweepWidthM { get; init; }
+
+        /// <summary>
+        /// v0.6. The alert catalog of section 1.18. Optional in the v1 schema, always sent by v0.6+ producers.
+        /// </summary>
+        [JsonPropertyName("alertTypes")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public IReadOnlyList<AlertTypeEntry>? AlertTypes { get; init; }
+
+        /// <summary>
+        /// v0.6. Template codes of section 1.19. Optional in the v1 schema, always sent by v0.6+ producers.
+        /// </summary>
+        [JsonPropertyName("broadcastTemplates")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public IReadOnlyList<string>? BroadcastTemplates { get; init; }
     }
 
     /// <summary>
@@ -1163,6 +1645,20 @@ namespace Sar.Contracts;
         [JsonPropertyName("qualifications")]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public IReadOnlyList<string>? Qualifications { get; init; }
+
+        /// <summary>
+        /// v0.6. Battery level reported by the simulated device when joining; below the incident's `lowBatteryPct` it raises `low-battery-at-join` (FR-304 AC 4).
+        /// </summary>
+        [JsonPropertyName("batteryPctAtJoin")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public double? BatteryPctAtJoin { get; init; }
+
+        /// <summary>
+        /// v0.6. Only `incident-commander`, only in Exercise incidents; at most one participation per incident (`409 participation.appointment-taken`, ADR-0025 rule 19).
+        /// </summary>
+        [JsonPropertyName("appointments")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public IReadOnlyList<string>? Appointments { get; init; }
     }
 
     /// <summary>
@@ -1281,6 +1777,20 @@ namespace Sar.Contracts;
         /// </summary>
         [JsonPropertyName("text")]
         public required string Text { get; init; }
+
+        /// <summary>
+        /// v0.3. Template code (ICD-004 section 1.19); a field app shows a known template in the reader's language, otherwise `text`.
+        /// </summary>
+        [JsonPropertyName("templateCode")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? TemplateCode { get; init; }
+
+        /// <summary>
+        /// v0.3. The broadcast this message belongs to.
+        /// </summary>
+        [JsonPropertyName("broadcastId")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public Guid? BroadcastId { get; init; }
     }
 
     public sealed partial record CriticalFindingPayload
@@ -1378,6 +1888,35 @@ namespace Sar.Contracts;
     }
 
     /// <summary>
+    /// Downlink message `alert` (v0.3).
+    /// </summary>
+    public sealed partial record DownlinkAlert : DownlinkMessage
+    {
+        /// <summary>Discriminator value <c>alert</c>.</summary>
+        [JsonIgnore]
+        public const string TypeValue = "alert";
+
+        /// <summary>
+        /// Per-participation sequence, contiguous.
+        /// </summary>
+        [JsonPropertyName("recipientSeq")]
+        public required long RecipientSeq { get; init; }
+
+        [JsonPropertyName("messageId")]
+        public required Guid MessageId { get; init; }
+
+        [JsonPropertyName("createdAt")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset CreatedAt { get; init; }
+
+        [JsonPropertyName("requiresAck")]
+        public required bool RequiresAck { get; init; }
+
+        [JsonPropertyName("payload")]
+        public required AlertPayload Payload { get; init; }
+    }
+
+    /// <summary>
     /// Downlink message `check-out-confirmed`.
     /// </summary>
     public sealed partial record DownlinkCheckOutConfirmed : DownlinkMessage
@@ -1472,6 +2011,89 @@ namespace Sar.Contracts;
 
         [JsonPropertyName("payload")]
         public required CriticalBroadcastPayload Payload { get; init; }
+    }
+
+    /// <summary>
+    /// `data` of `sar.operations.downlink-enqueued.v1` (ICD-004 section 2.13).
+    /// </summary>
+    public sealed partial record DownlinkEnqueuedData
+    {
+        /// <summary>
+        /// Recipient.
+        /// </summary>
+        [JsonPropertyName("participationId")]
+        public required Guid ParticipationId { get; init; }
+
+        [JsonPropertyName("message")]
+        public required DownlinkMessage Message { get; init; }
+    }
+
+    public sealed partial record DownlinkEnqueuedEvent
+    {
+        /// <summary>
+        /// Also the Nats-Msg-Id header.
+        /// </summary>
+        [JsonPropertyName("id")]
+        public required Guid Id { get; init; }
+
+        /// <summary>
+        /// For example `sar.telemetry.reports-accepted.v1`.
+        /// </summary>
+        [JsonPropertyName("type")]
+        public string Type { get; init; } = "sar.operations.downlink-enqueued.v1";
+
+        [JsonPropertyName("source")]
+        public string Source { get; init; } = "operations";
+
+        [JsonPropertyName("time")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset Time { get; init; }
+
+        [JsonPropertyName("specversion")]
+        public string Specversion { get; init; } = "1.0";
+
+        [JsonPropertyName("incidentid")]
+        public required Guid Incidentid { get; init; }
+
+        [JsonPropertyName("streamseq")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public long? Streamseq { get; init; }
+
+        [JsonPropertyName("dataschema")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Dataschema { get; init; }
+
+        [JsonPropertyName("data")]
+        public required DownlinkEnqueuedData Data { get; init; }
+    }
+
+    /// <summary>
+    /// Downlink message `field-notification` (v0.3).
+    /// </summary>
+    public sealed partial record DownlinkFieldNotification : DownlinkMessage
+    {
+        /// <summary>Discriminator value <c>field-notification</c>.</summary>
+        [JsonIgnore]
+        public const string TypeValue = "field-notification";
+
+        /// <summary>
+        /// Per-participation sequence, contiguous.
+        /// </summary>
+        [JsonPropertyName("recipientSeq")]
+        public required long RecipientSeq { get; init; }
+
+        [JsonPropertyName("messageId")]
+        public required Guid MessageId { get; init; }
+
+        [JsonPropertyName("createdAt")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset CreatedAt { get; init; }
+
+        [JsonPropertyName("requiresAck")]
+        public required bool RequiresAck { get; init; }
+
+        [JsonPropertyName("payload")]
+        public required FieldNotificationPayload Payload { get; init; }
     }
 
     /// <summary>
@@ -1881,6 +2503,50 @@ namespace Sar.Contracts;
         public required Guid CancelsEventId { get; init; }
     }
 
+    /// <summary>
+    /// Payload of the downlink message `field-notification` (ICD-001 section 4.2, ADR-0024 rule 18). Codes only.
+    /// </summary>
+    public sealed partial record FieldNotificationPayload
+    {
+        /// <summary>
+        /// Open catalog (ICD-004 section 1.20).
+        /// </summary>
+        [JsonPropertyName("code")]
+        public required string Code { get; init; }
+
+        [JsonPropertyName("refs")]
+        public required FieldNotificationRefs Refs { get; init; }
+
+        /// <summary>
+        /// Codes and numbers only.
+        /// </summary>
+        [JsonPropertyName("data")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public JsonElement? Data { get; init; }
+    }
+
+    /// <summary>
+    /// Identifiers a field notification points to.
+    /// </summary>
+    public sealed partial record FieldNotificationRefs
+    {
+        [JsonPropertyName("teamId")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public Guid? TeamId { get; init; }
+
+        [JsonPropertyName("taskId")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public Guid? TaskId { get; init; }
+
+        [JsonPropertyName("assignmentId")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public Guid? AssignmentId { get; init; }
+
+        [JsonPropertyName("invitationId")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public Guid? InvitationId { get; init; }
+    }
+
     public sealed partial record FixtureMessage
     {
         /// <summary>
@@ -1904,6 +2570,22 @@ namespace Sar.Contracts;
 
         [JsonPropertyName("operations")]
         public required OperationsSnapshot Operations { get; init; }
+    }
+
+    /// <summary>
+    /// Body of `POST /v1/alerts/{alertId}/handle` (section 1.18).
+    /// </summary>
+    public sealed partial record HandleAlertRequest
+    {
+        [JsonPropertyName("note")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Note { get; init; }
+
+        /// <summary>
+        /// ADR-0015 rule 2: the version the caller last saw.
+        /// </summary>
+        [JsonPropertyName("expectedVersion")]
+        public required long ExpectedVersion { get; init; }
     }
 
     /// <summary>
@@ -2037,6 +2719,14 @@ namespace Sar.Contracts;
         [JsonPropertyName("sensitivity")]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string? Sensitivity { get; init; }
+
+        /// <summary>
+        /// v0.8. Time the incident was opened (top bar elapsed time, OQ-044). Optional in the v1 schema; always sent by v0.8+ producers.
+        /// </summary>
+        [JsonPropertyName("openedAt")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public DateTimeOffset? OpenedAt { get; init; }
     }
 
     /// <summary>
@@ -2313,6 +3003,118 @@ namespace Sar.Contracts;
 
         [JsonPropertyName("data")]
         public required JsonElement Data { get; init; }
+
+        /// <summary>
+        /// Lowest producer sequence merged into this message (ICD-002 section 1). Only on merged messages; `fromSeq` &lt;= `seq`. Added in v0.2.
+        /// </summary>
+        [JsonPropertyName("fromSeq")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public long? FromSeq { get; init; }
+    }
+
+    /// <summary>
+    /// `alerts.summary-changed.v1` on stream `control` (ICD-002 section 5.16). Sent to every `c2.view` connection; no `seq`.
+    /// </summary>
+    public sealed partial record LiveMessageAlertsSummaryChanged : AnyLiveMessage
+    {
+        /// <summary>Discriminator value <c>alerts.summary-changed.v1</c>.</summary>
+        [JsonIgnore]
+        public const string TypeValue = "alerts.summary-changed.v1";
+
+        [JsonPropertyName("incidentId")]
+        public required Guid IncidentId { get; init; }
+
+        /// <summary>
+        /// `telemetry`, `coverage`, `operations`, or `control`.
+        /// </summary>
+        [JsonPropertyName("stream")]
+        public string Stream { get; init; } = "control";
+
+        /// <summary>
+        /// Absent for the control stream (ICD-002 section 3).
+        /// </summary>
+        [JsonPropertyName("seq")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public long? Seq { get; init; }
+
+        [JsonPropertyName("time")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset Time { get; init; }
+
+        [JsonPropertyName("data")]
+        public required AlertsSummaryChangedData Data { get; init; }
+
+        /// <summary>
+        /// Lowest producer sequence merged into this message (ICD-002 section 1). Only on merged messages; `fromSeq` &lt;= `seq`. Added in v0.2.
+        /// </summary>
+        [JsonPropertyName("fromSeq")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public long? FromSeq { get; init; }
+    }
+
+    /// <summary>
+    /// `alert.upserted.v1` on stream `operations` (ICD-002 section 5.14). Recipients: `c2.view`; for `subject-found` also `alerts.subjectfound.receive`.
+    /// </summary>
+    public sealed partial record LiveMessageAlertUpserted : AnyLiveMessage
+    {
+        /// <summary>Discriminator value <c>alert.upserted.v1</c>.</summary>
+        [JsonIgnore]
+        public const string TypeValue = "alert.upserted.v1";
+
+        [JsonPropertyName("incidentId")]
+        public required Guid IncidentId { get; init; }
+
+        /// <summary>
+        /// `telemetry`, `coverage`, `operations`, or `control`.
+        /// </summary>
+        [JsonPropertyName("stream")]
+        public string Stream { get; init; } = "operations";
+
+        [JsonPropertyName("seq")]
+        public required long Seq { get; init; }
+
+        [JsonPropertyName("time")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset Time { get; init; }
+
+        [JsonPropertyName("data")]
+        public required Alert Data { get; init; }
+
+        /// <summary>
+        /// Lowest producer sequence merged into this message (ICD-002 section 1). Only on merged messages; `fromSeq` &lt;= `seq`. Added in v0.2.
+        /// </summary>
+        [JsonPropertyName("fromSeq")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public long? FromSeq { get; init; }
+    }
+
+    /// <summary>
+    /// `broadcast.upserted.v1` on stream `operations` (ICD-002 section 5.15). Recipients: `c2.view`.
+    /// </summary>
+    public sealed partial record LiveMessageBroadcastUpserted : AnyLiveMessage
+    {
+        /// <summary>Discriminator value <c>broadcast.upserted.v1</c>.</summary>
+        [JsonIgnore]
+        public const string TypeValue = "broadcast.upserted.v1";
+
+        [JsonPropertyName("incidentId")]
+        public required Guid IncidentId { get; init; }
+
+        /// <summary>
+        /// `telemetry`, `coverage`, `operations`, or `control`.
+        /// </summary>
+        [JsonPropertyName("stream")]
+        public string Stream { get; init; } = "operations";
+
+        [JsonPropertyName("seq")]
+        public required long Seq { get; init; }
+
+        [JsonPropertyName("time")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset Time { get; init; }
+
+        [JsonPropertyName("data")]
+        public required Broadcast Data { get; init; }
 
         /// <summary>
         /// Lowest producer sequence merged into this message (ICD-002 section 1). Only on merged messages; `fromSeq` &lt;= `seq`. Added in v0.2.
@@ -3152,6 +3954,20 @@ namespace Sar.Contracts;
         [JsonPropertyName("tasks")]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public IReadOnlyList<IncidentTask>? Tasks { get; init; }
+
+        /// <summary>
+        /// v0.8. Every open alert plus alerts resolved in the last 10 minutes (Info included), filtered by `alerts.subjectfound.receive`. Optional in the v1 schema; always sent by v0.8+ producers.
+        /// </summary>
+        [JsonPropertyName("alerts")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public IReadOnlyList<Alert>? Alerts { get; init; }
+
+        /// <summary>
+        /// v0.8. Every broadcast of the incident. Same rule.
+        /// </summary>
+        [JsonPropertyName("broadcasts")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public IReadOnlyList<Broadcast>? Broadcasts { get; init; }
     }
 
     /// <summary>
@@ -3266,6 +4082,13 @@ namespace Sar.Contracts;
         [JsonPropertyName("isAccountedFor")]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public bool? IsAccountedFor { get; init; }
+
+        /// <summary>
+        /// v0.8. Incident appointments; `incident-commander` shows the Incident Commander badge (ADR-0025 rule 19). Always sent by v0.8+ (empty when none).
+        /// </summary>
+        [JsonPropertyName("appointments")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public IReadOnlyList<string>? Appointments { get; init; }
     }
 
     /// <summary>
@@ -3349,6 +4172,13 @@ namespace Sar.Contracts;
         [JsonPropertyName("accountedFor")]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public ParticipationAccountedFor? AccountedFor { get; init; }
+
+        /// <summary>
+        /// v0.6. Incident appointments (ADR-0025 rule 19). Always sent by v0.6+ producers (empty when none).
+        /// </summary>
+        [JsonPropertyName("appointments")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public IReadOnlyList<string>? Appointments { get; init; }
     }
 
     /// <summary>
@@ -3481,6 +4311,13 @@ namespace Sar.Contracts;
         [JsonPropertyName("accountedFor")]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public ParticipationAccountedForEvent? AccountedFor { get; init; }
+
+        /// <summary>
+        /// v0.6 (section 1.5).
+        /// </summary>
+        [JsonPropertyName("appointments")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public IReadOnlyList<string>? Appointments { get; init; }
     }
 
     public sealed partial record ParticipationUpsertedEvent
@@ -4312,6 +5149,21 @@ namespace Sar.Contracts;
     }
 
     /// <summary>
+    /// Body of `POST /v1/alerts/{alertId}/resolve-sos` (section 1.18, FR-808 AC 2).
+    /// </summary>
+    public sealed partial record ResolveSosRequest
+    {
+        [JsonPropertyName("note")]
+        public required string Note { get; init; }
+
+        /// <summary>
+        /// ADR-0015 rule 2: the version the caller last saw.
+        /// </summary>
+        [JsonPropertyName("expectedVersion")]
+        public required long ExpectedVersion { get; init; }
+    }
+
+    /// <summary>
     /// Body of `POST /v1/subjects/{subjectId}/resolve` (ICD-004 section 1.10).
     /// </summary>
     public sealed partial record ResolveSubjectRequest
@@ -4459,6 +5311,28 @@ namespace Sar.Contracts;
         [JsonPropertyName("nextCursor")]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string? NextCursor { get; init; }
+    }
+
+    /// <summary>
+    /// Body of `POST /v1/incidents/{incidentId}/broadcasts` (section 1.19).
+    /// </summary>
+    public sealed partial record SendBroadcastRequest
+    {
+        [JsonPropertyName("scope")]
+        public required BroadcastScope Scope { get; init; }
+
+        [JsonPropertyName("templateCode")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? TemplateCode { get; init; }
+
+        [JsonPropertyName("text")]
+        public required string Text { get; init; }
+
+        /// <summary>
+        /// Client-generated idempotency key.
+        /// </summary>
+        [JsonPropertyName("requestId")]
+        public required Guid RequestId { get; init; }
     }
 
     /// <summary>
@@ -5567,6 +6441,28 @@ namespace Sar.Contracts;
     }
 
     /// <summary>
+    /// Body of `POST /v1/alerts/{alertId}/verification` (section 1.18, FR-809). `reason` is required for `rejected`; the schema allows its absence and the service answers `422 alert.reason-required`.
+    /// </summary>
+    public sealed partial record VerifySubjectFoundRequest
+    {
+        /// <summary>
+        /// `verified` or `rejected`.
+        /// </summary>
+        [JsonPropertyName("decision")]
+        public required string Decision { get; init; }
+
+        [JsonPropertyName("reason")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Reason { get; init; }
+
+        /// <summary>
+        /// ADR-0015 rule 2: the version the caller last saw.
+        /// </summary>
+        [JsonPropertyName("expectedVersion")]
+        public required long ExpectedVersion { get; init; }
+    }
+
+    /// <summary>
     /// `data` member of the Problem Details of a `409 concurrency.version-conflict` (ICD-004 section 1.4, ADR-0015 rule 3).
     /// </summary>
     public sealed partial record VersionConflictData
@@ -5605,6 +6501,9 @@ namespace Sar.Contracts;
     [JsonDerivedType(typeof(LiveMessageLogEntryAdded), "log.entry-added.v1")]
     [JsonDerivedType(typeof(LiveMessageTeamUpserted), "team.upserted.v1")]
     [JsonDerivedType(typeof(LiveMessageTaskUpserted), "task.upserted.v1")]
+    [JsonDerivedType(typeof(LiveMessageAlertUpserted), "alert.upserted.v1")]
+    [JsonDerivedType(typeof(LiveMessageBroadcastUpserted), "broadcast.upserted.v1")]
+    [JsonDerivedType(typeof(LiveMessageAlertsSummaryChanged), "alerts.summary-changed.v1")]
     public abstract partial record AnyLiveMessage;
 
     /// <summary>
@@ -5618,6 +6517,8 @@ namespace Sar.Contracts;
     [JsonDerivedType(typeof(DownlinkPurgeIncidentData), "purge-incident-data")]
     [JsonDerivedType(typeof(DownlinkCheckOutConfirmed), "check-out-confirmed")]
     [JsonDerivedType(typeof(DownlinkPriorityEventResolved), "priority-event-resolved")]
+    [JsonDerivedType(typeof(DownlinkAlert), "alert")]
+    [JsonDerivedType(typeof(DownlinkFieldNotification), "field-notification")]
     public abstract partial record DownlinkMessage;
 
     /// <summary>

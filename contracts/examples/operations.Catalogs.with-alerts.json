@@ -1,0 +1,106 @@
+{
+  "incidentTypes": ["adult", "child", "elderly-dementia", "other"],
+  "sensitivityLevels": ["standard", "sensitive"],
+  "referencePointTypes": ["ipp", "pls", "lkp", "family-report", "verified-finding", "other"],
+  "referencePointConfidences": ["low", "medium", "high"],
+  "subjectOutcomes": ["found-alive", "found-deceased", "other"],
+  "incidentOutcomes": [
+    "found-alive",
+    "found-deceased",
+    "stopped-without-finding",
+    "false-alarm",
+    "exercise",
+    "other"
+  ],
+  "logEntryTypes": [
+    "incident-opened",
+    "manual-entry",
+    "correction",
+    "alert-raised",
+    "alert-acknowledged",
+    "alert-resolved",
+    "broadcast-sent",
+    "priority-event-received"
+  ],
+  "searchArea": {
+    "defaultRadiusM": 1000,
+    "minRadiusM": 50,
+    "maxRadiusM": 50000
+  },
+  "taskTypes": ["area-scan"],
+  "taskSweepWidthM": {
+    "minM": 2,
+    "maxM": 200
+  },
+  "alertTypes": [
+    {
+      "code": "sos",
+      "level": "critical"
+    },
+    {
+      "code": "subject-found",
+      "level": "critical"
+    },
+    {
+      "code": "critical-finding",
+      "level": "critical"
+    },
+    {
+      "code": "lost-contact",
+      "level": "warning"
+    },
+    {
+      "code": "battery-critical",
+      "level": "warning"
+    },
+    {
+      "code": "probably-battery-depleted",
+      "level": "warning"
+    },
+    {
+      "code": "team-without-leader",
+      "level": "warning"
+    },
+    {
+      "code": "low-battery-at-join",
+      "level": "warning"
+    },
+    {
+      "code": "tl-qualification-revoked",
+      "level": "warning"
+    },
+    {
+      "code": "participant-joined",
+      "level": "info"
+    },
+    {
+      "code": "join-request-pending",
+      "level": "info"
+    },
+    {
+      "code": "assignment-accepted",
+      "level": "info"
+    },
+    {
+      "code": "assignment-rejected",
+      "level": "info"
+    },
+    {
+      "code": "task-outcome-reported",
+      "level": "info"
+    },
+    {
+      "code": "team-invitation-declined",
+      "level": "info"
+    },
+    {
+      "code": "participant-checked-out",
+      "level": "info"
+    }
+  ],
+  "broadcastTemplates": [
+    "search-ended-return",
+    "stop-and-hold-position",
+    "return-to-assembly-point"
+  ]
+}

@@ -32,6 +32,10 @@ tags:
     description: Teams and invitations (ICD-004 section 1.15)
   - name: Tasks
     description: Tasks and assignments (ICD-004 sections 1.16, 1.17)
+  - name: Alerts
+    description: Alerts and their commands (ICD-004 section 1.18)
+  - name: Broadcasts
+    description: Critical broadcasts (ICD-004 section 1.19)
 security:
   - bearerAuth: []
 paths:
@@ -2116,6 +2120,402 @@ paths:
             application/problem+json:
               schema:
                 $ref: ../schemas/common.schema.json#/$defs/Problem
+  /v1/incidents/{incidentId}/alerts:
+    get:
+      tags: [Alerts]
+      operationId: listAlerts
+      summary: Alerts of an incident
+      description: 'FR-801, FR-809. Requires `c2.view`; `subject-found` alerts only with `alerts.subjectfound.receive`. `state=open` (default) or `all`; newest first. Sprint 7 (ICD-004 v0.6, section 1.18).'
+      parameters:
+        - name: incidentId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+        - name: state
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [open, all]
+            default: open
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 100
+        - name: beforeRaisedAt
+          in: query
+          required: false
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/TimeInput
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/operations.schema.json#/$defs/AlertList
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: 'Not found. `reasonCode`: `incident.not-found`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+
+  /v1/alerts/{alertId}/acknowledge:
+    post:
+      tags: [Alerts]
+      operationId: acknowledgeAlert
+      summary: Acknowledge a Critical alert
+      description: 'FR-802. Requires `alerts.acknowledge`. `409 alert.already-acknowledged`, `422 alert.not-critical`, `422 alert.not-open`. Does not resolve. Sprint 7 (ICD-004 v0.6).'
+      parameters:
+        - name: alertId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/operations.schema.json#/$defs/AcknowledgeAlertRequest
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/operations.schema.json#/$defs/Alert
+        '400':
+          description: 'Malformed body. `reasonCode`: `request.schema-invalid`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: 'Not found. `reasonCode`: `alert.not-found`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '409':
+          description: '`expectedVersion` differs from the current version (`concurrency.version-conflict`, ADR-0015 rule 3) or another conflict named in the description.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '422':
+          description: 'Rule violation; see the description for the `reasonCode` values.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+
+  /v1/alerts/{alertId}/handle:
+    post:
+      tags: [Alerts]
+      operationId: handleAlert
+      summary: Mark a Warning or a Critical finding handled
+      description: 'FR-803, FR-810. Requires `alerts.acknowledge`. `422 alert.not-handleable`, `422 alert.not-open`. Sprint 7 (ICD-004 v0.6).'
+      parameters:
+        - name: alertId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/operations.schema.json#/$defs/HandleAlertRequest
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/operations.schema.json#/$defs/Alert
+        '400':
+          description: 'Malformed body. `reasonCode`: `request.schema-invalid`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: 'Not found. `reasonCode`: `alert.not-found`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '409':
+          description: '`expectedVersion` differs from the current version (`concurrency.version-conflict`, ADR-0015 rule 3) or another conflict named in the description.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '422':
+          description: 'Rule violation; see the description for the `reasonCode` values.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+
+  /v1/alerts/{alertId}/resolve-sos:
+    post:
+      tags: [Alerts]
+      operationId: resolveSos
+      summary: Resolve an SOS with a note
+      description: 'FR-808. Requires `sos.resolve`. `422 alert.not-sos`, `422 alert.not-open`. Sprint 7 (ICD-004 v0.6).'
+      parameters:
+        - name: alertId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/operations.schema.json#/$defs/ResolveSosRequest
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/operations.schema.json#/$defs/Alert
+        '400':
+          description: 'Malformed body. `reasonCode`: `request.schema-invalid`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: 'Not found. `reasonCode`: `alert.not-found`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '409':
+          description: '`expectedVersion` differs from the current version (`concurrency.version-conflict`, ADR-0015 rule 3) or another conflict named in the description.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '422':
+          description: 'Rule violation; see the description for the `reasonCode` values.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+
+  /v1/alerts/{alertId}/verification:
+    post:
+      tags: [Alerts]
+      operationId: verifySubjectFound
+      summary: Verify or reject a Subject found report
+      description: 'FR-809. Requires `reports.verify`. `422 alert.not-subject-found`, `422 alert.reason-required`, `422 alert.not-open`. A caller without `alerts.subjectfound.receive` gets `404 alert.not-found`. Does not resolve the subject. Sprint 7 (ICD-004 v0.6).'
+      parameters:
+        - name: alertId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/operations.schema.json#/$defs/VerifySubjectFoundRequest
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/operations.schema.json#/$defs/Alert
+        '400':
+          description: 'Malformed body. `reasonCode`: `request.schema-invalid`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: 'Not found. `reasonCode`: `alert.not-found`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '409':
+          description: '`expectedVersion` differs from the current version (`concurrency.version-conflict`, ADR-0015 rule 3) or another conflict named in the description.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '422':
+          description: 'Rule violation; see the description for the `reasonCode` values.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+
+  /v1/alerts/{alertId}/report-text:
+    get:
+      tags: [Alerts]
+      operationId: getAlertReportText
+      summary: Sensitive text of a Subject found report
+      description: 'FR-809. Requires `alerts.subjectfound.receive`. Only for `subject-found` alerts with `hasReportText`, otherwise `404 alert.not-found`. Each read is recorded (ADR-0022). Sprint 7 (ICD-004 v0.6).'
+      parameters:
+        - name: alertId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/operations.schema.json#/$defs/AlertReportText
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: 'Not found. `reasonCode`: `alert.not-found`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+
+  /v1/c2/alerts/summary:
+    get:
+      tags: [Alerts]
+      operationId: getAlertsSummary
+      summary: Unacknowledged Critical alerts per open incident
+      description: 'FR-710. Requires `c2.view`. Open incidents visible to the caller (FR-119) with at least one open, unacknowledged Critical alert the caller may receive. Sprint 7 (ICD-004 v0.6).'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/operations.schema.json#/$defs/AlertsSummary
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /v1/incidents/{incidentId}/broadcasts:
+    get:
+      tags: [Broadcasts]
+      operationId: listBroadcasts
+      summary: Broadcasts with per-recipient status
+      description: 'FR-509 AC 3, FR-811 AC 3. Requires `c2.view`; newest first. Sprint 7 (ICD-004 v0.6).'
+      parameters:
+        - name: incidentId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/operations.schema.json#/$defs/BroadcastList
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: 'Not found. `reasonCode`: `incident.not-found`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+    post:
+      tags: [Broadcasts]
+      operationId: sendBroadcast
+      summary: Send a critical broadcast
+      description: 'FR-811. Requires `broadcast.critical.send`. `422 broadcast.no-recipients`, `404 team.not-found`, `422 incident.not-open`. Allowed in `demobilizing`. Sprint 7 (ICD-004 v0.6, section 1.19).'
+      parameters:
+        - name: incidentId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/operations.schema.json#/$defs/SendBroadcastRequest
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/operations.schema.json#/$defs/Broadcast
+        '400':
+          description: 'Malformed body. `reasonCode`: `request.schema-invalid`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: 'Not found. `reasonCode`: `incident.not-found`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '409':
+          description: '`expectedVersion` differs from the current version (`concurrency.version-conflict`, ADR-0015 rule 3) or another conflict named in the description.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '422':
+          description: 'Rule violation; see the description for the `reasonCode` values.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+
 components:
   securitySchemes:
     bearerAuth:
