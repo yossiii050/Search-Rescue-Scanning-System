@@ -10,7 +10,7 @@ import {
 } from '../../shared/ui-state/ui-state';
 import { readChromePadding } from './chrome-padding';
 import { initialViewFor } from './incident-view';
-import { CriticalTakeover } from '../alerts';
+import { CriticalTakeover, InfoToasts } from '../alerts';
 import { useIncidentSelector, selectIncident } from '../incident-state';
 import { ChatDock } from './chat-dock';
 import { DroneWindow } from './drone-window';
@@ -192,6 +192,7 @@ export function IncidentScreen() {
             },
           }}
         />
+        <InfoToasts />
       </div>
     </section>
   );

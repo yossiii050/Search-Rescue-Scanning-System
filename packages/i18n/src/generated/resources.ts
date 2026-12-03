@@ -134,6 +134,21 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "mute": "Mute alert sound",
         "unmute": "Unmute alert sound",
         "enableChip": "Sound off: click to enable"
+      },
+      "panel": {
+        "criticalHeading": "Open critical alerts",
+        "warningsHeading": "Open warnings",
+        "warningsEmpty": "No open warnings",
+        "markHandled": "Mark handled",
+        "handling": "Marking handled…",
+        "handledBy": "Handled by {{actor}}",
+        "handledNotice": "Marked handled",
+        "unacknowledged": "Unacknowledged",
+        "focus": "Focus"
+      },
+      "toasts": {
+        "regionLabel": "Info notifications",
+        "dismiss": "Dismiss notification"
       }
     },
     "app-shell": {
@@ -169,6 +184,7 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "searchers": "Searchers",
           "teams": "Teams",
           "tasks": "Tasks",
+          "alerts": "Alerts",
           "subjects": "Subjects",
           "log": "Log",
           "places": "Places",
@@ -1496,6 +1512,21 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "mute": "השתק צליל התרעה",
         "unmute": "בטל השתקה של צליל התרעה",
         "enableChip": "צליל כבוי: לחץ להפעלה"
+      },
+      "panel": {
+        "criticalHeading": "התרעות קריטיות פתוחות",
+        "warningsHeading": "אזהרות פתוחות",
+        "warningsEmpty": "אין אזהרות פתוחות",
+        "markHandled": "סמן כטופל",
+        "handling": "מסמן כטופל…",
+        "handledBy": "טופל על ידי {{actor}}",
+        "handledNotice": "סומן כטופל",
+        "unacknowledged": "ממתין לאישור קבלה",
+        "focus": "מיקוד"
+      },
+      "toasts": {
+        "regionLabel": "הודעות מידע",
+        "dismiss": "סגור הודעה"
       }
     },
     "app-shell": {
@@ -1531,6 +1562,7 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "searchers": "מחפשים",
           "teams": "צוותים",
           "tasks": "משימות",
+          "alerts": "התרעות",
           "subjects": "נעדרים",
           "log": "יומן",
           "places": "מקומות",

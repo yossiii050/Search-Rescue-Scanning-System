@@ -20,5 +20,20 @@
     "mute": "השתק צליל התרעה",
     "unmute": "בטל השתקה של צליל התרעה",
     "enableChip": "צליל כבוי: לחץ להפעלה"
+  },
+  "panel": {
+    "criticalHeading": "התרעות קריטיות פתוחות",
+    "warningsHeading": "אזהרות פתוחות",
+    "warningsEmpty": "אין אזהרות פתוחות",
+    "markHandled": "סמן כטופל",
+    "handling": "מסמן כטופל…",
+    "handledBy": "טופל על ידי {{actor}}",
+    "handledNotice": "סומן כטופל",
+    "unacknowledged": "ממתין לאישור קבלה",
+    "focus": "מיקוד"
+  },
+  "toasts": {
+    "regionLabel": "הודעות מידע",
+    "dismiss": "סגור הודעה"
   }
 }

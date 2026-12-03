@@ -20,5 +20,20 @@
     "mute": "Mute alert sound",
     "unmute": "Unmute alert sound",
     "enableChip": "Sound off: click to enable"
+  },
+  "panel": {
+    "criticalHeading": "Open critical alerts",
+    "warningsHeading": "Open warnings",
+    "warningsEmpty": "No open warnings",
+    "markHandled": "Mark handled",
+    "handling": "Marking handled…",
+    "handledBy": "Handled by {{actor}}",
+    "handledNotice": "Marked handled",
+    "unacknowledged": "Unacknowledged",
+    "focus": "Focus"
+  },
+  "toasts": {
+    "regionLabel": "Info notifications",
+    "dismiss": "Dismiss notification"
   }
 }
