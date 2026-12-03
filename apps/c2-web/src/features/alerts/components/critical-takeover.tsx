@@ -10,7 +10,7 @@ import {
 } from '../../../shared/lib/format';
 import { useNow } from '../../../shared/lib/use-now';
 import { Icon, type IconName } from '../../../shared/ui';
-import { participantTarget, useUiActions } from '../../../shared/ui-state/ui-state';
+import { participantTarget, pointTarget, useUiActions } from '../../../shared/ui-state/ui-state';
 import { useHasCapability } from '../../auth';
 import { useCommandsClock } from '../../commands';
 import {
@@ -215,6 +215,10 @@ export function CriticalTakeover({
   const handleFocus = (alert: Alert) => {
     if (onFocusAlert) {
       onFocusAlert(alert);
+      return;
+    }
+    if (alert.position) {
+      focus(pointTarget(alert.position.lat, alert.position.lon));
       return;
     }
     if (alert.participationId) {

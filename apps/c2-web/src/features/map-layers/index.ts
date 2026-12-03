@@ -3,6 +3,8 @@ export type {
   CoverageGroup,
   CoverageLayerDescriptor,
   CoveragePolygon,
+  CriticalFindingMarker,
+  CriticalFindingsLayerDescriptor,
   LayerDescriptor,
   LayerId,
   MarkerShape,

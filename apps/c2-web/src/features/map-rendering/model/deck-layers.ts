@@ -12,6 +12,8 @@ import type {
   CoverageGroup,
   CoverageLayerDescriptor,
   CoveragePolygon,
+  CriticalFindingMarker,
+  CriticalFindingsLayerDescriptor,
   ParticipantMarker,
   PolygonRings,
   ParticipantRawTrackDescriptor,
@@ -30,6 +32,30 @@ import type { Rgba } from '../../../shared/styles/token-color';
 import type { IconAtlas } from './icon-atlas';
 import { ROLE_COLOR_TOKEN } from '../../map-layers';
 
+export interface DistressPulse {
+  readonly radiusPx: number;
+  readonly alpha: number;
+}
+
+const DISTRESS_STEADY_RADIUS_PX = 24;
+const DISTRESS_MIN_RADIUS_PX = 20;
+const DISTRESS_MAX_EXTRA_PX = 8;
+const DISTRESS_MIN_ALPHA = 110;
+
+/**
+ * Computes the In distress ring radius and opacity for 1 Hz pulsing (ui-direction.md §3.9).
+ * Under reduced motion returns a steady ring (S7-24 AC 3, WCAG 2.3.1).
+ */
+export function distressPulseState(nowMs: number, reducedMotion: boolean): DistressPulse {
+  if (reducedMotion) return { radiusPx: DISTRESS_STEADY_RADIUS_PX, alpha: 255 };
+  const phase = (((nowMs % 1000) + 1000) % 1000) / 1000;
+  const wave = 0.5 + 0.5 * Math.sin(phase * 2 * Math.PI);
+  return {
+    radiusPx: DISTRESS_MIN_RADIUS_PX + Math.round(wave * DISTRESS_MAX_EXTRA_PX),
+    alpha: Math.round(DISTRESS_MIN_ALPHA + wave * (255 - DISTRESS_MIN_ALPHA)),
+  };
+}
+
 export interface DeckLayerInput {
   descriptor: ParticipantsLayerDescriptor;
   /** Where each marker is drawn now (the animated position), by id. */
@@ -43,6 +69,8 @@ export interface DeckLayerInput {
   dimOpacity?: number;
   /** Length of the fade in milliseconds (`--duration-base`; 0 under reduced motion). */
   fadeMs?: number;
+  /** Current In distress ring radius & alpha (1 Hz pulse, steady under reduced motion). */
+  distressPulse?: DistressPulse;
 }
 
 interface Drawn {
@@ -82,6 +110,7 @@ export function buildParticipantLayers({
   elevation,
   dimOpacity = 1,
   fadeMs = 0,
+  distressPulse = { radiusPx: DISTRESS_STEADY_RADIUS_PX, alpha: 255 },
 }: DeckLayerInput): Layer[] {
   // A dimmed marker keeps its color and fades in alpha only: never hidden (NFR-904).
   const faded = (rgba: Rgba, dimmed: boolean): Rgba =>
@@ -144,6 +173,21 @@ export function buildParticipantLayers({
       getLineWidth: 3,
       lineWidthUnits: 'pixels',
     }),
+    new ScatterplotLayer<Drawn>({
+      id: 'participants-distress',
+      pickable: true,
+      data: drawn.filter((d) => d.marker.inDistress === true),
+      getPosition,
+      getRadius: distressPulse.radiusPx,
+      radiusUnits: 'pixels',
+      filled: false,
+      stroked: true,
+      // Never dimmed by selection (ui-direction.md §4.4, S7-24 AC 2).
+      getLineColor: withAlpha(color('--alert-critical'), distressPulse.alpha),
+      getLineWidth: 3,
+      lineWidthUnits: 'pixels',
+      parameters: { depthCompare: 'always' as const },
+    }),
     new IconLayer<DrawnBadge>({
       id: 'participants-badges',
       data: drawn.flatMap((d): DrawnBadge[] => {
@@ -187,6 +231,44 @@ export function buildParticipantLayers({
       sizeUnits: 'pixels',
       iconAtlas: atlas.url,
       iconMapping: atlas.mapping,
+    }),
+  ];
+}
+
+interface DrawnFinding {
+  marker: CriticalFindingMarker;
+  position: [number, number, number];
+}
+
+const CRITICAL_FINDING_SIZE_PX = 26;
+
+/** Open Critical finding markers drawn as red diamonds above participants (FR-810, ui-direction.md §3.9). */
+export function buildCriticalFindingsLayers(
+  descriptor: CriticalFindingsLayerDescriptor,
+  { color, atlas, elevation }: IconLayerInput,
+): Layer[] {
+  if (descriptor.markers.length === 0) return [];
+  const data: DrawnFinding[] = descriptor.markers.map((marker) => ({
+    marker,
+    position: [
+      marker.position[0],
+      marker.position[1],
+      elevation(marker.position[0], marker.position[1]),
+    ],
+  }));
+  return [
+    new IconLayer<DrawnFinding>({
+      id: 'critical-findings-markers',
+      pickable: true,
+      data,
+      getPosition: (d) => d.position,
+      getIcon: (d) => d.marker.shape,
+      getColor: (d) => color(d.marker.colorToken),
+      getSize: CRITICAL_FINDING_SIZE_PX,
+      sizeUnits: 'pixels',
+      iconAtlas: atlas.url,
+      iconMapping: atlas.mapping,
+      parameters: { depthCompare: 'always' as const },
     }),
   ];
 }

@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { formatAgo } from '../../../shared/lib/format';
 import { useNow } from '../../../shared/lib/use-now';
 import { Icon } from '../../../shared/ui';
-import { participantTarget, useUiActions } from '../../../shared/ui-state/ui-state';
+import { participantTarget, pointTarget, useUiActions } from '../../../shared/ui-state/ui-state';
 import { useHasCapability } from '../../auth';
 import {
   selectOpenCriticalAlerts,
@@ -66,6 +66,10 @@ export function AlertsPanel({
   const handleFocus = (alert: Alert) => {
     if (onFocusAlert) {
       onFocusAlert(alert);
+      return;
+    }
+    if (alert.position) {
+      focus(pointTarget(alert.position.lat, alert.position.lon));
       return;
     }
     if (alert.participationId) {

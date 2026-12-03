@@ -253,3 +253,20 @@ export function selectedParticipantId(selection: string | undefined): string | u
     ? selection.slice(PARTICIPANT_PREFIX.length)
     : undefined;
 }
+
+const POINT_PREFIX = 'point:';
+
+/** Engine-neutral camera target for an arbitrary WGS 84 position (e.g. an alert position, S7-24). */
+export const pointTarget = (lat: number, lon: number): string => `${POINT_PREFIX}${lat},${lon}`;
+
+export function parsePointTarget(
+  target: string | undefined,
+): { lat: number; lon: number } | undefined {
+  if (!target?.startsWith(POINT_PREFIX)) return undefined;
+  const parts = target.slice(POINT_PREFIX.length).split(',');
+  if (parts.length !== 2) return undefined;
+  const lat = Number(parts[0]);
+  const lon = Number(parts[1]);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return undefined;
+  return { lat, lon };
+}

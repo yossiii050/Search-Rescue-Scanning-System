@@ -4,6 +4,8 @@ import {
   selectCoverageGaps,
   selectCoverageItems,
   selectIncident,
+  selectInDistressParticipantIds,
+  selectOpenCriticalFindings,
   selectReferencePointIds,
   selectReferencePoints,
   selectTaskCoverageById,
@@ -23,6 +25,7 @@ import {
 import { selectedParticipantId, useUiState } from '../../shared/ui-state/ui-state';
 import { referencePointsLayerOf, searchAreaLayerOf } from './model/area-layers';
 import { coverageGapsLayerOf, createCoverageLayerBuilder } from './model/coverage-layers';
+import { criticalFindingsLayerOf } from './model/critical-findings-layer';
 import type { LayerDescriptor, LayerId } from './model/layer-descriptors';
 import { LEGEND, type LegendEntry } from './model/legend';
 import { createParticipantsLayerBuilder } from './model/participants-layer';
@@ -122,6 +125,8 @@ export function useMapLayers(): readonly LayerDescriptor[] {
   // `build` keeps the previous markers to preserve their identity; for equal input it is idempotent.
   const teams = useIncidentSelector(selectTeams);
   const teamIds = useIncidentSelector(selectTeamIds);
+  const inDistressIds = useIncidentSelector(selectInDistressParticipantIds);
+  const openCriticalFindings = useIncidentSelector(selectOpenCriticalFindings);
   const leaderIds = useMemo(() => {
     const ids = new Set<string>();
     for (const id of teamIds) {
@@ -130,7 +135,11 @@ export function useMapLayers(): readonly LayerDescriptor[] {
     }
     return ids;
   }, [teams, teamIds]);
-  const participantsLayer = build(input.ids, input.byId, selectedId, leaderIds);
+  const participantsLayer = build(input.ids, input.byId, selectedId, leaderIds, inDistressIds);
+  const criticalFindingsLayer = useMemo(
+    () => criticalFindingsLayerOf(openCriticalFindings),
+    [openCriticalFindings],
+  );
   const tailsLayer = buildTails(incident?.incidentId, input.ids, input.byId, now);
   const rawTracksLayer = rawTracksVisible
     ? buildRawTracks(rawTracksInput.ids, rawTracksInput.byId)
@@ -167,7 +176,7 @@ export function useMapLayers(): readonly LayerDescriptor[] {
       tails: tailsLayer,
     };
     // The legend lists the layers bottom first: that is also the drawing order.
-    return LEGEND.flatMap((entry) => {
+    const base = LEGEND.flatMap((entry) => {
       const layer = byId[entry.layerId];
       const shown = layer && isVisible(visibility, entry) ? [layer] : [];
       // The glowing trail of the selection sits above tracks and tails, below the reference points (design §4.6).
@@ -175,6 +184,7 @@ export function useMapLayers(): readonly LayerDescriptor[] {
         ? [selectedTrailLayer, ...shown]
         : shown;
     });
+    return criticalFindingsLayer ? [...base, criticalFindingsLayer] : base;
   }, [
     searchAreaLayer,
     rawTracksLayer,
@@ -185,6 +195,7 @@ export function useMapLayers(): readonly LayerDescriptor[] {
     participantsLayer,
     tailsLayer,
     selectedTrailLayer,
+    criticalFindingsLayer,
     visibility,
   ]);
 }

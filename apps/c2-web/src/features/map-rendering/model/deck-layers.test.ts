@@ -152,6 +152,7 @@ describe('buildParticipantLayers', () => {
       'participants-accuracy',
       'participants-simulated',
       'participants-selected',
+      'participants-distress',
       'participants-badges',
       'participants-markers',
     ]);
