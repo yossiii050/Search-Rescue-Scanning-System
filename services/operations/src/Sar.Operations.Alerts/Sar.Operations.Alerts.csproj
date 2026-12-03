@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+    <!-- Public interfaces of other modules only (ADR-0002 rule 3, ADR-0025 rule 1). -->
+    <ProjectReference Include="..\Sar.Operations.Incident.Contracts\Sar.Operations.Incident.Contracts.csproj" />
+    <ProjectReference Include="..\Sar.Operations.EventLog.Contracts\Sar.Operations.EventLog.Contracts.csproj" />
+    <ProjectReference Include="..\Sar.Operations.Alerts.Contracts\Sar.Operations.Alerts.Contracts.csproj" />
+    <ProjectReference Include="..\Sar.Operations.Kernel\Sar.Operations.Kernel.csproj" />
+    <ProjectReference Include="..\..\..\..\libs\messaging\src\Sar.Messaging.Outbox\Sar.Messaging.Outbox.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Sar.Operations.Api.Tests" />
+  </ItemGroup>
+</Project>

@@ -16,7 +16,7 @@ namespace Sar.Operations.Incident;
 /// Opens incidents (FR-201 subset) and serves their summary. The incident, its stream sequence, and its
 /// <c>incident-updated</c> event are committed in one transaction (ADR-0003 rule 2, ICD-004 section 1.2).
 /// </summary>
-internal sealed partial class IncidentService(IncidentDbContext db, IOptions<IncidentOptions> options, IEventLog log, IParticipationAccountability participations, IEnumerable<IIncidentEndSearchHook> endSearchHooks, TimeProvider time) : IIncidentService, IIncidentDirectory
+internal sealed partial class IncidentService(IncidentDbContext db, IOptions<IncidentOptions> options, IEventLog log, IParticipationAccountability participations, IEnumerable<IIncidentEndSearchHook> endSearchHooks, IEnumerable<IIncidentCloseHook> closeHooks, TimeProvider time) : IIncidentService, IIncidentDirectory
 {
     public const string EventType = "sar.operations.incident-updated.v1";
     private const string OpenState = "open";
