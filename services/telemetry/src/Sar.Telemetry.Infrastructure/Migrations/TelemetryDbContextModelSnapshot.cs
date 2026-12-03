@@ -99,6 +99,57 @@ namespace Sar.Telemetry.Infrastructure.Migrations
                     b.ToTable("batches", (string)null);
                 });
 
+            modelBuilder.Entity("Sar.Telemetry.Infrastructure.DownlinkAckRow", b =>
+                {
+                    b.Property<Guid>("ParticipationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("participation_id");
+
+                    b.Property<long>("ThroughSeq")
+                        .HasColumnType("bigint")
+                        .HasColumnName("through_seq");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("ParticipationId");
+
+                    b.ToTable("downlink_acks", (string)null);
+                });
+
+            modelBuilder.Entity("Sar.Telemetry.Infrastructure.DownlinkMessageRow", b =>
+                {
+                    b.Property<Guid>("ParticipationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("participation_id");
+
+                    b.Property<long>("RecipientSeq")
+                        .HasColumnType("bigint")
+                        .HasColumnName("recipient_seq");
+
+                    b.Property<Guid>("IncidentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("incident_id");
+
+                    b.Property<Guid>("MessageId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("message_id");
+
+                    b.Property<string>("MessageJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("message");
+
+                    b.Property<DateTimeOffset>("StoredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("stored_at");
+
+                    b.HasKey("ParticipationId", "RecipientSeq");
+
+                    b.ToTable("downlink_messages", (string)null);
+                });
+
             modelBuilder.Entity("Sar.Telemetry.Infrastructure.IncidentRow", b =>
                 {
                     b.Property<Guid>("Id")
@@ -158,6 +209,10 @@ namespace Sar.Telemetry.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("participation_id");
+
+                    b.Property<bool>("BatteryCriticalActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("battery_critical_active");
 
                     b.Property<bool>("ClockSkewActive")
                         .HasColumnType("boolean")
@@ -287,6 +342,46 @@ namespace Sar.Telemetry.Infrastructure.Migrations
                     b.HasIndex("IncidentId");
 
                     b.ToTable("participations", (string)null);
+                });
+
+            modelBuilder.Entity("Sar.Telemetry.Infrastructure.PriorityEventRow", b =>
+                {
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("event_id");
+
+                    b.Property<string>("BodyJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("body");
+
+                    b.Property<DateTimeOffset>("DeviceTime")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("device_time");
+
+                    b.Property<Guid>("IncidentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("incident_id");
+
+                    b.Property<Guid>("ParticipationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("participation_id");
+
+                    b.Property<DateTimeOffset>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("received_at");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("type");
+
+                    b.HasKey("EventId");
+
+                    b.HasIndex("ParticipationId", "ReceivedAt");
+
+                    b.ToTable("priority_events", (string)null);
                 });
 
             modelBuilder.Entity("Sar.Telemetry.Infrastructure.ProcessedEventRow", b =>

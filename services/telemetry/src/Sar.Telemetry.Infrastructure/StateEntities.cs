@@ -15,6 +15,9 @@ internal sealed class ParticipantStateRow
 
     public string CommStatus { get; set; } = "ok";
 
+    /// <summary>A Battery critical event was received and no later report shows a recovered battery: silence is then probably a depleted battery (FR-511 AC 3).</summary>
+    public bool BatteryCriticalActive { get; set; }
+
     public bool ClockSkewActive { get; set; }
 
     public double? ClockSkewSeconds { get; set; }

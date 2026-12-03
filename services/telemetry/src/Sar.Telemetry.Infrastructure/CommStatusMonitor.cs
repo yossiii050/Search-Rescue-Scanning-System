@@ -24,7 +24,7 @@ internal sealed class CommStatusEvaluator(TelemetryDbContext db, IOptions<Teleme
             from s in db.ParticipantStates.AsNoTracking()
             join p in db.Participations.AsNoTracking() on s.ParticipationId equals p.Id
             where s.LastDataReceivedAt != null && p.EndedAt == null
-            select new { s.ParticipationId, s.IncidentId, s.CommStatus, LastData = s.LastDataReceivedAt!.Value })
+            select new { s.ParticipationId, s.IncidentId, s.CommStatus, s.BatteryCriticalActive, LastData = s.LastDataReceivedAt!.Value })
             .ToListAsync(cancellationToken).ConfigureAwait(false);
 
         var settingsByIncident = new Dictionary<Guid, IncidentTelemetrySettings>();
@@ -38,7 +38,7 @@ internal sealed class CommStatusEvaluator(TelemetryDbContext db, IOptions<Teleme
                 settingsByIncident[candidate.IncidentId] = settings;
             }
 
-            var status = CommStatusRule.Classify(now, candidate.LastData, settings);
+            var status = CommStatusRule.Classify(now, candidate.LastData, settings, candidate.BatteryCriticalActive);
             if (string.Equals(status, candidate.CommStatus, StringComparison.Ordinal))
             {
                 continue;

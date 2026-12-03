@@ -10,6 +10,8 @@ internal static class TelemetryEvents
     public const string ReportsAcceptedType = "sar.telemetry.reports-accepted.v1";
     public const string CommStatusChangedType = "sar.telemetry.comm-status-changed.v1";
     public const string SourceFlaggedType = "sar.telemetry.source-flagged.v1";
+    public const string PriorityEventReceivedType = "sar.telemetry.priority-event-received.v1";
+    public const string DownlinkAcknowledgedType = "sar.telemetry.downlink-acknowledged.v1";
 
     public static EventEnvelope CommStatusChanged(Guid incident, Guid participation, string status, string previous, DateTimeOffset lastDataReceivedAt, long seq, DateTimeOffset now) =>
         Envelope(
@@ -40,7 +42,7 @@ internal static class TelemetryEvents
                 Details = skewSeconds is { } s ? JsonSerializer.SerializeToElement(new { skewSeconds = s }) : null,
             });
 
-    public static EventEnvelope Envelope<T>(string type, Guid incident, long seq, DateTimeOffset now, T data) => new()
+    public static EventEnvelope Envelope<T>(string type, Guid incident, long? seq, DateTimeOffset now, T data) => new()
     {
         Id = Guid.NewGuid(),
         Type = type,

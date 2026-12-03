@@ -13,7 +13,7 @@ namespace Sar.Telemetry.Infrastructure;
 /// Persist before acknowledge (NFR-802): the accepted reports, the batch result, and the <c>reports-accepted</c> event (outbox) are committed
 /// in one transaction; the caller answers <c>200</c> only after this method returns.
 /// </summary>
-internal sealed class BatchIngestion(TelemetryDbContext db, IOptions<IngestionOptions> options, TimeProvider time) : IBatchIngestion
+internal sealed class BatchIngestion(TelemetryDbContext db, IOptions<IngestionOptions> options, TimeProvider time, IDownlinkStore downlink) : IBatchIngestion
 {
     public const string EventType = TelemetryEvents.ReportsAcceptedType;
 
@@ -28,6 +28,20 @@ internal sealed class BatchIngestion(TelemetryDbContext db, IOptions<IngestionOp
         ArgumentNullException.ThrowIfNull(participation);
         ArgumentNullException.ThrowIfNull(settings);
 
+        // The stored result carries no messages: the pending downlink is read when the response is sent, also for a repeated batch id
+        // (ADR-0005 rule 5, ICD-001 section 4.1).
+        var result = await IngestOrReplayAsync(batch, participation, incident, settings, cancellationToken).ConfigureAwait(false);
+        var pending = await downlink.PendingAsync(participation.ParticipationId, null, cancellationToken).ConfigureAwait(false);
+        return result with { Downlink = result.Downlink with { Messages = pending } };
+    }
+
+    private async Task<BatchResult> IngestOrReplayAsync(
+        LocationBatch batch,
+        ParticipationReadModel participation,
+        IncidentReadModel? incident,
+        IncidentTelemetrySettings settings,
+        CancellationToken cancellationToken)
+    {
         // A repeated batch id returns the original result (ICD-001 section 2.3 rule 4).
         if (await FindStoredResultAsync(batch.BatchId, participation.ParticipationId, cancellationToken).ConfigureAwait(false) is { } original)
         {
@@ -114,12 +128,7 @@ internal sealed class BatchIngestion(TelemetryDbContext db, IOptions<IngestionOp
             DuplicateCount = duplicates,
             Rejected = rejected.OrderBy(r => r.Seq).ToList(),
             ServerTime = receivedAt,
-            Downlink = new Downlink
-            {
-                Messages = [], // the downlink queues of operations arrive with the alerts sprint (DD-4b)
-                Collection = new DownlinkCollection { Mode = ReportScreening.CollectionMode(participation) },
-                ConfigVersion = incident?.Version ?? 0, // interim: the version of the incident settings; per-participation field settings come with the field app (ICD-001 section 4.1)
-            },
+            Downlink = DownlinkResponse.Create(participation, incident, []),
         };
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
@@ -149,6 +158,7 @@ internal sealed class BatchIngestion(TelemetryDbContext db, IOptions<IngestionOp
             var seq = await TelemetrySequence.NextAsync(db, participation.IncidentId, cancellationToken).ConfigureAwait(false);
             db.AddToOutbox(ReportsAcceptedEvent(batch, participation, rows, receivedAt, seq), time);
             ApplyLatestPosition(state, rows, batch);
+            ClearBatteryCritical(state, rows, settings);
         }
 
         if (accepted.Count + duplicates > 0)
@@ -187,6 +197,16 @@ internal sealed class BatchIngestion(TelemetryDbContext db, IOptions<IngestionOp
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         return result;
+    }
+
+    /// <summary>A report that shows a recovered battery (or a charging device) ends the Battery critical state (FR-511 AC 3): later silence is not battery depletion.</summary>
+    private static void ClearBatteryCritical(ParticipantStateRow state, List<ReportRow> rows, IncidentTelemetrySettings settings)
+    {
+        var latest = rows.MaxBy(r => r.DeviceTime)!;
+        if (state.BatteryCriticalActive && (latest.IsCharging == true || latest.BatteryPct > settings.CriticalBatteryPct))
+        {
+            state.BatteryCriticalActive = false;
+        }
     }
 
     /// <summary>The latest accepted position by device time (FR-506 AC 2: late reports do not move the participant back).</summary>
