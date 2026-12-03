@@ -123,6 +123,12 @@ export function createIncidentStore(feed: LiveIncidentFeed): IncidentStore {
       teamIds,
       tasks,
       taskIds,
+      alerts,
+      alertIds,
+      liveInfoAlerts,
+      broadcasts,
+      broadcastIds,
+      alertsSummaryHintCount,
       liveLogEntries,
       operationsSnapshotCount,
       coverage,
@@ -139,6 +145,12 @@ export function createIncidentStore(feed: LiveIncidentFeed): IncidentStore {
       teamIds,
       tasks,
       taskIds,
+      alerts,
+      alertIds,
+      liveInfoAlerts,
+      broadcasts,
+      broadcastIds,
+      alertsSummaryHintCount,
       liveLogEntries,
       operationsSnapshotCount,
       coverage,
@@ -229,13 +241,24 @@ export function createIncidentStore(feed: LiveIncidentFeed): IncidentStore {
   };
 
   const onMessage = (message: AnyLiveMessage) => {
-    if (stopped || message.incidentId !== incidentId) return;
+    if (stopped) return;
     if (message.stream === 'control') {
-      if (message.type === 'stream.resync-required.v1' && isStreamName(message.data.stream)) {
+      if (message.type === 'alerts.summary-changed.v1') {
+        store.setState((state) => ({
+          alertsSummaryHintCount: state.alertsSummaryHintCount + 1,
+        }));
+        return;
+      }
+      if (
+        message.incidentId === incidentId &&
+        message.type === 'stream.resync-required.v1' &&
+        isStreamName(message.data.stream)
+      ) {
         resync(message.data.stream, false);
       }
       return;
     }
+    if (message.incidentId !== incidentId) return;
     const c = controllers.get(message.stream);
     const seq = message.seq;
     if (!c || seq === undefined || c.status === 'unavailable') return; // unavailable stream, or a message that breaks the contract

@@ -102,6 +102,12 @@ function renderTasksPanel({
     teamIds: [],
     tasks: tasksMap,
     taskIds,
+    alerts: {},
+    alertIds: [],
+    liveInfoAlerts: [],
+    broadcasts: {},
+    broadcastIds: [],
+    alertsSummaryHintCount: 0,
     liveLogEntries: [],
     operationsSnapshotCount: 1,
     coverage:

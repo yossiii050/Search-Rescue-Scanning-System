@@ -362,11 +362,18 @@ export class HubFeed implements LiveIncidentFeed {
 
   private onWireMessage(raw: unknown): void {
     const message = asWireLiveMessage(raw);
-    if (!message || message.incidentId !== this.incidentId) return;
+    if (!message) return;
 
     if (this.serverClock.observeMessageTime(this.clock.now(), message.time)) {
       this.emitHealthChange();
     }
+
+    if (message.stream === 'control' && message.type === 'alerts.summary-changed.v1') {
+      this.deliver(message as unknown as AnyLiveMessage);
+      return;
+    }
+
+    if (message.incidentId !== this.incidentId) return;
 
     if (message.stream === 'control') {
       if (message.type === 'stream.resync-required.v1') {

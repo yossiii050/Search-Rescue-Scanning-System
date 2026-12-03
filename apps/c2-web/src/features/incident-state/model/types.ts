@@ -1,4 +1,6 @@
 import type {
+  Alert,
+  Broadcast,
   CoverageGaps,
   CoverageItem,
   CoverageStats,
@@ -54,6 +56,18 @@ export interface IncidentData {
   tasks: Readonly<Record<string, IncidentTask>>;
   /** Task ids in snapshot/arrival order. */
   taskIds: readonly string[];
+  /** Alerts of the incident (open plus recently resolved, ICD-002 v0.8 §4, §5.14, ADR-0025). */
+  alerts: Readonly<Record<string, Alert>>;
+  /** Alert ids in snapshot/arrival order. */
+  alertIds: readonly string[];
+  /** Info alerts received live via `alert.upserted.v1` (never populated from snapshots, ICD-002 §5.14 rule 4). */
+  liveInfoAlerts: readonly Alert[];
+  /** Critical broadcasts of the incident (ICD-002 v0.8 §4, §5.15, ADR-0025). */
+  broadcasts: Readonly<Record<string, Broadcast>>;
+  /** Broadcast ids in snapshot/arrival order. */
+  broadcastIds: readonly string[];
+  /** Monotonic count of `alerts.summary-changed.v1` control hints received (ICD-002 §5.16). */
+  alertsSummaryHintCount: number;
   /** Live log entries received since the latest operations snapshot (ICD-002 §5.11). */
   liveLogEntries: readonly LogEntry[];
   /** Monotonic count of applied operations snapshots; used by EventLogPanel to reload after resync. */
@@ -73,6 +87,12 @@ export const EMPTY_INCIDENT_DATA: IncidentData = {
   teamIds: [],
   tasks: {},
   taskIds: [],
+  alerts: {},
+  alertIds: [],
+  liveInfoAlerts: [],
+  broadcasts: {},
+  broadcastIds: [],
+  alertsSummaryHintCount: 0,
   liveLogEntries: [],
   operationsSnapshotCount: 0,
   coverage: undefined,

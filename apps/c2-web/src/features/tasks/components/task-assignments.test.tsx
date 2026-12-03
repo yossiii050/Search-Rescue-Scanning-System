@@ -96,6 +96,12 @@ function renderPanel({
     teamIds: [TEAM.teamId],
     tasks: Object.fromEntries(tasks.map((task) => [task.taskId, task])),
     taskIds: tasks.map((task) => task.taskId),
+    alerts: {},
+    alertIds: [],
+    liveInfoAlerts: [],
+    broadcasts: {},
+    broadcastIds: [],
+    alertsSummaryHintCount: 0,
     liveLogEntries: [],
     operationsSnapshotCount: 1,
     coverage: {

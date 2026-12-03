@@ -58,6 +58,12 @@ function makeStore(
     teamIds: [],
     tasks: {},
     taskIds: [],
+    alerts: {},
+    alertIds: [],
+    liveInfoAlerts: [],
+    broadcasts: {},
+    broadcastIds: [],
+    alertsSummaryHintCount: 0,
     liveLogEntries,
     operationsSnapshotCount: 1,
     coverage: undefined,
@@ -186,6 +192,12 @@ describe('EventLogPanel (S5-17 AC 1–4)', () => {
     // Live entry pushed via incident-state appears immediately without reload.
     act(() => {
       zStore.setState({
+        alerts: {},
+        alertIds: [],
+        liveInfoAlerts: [],
+        broadcasts: {},
+        broadcastIds: [],
+        alertsSummaryHintCount: 0,
         liveLogEntries: [
           {
             entryId: 'log-live-9',

@@ -1,4 +1,6 @@
 import type {
+  Alert,
+  Broadcast,
   CoverageGaps,
   CoverageItem,
   CoverageStats,
@@ -18,6 +20,7 @@ export type TaskCoverageStat = CoverageStats['tasks'][number];
 const TERMINAL_PARTICIPATION_STATES = new Set<string>(['checked-out', 'removed', 'rejected']);
 const EMPTY_PARTICIPANTS: readonly Participant[] = [];
 const EMPTY_TASK_STATS: Readonly<Record<string, TaskCoverageStat>> = {};
+const INFO_TOAST_MAX_AGE_MS = 60_000;
 
 const membersByTeamCache = new WeakMap<
   IncidentState['participants'],
@@ -32,6 +35,12 @@ const taskCoverageByIdCache = new WeakMap<
   CoverageStats,
   Readonly<Record<string, TaskCoverageStat>>
 >();
+const takeoverQueueCache = new WeakMap<IncidentState['alerts'], readonly Alert[]>();
+const openCriticalAlertsCache = new WeakMap<IncidentState['alerts'], readonly Alert[]>();
+const openCriticalFindingsCache = new WeakMap<IncidentState['alerts'], readonly Alert[]>();
+const openWarningsCache = new WeakMap<IncidentState['alerts'], readonly Alert[]>();
+const inDistressCache = new WeakMap<IncidentState['alerts'], ReadonlySet<string>>();
+const broadcastListCache = new WeakMap<IncidentState['broadcasts'], readonly Broadcast[]>();
 
 /** When the feed reported the incident opened (ISO), if it did. */
 export const selectFeedOpenedAt = (state: IncidentState): string | undefined => state.openedAt;
@@ -196,3 +205,147 @@ export const selectCoverageGaps = (state: IncidentState): CoverageGaps | undefin
 
 export const selectCoverageStreamStatus = (state: IncidentState): FeedStreamStatus =>
   state.streams.coverage.status;
+
+function compareByTimeAsc(aTime: string, bTime: string, aId: string, bId: string): number {
+  const aMs = Date.parse(aTime);
+  const bMs = Date.parse(bTime);
+  if (!Number.isNaN(aMs) && !Number.isNaN(bMs) && aMs !== bMs) return aMs - bMs;
+  return aId < bId ? -1 : aId > bId ? 1 : 0;
+}
+
+function compareByTimeDesc(aTime: string, bTime: string, aId: string, bId: string): number {
+  const aMs = Date.parse(aTime);
+  const bMs = Date.parse(bTime);
+  if (!Number.isNaN(aMs) && !Number.isNaN(bMs) && aMs !== bMs) return bMs - aMs;
+  return aId < bId ? -1 : aId > bId ? 1 : 0;
+}
+
+export const selectAlerts = (state: IncidentState): Readonly<Record<string, Alert>> => state.alerts;
+
+/**
+ * Open, unacknowledged Critical alerts in ascending `raisedAt` order (ICD-002 §5.14 rule 1, FR-802).
+ * Memoized by `state.alerts` reference.
+ */
+export function selectTakeoverQueue(state: IncidentState): readonly Alert[] {
+  const cached = takeoverQueueCache.get(state.alerts);
+  if (cached) return cached;
+  const queue: Alert[] = [];
+  for (const id of state.alertIds) {
+    const alert = state.alerts[id];
+    if (alert?.level === 'critical' && alert.state === 'open' && !alert.acknowledgement) {
+      queue.push(alert);
+    }
+  }
+  queue.sort((a, b) => compareByTimeAsc(a.raisedAt, b.raisedAt, a.alertId, b.alertId));
+  takeoverQueueCache.set(state.alerts, queue);
+  return queue;
+}
+
+/** All open Critical alerts (including acknowledged ones awaiting resolution), oldest first. */
+export function selectOpenCriticalAlerts(state: IncidentState): readonly Alert[] {
+  const cached = openCriticalAlertsCache.get(state.alerts);
+  if (cached) return cached;
+  const open: Alert[] = [];
+  for (const id of state.alertIds) {
+    const alert = state.alerts[id];
+    if (alert?.level === 'critical' && alert.state === 'open') {
+      open.push(alert);
+    }
+  }
+  open.sort((a, b) => compareByTimeAsc(a.raisedAt, b.raisedAt, a.alertId, b.alertId));
+  openCriticalAlertsCache.set(state.alerts, open);
+  return open;
+}
+
+/** Open `critical-finding` alerts for map display and handling (FR-810), newest first. */
+export function selectOpenCriticalFindings(state: IncidentState): readonly Alert[] {
+  const cached = openCriticalFindingsCache.get(state.alerts);
+  if (cached) return cached;
+  const findings: Alert[] = [];
+  for (const id of state.alertIds) {
+    const alert = state.alerts[id];
+    if (alert?.type === 'critical-finding' && alert.state === 'open') {
+      findings.push(alert);
+    }
+  }
+  findings.sort((a, b) => compareByTimeDesc(a.raisedAt, b.raisedAt, a.alertId, b.alertId));
+  openCriticalFindingsCache.set(state.alerts, findings);
+  return findings;
+}
+
+/** Open Warning alerts, newest first (ICD-002 §5.14 rule 3, FR-803, ui-direction §3.9). */
+export function selectOpenWarnings(state: IncidentState): readonly Alert[] {
+  const cached = openWarningsCache.get(state.alerts);
+  if (cached) return cached;
+  const warnings: Alert[] = [];
+  for (const id of state.alertIds) {
+    const alert = state.alerts[id];
+    if (alert?.level === 'warning' && alert.state === 'open') {
+      warnings.push(alert);
+    }
+  }
+  warnings.sort((a, b) => compareByTimeDesc(a.raisedAt, b.raisedAt, a.alertId, b.alertId));
+  openWarningsCache.set(state.alerts, warnings);
+  return warnings;
+}
+
+/**
+ * Participation ids currently In distress: those with an `open` `sos` alert (ICD-002 §5.14 rule 5,
+ * FR-808 AC 1). Acknowledging an SOS does not clear In distress; only resolving it does.
+ */
+export function selectInDistressParticipantIds(state: IncidentState): ReadonlySet<string> {
+  const cached = inDistressCache.get(state.alerts);
+  if (cached) return cached;
+  const ids = new Set<string>();
+  for (const id of state.alertIds) {
+    const alert = state.alerts[id];
+    if (alert?.type === 'sos' && alert.state === 'open' && alert.participationId) {
+      ids.add(alert.participationId);
+    }
+  }
+  inDistressCache.set(state.alerts, ids);
+  return ids;
+}
+
+/** Live-received Info alerts (never includes alerts loaded from snapshots, ICD-002 §5.14 rule 4). */
+export const selectLiveInfoAlerts = (state: IncidentState): readonly Alert[] =>
+  state.liveInfoAlerts;
+
+/**
+ * Filters live-received Info alerts to those raised less than 60 s ago by the server clock
+ * (ICD-002 §5.14 rule 4, FR-804).
+ */
+export function filterRecentLiveInfoAlerts(
+  liveInfoAlerts: readonly Alert[],
+  serverNowMs: number,
+): readonly Alert[] {
+  return liveInfoAlerts.filter((alert) => {
+    const raisedAtMs = Date.parse(alert.raisedAt);
+    if (Number.isNaN(raisedAtMs)) return false;
+    return serverNowMs - raisedAtMs < INFO_TOAST_MAX_AGE_MS;
+  });
+}
+
+/** Convenience selector combining `selectLiveInfoAlerts` and `filterRecentLiveInfoAlerts`. */
+export const selectInfoToastAlerts =
+  (serverNowMs: number) =>
+  (state: IncidentState): readonly Alert[] =>
+    filterRecentLiveInfoAlerts(state.liveInfoAlerts, serverNowMs);
+
+/** Broadcasts of the incident, newest first by `createdAt` (ICD-002 §5.15). */
+export function selectBroadcastList(state: IncidentState): readonly Broadcast[] {
+  const cached = broadcastListCache.get(state.broadcasts);
+  if (cached) return cached;
+  const list: Broadcast[] = [];
+  for (const id of state.broadcastIds) {
+    const broadcast = state.broadcasts[id];
+    if (broadcast) list.push(broadcast);
+  }
+  list.sort((a, b) => compareByTimeDesc(a.createdAt, b.createdAt, a.broadcastId, b.broadcastId));
+  broadcastListCache.set(state.broadcasts, list);
+  return list;
+}
+
+/** Monotonic counter incremented on every `alerts.summary-changed.v1` hint (ICD-002 §5.16). */
+export const selectAlertsSummaryHintCount = (state: IncidentState): number =>
+  state.alertsSummaryHintCount;

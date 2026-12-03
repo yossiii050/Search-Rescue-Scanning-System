@@ -74,6 +74,12 @@ function makeState(): IncidentState {
     teamIds: [TEAM_1, TEAM_2],
     tasks: { [TASK_1]: task1, [TASK_2]: task2, [task3.taskId]: task3 },
     taskIds: [TASK_1, TASK_2, task3.taskId],
+    alerts: {},
+    alertIds: [],
+    liveInfoAlerts: [],
+    broadcasts: {},
+    broadcastIds: [],
+    alertsSummaryHintCount: 0,
     liveLogEntries: [],
     operationsSnapshotCount: 1,
     coverage: {
