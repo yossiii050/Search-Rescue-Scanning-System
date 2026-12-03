@@ -56,6 +56,21 @@
   --map-track-segment-coverage: #38bdf8;
   --map-track-segment-gap: #94a3b8;
   --map-track-segment-over-foot-speed: #fb923c;
+
+  /* Visual direction (docs/design/ui-direction.md §2.2): glass chrome, glow, buildings, roles */
+  --glass-bg: rgb(18 26 34 / 90%);
+  --glass-bg-strong: rgb(18 26 34 / 94%);
+  --glass-border: rgb(163 179 195 / 18%);
+  --glass-blur: 12px;
+  --glow-accent: #4cc2ff;
+  --glow-accent-halo: rgb(76 194 255 / 28%);
+  --map-building: #1a2430;
+  --map-building-top: #223040;
+  --map-tail: #4cc2ff;
+  --dim-unselected: 0.6;
+  --role-medic: #ff6b6b;
+  --role-armed: #ffd166;
+  --role-command: #e8eef4;
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
@@ -64,16 +79,35 @@
   --radius-1: 0.25rem;
   --radius-2: 0.5rem;
   --size-header: 3.5rem;
-  --font-sans: system-ui, 'Segoe UI', roboto, 'Noto Sans Hebrew', 'Arial Hebrew', sans-serif;
+  --font-sans: heebo, system-ui, 'Segoe UI', roboto, 'Noto Sans Hebrew', 'Arial Hebrew', sans-serif;
   --font-size-1: 0.875rem;
   --font-size-2: 1rem;
   --font-size-3: 1.25rem;
   --font-size-4: 1.75rem;
   --duration-fast: 150ms;
+  --duration-base: 220ms;
+  --duration-slow: 360ms;
+  --duration-camera: 1200ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
   --z-map: 0;
   --z-panels: 10;
   --z-header: 20;
   --z-banner: 25;
   --z-alerts: 30;
   --z-critical: 40;
+}
+
+/* Glass fallback (design §2.3): no blur, opaque strong glass. Switched on by the user menu
+   (data-glass="off" on the app root) or by the OS setting. */
+:root[data-glass='off'] {
+  --glass-bg: var(--glass-bg-strong);
+  --glass-blur: 0px;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass-bg: var(--glass-bg-strong);
+    --glass-blur: 0px;
+  }
 }

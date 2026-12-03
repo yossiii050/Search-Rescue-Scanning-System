@@ -53,7 +53,6 @@
     "street": "Street level (simulated)",
     "pauseOrbit": "Pause orbit",
     "simulated": "Simulation only – not real imagery",
-    "keys": "Arrows: move · Shift + arrows: rotate and tilt · + / −: zoom · 0: reset",
-    "modes": "Camera modes"
+    "keys": "Arrows: move · Shift + arrows: rotate and tilt · + / −: zoom · 0: reset"
   }
 }
