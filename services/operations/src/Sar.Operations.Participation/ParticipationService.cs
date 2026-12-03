@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Sar.Contracts;
 using Sar.Messaging.Outbox;
+using Sar.Operations.Alerts.Contracts;
 using Sar.Operations.EventLog.Contracts;
 using Sar.Operations.Incident.Contracts;
 using Sar.Operations.Kernel;
@@ -16,7 +17,7 @@ namespace Sar.Operations.Participation;
 /// Simulated participations (FR-513 AC 3, AC 5) and their state changes (FR-307 subset, ADR-0015). Every change commits the participation,
 /// its stream sequence, and its <c>participation-upserted</c> event in one transaction (ADR-0003 rule 2, ICD-004 section 2.3).
 /// </summary>
-internal sealed class ParticipationService(ParticipationDbContext db, IIncidentDirectory incidents, IEventLog log, IEnumerable<IParticipationObserver> observers, TimeProvider time) : IParticipationService, IParticipantSnapshotSource, IParticipationCounts
+internal sealed class ParticipationService(ParticipationDbContext db, IIncidentDirectory incidents, IEventLog log, IAlerts alerts, IEnumerable<IParticipationObserver> observers, TimeProvider time) : IParticipationService, IParticipantSnapshotSource, IParticipationCounts
 {
     private static readonly string[] TerminalStates = ParticipationStates.TerminalStates;
     private static readonly string[] StateEndpointTargets = [ParticipationStates.Joined, ParticipationStates.Scanning, ParticipationStates.Paused, ParticipationStates.CheckedOut];
@@ -84,7 +85,8 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
         var appointments = request.Appointments?.Distinct(StringComparer.Ordinal).ToList() ?? [];
         if (string.IsNullOrEmpty(name) || name.Length > 100 || !TrustLevels.Contains(trustLevel, StringComparer.Ordinal)
             || qualifications.Count > 20 || qualifications.Any(q => string.IsNullOrEmpty(q) || q.Length > 64)
-            || appointments.Any(a => !string.Equals(a, IncidentCommander, StringComparison.Ordinal)))
+            || appointments.Any(a => !string.Equals(a, IncidentCommander, StringComparison.Ordinal))
+            || request.BatteryPctAtJoin is < 0 or > 100)
         {
             return ParticipationResult.Rejected(400, IncidentReasonCodes.SchemaInvalid);
         }
@@ -109,6 +111,8 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
             TrustLevel = trustLevel, // FR-513 AC 3, A-SRS-25 (default trained)
             Qualifications = qualifications,
             Appointments = appointments,
+            // FR-304 AC 4: below the incident's low-battery setting at join raises the Warning in the creation transaction.
+            LowBatteryAtJoinPct = request.BatteryPctAtJoin is { } joinBattery && joinBattery < incident.Settings.LowBatteryPct ? joinBattery : null,
             IsSimulated = true, // FR-513 AC 5
             CollectionWindows = [],
             ChangedBy = createdBy, // OQ-034: the caller's actor (for the simulator `client:simulator`), not a fixed label
@@ -139,6 +143,22 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
         }
 
         return ParticipationResult.Ok(ToParticipation(record), 201);
+    }
+
+    public async Task<ParticipationResult> CheckOutAsync(Guid participationId, string actor, CancellationToken cancellationToken)
+    {
+        var record = await db.Participations.AsNoTracking().SingleOrDefaultAsync(p => p.Id == participationId, cancellationToken).ConfigureAwait(false);
+        if (record is null)
+        {
+            return ParticipationResult.Rejected(404, ParticipationReasonCodes.NotFound);
+        }
+
+        if (ParticipationStates.IsTerminal(record.State))
+        {
+            return ParticipationResult.Ok(ToParticipation(record)); // a redelivered check-out
+        }
+
+        return await ChangeStateAsync(participationId, new ChangeParticipationStateRequest { TargetState = ParticipationStates.CheckedOut, ExpectedVersion = record.Version }, actor, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<ParticipationResult> ChangeStateAsync(Guid participationId, ChangeParticipationStateRequest request, string changedBy, CancellationToken cancellationToken)
@@ -414,7 +434,7 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
 
         var logs = new List<LogEntryDraft> { new(record.IncidentId, actor, logType, [new LogRef { Kind = "participation", Id = record.Id }], logData, logText) };
         logs.AddRange(extraLogs ?? []);
-        await TeamService.CommitAsync(db, log, observers, time, [record], teams ?? [], logs, now, cancellationToken).ConfigureAwait(false);
+        await TeamService.CommitAsync(db, log, alerts, observers, time, [record], teams ?? [], logs, [], now, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>The effects of a participation that ended on its team: invitations withdrawn, a led team becomes leaderless (FR-314 AC 2).</summary>

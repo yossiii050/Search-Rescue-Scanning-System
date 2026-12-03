@@ -21,6 +21,10 @@ internal sealed class TeamRecord
 
     public DateTimeOffset? LeaderMissingSince { get; set; }
 
+    /// <summary>Not stored: why the leader went missing in this unit of work (<c>checked-out</c>, <c>released</c>, <c>removed</c>, <c>moved</c>), for the Warning alert.</summary>
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public string? LeaderMissingCause { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 
     public string ChangedBy { get; set; } = string.Empty;

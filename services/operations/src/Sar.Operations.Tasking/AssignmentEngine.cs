@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Sar.Contracts;
 using Sar.Messaging.Outbox;
+using Sar.Operations.Alerts.Contracts;
 using Sar.Operations.EventLog.Contracts;
 using Sar.Operations.Kernel;
 using Sar.Operations.Participation.Contracts;
@@ -15,7 +16,7 @@ namespace Sar.Operations.Tasking;
 /// the promotion of waiting assignments, the <c>taskId</c> of working participations, the assignee-left rule, and the end-search rule. The API commands, the
 /// participation observer, and the end-search hook all use it, so every path derives the same way.
 /// </summary>
-internal sealed class AssignmentEngine(TaskingDbContext db, IParticipationTasking participation, IEventLog log, TimeProvider time)
+internal sealed class AssignmentEngine(TaskingDbContext db, IParticipationTasking participation, IEventLog log, IAlerts alerts, TimeProvider time)
 {
     public const string OutcomeCompleted = "completed";
     public const string OutcomePartial = "partially-completed";
@@ -23,6 +24,7 @@ internal sealed class AssignmentEngine(TaskingDbContext db, IParticipationTaskin
 
     private readonly HashSet<TaskRecord> _changed = [];
     private readonly List<LogEntryDraft> _logs = [];
+    private readonly List<RaiseAlert> _alerts = [];
 
     /// <summary>Tasks whose state, queue, or assignments changed in this unit of work; each gets one version increment and one event.</summary>
     public IReadOnlyCollection<TaskRecord> Changed => _changed;
@@ -32,6 +34,9 @@ internal sealed class AssignmentEngine(TaskingDbContext db, IParticipationTaskin
     public void Touch(TaskRecord task) => _changed.Add(task);
 
     public void AddLog(LogEntryDraft draft) => _logs.Add(draft);
+
+    /// <summary>Queues an Info alert (ADR-0025 rule 3), raised in the transaction that saves the change.</summary>
+    public void AddAlert(RaiseAlert alert) => _alerts.Add(alert);
 
     public Task<List<AssignmentRecord>> AssignmentsOfAsync(Guid taskId, CancellationToken cancellationToken) =>
         db.Assignments.Where(a => a.TaskId == taskId).OrderBy(a => a.AssignedAt).ThenBy(a => a.Id).ToListAsync(cancellationToken);
@@ -204,6 +209,11 @@ internal sealed class AssignmentEngine(TaskingDbContext db, IParticipationTaskin
         foreach (var draft in _logs)
         {
             await log.AppendAsync(db, draft, cancellationToken).ConfigureAwait(false);
+        }
+
+        foreach (var alert in _alerts)
+        {
+            await alerts.RaiseAsync(db, alert, cancellationToken).ConfigureAwait(false);
         }
     }
 

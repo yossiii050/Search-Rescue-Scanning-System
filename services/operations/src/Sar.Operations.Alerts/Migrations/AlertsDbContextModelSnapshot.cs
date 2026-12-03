@@ -204,6 +204,22 @@ namespace Sar.Operations.Alerts.Migrations
                     b.ToTable("alerts", "alerts");
                 });
 
+            modelBuilder.Entity("Sar.Operations.Alerts.ProcessedEventRecord", b =>
+                {
+                    b.Property<Guid>("EventId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("event_id");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.HasKey("EventId");
+
+                    b.ToTable("processed_events", "alerts");
+                });
+
             modelBuilder.Entity("Sar.Operations.Alerts.ReportReadRecord", b =>
                 {
                     b.Property<Guid>("Id")

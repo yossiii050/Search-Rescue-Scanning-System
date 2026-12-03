@@ -62,6 +62,14 @@ internal sealed class ReportTextRecord
     public string Text { get; set; } = string.Empty;
 }
 
+/// <summary>A consumed bus event that was applied (ICD-004 section 2.14: idempotent by event id).</summary>
+internal sealed class ProcessedEventRecord
+{
+    public Guid EventId { get; set; }
+
+    public DateTimeOffset At { get; set; }
+}
+
 /// <summary>Access record of a report-text read (ADR-0022): who read which report and when.</summary>
 internal sealed class ReportReadRecord
 {

@@ -7,6 +7,8 @@
     <ProjectReference Include="..\Sar.Operations.Incident.Contracts\Sar.Operations.Incident.Contracts.csproj" />
     <ProjectReference Include="..\Sar.Operations.EventLog.Contracts\Sar.Operations.EventLog.Contracts.csproj" />
     <ProjectReference Include="..\Sar.Operations.Alerts.Contracts\Sar.Operations.Alerts.Contracts.csproj" />
+    <ProjectReference Include="..\Sar.Operations.Participation.Contracts\Sar.Operations.Participation.Contracts.csproj" />
+    <ProjectReference Include="..\Sar.Operations.Tasking.Contracts\Sar.Operations.Tasking.Contracts.csproj" />
     <ProjectReference Include="..\Sar.Operations.Kernel\Sar.Operations.Kernel.csproj" />
     <ProjectReference Include="..\..\..\..\libs\messaging\src\Sar.Messaging.Outbox\Sar.Messaging.Outbox.csproj" />
   </ItemGroup>

@@ -6,7 +6,7 @@ namespace Sar.Operations.Architecture.Tests;
 public sealed class ModuleBoundaryTests
 {
     private static readonly string[] AllowedForParticipation =
-        ["Sar.Operations.Incident.Contracts", "Sar.Operations.EventLog.Contracts", "Sar.Operations.Participation.Contracts", "Sar.Operations.Kernel", "Sar.Contracts", "Sar.Hosting", "Sar.Messaging", "Sar.Messaging.Outbox", "Sar.Authorization"];
+        ["Sar.Operations.Alerts.Contracts", "Sar.Operations.Incident.Contracts", "Sar.Operations.EventLog.Contracts", "Sar.Operations.Participation.Contracts", "Sar.Operations.Kernel", "Sar.Contracts", "Sar.Hosting", "Sar.Messaging", "Sar.Messaging.Outbox", "Sar.Authorization"];
 
     private static string Src(string project) => Path.Combine(ModuleBoundaryRules.ServiceRoot(), "src", project);
 
@@ -136,7 +136,7 @@ public sealed class ModuleBoundaryTests
     // ---- S6-04 AC 6: the Tasking module (ADR-0024 rule 1, ADR-0002 rule 3) ----
 
     private static readonly string[] AllowedForTasking =
-        ["Sar.Operations.Incident.Contracts", "Sar.Operations.EventLog.Contracts", "Sar.Operations.Participation.Contracts", "Sar.Operations.Tasking.Contracts", "Sar.Operations.Kernel", "Sar.Contracts", "Sar.Hosting", "Sar.Messaging", "Sar.Messaging.Outbox", "Sar.Authorization"];
+        ["Sar.Operations.Alerts.Contracts", "Sar.Operations.Incident.Contracts", "Sar.Operations.EventLog.Contracts", "Sar.Operations.Participation.Contracts", "Sar.Operations.Tasking.Contracts", "Sar.Operations.Kernel", "Sar.Contracts", "Sar.Hosting", "Sar.Messaging", "Sar.Messaging.Outbox", "Sar.Authorization"];
 
     [Fact]
     public void Tasking_project_references_only_the_public_contracts_of_the_other_modules()
@@ -208,7 +208,7 @@ public sealed class ModuleBoundaryTests
     // ---- S7-03 AC 6: the Alerts module (ADR-0025 rule 1, ADR-0002 rule 3) ----
 
     private static readonly string[] AllowedForAlerts =
-        ["Sar.Operations.Incident.Contracts", "Sar.Operations.EventLog.Contracts", "Sar.Operations.Alerts.Contracts", "Sar.Operations.Kernel", "Sar.Contracts", "Sar.Hosting", "Sar.Messaging", "Sar.Messaging.Outbox", "Sar.Authorization"];
+        ["Sar.Operations.Participation.Contracts", "Sar.Operations.Tasking.Contracts", "Sar.Operations.Incident.Contracts", "Sar.Operations.EventLog.Contracts", "Sar.Operations.Alerts.Contracts", "Sar.Operations.Kernel", "Sar.Contracts", "Sar.Hosting", "Sar.Messaging", "Sar.Messaging.Outbox", "Sar.Authorization"];
 
     [Fact]
     public void Alerts_project_references_only_the_public_contracts_of_the_other_modules()

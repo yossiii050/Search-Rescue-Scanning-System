@@ -22,6 +22,8 @@ public static class AlertsModule
         services.AddScoped<AlertsApi>();
         services.AddScoped<IAlerts>(sp => sp.GetRequiredService<AlertsApi>());
         services.AddScoped<IIncidentCloseHook>(sp => sp.GetRequiredService<AlertsApi>());
+        services.AddScoped<TelemetryAlertsProcessor>();
+        services.AddHostedService<TelemetryAlertsConsumer>();
         services.AddSingleton<IDatabaseMigration, AlertsMigration>();
         services.AddOutboxRelay<AlertsDbContext>();
         return services;

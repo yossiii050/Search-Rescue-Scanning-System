@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Sar.Contracts;
 using Sar.Messaging.Outbox;
+using Sar.Operations.Alerts.Contracts;
 using Sar.Operations.EventLog.Contracts;
 using Sar.Operations.Incident.Contracts;
 using Sar.Operations.Kernel;
@@ -16,7 +17,7 @@ namespace Sar.Operations.Tasking;
 /// Tasks (FR-401, FR-402, FR-410, FR-412; ADR-0024 rules 9, 11, 13). Every change commits the task, its stream sequence, its <c>task-upserted</c>
 /// event, and its log entry in one transaction (ADR-0003 rule 2, FR-902, FR-410 AC 3).
 /// </summary>
-internal sealed partial class TaskService(TaskingDbContext db, IIncidentDirectory incidents, IIncidentService incidentService, IEventLog log, IParticipationTasking participation, ITeamDirectory teams, TimeProvider time) : ITaskService, ITaskSnapshotSource
+internal sealed partial class TaskService(TaskingDbContext db, IIncidentDirectory incidents, IIncidentService incidentService, IEventLog log, IParticipationTasking participation, ITeamDirectory teams, IAlerts alerts, TimeProvider time) : ITaskService, ITaskSnapshotSource
 {
     public const string EventType = "sar.operations.task-upserted.v1";
     public const string UnassignedReason = "unassigned";

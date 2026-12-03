@@ -49,6 +49,12 @@ public interface IParticipationService
     /// <summary>Any non-terminal state to <c>removed</c> (FR-319).</summary>
     Task<ParticipationResult> RemoveAsync(Guid participationId, RemoveParticipationRequest request, string actor, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Ends a participation as <c>checked-out</c> on behalf of the field (the <c>check-out</c> priority event, FR-317). Idempotent: an ended participation is
+    /// returned unchanged. There is no <c>expectedVersion</c>, the participant's own action wins.
+    /// </summary>
+    Task<ParticipationResult> CheckOutAsync(Guid participationId, string actor, CancellationToken cancellationToken);
+
     /// <summary>Marks a removed participation accounted for, with a mandatory note (FR-212 AC 2).</summary>
     Task<ParticipationResult> MarkAccountedForAsync(Guid participationId, MarkAccountedForRequest request, string actor, CancellationToken cancellationToken);
 }

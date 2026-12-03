@@ -15,6 +15,8 @@ internal sealed class AlertsDbContext(DbContextOptions<AlertsDbContext> options)
 
     public DbSet<ReportReadRecord> ReportReads => Set<ReportReadRecord>();
 
+    public DbSet<ProcessedEventRecord> ProcessedEvents => Set<ProcessedEventRecord>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
@@ -67,6 +69,13 @@ internal sealed class AlertsDbContext(DbContextOptions<AlertsDbContext> options)
             e.Property(x => x.Reader).HasColumnName("reader").HasMaxLength(200);
             e.Property(x => x.At).HasColumnName("at");
             e.HasIndex(x => x.AlertId);
+        });
+        modelBuilder.Entity<ProcessedEventRecord>(e =>
+        {
+            e.ToTable("processed_events");
+            e.HasKey(x => x.EventId);
+            e.Property(x => x.EventId).HasColumnName("event_id");
+            e.Property(x => x.At).HasColumnName("at");
         });
         modelBuilder.AddOutbox();
     }

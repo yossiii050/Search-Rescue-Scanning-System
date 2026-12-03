@@ -369,7 +369,7 @@ public sealed class ParticipationManagementTests(InfrastructureFixture infra)
         Assert.Equal(before, (await LogAsync(ic, incident)).Items.Count);
         Assert.Equal(eventsBefore, (await EventsAsync(factory)).Count);
         await OkAsync(await CommandAsync(ic, trained.ParticipationId, "release", """{"expectedVersion":1}"""));
-        Assert.Equal(before + 1, (await LogAsync(ic, incident)).Items.Count);
+        Assert.Equal(before + 2, (await LogAsync(ic, incident)).Items.Count); // the command and the participant-checked-out info alert (S7-04)
         Assert.Equal(eventsBefore + 1, (await EventsAsync(factory)).Count);
     }
 
