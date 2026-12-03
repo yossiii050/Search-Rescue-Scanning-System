@@ -37,6 +37,7 @@ internal sealed class ParticipationDbContext(DbContextOptions<ParticipationDbCon
             e.Property(x => x.EndedAt).HasColumnName("ended_at");
             e.Property(x => x.EndReason).HasColumnName("end_reason").HasMaxLength(64);
             e.Property(x => x.Qualifications).HasColumnName("qualifications").HasColumnType("text[]").HasDefaultValueSql("'{}'");
+            e.Property(x => x.Appointments).HasColumnName("appointments").HasColumnType("text[]").HasDefaultValueSql("'{}'");
             e.Property(x => x.TeamId).HasColumnName("team_id");
             e.Property(x => x.TaskId).HasColumnName("task_id");
             e.Property(x => x.AccountedForNote).HasColumnName("accounted_for_note").HasMaxLength(1000);
@@ -55,6 +56,10 @@ internal sealed class ParticipationDbContext(DbContextOptions<ParticipationDbCon
                         v => JsonSerializer.Deserialize<List<CollectionWindow>>(JsonSerializer.Serialize(v, ContractJson.Options), ContractJson.Options)!));
             e.HasIndex(x => new { x.IncidentId, x.RequestId }).IsUnique(); // the idempotency key is per incident
             e.HasIndex(x => x.IncidentId);
+            // ADR-0025 rule 19: at most one live holder of incident-commander per incident.
+            // The filter lists the terminal states of ParticipationStates (a new terminal state needs a new migration).
+            e.HasIndex(x => x.IncidentId, "ux_participations_incident_commander").IsUnique()
+                .HasFilter("'incident-commander' = ANY(appointments) AND state NOT IN ('checked-out','rejected','removed')");
         });
         modelBuilder.Entity<TeamRecord>(e =>
         {

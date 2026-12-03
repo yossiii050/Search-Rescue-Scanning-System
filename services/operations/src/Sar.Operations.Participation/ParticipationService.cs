@@ -33,6 +33,7 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
     }
 
     public const string EventType = "sar.operations.participation-upserted.v1";
+    private const string IncidentCommander = "incident-commander";
     private const string TrainedLevel = "trained";
     private const string CasualLevel = "casual";
     private static readonly string[] TrustLevels = [CasualLevel, TrainedLevel, "tl-qualified"];
@@ -80,10 +81,19 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
         var name = request.DisplayName?.Trim();
         var trustLevel = request.TrustLevel ?? TrainedLevel;
         var qualifications = request.Qualifications?.Distinct(StringComparer.Ordinal).ToList() ?? [];
+        var appointments = request.Appointments?.Distinct(StringComparer.Ordinal).ToList() ?? [];
         if (string.IsNullOrEmpty(name) || name.Length > 100 || !TrustLevels.Contains(trustLevel, StringComparer.Ordinal)
-            || qualifications.Count > 20 || qualifications.Any(q => string.IsNullOrEmpty(q) || q.Length > 64))
+            || qualifications.Count > 20 || qualifications.Any(q => string.IsNullOrEmpty(q) || q.Length > 64)
+            || appointments.Any(a => !string.Equals(a, IncidentCommander, StringComparison.Ordinal)))
         {
             return ParticipationResult.Rejected(400, IncidentReasonCodes.SchemaInvalid);
+        }
+
+        // ADR-0025 rule 19: at most one live Incident Commander per incident.
+        if (appointments.Contains(IncidentCommander, StringComparer.Ordinal)
+            && await db.Participations.AsNoTracking().AnyAsync(p => p.IncidentId == incidentId && p.Appointments.Contains(IncidentCommander) && !TerminalStates.Contains(p.State), cancellationToken).ConfigureAwait(false))
+        {
+            return ParticipationResult.Rejected(409, ParticipationReasonCodes.AppointmentTaken);
         }
 
         var now = Truncate(time.GetUtcNow());
@@ -98,6 +108,7 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
             StateChangedAt = now,
             TrustLevel = trustLevel, // FR-513 AC 3, A-SRS-25 (default trained)
             Qualifications = qualifications,
+            Appointments = appointments,
             IsSimulated = true, // FR-513 AC 5
             CollectionWindows = [],
             ChangedBy = createdBy, // OQ-034: the caller's actor (for the simulator `client:simulator`), not a fixed label
@@ -112,8 +123,19 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
         catch (DbUpdateException error) when (error.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
             // A concurrent request with the same id won: return its result.
-            var winner = await db.Participations.AsNoTracking().SingleAsync(p => p.IncidentId == incidentId && p.RequestId == request.RequestId, cancellationToken).ConfigureAwait(false);
-            return ParticipationResult.Ok(ToParticipation(winner));
+            var winner = await db.Participations.AsNoTracking().SingleOrDefaultAsync(p => p.IncidentId == incidentId && p.RequestId == request.RequestId, cancellationToken).ConfigureAwait(false);
+            if (winner is not null)
+            {
+                return ParticipationResult.Ok(ToParticipation(winner));
+            }
+
+            // No row with this request id: a concurrent request took the incident-commander appointment (ADR-0025 rule 19).
+            if (error.InnerException is PostgresException { ConstraintName: "ux_participations_incident_commander" })
+            {
+                return ParticipationResult.Rejected(409, ParticipationReasonCodes.AppointmentTaken);
+            }
+
+            throw;
         }
 
         return ParticipationResult.Ok(ToParticipation(record), 201);
@@ -374,6 +396,7 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
             TeamId = r.TeamId,
             TaskId = r.TaskId,
             Qualifications = r.Qualifications,
+            Appointments = r.Appointments,
             EndReason = r.EndReason,
             IsAccountedFor = r.State == ParticipationStates.Removed ? r.AccountedForAt is not null : null,
             Version = r.Version,
@@ -427,6 +450,7 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
                 TeamId = r.TeamId,
                 TaskId = r.TaskId,
                 Qualifications = r.Qualifications,
+                Appointments = r.Appointments,
                 AccountedFor = r.AccountedForAt is { } at ? new ParticipationAccountedForEvent { By = r.AccountedForBy!, At = at } : null,
                 Version = r.Version,
             },
@@ -442,6 +466,7 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
         TrustLevel = r.TrustLevel,
         IsSimulated = r.IsSimulated,
         Qualifications = r.Qualifications,
+        Appointments = r.Appointments,
         TeamId = r.TeamId,
         TaskId = r.TaskId,
         EndReason = r.EndReason,

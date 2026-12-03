@@ -603,6 +603,7 @@ internal sealed class TeamService(ParticipationDbContext db, IIncidentDirectory 
         TrustLevel = r.TrustLevel,
         IsSimulated = r.IsSimulated,
         Qualifications = r.Qualifications,
+        Appointments = r.Appointments,
         TeamId = r.TeamId,
         TaskId = r.TaskId,
         EndReason = r.EndReason,

@@ -499,6 +499,7 @@ internal sealed partial class IncidentService(IncidentDbContext db, IOptions<Inc
         SearchAreaShape = new SearchAreaShape { Type = "circle", RadiusM = r.SearchRadiusM },
         Type = r.Type,
         Sensitivity = r.Sensitivity,
+        OpenedAt = r.OpenedAt, // ICD-004 section 2.2 v0.6, OQ-044
         Version = r.Version,
     };
 

@@ -97,6 +97,13 @@ namespace Sar.Operations.Participation.Migrations
                         .HasColumnType("character varying(1000)")
                         .HasColumnName("accounted_for_note");
 
+                    b.PrimitiveCollection<List<string>>("Appointments")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text[]")
+                        .HasColumnName("appointments")
+                        .HasDefaultValueSql("'{}'");
+
                     b.Property<string>("ChangedBy")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -182,6 +189,10 @@ namespace Sar.Operations.Participation.Migrations
 
                     b.HasIndex("IncidentId", "RequestId")
                         .IsUnique();
+
+                    b.HasIndex(new[] { "IncidentId" }, "ux_participations_incident_commander")
+                        .IsUnique()
+                        .HasFilter("'incident-commander' = ANY(appointments) AND state NOT IN ('checked-out','rejected','removed')");
 
                     b.ToTable("participations", "participation");
                 });

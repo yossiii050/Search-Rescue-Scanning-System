@@ -125,6 +125,7 @@ public static class LiveMessageMapper
                 IsSimulated = data.IsSimulated,
                 TaskId = data.TaskId,
                 Qualifications = data.Qualifications ?? [], // v0.7: codes are broadcast (FR-308 AC 2); the note of accountedFor never reaches the event
+                Appointments = data.Appointments ?? [], // v0.8: the Incident Commander badge (ADR-0025 rule 19)
                 EndReason = data.EndReason,
                 IsAccountedFor = data.AccountedFor is null ? null : true,
                 Version = data.Version,

@@ -91,6 +91,7 @@ public static class ParticipationReasonCodes
     public const string LeaderAlreadyAppointed = "team.leader-already-appointed";
     public const string MemberOfOtherTeam = "team.member-of-other-team";
     public const string InvitationPending = "team.invitation-pending";
+    public const string AppointmentTaken = "participation.appointment-taken";
 }
 
 /// <summary>Outcome of a team command: the team or the participation, or a rejection (ICD-004 section 1.15).</summary>
