@@ -23,13 +23,14 @@ internal sealed partial class TelemetryAlertsConsumer(IServiceScopeFactory scope
     public const string Durable = "operations-alerts";
     public const string PriorityEvent = "sar.telemetry.priority-event-received.v1";
     public const string CommStatus = "sar.telemetry.comm-status-changed.v1";
+    public const string DownlinkAck = "sar.telemetry.downlink-acknowledged.v1";
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The alerts consumer stopped; retrying")]
     private static partial void Stopped(ILogger logger, Exception exception);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        var options = new EventConsumerOptions("TELEMETRY", Durable, ["sar.telemetry.priority-event-received.*", "sar.telemetry.comm-status-changed.*"]) { MaxDeliver = 100 };
+        var options = new EventConsumerOptions("TELEMETRY", Durable, ["sar.telemetry.priority-event-received.*", "sar.telemetry.comm-status-changed.*", "sar.telemetry.downlink-acknowledged.*"]) { MaxDeliver = 100 };
         while (!stoppingToken.IsCancellationRequested)
         {
             try
@@ -51,7 +52,7 @@ internal sealed partial class TelemetryAlertsConsumer(IServiceScopeFactory scope
     internal async ValueTask HandleAsync(EventEnvelope envelope, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(envelope);
-        if (envelope.Type is not (PriorityEvent or CommStatus))
+        if (envelope.Type is not (PriorityEvent or CommStatus or DownlinkAck))
         {
             return;
         }
@@ -63,6 +64,10 @@ internal sealed partial class TelemetryAlertsConsumer(IServiceScopeFactory scope
             if (envelope.Type == PriorityEvent)
             {
                 await processor.PriorityEventAsync(envelope, cancellationToken).ConfigureAwait(false);
+            }
+            else if (envelope.Type == DownlinkAck)
+            {
+                await processor.DownlinkAcknowledgedAsync(envelope, cancellationToken).ConfigureAwait(false);
             }
             else
             {
@@ -78,7 +83,7 @@ internal sealed partial class TelemetryAlertsConsumer(IServiceScopeFactory scope
 
 /// <summary>The effects of one consumed telemetry event, in one Alerts transaction (apart from the Participation and Tasking commands it calls first).</summary>
 internal sealed class TelemetryAlertsProcessor(
-    AlertsDbContext db, IAlertCatalog catalog, IEventLog log, IParticipationTasking participations, IParticipationService participationService,
+    AlertsDbContext db, AlertEngineFactory engines, IEventLog log, IParticipationTasking participations, IParticipationService participationService,
     ITaskService tasks, ITeamDirectory teams, TimeProvider time)
 {
     private const string Actor = "system";
@@ -105,7 +110,7 @@ internal sealed class TelemetryAlertsProcessor(
             return; // a concurrent delivery won
         }
 
-        var engine = new AlertEngine(db, catalog, log, time);
+        var engine = engines.Create(db);
         if (!dropped)
         {
             await ApplyPriorityAsync(engine, envelope, data, participation!, now, cancellationToken).ConfigureAwait(false);
@@ -115,6 +120,68 @@ internal sealed class TelemetryAlertsProcessor(
         await log.AppendAsync(db, new LogEntryDraft(envelope.IncidentId, Actor, LogEntryTypes.PriorityEventReceived,
             [new LogRef { Kind = "participation", Id = data.ParticipationId }],
             LogEntryDraft.DataOf(dropped ? new { eventId = data.EventId, type = data.Type, dropped = true } : new { eventId = data.EventId, type = data.Type })), cancellationToken).ConfigureAwait(false);
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Delivery status (ICD-004 section 1.20, ADR-0025 rule 14, FR-509 AC 3): <c>delivered</c> for every message up to <c>throughSeq</c>, <c>acknowledged</c> for
+    /// each listed id. It comes from this event only, never from a send. Every broadcast whose recipients changed publishes <c>broadcast-upserted</c>.
+    /// </summary>
+    public async Task DownlinkAcknowledgedAsync(EventEnvelope envelope, CancellationToken cancellationToken)
+    {
+        var data = JsonSerializer.Deserialize<DownlinkAcknowledgedData>(envelope.Data.GetRawText(), ContractJson.Options) ?? throw new JsonException("downlink-acknowledged without data");
+        if (await IsProcessedAsync(envelope.Id, cancellationToken).ConfigureAwait(false))
+        {
+            return;
+        }
+
+        if (data.ThroughSeq < 0)
+        {
+            throw new JsonException("downlink-acknowledged with a negative throughSeq");
+        }
+
+        var now = Truncate(time.GetUtcNow());
+        var acknowledged = data.UserAcknowledgedMessageIds?.ToHashSet() ?? [];
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        if (!await MarkProcessedAsync(envelope.Id, now, cancellationToken).ConfigureAwait(false))
+        {
+            return;
+        }
+
+        var messages = await db.DownlinkMessages
+            .Where(m => m.ParticipationId == data.ParticipationId && m.IncidentId == envelope.IncidentId
+                && ((m.RecipientSeq <= data.ThroughSeq && m.DeliveredAt == null) || (acknowledged.Contains(m.MessageId) && m.RequiresAck && m.AcknowledgedAt == null)))
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        var changedBroadcasts = new SortedSet<Guid>();
+        foreach (var message in messages)
+        {
+            var changed = false;
+            if (message.RecipientSeq <= data.ThroughSeq && message.DeliveredAt is null)
+            {
+                message.DeliveredAt = now;
+                changed = true;
+            }
+
+            if (message.RequiresAck && acknowledged.Contains(message.MessageId) && message.AcknowledgedAt is null) // only user-visible critical messages are acknowledged by the user (FR-811 AC 2)
+            {
+                message.AcknowledgedAt = now;
+                message.DeliveredAt ??= now; // a user acknowledgement implies the message arrived
+                changed = true;
+            }
+
+            if (changed && message.BroadcastId is { } broadcastId)
+            {
+                changedBroadcasts.Add(broadcastId);
+            }
+        }
+
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        var broadcasts = new BroadcastEngine(db, log, time);
+        foreach (var broadcastId in changedBroadcasts)
+        {
+            await broadcasts.StatusChangedAsync(broadcastId, now, cancellationToken).ConfigureAwait(false);
+        }
+
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
     }
 
@@ -139,7 +206,7 @@ internal sealed class TelemetryAlertsProcessor(
 
         if (open)
         {
-            var engine = new AlertEngine(db, catalog, log, time);
+            var engine = engines.Create(db);
             var incidentId = envelope.IncidentId;
             var self = new AlertSelector(incidentId, ParticipationId: data.ParticipationId);
             switch (data.CommStatus)
@@ -167,7 +234,17 @@ internal sealed class TelemetryAlertsProcessor(
             {
                 if (data.CommStatus is "lost-contact" or "probably-battery-depleted")
                 {
-                    await engine.RaiseAsync(new RaiseAlert(incidentId, AlertTypes.TeamWithoutLeader, Actor, now, TeamId: team.TeamId, Data: LogEntryDraft.DataOf(new { cause = data.CommStatus })), cancellationToken).ConfigureAwait(false);
+                    var raised = await engine.RaiseAsync(new RaiseAlert(incidentId, AlertTypes.TeamWithoutLeader, Actor, now, TeamId: team.TeamId, Data: LogEntryDraft.DataOf(new { cause = data.CommStatus })), cancellationToken).ConfigureAwait(false);
+                    if (raised.Created)
+                    {
+                        // FR-314: the members are told that their team has no leader to reach.
+                        var writer = new DownlinkWriter(db, time);
+                        foreach (var member in (await participations.ListTeamMembersAsync(team.TeamId, cancellationToken).ConfigureAwait(false)).Where(m => m.ParticipationId != data.ParticipationId))
+                        {
+                            await writer.NotifyAsync(new FieldNotification(incidentId, member.ParticipationId, FieldNotificationCodes.TeamWithoutLeader, TeamId: team.TeamId, Data: LogEntryDraft.DataOf(new { cause = data.CommStatus })), now, cancellationToken).ConfigureAwait(false);
+                        }
+                    }
+
                 }
                 else
                 {

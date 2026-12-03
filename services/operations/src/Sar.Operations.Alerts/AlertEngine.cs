@@ -13,7 +13,7 @@ namespace Sar.Operations.Alerts;
 /// Creates, changes, and publishes alerts inside one transaction (ADR-0025 rules 1, 3, 9; FR-801 AC 2): the alert row, its stream sequence, its
 /// <c>alert-upserted</c> outbox event, and its log entry commit together. The context has an open transaction (its own or the caller's).
 /// </summary>
-internal sealed class AlertEngine(AlertsDbContext db, IAlertCatalog catalog, IEventLog log, TimeProvider time)
+internal sealed class AlertEngine(AlertsDbContext db, IAlertCatalog catalog, IEventLog log, TimeProvider time, AlertDelivery? delivery = null)
 {
     public const string EventType = "sar.operations.alert-upserted.v1";
     private const int TextMax = 1000;
@@ -132,6 +132,10 @@ internal sealed class AlertEngine(AlertsDbContext db, IAlertCatalog catalog, IEv
         db.AddToOutbox(UpdatedEvent(record, seq, record.ChangedAt), time);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         await log.AppendAsync(db, LogDraft(record, logType, actor), cancellationToken).ConfigureAwait(false);
+        if (delivery is not null)
+        {
+            await delivery.OnChangedAsync(record, logType, now, cancellationToken).ConfigureAwait(false);
+        }
     }
 
     internal static LogEntryDraft LogDraft(AlertRecord record, string logType, string actor)

@@ -94,8 +94,12 @@ internal sealed partial class TaskService
         {
             engine.Derive(record, assignments, now);
             engine.Touch(record);
+            if (created.State == AssignmentStates.Offered)
+            {
+                await engine.QueueOfferedAsync(created, record, cancellationToken).ConfigureAwait(false);
+            }
+
             engine.AddLog(new LogEntryDraft(record.IncidentId, actor, LogEntryTypes.TaskAssigned, [AssignmentEngine.TaskRef(taskId), AssignmentEngine.AssigneeRef(created)], AssignmentEngine.Data(new { assignmentId = created.Id, state = created.State })));
-            await Task.CompletedTask.ConfigureAwait(false);
         }, cancellationToken).ConfigureAwait(false);
     }
 
@@ -249,6 +253,7 @@ internal sealed partial class TaskService
             record.QueueReason = null;
             record.QueueSince = null;
             engine.Touch(record);
+            engine.QueueTaskState(record, FieldNotificationCodes.TaskSuspended); // FR-412 AC 2
             engine.AddLog(new LogEntryDraft(record.IncidentId, actor, LogEntryTypes.TaskSuspended, [AssignmentEngine.TaskRef(record.Id)], AssignmentEngine.Data(new { cause = "c2" }), reason));
         }, cancellationToken).ConfigureAwait(false);
     }
@@ -268,7 +273,7 @@ internal sealed partial class TaskService
     /// <summary>One transaction for an assignment command: the engine mutates, then the changed tasks, their events, and the log entries are written together (FR-902).</summary>
     private async Task<TaskResult> RunAsync(TaskRecord record, string actor, DateTimeOffset now, Guid taskId, Func<AssignmentEngine, Task> mutate, CancellationToken cancellationToken)
     {
-        var engine = new AssignmentEngine(db, participation, log, alerts, time);
+        var engine = new AssignmentEngine(db, participation, log, alerts, downlink, teams, time);
         try
         {
             await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);

@@ -71,6 +71,43 @@ internal sealed class ParticipationAlerts
         }
     }
 
+    /// <summary>
+    /// The field notifications of the unit of work, queued in its transaction (ICD-004 section 1.20): <c>participation-released</c> to the released participation
+    /// (FR-318 AC 1), <c>team-without-leader</c> to the members of a team that lost its leader (FR-314), and the ones the command asked for.
+    /// </summary>
+    public async Task NotifyAsync(IDownlink downlink, ParticipationDbContext db, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        foreach (var (record, isNew, previous) in _participations)
+        {
+            if (!isNew && record.State == ParticipationStates.CheckedOut && previous != ParticipationStates.CheckedOut && string.Equals(record.EndReason, "released", StringComparison.Ordinal))
+            {
+                await downlink.NotifyAsync(db, new FieldNotification(record.IncidentId, record.Id, FieldNotificationCodes.ParticipationReleased, TeamId: record.TeamId), now, cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        foreach (var (team, isNew, _, _, wasMissing) in _teams)
+        {
+            if (isNew || wasMissing || team.LeaderMissingSince is null)
+            {
+                continue;
+            }
+
+            var members = await db.Participations.AsNoTracking().Where(p => p.TeamId == team.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
+            foreach (var member in members.Where(m => !ParticipationStates.IsTerminal(m.State)))
+            {
+                await downlink.NotifyAsync(db, new FieldNotification(team.IncidentId, member.Id, FieldNotificationCodes.TeamWithoutLeader, TeamId: team.Id,
+                    Data: LogEntryDraft.DataOf(new { cause = team.LeaderMissingCause ?? "removed" })), now, cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        var pending = db.PendingNotifications.ToList();
+        db.PendingNotifications.Clear();
+        foreach (var notification in pending)
+        {
+            await downlink.NotifyAsync(db, notification, now, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
     private static async Task RaiseForParticipationAsync(
         IAlerts alerts, DbContext unitOfWork, ParticipationRecord record, bool isNew, string? previous, string actor, DateTimeOffset now, CancellationToken cancellationToken)
     {
@@ -95,7 +132,7 @@ internal sealed class ParticipationAlerts
                 Data: LogEntryDraft.DataOf(new { batteryPct = battery })), cancellationToken).ConfigureAwait(false);
         }
 
-        if (record.State == ParticipationStates.CheckedOut && previous != ParticipationStates.CheckedOut && !isNew && record.EndReason is "checked-out" or "released")
+        if (record.State == ParticipationStates.CheckedOut && previous != ParticipationStates.CheckedOut && !isNew && (record.EndReason is "checked-out" or "released"))
         {
             await InfoAsync(AlertTypes.ParticipantCheckedOut, new { endReason = record.EndReason }).ConfigureAwait(false);
         }

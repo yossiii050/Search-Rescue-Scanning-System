@@ -12,7 +12,7 @@ namespace Sar.Operations.Alerts;
 /// The commands and reads of alerts (FR-802, FR-803, FR-808, FR-809, FR-810; ICD-004 section 1.18). Every command commits the alert, its stream sequence,
 /// its <c>alert-upserted</c> event, and its log entry in one transaction.
 /// </summary>
-internal sealed class AlertService(AlertsDbContext db, IIncidentDirectory incidents, IAlertCatalog catalog, IEventLog log, TimeProvider time) : IAlertService, IAlertSnapshotSource
+internal sealed class AlertService(AlertsDbContext db, IIncidentDirectory incidents, AlertEngineFactory engines, TimeProvider time) : IAlertService, IAlertSnapshotSource
 {
     private static readonly TimeSpan RecentlyResolved = TimeSpan.FromMinutes(10);
 
@@ -225,7 +225,7 @@ internal sealed class AlertService(AlertsDbContext db, IIncidentDirectory incide
 
         var now = time.GetUtcNow();
         var logType = apply(record, now);
-        var engine = new AlertEngine(db, catalog, log, time);
+        var engine = engines.Create(db);
         try
         {
             await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
@@ -246,20 +246,20 @@ internal sealed class AlertService(AlertsDbContext db, IIncidentDirectory incide
 }
 
 /// <summary>The public <see cref="IAlerts"/> of the module: it opens an Alerts context on the caller's connection and transaction.</summary>
-internal sealed class AlertsApi(IAlertCatalog catalog, IEventLog log, TimeProvider time) : IAlerts, IIncidentCloseHook
+internal sealed class AlertsApi(AlertEngineFactory engines) : IAlerts, IIncidentCloseHook
 {
     public async Task<RaiseAlertResult> RaiseAsync(DbContext unitOfWork, RaiseAlert request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(unitOfWork);
         await using var context = AlertsUnit.Open(unitOfWork);
-        return await new AlertEngine(context, catalog, log, time).RaiseAsync(request, cancellationToken).ConfigureAwait(false);
+        return await engines.Create(context).RaiseAsync(request, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<IReadOnlyList<Alert>> ResolveAsync(DbContext unitOfWork, AlertSelector selector, string cause, string? actor, string? note, DateTimeOffset now, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(unitOfWork);
         await using var context = AlertsUnit.Open(unitOfWork);
-        return await new AlertEngine(context, catalog, log, time).ResolveAsync(selector, cause, actor, note, now, cancellationToken).ConfigureAwait(false);
+        return await engines.Create(context).ResolveAsync(selector, cause, actor, note, now, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>ADR-0025 rule 3: closing the incident resolves its open alerts with cause <c>incident-closed</c>, in the close transaction.</summary>

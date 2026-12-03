@@ -10,6 +10,7 @@
     <ProjectReference Include="..\Sar.Operations.Participation.Contracts\Sar.Operations.Participation.Contracts.csproj" />
     <ProjectReference Include="..\Sar.Operations.Tasking.Contracts\Sar.Operations.Tasking.Contracts.csproj" />
     <ProjectReference Include="..\Sar.Operations.Kernel\Sar.Operations.Kernel.csproj" />
+    <ProjectReference Include="..\..\..\..\libs\authorization\src\Sar.Authorization\Sar.Authorization.csproj" />
     <ProjectReference Include="..\..\..\..\libs\messaging\src\Sar.Messaging.Outbox\Sar.Messaging.Outbox.csproj" />
   </ItemGroup>
   <ItemGroup>

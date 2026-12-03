@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Design;
 using Sar.Contracts;
 using Sar.Messaging.Outbox;
+using Sar.Operations.Alerts.Contracts;
 
 namespace Sar.Operations.Participation;
 
@@ -11,6 +12,9 @@ namespace Sar.Operations.Participation;
 internal sealed class ParticipationDbContext(DbContextOptions<ParticipationDbContext> options) : DbContext(options)
 {
     public const string Schema = "participation";
+
+    /// <summary>Field notifications of the unit of work in progress (ICD-004 section 1.20); queued in the same transaction when it commits, then cleared.</summary>
+    public List<FieldNotification> PendingNotifications { get; } = [];
 
     public DbSet<ParticipationRecord> Participations => Set<ParticipationRecord>();
 

@@ -81,3 +81,63 @@ internal sealed class ReportReadRecord
 
     public DateTimeOffset At { get; set; }
 }
+
+/// <summary>A message in a participation's downlink queue (ADR-0025 rule 12). <see cref="MessageJson"/> is the whole <c>DownlinkMessage</c> as served (ICD-001 section 4.2).</summary>
+internal sealed class DownlinkMessageRecord
+{
+    public Guid MessageId { get; set; }
+
+    public Guid IncidentId { get; set; }
+
+    public Guid ParticipationId { get; set; }
+
+    public long RecipientSeq { get; set; }
+
+    public string Type { get; set; } = string.Empty;
+
+    public bool RequiresAck { get; set; }
+
+    public string MessageJson { get; set; } = "{}";
+
+    public DateTimeOffset CreatedAt { get; set; }
+
+    /// <summary>Set from <c>throughSeq</c> of <c>downlink-acknowledged</c> only, never from a send (FR-509 AC 3).</summary>
+    public DateTimeOffset? DeliveredAt { get; set; }
+
+    /// <summary>Set from <c>userAcknowledgedMessageIds</c> only.</summary>
+    public DateTimeOffset? AcknowledgedAt { get; set; }
+
+    public Guid? BroadcastId { get; set; }
+}
+
+/// <summary>The last <c>recipientSeq</c> given to a participation; its row lock serializes writers, so the sequence is contiguous (ADR-0025 rule 12).</summary>
+internal sealed class DownlinkCounterRecord
+{
+    public Guid ParticipationId { get; set; }
+
+    public long LastSeq { get; set; }
+}
+
+/// <summary>A critical broadcast (ICD-004 section 1.19). Its recipients are the queued messages with this <c>BroadcastId</c>.</summary>
+internal sealed class BroadcastRecord
+{
+    public Guid Id { get; set; }
+
+    public Guid IncidentId { get; set; }
+
+    public string ScopeKind { get; set; } = string.Empty;
+
+    public Guid? TeamId { get; set; }
+
+    public string? TemplateCode { get; set; }
+
+    public string Text { get; set; } = string.Empty;
+
+    public DateTimeOffset CreatedAt { get; set; }
+
+    public string CreatedBy { get; set; } = string.Empty;
+
+    public Guid? RequestId { get; set; }
+
+    public long Version { get; set; }
+}

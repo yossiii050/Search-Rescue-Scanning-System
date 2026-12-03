@@ -17,7 +17,7 @@ namespace Sar.Operations.Participation;
 /// Teams (FR-309 to FR-315, ADR-0024 rules 2 to 6). Every command commits the changed teams and participations, their stream sequences,
 /// their <c>team-upserted</c> and <c>participation-upserted</c> events, and the log entries in one transaction (ADR-0003 rule 2, FR-902).
 /// </summary>
-internal sealed class TeamService(ParticipationDbContext db, IIncidentDirectory incidents, IEventLog log, IAlerts alerts, IEnumerable<IParticipationObserver> observers, TimeProvider time) : ITeamService, ITeamDirectory, ITeamSnapshotSource
+internal sealed class TeamService(ParticipationDbContext db, IIncidentDirectory incidents, IEventLog log, IAlerts alerts, IDownlink downlink, IEnumerable<IParticipationObserver> observers, TimeProvider time) : ITeamService, ITeamDirectory, ITeamSnapshotSource
 {
     public const string EventType = "sar.operations.team-upserted.v1";
     private const string TlQualified = "tl-qualified";
@@ -259,6 +259,7 @@ internal sealed class TeamService(ParticipationDbContext db, IIncidentDirectory 
         var invitation = new TeamInvitationRecord { Id = Guid.NewGuid(), TeamId = team.Id, IncidentId = team.IncidentId, ParticipationId = participation.Id, InvitedBy = actor, InvitedAt = now };
         db.TeamInvitations.Add(invitation);
         Touch(team, actor, now);
+        db.PendingNotifications.Add(new FieldNotification(team.IncidentId, participation.Id, FieldNotificationCodes.TeamInvitation, TeamId: team.Id, InvitationId: invitation.Id)); // FR-310 AC 1
         await CommitAsync([], [team], [Draft(team.IncidentId, actor, LogEntryTypes.TeamInvitationSent, [TeamRef(team.Id), new LogRef { Kind = "participation", Id = participation.Id }], LogEntryDraft.DataOf(new { invitationId = invitation.Id }))], now, cancellationToken).ConfigureAwait(false);
         return TeamResult.Ok(ToTeam(team, await InvitationsOfAsync(team.Id, cancellationToken).ConfigureAwait(false)));
     }
@@ -300,6 +301,12 @@ internal sealed class TeamService(ParticipationDbContext db, IIncidentDirectory 
 
         db.TeamInvitations.Remove(invitation);
         Touch(team, actor, now);
+        if (!request.Accept && team.LeaderParticipationId is { } inviter && inviter != participation.Id)
+        {
+            // FR-310 AC 3. The inviting participation is not recorded (InvitedBy is an actor id), so the team's leader is told (OQ-056).
+            db.PendingNotifications.Add(new FieldNotification(team.IncidentId, inviter, FieldNotificationCodes.TeamInvitationDeclined, TeamId: team.Id, InvitationId: invitationId));
+        }
+
         var refs = new List<LogRef> { TeamRef(team.Id), new() { Kind = "participation", Id = participation.Id } };
         var declined = request.Accept ? [] : new List<RaiseAlert>
         {
@@ -400,9 +407,23 @@ internal sealed class TeamService(ParticipationDbContext db, IIncidentDirectory 
 
         var teamRefs = new List<LogRef> { new() { Kind = "participation", Id = participation.Id } };
         teamRefs.AddRange(new[] { previous, target }.Where(id => id is not null).Select(id => TeamRef(id!.Value)));
+        await QueueTeamChangedAsync(participation, previous, target, cancellationToken).ConfigureAwait(false); // FR-313 AC 1
         logs.Insert(0, Draft(participation.IncidentId, actor, LogEntryTypes.ParticipationTeamChanged, teamRefs, LogEntryDraft.ChangesData(("teamId", previous, target))));
         await CommitAsync([participation], teams.Distinct().ToList(), logs, now, cancellationToken).ConfigureAwait(false);
         return TeamResult.Ok(ToParticipation(participation));
+    }
+
+    /// <summary><c>team-changed</c> to the moved participation and to the leaders of the old and the new team (FR-313 AC 1).</summary>
+    private async Task QueueTeamChangedAsync(ParticipationRecord participation, Guid? oldTeamId, Guid? newTeamId, CancellationToken cancellationToken)
+    {
+        var ids = new[] { oldTeamId, newTeamId }.Where(id => id is not null).Select(id => id!.Value).ToList();
+        var leaders = await db.Teams.AsNoTracking().Where(t => ids.Contains(t.Id)).Select(t => t.LeaderParticipationId).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var recipients = new[] { (Guid?)participation.Id }.Concat(leaders).Where(id => id is not null).Select(id => id!.Value).Distinct();
+        foreach (var recipient in recipients)
+        {
+            db.PendingNotifications.Add(new FieldNotification(participation.IncidentId, recipient, FieldNotificationCodes.TeamChanged, TeamId: newTeamId ?? oldTeamId,
+                Data: LogEntryDraft.DataOf(new { participationId = participation.Id, fromTeamId = oldTeamId, toTeamId = newTeamId })));
+        }
     }
 
     /// <summary>Gives the participation its team; an awaiting-team participation becomes joined (FR-310 AC 2); its other invitations are withdrawn.</summary>
@@ -513,11 +534,11 @@ internal sealed class TeamService(ParticipationDbContext db, IIncidentDirectory 
 
     internal async Task CommitAsync(IReadOnlyList<ParticipationRecord> participations, IReadOnlyList<TeamRecord> teams, IReadOnlyList<LogEntryDraft> logs, IReadOnlyList<RaiseAlert> extraAlerts, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        await CommitAsync(db, log, alerts, observers, time, participations, teams, logs, extraAlerts, now, cancellationToken).ConfigureAwait(false);
+        await CommitAsync(db, log, alerts, downlink, observers, time, participations, teams, logs, extraAlerts, now, cancellationToken).ConfigureAwait(false);
     }
 
     internal static async Task CommitAsync(
-        ParticipationDbContext db, IEventLog log, IAlerts alerts, IEnumerable<IParticipationObserver> observers, TimeProvider time, IReadOnlyList<ParticipationRecord> participations, IReadOnlyList<TeamRecord> teams, IReadOnlyList<LogEntryDraft> logs, IReadOnlyList<RaiseAlert> extraAlerts, DateTimeOffset now, CancellationToken cancellationToken)
+        ParticipationDbContext db, IEventLog log, IAlerts alerts, IDownlink downlink, IEnumerable<IParticipationObserver> observers, TimeProvider time, IReadOnlyList<ParticipationRecord> participations, IReadOnlyList<TeamRecord> teams, IReadOnlyList<LogEntryDraft> logs, IReadOnlyList<RaiseAlert> extraAlerts, DateTimeOffset now, CancellationToken cancellationToken)
     {
         try
         {
@@ -546,12 +567,17 @@ internal sealed class TeamService(ParticipationDbContext db, IIncidentDirectory 
             }
 
             await triggers.RaiseAsync(alerts, db, extraAlerts, actor, now, cancellationToken).ConfigureAwait(false);
+            await triggers.NotifyAsync(downlink, db, now, cancellationToken).ConfigureAwait(false);
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         }
         catch (DbUpdateConcurrencyException)
         {
             db.ChangeTracker.Clear();
             throw;
+        }
+        finally
+        {
+            db.PendingNotifications.Clear();
         }
     }
 

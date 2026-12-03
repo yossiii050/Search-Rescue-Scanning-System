@@ -21,6 +21,56 @@ internal static partial class OperationsEndpoints
         endpoints.MapGet("/v1/alerts/{alertId:guid}/report-text", GetAlertReportTextAsync).DeclareCapability(Capabilities.AlertsSubjectfoundReceive);
         endpoints.MapGet("/v1/incidents/{incidentId:guid}/alerts", ListAlertsAsync).DeclareCapability(Capabilities.C2View);
         endpoints.MapGet("/v1/c2/alerts/summary", GetAlertsSummaryAsync).RequireCapability(Capabilities.C2View);
+        endpoints.MapGet("/v1/incidents/{incidentId:guid}/broadcasts", ListBroadcastsAsync).DeclareCapability(Capabilities.C2View);
+        endpoints.MapPost("/v1/incidents/{incidentId:guid}/broadcasts", SendBroadcastAsync).DeclareCapability(Capabilities.BroadcastCriticalSend);
+    }
+
+    private static async Task<IResult> ListBroadcastsAsync(Guid incidentId, HttpContext http, IBroadcastService broadcasts, IIncidentDirectory incidents, CancellationToken cancellationToken)
+    {
+        if (CapabilityGuard.CheckHeldInAnyScope(http, Capabilities.C2View) is { } early)
+        {
+            return early;
+        }
+
+        var incident = await incidents.FindAsync(incidentId, cancellationToken).ConfigureAwait(false);
+        if (incident is null)
+        {
+            return Problem(404, IncidentReasonCodes.NotFound);
+        }
+
+        return CapabilityGuard.Check(http, Capabilities.C2View, IncidentScope.Of(incident.Mode)) is { } denied
+            ? denied
+            : Results.Json(await broadcasts.ListAsync(incidentId, cancellationToken).ConfigureAwait(false), ContractJson.Options);
+    }
+
+    private static async Task<IResult> SendBroadcastAsync(Guid incidentId, HttpContext http, IBroadcastService broadcasts, IIncidentDirectory incidents, CancellationToken cancellationToken)
+    {
+        if (CapabilityGuard.CheckHeldInAnyScope(http, Capabilities.BroadcastCriticalSend) is { } early)
+        {
+            return early;
+        }
+
+        var request = await ReadAsync<SendBroadcastRequest>(http, cancellationToken).ConfigureAwait(false);
+        if (request is null)
+        {
+            return Problem(400, BroadcastReasonCodes.SchemaInvalid);
+        }
+
+        var incident = await incidents.FindAsync(incidentId, cancellationToken).ConfigureAwait(false);
+        if (incident is null)
+        {
+            return Problem(404, IncidentReasonCodes.NotFound);
+        }
+
+        if (CapabilityGuard.Check(http, Capabilities.BroadcastCriticalSend, IncidentScope.Of(incident.Mode)) is { } denied)
+        {
+            return denied;
+        }
+
+        var result = await broadcasts.SendAsync(incidentId, request, ActorOf(http), cancellationToken).ConfigureAwait(false);
+        return result.Broadcast is not null
+            ? Results.Json(result.Broadcast, ContractJson.Options, statusCode: result.Status)
+            : Problem(result.Status, result.ReasonCode!);
     }
 
     /// <summary>The caller's alert visibility in an incident's mode scope: <c>subject-found</c> needs <c>alerts.subjectfound.receive</c> (FR-809 AC 1).</summary>

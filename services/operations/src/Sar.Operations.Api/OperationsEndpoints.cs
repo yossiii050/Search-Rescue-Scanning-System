@@ -225,6 +225,7 @@ internal static partial class OperationsEndpoints
             {
                 LogEntryTypes = [.. LogEntryTypes.All],
                 AlertTypes = [.. alertCatalog.Entries.Select(e => new AlertTypeEntry { Code = e.Type, Level = e.Level })],
+                BroadcastTemplates = [.. Sar.Operations.Alerts.Contracts.BroadcastTemplateCodes.All],
             },
             ContractJson.Options);
 
@@ -1097,6 +1098,7 @@ internal static partial class OperationsEndpoints
         IEnumerable<ITeamSnapshotSource> teamSources,
         IEnumerable<ITaskSnapshotSource> taskSources,
         Sar.Operations.Alerts.Contracts.IAlertSnapshotSource alertSource,
+        Sar.Operations.Alerts.Contracts.IBroadcastSnapshotSource broadcastSource,
         KernelDbContext kernel,
         CancellationToken cancellationToken)
     {
@@ -1144,7 +1146,7 @@ internal static partial class OperationsEndpoints
         // Subjects at the caller's tier (FR-1001); a caller without a subject tier gets no `subjects` member, never sensitive fields.
         var viewer = ViewerOf(http, incident.Mode);
         IReadOnlyList<Sar.Contracts.Subject>? subjectItems = viewer is null ? null : (await subjects.ListAsync(incidentId, viewer, cancellationToken).ConfigureAwait(false)).Items;
-        return Results.Json(new OperationsSnapshot { AsOfSeq = asOfSeq, Incident = incident, Participants = participants, ReferencePoints = referencePoints, Subjects = subjectItems, Teams = teams, Tasks = tasks, Alerts = alerts }, ContractJson.Options);
+        return Results.Json(new OperationsSnapshot { AsOfSeq = asOfSeq, Incident = incident, Participants = participants, ReferencePoints = referencePoints, Subjects = subjectItems, Teams = teams, Tasks = tasks, Alerts = alerts, Broadcasts = await broadcastSource.GetBroadcastsAsync(incidentId, cancellationToken).ConfigureAwait(false) }, ContractJson.Options);
     }
 
     private static IResult Problem(int status, string reasonCode, params (string Key, object Value)[] extensions)

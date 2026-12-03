@@ -10,6 +10,12 @@ public sealed class AlertsOptions
     public const string Section = "Sar:Operations:Alerts";
 
     public List<AlertCatalogEntryOptions> Catalog { get; set; } = [];
+
+    /// <summary>
+    /// The bundle a Team Leader participation holds, to decide whether a leader may receive a <c>subject-found</c> copy (ADR-0025 rule 13): a participation has
+    /// no user principal in Exercise incidents, so its capabilities come from this bundle (OQ-055).
+    /// </summary>
+    public string TeamLeaderBundle { get; set; } = "team-leader";
 }
 
 /// <summary>One configured catalog entry.</summary>

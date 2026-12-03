@@ -16,12 +16,18 @@ public static class AlertsModule
         services.AddDbContext<AlertsDbContext>(OperationsDatabase.Configure(AlertsDbContext.Schema));
         services.AddOptions<AlertsOptions>().BindConfiguration(AlertsOptions.Section);
         services.AddSingleton<IAlertCatalog, AlertCatalog>();
+        services.AddScoped<AlertEngineFactory>();
         services.AddScoped<AlertService>();
         services.AddScoped<IAlertService>(sp => sp.GetRequiredService<AlertService>());
         services.AddScoped<IAlertSnapshotSource>(sp => sp.GetRequiredService<AlertService>());
         services.AddScoped<AlertsApi>();
         services.AddScoped<IAlerts>(sp => sp.GetRequiredService<AlertsApi>());
         services.AddScoped<IIncidentCloseHook>(sp => sp.GetRequiredService<AlertsApi>());
+        services.AddScoped<BroadcastService>();
+        services.AddScoped<IBroadcastService>(sp => sp.GetRequiredService<BroadcastService>());
+        services.AddScoped<IBroadcastSnapshotSource>(sp => sp.GetRequiredService<BroadcastService>());
+        services.AddScoped<IIncidentEndSearchHook, BroadcastEndSearchHook>();
+        services.AddScoped<IDownlink, DownlinkApi>();
         services.AddScoped<TelemetryAlertsProcessor>();
         services.AddHostedService<TelemetryAlertsConsumer>();
         services.AddSingleton<IDatabaseMigration, AlertsMigration>();
