@@ -1,35 +1,52 @@
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router';
 import { formatCount, formatElapsed, formatPercent } from '../../shared/lib/format';
 import { useNow } from '../../shared/lib/use-now';
 import { GlassPanel, Icon } from '../../shared/ui';
 import { useUiActions, useUiState } from '../../shared/ui-state/ui-state';
+import { AlertMuteButton, SoundEnableChip, useAlertsSummary } from '../alerts';
 import { IncidentSwitcher, useIncidentTimes } from '../incidents';
-import { selectIncident, useIncidentSelector } from '../incident-state';
+import { selectIncident, selectOpenWarnings, useIncidentSelector } from '../incident-state';
 import { useTopBarSummary } from '../panels';
+import { useFeedHealth } from './feed-health-context';
 import { StreamHealthIndicator } from './stream-health-indicator';
 import styles from './top-bar.module.css';
 
 /**
- * The floating top bar (design §3.3): incident name and switcher, the first unresolved subject, elapsed
- * time, coverage % (an estimate, FR-610), active searchers, stream health, and a reserved alerts slot.
- * Every figure comes from the incident state; time from the injected clock.
+ * The floating top bar (design §3.3): incident name and switcher, the first unresolved subject,
+ * elapsed time (from `IncidentSummary.openedAt` with `useIncidentTimes` fallback, OQ-044),
+ * coverage % (an estimate, FR-610), active searchers, stream health, drone teaser, and the alerts
+ * slot (bell + warning count, cross-incident indicator FR-710, sound unlock chip, mute switch).
  */
 export function TopBar() {
   const { t, i18n } = useTranslation();
+  const navigate = useNavigate();
   const language = i18n.resolvedLanguage ?? i18n.language;
-  const { showView, setDroneOpen } = useUiActions();
+  const { showView, setDroneOpen, resetForIncident } = useUiActions();
   const droneOpen = useUiState((state) => state.droneOpen);
   const incident = useIncidentSelector(selectIncident);
+  const openWarnings = useIncidentSelector(selectOpenWarnings);
   const summary = useTopBarSummary();
   const times = useIncidentTimes();
+  const health = useFeedHealth();
   const now = useNow();
+
+  const { otherIncidents, totalOtherUnacknowledgedCritical } = useAlertsSummary({
+    currentIncidentId: incident?.incidentId,
+    connectionStatus: health?.connection,
+  });
 
   // Never the id: it is only a tooltip of the name.
   const name = incident?.name ?? t('app-shell:topBar.unknown');
+
+  // Prefer `IncidentSummary.openedAt` (ICD-002 v0.8, OQ-044); fall back to `useIncidentTimes` for older fixtures.
+  const summaryOpenedMs =
+    incident?.openedAt !== undefined ? Date.parse(incident.openedAt) : Number.NaN;
+  const openedAtMs = Number.isFinite(summaryOpenedMs) ? summaryOpenedMs : times.openedAt;
   const elapsed =
-    times.openedAt === undefined
+    openedAtMs === undefined
       ? t('app-shell:topBar.unknown')
-      : formatElapsed((times.closedAt ?? now) - times.openedAt, language);
+      : formatElapsed((times.closedAt ?? now) - openedAtMs, language);
 
   let subject: string;
   if (summary.subject) {
@@ -44,6 +61,13 @@ export function TopBar() {
     summary.coverage.kind === 'value'
       ? formatPercent(summary.coverage.coveredPct, language, 1)
       : t('app-shell:topBar.unknown');
+
+  const handleOtherIncidentClick = () => {
+    const target = otherIncidents[0];
+    if (!target) return;
+    resetForIncident();
+    void navigate(`/incidents/${encodeURIComponent(target.incidentId)}`);
+  };
 
   return (
     <GlassPanel
@@ -109,7 +133,34 @@ export function TopBar() {
         <span>{t('app-shell:drone.button')}</span>
         <span className={styles.soon}>{t('app-shell:drone.soon')}</span>
       </button>
-      <div className={styles.alertsSlot} data-slot="alerts" />
+      <div className={styles.alertsSlot} data-slot="alerts">
+        {totalOtherUnacknowledgedCritical > 0 ? (
+          <button
+            type="button"
+            data-figure="other-incidents-alerts"
+            className={styles.otherIncidents}
+            aria-label={t('app-shell:topBar.otherIncidentsAlert', {
+              count: totalOtherUnacknowledgedCritical,
+            })}
+            onClick={handleOtherIncidentClick}
+          >
+            <Icon name="bell-ringing" size={16} />
+            <span>{formatCount(totalOtherUnacknowledgedCritical, language)}</span>
+          </button>
+        ) : null}
+        <button
+          type="button"
+          data-figure="alerts-bell"
+          className={styles.alertsBell}
+          aria-label={t('app-shell:topBar.alertsOpen', { count: openWarnings.length })}
+          onClick={() => showView('alerts')}
+        >
+          <Icon name="bell" size={16} />
+          <span>{formatCount(openWarnings.length, language)}</span>
+        </button>
+        <SoundEnableChip />
+        <AlertMuteButton />
+      </div>
     </GlassPanel>
   );
 }

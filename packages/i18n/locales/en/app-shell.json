@@ -58,7 +58,9 @@
     "elapsed": "Elapsed",
     "coverage": "Coverage (estimate)",
     "searchers": "Searchers",
-    "unknown": "—"
+    "unknown": "—",
+    "alertsOpen": "Open alerts ({{count}} open warnings)",
+    "otherIncidentsAlert": "{{count}} unacknowledged critical alerts in other incidents"
   },
   "drone": {
     "button": "Drone view",

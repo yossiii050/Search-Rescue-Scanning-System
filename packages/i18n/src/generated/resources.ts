@@ -250,7 +250,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "elapsed": "Elapsed",
         "coverage": "Coverage (estimate)",
         "searchers": "Searchers",
-        "unknown": "—"
+        "unknown": "—",
+        "alertsOpen": "Open alerts ({{count}} open warnings)",
+        "otherIncidentsAlert": "{{count}} unacknowledged critical alerts in other incidents"
       },
       "drone": {
         "button": "Drone view",
@@ -1667,7 +1669,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "elapsed": "זמן שחלף",
         "coverage": "כיסוי (הערכה)",
         "searchers": "מחפשים",
-        "unknown": "—"
+        "unknown": "—",
+        "alertsOpen": "פתח התרעות ({{count}} אזהרות פתוחות)",
+        "otherIncidentsAlert": "{{count}} התרעות קריטיות שלא אושרו באירועים אחרים"
       },
       "drone": {
         "button": "תצוגת רחפן",

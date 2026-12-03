@@ -84,6 +84,23 @@ describe('markerOf', () => {
     );
     expect(strict?.lowAccuracyM).toBeUndefined();
   });
+
+  test('incident commander double-star badge is set only for appointments containing incident-commander (S7-26 AC 3)', () => {
+    const ic = markerOf(
+      participant(P1, {
+        pos: position(P1, 31),
+        summary: { ...summary(P1, 'IC'), appointments: ['incident-commander'] },
+      }),
+    );
+    expect(ic?.badges).toContain('commander');
+    const regular = markerOf(
+      participant(P2, {
+        pos: position(P2, 31),
+        summary: { ...summary(P2, 'Regular'), appointments: [] },
+      }),
+    );
+    expect(regular?.badges).not.toContain('commander');
+  });
 });
 
 describe('selection in the markers', () => {

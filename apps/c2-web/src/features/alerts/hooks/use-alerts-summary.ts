@@ -50,7 +50,7 @@ export function useAlertsSummary(options: UseAlertsSummaryOptions = {}): UseAler
   const mountedRef = useRef(true);
 
   const executeFetch = useCallback(() => {
-    if (!enabled || !operations) return;
+    if (!enabled || !operations || typeof operations.getAlertsSummary !== 'function') return;
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;

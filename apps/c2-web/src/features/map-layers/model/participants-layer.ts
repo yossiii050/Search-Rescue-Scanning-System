@@ -61,6 +61,7 @@ function badgesOf(participant: Participant, leaderIds: ReadonlySet<string>) {
   const roles = roleBadges({
     qualifications: participant.summary?.qualifications,
     isTeamLeader: leaderIds.has(participant.participationId),
+    isIncidentCommander: participant.summary?.appointments?.includes('incident-commander') === true,
   });
   const { shown, more } = mapBadges(roles);
   return { badges: shown, badgesMore: more };
