@@ -82,8 +82,10 @@ test('all C2 and login theme text/background token pairs meet WCAG AA 4.5:1 cont
   const c2Pairs = JSON.parse(
     read('apps', 'c2-web', 'src', 'shared', 'styles', 'contrast-pairs.json'),
   );
+  // Pairs with `over` (glass over the map) are checked by apps/c2-web `lint:contrast`, which knows the
+  // map colors; the login theme has no glass and its token parser reads hex only.
   const themePairs = [
-    ...c2Pairs,
+    ...c2Pairs.filter((pair) => !pair.over),
     { text: '--color-bg', background: '--color-accent' },
     { text: '--color-bg', background: '--color-focus' },
   ];

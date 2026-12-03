@@ -67,7 +67,17 @@ export function extractKeys(source) {
   return [...source.matchAll(KEY_CALL)].map((m) => m[2]);
 }
 
-/** A23 (part 2): referenced keys exist; resource keys are referenced (namespace `codes` is dynamic). */
+/** Turns a template key such as `app-shell:incident.rail.${view}` into a regex; each `${...}` is one segment. */
+export function dynamicKeyPattern(key) {
+  const parts = key.split(/\$\{[^}]*\}/).map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  return new RegExp(`^${parts.join('[^.:]+')}$`);
+}
+
+/**
+ * A23 (part 2): referenced keys exist; resource keys are referenced (namespace `codes` is dynamic).
+ * Template keys (`t(\`ns:key.${value}\`)`) are matched against the defined keys instead of being
+ * looked up literally: they must match at least one key, and every key they match counts as used.
+ */
 export function compareWithSource(locales, referenced) {
   const problems = [];
   const reference = Object.keys(locales)[0];
@@ -75,12 +85,22 @@ export function compareWithSource(locales, referenced) {
   for (const [ns, content] of Object.entries(locales[reference].namespaces)) {
     for (const key of flattenKeys(content)) defined.add(`${ns}:${key}`);
   }
-  const used = new Set(referenced);
-  for (const key of used)
+  const literal = new Set();
+  const dynamic = [];
+  for (const key of new Set(referenced)) {
+    if (key.includes('${')) dynamic.push({ key, pattern: dynamicKeyPattern(key) });
+    else literal.add(key);
+  }
+  for (const key of literal)
     if (!defined.has(key)) problems.push(`key used in source but not defined: ${key}`);
+  for (const { key, pattern } of dynamic)
+    if (![...defined].some((d) => pattern.test(d)))
+      problems.push(`template key matches no defined key: ${key}`);
   for (const key of defined) {
     if (key.startsWith('codes:')) continue;
-    if (!used.has(key)) problems.push(`key defined but never used: ${key}`);
+    if (literal.has(key)) continue;
+    if (dynamic.some(({ pattern }) => pattern.test(key))) continue;
+    problems.push(`key defined but never used: ${key}`);
   }
   return problems;
 }

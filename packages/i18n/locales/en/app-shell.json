@@ -22,7 +22,6 @@
   },
   "incident": {
     "panels": "Panels",
-    "backToList": "Back to incidents",
     "loading": "Loading the incident…",
     "unavailable": "The incident cannot be shown: its data is not available.",
     "mapLoading": "Loading the map…",

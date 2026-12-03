@@ -136,7 +136,6 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       },
       "incident": {
         "panels": "Panels",
-        "backToList": "Back to incidents",
         "loading": "Loading the incident…",
         "unavailable": "The incident cannot be shown: its data is not available.",
         "mapLoading": "Loading the map…",
@@ -945,8 +944,7 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "street": "Street level (simulated)",
         "pauseOrbit": "Pause orbit",
         "simulated": "Simulation only – not real imagery",
-        "keys": "Arrows: move · Shift + arrows: rotate and tilt · + / −: zoom · 0: reset",
-        "modes": "Camera modes"
+        "keys": "Arrows: move · Shift + arrows: rotate and tilt · + / −: zoom · 0: reset"
       }
     },
     "panels": {
@@ -1375,7 +1373,6 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       },
       "incident": {
         "panels": "פאנלים",
-        "backToList": "חזרה לאירועים",
         "loading": "טוען את האירוע…",
         "unavailable": "לא ניתן להציג את האירוע: הנתונים שלו אינם זמינים.",
         "mapLoading": "טוען את המפה…",
@@ -2184,8 +2181,7 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "street": "רמת רחוב (מדומה)",
         "pauseOrbit": "השהה סיבוב",
         "simulated": "סימולציה בלבד – לא תמונה אמיתית",
-        "keys": "חיצים: תנועה · Shift + חיצים: סיבוב והטיה · + / −: זום · 0: איפוס",
-        "modes": "מצבי מצלמה"
+        "keys": "חיצים: תנועה · Shift + חיצים: סיבוב והטיה · + / −: זום · 0: איפוס"
       }
     },
     "panels": {
