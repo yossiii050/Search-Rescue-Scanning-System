@@ -1,0 +1,51 @@
+{
+  "seed": 7,
+  "area": { "lat": 31.7683, "lon": 35.2137, "radiusM": 600 },
+  "samplingIntervalSec": 2,
+  "uploadIntervalSec": 5,
+  "personas": [
+    {
+      "name": "Cmdr Dana",
+      "trustLevel": "tl-qualified",
+      "appointments": ["incident-commander"],
+      "batteryPctAtJoin": 88,
+      "count": 1
+    },
+    { "name": "tl", "trustLevel": "tl-qualified", "count": 2 },
+    { "name": "Noam", "trustLevel": "trained", "count": 1 },
+    { "name": "trained", "trustLevel": "trained", "count": 8 }
+  ],
+  "field": {
+    "acceptInvitationProbability": 1,
+    "acceptAssignmentProbability": 1,
+    "answerDelaySec": 1,
+    "reportAfterSec": 40,
+    "outcomeCompletedWeight": 1,
+    "autoScan": true,
+    "ackDelaySec": 2,
+    "noAckProbability": 0,
+    "downlinkPullIntervalSec": 5,
+    "steps": [
+      { "searcher": 4, "afterSec": 60, "action": "sos", "text": "demo.sos" },
+      { "searcher": 5, "afterSec": 120, "action": "sos" },
+      { "searcher": 6, "afterSec": 120.3, "action": "sos" },
+      { "searcher": 7, "afterSec": 120.6, "action": "sos" },
+      { "searcher": 8, "afterSec": 180, "action": "subject-found", "text": "demo.subject-found" },
+      { "searcher": 9, "afterSec": 220, "action": "critical-finding", "text": "demo.critical-finding" },
+      { "searcher": 10, "afterSec": 260, "action": "sos" },
+      { "searcher": 10, "afterSec": 270, "action": "false-alarm-cancel", "cancelsStep": 7 },
+      { "searcher": 11, "afterSec": 300, "action": "go-silent", "durationSec": 90 },
+      {
+        "searcher": 12,
+        "afterSec": 330,
+        "action": "battery-drain",
+        "fromPct": 60,
+        "toPct": 5,
+        "durationSec": 120,
+        "criticalPct": 10,
+        "goSilentWhenDone": true
+      },
+      { "searcher": 2, "afterSec": 480, "action": "go-silent" }
+    ]
+  }
+}

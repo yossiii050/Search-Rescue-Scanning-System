@@ -3,8 +3,9 @@
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { generateAlertsFixture } from './alerts-scenario.js';
 import { generateFixture, serializeFixture } from './generator.js';
-import { CLI_USAGE, parseCliArgs } from './options.js';
+import { CLI_USAGE, DEFAULT_OPTIONS, parseCliArgs } from './options.js';
 
 let parsed;
 try {
@@ -21,7 +22,13 @@ if (parsed.help) {
   process.exit(0);
 }
 
-const fixture = generateFixture(parsed.options, { enforceDemoRange: true });
+const fixture =
+  parsed.scenario === 'alerts'
+    ? generateAlertsFixture({
+        ...(parsed.options.seed === DEFAULT_OPTIONS.seed ? {} : { seed: parsed.options.seed }),
+        startTime: parsed.options.startTime,
+      })
+    : generateFixture(parsed.options, { enforceDemoRange: true });
 const json = serializeFixture(fixture);
 
 if (parsed.outPath) {

@@ -136,7 +136,7 @@ public sealed class TaskAssignmentTests(InfrastructureFixture infra)
     public void The_derived_task_state_and_queue_follow_the_table_for_every_combination_of_assignment_states()
     {
         var states = new[] { "waiting", "offered", "accepted", "rejected", "reported", "ended" };
-        var engine = new AssignmentEngine(null!, null!, null!, TimeProvider.System);
+        var engine = new AssignmentEngine(null!, null!, null!, null!, null!, null!, TimeProvider.System);
         var now = DateTimeOffset.UtcNow;
         var checkedCases = 0;
         foreach (var count in new[] { 0, 1, 2, 3 })
@@ -195,7 +195,7 @@ public sealed class TaskAssignmentTests(InfrastructureFixture infra)
     [Fact]
     public void Closed_and_suspended_tasks_are_never_derived_again()
     {
-        var engine = new AssignmentEngine(null!, null!, null!, TimeProvider.System);
+        var engine = new AssignmentEngine(null!, null!, null!, null!, null!, null!, TimeProvider.System);
         foreach (var state in new[] { "closed", "suspended" })
         {
             var task = new TaskRecord { State = state };

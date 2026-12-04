@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Sar.Contracts;
 using Sar.Messaging.Outbox;
+using Sar.Operations.Alerts.Contracts;
 using Sar.Operations.EventLog.Contracts;
 using Sar.Operations.Incident.Contracts;
 using Sar.Operations.Kernel;
@@ -16,7 +17,7 @@ namespace Sar.Operations.Tasking;
 /// Tasks (FR-401, FR-402, FR-410, FR-412; ADR-0024 rules 9, 11, 13). Every change commits the task, its stream sequence, its <c>task-upserted</c>
 /// event, and its log entry in one transaction (ADR-0003 rule 2, FR-902, FR-410 AC 3).
 /// </summary>
-internal sealed partial class TaskService(TaskingDbContext db, IIncidentDirectory incidents, IIncidentService incidentService, IEventLog log, IParticipationTasking participation, ITeamDirectory teams, TimeProvider time) : ITaskService, ITaskSnapshotSource
+internal sealed partial class TaskService(TaskingDbContext db, IIncidentDirectory incidents, IIncidentService incidentService, IEventLog log, IParticipationTasking participation, ITeamDirectory teams, IAlerts alerts, IDownlink downlink, TimeProvider time) : ITaskService, ITaskSnapshotSource
 {
     public const string EventType = "sar.operations.task-upserted.v1";
     public const string UnassignedReason = "unassigned";
@@ -219,7 +220,22 @@ internal sealed partial class TaskService(TaskingDbContext db, IIncidentDirector
         record.ChangedBy = actor;
         record.ChangedAt = now;
         record.Version++;
-        return await SaveAsync(record, now, actor, LogEntryTypes.TaskClosed, LogEntryDraft.DataOf(new { cause = "c2" }), taskId, cancellationToken).ConfigureAwait(false);
+        // FR-412 AC 2: the participations that worked on the task are told it is closed.
+        var workers = new SortedSet<Guid>();
+        foreach (var assignment in await db.Assignments.AsNoTracking().Where(a => a.TaskId == taskId).ToListAsync(cancellationToken).ConfigureAwait(false))
+        {
+            if (string.Equals(assignment.AssigneeKind, "team", StringComparison.Ordinal))
+            {
+                workers.UnionWith((await participation.ListTeamMembersAsync(assignment.AssigneeId, cancellationToken).ConfigureAwait(false)).Select(m => m.ParticipationId));
+            }
+            else if (await participation.GetAsync(assignment.AssigneeId, cancellationToken).ConfigureAwait(false) is { } one && one.State is not ("checked-out" or "removed" or "rejected"))
+            {
+                workers.Add(one.ParticipationId);
+            }
+        }
+
+        return await SaveAsync(record, now, actor, LogEntryTypes.TaskClosed, LogEntryDraft.DataOf(new { cause = "c2" }), taskId, cancellationToken, null,
+            [.. workers.Select(id => new FieldNotification(record.IncidentId, id, FieldNotificationCodes.TaskClosed, TaskId: taskId))]).ConfigureAwait(false);
     }
 
     public async Task<TaskResult> SuspendAsync(Guid taskId, SuspendTaskRequest request, string actor, CancellationToken cancellationToken)
@@ -269,11 +285,11 @@ internal sealed partial class TaskService(TaskingDbContext db, IIncidentDirector
             : (record, incident, null);
     }
 
-    private async Task<TaskResult> SaveAsync(TaskRecord record, DateTimeOffset now, string actor, string logType, JsonElement data, Guid taskId, CancellationToken cancellationToken, string? text = null)
+    private async Task<TaskResult> SaveAsync(TaskRecord record, DateTimeOffset now, string actor, string logType, JsonElement data, Guid taskId, CancellationToken cancellationToken, string? text = null, IReadOnlyList<FieldNotification>? notifications = null)
     {
         try
         {
-            await CommitAsync(record, now, actor, logType, data, cancellationToken, text).ConfigureAwait(false);
+            await CommitAsync(record, now, actor, logType, data, cancellationToken, text, notifications).ConfigureAwait(false);
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -288,7 +304,7 @@ internal sealed partial class TaskService(TaskingDbContext db, IIncidentDirector
     private async Task<IncidentTask> ToTaskAsync(TaskRecord record, CancellationToken cancellationToken) =>
         ToTask(record, await db.Assignments.AsNoTracking().Where(a => a.TaskId == record.Id).OrderBy(a => a.AssignedAt).ThenBy(a => a.Id).ToListAsync(cancellationToken).ConfigureAwait(false));
 
-    private async Task CommitAsync(TaskRecord record, DateTimeOffset now, string actor, string logType, JsonElement data, CancellationToken cancellationToken, string? text = null)
+    private async Task CommitAsync(TaskRecord record, DateTimeOffset now, string actor, string logType, JsonElement data, CancellationToken cancellationToken, string? text = null, IReadOnlyList<FieldNotification>? notifications = null)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
         var seq = await OperationsSequence.NextAsync(db, record.IncidentId, cancellationToken).ConfigureAwait(false);
@@ -296,6 +312,11 @@ internal sealed partial class TaskService(TaskingDbContext db, IIncidentDirector
         db.AddToOutbox(UpdatedEvent(record, assignments, seq, now), time);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         await log.AppendAsync(db, new LogEntryDraft(record.IncidentId, actor, logType, [new LogRef { Kind = "task", Id = record.Id }], data, text), cancellationToken).ConfigureAwait(false);
+        foreach (var notification in notifications ?? [])
+        {
+            await downlink.NotifyAsync(db, notification, now, cancellationToken).ConfigureAwait(false);
+        }
+
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
     }
 

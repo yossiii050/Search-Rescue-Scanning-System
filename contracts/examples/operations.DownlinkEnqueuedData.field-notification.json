@@ -1,0 +1,18 @@
+{
+  "participationId": "3a1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e21",
+  "message": {
+    "recipientSeq": 4,
+    "messageId": "c1b2c3d4-0000-4000-8000-000000000011",
+    "createdAt": "2026-12-03T09:02:00.000Z",
+    "requiresAck": false,
+    "type": "field-notification",
+    "payload": {
+      "code": "team-invitation",
+      "refs": {
+        "teamId": "7b1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e31",
+        "invitationId": "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e41"
+      },
+      "data": {}
+    }
+  }
+}

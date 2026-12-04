@@ -497,3 +497,20 @@ describe('MockFeed health and server clock offset (ICD-002 §6, D3)', () => {
     });
   });
 });
+
+describe('Sprint 7 alerts scenario (S7-02 AC 2)', () => {
+  test('the recorded alerts fixture is a valid contract and plays without errors', async () => {
+    const raw = readRepoJson('tools/fixture-gen/samples/alerts.fixture.json');
+    expect(validateFixture(raw).ok).toBe(true);
+    const fixture = parseFixture(raw);
+    const { clock, feed, delivered, record } = timed(fixture);
+    feed.subscribe(record);
+    await feed.describe();
+    clock.advance(130_000);
+    const types = new Set(delivered.map((d) => d.type));
+    expect(types).toContain('alert.upserted.v1');
+    expect(types).toContain('broadcast.upserted.v1');
+    expect(types).toContain('alerts.summary-changed.v1');
+    expect(delivered.length).toBe(fixture.messages.length);
+  });
+});

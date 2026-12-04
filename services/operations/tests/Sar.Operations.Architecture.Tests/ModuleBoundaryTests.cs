@@ -6,7 +6,7 @@ namespace Sar.Operations.Architecture.Tests;
 public sealed class ModuleBoundaryTests
 {
     private static readonly string[] AllowedForParticipation =
-        ["Sar.Operations.Incident.Contracts", "Sar.Operations.EventLog.Contracts", "Sar.Operations.Participation.Contracts", "Sar.Operations.Kernel", "Sar.Contracts", "Sar.Hosting", "Sar.Messaging", "Sar.Messaging.Outbox", "Sar.Authorization"];
+        ["Sar.Operations.Alerts.Contracts", "Sar.Operations.Incident.Contracts", "Sar.Operations.EventLog.Contracts", "Sar.Operations.Participation.Contracts", "Sar.Operations.Kernel", "Sar.Contracts", "Sar.Hosting", "Sar.Messaging", "Sar.Messaging.Outbox", "Sar.Authorization"];
 
     private static string Src(string project) => Path.Combine(ModuleBoundaryRules.ServiceRoot(), "src", project);
 
@@ -136,7 +136,7 @@ public sealed class ModuleBoundaryTests
     // ---- S6-04 AC 6: the Tasking module (ADR-0024 rule 1, ADR-0002 rule 3) ----
 
     private static readonly string[] AllowedForTasking =
-        ["Sar.Operations.Incident.Contracts", "Sar.Operations.EventLog.Contracts", "Sar.Operations.Participation.Contracts", "Sar.Operations.Tasking.Contracts", "Sar.Operations.Kernel", "Sar.Contracts", "Sar.Hosting", "Sar.Messaging", "Sar.Messaging.Outbox", "Sar.Authorization"];
+        ["Sar.Operations.Alerts.Contracts", "Sar.Operations.Incident.Contracts", "Sar.Operations.EventLog.Contracts", "Sar.Operations.Participation.Contracts", "Sar.Operations.Tasking.Contracts", "Sar.Operations.Kernel", "Sar.Contracts", "Sar.Hosting", "Sar.Messaging", "Sar.Messaging.Outbox", "Sar.Authorization"];
 
     [Fact]
     public void Tasking_project_references_only_the_public_contracts_of_the_other_modules()
@@ -202,6 +202,78 @@ public sealed class ModuleBoundaryTests
             var references = ModuleBoundaryRules.ProjectReferences(File.ReadAllText(Path.Combine(Src(project), $"{project}.csproj")));
 
             Assert.DoesNotContain("Sar.Operations.Tasking", references);
+        }
+    }
+
+    // ---- S7-03 AC 6: the Alerts module (ADR-0025 rule 1, ADR-0002 rule 3) ----
+
+    private static readonly string[] AllowedForAlerts =
+        ["Sar.Operations.Participation.Contracts", "Sar.Operations.Tasking.Contracts", "Sar.Operations.Incident.Contracts", "Sar.Operations.EventLog.Contracts", "Sar.Operations.Alerts.Contracts", "Sar.Operations.Kernel", "Sar.Contracts", "Sar.Hosting", "Sar.Messaging", "Sar.Messaging.Outbox", "Sar.Authorization"];
+
+    [Fact]
+    public void Alerts_project_references_only_the_public_contracts_of_the_other_modules()
+    {
+        var references = ModuleBoundaryRules.ProjectReferences(File.ReadAllText(Path.Combine(Src("Sar.Operations.Alerts"), "Sar.Operations.Alerts.csproj")));
+
+        Assert.All(references, r => Assert.Contains(r, AllowedForAlerts));
+        Assert.DoesNotContain("Sar.Operations.Api", references);
+    }
+
+    [Fact]
+    public void Alerts_assembly_references_no_other_module_implementation()
+    {
+        var referenced = typeof(Sar.Operations.Alerts.AlertsModule).Assembly.GetReferencedAssemblies().Select(a => a.Name).ToList();
+
+        foreach (var module in new[] { "Incident", "Participation", "Tasking", "Subject", "EventLog" })
+        {
+            Assert.DoesNotContain($"Sar.Operations.{module}", referenced);
+        }
+    }
+
+    private static readonly string[] ForbiddenInAlerts = ["ParticipationDbContext", "TaskingDbContext", "TeamRecord", "TaskRecord", "\"participation.", "FROM participation", "FROM tasking", "JOIN participation", "JOIN tasking"];
+
+    [Fact]
+    public void Alerts_source_never_names_another_modules_types_or_tables()
+    {
+        var violations = SourceFiles("Sar.Operations.Alerts")
+            .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}Migrations{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+            .SelectMany(f => ModuleBoundaryRules.SourceViolations(File.ReadAllText(f)).Select(v => $"{Path.GetFileName(f)}: {v}")
+                .Concat(ForbiddenInAlerts
+                    .Where(forbidden => File.ReadAllText(f).Contains(forbidden, StringComparison.Ordinal))
+                    .Select(forbidden => $"{Path.GetFileName(f)}: names '{forbidden}'")))
+            .ToList();
+
+        Assert.Empty(violations);
+    }
+
+    [Fact]
+    public void Alerts_database_models_map_only_their_own_schema()
+    {
+        var contexts = ModuleBoundaryRules.DbContextTypes(typeof(Sar.Operations.Alerts.AlertsModule).Assembly).ToList();
+        Assert.NotEmpty(contexts);
+        var violations = new List<string>();
+        foreach (var type in contexts)
+        {
+            var builder = (DbContextOptionsBuilder)Activator.CreateInstance(typeof(DbContextOptionsBuilder<>).MakeGenericType(type))!;
+            builder.UseNpgsql("Host=none");
+            using var context = (DbContext)Activator.CreateInstance(type, builder.Options)!;
+            violations.AddRange(ModuleBoundaryRules.ModelViolations(context, "incident"));
+            violations.AddRange(ModuleBoundaryRules.ModelViolations(context, "participation"));
+            violations.AddRange(ModuleBoundaryRules.ModelViolations(context, "tasking"));
+            Assert.All(context.Model.GetEntityTypes(), e => Assert.Equal("alerts", e.GetSchema()));
+        }
+
+        Assert.Empty(violations);
+    }
+
+    [Fact]
+    public void Other_modules_and_the_kernel_reach_alerts_only_through_its_public_contracts()
+    {
+        foreach (var project in new[] { "Sar.Operations.Incident", "Sar.Operations.Incident.Contracts", "Sar.Operations.Kernel", "Sar.Operations.Participation", "Sar.Operations.Participation.Contracts", "Sar.Operations.EventLog", "Sar.Operations.Subject", "Sar.Operations.Tasking" })
+        {
+            var references = ModuleBoundaryRules.ProjectReferences(File.ReadAllText(Path.Combine(Src(project), $"{project}.csproj")));
+
+            Assert.DoesNotContain("Sar.Operations.Alerts", references);
         }
     }
 

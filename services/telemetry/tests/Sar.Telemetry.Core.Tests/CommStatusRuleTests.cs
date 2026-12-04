@@ -19,6 +19,14 @@ public sealed class CommStatusRuleTests
     public void Status_follows_the_silence_since_the_latest_data(double silenceSec, string expected) =>
         Assert.Equal(expected, CommStatusRule.Classify(T0.AddSeconds(silenceSec), T0, Settings));
 
+    [Theory]
+    [InlineData(10, "ok")]
+    [InlineData(16, "no-comms")]
+    [InlineData(600, "no-comms")]
+    [InlineData(601, "probably-battery-depleted")]
+    public void Silence_after_a_battery_critical_event_is_probably_battery_depleted_instead_of_lost_contact(double silenceSec, string expected) =>
+        Assert.Equal(expected, CommStatusRule.Classify(T0.AddSeconds(silenceSec), T0, Settings, batteryCritical: true));
+
     [Fact]
     public void Thresholds_come_from_the_incident_settings()
     {

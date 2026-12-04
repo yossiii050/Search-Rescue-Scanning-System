@@ -37,6 +37,9 @@ public static class TelemetryInfrastructure
         services.AddScoped<ITelemetryReadModel, EfReadModel>();
         services.AddScoped<OperationsProjector>();
         services.AddScoped<IBatchIngestion, BatchIngestion>();
+        services.AddScoped<IPriorityIngestion, PriorityIngestion>();
+        services.AddScoped<IDownlinkStore, DownlinkStore>();
+        services.AddScoped<DownlinkProjector>();
         services.AddScoped<ITelemetrySnapshot, TelemetrySnapshotService>();
         services.AddScoped<CommStatusEvaluator>();
         services.AddHostedService<CommStatusMonitor>();
@@ -45,6 +48,7 @@ public static class TelemetryInfrastructure
         services.AddHostedService<MigrateOnStartupService>();
         services.AddHostedService<StreamBootstrap>();
         services.AddHostedService<OperationsConsumer>();
+        services.AddHostedService<DownlinkConsumer>();
         services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database", tags: [HealthEndpointExtensions.ReadyTag]);
         return services;
     }

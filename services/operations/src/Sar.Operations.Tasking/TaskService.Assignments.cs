@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Sar.Contracts;
+using Sar.Operations.Alerts.Contracts;
 using Sar.Operations.EventLog.Contracts;
 using Sar.Operations.Incident.Contracts;
 using Sar.Operations.Participation.Contracts;
@@ -93,8 +94,12 @@ internal sealed partial class TaskService
         {
             engine.Derive(record, assignments, now);
             engine.Touch(record);
+            if (created.State == AssignmentStates.Offered)
+            {
+                await engine.QueueOfferedAsync(created, record, cancellationToken).ConfigureAwait(false);
+            }
+
             engine.AddLog(new LogEntryDraft(record.IncidentId, actor, LogEntryTypes.TaskAssigned, [AssignmentEngine.TaskRef(taskId), AssignmentEngine.AssigneeRef(created)], AssignmentEngine.Data(new { assignmentId = created.Id, state = created.State })));
-            await Task.CompletedTask.ConfigureAwait(false);
         }, cancellationToken).ConfigureAwait(false);
     }
 
@@ -160,8 +165,24 @@ internal sealed partial class TaskService
 
             engine.Touch(record);
             engine.Derive(record, await engine.AssignmentsOfAsync(record.Id, cancellationToken).ConfigureAwait(false), now);
+            engine.AddAlert(AssignmentAlert(assignment, record, request.Accept ? AlertTypes.AssignmentAccepted : AlertTypes.AssignmentRejected, actor, now, new { assignmentId }, request.Accept ? null : reason));
             engine.AddLog(new LogEntryDraft(record.IncidentId, actor, LogEntryTypes.AssignmentAnswered, [AssignmentEngine.TaskRef(record.Id), AssignmentEngine.AssigneeRef(assignment)], AssignmentEngine.Data(new { assignmentId, accepted = request.Accept }), reason));
         }, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<TaskResult?> ReportCheckOutOutcomeAsync(Guid participationId, string outcome, string? reason, string actor, CancellationToken cancellationToken)
+    {
+        var assignment = await db.Assignments.AsNoTracking()
+            .FirstOrDefaultAsync(a => a.AssigneeKind == "participation" && a.AssigneeId == participationId && a.State == AssignmentStates.Accepted, cancellationToken).ConfigureAwait(false);
+        if (assignment is null)
+        {
+            return null;
+        }
+
+        var task = await db.Tasks.AsNoTracking().SingleAsync(t => t.Id == assignment.TaskId, cancellationToken).ConfigureAwait(false);
+        // FR-408 AC 1 asks for a reason unless the work was completed; a check-out without one carries the code of its origin.
+        var effectiveReason = string.IsNullOrWhiteSpace(reason) && !string.Equals(outcome, AssignmentEngine.OutcomeCompleted, StringComparison.Ordinal) ? "check-out" : reason;
+        return await ReportOutcomeAsync(assignment.Id, new ReportOutcomeRequest { Outcome = outcome, Reason = effectiveReason, ExpectedVersion = task.Version }, actor, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<TaskResult> ReportOutcomeAsync(Guid assignmentId, ReportOutcomeRequest request, string actor, CancellationToken cancellationToken)
@@ -202,10 +223,18 @@ internal sealed partial class TaskService
             await engine.ReleaseAsync(assignment, record.Id, actor, now, null, cancellationToken).ConfigureAwait(false);
             engine.Touch(record);
             engine.Derive(record, await engine.AssignmentsOfAsync(record.Id, cancellationToken).ConfigureAwait(false), now);
+            engine.AddAlert(AssignmentAlert(assignment, record, AlertTypes.TaskOutcomeReported, actor, now, covered is null ? new { assignmentId, outcome = request.Outcome } : new { assignmentId, outcome = request.Outcome, coveredPct = covered }, null));
             engine.AddLog(new LogEntryDraft(record.IncidentId, actor, LogEntryTypes.AssignmentOutcomeReported, [AssignmentEngine.TaskRef(record.Id), AssignmentEngine.AssigneeRef(assignment)],
                 AssignmentEngine.Data(new { assignmentId, outcome = request.Outcome, coveredPct = covered }), reason));
         }, cancellationToken).ConfigureAwait(false);
     }
+
+    /// <summary>An Info alert about an assignment (ICD-004 section 1.18): the participation or team of the assignee, the task, codes in <c>data</c>, the rejection reason in <c>text</c>.</summary>
+    private static RaiseAlert AssignmentAlert(AssignmentRecord assignment, TaskRecord task, string type, string actor, DateTimeOffset now, object data, string? text) =>
+        new(task.IncidentId, type, actor, now,
+            ParticipationId: string.Equals(assignment.AssigneeKind, "participation", StringComparison.Ordinal) ? assignment.AssigneeId : null,
+            TeamId: string.Equals(assignment.AssigneeKind, "team", StringComparison.Ordinal) ? assignment.AssigneeId : null,
+            TaskId: task.Id, Text: text, Data: LogEntryDraft.DataOf(data));
 
     private async Task<TaskResult> SuspendCoreAsync(TaskRecord record, string? reason, string actor, CancellationToken cancellationToken)
     {
@@ -224,6 +253,7 @@ internal sealed partial class TaskService
             record.QueueReason = null;
             record.QueueSince = null;
             engine.Touch(record);
+            engine.QueueTaskState(record, FieldNotificationCodes.TaskSuspended); // FR-412 AC 2
             engine.AddLog(new LogEntryDraft(record.IncidentId, actor, LogEntryTypes.TaskSuspended, [AssignmentEngine.TaskRef(record.Id)], AssignmentEngine.Data(new { cause = "c2" }), reason));
         }, cancellationToken).ConfigureAwait(false);
     }
@@ -243,7 +273,7 @@ internal sealed partial class TaskService
     /// <summary>One transaction for an assignment command: the engine mutates, then the changed tasks, their events, and the log entries are written together (FR-902).</summary>
     private async Task<TaskResult> RunAsync(TaskRecord record, string actor, DateTimeOffset now, Guid taskId, Func<AssignmentEngine, Task> mutate, CancellationToken cancellationToken)
     {
-        var engine = new AssignmentEngine(db, participation, log, time);
+        var engine = new AssignmentEngine(db, participation, log, alerts, downlink, teams, time);
         try
         {
             await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);

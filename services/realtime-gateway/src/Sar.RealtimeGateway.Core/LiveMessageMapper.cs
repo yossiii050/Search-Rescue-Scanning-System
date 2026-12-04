@@ -18,6 +18,9 @@ public static class ConsumedEvents
     public const string LogEntryAppended = "sar.operations.log-entry-appended.v1";
     public const string TeamUpserted = "sar.operations.team-upserted.v1";
     public const string TaskUpserted = "sar.operations.task-upserted.v1";
+    public const string AlertUpserted = "sar.operations.alert-upserted.v1";
+    public const string BroadcastUpserted = "sar.operations.broadcast-upserted.v1";
+    public const string DownlinkEnqueued = "sar.operations.downlink-enqueued.v1";
     public const string CoverageUpdated = "sar.coverage.updated.v1";
     public const string CoverageGapsUpdated = "sar.coverage.gaps-updated.v1";
 
@@ -33,7 +36,12 @@ public static class ConsumedEvents
         "sar.operations.subject-upserted.*", "sar.operations.reference-point-upserted.*", "sar.operations.log-entry-appended.*",
         // Sprint 6 (ICD-004 v0.5): teams and tasks.
         "sar.operations.team-upserted.*", "sar.operations.task-upserted.*",
+        // Sprint 7 (ICD-004 v0.6): alerts and broadcasts. `downlink-enqueued` has no stream sequence and is read by the field push consumer.
+        "sar.operations.alert-upserted.*", "sar.operations.broadcast-upserted.*",
     ];
+
+    /// <summary>The subject of the downlink messages pushed on <c>/hubs/field</c> (ICD-004 section 2.13).</summary>
+    public static IReadOnlyList<string> DownlinkSubjects { get; } = ["sar.operations.downlink-enqueued.*"];
 
     /// <summary>Subjects of the <c>COVERAGE</c> stream the gateway reads (ICD-003 sections 3.6 and 3.7).</summary>
     public static IReadOnlyList<string> CoverageSubjects { get; } = ["sar.coverage.updated.*", "sar.coverage.gaps-updated.*"];
@@ -42,7 +50,7 @@ public static class ConsumedEvents
     public static string? StreamOf(string type) => type switch
     {
         ReportsAccepted or CommStatusChanged or SourceFlagged => LiveStreams.Telemetry,
-        IncidentUpdated or ParticipationUpserted or SubjectUpserted or ReferencePointUpserted or LogEntryAppended or TeamUpserted or TaskUpserted => LiveStreams.Operations,
+        IncidentUpdated or ParticipationUpserted or SubjectUpserted or ReferencePointUpserted or LogEntryAppended or TeamUpserted or TaskUpserted or AlertUpserted or BroadcastUpserted => LiveStreams.Operations,
         CoverageUpdated or CoverageGapsUpdated => LiveStreams.Coverage,
         _ => null,
     };
@@ -125,6 +133,7 @@ public static class LiveMessageMapper
                 IsSimulated = data.IsSimulated,
                 TaskId = data.TaskId,
                 Qualifications = data.Qualifications ?? [], // v0.7: codes are broadcast (FR-308 AC 2); the note of accountedFor never reaches the event
+                Appointments = data.Appointments ?? [], // v0.8: the Incident Commander badge (ADR-0025 rule 19)
                 EndReason = data.EndReason,
                 IsAccountedFor = data.AccountedFor is null ? null : true,
                 Version = data.Version,
@@ -167,6 +176,46 @@ public static class LiveMessageMapper
         Seq = seq,
         Time = now,
         Data = Read<IncidentTask>(envelope),
+    };
+
+    /// <summary>Sprint 7 (ICD-002 sections 5.14, 5.15): read into the contract type, so nothing outside the contract passes the gateway.</summary>
+    public static LiveMessageAlertUpserted AlertUpserted(EventEnvelope envelope, long seq, DateTimeOffset now) => new()
+    {
+        IncidentId = envelope.IncidentId,
+        Seq = seq,
+        Time = now,
+        Data = Read<Alert>(envelope),
+    };
+
+    public static LiveMessageBroadcastUpserted BroadcastUpserted(EventEnvelope envelope, long seq, DateTimeOffset now) => new()
+    {
+        IncidentId = envelope.IncidentId,
+        Seq = seq,
+        Time = now,
+        Data = Read<Broadcast>(envelope),
+    };
+
+    /// <summary>The control hint of ICD-002 section 5.16: no sequence, no alert content.</summary>
+    public static LiveMessageAlertsSummaryChanged AlertsSummaryChanged(Guid incidentId, DateTimeOffset now) => new()
+    {
+        IncidentId = incidentId,
+        Time = now,
+        Data = new AlertsSummaryChangedData { IncidentId = incidentId },
+    };
+
+    /// <summary>The alert type whose recipients need <c>alerts.subjectfound.receive</c> (ICD-002 section 2.2 rule 6, FR-809 AC 1).</summary>
+    public const string SubjectFoundAlertType = "subject-found";
+
+    /// <summary>True for a message that only some <c>c2.view</c> connections receive: a log entry (<c>log.view</c>) and a subject-found alert.</summary>
+    public static bool IsRecipientRestricted(AnyLiveMessage message) =>
+        message is LiveMessageLogEntryAdded or LiveMessageAlertUpserted { Data.Type: SubjectFoundAlertType };
+
+    /// <summary>True when a message may have changed the number of unacknowledged Critical alerts of its incident (ICD-002 section 5.16).</summary>
+    public static bool ChangesAlertSummary(AnyLiveMessage message) => message switch
+    {
+        LiveMessageAlertUpserted m => string.Equals(m.Data.Level, "critical", StringComparison.Ordinal),
+        LiveMessageIncidentUpdated m => string.Equals(m.Data.State, "closed", StringComparison.Ordinal),
+        _ => false,
     };
 
     /// <summary>The log entry; its recipients are the holders of <c>log.view</c> only (ICD-002 section 2.2 rule 6, FR-906).</summary>

@@ -21,6 +21,17 @@ internal static class TelemetryEndpoints
             .DeclareCapability(Capabilities.ScanOperate)
             .DeclareCapability(Capabilities.SimulationManage);
 
+        // Priority channel and downlink (ICD-001 sections 3 and 4): the same callers as the routine upload, checked against the participation.
+        endpoints.MapPost("/v1/telemetry/priority-events", UploadPriorityEventAsync)
+            .DeclareCapability(Capabilities.ScanOperate)
+            .DeclareCapability(Capabilities.SimulationManage);
+        endpoints.MapGet("/v1/telemetry/downlink", PullDownlinkAsync)
+            .DeclareCapability(Capabilities.ScanOperate)
+            .DeclareCapability(Capabilities.SimulationManage);
+        endpoints.MapPost("/v1/telemetry/downlink/ack", AcknowledgeDownlinkAsync)
+            .DeclareCapability(Capabilities.ScanOperate)
+            .DeclareCapability(Capabilities.SimulationManage);
+
         // GET telemetry snapshot (ICD-002 section 4).
         endpoints.MapGet("/v1/c2/incidents/{incidentId:guid}/telemetry-snapshot", GetSnapshotAsync).RequireCapability(Capabilities.C2View);
         return endpoints;
@@ -95,6 +106,157 @@ internal static class TelemetryEndpoints
         }
     }
 
+    private static async Task<IResult> UploadPriorityEventAsync(
+        HttpContext http,
+        ITelemetryReadModel readModel,
+        IPriorityIngestion ingestion,
+        ICapabilityEvaluator evaluator,
+        CancellationToken cancellationToken)
+    {
+        if (!HoldsAnyUploadCapability(http, evaluator))
+        {
+            return CapabilityGuard.Check(http, Capabilities.ScanOperate, IncidentScope.None) ?? Problem(403, DenyReasons.CapabilityMissing);
+        }
+
+        var body = await ReadBodyAsync(http, cancellationToken, TelemetryReasonCodes.EventSchemaInvalid).ConfigureAwait(false);
+        if (body.Error is { } readError)
+        {
+            return readError;
+        }
+
+        if (!ContractValidator.IsValidPriorityEvent(body.Json!) || ReadPriorityEvent(body.Json!) is not { } input)
+        {
+            return Problem(400, TelemetryReasonCodes.EventSchemaInvalid);
+        }
+
+        var resolved = await ResolveAsync(http, readModel, input.ParticipationId, cancellationToken).ConfigureAwait(false);
+        if (resolved.Denied is { } denied)
+        {
+            return denied;
+        }
+
+        var settings = await readModel.GetSettingsAsync(resolved.Participation!.IncidentId, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var result = await ingestion.IngestAsync(input, resolved.Participation, settings, cancellationToken).ConfigureAwait(false);
+            return Results.Json(result, ContractJson.Options, statusCode: StatusCodes.Status202Accepted);
+        }
+        catch (EventIdConflictException)
+        {
+            return Problem(409, TelemetryReasonCodes.EventIdConflict);
+        }
+    }
+
+    private static async Task<IResult> PullDownlinkAsync(
+        HttpContext http,
+        Guid? participationId,
+        long? afterSeq,
+        ITelemetryReadModel readModel,
+        IDownlinkStore store,
+        ICapabilityEvaluator evaluator,
+        CancellationToken cancellationToken)
+    {
+        if (!HoldsAnyUploadCapability(http, evaluator))
+        {
+            return CapabilityGuard.Check(http, Capabilities.ScanOperate, IncidentScope.None) ?? Problem(403, DenyReasons.CapabilityMissing);
+        }
+
+        // Bound as optional so that the capability check above (401, 403) comes before a missing parameter (400).
+        if (participationId is not { } id || afterSeq is < 0)
+        {
+            return Problem(400, TelemetryReasonCodes.DownlinkAckInvalid);
+        }
+
+        var resolved = await ResolveAsync(http, readModel, id, cancellationToken).ConfigureAwait(false);
+        if (resolved.Denied is { } denied)
+        {
+            return denied;
+        }
+
+        var messages = await store.PendingAsync(id, afterSeq, cancellationToken).ConfigureAwait(false);
+        return Results.Json(DownlinkResponse.Create(resolved.Participation!, resolved.Incident, messages), ContractJson.Options);
+    }
+
+    private static async Task<IResult> AcknowledgeDownlinkAsync(
+        HttpContext http,
+        ITelemetryReadModel readModel,
+        IDownlinkStore store,
+        ICapabilityEvaluator evaluator,
+        CancellationToken cancellationToken)
+    {
+        if (!HoldsAnyUploadCapability(http, evaluator))
+        {
+            return CapabilityGuard.Check(http, Capabilities.ScanOperate, IncidentScope.None) ?? Problem(403, DenyReasons.CapabilityMissing);
+        }
+
+        var body = await ReadBodyAsync(http, cancellationToken, TelemetryReasonCodes.DownlinkAckInvalid).ConfigureAwait(false);
+        if (body.Error is { } readError)
+        {
+            return readError;
+        }
+
+        var ack = ContractValidator.IsValidDownlinkAck(body.Json!) ? body.Json!.Deserialize<DownlinkAck>(ContractJson.Options) : null;
+        if (ack is null)
+        {
+            return Problem(400, TelemetryReasonCodes.DownlinkAckInvalid);
+        }
+
+        var resolved = await ResolveAsync(http, readModel, ack.ParticipationId, cancellationToken).ConfigureAwait(false);
+        if (resolved.Denied is { } denied)
+        {
+            return denied;
+        }
+
+        try
+        {
+            await store.AcknowledgeAsync(ack, resolved.Participation!.IncidentId, cancellationToken).ConfigureAwait(false);
+            return Results.NoContent();
+        }
+        catch (DownlinkAckException)
+        {
+            return Problem(400, TelemetryReasonCodes.DownlinkAckInvalid);
+        }
+    }
+
+    /// <summary>The participation of the request, authorized like a routine upload (ICD-001 section 2.3 rules 1 and 3).</summary>
+    private static async Task<(ParticipationReadModel? Participation, IncidentReadModel? Incident, IResult? Denied)> ResolveAsync(
+        HttpContext http,
+        ITelemetryReadModel readModel,
+        Guid participationId,
+        CancellationToken cancellationToken)
+    {
+        var participation = await readModel.FindParticipationAsync(participationId, cancellationToken).ConfigureAwait(false);
+        if (participation is null)
+        {
+            return (null, null, Problem(404, TelemetryReasonCodes.ParticipationNotFound));
+        }
+
+        var incident = await readModel.FindIncidentAsync(participation.IncidentId, cancellationToken).ConfigureAwait(false);
+        return (participation, incident, Authorize(http, participation, incident));
+    }
+
+    /// <summary>Reads a schema-valid priority event; the type-specific payload is kept as sent.</summary>
+    private static PriorityEventInput? ReadPriorityEvent(JsonNode body)
+    {
+        try
+        {
+            return new PriorityEventInput(
+                body["eventId"]!.GetValue<Guid>(),
+                body["participationId"]!.GetValue<Guid>(),
+                body["sourceId"]!.GetValue<string>(),
+                body["sourceType"]!.GetValue<string>(),
+                body["deviceTime"].Deserialize<DateTimeOffset>(ContractJson.Options),
+                body["position"] is { } position ? position.Deserialize<PriorityPosition>(ContractJson.Options) : null,
+                body["batteryPct"]?.GetValue<double>(),
+                body["type"]!.GetValue<string>(),
+                body["payload"] is { } payload ? payload.Deserialize<JsonElement>() : null);
+        }
+        catch (Exception error) when (error is JsonException or InvalidOperationException or FormatException or NullReferenceException)
+        {
+            return null;
+        }
+    }
+
     private static bool HoldsAnyUploadCapability(HttpContext http, ICapabilityEvaluator evaluator)
     {
         foreach (var capability in new[] { Capabilities.ScanOperate, Capabilities.SimulationManage })
@@ -130,7 +292,7 @@ internal static class TelemetryEndpoints
             : Problem(403, TelemetryReasonCodes.ParticipationNotOwned);
     }
 
-    private static async Task<(JsonNode? Json, IResult? Error)> ReadBodyAsync(HttpContext http, CancellationToken cancellationToken)
+    private static async Task<(JsonNode? Json, IResult? Error)> ReadBodyAsync(HttpContext http, CancellationToken cancellationToken, string invalidReason = TelemetryReasonCodes.BatchSchemaInvalid)
     {
         if (http.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } limit)
         {
@@ -156,7 +318,7 @@ internal static class TelemetryEndpoints
 
             buffer.Position = 0;
             var node = await JsonNode.ParseAsync(buffer, cancellationToken: cancellationToken).ConfigureAwait(false);
-            return node is JsonObject ? (node, null) : (null, Problem(400, TelemetryReasonCodes.BatchSchemaInvalid));
+            return node is JsonObject ? (node, null) : (null, Problem(400, invalidReason));
         }
         catch (BadHttpRequestException error) when (error.StatusCode == StatusCodes.Status413PayloadTooLarge)
         {
@@ -164,7 +326,7 @@ internal static class TelemetryEndpoints
         }
         catch (Exception error) when (error is JsonException or InvalidDataException or BadHttpRequestException)
         {
-            return (null, Problem(400, TelemetryReasonCodes.BatchSchemaInvalid));
+            return (null, Problem(400, invalidReason));
         }
     }
 

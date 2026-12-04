@@ -89,7 +89,12 @@ public sealed class EdgeGatewayRoutingTests
         {
             "operations-assignments-api", "operations-tasks-api", "operations-team-invitations-api", "operations-teams-api",
         };
-        Assert.Equal(expected, actual.Where(route => !identityAndAuthRouteIds.Contains(route.RouteId) && !sprint5RouteIds.Contains(route.RouteId) && !sprint6RouteIds.Contains(route.RouteId)).ToArray());
+        // S7-09 adds the alert routes and the field hub; every earlier route is unchanged.
+        var sprint7RouteIds = new[] { "field-hub", "operations-alerts-api", "operations-c2-alerts-api" };
+        Assert.Equal(expected, actual.Where(route => !identityAndAuthRouteIds.Contains(route.RouteId) && !sprint5RouteIds.Contains(route.RouteId) && !sprint6RouteIds.Contains(route.RouteId) && !sprint7RouteIds.Contains(route.RouteId)).ToArray());
+        Assert.Equal(
+            sprint7RouteIds.Order(StringComparer.Ordinal).ToArray(),
+            actual.Select(route => route.RouteId).Where(sprint7RouteIds.Contains).ToArray());
         Assert.Equal(
             sprint6RouteIds.Order(StringComparer.Ordinal).ToArray(),
             actual.Select(route => route.RouteId).Where(sprint6RouteIds.Contains).ToArray());
@@ -130,6 +135,36 @@ public sealed class EdgeGatewayRoutingTests
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("identity", body.GetProperty("upstream").GetString());
+        Assert.Equal(method, body.GetProperty("method").GetString());
+        Assert.Equal("Bearer header.payload.signature", body.GetProperty("authorization").GetString());
+        Assert.Equal(pathAndQuery, body.GetProperty("path").GetString() + body.GetProperty("query").GetString());
+    }
+
+    /// <summary>S7-09 AC 1: the Sprint 7 routes (alerts, priority events, downlink, field hub) pass the bearer token unchanged to their upstream.</summary>
+    [Theory]
+    [InlineData("POST", "/v1/alerts/44444444-4444-4444-8444-444444444444/acknowledge", "operations")]
+    [InlineData("POST", "/v1/alerts/44444444-4444-4444-8444-444444444444/handle", "operations")]
+    [InlineData("POST", "/v1/alerts/44444444-4444-4444-8444-444444444444/resolve-sos", "operations")]
+    [InlineData("POST", "/v1/alerts/44444444-4444-4444-8444-444444444444/verification", "operations")]
+    [InlineData("POST", "/v1/alerts/44444444-4444-4444-8444-444444444444/report-text", "operations")]
+    [InlineData("GET", "/v1/c2/alerts/summary", "operations")]
+    [InlineData("POST", $"/v1/incidents/{IncidentId}/broadcasts", "operations")]
+    [InlineData("POST", "/v1/telemetry/priority-events", "telemetry")]
+    [InlineData("GET", $"/v1/telemetry/downlink?participationId={ParticipationId}&afterSeq=3", "telemetry")]
+    [InlineData("POST", "/v1/telemetry/downlink/ack", "telemetry")]
+    [InlineData("POST", "/hubs/field/negotiate?negotiateVersion=1", "realtime-gateway")]
+    public async Task Sprint_7_routes_reach_their_upstream_with_the_authorization_header_unchanged(string method, string pathAndQuery, string expectedUpstream)
+    {
+        await using var harness = await EdgeGatewayTestHarness.StartAsync();
+        using var client = harness.CreateHttpClient();
+        using var request = new HttpRequestMessage(new HttpMethod(method), pathAndQuery);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", "header.payload.signature");
+
+        using var response = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(expectedUpstream, body.GetProperty("upstream").GetString());
         Assert.Equal(method, body.GetProperty("method").GetString());
         Assert.Equal("Bearer header.payload.signature", body.GetProperty("authorization").GetString());
         Assert.Equal(pathAndQuery, body.GetProperty("path").GetString() + body.GetProperty("query").GetString());

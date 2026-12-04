@@ -74,6 +74,12 @@ channels:
         $ref: '#/components/messages/TeamUpserted'
       taskUpserted:
         $ref: '#/components/messages/TaskUpserted'
+      alertUpserted:
+        $ref: '#/components/messages/AlertUpserted'
+      broadcastUpserted:
+        $ref: '#/components/messages/BroadcastUpserted'
+      alertsSummaryChanged:
+        $ref: '#/components/messages/AlertsSummaryChanged'
   c2HubSubscribeReply:
     address: /hubs/c2#subscribeIncident/return
     title: Return value of subscribeIncident
@@ -120,6 +126,9 @@ operations:
       - $ref: '#/channels/c2Hub/messages/subjectUpdated'
       - $ref: '#/channels/c2Hub/messages/teamUpserted'
       - $ref: '#/channels/c2Hub/messages/taskUpserted'
+      - $ref: '#/channels/c2Hub/messages/alertUpserted'
+      - $ref: '#/channels/c2Hub/messages/broadcastUpserted'
+      - $ref: '#/channels/c2Hub/messages/alertsSummaryChanged'
 components:
   messages:
     SubscribeIncident:
@@ -215,3 +224,21 @@ components:
       summary: 'Recipients: `c2.view` (ICD-002 section 2.2 rule 6).'
       payload:
         $ref: ../schemas/c2.schema.json#/$defs/LiveMessageTaskUpserted
+    AlertUpserted:
+      name: alert.upserted.v1
+      title: Alert (stream operations)
+      summary: 'Recipients: `c2.view`; `subject-found` also `alerts.subjectfound.receive` (ICD-002 section 2.2 rule 6, v0.8).'
+      payload:
+        $ref: ../schemas/c2.schema.json#/$defs/LiveMessageAlertUpserted
+    BroadcastUpserted:
+      name: broadcast.upserted.v1
+      title: Critical broadcast with recipient status (stream operations)
+      summary: 'Recipients: `c2.view` (v0.8).'
+      payload:
+        $ref: ../schemas/c2.schema.json#/$defs/LiveMessageBroadcastUpserted
+    AlertsSummaryChanged:
+      name: alerts.summary-changed.v1
+      title: Reload the cross-incident alert summary (stream control, no seq)
+      summary: 'Sent to every `c2.view` connection; carries only `incidentId` (v0.8, FR-710).'
+      payload:
+        $ref: ../schemas/c2.schema.json#/$defs/LiveMessageAlertsSummaryChanged

@@ -27,6 +27,12 @@
         },
         {
           "$ref": "#/$defs/DownlinkPriorityEventResolved"
+        },
+        {
+          "$ref": "#/$defs/DownlinkAlert"
+        },
+        {
+          "$ref": "#/$defs/DownlinkFieldNotification"
         }
       ]
     },
@@ -158,6 +164,16 @@
           "minLength": 1,
           "maxLength": 2000,
           "description": "Free text entered by the commander."
+        },
+        "templateCode": {
+          "$ref": "common.schema.json#/$defs/Code",
+          "x-classification": "Internal",
+          "description": "v0.3. Template code (ICD-004 section 1.19); a field app shows a known template in the reader's language, otherwise `text`."
+        },
+        "broadcastId": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "x-classification": "Internal",
+          "description": "v0.3. The broadcast this message belongs to."
         }
       }
     },
@@ -305,7 +321,7 @@
       ]
     },
     "DownlinkPriorityEventResolved": {
-      "description": "Downlink message `priority-event-resolved`.",
+      "description": "Downlink message `priority-event-resolved`. v0.3 payload: `eventId`, `eventType`, `cause` (ICD-001 section 4.2); the payload stays an untyped object so the shipped variant is not tightened.",
       "allOf": [
         {
           "$ref": "#/$defs/DownlinkMessageCommon"
@@ -323,6 +339,138 @@
               "type": "object",
               "x-classification": "Internal",
               "description": "Type-specific; codes and data only (NFR-1002)."
+            }
+          }
+        }
+      ]
+    },
+    "AlertPayload": {
+      "description": "Payload of the downlink message `alert` (ICD-001 section 4.2): a Team Leader copy of an alert.",
+      "type": "object",
+      "required": ["alertId", "type", "level", "state", "isAcknowledged", "raisedAt"],
+      "properties": {
+        "alertId": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "x-classification": "Internal"
+        },
+        "type": {
+          "$ref": "common.schema.json#/$defs/Code",
+          "x-classification": "Internal",
+          "description": "Open catalog."
+        },
+        "level": {
+          "$ref": "common.schema.json#/$defs/Code",
+          "x-classification": "Internal"
+        },
+        "state": {
+          "$ref": "common.schema.json#/$defs/Code",
+          "x-classification": "Internal",
+          "description": "`open` or `resolved`."
+        },
+        "isAcknowledged": {
+          "type": "boolean",
+          "x-classification": "Internal"
+        },
+        "concernsParticipationId": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "x-classification": "Internal",
+          "description": "The participation the alert concerns."
+        },
+        "position": {
+          "$ref": "operations.schema.json#/$defs/AlertPosition",
+          "x-classification": "Personal"
+        },
+        "raisedAt": {
+          "$ref": "common.schema.json#/$defs/Time",
+          "x-classification": "Internal"
+        }
+      }
+    },
+    "FieldNotificationRefs": {
+      "description": "Identifiers a field notification points to.",
+      "type": "object",
+      "required": [],
+      "properties": {
+        "teamId": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "x-classification": "Internal"
+        },
+        "taskId": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "x-classification": "Internal"
+        },
+        "assignmentId": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "x-classification": "Internal"
+        },
+        "invitationId": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "x-classification": "Internal"
+        }
+      }
+    },
+    "FieldNotificationPayload": {
+      "description": "Payload of the downlink message `field-notification` (ICD-001 section 4.2, ADR-0024 rule 18). Codes only.",
+      "type": "object",
+      "required": ["code", "refs"],
+      "properties": {
+        "code": {
+          "$ref": "common.schema.json#/$defs/Code",
+          "x-classification": "Internal",
+          "description": "Open catalog (ICD-004 section 1.20)."
+        },
+        "refs": {
+          "$ref": "#/$defs/FieldNotificationRefs",
+          "x-classification": "Internal"
+        },
+        "data": {
+          "type": "object",
+          "x-classification": "Internal",
+          "description": "Codes and numbers only."
+        }
+      }
+    },
+    "DownlinkAlert": {
+      "description": "Downlink message `alert` (v0.3).",
+      "allOf": [
+        {
+          "$ref": "#/$defs/DownlinkMessageCommon"
+        },
+        {
+          "type": "object",
+          "required": ["type", "payload"],
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "alert",
+              "x-classification": "Internal"
+            },
+            "payload": {
+              "$ref": "#/$defs/AlertPayload",
+              "x-classification": "Personal"
+            }
+          }
+        }
+      ]
+    },
+    "DownlinkFieldNotification": {
+      "description": "Downlink message `field-notification` (v0.3).",
+      "allOf": [
+        {
+          "$ref": "#/$defs/DownlinkMessageCommon"
+        },
+        {
+          "type": "object",
+          "required": ["type", "payload"],
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "field-notification",
+              "x-classification": "Internal"
+            },
+            "payload": {
+              "$ref": "#/$defs/FieldNotificationPayload",
+              "x-classification": "Internal"
             }
           }
         }

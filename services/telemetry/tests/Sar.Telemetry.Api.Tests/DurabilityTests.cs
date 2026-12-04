@@ -183,6 +183,79 @@ public sealed class DurabilityTests(InfrastructureFixture infra)
         }
     }
 
+    // S7-07 AC 2: a restart between persisting a priority event and publishing it loses nothing; the outbox relay publishes it later.
+    [Fact]
+    public async Task Killing_the_service_right_after_the_202_loses_no_priority_event()
+    {
+        var connectionString = await infra.CreateDatabaseAsync();
+        var incident = Guid.NewGuid();
+        var participation = Guid.NewGuid();
+        var eventId = Guid.NewGuid();
+        var now = TestEvents.Now();
+
+        await using (var first = await ServiceProcess.StartAsync(connectionString, "nats://127.0.0.1:1"))
+        {
+            await using (var seed = TelemetryFactory.Create(connectionString, "nats://127.0.0.1:1"))
+            {
+                await TestEvents.ProjectAsync(
+                    seed,
+                    TestEvents.Incident(incident),
+                    TestEvents.Participation(incident, participation, "scanning", [new CollectionWindow { From = now.AddMinutes(-10) }]));
+            }
+
+            using var client = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{first.Port}") };
+            client.DefaultRequestHeaders.Add("X-Dev-Principal", "simulator");
+            var body = JsonSerializer.Serialize(new
+            {
+                eventId,
+                participationId = participation,
+                sourceId = "sim-kill",
+                sourceType = "simulator",
+                type = "sos",
+                deviceTime = now.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", System.Globalization.CultureInfo.InvariantCulture),
+            });
+            using var response = await client.PostAsync(new Uri("/v1/telemetry/priority-events", UriKind.Relative), new StringContent(body, Encoding.UTF8, "application/json"));
+            Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+            first.Kill();
+        }
+
+        await using (var connection = new NpgsqlConnection(connectionString))
+        {
+            await connection.OpenAsync();
+            Assert.Equal(1L, await Scalar(connection, "SELECT count(*) FROM priority_events WHERE participation_id = @p", participation));
+            Assert.Equal(1L, await Scalar(connection, "SELECT count(*) FROM outbox WHERE sent_at IS NULL", participation));
+        }
+
+        await using var bus = new NatsEventBus(Options.Create(new MessagingOptions { Url = infra.NatsUrl }), NullLogger<NatsEventBus>.Instance);
+        await bus.EnsureStreamsAsync([StreamDefinition.Telemetry]);
+        var received = Channel.CreateUnbounded<EventEnvelope>();
+        using var cts = new CancellationTokenSource();
+        var consumer = Task.Run(() => bus.ConsumeAsync(
+            new EventConsumerOptions("TELEMETRY", "kill-priority-" + Guid.NewGuid().ToString("N")[..8], [$"sar.telemetry.priority-event-received.{incident:D}"]),
+            (e, _) =>
+            {
+                received.Writer.TryWrite(e);
+                return ValueTask.CompletedTask;
+            },
+            cts.Token));
+
+        await using var second = await ServiceProcess.StartAsync(connectionString, infra.NatsUrl);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var published = await received.Reader.ReadAsync(timeout.Token);
+        Assert.Equal("sar.telemetry.priority-event-received.v1", published.Type);
+        Assert.Equal(eventId, published.Data.GetProperty("eventId").GetGuid());
+
+        await cts.CancelAsync();
+        try
+        {
+            await consumer;
+        }
+        catch (OperationCanceledException)
+        {
+            // stopped
+        }
+    }
+
     private static async Task<long> Scalar(NpgsqlConnection connection, string sql, Guid participation)
     {
         await using var command = new NpgsqlCommand(sql, connection);

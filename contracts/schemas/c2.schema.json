@@ -391,6 +391,15 @@
           "type": "boolean",
           "x-classification": "Internal",
           "description": "v0.7. `true` once a removed participation is marked accounted for (FR-212 AC 2)."
+        },
+        "appointments": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Internal"
+          },
+          "x-classification": "Internal",
+          "description": "v0.8. Incident appointments; `incident-commander` shows the Incident Commander badge (ADR-0025 rule 19). Always sent by v0.8+ (empty when none)."
         }
       }
     },
@@ -458,6 +467,11 @@
           "$ref": "common.schema.json#/$defs/Code",
           "x-classification": "Internal",
           "description": "`standard` or `sensitive` (FR-203). Same rule."
+        },
+        "openedAt": {
+          "$ref": "common.schema.json#/$defs/Time",
+          "x-classification": "Internal",
+          "description": "v0.8. Time the incident was opened (top bar elapsed time, OQ-044). Optional in the v1 schema; always sent by v0.8+ producers."
         }
       }
     },
@@ -729,6 +743,15 @@
         },
         {
           "$ref": "#/$defs/LiveMessageTaskUpserted"
+        },
+        {
+          "$ref": "#/$defs/LiveMessageAlertUpserted"
+        },
+        {
+          "$ref": "#/$defs/LiveMessageBroadcastUpserted"
+        },
+        {
+          "$ref": "#/$defs/LiveMessageAlertsSummaryChanged"
         }
       ]
     },
@@ -864,6 +887,22 @@
           },
           "x-classification": "Personal",
           "description": "v0.7. Every task of the incident, including closed and suspended. Same rule."
+        },
+        "alerts": {
+          "type": "array",
+          "items": {
+            "$ref": "operations.schema.json#/$defs/Alert"
+          },
+          "x-classification": "Personal",
+          "description": "v0.8. Every open alert plus alerts resolved in the last 10 minutes (Info included), filtered by `alerts.subjectfound.receive`. Optional in the v1 schema; always sent by v0.8+ producers."
+        },
+        "broadcasts": {
+          "type": "array",
+          "items": {
+            "$ref": "operations.schema.json#/$defs/Broadcast"
+          },
+          "x-classification": "Personal",
+          "description": "v0.8. Every broadcast of the incident. Same rule."
         }
       }
     },
@@ -1286,6 +1325,116 @@
               "type": "integer",
               "x-classification": "Internal",
               "minimum": 0
+            }
+          }
+        }
+      ]
+    },
+    "AlertsSummaryChangedData": {
+      "description": "`data` of `alerts.summary-changed.v1`: the incident whose count may have changed.",
+      "type": "object",
+      "required": ["incidentId"],
+      "properties": {
+        "incidentId": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "x-classification": "Internal"
+        }
+      }
+    },
+    "LiveMessageAlertUpserted": {
+      "description": "`alert.upserted.v1` on stream `operations` (ICD-002 section 5.14). Recipients: `c2.view`; for `subject-found` also `alerts.subjectfound.receive`.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/LiveMessage"
+        },
+        {
+          "type": "object",
+          "required": ["type", "stream", "data", "seq"],
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "alert.upserted.v1",
+              "x-classification": "Public"
+            },
+            "stream": {
+              "type": "string",
+              "const": "operations",
+              "x-classification": "Public"
+            },
+            "data": {
+              "$ref": "operations.schema.json#/$defs/Alert",
+              "x-classification": "Personal"
+            },
+            "seq": {
+              "type": "integer",
+              "x-classification": "Internal",
+              "minimum": 0
+            }
+          }
+        }
+      ]
+    },
+    "LiveMessageBroadcastUpserted": {
+      "description": "`broadcast.upserted.v1` on stream `operations` (ICD-002 section 5.15). Recipients: `c2.view`.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/LiveMessage"
+        },
+        {
+          "type": "object",
+          "required": ["type", "stream", "data", "seq"],
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "broadcast.upserted.v1",
+              "x-classification": "Public"
+            },
+            "stream": {
+              "type": "string",
+              "const": "operations",
+              "x-classification": "Public"
+            },
+            "data": {
+              "$ref": "operations.schema.json#/$defs/Broadcast",
+              "x-classification": "Personal"
+            },
+            "seq": {
+              "type": "integer",
+              "x-classification": "Internal",
+              "minimum": 0
+            }
+          }
+        }
+      ]
+    },
+    "LiveMessageAlertsSummaryChanged": {
+      "description": "`alerts.summary-changed.v1` on stream `control` (ICD-002 section 5.16). Sent to every `c2.view` connection; no `seq`.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/LiveMessage"
+        },
+        {
+          "type": "object",
+          "required": ["type", "stream", "data"],
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "alerts.summary-changed.v1",
+              "x-classification": "Public"
+            },
+            "stream": {
+              "type": "string",
+              "const": "control",
+              "x-classification": "Public"
+            },
+            "data": {
+              "$ref": "#/$defs/AlertsSummaryChangedData",
+              "x-classification": "Internal"
+            },
+            "seq": {
+              "not": {},
+              "x-classification": "Internal",
+              "description": "Absent for the control stream (ICD-002 section 3)."
             }
           }
         }

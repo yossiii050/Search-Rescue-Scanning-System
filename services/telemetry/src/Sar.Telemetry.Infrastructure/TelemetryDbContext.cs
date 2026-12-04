@@ -76,6 +76,12 @@ internal sealed class TelemetryDbContext(DbContextOptions<TelemetryDbContext> op
 
     public DbSet<TelemetrySequenceRow> Sequences => Set<TelemetrySequenceRow>();
 
+    public DbSet<PriorityEventRow> PriorityEvents => Set<PriorityEventRow>();
+
+    public DbSet<DownlinkMessageRow> DownlinkMessages => Set<DownlinkMessageRow>();
+
+    public DbSet<DownlinkAckRow> DownlinkAcks => Set<DownlinkAckRow>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
@@ -173,6 +179,7 @@ internal sealed class TelemetryDbContext(DbContextOptions<TelemetryDbContext> op
             e.Property(x => x.IncidentId).HasColumnName("incident_id");
             e.Property(x => x.LastDataReceivedAt).HasColumnName("last_data_received_at");
             e.Property(x => x.CommStatus).HasColumnName("comm_status").HasMaxLength(64);
+            e.Property(x => x.BatteryCriticalActive).HasColumnName("battery_critical_active");
             e.Property(x => x.ClockSkewActive).HasColumnName("clock_skew_active");
             e.Property(x => x.ClockSkewSeconds).HasColumnName("clock_skew_seconds");
             e.Property(x => x.ClockSkewSourceId).HasColumnName("clock_skew_source_id").HasMaxLength(64);
@@ -196,6 +203,38 @@ internal sealed class TelemetryDbContext(DbContextOptions<TelemetryDbContext> op
             e.HasKey(x => x.IncidentId);
             e.Property(x => x.IncidentId).HasColumnName("incident_id");
             e.Property(x => x.LastSeq).HasColumnName("last_seq");
+        });
+        modelBuilder.Entity<PriorityEventRow>(e =>
+        {
+            e.ToTable("priority_events");
+            e.HasKey(x => x.EventId);
+            e.Property(x => x.EventId).HasColumnName("event_id").ValueGeneratedNever();
+            e.Property(x => x.ParticipationId).HasColumnName("participation_id");
+            e.Property(x => x.IncidentId).HasColumnName("incident_id");
+            e.Property(x => x.Type).HasColumnName("type").HasMaxLength(64);
+            e.Property(x => x.DeviceTime).HasColumnName("device_time");
+            e.Property(x => x.ReceivedAt).HasColumnName("received_at");
+            e.Property(x => x.BodyJson).HasColumnName("body").HasColumnType("jsonb");
+            e.HasIndex(x => new { x.ParticipationId, x.ReceivedAt });
+        });
+        modelBuilder.Entity<DownlinkMessageRow>(e =>
+        {
+            e.ToTable("downlink_messages");
+            e.HasKey(x => new { x.ParticipationId, x.RecipientSeq });
+            e.Property(x => x.ParticipationId).HasColumnName("participation_id");
+            e.Property(x => x.RecipientSeq).HasColumnName("recipient_seq").ValueGeneratedNever();
+            e.Property(x => x.IncidentId).HasColumnName("incident_id");
+            e.Property(x => x.MessageId).HasColumnName("message_id");
+            e.Property(x => x.MessageJson).HasColumnName("message").HasColumnType("jsonb");
+            e.Property(x => x.StoredAt).HasColumnName("stored_at");
+        });
+        modelBuilder.Entity<DownlinkAckRow>(e =>
+        {
+            e.ToTable("downlink_acks");
+            e.HasKey(x => x.ParticipationId);
+            e.Property(x => x.ParticipationId).HasColumnName("participation_id").ValueGeneratedNever();
+            e.Property(x => x.ThroughSeq).HasColumnName("through_seq");
+            e.Property(x => x.UpdatedAt).HasColumnName("updated_at");
         });
         modelBuilder.AddOutbox();
     }

@@ -1,0 +1,14 @@
+{
+  "participationId": "3a1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e21",
+  "displayName": "Searcher Casual 1",
+  "state": "awaiting-team",
+  "trustLevel": "casual",
+  "isSimulated": true,
+  "qualifications": ["medical"],
+  "endReason": "removed",
+  "isAccountedFor": true,
+  "teamId": "7b1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e31",
+  "taskId": "9d1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e51",
+  "version": 4,
+  "appointments": "incident-commander"
+}

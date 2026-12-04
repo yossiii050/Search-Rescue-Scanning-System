@@ -1,0 +1,31 @@
+{
+  "broadcastId": "b1b2c3d4-0000-4000-8000-000000000001",
+  "incidentId": "0b8f4f0a-5f0e-4c2b-9d7e-1a2b3c4d5e01",
+  "scope": {
+    "kind": "all"
+  },
+  "text": "",
+  "createdAt": "2026-12-03T09:20:00.000Z",
+  "createdBy": "commander-1",
+  "recipients": [
+    {
+      "participationId": "3a1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e21",
+      "messageId": "c1b2c3d4-0000-4000-8000-000000000001",
+      "status": "acknowledged",
+      "deliveredAt": "2026-12-03T09:20:02.000Z",
+      "acknowledgedAt": "2026-12-03T09:20:30.000Z"
+    },
+    {
+      "participationId": "3a1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e22",
+      "messageId": "c1b2c3d4-0000-4000-8000-000000000002",
+      "status": "delivered",
+      "deliveredAt": "2026-12-03T09:20:04.000Z"
+    },
+    {
+      "participationId": "3a1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e23",
+      "messageId": "c1b2c3d4-0000-4000-8000-000000000003",
+      "status": "pending"
+    }
+  ],
+  "version": 5
+}

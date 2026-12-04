@@ -12,7 +12,7 @@ using ParticipationModel = Sar.Contracts.Participation;
 
 namespace Sar.Operations.Api;
 
-internal static class OperationsEndpoints
+internal static partial class OperationsEndpoints
 {
     public static IEndpointRouteBuilder MapOperationsEndpoints(this IEndpointRouteBuilder endpoints)
     {
@@ -29,6 +29,7 @@ internal static class OperationsEndpoints
         endpoints.MapGet("/v1/incidents/{incidentId:guid}/accountability", GetAccountabilityAsync).DeclareCapability(Capabilities.AccountabilityView);
         endpoints.MapPost("/v1/incidents/{incidentId:guid}/close", CloseIncidentAsync).DeclareCapability(Capabilities.IncidentsClose);
         endpoints.MapGet("/v1/catalogs", GetCatalogs).RequireCapability(Capabilities.C2View);
+        MapAlertEndpoints(endpoints);
 
         // Subjects and photos (ICD-004 section 1.10): non-sensitive fields only; sensitive fields live in subject-vault (ADR-0022).
         endpoints.MapGet("/v1/incidents/{incidentId:guid}/subjects", ListSubjectsAsync).DeclareCapability(Capabilities.SubjectsViewBasic);
@@ -218,8 +219,15 @@ internal static class OperationsEndpoints
         return Results.Json(item with { ActiveParticipantCount = active.GetValueOrDefault(incidentId) }, ContractJson.Options);
     }
 
-    private static IResult GetCatalogs(IIncidentService incidents) =>
-        Results.Json(incidents.GetCatalogs() with { LogEntryTypes = [.. LogEntryTypes.All] }, ContractJson.Options);
+    private static IResult GetCatalogs(IIncidentService incidents, Sar.Operations.Alerts.Contracts.IAlertCatalog alertCatalog) =>
+        Results.Json(
+            incidents.GetCatalogs() with
+            {
+                LogEntryTypes = [.. LogEntryTypes.All],
+                AlertTypes = [.. alertCatalog.Entries.Select(e => new AlertTypeEntry { Code = e.Type, Level = e.Level })],
+                BroadcastTemplates = [.. Sar.Operations.Alerts.Contracts.BroadcastTemplateCodes.All],
+            },
+            ContractJson.Options);
 
     /// <summary>The caller's subject visibility in an incident's mode scope (FR-1001), or null when the caller holds neither tier.</summary>
     private static SubjectViewer? ViewerOf(HttpContext http, string mode)
@@ -1089,6 +1097,8 @@ internal static class OperationsEndpoints
         IEnumerable<IParticipantSnapshotSource> participantSources,
         IEnumerable<ITeamSnapshotSource> teamSources,
         IEnumerable<ITaskSnapshotSource> taskSources,
+        Sar.Operations.Alerts.Contracts.IAlertSnapshotSource alertSource,
+        Sar.Operations.Alerts.Contracts.IBroadcastSnapshotSource broadcastSource,
         KernelDbContext kernel,
         CancellationToken cancellationToken)
     {
@@ -1130,10 +1140,13 @@ internal static class OperationsEndpoints
 
         var referencePoints = await incidents.GetReferencePointsAsync(incidentId, cancellationToken).ConfigureAwait(false);
 
+        // ICD-004 section 1.18: open alerts and those resolved in the last 10 minutes; subject-found only for holders of alerts.subjectfound.receive.
+        var alerts = await alertSource.GetAlertsAsync(incidentId, AlertViewerOf(http, incident.Mode), cancellationToken).ConfigureAwait(false);
+
         // Subjects at the caller's tier (FR-1001); a caller without a subject tier gets no `subjects` member, never sensitive fields.
         var viewer = ViewerOf(http, incident.Mode);
         IReadOnlyList<Sar.Contracts.Subject>? subjectItems = viewer is null ? null : (await subjects.ListAsync(incidentId, viewer, cancellationToken).ConfigureAwait(false)).Items;
-        return Results.Json(new OperationsSnapshot { AsOfSeq = asOfSeq, Incident = incident, Participants = participants, ReferencePoints = referencePoints, Subjects = subjectItems, Teams = teams, Tasks = tasks }, ContractJson.Options);
+        return Results.Json(new OperationsSnapshot { AsOfSeq = asOfSeq, Incident = incident, Participants = participants, ReferencePoints = referencePoints, Subjects = subjectItems, Teams = teams, Tasks = tasks, Alerts = alerts, Broadcasts = await broadcastSource.GetBroadcastsAsync(incidentId, cancellationToken).ConfigureAwait(false) }, ContractJson.Options);
     }
 
     private static IResult Problem(int status, string reasonCode, params (string Key, object Value)[] extensions)

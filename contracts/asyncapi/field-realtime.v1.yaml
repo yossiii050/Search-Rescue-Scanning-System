@@ -1,0 +1,116 @@
+asyncapi: 3.0.0
+info:
+  title: Field Real-Time Hub
+  version: 1.0.0
+  description: |
+    Speed channel from `realtime-gateway` to field clients (the simulator now, the mobile app later) over SignalR, written from ICD-001 v0.3 section 4.4 (ADR-0025 rule 15, closes DD-4b).
+
+    The hub pushes `DownlinkMessage`s only. Every pushed message is also in the durable per-participation downlink queue, and pull and acknowledgement stay on `telemetry` (ICD-001 section 4.3), so the downlink rules do not depend on this socket (ADR-0005).
+
+    Client rule: on `onDownlink` with a `recipientSeq` greater than the last processed one plus 1, the client pulls instead of applying the message. A message pushed and then pulled again is processed once, by `recipientSeq`.
+
+    Authentication: the access token is passed as the `access_token` query parameter of the WebSocket upgrade, as on `/hubs/c2` (ICD-002 section 2.2). A user may subscribe to a participation they own (mobile sprint); the `simulator-client` may subscribe to simulated participations of Exercise incidents (`simulation.manage`).
+  contact:
+    name: Product Owner
+defaultContentType: application/json
+servers:
+  edge:
+    host: edge-gateway
+    protocol: wss
+    pathname: /hubs/field
+    description: SignalR (WebSocket transport) through the edge gateway.
+    security:
+      - type: http
+        scheme: bearer
+        description: Keycloak access token, sent as the `access_token` query parameter on the upgrade request.
+channels:
+  fieldHub:
+    address: /hubs/field
+    title: Field hub
+    messages:
+      subscribeParticipation:
+        $ref: '#/components/messages/SubscribeParticipation'
+      unsubscribeParticipation:
+        $ref: '#/components/messages/UnsubscribeParticipation'
+      downlink:
+        $ref: '#/components/messages/Downlink'
+  fieldHubSubscribeReply:
+    address: /hubs/field#subscribeParticipation/return
+    title: Return value of subscribeParticipation
+    messages:
+      subscribeParticipationResult:
+        $ref: '#/components/messages/SubscribeParticipationResult'
+operations:
+  subscribeParticipation:
+    action: receive
+    channel:
+      $ref: '#/channels/fieldHub'
+    summary: Client subscribes to the downlink of one participation
+    description: 'Rejections: `auth.capability-missing`, `participation.not-found`.'
+    messages:
+      - $ref: '#/channels/fieldHub/messages/subscribeParticipation'
+    reply:
+      channel:
+        $ref: '#/channels/fieldHubSubscribeReply'
+      messages:
+        - $ref: '#/channels/fieldHubSubscribeReply/messages/subscribeParticipationResult'
+  unsubscribeParticipation:
+    action: receive
+    channel:
+      $ref: '#/channels/fieldHub'
+    summary: Client leaves a participation
+    messages:
+      - $ref: '#/channels/fieldHub/messages/unsubscribeParticipation'
+  onDownlink:
+    action: send
+    channel:
+      $ref: '#/channels/fieldHub'
+    summary: Server pushes a downlink message to the client
+    description: Hub method `onDownlink(participationId, DownlinkMessage)`. Source event `sar.operations.downlink-enqueued.v1`.
+    messages:
+      - $ref: '#/channels/fieldHub/messages/downlink'
+components:
+  messages:
+    SubscribeParticipation:
+      name: subscribeParticipation
+      title: subscribeParticipation(participationId)
+      payload:
+        type: object
+        required: [participationId]
+        properties:
+          participationId:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+            x-classification: Internal
+    UnsubscribeParticipation:
+      name: unsubscribeParticipation
+      title: unsubscribeParticipation(participationId)
+      payload:
+        type: object
+        required: [participationId]
+        properties:
+          participationId:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+            x-classification: Internal
+    SubscribeParticipationResult:
+      name: subscribeParticipationResult
+      title: Server time at subscription
+      payload:
+        type: object
+        required: [serverTime]
+        properties:
+          serverTime:
+            $ref: ../schemas/common.schema.json#/$defs/Time
+            x-classification: Internal
+    Downlink:
+      name: onDownlink
+      title: onDownlink(participationId, DownlinkMessage)
+      payload:
+        type: object
+        required: [participationId, message]
+        properties:
+          participationId:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+            x-classification: Internal
+          message:
+            $ref: ../schemas/downlink.schema.json#/$defs/DownlinkMessage
+            x-classification: Personal

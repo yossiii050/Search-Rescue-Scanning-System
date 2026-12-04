@@ -16,7 +16,8 @@ public sealed partial class RunManager(
     TelemetryClient telemetry,
     TimeProvider time,
     IOptions<SimulatorOptions> options,
-    ILoggerFactory loggers) : IAsyncDisposable
+    ILoggerFactory loggers,
+    ClientCredentialsTokenProvider tokens) : IAsyncDisposable
 {
     private const int CreateParallelism = 8;
     private const int KeptStoppedRuns = 20;
@@ -89,7 +90,10 @@ public sealed partial class RunManager(
             run.Add(worker);
         }
 
-        run.Start(request.Field is { } behaviour ? new FieldResponder(operations, run, behaviour, time, loggers.CreateLogger<FieldResponder>()) : null);
+        var listener = request.Field is not null && Uri.TryCreate(options.Value.FieldHubUrl, UriKind.Absolute, out var hub)
+            ? new FieldHubListener(hub, tokens, run, loggers.CreateLogger<FieldHubListener>())
+            : null;
+        run.Start(request.Field is { } behaviour ? new FieldResponder(operations, run, behaviour, time, loggers.CreateLogger<FieldResponder>()) : null, listener);
         _runs[run.RunId] = run;
         Evict();
         var total = TotalCount(request);
@@ -251,14 +255,14 @@ public sealed partial class RunManager(
     {
         if (request.Personas is not { Count: > 0 } personas)
         {
-            return Enumerable.Range(1, request.Count).Select(i => new SearcherSpec(i, "trained", [], null));
+            return Enumerable.Range(1, request.Count).Select(i => new SearcherSpec(i, "trained", [], null, null, null));
         }
 
         var index = 0;
-        return [.. personas.SelectMany(p => Enumerable.Range(0, p.Count).Select(_ => new SearcherSpec(++index, p.TrustLevel, p.Qualifications ?? [], p.Name)))];
+        return [.. personas.SelectMany(p => Enumerable.Range(0, p.Count).Select(_ => new SearcherSpec(++index, p.TrustLevel, p.Qualifications ?? [], p.Name, p.BatteryPctAtJoin, p.Appointments)))];
     }
 
-    private sealed record SearcherSpec(int Index, string TrustLevel, IReadOnlyList<string> Qualifications, string? Name);
+    private sealed record SearcherSpec(int Index, string TrustLevel, IReadOnlyList<string> Qualifications, string? Name, double? BatteryPctAtJoin, IReadOnlyList<string>? Appointments);
 
     private async Task<SearcherWorker> CreateSearcherAsync(SimulationRun run, SearcherSpec spec, CircularSearchArea area, ConcurrentDictionary<Guid, long> registered, CancellationToken cancellationToken)
     {
@@ -266,7 +270,7 @@ public sealed partial class RunManager(
         var name = $"{spec.Name ?? $"sim-{run.RunId.ToString("N")[..8]}"}-{index:000}";
         var participation = await operations.CreateSimulatedParticipationAsync(
             run.Request.IncidentId,
-            new CreateSimulatedParticipationRequest { DisplayName = name, RequestId = RequestId(run.RunId, index), TrustLevel = spec.TrustLevel, Qualifications = spec.Qualifications },
+            new CreateSimulatedParticipationRequest { DisplayName = name, RequestId = RequestId(run.RunId, index), TrustLevel = spec.TrustLevel, Qualifications = spec.Qualifications, BatteryPctAtJoin = spec.BatteryPctAtJoin, Appointments = spec.Appointments },
             cancellationToken).ConfigureAwait(false);
         registered[participation.ParticipationId] = participation.Version; // from now on a failure checks it out
         var scanning = participation;
@@ -305,6 +309,7 @@ public sealed partial class RunManager(
                 SourceId = name,
                 SamplingInterval = TimeSpan.FromSeconds(run.Request.SamplingIntervalSec),
                 UploadInterval = TimeSpan.FromSeconds(run.Request.UploadIntervalSec),
+                BatteryPct = spec.BatteryPctAtJoin,
             },
             injections,
             telemetry,
@@ -389,8 +394,8 @@ public sealed partial class RunManager(
         var total = TotalCount(request);
         if (request.IncidentId == Guid.Empty
             || total < 1
-            || (request.Personas is { } personas && personas.Any(p => p.Count < 1 || (p.Name?.Length ?? 0) > 40 || (p.Qualifications?.Count ?? 0) > 20 || p.TrustLevel is not ("casual" or "trained" or "tl-qualified")))
-            || (request.Field is { } behaviour && (!(behaviour.AnswerDelaySec >= 0) || !(behaviour.AcceptInvitationProbability is >= 0 and <= 1) || !(behaviour.AcceptAssignmentProbability is >= 0 and <= 1) || !(behaviour.ReportAfterSec is null or >= 0) || !(behaviour.OutcomeCompletedWeight >= 0 && behaviour.OutcomePartialWeight >= 0 && behaviour.OutcomeNotCompletedWeight >= 0) || behaviour.CheckOuts?.Any(c => c.Searcher < 1 || c.AfterSec < 0) == true))
+            || (request.Personas is { } personas && personas.Any(p => p.Count < 1 || (p.Name?.Length ?? 0) > 40 || (p.Qualifications?.Count ?? 0) > 20 || !(p.BatteryPctAtJoin is null or (>= 0 and <= 100)) || (p.Appointments?.Count ?? 0) > 10 || p.TrustLevel is not ("casual" or "trained" or "tl-qualified")))
+            || (request.Field is { } behaviour && (!(behaviour.AnswerDelaySec >= 0) || !(behaviour.AcceptInvitationProbability is >= 0 and <= 1) || !(behaviour.AcceptAssignmentProbability is >= 0 and <= 1) || !(behaviour.ReportAfterSec is null or >= 0) || !(behaviour.OutcomeCompletedWeight >= 0 && behaviour.OutcomePartialWeight >= 0 && behaviour.OutcomeNotCompletedWeight >= 0) || behaviour.CheckOuts?.Any(c => c.Searcher < 1 || c.AfterSec < 0) == true || !StepsAreValid(behaviour, total)))
             || request.Area is null
             || !double.IsFinite(request.Area.Lat) || request.Area.Lat is < -90 or > 90
             || !double.IsFinite(request.Area.Lon) || request.Area.Lon is < -180 or > 180
@@ -407,6 +412,33 @@ public sealed partial class RunManager(
         {
             throw new ControlException(422, ControlReasonCodes.TooManySearchers);
         }
+    }
+
+    /// <summary>True when every field step is well formed; false for: unknown action, a searcher outside the run, a bad number, or a cancel that does not name an earlier priority-event step (S7-10).</summary>
+    private static bool StepsAreValid(FieldBehaviourRequest behaviour, int total)
+    {
+        if (!(behaviour.AckDelaySec is >= 0 and <= 86400) || !(behaviour.NoAckProbability is >= 0 and <= 1) || !(behaviour.DownlinkPullIntervalSec is >= 0 and <= 86400))
+        {
+            return false;
+        }
+
+        var steps = behaviour.Steps ?? [];
+        for (var i = 0; i < steps.Count; i++)
+        {
+            var step = steps[i];
+            var valid = FieldActions.All.Contains(step.Action)
+                && step.Searcher >= 1 && step.Searcher <= total
+                && double.IsFinite(step.AfterSec) && step.AfterSec is >= 0 and <= 604800 && (step.Text?.Length ?? 0) <= 500
+                && (step.DurationSec is null || (double.IsFinite(step.DurationSec.Value) && step.DurationSec.Value is > 0 and <= 604800))
+                && (step.Action != FieldActions.BatteryDrain || (step.FromPct is >= 0 and <= 100 && step.ToPct is >= 0 and <= 100 && step.DurationSec is not null && double.IsFinite(step.CriticalPct) && step.CriticalPct is >= 0 and <= 100))
+                && (step.Action != FieldActions.FalseAlarmCancel || (step.CancelsStep is { } c && c >= 1 && c <= i && steps[c - 1].Searcher == step.Searcher && steps[c - 1].Action is FieldActions.Sos or FieldActions.SubjectFound or FieldActions.CriticalFinding));
+            if (!valid)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /// <summary>A refused call of <c>operations</c> keeps its status and reason code (for example <c>422 incident.not-exercise</c>).</summary>
@@ -464,8 +496,8 @@ internal sealed class SimulationRun(Guid runId, StartRunRequest request, DateTim
 
     public SearcherWorker? Worker(Guid participationId) => _workers.FirstOrDefault(w => w.ParticipationId == participationId);
 
-    public void Start(FieldResponder? responder = null) =>
-        _tasks = [.. _workers.Select(w => Task.Run(() => w.RunAsync(_cts.Token))), .. responder is null ? [] : new[] { Task.Run(() => responder.RunAsync(_cts.Token)) }];
+    public void Start(FieldResponder? responder = null, FieldHubListener? listener = null) =>
+        _tasks = [.. _workers.Select(w => Task.Run(() => w.RunAsync(_cts.Token))), .. responder is null ? [] : new[] { Task.Run(() => responder.RunAsync(_cts.Token)) }, .. listener is null ? [] : new[] { Task.Run(() => listener.RunAsync(_cts.Token)) }];
 
     /// <summary>
     /// Begins a stop and returns the searchers to check out: all of them for a running run, those that failed for a run that stopped with

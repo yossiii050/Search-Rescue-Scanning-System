@@ -19,6 +19,12 @@ public sealed class C2Hub(SubscriptionRegistry registry, LiveFeedPipeline pipeli
     /// <summary>The SignalR group of the C2 connections whose user holds <c>log.view</c> (the recipients of log messages, FR-906).</summary>
     public static string LogGroupOf(Guid incidentId) => $"incident:{incidentId:D}:c2:log";
 
+    /// <summary>The SignalR group of the C2 connections whose user holds <c>alerts.subjectfound.receive</c> (the recipients of subject-found alerts, FR-809 AC 1).</summary>
+    public static string SubjectFoundGroupOf(Guid incidentId) => $"incident:{incidentId:D}:c2:subjectfound";
+
+    /// <summary>Every <c>c2.view</c> connection, whatever incident it subscribed to (the recipients of <c>alerts.summary-changed.v1</c>, ICD-002 section 5.16).</summary>
+    public const string AllConnectionsGroup = "c2:all";
+
     /// <summary>Adds the connection to the incident's C2 group. Rejected without <c>c2.view</c> (FR-701).</summary>
     [RequireCapability(Capabilities.C2View)]
     public async Task<SubscribeIncidentResult> SubscribeIncident(Guid incidentId)
@@ -53,6 +59,19 @@ public sealed class C2Hub(SubscriptionRegistry registry, LiveFeedPipeline pipeli
             await Groups.RemoveFromGroupAsync(Context.ConnectionId, LogGroupOf(incidentId)).ConfigureAwait(false); // a repeated subscription after the loss of log.view
         }
 
+        // A user who gained c2.view after connecting joins the hint group now.
+        await Groups.AddToGroupAsync(Context.ConnectionId, AllConnectionsGroup).ConfigureAwait(false);
+
+        // The same for the subject-found alerts (ICD-002 section 2.2 rule 6): the loss of the capability later is handled by the identity consumer.
+        if (evaluator.Evaluate(Context.User!, Capabilities.AlertsSubjectfoundReceive, IncidentScope.None).Granted)
+        {
+            await Groups.AddToGroupAsync(Context.ConnectionId, SubjectFoundGroupOf(incidentId)).ConfigureAwait(false);
+        }
+        else
+        {
+            await Groups.RemoveFromGroupAsync(Context.ConnectionId, SubjectFoundGroupOf(incidentId)).ConfigureAwait(false);
+        }
+
         return new SubscribeIncidentResult
         {
             Streams = new StreamSequences
@@ -70,6 +89,7 @@ public sealed class C2Hub(SubscriptionRegistry registry, LiveFeedPipeline pipeli
     {
         await Groups.RemoveFromGroupAsync(Context.ConnectionId, GroupOf(incidentId)).ConfigureAwait(false);
         await Groups.RemoveFromGroupAsync(Context.ConnectionId, LogGroupOf(incidentId)).ConfigureAwait(false);
+        await Groups.RemoveFromGroupAsync(Context.ConnectionId, SubjectFoundGroupOf(incidentId)).ConfigureAwait(false);
         registry.Remove(Context.ConnectionId, incidentId);
     }
 
@@ -83,6 +103,17 @@ public sealed class C2Hub(SubscriptionRegistry registry, LiveFeedPipeline pipeli
             || (subject is { } user && await identities.GetAsync(user, Context.ConnectionAborted).ConfigureAwait(false) is { IsBlocked: true }))
         {
             throw new HubException("auth.user-blocked");
+        }
+
+        // The alert summary hint reaches every connection of a user who may view the C2, also before it subscribed to an incident (ICD-002 section 5.16).
+        if (Context.User is { } principal && Context.GetHttpContext() is { } http)
+        {
+            await PrincipalRefresh.RefreshAsync(principal, http.RequestServices, Context.ConnectionAborted).ConfigureAwait(false); // the roles come from the identity read model
+        }
+
+        if (Context.User is { } viewer && evaluator.Evaluate(viewer, Capabilities.C2View, IncidentScope.None).Granted)
+        {
+            await Groups.AddToGroupAsync(Context.ConnectionId, AllConnectionsGroup).ConfigureAwait(false);
         }
 
         await base.OnConnectedAsync().ConfigureAwait(false);

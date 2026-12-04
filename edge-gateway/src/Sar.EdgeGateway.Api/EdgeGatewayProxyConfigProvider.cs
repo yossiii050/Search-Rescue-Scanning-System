@@ -7,7 +7,9 @@ namespace Sar.EdgeGateway.Api;
 /// <summary>
 /// Builds the YARP routes and clusters from validated <see cref="EdgeGatewayOptions"/>.
 /// The coverage snapshot and raw tracks go to <c>coverage</c> (ICD-002 sections 4 and 4.2, S3-09). The identity API goes to
-/// <c>identity</c> and Keycloak is proxied under <c>/auth</c> (S4-11); login endpoints are rate limited.
+/// <c>identity</c> and Keycloak is proxied under <c>/auth</c> (S4-11); login endpoints are rate limited. Sprint 7 (S7-09) adds the alert
+/// routes of <c>operations</c> and the field hub <c>/hubs/field</c> of <c>realtime-gateway</c>; priority events and the downlink are covered by the
+/// <c>/v1/telemetry</c> route. Authentication passes through unchanged: the gateway adds no authentication of its own.
 /// </summary>
 internal sealed class EdgeGatewayProxyConfigProvider : IProxyConfigProvider
 {
@@ -134,6 +136,20 @@ internal sealed class EdgeGatewayProxyConfigProvider : IProxyConfigProvider
             },
             new()
             {
+                RouteId = "operations-alerts-api",
+                ClusterId = "operations",
+                CorsPolicy = EdgeGatewayCorsExtensions.PolicyName,
+                Match = new RouteMatch { Path = "/v1/alerts/{**catch-all}" },
+            },
+            new()
+            {
+                RouteId = "operations-c2-alerts-api",
+                ClusterId = "operations",
+                CorsPolicy = EdgeGatewayCorsExtensions.PolicyName,
+                Match = new RouteMatch { Path = "/v1/c2/alerts/{**catch-all}" },
+            },
+            new()
+            {
                 RouteId = "simulator-api",
                 ClusterId = "simulator",
                 CorsPolicy = EdgeGatewayCorsExtensions.PolicyName,
@@ -145,6 +161,13 @@ internal sealed class EdgeGatewayProxyConfigProvider : IProxyConfigProvider
                 ClusterId = "realtime-gateway",
                 CorsPolicy = EdgeGatewayCorsExtensions.PolicyName,
                 Match = new RouteMatch { Path = "/hubs/c2/{**catch-all}" },
+            },
+            new()
+            {
+                RouteId = "field-hub",
+                ClusterId = "realtime-gateway",
+                CorsPolicy = EdgeGatewayCorsExtensions.PolicyName,
+                Match = new RouteMatch { Path = "/hubs/field/{**catch-all}" },
             },
 
             new()

@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Sar.Contracts;
 using Sar.Messaging.Outbox;
+using Sar.Operations.Alerts.Contracts;
 using Sar.Operations.EventLog.Contracts;
 using Sar.Operations.Kernel;
 using Sar.Operations.Participation.Contracts;
@@ -15,7 +16,7 @@ namespace Sar.Operations.Tasking;
 /// the promotion of waiting assignments, the <c>taskId</c> of working participations, the assignee-left rule, and the end-search rule. The API commands, the
 /// participation observer, and the end-search hook all use it, so every path derives the same way.
 /// </summary>
-internal sealed class AssignmentEngine(TaskingDbContext db, IParticipationTasking participation, IEventLog log, TimeProvider time)
+internal sealed class AssignmentEngine(TaskingDbContext db, IParticipationTasking participation, IEventLog log, IAlerts alerts, IDownlink downlink, ITeamDirectory teams, TimeProvider time)
 {
     public const string OutcomeCompleted = "completed";
     public const string OutcomePartial = "partially-completed";
@@ -23,6 +24,9 @@ internal sealed class AssignmentEngine(TaskingDbContext db, IParticipationTaskin
 
     private readonly HashSet<TaskRecord> _changed = [];
     private readonly List<LogEntryDraft> _logs = [];
+    private readonly List<RaiseAlert> _alerts = [];
+    private readonly List<FieldNotification> _notifications = [];
+    private readonly Dictionary<Guid, HashSet<Guid>> _workers = [];
 
     /// <summary>Tasks whose state, queue, or assignments changed in this unit of work; each gets one version increment and one event.</summary>
     public IReadOnlyCollection<TaskRecord> Changed => _changed;
@@ -32,6 +36,35 @@ internal sealed class AssignmentEngine(TaskingDbContext db, IParticipationTaskin
     public void Touch(TaskRecord task) => _changed.Add(task);
 
     public void AddLog(LogEntryDraft draft) => _logs.Add(draft);
+
+    /// <summary>Queues an Info alert (ADR-0025 rule 3), raised in the transaction that saves the change.</summary>
+    public void AddAlert(RaiseAlert alert) => _alerts.Add(alert);
+
+    /// <summary>The participation that answers an offered assignment: the assignee, or the Team Leader of a team assignee (ADR-0024 rule 9).</summary>
+    public async Task QueueOfferedAsync(AssignmentRecord assignment, TaskRecord task, CancellationToken cancellationToken)
+    {
+        Guid? recipient = string.Equals(assignment.AssigneeKind, "team", StringComparison.Ordinal)
+            ? (await teams.GetAsync(assignment.AssigneeId, cancellationToken).ConfigureAwait(false))?.LeaderParticipationId
+            : assignment.AssigneeId;
+        if (recipient is { } id)
+        {
+            _notifications.Add(new FieldNotification(task.IncidentId, id, FieldNotificationCodes.AssignmentOffered, TaskId: task.Id, AssignmentId: assignment.Id)); // ICD-004 section 1.20
+        }
+    }
+
+    /// <summary>Tells the participations that worked on the task when it was closed or suspended (FR-412 AC 2); they were collected when their assignments ended.</summary>
+    public void QueueTaskState(TaskRecord task, string code)
+    {
+        if (!_workers.TryGetValue(task.Id, out var workers))
+        {
+            return;
+        }
+
+        foreach (var id in workers.Order())
+        {
+            _notifications.Add(new FieldNotification(task.IncidentId, id, code, TaskId: task.Id));
+        }
+    }
 
     public Task<List<AssignmentRecord>> AssignmentsOfAsync(Guid taskId, CancellationToken cancellationToken) =>
         db.Assignments.Where(a => a.TaskId == taskId).OrderBy(a => a.AssignedAt).ThenBy(a => a.Id).ToListAsync(cancellationToken);
@@ -125,6 +158,18 @@ internal sealed class AssignmentEngine(TaskingDbContext db, IParticipationTaskin
         _changed.Add(task);
         if (wasAccepted)
         {
+            var working = await WorkingAsync(assignment, excluding, cancellationToken).ConfigureAwait(false);
+            if (!_workers.TryGetValue(task.Id, out var workers))
+            {
+                _workers[task.Id] = workers = [];
+            }
+
+            foreach (var id in working)
+            {
+                workers.Add(id);
+                _notifications.Add(new FieldNotification(task.IncidentId, id, FieldNotificationCodes.AssignmentEnded, TaskId: task.Id, AssignmentId: assignment.Id, Data: Data(new { endReason = reason })));
+            }
+
             await ReleaseAsync(assignment, task.Id, actor, now, excluding, cancellationToken).ConfigureAwait(false);
         }
         else if (wasOffered)
@@ -163,6 +208,7 @@ internal sealed class AssignmentEngine(TaskingDbContext db, IParticipationTaskin
         {
             waiting.State = AssignmentStates.Offered;
             var other = await db.Tasks.SingleAsync(t => t.Id == waiting.TaskId, cancellationToken).ConfigureAwait(false);
+            await QueueOfferedAsync(waiting, other, cancellationToken).ConfigureAwait(false);
             Derive(other, await AssignmentsOfAsync(other.Id, cancellationToken).ConfigureAwait(false), now);
             _changed.Add(other);
         }
@@ -204,6 +250,16 @@ internal sealed class AssignmentEngine(TaskingDbContext db, IParticipationTaskin
         foreach (var draft in _logs)
         {
             await log.AppendAsync(db, draft, cancellationToken).ConfigureAwait(false);
+        }
+
+        foreach (var alert in _alerts)
+        {
+            await alerts.RaiseAsync(db, alert, cancellationToken).ConfigureAwait(false);
+        }
+
+        foreach (var notification in _notifications)
+        {
+            await downlink.NotifyAsync(db, notification, now, cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -325,6 +381,7 @@ internal sealed class AssignmentEngine(TaskingDbContext db, IParticipationTaskin
             task.QueueReason = null;
             task.QueueSince = null;
             _changed.Add(task);
+            QueueTaskState(task, closes ? FieldNotificationCodes.TaskClosed : FieldNotificationCodes.TaskSuspended);
             _logs.Add(new LogEntryDraft(incidentId, actor, closes ? LogEntryTypes.TaskClosed : LogEntryTypes.TaskSuspended, [TaskRef(task.Id)], Data(new { cause = "search-ended" })));
         }
     }

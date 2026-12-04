@@ -19,7 +19,30 @@
     "firearm-licence": "Firearm licence",
     "tl-qualified": "Team Leader qualified",
     "partially-completed": "Partially completed",
-    "completed": "Completed"
+    "completed": "Completed",
+    "sos": "SOS",
+    "subject-found": "Subject found",
+    "critical-finding": "Critical finding",
+    "lost-contact": "Lost contact",
+    "battery-critical": "Battery critical",
+    "probably-battery-depleted": "Probably battery depleted",
+    "team-without-leader": "Team without a leader",
+    "low-battery-at-join": "Low battery at join",
+    "tl-qualification-revoked": "Team Leader qualification revoked",
+    "participant-joined": "Participant joined",
+    "join-request-pending": "Join request pending",
+    "assignment-accepted": "Assignment accepted",
+    "assignment-rejected": "Assignment rejected",
+    "task-outcome-reported": "Task outcome reported",
+    "team-invitation-declined": "Team invitation declined",
+    "participant-checked-out": "Participant checked out",
+    "team-invitation": "Team invitation",
+    "team-changed": "Your team changed",
+    "participation-released": "Participation released",
+    "assignment-offered": "Assignment offered",
+    "assignment-ended": "Assignment ended",
+    "task-closed": "Task closed",
+    "task-suspended": "Task suspended"
   },
   "codes": {
     "trained": "Trained",
@@ -84,7 +107,10 @@
     "login-locked": "Login locked",
     "session-revoked": "Session revoked",
     "token-refresh-failed": "Token refresh failed",
-    "team": "Team"
+    "team": "Team",
+    "all": "All",
+    "alert": "Alert",
+    "broadcast": "Broadcast"
   },
   "logEntryTypes": {
     "incident-opened": "Incident opened",
@@ -127,7 +153,12 @@
     "assignment-outcome-reported": "Assignment outcome reported",
     "assignment-assignee-left": "Assignee left without outcome",
     "task-closed": "Task closed",
-    "task-suspended": "Task suspended"
+    "task-suspended": "Task suspended",
+    "alert-raised": "Alert raised",
+    "alert-acknowledged": "Alert acknowledged",
+    "alert-resolved": "Alert resolved",
+    "broadcast-sent": "Critical broadcast sent",
+    "priority-event-received": "Priority event received"
   },
   "mode": {
     "exercise": "Exercise",
@@ -215,7 +246,8 @@
       "not-removed": "Participant is not in removed state",
       "already-accounted-for": "Participant is already marked accounted for",
       "not-approved": "Participant is not approved yet",
-      "casual-must-stay-in-team": "A scanning or paused Casual participant cannot be removed from a team"
+      "casual-must-stay-in-team": "A scanning or paused Casual participant cannot be removed from a team",
+      "appointment-taken": "The appointment is already held by another participant"
     },
     "photo": {
       "not-found": "Photo not found",
@@ -284,6 +316,19 @@
       "not-accepted": "This assignment has not been accepted",
       "outcome-reason-required": "A reason is required for this outcome",
       "not-found": "Assignment not found"
+    },
+    "alert": {
+      "not-found": "Alert not found",
+      "not-critical": "Only a Critical alert can be acknowledged",
+      "already-acknowledged": "The alert is already acknowledged",
+      "not-open": "The alert is already resolved",
+      "not-handleable": "This alert cannot be marked handled",
+      "not-sos": "This action is only for an SOS alert",
+      "not-subject-found": "This action is only for a Subject found report",
+      "reason-required": "A reason is required to reject"
+    },
+    "broadcast": {
+      "no-recipients": "The broadcast has no recipients"
     }
   },
   "referencePointConfidences": {
@@ -348,7 +393,8 @@
     "suspended": "Suspended",
     "waiting": "Waiting",
     "offered": "Offered",
-    "ended": "Ended"
+    "ended": "Ended",
+    "resolved": "Resolved"
   },
   "status": {
     "received": "Received",
@@ -358,7 +404,10 @@
     "excluded-jump": "Excluded: position jump",
     "outside-window": "Outside the collection window",
     "blocked": "Blocked",
-    "active": "Active"
+    "active": "Active",
+    "pending": "Pending",
+    "delivered": "Delivered",
+    "acknowledged": "Acknowledged"
   },
   "stream": {
     "control": "Control",
@@ -453,7 +502,21 @@
     "assignment-outcome-reported": "Assignment outcome reported",
     "assignment-assignee-left": "Assignee left without outcome",
     "task-closed": "Task closed",
-    "task-suspended": "Task suspended"
+    "task-suspended": "Task suspended",
+    "lost-contact": "Lost contact",
+    "probably-battery-depleted": "Probably battery depleted",
+    "team-without-leader": "Team without a leader",
+    "low-battery-at-join": "Low battery at join",
+    "tl-qualification-revoked": "Team Leader qualification revoked",
+    "participant-joined": "Participant joined",
+    "join-request-pending": "Join request pending",
+    "assignment-accepted": "Assignment accepted",
+    "assignment-rejected": "Assignment rejected",
+    "task-outcome-reported": "Task outcome reported",
+    "team-invitation-declined": "Team invitation declined",
+    "participant-checked-out": "Participant checked out",
+    "alert": "Alert",
+    "field-notification": "Field notification"
   },
   "reason": {
     "partial-outcome": "Partial outcome",
@@ -488,5 +551,43 @@
     "moved": "Moved to another team",
     "c2": "By C2",
     "search-ended": "Search ended"
+  },
+  "level": {
+    "critical": "Critical",
+    "warning": "Warning",
+    "info": "Info"
+  },
+  "cause": {
+    "resolved": "Resolved",
+    "verified": "Verified",
+    "rejected": "Rejected",
+    "false-alarm": "False alarm",
+    "handled": "Handled",
+    "auto-cleared": "Cleared automatically",
+    "incident-closed": "Incident closed",
+    "info": "Info",
+    "checked-out": "Checked out",
+    "released": "Released",
+    "removed": "Removed",
+    "moved": "Moved",
+    "lost-contact": "Lost contact",
+    "probably-battery-depleted": "Probably battery depleted"
+  },
+  "decision": {
+    "verified": "Verified",
+    "rejected": "Rejected"
+  },
+  "appointments": {
+    "incident-commander": "Incident Commander"
+  },
+  "templateCode": {
+    "search-ended-return": "Search ended. Return to the assembly point.",
+    "stop-and-hold-position": "Stop and hold your position.",
+    "return-to-assembly-point": "Return to the assembly point."
+  },
+  "broadcastTemplates": {
+    "search-ended-return": "Search ended. Return to the assembly point.",
+    "stop-and-hold-position": "Stop and hold your position.",
+    "return-to-assembly-point": "Return to the assembly point."
   }
 }

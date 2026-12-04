@@ -60,6 +60,9 @@ internal sealed partial class SearcherWorker
     /// <summary>The searcher's index in the run, from 1 (creation is parallel, so the order of creation is not the index).</summary>
     public int Index { get; }
 
+    /// <summary>The scanner-interface source of this searcher: priority events, downlink and battery go through it (ADR-0011).</summary>
+    internal SimulatedLocationSource Source => _source;
+
     public Guid ParticipationId => _source.ParticipationId;
 
     public string DisplayName { get; }
@@ -122,6 +125,13 @@ internal sealed partial class SearcherWorker
 
     private static bool SameArea(IReadOnlyList<GeoPoint>? a, IReadOnlyList<GeoPoint>? b) =>
         a is null ? b is null : b is not null && a.Count == b.Count && a.SequenceEqual(b);
+
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, int> _downlinkCounts = new(StringComparer.Ordinal);
+
+    /// <summary>Counts a downlink message by type (S7-10 observability: the alert copies a Team Leader's phone would log).</summary>
+    public void CountDownlink(string type) => _downlinkCounts.AddOrUpdate(type, 1, (_, n) => n + 1);
+
+    public IReadOnlyDictionary<string, int> DownlinkCounts => new Dictionary<string, int>(_downlinkCounts);
 
     public bool IsPaused => _paused;
 
@@ -188,6 +198,7 @@ internal sealed partial class SearcherWorker
         Uploaded = Interlocked.Read(ref _uploaded),
         LastReasonCode = _lastReasonCode,
         ConsecutiveFailures = _failures,
+        Downlink = DownlinkCounts,
     };
 
     public async Task RunAsync(CancellationToken cancellationToken)

@@ -13,6 +13,15 @@ internal static class ContractValidator
     private static readonly Lazy<EvaluationOptions> Options = new(Load);
     private static readonly JsonSchema LocationBatchSchema = new JsonSchemaBuilder().Ref(new Uri("https://sar.local/contracts/schemas/location.schema.json#/$defs/LocationBatch")).Build();
 
+    private static readonly JsonSchema PriorityEventSchema = new JsonSchemaBuilder().Ref(new Uri("https://sar.local/contracts/schemas/location.schema.json#/$defs/PriorityEvent")).Build();
+    private static readonly JsonSchema DownlinkAckSchema = new JsonSchemaBuilder().Ref(new Uri("https://sar.local/contracts/schemas/downlink.schema.json#/$defs/DownlinkAck")).Build();
+
+    /// <summary>True when the body is a valid <c>PriorityEvent</c> (ICD-001 section 3).</summary>
+    public static bool IsValidPriorityEvent(JsonNode body) => PriorityEventSchema.Evaluate(body, Options.Value).IsValid;
+
+    /// <summary>True when the body is a valid <c>DownlinkAck</c> (ICD-001 section 4.3).</summary>
+    public static bool IsValidDownlinkAck(JsonNode body) => DownlinkAckSchema.Evaluate(body, Options.Value).IsValid;
+
     /// <summary>True when the body is a valid <c>LocationBatch</c>.</summary>
     public static bool IsValidLocationBatch(JsonNode body) => LocationBatchSchema.Evaluate(body, Options.Value).IsValid;
 

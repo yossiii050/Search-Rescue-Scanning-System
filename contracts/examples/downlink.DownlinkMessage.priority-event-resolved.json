@@ -1,0 +1,12 @@
+{
+  "recipientSeq": 6,
+  "messageId": "c1b2c3d4-0000-4000-8000-000000000013",
+  "createdAt": "2026-12-03T09:10:00.000Z",
+  "requiresAck": false,
+  "type": "priority-event-resolved",
+  "payload": {
+    "eventId": "e1b2c3d4-0000-4000-8000-000000000001",
+    "eventType": "sos",
+    "cause": "resolved"
+  }
+}

@@ -353,6 +353,29 @@ public sealed class LiveFeedPipelineTests
     }
 
     [Fact]
+    public async Task The_incident_commander_appointment_and_opened_at_are_forwarded()
+    {
+        var (pipeline, sink) = Create();
+        var openedAt = DateTimeOffset.Parse("2026-12-03T08:00:00Z", System.Globalization.CultureInfo.InvariantCulture);
+
+        await pipeline.HandleAsync(ParticipationUpserted(1, P1, ["incident-commander"]), default);
+        var data = System.Text.Json.JsonSerializer.Deserialize<IncidentUpdatedData>($$$"""
+            {"incident":{"incidentId":"{{{Incident}}}","name":"Exercise","mode":"exercise","state":"open","primaryReferencePoint":{"lat":31.77,"lon":35.21},
+            "searchArea":{"type":"Polygon","coordinates":[[[35.21,31.77],[35.211,31.77],[35.211,31.771],[35.21,31.77]]]},"searchAreaShape":{"type":"circle","radiusM":500},
+            "openedAt":"2026-12-03T08:00:00Z","version":1},"openedAt":"2026-12-03T08:00:00Z",
+            "settings":{"samplingIntervalSec":5,"uploadIntervalSec":10,"noCommsAfterSec":60,"lostContactAfterSec":300,"lowAccuracyThresholdM":50,"lowBatteryPct":20,"criticalBatteryPct":10}}
+            """, ContractJson.Options)!;
+        await pipeline.HandleAsync(Envelope(ConsumedEvents.IncidentUpdated, 2, data), default);
+
+        var participant = Assert.IsType<LiveMessageParticipantUpserted>(sink.Sent[0]);
+        Assert.Equal(["incident-commander"], participant.Data.Appointments);
+        AssertValid(participant);
+        var incident = Assert.IsType<LiveMessageIncidentUpdated>(sink.Sent[1]);
+        Assert.Equal(openedAt, incident.Data.OpenedAt);
+        AssertValid(incident);
+    }
+
+    [Fact]
     public async Task A_skipped_sequence_flushes_the_pending_batch_then_sends_resync_required_before_the_new_batch()
     {
         var (pipeline, sink, clock) = CreateWithClock();

@@ -20,6 +20,8 @@ public sealed class SimulatedLocationSource
     private readonly List<LocationReport> _buffer = [];
 
     private long _nextSequenceNumber;
+    private double? _batteryPct;
+    private bool? _isCharging;
     private DateTimeOffset? _lastSampleTime;
     private Guid? _pendingBatchId;
     private int _pendingBatchCount;
@@ -45,6 +47,8 @@ public sealed class SimulatedLocationSource
         _random = random;
         _timeProvider = timeProvider;
         _nextSequenceNumber = options.InitialSequenceNumber;
+        _batteryPct = options.BatteryPct;
+        _isCharging = options.IsCharging;
 
         SamplingInterval = options.SamplingInterval;
         UploadInterval = options.UploadInterval;
@@ -71,6 +75,87 @@ public sealed class SimulatedLocationSource
     public string CollectionMode { get; private set; }
 
     public Downlink? LastDownlink { get; private set; }
+
+    /// <summary>The downlink messages of this participation, whichever way they arrived (batch response, pull, or push).</summary>
+    public DownlinkInbox Inbox { get; } = new();
+
+    /// <summary>The battery level reported with each location report and priority event (S7-10: drained to a critical level by a scenario step).</summary>
+    public double? BatteryPct
+    {
+        get { lock (_priorityGate) { return _batteryPct; } }
+    }
+
+    public bool? IsCharging
+    {
+        get { lock (_priorityGate) { return _isCharging; } }
+    }
+
+    /// <summary>Sets the battery level and the charging flag the source reports from now on.</summary>
+    public void SetBattery(double? pct, bool? charging = null)
+    {
+        if (pct is { } value && (!double.IsFinite(value) || value < 0.0 || value > 100.0))
+        {
+            throw new ArgumentOutOfRangeException(nameof(pct), pct, "Battery must be finite and within [0, 100].");
+        }
+
+        lock (_priorityGate)
+        {
+            _batteryPct = pct;
+            _isCharging = charging ?? _isCharging;
+        }
+    }
+
+    private readonly Lock _priorityGate = new();
+
+    /// <summary>
+    /// Sends one priority event through the generated client (ICD-001 section 3). Priority events go through telemetry only (S7-10); the position is the
+    /// searcher's current one. The event id is drawn from the seeded source, so a run is deterministic and a retry with the same id is idempotent.
+    /// </summary>
+    public Task<PriorityEventResult> SendPriorityEventAsync(string type, string? text = null, Guid? cancelsEventId = null, Guid? eventId = null, CancellationToken cancellationToken = default) =>
+        _telemetryClient.SendPriorityEventAsync(BuildPriorityEvent(type, text, cancelsEventId, eventId ?? _random.NextGuid()), cancellationToken);
+
+    /// <summary>Builds the body of a priority event of the given type (<c>sos</c>, <c>subject-found</c>, <c>critical-finding</c>, <c>battery-critical</c>, <c>false-alarm-cancel</c>).</summary>
+    public PriorityEvent BuildPriorityEvent(string type, string? text, Guid? cancelsEventId, Guid eventId)
+    {
+        var sample = _movementModel.Current;
+        var position = new PriorityPosition { Lat = sample.Position.Lat, Lon = sample.Position.Lon, HorizontalAccuracyM = sample.HorizontalAccuracyM, AltitudeM = sample.AltitudeM };
+        var now = _timeProvider.GetUtcNow();
+        var battery = BatteryPct;
+        return type switch
+        {
+            "sos" => new PriorityEventSos { EventId = eventId, ParticipationId = ParticipationId, SourceId = SourceId, SourceType = _options.SourceType, DeviceTime = now, Position = position, BatteryPct = battery, Payload = text is null ? null : new SosPayload { Text = text } },
+            "subject-found" => new PriorityEventSubjectFound { EventId = eventId, ParticipationId = ParticipationId, SourceId = SourceId, SourceType = _options.SourceType, DeviceTime = now, Position = position, BatteryPct = battery, Payload = text is null ? null : new SubjectFoundPayload { Text = text } },
+            "critical-finding" => new PriorityEventCriticalFinding { EventId = eventId, ParticipationId = ParticipationId, SourceId = SourceId, SourceType = _options.SourceType, DeviceTime = now, Position = position, BatteryPct = battery, Payload = text is null ? null : new CriticalFindingPayload { Text = text } },
+            "battery-critical" => new PriorityEventBatteryCritical { EventId = eventId, ParticipationId = ParticipationId, SourceId = SourceId, SourceType = _options.SourceType, DeviceTime = now, Position = position, BatteryPct = battery },
+            "false-alarm-cancel" => new PriorityEventFalseAlarmCancel
+            {
+                EventId = eventId,
+                ParticipationId = ParticipationId,
+                SourceId = SourceId,
+                SourceType = _options.SourceType,
+                DeviceTime = now,
+                Position = position,
+                BatteryPct = battery,
+                Payload = new FalseAlarmCancelPayload { CancelsEventId = cancelsEventId ?? throw new ArgumentException("A false-alarm cancel names the event it cancels.", nameof(cancelsEventId)) },
+            },
+            _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Unknown priority event type."),
+        };
+    }
+
+    /// <summary>Pulls the pending downlink messages (GET /v1/telemetry/downlink) into the inbox; the response also carries the collection mode and config.</summary>
+    public async Task<int> PullDownlinkAsync(CancellationToken cancellationToken = default)
+    {
+        var downlink = await _telemetryClient.PullDownlinkAsync(ParticipationId, Inbox.ThroughSeq, cancellationToken).ConfigureAwait(false);
+        var added = Inbox.Accept(downlink.Messages);
+        ApplyDownlink(downlink, acceptMessages: false);
+        return added;
+    }
+
+    /// <summary>Acknowledges delivery up to the contiguous prefix received, and the messages the user acknowledged (POST /v1/telemetry/downlink/ack, ICD-001 section 4.3).</summary>
+    public Task AcknowledgeDownlinkAsync(IReadOnlyList<Guid>? userAcknowledgedMessageIds = null, CancellationToken cancellationToken = default) =>
+        _telemetryClient.AcknowledgeDownlinkAsync(
+            new DownlinkAck { ParticipationId = ParticipationId, ThroughSeq = Inbox.ThroughSeq, UserAcknowledgedMessageIds = userAcknowledgedMessageIds is { Count: > 0 } ? userAcknowledgedMessageIds : null },
+            cancellationToken);
 
     /// <summary>
     /// Samples one position at the current <see cref="TimeProvider"/> UTC timestamp, assigns the next
@@ -104,8 +189,8 @@ public sealed class SimulatedLocationSource
             VerticalAccuracyM = sample.VerticalAccuracyM,
             SpeedMps = sample.SpeedMps,
             HeadingDeg = sample.HeadingDeg,
-            BatteryPct = _options.BatteryPct,
-            IsCharging = _options.IsCharging,
+            BatteryPct = BatteryPct,
+            IsCharging = IsCharging,
             PositionSource = _options.PositionSource,
         };
 
@@ -257,8 +342,13 @@ public sealed class SimulatedLocationSource
         return next <= now ? now + interval : next;
     }
 
-    private void ApplyDownlink(Downlink downlink)
+    private void ApplyDownlink(Downlink downlink, bool acceptMessages = true)
     {
+        if (acceptMessages)
+        {
+            Inbox.Accept(downlink.Messages);
+        }
+
         LastDownlink = downlink;
         CollectionMode = downlink.Collection.Mode;
 

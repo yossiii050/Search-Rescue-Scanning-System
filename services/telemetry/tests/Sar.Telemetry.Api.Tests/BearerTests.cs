@@ -7,11 +7,11 @@ namespace Sar.Telemetry.Api.Tests;
 [Trait("Category", "Integration")]
 public sealed class BearerTests(InfrastructureFixture infra)
 {
-    /// <summary>The spec operations of later sprints (priority events and the downlink, ICD-001 sections 3 and 4): not served yet, so not part of the check.</summary>
-    private static readonly string[] NotYetServed = ["POST /v1/telemetry/priority-events", "GET /v1/telemetry/downlink", "POST /v1/telemetry/downlink/ack"];
+    /// <summary>Spec operations that are not served (none since S7-07 serves the priority events and the downlink).</summary>
+    private static readonly string[] NotYetServed = [];
 
     /// <summary>The tables the upload endpoint writes; the others are filled by the consumer of the operations events in the background.</summary>
-    private static readonly string[] WrittenByEndpoints = ["batches", "reports", "participant_state", "telemetry_seq", "outbox"];
+    private static readonly string[] WrittenByEndpoints = ["batches", "reports", "participant_state", "telemetry_seq", "outbox", "priority_events", "downlink_acks"];
 
     private async Task<(TelemetryFactory Factory, TestTokenIssuer Tokens)> StartAsync()
     {

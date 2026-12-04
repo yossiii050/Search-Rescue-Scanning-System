@@ -14,6 +14,9 @@ public interface IConnectionRevoker
 
     /// <summary>Removes the user's connections from the log groups of their incidents, after the loss of <c>log.view</c> (ICD-002 section 2.2 rule 6). The connections stay open.</summary>
     Task<int> LeaveLogGroupsAsync(Guid userId);
+
+    /// <summary>Removes the user's connections from the subject-found groups of their incidents, after the loss of <c>alerts.subjectfound.receive</c> (ICD-002 section 2.2 rule 6). The connections stay open.</summary>
+    Task<int> LeaveSubjectFoundGroupsAsync(Guid userId);
 }
 
 /// <summary>
@@ -80,6 +83,21 @@ public sealed class RevocableLifetimeManager<THub>(ILoggerFactory loggers, Subsc
         return left;
     }
 
+    public async Task<int> LeaveSubjectFoundGroupsAsync(Guid userId)
+    {
+        var left = 0;
+        foreach (var connection in _connections.Values.Where(c => SubjectOf(c.User) == userId).ToList())
+        {
+            foreach (var incident in registry.IncidentsOf(connection.ConnectionId))
+            {
+                await _inner.RemoveFromGroupAsync(connection.ConnectionId, C2Hub.SubjectFoundGroupOf(incident)).ConfigureAwait(false);
+                left++;
+            }
+        }
+
+        return left;
+    }
+
     internal static Guid? SubjectOf(ClaimsPrincipal? user) => Guid.TryParse(user?.FindFirst("sub")?.Value, out var id) ? id : null;
 
     public override Task SendAllAsync(string methodName, object?[] args, CancellationToken cancellationToken = default) => _inner.SendAllAsync(methodName, args, cancellationToken);
@@ -113,4 +131,14 @@ public sealed class RevocableLifetimeManager<THub>(ILoggerFactory loggers, Subsc
 
     public override Task RemoveFromGroupAsync(string connectionId, string groupName, CancellationToken cancellationToken = default) =>
         _inner.RemoveFromGroupAsync(connectionId, groupName, cancellationToken);
+}
+
+/// <summary>Applies a revocation to the connections of every hub (<c>/hubs/c2</c> and <c>/hubs/field</c>); only a block or the loss of <c>c2.view</c> reaches the field hub (OQ-059).</summary>
+public sealed class CompositeConnectionRevoker(RevocableLifetimeManager<C2Hub> c2, RevocableLifetimeManager<FieldHub> field) : IConnectionRevoker
+{
+    public async Task<int> RevokeAsync(Guid userId) => await c2.RevokeAsync(userId).ConfigureAwait(false) + await field.RevokeAsync(userId).ConfigureAwait(false);
+
+    public Task<int> LeaveLogGroupsAsync(Guid userId) => c2.LeaveLogGroupsAsync(userId);
+
+    public Task<int> LeaveSubjectFoundGroupsAsync(Guid userId) => c2.LeaveSubjectFoundGroupsAsync(userId);
 }

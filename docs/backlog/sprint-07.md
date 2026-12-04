@@ -113,7 +113,7 @@ Every task lists its owner module, AC, and dependencies. Tests are part of every
 
 ### 7.0 Housekeeping (Claude Code)
 
-**S7-00: Sprint branch and issues.** Owner: repository (no code).
+**S7-00 (#311): Sprint branch and issues.** Owner: repository (no code).
 - Create `sprint-07/claude-code` from `origin/main`.
 - Commit the planning deliverables P-1 to P-3 as the first commit, if the Product Owner has not done it yet.
 - Create one GitHub issue per S7 task, with title `S7-NN: <title>`, the task text as body, and labels `type:task`, `sprint-07`, and `lane:claude-code` or `lane:antigravity`.
@@ -123,7 +123,7 @@ Every task lists its owner module, AC, and dependencies. Tests are part of every
 
 ### 7.1 Gate: what the C2 lane needs (Claude Code)
 
-**S7-01: Contracts for ICD-004 v0.6, ICD-002 v0.8, and ICD-001 v0.3.** Owner: `contracts`, `packages/i18n`.
+**S7-01 (#312): Contracts for ICD-004 v0.6, ICD-002 v0.8, and ICD-001 v0.3.** Owner: `contracts`, `packages/i18n`.
 
 Update these specs with every change of the three ICDs:
 - `operations.v1.yaml` and `operations.schema.json`: `Alert`, `Broadcast`, the alert commands and reads, the summary, catalogs, snapshot additions, `appointments`, and `batteryPctAtJoin`;
@@ -149,7 +149,7 @@ AC:
 
 Dependencies: S7-00.
 
-**S7-02: C2 alert fixture.** Owner: `tools/fixture-gen`, `apps/c2-web` fixtures.
+**S7-02 (#313): C2 alert fixture.** Owner: `tools/fixture-gen`, `apps/c2-web` fixtures.
 
 Add a recorded scenario "alerts" (ICD-002 §6) with:
 - a snapshot holding one acknowledged open SOS, two open Warnings, one Info alert resolved within the last 10 minutes, a broadcast, and a participant with `appointments = [incident-commander]`;
@@ -168,7 +168,7 @@ Dependencies: S7-01.
 
 ### 7.2 Backend (Claude Code)
 
-**S7-03: `operations` Alerts module core.** Owner: `services/operations` (Alerts & Messaging).
+**S7-03 (#314): `operations` Alerts module core.** Owner: `services/operations` (Alerts & Messaging).
 
 Build:
 - the `Alert` aggregate and storage, and the catalog configuration (ICD-004 §1.18);
@@ -188,7 +188,7 @@ AC:
 
 Dependencies: S7-01.
 
-**S7-04: Alert triggers.** Owner: `services/operations`.
+**S7-04 (#315): Alert triggers.** Owner: `services/operations`.
 
 - Consume `priority-event-received` and `comm-status-changed` (ICD-004 §2.14), idempotently.
 - Add hooks for: `team-without-leader` (leader missing, and leader communication), `low-battery-at-join`, the Info catalog (joined, join request pending, assignment accepted or rejected, outcome reported, invitation declined, checked out), and `tl-qualification-revoked` (hook and tests only, D8).
@@ -205,7 +205,7 @@ AC:
 
 Dependencies: S7-03.
 
-**S7-05: Downlink queues, broadcasts, and field notifications.** Owner: `services/operations`.
+**S7-05 (#316): Downlink queues, broadcasts, and field notifications.** Owner: `services/operations`.
 
 - `IDownlink`: a per-participation queue with contiguous `recipientSeq`, written in the transaction of its cause, publishing `downlink-enqueued`.
 - Team Leader `alert` copies (ADR-0025 rule 13) and `priority-event-resolved` to the sender.
@@ -223,7 +223,7 @@ AC:
 
 Dependencies: S7-03.
 
-**S7-06: Incident Commander appointment and `openedAt`.** Owner: `services/operations`.
+**S7-06 (#317): Incident Commander appointment and `openedAt`.** Owner: `services/operations`.
 
 - `appointments` on simulated participations, with at most one `incident-commander` per incident.
 - `openedAt` in `IncidentSummary`, in the snapshot and in `incident-updated`.
@@ -235,7 +235,7 @@ AC:
 
 Dependencies: S7-01.
 
-**S7-07: `telemetry` priority events and downlink.** Owner: `services/telemetry`.
+**S7-07 (#318): `telemetry` priority events and downlink.** Owner: `services/telemetry`.
 
 - `POST /v1/telemetry/priority-events` (ICD-001 §3): persisted before `202`, idempotent by `eventId`, publishing `priority-event-received`.
 - A replicated downlink store fed from `downlink-enqueued`.
@@ -252,7 +252,7 @@ AC:
 
 Dependencies: S7-01.
 
-**S7-08: `realtime-gateway` alerts and field hub.** Owner: `services/realtime-gateway`.
+**S7-08 (#319): `realtime-gateway` alerts and field hub.** Owner: `services/realtime-gateway`.
 
 - Forward `alert.upserted.v1` and `broadcast.upserted.v1`.
 - Apply the recipient capability `alerts.subjectfound.receive` for subject-found alerts, without false gaps (ICD-002 §2.2 rule 6).
@@ -268,7 +268,7 @@ AC:
 
 Dependencies: S7-03, S7-05.
 
-**S7-09: `edge-gateway` routes.** Owner: `edge-gateway`.
+**S7-09 (#320): `edge-gateway` routes.** Owner: `edge-gateway`.
 
 Add the routes for the new `operations` endpoints, `POST /v1/telemetry/priority-events`, the downlink endpoints, and `/hubs/field` (WebSocket).
 
@@ -278,7 +278,7 @@ AC:
 
 Dependencies: S7-01.
 
-**S7-10: Simulator field actions.** Owner: `simulator`.
+**S7-10 (#321): Simulator field actions.** Owner: `simulator`.
 
 Scenario steps (scripted and configurable):
 - SOS, subject found, critical finding, false-alarm cancel;
@@ -301,7 +301,7 @@ AC:
 
 Dependencies: S7-07, S7-08.
 
-**S7-11: Sprint 7 demo scenario, Compose, and backend E2E.** Owner: `tools/demo`, `deploy/compose`, `tests`.
+**S7-11 (#322): Sprint 7 demo scenario, Compose, and backend E2E.** Owner: `tools/demo`, `deploy/compose`, `tests`.
 
 Finish S7-12 first, because it holds the Sprint 6 base of this task. Then:
 - add the scenario of §5;
@@ -325,7 +325,7 @@ Dependencies: S7-04, S7-05, S7-06, S7-08, S7-09, S7-10, S7-12.
 
 All C2 tasks follow `docs/conventions/c2-web.md` and `ui-direction.md` §3.9. All text comes from `packages/i18n`, and all actions are gated by capability, never by role (ADR-0013). Tests use the S7-02 fixture and the contract examples, so no backend is needed.
 
-**S7-20: Alerts state.** Owner: `apps/c2-web` (`incident-state`, new feature `alerts`).
+**S7-20 (#323): Alerts state.** Owner: `apps/c2-web` (`incident-state`, new feature `alerts`).
 - Alerts and broadcasts from the snapshot and live messages, kept by id with higher `version`.
 - Selectors for: the takeover queue, open Warnings, the In distress set, the Info toast stream (ICD-002 §5.14 rule 4), and the summary for other incidents (hint, debounce, reload on reconnect).
 - Commands through the generated client, with `expectedVersion` and conflict handling (FR-709).
@@ -337,7 +337,7 @@ AC:
 
 Dependencies: gate.
 
-**S7-21: Critical takeover and sound.** Owner: `alerts`, `shared/ui`.
+**S7-21 (#324): Critical takeover and sound.** Owner: `alerts`, `shared/ui`.
 
 The centered, pulsing glass panel, the queue, Acknowledge, "Acknowledged by …", the Web Audio two-tone sound with mute, and the "click to enable sound" chip, as in `ui-direction.md` §3.9.
 
@@ -351,7 +351,7 @@ AC:
 
 Dependencies: S7-20.
 
-**S7-22: Alerts view, Warnings, and Info toasts.** Owner: `alerts`, `app-shell` (rail item).
+**S7-22 (#325): Alerts view, Warnings, and Info toasts.** Owner: `alerts`, `app-shell` (rail item).
 - The rail item with a bell icon and a count badge.
 - The list of open Warnings with "Mark handled" (FR-803).
 - Auto-cleared Warnings leave the list.
@@ -365,7 +365,7 @@ AC:
 
 Dependencies: S7-20.
 
-**S7-23: Resolution actions.** Owner: `alerts`.
+**S7-23 (#326): Resolution actions.** Owner: `alerts`.
 - The Resolve SOS dialog, with a required note.
 - Verify or Reject for subject found, with a reason required for Reject. After Verify, a prompt that opens the subject's resolve flow (FR-809 AC 2, FR-210).
 - Mark handled for a critical finding.
@@ -378,7 +378,7 @@ AC:
 
 Dependencies: S7-20.
 
-**S7-24: Alerts on the map.** Owner: `map-rendering`, `map-layers`.
+**S7-24 (#327): Alerts on the map.** Owner: `map-rendering`, `map-layers`.
 - The In distress pulsing ring, never dimmed by selection (`ui-direction.md` §4.4).
 - The critical-finding marker.
 - Clicking either opens the alert.
@@ -392,7 +392,7 @@ AC:
 
 Dependencies: S7-20.
 
-**S7-25: Critical broadcast.** Owner: `alerts`.
+**S7-25 (#328): Critical broadcast.** Owner: `alerts`.
 
 The composer (all or one team, template or free text, confirmation step), and the recipients list with live pending, delivered, and acknowledged chips (FR-811 AC 3, FR-509 AC 3).
 
@@ -403,7 +403,7 @@ AC:
 
 Dependencies: S7-20.
 
-**S7-26: Top bar alerts slot, cross-incident indicator, elapsed time, and commander badge.** Owner: `app-shell`, `map-layers`.
+**S7-26 (#329): Top bar alerts slot, cross-incident indicator, elapsed time, and commander badge.** Owner: `app-shell`, `map-layers`.
 - The alerts slot (bell count and mute).
 - The cross-incident indicator, with a count per other incident; clicking it switches incidents (FR-710).
 - Elapsed time from `IncidentSummary.openedAt`; the `useIncidentTimes` fallback is kept only for older fixtures (OQ-044).
@@ -417,7 +417,7 @@ AC:
 
 Dependencies: S7-20.
 
-**S7-27: Event log formatting.** Owner: `event-log`.
+**S7-27 (#330): Event log formatting.** Owner: `event-log`.
 
 Formatting for the new log types (ICD-004 §6 v0.6), including references to alerts and broadcasts.
 
@@ -427,7 +427,7 @@ AC:
 
 Dependencies: gate.
 
-**S7-28: C2 E2E specs and screenshots.** Owner: `apps/c2-web` E2E.
+**S7-28 (#331): C2 E2E specs and screenshots.** Owner: `apps/c2-web` E2E.
 
 Playwright specs on the alerts fixture for demo steps 3–15 (C2 side), and screenshots in Hebrew and English of the takeover, the Alerts view, the broadcast, and the indicator.
 
@@ -439,7 +439,7 @@ Dependencies: S7-21 to S7-27.
 
 ### 7.5 Integration (Claude Code)
 
-**S7-14: Lane PRs to `main`.** Owner: each lane for its own branch.
+**S7-14 (#332): Lane PRs to `main`.** Owner: each lane for its own branch.
 
 At the end of its lane, each agent opens one PR from its own branch to `main`: `sprint-07/claude-code` → `main` (merged first) and `sprint-07/antigravity` → `main` (merged second). Each PR holds:
 - the tasks and their AC status;
