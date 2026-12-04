@@ -37,6 +37,13 @@ internal sealed class ParticipationRecord
     /// <summary>Qualification codes (ICD-004 section 1.3); empty when none.</summary>
     public List<string> Qualifications { get; set; } = [];
 
+    /// <summary>Incident appointments (ADR-0025 rule 19): only <c>incident-commander</c>; empty when none.</summary>
+    public List<string> Appointments { get; set; } = [];
+
+    /// <summary>Not stored: the battery level at join when it is below the incident's low-battery setting, for the <c>low-battery-at-join</c> Warning of this unit of work.</summary>
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public double? LowBatteryAtJoinPct { get; set; }
+
     /// <summary>The team the participation belongs to (ADR-0024 rule 2).</summary>
     public Guid? TeamId { get; set; }
 

@@ -16,6 +16,15 @@ public static class TelemetryReasonCodes
     /// <summary>Not in ICD-001 section 2.6: the batch id was used before for another participation. See OQ-019.</summary>
     public const string BatchIdConflict = "batch.id-conflict";
 
+    /// <summary>The priority event id was already used for another participation (ICD-001 section 3.3).</summary>
+    public const string EventIdConflict = "event.id-conflict";
+
+    /// <summary>A priority event body that violates the schema (ICD-001 section 3).</summary>
+    public const string EventSchemaInvalid = "event.schema-invalid";
+
+    /// <summary>The acknowledged sequence is beyond the contiguous messages held (ICD-001 section 4.3).</summary>
+    public const string DownlinkAckInvalid = "downlink.ack-invalid";
+
     public const string ReportOutsideCollectionWindow = "report.outside-collection-window";
     public const string ReportAfterParticipationEnd = "report.after-participation-end";
     public const string ReportAfterIncidentClose = "report.after-incident-close";
@@ -114,4 +123,64 @@ public interface ITelemetrySnapshot
 {
     /// <summary>Null when the incident is unknown to <c>telemetry</c>.</summary>
     Task<TelemetrySnapshot?> GetAsync(Guid incidentId, CancellationToken cancellationToken);
+}
+
+/// <summary>A priority event (ICD-001 section 3) as read from a schema-valid body; the type-specific <paramref name="Payload"/> is kept as sent.</summary>
+public sealed record PriorityEventInput(
+    Guid EventId,
+    Guid ParticipationId,
+    string SourceId,
+    string SourceType,
+    DateTimeOffset DeviceTime,
+    PriorityPosition? Position,
+    double? BatteryPct,
+    string Type,
+    System.Text.Json.JsonElement? Payload);
+
+/// <summary>The priority channel of the field (ICD-001 section 3, FR-508): persisted before <c>202</c>, idempotent by event id.</summary>
+public interface IPriorityIngestion
+{
+    /// <summary>
+    /// Persists the event and its <c>priority-event-received</c> outbox event in one transaction (NFR-802). A repeated event id returns the
+    /// original response (NFR-303); an id used for another participation throws <see cref="EventIdConflictException"/>.
+    /// </summary>
+    Task<PriorityEventResult> IngestAsync(PriorityEventInput input, ParticipationReadModel participation, IncidentTelemetrySettings settings, CancellationToken cancellationToken);
+}
+
+/// <summary>The event id was already used for another participation.</summary>
+public sealed class EventIdConflictException(Guid eventId) : Exception($"Event {eventId} belongs to another participation.")
+{
+    public Guid EventId { get; } = eventId;
+}
+
+/// <summary>The acknowledged sequence is beyond the messages held, or negative.</summary>
+public sealed class DownlinkAckException(string message) : Exception(message);
+
+/// <summary>The replicated downlink queues (ADR-0005 rule 5, ICD-001 section 4): the source of truth is <c>operations</c>.</summary>
+public interface IDownlinkStore
+{
+    /// <summary>
+    /// The pending messages of the participation after <paramref name="afterSeq"/> (the last acknowledged sequence when null), ascending, and only
+    /// the contiguous prefix that is held (ICD-004 section 2.13).
+    /// </summary>
+    Task<IReadOnlyList<DownlinkMessage>> PendingAsync(Guid participationId, long? afterSeq, CancellationToken cancellationToken);
+
+    /// <summary>Records the acknowledgement and publishes <c>downlink-acknowledged</c> (outbox) when it carries news; the sequence never moves back.</summary>
+    Task AcknowledgeAsync(DownlinkAck ack, Guid incidentId, CancellationToken cancellationToken);
+}
+
+/// <summary>Builds the <c>Downlink</c> object of batch and pull responses (ICD-001 section 4.1).</summary>
+public static class DownlinkResponse
+{
+    public static Downlink Create(ParticipationReadModel participation, IncidentReadModel? incident, IReadOnlyList<DownlinkMessage> messages)
+    {
+        ArgumentNullException.ThrowIfNull(participation);
+        ArgumentNullException.ThrowIfNull(messages);
+        return new Downlink
+        {
+            Messages = messages,
+            Collection = new DownlinkCollection { Mode = ReportScreening.CollectionMode(participation) },
+            ConfigVersion = incident?.Version ?? 0, // interim: the version of the incident settings; per-participation field settings come with the field app (ICD-001 section 4.1)
+        };
+    }
 }

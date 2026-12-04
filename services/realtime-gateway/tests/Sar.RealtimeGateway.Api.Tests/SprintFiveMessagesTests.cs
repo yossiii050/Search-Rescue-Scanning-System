@@ -183,7 +183,8 @@ public sealed class SprintFiveMessagesTests : IAsyncLifetime
 
         var next = await NextAsync(messages); // the subject message: the log message in between was not delivered
         Assert.Equal("subject.updated.v1", next.GetProperty("type").GetString());
-        Assert.Equal(2, next.GetProperty("fromSeq").GetInt64());
+        // The restricted messages 1 and 2 are covered together (S7-08: a mixed run of restricted messages must not leave a gap for a connection that got none of them).
+        Assert.Equal(1, next.GetProperty("fromSeq").GetInt64());
         Assert.Equal(HubConnectionState.Connected, connection.State);
     }
 

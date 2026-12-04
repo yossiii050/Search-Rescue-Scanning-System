@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging;
 using Npgsql;
 using Sar.Contracts;
 using Sar.Messaging;
+using Sar.Operations.Alerts.Contracts;
 using Sar.Operations.EventLog.Contracts;
 using Sar.Operations.Incident.Contracts;
 using Sar.Operations.Participation.Contracts;
@@ -18,13 +19,13 @@ namespace Sar.Operations.Tasking;
 /// Reacts in the Participation module's transaction (ADR-0024 rule 12, FR-407 AC 1, FR-411): it opens a second Tasking context on the same connection and
 /// transaction, as the Participation module does for the close of an incident, so both modules' rows commit together.
 /// </summary>
-internal sealed class TaskingParticipationObserver(IParticipationTasking participation, IEventLog log, TimeProvider time) : IParticipationObserver
+internal sealed class TaskingParticipationObserver(IParticipationTasking participation, IEventLog log, IAlerts alerts, IDownlink downlink, IServiceProvider services, TimeProvider time) : IParticipationObserver
 {
     public async Task<IReadOnlyDictionary<Guid, Guid?>> OnChangedAsync(DbContext unitOfWork, IReadOnlyList<ParticipationChange> changes, string actor, DateTimeOffset now, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(unitOfWork);
         await using var context = TaskingUnit.Open(unitOfWork);
-        var engine = new AssignmentEngine(context, participation, log, time);
+        var engine = new AssignmentEngine(context, participation, log, alerts, downlink, services.GetRequiredService<ITeamDirectory>(), time) /* resolved here: the directory depends on modules that reach these hooks (cycle) */;
         var overrides = await engine.OnParticipationsChangedAsync(changes, actor, now, cancellationToken).ConfigureAwait(false);
         if (engine.Changed.Count > 0)
         {
@@ -36,13 +37,13 @@ internal sealed class TaskingParticipationObserver(IParticipationTasking partici
 }
 
 /// <summary>FR-211 AC 1: in the end-search transaction every reported task is closed and every other non-terminal task is suspended (ADR-0024 rule 16).</summary>
-internal sealed class TaskingEndSearchHook(IParticipationTasking participation, IEventLog log, TimeProvider time) : IIncidentEndSearchHook
+internal sealed class TaskingEndSearchHook(IParticipationTasking participation, IEventLog log, IAlerts alerts, IDownlink downlink, IServiceProvider services, TimeProvider time) : IIncidentEndSearchHook
 {
     public async Task OnSearchEndedAsync(DbContext unitOfWork, Guid incidentId, string actor, DateTimeOffset now, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(unitOfWork);
         await using var context = TaskingUnit.Open(unitOfWork);
-        var engine = new AssignmentEngine(context, participation, log, time);
+        var engine = new AssignmentEngine(context, participation, log, alerts, downlink, services.GetRequiredService<ITeamDirectory>(), time) /* resolved here: the directory depends on modules that reach these hooks (cycle) */;
         await engine.EndSearchAsync(incidentId, actor, now, cancellationToken).ConfigureAwait(false);
         await engine.SaveAsync(actor, now, cancellationToken).ConfigureAwait(false);
     }

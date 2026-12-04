@@ -31,4 +31,11 @@ public static class FieldDecisions
         var draw = Unit(seed, "outcome", assignmentId) * total;
         return draw < completedWeight ? "completed" : draw < completedWeight + partialWeight ? "partially-completed" : "not-completed";
     }
+
+    /// <summary>A stable event id for a scripted step (NFR-1105): the same seed, participation and step give the same id (an event id belongs to one participation, ICD-001 section 3), so a retry of a priority event is idempotent (NFR-303).</summary>
+    public static Guid StepEventId(long seed, Guid participationId, int step)
+    {
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{seed}|step-event|{participationId:D}|{step}")));
+        return new Guid(hash.AsSpan(0, 16));
+    }
 }

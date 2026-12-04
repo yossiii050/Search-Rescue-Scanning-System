@@ -25,6 +25,14 @@ public sealed class FakeEventBus : IEventBus
         {
             _incidents = handler;
         }
+        else if (options.Durable.StartsWith("realtime-gateway-participations-", StringComparison.Ordinal))
+        {
+            _participations = handler;
+        }
+        else if (options.Durable.StartsWith("realtime-gateway-field-", StringComparison.Ordinal))
+        {
+            _field = handler;
+        }
         else if (options.Durable.StartsWith("realtime-gateway-identity-", StringComparison.Ordinal))
         {
             _identity = handler;
@@ -50,16 +58,63 @@ public sealed class FakeEventBus : IEventBus
         }
     }
 
+    private Func<EventEnvelope, CancellationToken, ValueTask>? _participations;
+    private Func<EventEnvelope, CancellationToken, ValueTask>? _field;
     private Func<EventEnvelope, CancellationToken, ValueTask>? _incidents;
     private Func<EventEnvelope, CancellationToken, ValueTask>? _identity;
 
     /// <summary>Delivers an <c>incident-updated</c> event to the incident catalog of the gateway (it learns which incidents exist).</summary>
-    public async ValueTask DeliverIncidentAsync(Guid incidentId)
+    public async ValueTask DeliverIncidentAsync(Guid incidentId, string? mode = null)
     {
         await WaitForAsync(() => _incidents is not null);
         await _incidents!(
-            new EventEnvelope { Id = Guid.NewGuid(), Type = "sar.operations.incident-updated.v1", Source = "operations", Time = DateTimeOffset.UtcNow, IncidentId = incidentId, Data = System.Text.Json.JsonSerializer.SerializeToElement(new { }) },
+            new EventEnvelope
+            {
+                Id = Guid.NewGuid(),
+                Type = "sar.operations.incident-updated.v1",
+                Source = "operations",
+                Time = DateTimeOffset.UtcNow,
+                IncidentId = incidentId,
+                Data = mode is null ? System.Text.Json.JsonSerializer.SerializeToElement(new { }) : System.Text.Json.JsonSerializer.SerializeToElement(new { incident = new { mode } }),
+            },
             CancellationToken.None);
+    }
+
+    /// <summary>Delivers a <c>participation-upserted</c> event to the participation catalog of the gateway (<c>/hubs/field</c> authorizes against it).</summary>
+    public async ValueTask DeliverParticipationAsync(Guid incidentId, Guid participationId, bool isSimulated, Guid? userId)
+    {
+        await WaitForAsync(() => _participations is not null);
+        await _participations!(
+            new EventEnvelope
+            {
+                Id = Guid.NewGuid(),
+                Type = "sar.operations.participation-upserted.v1",
+                Source = "operations",
+                Time = DateTimeOffset.UtcNow,
+                IncidentId = incidentId,
+                Data = System.Text.Json.JsonSerializer.SerializeToElement(
+                    new Sar.Contracts.ParticipationUpsertedData
+                    {
+                        ParticipationId = participationId,
+                        UserId = userId,
+                        DisplayName = "Searcher",
+                        State = "scanning",
+                        StateChangedAt = DateTimeOffset.UtcNow,
+                        TrustLevel = "trained",
+                        IsSimulated = isSimulated,
+                        CollectionWindows = [],
+                        Version = 1,
+                    },
+                    Sar.Contracts.ContractJson.Options),
+            },
+            CancellationToken.None);
+    }
+
+    /// <summary>Delivers a <c>downlink-enqueued</c> event to the field push consumer.</summary>
+    public async ValueTask DeliverDownlinkAsync(EventEnvelope envelope)
+    {
+        await WaitForAsync(() => _field is not null);
+        await _field!(envelope, CancellationToken.None);
     }
 
     /// <summary>Delivers a user event to the identity consumer of the gateway (as the <c>IDENTITY</c> stream does).</summary>
@@ -194,6 +249,25 @@ public sealed class GatewayFactory : WebApplicationFactory<Program>
                 options.WebSocketFactory = (context, cancel) =>
                 {
                     var uri = token is null ? context.Uri : new UriBuilder(context.Uri) { Query = $"{context.Uri.Query.TrimStart('?')}&access_token={Uri.EscapeDataString(token)}" }.Uri;
+                    return new ValueTask<System.Net.WebSockets.WebSocket>(server.CreateWebSocketClient().ConnectAsync(uri, cancel));
+                };
+            })
+            .Build();
+    }
+
+    /// <summary>A connection to <c>/hubs/field</c> that presents <paramref name="token"/> as <c>access_token</c>.</summary>
+    public HubConnection ConnectFieldWithToken(string token)
+    {
+        var server = Server;
+        return new HubConnectionBuilder()
+            .WithUrl(new Uri(server.BaseAddress, "/hubs/field"), options =>
+            {
+                options.Transports = HttpTransportType.WebSockets;
+                options.HttpMessageHandlerFactory = _ => server.CreateHandler();
+                options.AccessTokenProvider = () => Task.FromResult<string?>(token);
+                options.WebSocketFactory = (context, cancel) =>
+                {
+                    var uri = new UriBuilder(context.Uri) { Query = $"{context.Uri.Query.TrimStart('?')}&access_token={Uri.EscapeDataString(token)}" }.Uri;
                     return new ValueTask<System.Net.WebSockets.WebSocket>(server.CreateWebSocketClient().ConnectAsync(uri, cancel));
                 };
             })

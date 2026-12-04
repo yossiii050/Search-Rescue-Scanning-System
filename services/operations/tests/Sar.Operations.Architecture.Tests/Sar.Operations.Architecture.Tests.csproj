@@ -13,6 +13,7 @@
     <ProjectReference Include="..\..\src\Sar.Operations.Incident\Sar.Operations.Incident.csproj" />
     <ProjectReference Include="..\..\src\Sar.Operations.Participation\Sar.Operations.Participation.csproj" />
     <ProjectReference Include="..\..\src\Sar.Operations.Tasking\Sar.Operations.Tasking.csproj" />
+    <ProjectReference Include="..\..\src\Sar.Operations.Alerts\Sar.Operations.Alerts.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />

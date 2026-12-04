@@ -62,3 +62,8 @@ The tests need no containers: the bus is replaced by an in-memory fake that deli
 ```bash
 dotnet test services/realtime-gateway/Sar.RealtimeGateway.sln
 ```
+
+## Sprint 7 additions
+
+- `/hubs/field` (ICD-001 §4.4): `SubscribeParticipation` / `UnsubscribeParticipation`; downlink messages are pushed as `onDownlink(participationId, message)`. Authorization uses the in-memory `KnownParticipations` and `KnownIncidents` catalogs, both rebuilt from the OPERATIONS stream at start (not durable by design).
+- C2 hub: `alerts.upserted` / `broadcasts.upserted` messages, subject-found alerts only for `alerts.subjectfound.receive`, and the `alerts.summary-changed` hint to every `c2.view` connection (group `c2:all`). See OQ-059 for the interim choices.

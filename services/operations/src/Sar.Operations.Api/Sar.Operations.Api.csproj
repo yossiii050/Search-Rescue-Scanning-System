@@ -11,6 +11,8 @@
     <ProjectReference Include="..\Sar.Operations.Participation.Contracts\Sar.Operations.Participation.Contracts.csproj" />
     <ProjectReference Include="..\Sar.Operations.Tasking\Sar.Operations.Tasking.csproj" />
     <ProjectReference Include="..\Sar.Operations.Tasking.Contracts\Sar.Operations.Tasking.Contracts.csproj" />
+    <ProjectReference Include="..\Sar.Operations.Alerts\Sar.Operations.Alerts.csproj" />
+    <ProjectReference Include="..\Sar.Operations.Alerts.Contracts\Sar.Operations.Alerts.Contracts.csproj" />
     <ProjectReference Include="..\..\..\..\libs\hosting\src\Sar.Hosting\Sar.Hosting.csproj" />
     <ProjectReference Include="..\..\..\..\libs\authorization\src\Sar.Authorization\Sar.Authorization.csproj" />
     <ProjectReference Include="..\..\..\..\libs\messaging\src\Sar.Messaging\Sar.Messaging.csproj" />

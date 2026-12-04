@@ -97,6 +97,13 @@ internal sealed partial class IncidentService
 
             // FR-214: every non-terminal participation ends with the incident, in the same transaction.
             var ended = await participations.EndAllAsync(db, record.Id, now, actor, cancellationToken).ConfigureAwait(false);
+
+            // ADR-0025 rule 3: every open alert of the incident is resolved with cause incident-closed, in the same transaction.
+            foreach (var hook in closeHooks)
+            {
+                await hook.OnClosedAsync(db, record.Id, actor, now, cancellationToken).ConfigureAwait(false);
+            }
+
             var incidentRef = new LogRef { Kind = "incident", Id = record.Id };
             await log.AppendAsync(
                 db,

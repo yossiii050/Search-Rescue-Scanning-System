@@ -41,7 +41,7 @@ internal static class TestEvents
     public static EventEnvelope SourceFlag(long seq, Guid participation, string flag, bool active) =>
         Envelope(ConsumedEvents.SourceFlagged, seq, new SourceFlaggedData { ParticipationId = participation, SourceId = "sim-1", Flag = flag, Active = active });
 
-    public static EventEnvelope ParticipationUpserted(long seq, Guid participation) =>
+    public static EventEnvelope ParticipationUpserted(long seq, Guid participation, IReadOnlyList<string>? appointments = null) =>
         Envelope(
             ConsumedEvents.ParticipationUpserted,
             seq,
@@ -54,6 +54,7 @@ internal static class TestEvents
                 TrustLevel = "trained",
                 IsSimulated = true,
                 CollectionWindows = [],
+                Appointments = appointments,
                 Version = 3,
             });
 

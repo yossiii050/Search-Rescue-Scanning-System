@@ -182,3 +182,11 @@ public interface IIncidentEndSearchHook
 {
     Task OnSearchEndedAsync(Microsoft.EntityFrameworkCore.DbContext unitOfWork, Guid incidentId, string actor, DateTimeOffset now, CancellationToken cancellationToken);
 }
+
+/// <summary>
+/// Implemented by modules that act when an incident closes, in the same transaction (ADR-0025 rule 3: the Alerts module resolves every open alert with cause <c>incident-closed</c>).
+/// </summary>
+public interface IIncidentCloseHook
+{
+    Task OnClosedAsync(Microsoft.EntityFrameworkCore.DbContext unitOfWork, Guid incidentId, string actor, DateTimeOffset now, CancellationToken cancellationToken);
+}

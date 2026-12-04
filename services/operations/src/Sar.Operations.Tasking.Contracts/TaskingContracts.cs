@@ -57,6 +57,12 @@ public interface ITaskService
 
     /// <summary>Reports the outcome of an accepted assignment (FR-408).</summary>
     Task<TaskResult> ReportOutcomeAsync(Guid assignmentId, ReportOutcomeRequest request, string actor, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Applies the <c>taskOutcome</c> of a <c>check-out</c> priority event (FR-317, FR-408) to the accepted assignment the participation holds itself;
+    /// <see langword="null"/> when it has none (a team assignment is reported by the team, not by one member leaving).
+    /// </summary>
+    Task<TaskResult?> ReportCheckOutOutcomeAsync(Guid participationId, string outcome, string? reason, string actor, CancellationToken cancellationToken);
 }
 
 /// <summary>Reason codes of the Tasking module (ICD-004 sections 1.16, 1.17).</summary>

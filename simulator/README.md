@@ -56,3 +56,11 @@ Upload errors follow ICD-001 section 2.6: `5xx`, network errors, `401`, `429` an
 dotnet build simulator/Sar.Simulator.sln
 dotnet test simulator/Sar.Simulator.sln
 ```
+
+## Field actions and downlink (Sprint 7, S7-10)
+
+`StartRunRequest.field` accepts, besides the answers of Sprint 6:
+
+- `steps[]` (`searcher`, `afterSec`, `action`): `sos`, `subject-found`, `critical-finding`, `false-alarm-cancel` (`cancelsStep` = 1-based index of an earlier step of the same searcher), `battery-drain` (`fromPct`, `toPct`, `durationSec`, `criticalPct`, `goSilentWhenDone`; sends one `battery-critical` event when the level reaches `criticalPct`), `go-silent` (`durationSec` optional). Priority events go through telemetry only; their ids are a function of seed, participation and step, so a retry is idempotent.
+- `ackDelaySec`, `noAckProbability`, `downlinkPullIntervalSec`: every simulated participation consumes its downlink (batch responses, pull, and push when `Sar:Simulator:FieldHubUrl` is set), processes each message once by `recipientSeq`, acknowledges delivery after the delay, and acknowledges `requiresAck` messages as read unless the seeded draw says the user never does.
+- Personas take `batteryPctAtJoin` and `appointments` (for example `"Cmdr Dana"` with `["incident-commander"]`). `GET` of a run shows the downlink messages received per type.
