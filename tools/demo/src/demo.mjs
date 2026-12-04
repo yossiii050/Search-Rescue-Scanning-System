@@ -31,6 +31,9 @@ function usage() {
         spaced by the sweep width of the incident (D9).
   up [--count 40] [--seed 1] [--lat 31.7683] [--lon 35.2137] [--radius 600] [--name "..."] [--sweep-width 20]
         Open an Exercise incident and start a seeded run (demo steps 1 and 3).
+  scenario <file> [--name "..."] [--sweep-width 20]
+        Open an Exercise incident and start the run described by a scenario file, for example
+        tools/demo/scenarios/sprint-07.json (Sprint 7 alerts demo). Add --last to reuse the last opened incident.
   status                 Show the last run.
   pause <n|participationId>   Pause one searcher's uplink (demo step 4); n is the 1-based number in the status.
   resume <n|participationId>  Resume it.
@@ -147,6 +150,41 @@ try {
       console.log(`Incident ${incident.incidentId} (${incident.mode}) opened.`);
       print(run);
       console.log(`\nOpen the C2: ${c2Url}/incidents/${incident.incidentId}`);
+      break;
+    }
+    case 'scenario': {
+      if (!args[0] || args[0].startsWith('--'))
+        throw new Error('scenario needs a scenario file path.');
+      const scenario = JSON.parse(readFileSync(args[0], 'utf8'));
+      const area = scenario.area ?? { lat: 31.7683, lon: 35.2137, radiusM: 600 };
+      const sweep = sweepWidthOf(args);
+      let incidentId;
+      if (args.includes('--last')) incidentId = recall().incidentId;
+      else {
+        const incident = await openIncident(
+          option(args, 'name', 'Demo exercise'),
+          area.lat,
+          area.lon,
+          sweep,
+        );
+        incidentId = incident.incidentId;
+        console.log(`Incident ${incidentId} (${incident.mode}) opened.`);
+      }
+      const run = await startRun({
+        laneSpacingM: sweep?.sweepWidthM ?? 20,
+        ...scenario,
+        incidentId,
+        area,
+      });
+      remember({
+        incidentId,
+        runId: run.runId,
+        lat: area.lat,
+        lon: area.lon,
+        sweepWidthM: sweep?.sweepWidthM,
+      });
+      print(run);
+      console.log(`\nOpen the C2: ${c2Url}/incidents/${incidentId}`);
       break;
     }
     case 'status': {
