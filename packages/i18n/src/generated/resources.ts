@@ -21,7 +21,7 @@ export const languages: readonly LanguageInfo[] = [
   }
 ];
 
-export const namespaces: readonly string[] = ["administration","app-shell","auth","codes","common","event-log","incidents","map-rendering","panels","tasks","teams"];
+export const namespaces: readonly string[] = ["administration","alerts","app-shell","auth","codes","common","event-log","incidents","map-rendering","panels","tasks","teams"];
 
 export const resources: Record<string, Record<string, Record<string, unknown>>> = {
   "en": {
@@ -112,6 +112,84 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "none": "—"
       }
     },
+    "alerts": {
+      "takeover": {
+        "queueCounter": "{{index}} of {{total}}",
+        "acknowledge": "Acknowledge",
+        "acknowledging": "Acknowledging…",
+        "acknowledgedBy": "Acknowledged by {{actor}}",
+        "focusPosition": "Focus on map",
+        "raisedAgo": "Raised {{ago}}",
+        "sender": "Searcher",
+        "team": "Team",
+        "position": "Position",
+        "battery": "Battery",
+        "message": "Message",
+        "reportText": "Sensitive report text",
+        "loadReportText": "Load report text",
+        "loadingReportText": "Loading report text…",
+        "noAcknowledgePermission": "Waiting for an authorized operator to acknowledge"
+      },
+      "sound": {
+        "mute": "Mute alert sound",
+        "unmute": "Unmute alert sound",
+        "enableChip": "Sound off: click to enable"
+      },
+      "panel": {
+        "criticalHeading": "Open critical alerts",
+        "warningsHeading": "Open warnings",
+        "warningsEmpty": "No open warnings",
+        "markHandled": "Mark handled",
+        "handling": "Marking handled…",
+        "handledBy": "Handled by {{actor}}",
+        "handledNotice": "Marked handled",
+        "unacknowledged": "Unacknowledged",
+        "focus": "Focus"
+      },
+      "resolution": {
+        "resolveSos": "Resolve SOS",
+        "resolveSosNoteLabel": "Resolution note (required)",
+        "resolveSosNotePlaceholder": "Describe how the distress was resolved…",
+        "resolveSosNoteRequired": "A resolution note (1–1000 characters) is required",
+        "confirmResolveSos": "Confirm resolution",
+        "verifySubjectFound": "Verify",
+        "rejectSubjectFound": "Reject",
+        "rejectReasonLabel": "Rejection reason (required)",
+        "rejectReasonPlaceholder": "Explain why the report was rejected…",
+        "rejectReasonRequired": "A rejection reason (1–500 characters) is required",
+        "confirmReject": "Confirm rejection",
+        "verifiedPrompt": "Report verified. Open Subjects to resolve the missing person?",
+        "openSubjects": "Open subjects",
+        "markFindingHandled": "Mark handled",
+        "cancel": "Cancel",
+        "submitting": "Saving…"
+      },
+      "broadcast": {
+        "heading": "Critical broadcast",
+        "scopeLabel": "Recipients",
+        "scopeAll": "All searchers",
+        "scopeTeam": "One team",
+        "teamLabel": "Team",
+        "teamRequired": "Choose a team",
+        "templateLabel": "Template",
+        "templateFreeText": "Free text",
+        "textLabel": "Message",
+        "textPlaceholder": "Write a critical message for the field…",
+        "textRequired": "Message text (1–500 characters) is required",
+        "review": "Review broadcast",
+        "confirmTitle": "Confirm critical broadcast",
+        "confirmSend": "Send broadcast",
+        "sending": "Sending…",
+        "back": "Back",
+        "historyHeading": "Sent broadcasts",
+        "historyEmpty": "No critical broadcasts sent yet",
+        "recipientsSummary": "{{acked}} / {{total}} acknowledged"
+      },
+      "toasts": {
+        "regionLabel": "Info notifications",
+        "dismiss": "Dismiss notification"
+      }
+    },
     "app-shell": {
       "skipToContent": "Skip to content",
       "language": {
@@ -145,6 +223,7 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "searchers": "Searchers",
           "teams": "Teams",
           "tasks": "Tasks",
+          "alerts": "Alerts",
           "subjects": "Subjects",
           "log": "Log",
           "places": "Places",
@@ -171,7 +250,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "elapsed": "Elapsed",
         "coverage": "Coverage (estimate)",
         "searchers": "Searchers",
-        "unknown": "—"
+        "unknown": "—",
+        "alertsOpen": "Open alerts ({{count}} open warnings)",
+        "otherIncidentsAlert": "{{count}} unacknowledged critical alerts in other incidents"
       },
       "drone": {
         "button": "Drone view",
@@ -863,7 +944,18 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "assignmentRejected": "Assignment rejected",
         "outcomeReported": "Outcome: {{outcome}}",
         "outcomeReportedCoverage": "Outcome: {{outcome}} · coverage {{value}}",
-        "taskCause": "Cause: {{cause}}"
+        "taskCause": "Cause: {{cause}}",
+        "alertRaised": "{{type}} · {{level}}",
+        "alertResolvedCause": "Cause: {{cause}}",
+        "broadcastScopeAll": "All participants",
+        "broadcastScopeTeam": "Team",
+        "broadcastSent": "{{scope}} · {{count}} recipients",
+        "broadcastSentTemplate": "{{scope}} · {{template}} · {{count}} recipients",
+        "priorityEventReceived": "Event: {{type}}"
+      },
+      "refs": {
+        "alert": "Alert",
+        "broadcast": "Broadcast"
       },
       "errors": {
         "textRequired": "Entry text is required.",
@@ -1450,6 +1542,84 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "none": "—"
       }
     },
+    "alerts": {
+      "takeover": {
+        "queueCounter": "{{index}} מתוך {{total}}",
+        "acknowledge": "אישור קבלה",
+        "acknowledging": "מאשר קבלה…",
+        "acknowledgedBy": "אושר על ידי {{actor}}",
+        "focusPosition": "מיקוד במפה",
+        "raisedAgo": "הופעלה {{ago}}",
+        "sender": "מחפש",
+        "team": "צוות",
+        "position": "מיקום",
+        "battery": "סוללה",
+        "message": "הודעה",
+        "reportText": "טקסט דיווח רגיש",
+        "loadReportText": "טען טקסט דיווח",
+        "loadingReportText": "טוען טקסט דיווח…",
+        "noAcknowledgePermission": "ממתין למפעיל מורשה לאישור קבלה"
+      },
+      "sound": {
+        "mute": "השתק צליל התרעה",
+        "unmute": "בטל השתקה של צליל התרעה",
+        "enableChip": "צליל כבוי: לחץ להפעלה"
+      },
+      "panel": {
+        "criticalHeading": "התרעות קריטיות פתוחות",
+        "warningsHeading": "אזהרות פתוחות",
+        "warningsEmpty": "אין אזהרות פתוחות",
+        "markHandled": "סמן כטופל",
+        "handling": "מסמן כטופל…",
+        "handledBy": "טופל על ידי {{actor}}",
+        "handledNotice": "סומן כטופל",
+        "unacknowledged": "ממתין לאישור קבלה",
+        "focus": "מיקוד"
+      },
+      "resolution": {
+        "resolveSos": "פתרון SOS",
+        "resolveSosNoteLabel": "הערת פתרון (חובה)",
+        "resolveSosNotePlaceholder": "תאר כיצד טופל אירוע המצוקה…",
+        "resolveSosNoteRequired": "נדרשת הערת פתרון (1–1000 תווים)",
+        "confirmResolveSos": "אישור פתרון",
+        "verifySubjectFound": "אימות דיווח",
+        "rejectSubjectFound": "דחיית דיווח",
+        "rejectReasonLabel": "סיבת דחייה (חובה)",
+        "rejectReasonPlaceholder": "הסבר מדוע הדיווח נדחה…",
+        "rejectReasonRequired": "נדרשת סיבת דחייה (1–500 תווים)",
+        "confirmReject": "אישור דחייה",
+        "verifiedPrompt": "הדיווח אומת. לפתוח את תצוגת הנעדרים כדי לסגור את הטיפול בנעדר?",
+        "openSubjects": "פתיחת נעדרים",
+        "markFindingHandled": "סמן כטופל",
+        "cancel": "ביטול",
+        "submitting": "שומר…"
+      },
+      "broadcast": {
+        "heading": "שידור קריטי",
+        "scopeLabel": "נמענים",
+        "scopeAll": "כל המחפשים",
+        "scopeTeam": "צוות אחד",
+        "teamLabel": "צוות",
+        "teamRequired": "בחר צוות",
+        "templateLabel": "תבנית",
+        "templateFreeText": "טקסט חופשי",
+        "textLabel": "הודעה",
+        "textPlaceholder": "כתוב הודעה קריטית לשטח…",
+        "textRequired": "נדרש טקסט הודעה (1–500 תווים)",
+        "review": "בדיקת שידור",
+        "confirmTitle": "אישור שידור קריטי",
+        "confirmSend": "שלח שידור",
+        "sending": "שולח…",
+        "back": "חזרה",
+        "historyHeading": "שידורים שנשלחו",
+        "historyEmpty": "טרם נשלחו שידורים קריטיים",
+        "recipientsSummary": "{{acked}} / {{total}} אישרו קבלה"
+      },
+      "toasts": {
+        "regionLabel": "הודעות מידע",
+        "dismiss": "סגור הודעה"
+      }
+    },
     "app-shell": {
       "skipToContent": "דלג לתוכן",
       "language": {
@@ -1483,6 +1653,7 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "searchers": "מחפשים",
           "teams": "צוותים",
           "tasks": "משימות",
+          "alerts": "התרעות",
           "subjects": "נעדרים",
           "log": "יומן",
           "places": "מקומות",
@@ -1509,7 +1680,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "elapsed": "זמן שחלף",
         "coverage": "כיסוי (הערכה)",
         "searchers": "מחפשים",
-        "unknown": "—"
+        "unknown": "—",
+        "alertsOpen": "פתח התרעות ({{count}} אזהרות פתוחות)",
+        "otherIncidentsAlert": "{{count}} התרעות קריטיות שלא אושרו באירועים אחרים"
       },
       "drone": {
         "button": "תצוגת רחפן",
@@ -2201,7 +2374,18 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "assignmentRejected": "ההקצאה נדחתה",
         "outcomeReported": "תוצאה: {{outcome}}",
         "outcomeReportedCoverage": "תוצאה: {{outcome}} · כיסוי {{value}}",
-        "taskCause": "סיבה: {{cause}}"
+        "taskCause": "סיבה: {{cause}}",
+        "alertRaised": "{{type}} · {{level}}",
+        "alertResolvedCause": "סיבה: {{cause}}",
+        "broadcastScopeAll": "כל המשתתפים",
+        "broadcastScopeTeam": "צוות",
+        "broadcastSent": "{{scope}} · {{count}} נמענים",
+        "broadcastSentTemplate": "{{scope}} · {{template}} · {{count}} נמענים",
+        "priorityEventReceived": "אירוע: {{type}}"
+      },
+      "refs": {
+        "alert": "התראה",
+        "broadcast": "שידור"
       },
       "errors": {
         "textRequired": "יש להזין תוכן לרשומה.",

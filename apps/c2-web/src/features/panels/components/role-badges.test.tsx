@@ -39,5 +39,19 @@ describe.each(['en', 'he'] as const)(
       });
       expect(screen.queryByRole('img')).toBeNull();
     });
+
+    test('incident commander badge shows only for appointments containing incident-commander (S7-26 AC 3)', () => {
+      const commanderName = lang === 'he' ? 'מפקד אירוע' : 'Incident Commander';
+      renderPanels(<ParticipantRoleBadges participationId={P1} />, {
+        lang,
+        participants: [
+          {
+            participationId: P1,
+            summary: { ...summary(P1, 'IC'), appointments: ['incident-commander'] },
+          },
+        ],
+      });
+      expect(screen.getByRole('img', { name: commanderName })).toBeInTheDocument();
+    });
   },
 );

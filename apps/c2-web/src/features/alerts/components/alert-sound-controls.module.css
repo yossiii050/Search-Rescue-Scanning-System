@@ -1,0 +1,43 @@
+.muteButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 2rem;
+  block-size: 2rem;
+  padding: 0;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-1);
+  background: transparent;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.muteButton[aria-pressed='true'] {
+  color: var(--color-text-muted);
+}
+
+.muteButton:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.enableChip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding-block: var(--space-1);
+  padding-inline: var(--space-2);
+  border: 1px solid var(--alert-warning);
+  border-radius: var(--radius-1);
+  background: var(--glass-bg-strong);
+  color: var(--alert-warning);
+  font-size: var(--font-size-1);
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.enableChip:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}

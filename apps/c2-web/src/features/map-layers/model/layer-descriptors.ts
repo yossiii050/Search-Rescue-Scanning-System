@@ -41,9 +41,11 @@ export interface ParticipantMarker {
   badgesMore: number;
   /**
    * Faded while another participant is selected (design §4.4): only markers with normal communication,
-   * never No comms or Lost contact, so a searcher in trouble is never dimmed.
+   * never No comms, Lost contact, or In distress, so a searcher in trouble is never dimmed.
    */
   dimmed: boolean;
+  /** Participant has an open SOS alert (FR-808, ui-direction.md §3.9): drawn with a pulsing red ring, never dimmed. */
+  inDistress?: boolean;
 }
 
 /** One piece of a movement tail: the newer point is `to`; `alpha` fades toward the oldest (design §4.5). */
@@ -203,6 +205,21 @@ export interface TasksLayerDescriptor {
   tasks: readonly TaskAreaDescriptor[];
 }
 
+/** Open Critical finding alert marker drawn as a red diamond on the map (FR-810, ui-direction.md §3.9). */
+export interface CriticalFindingMarker {
+  readonly alertId: string;
+  readonly position: readonly [lon: number, lat: number];
+  readonly shape: 'diamond';
+  readonly colorToken: string;
+}
+
+/** Open Critical findings on the map; never dimmed by selection. */
+export interface CriticalFindingsLayerDescriptor {
+  kind: 'critical-findings';
+  id: 'critical-findings';
+  markers: readonly CriticalFindingMarker[];
+}
+
 /** Engine-neutral operational map layers. */
 export type LayerDescriptor =
   | SearchAreaLayerDescriptor
@@ -213,4 +230,5 @@ export type LayerDescriptor =
   | TailsLayerDescriptor
   | SelectedTrailLayerDescriptor
   | ReferencePointsLayerDescriptor
-  | ParticipantsLayerDescriptor;
+  | ParticipantsLayerDescriptor
+  | CriticalFindingsLayerDescriptor;

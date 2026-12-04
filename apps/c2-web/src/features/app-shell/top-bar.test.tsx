@@ -257,3 +257,126 @@ describe('figures do not shift the layout (AC 3)', () => {
       expect(css).toMatch(new RegExp(`\\.${name}\\s*\\{[^}]*min-inline-size:\\s*\\d+ch`));
   });
 });
+
+describe.each(['en', 'he'] as const)('top bar alerts & openedAt in %s (S7-26)', (lang) => {
+  test('cross-incident indicator counts only other incidents and switches on click (AC 1, AC 2, FR-710)', async () => {
+    const user = userEvent.setup();
+    const OTHER_INCIDENT = '99999999-9999-4999-8999-999999999999';
+    const fixture = baseFixture();
+    const feed = createControllableFeed({
+      info: { incidentId: INCIDENT_ID, streams: ['telemetry', 'operations'] },
+      respond: (stream) =>
+        stream === 'telemetry'
+          ? { stream, snapshot: fixture.snapshots.telemetry }
+          : stream === 'operations'
+            ? { stream, snapshot: fixture.snapshots.operations }
+            : undefined,
+    });
+    const incidentStore = createIncidentStore(feed);
+    const uiStore = createUiStore();
+    const clock = createManualClock(OPENED + 60_000);
+    const operations = {
+      getIncident: vi.fn(() =>
+        Promise.resolve({
+          incident: fixture.snapshots.operations.incident,
+          openedAt: new Date(OPENED).toISOString(),
+          activeParticipantCount: 1,
+        }),
+      ),
+      getAlertsSummary: vi.fn(() =>
+        Promise.resolve({
+          items: [
+            { incidentId: INCIDENT_ID, unacknowledgedCritical: 3, openWarnings: 1 },
+            { incidentId: OTHER_INCIDENT, unacknowledgedCritical: 2, openWarnings: 0 },
+          ],
+        }),
+      ),
+      listIncidents: vi.fn(() => Promise.resolve({ items: [] })),
+    } as unknown as OperationsApiClient;
+    const i18n = createI18n({ stored: lang, preferred: [] });
+    let currentPath = `/incidents/${INCIDENT_ID}`;
+    const { useLocation } = await import('react-router');
+    function LocationSpy() {
+      currentPath = useLocation().pathname;
+      return null;
+    }
+
+    render(
+      <I18nextProvider i18n={i18n}>
+        <CommandsProvider operations={operations} clock={clock}>
+          <IncidentStoreProvider incidentStore={incidentStore}>
+            <UiStateProvider uiStore={uiStore}>
+              <NowProvider clock={clock}>
+                <MemoryRouter initialEntries={[currentPath]}>
+                  <TopBar />
+                  <LocationSpy />
+                </MemoryRouter>
+              </NowProvider>
+            </UiStateProvider>
+          </IncidentStoreProvider>
+        </CommandsProvider>
+      </I18nextProvider>,
+    );
+
+    await act(async () => {
+      incidentStore.start();
+      await flush();
+    });
+
+    const otherBtn = await screen.findByRole('button', {
+      name: lang === 'he' ? /אירועים אחרים/ : /other incidents/i,
+    });
+    // Counts only the other incident (2), excluding the current incident (3).
+    expect(otherBtn).toHaveTextContent('2');
+
+    await user.click(otherBtn);
+    expect(currentPath).toBe(`/incidents/${OTHER_INCIDENT}`);
+  });
+
+  test('elapsed time uses IncidentSummary.openedAt and the server clock (AC 4, ICD-002 §2.1)', async () => {
+    const fixture = baseFixture();
+    const summaryOpened = Date.parse('2026-11-25T07:30:00.000Z');
+    const opsSnapshot = {
+      ...fixture.snapshots.operations,
+      incident: {
+        ...fixture.snapshots.operations.incident,
+        openedAt: new Date(summaryOpened).toISOString(),
+      },
+    };
+    const feed = createControllableFeed({
+      info: { incidentId: INCIDENT_ID, streams: ['telemetry', 'operations'] },
+      respond: (stream) =>
+        stream === 'telemetry'
+          ? { stream, snapshot: fixture.snapshots.telemetry }
+          : stream === 'operations'
+            ? { stream, snapshot: opsSnapshot }
+            : undefined,
+    });
+    const incidentStore = createIncidentStore(feed);
+    const uiStore = createUiStore();
+    // Server clock is 2h 05m 07s after IncidentSummary.openedAt (no REST call needed).
+    const clock = createManualClock(summaryOpened + (2 * 3600 + 5 * 60 + 7) * 1000);
+    const i18n = createI18n({ stored: lang, preferred: [] });
+
+    render(
+      <I18nextProvider i18n={i18n}>
+        <IncidentStoreProvider incidentStore={incidentStore}>
+          <UiStateProvider uiStore={uiStore}>
+            <NowProvider clock={clock}>
+              <MemoryRouter>
+                <TopBar />
+              </MemoryRouter>
+            </NowProvider>
+          </UiStateProvider>
+        </IncidentStoreProvider>
+      </I18nextProvider>,
+    );
+
+    await act(async () => {
+      incidentStore.start();
+      await flush();
+    });
+
+    expect(screen.getByText('2:05:07')).toBeInTheDocument();
+  });
+});

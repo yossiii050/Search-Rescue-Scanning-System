@@ -16,6 +16,7 @@ import type {
 import {
   buildCoverageGapsLayers,
   buildCoverageGroupLayers,
+  buildCriticalFindingsLayers,
   buildParticipantLayers,
   buildParticipantRawTrackLayers,
   buildPolygonDraftLayers,
@@ -25,6 +26,7 @@ import {
   buildTailLayers,
   buildTasksLayers,
   type CoverageGroupLayers,
+  distressPulseState,
   liftTrail,
   type PolygonDraftPreview,
   type TrailColors,
@@ -32,7 +34,7 @@ import {
 } from '../model/deck-layers';
 import { drawFraction, fadeOpacity, truncatePath } from '../model/trail-animation';
 import { createIconAtlas, type IconAtlas } from '../model/icon-atlas';
-import { pickedParticipantId } from '../model/picking';
+import { pickedAlertTarget, pickedParticipantId, type AlertPickTarget } from '../model/picking';
 import { createPositionAnimator } from '../model/position-animator';
 
 /**
@@ -57,6 +59,7 @@ export function DeckLayers({
   layers,
   clock,
   onSelect,
+  onAlertClick,
   draftPolygon,
   onSelectedAnchor,
 }: {
@@ -64,6 +67,8 @@ export function DeckLayers({
   clock: Clock;
   /** Called with the participant a click picked, or `undefined` for a click on bare map. */
   onSelect?: ((participationId: string | undefined) => void) | undefined;
+  /** Called when the user clicks an In distress ring or Critical finding marker (S7-24). */
+  onAlertClick?: ((target: AlertPickTarget) => void) | undefined;
   /** Optional in-progress polygon draft rendered above operational layers (S6-20). */
   draftPolygon?: PolygonDraftPreview | undefined;
   /** Receives the screen position of the selected participant (or `undefined`), on every frame and move; no React state (conventions §8 rule 1). */
@@ -91,6 +96,7 @@ export function DeckLayers({
   const latest = useRef(layers);
   const latestDraft = useRef(draftPolygon);
   const onSelectRef = useRef(onSelect);
+  const onAlertClickRef = useRef(onAlertClick);
   const anchorRef = useRef(onSelectedAnchor);
   // The glowing trail: when it appeared, its lifted path and colors (rebuilt only when the data or the
   // terrain changes), and when it started to fade out after the selection ended.
@@ -100,11 +106,19 @@ export function DeckLayers({
     onSelectRef.current = onSelect;
   }, [onSelect]);
   useEffect(() => {
+    onAlertClickRef.current = onAlertClick;
+  }, [onAlertClick]);
+  useEffect(() => {
     anchorRef.current = onSelectedAnchor;
   }, [onSelectedAnchor]);
   useEffect(() => {
     overlay.setProps({
       onClick: (info) => {
+        const alertTarget = pickedAlertTarget(info);
+        if (alertTarget && onAlertClickRef.current) {
+          onAlertClickRef.current(alertTarget);
+          return;
+        }
         onSelectRef.current?.(pickedParticipantId(info));
       },
     });
@@ -293,7 +307,10 @@ export function DeckLayers({
                   }),
                 )
               : [];
-          case 'participants':
+          case 'participants': {
+            const reduced = prefersReducedMotion();
+            const hasDistress = layer.markers.some((m) => m.inDistress === true);
+            if (hasDistress && !reduced) trailAnimating = true;
             return iconAtlas
               ? buildParticipantLayers({
                   descriptor: layer,
@@ -301,8 +318,16 @@ export function DeckLayers({
                   ...area,
                   atlas: iconAtlas,
                   dimOpacity: readTokenNumber('--dim-unselected'),
-                  fadeMs: prefersReducedMotion() ? 0 : durationSeconds('--duration-base') * 1000,
+                  fadeMs: reduced ? 0 : durationSeconds('--duration-base') * 1000,
+                  distressPulse: distressPulseState(clock.now(), reduced),
                 })
+              : [];
+          }
+          case 'critical-findings':
+            return iconAtlas
+              ? still(layer, () =>
+                  buildCriticalFindingsLayers(layer, { ...area, atlas: iconAtlas }),
+                )
               : [];
         }
       });

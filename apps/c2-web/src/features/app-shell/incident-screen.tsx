@@ -10,6 +10,7 @@ import {
 } from '../../shared/ui-state/ui-state';
 import { readChromePadding } from './chrome-padding';
 import { initialViewFor } from './incident-view';
+import { CriticalTakeover, InfoToasts } from '../alerts';
 import { useIncidentSelector, selectIncident } from '../incident-state';
 import { ChatDock } from './chat-dock';
 import { DroneWindow } from './drone-window';
@@ -98,7 +99,7 @@ export function IncidentScreen() {
     if (!panelOpen && !selectedId && !droneOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return;
-      if (document.querySelector('[role="dialog"], [role="menu"]')) return;
+      if (document.querySelector('[role="alertdialog"], [role="dialog"], [role="menu"]')) return;
       // Typing in a field: Escape belongs to the field.
       const target = event.target;
       if (target instanceof HTMLElement && ['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName))
@@ -136,6 +137,7 @@ export function IncidentScreen() {
 
   return (
     <section ref={screenRef} className={styles.screen}>
+      <CriticalTakeover />
       <div className={styles.map}>
         <MapView
           key={incidentId}
@@ -190,6 +192,7 @@ export function IncidentScreen() {
             },
           }}
         />
+        <InfoToasts />
       </div>
     </section>
   );

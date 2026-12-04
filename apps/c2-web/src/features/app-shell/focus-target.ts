@@ -1,5 +1,9 @@
 import type { IncidentSummary } from '@sar/contracts';
-import { selectedParticipantId, SEARCH_AREA_TARGET } from '../../shared/ui-state/ui-state';
+import {
+  parsePointTarget,
+  SEARCH_AREA_TARGET,
+  selectedParticipantId,
+} from '../../shared/ui-state/ui-state';
 import type { IncidentState } from '../incident-state';
 import type { CameraFocus } from '../map-rendering';
 
@@ -45,6 +49,10 @@ export function resolveFocus(
     if (bounds) return { requestId, kind: 'bounds', bounds };
     const { lat, lon } = incident.primaryReferencePoint;
     return { requestId, kind: 'point', position: [lon, lat] };
+  }
+  const point = parsePointTarget(target);
+  if (point) {
+    return { requestId, kind: 'point', position: [point.lon, point.lat] };
   }
   const participantId = selectedParticipantId(target);
   const position = participantId ? state.participants[participantId]?.position : undefined;

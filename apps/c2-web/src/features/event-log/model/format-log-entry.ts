@@ -3,6 +3,7 @@ import type { TFunction } from 'i18next';
 import { codeLabel } from '../../../shared/lib/code-label';
 import {
   formatCoordinates,
+  formatCount,
   formatDateTime,
   formatMetres,
   formatPercent,
@@ -56,6 +57,25 @@ export const V5_LOG_ENTRY_TYPES = [
   'task-closed',
   'task-suspended',
 ] as const;
+
+/** The 5 log entry types added by ICD-004 v0.6 §6 (Sprint 7: alerts, broadcasts, priority events). */
+export const V6_LOG_ENTRY_TYPES = [
+  'alert-raised',
+  'alert-acknowledged',
+  'alert-resolved',
+  'broadcast-sent',
+  'priority-event-received',
+] as const;
+
+/**
+ * Returns true when a log entry refers to a `subject-found` report, whose sensitive report text
+ * must never appear in the event log view (FR-808, S7-27 AC 2).
+ */
+export function isSensitiveSubjectFoundEntry(entry: LogEntry): boolean {
+  if (entry.type !== 'priority-event-received' && entry.type !== 'alert-raised') return false;
+  const data = entry.data as Record<string, unknown> | undefined;
+  return data?.type === 'subject-found';
+}
 
 interface FieldChange {
   field: string;
@@ -243,6 +263,48 @@ export function formatLogEntryDetails(entry: LogEntry, t: TFunction, language: s
     case 'task-suspended':
       return typeof data.cause === 'string'
         ? t('event-log:details.taskCause', { cause: codeLabel(t, 'logCause', data.cause) })
+        : '';
+    case 'alert-raised': {
+      // Never read any sensitive report text from data (FR-808, S7-27 AC 2).
+      const type = typeof data.type === 'string' ? codeLabel(t, 'type', data.type) : '';
+      const level = typeof data.level === 'string' ? codeLabel(t, 'level', data.level) : '';
+      if (type && level) return t('event-log:details.alertRaised', { type, level });
+      return type || level;
+    }
+    case 'alert-acknowledged':
+      return '';
+    case 'alert-resolved':
+      return typeof data.cause === 'string'
+        ? t('event-log:details.alertResolvedCause', { cause: codeLabel(t, 'cause', data.cause) })
+        : '';
+    case 'broadcast-sent': {
+      const scope =
+        data.scope === 'all'
+          ? t('event-log:details.broadcastScopeAll')
+          : data.scope === 'team'
+            ? t('event-log:details.broadcastScopeTeam')
+            : typeof data.scope === 'string'
+              ? data.scope
+              : '';
+      const count =
+        typeof data.recipientCount === 'number'
+          ? formatCount(data.recipientCount, language)
+          : undefined;
+      const template =
+        typeof data.templateCode === 'string' && data.templateCode.length > 0
+          ? codeLabel(t, 'broadcastTemplates', data.templateCode)
+          : undefined;
+      if (scope && count !== undefined) {
+        return template
+          ? t('event-log:details.broadcastSentTemplate', { scope, template, count })
+          : t('event-log:details.broadcastSent', { scope, count });
+      }
+      return [scope, template].filter(Boolean).join(' · ');
+    }
+    case 'priority-event-received':
+      // Never read any sensitive report text from data (FR-808, S7-27 AC 2).
+      return typeof data.type === 'string'
+        ? t('event-log:details.priorityEventReceived', { type: codeLabel(t, 'type', data.type) })
         : '';
     case 'participation-approved':
     case 'participation-released':

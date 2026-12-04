@@ -75,7 +75,7 @@ This table is the **import graph**: "may import" means a module may have an `imp
 | `map-layers` | `incident-state` |
 | `map-rendering` | `map-layers` (descriptor types), MapLibre, react-map-gl, deck.gl and related map libraries |
 | `panels` | `incident-state`, `map-layers` (legend and descriptor types, never `map-rendering`), `commands`, `auth` |
-| `alerts` | `incident-state`, `commands` |
+| `alerts` | `incident-state`, `commands`, `auth` |
 | `event-log` | `incident-state`, `commands`, `auth` |
 | `incidents` | `incident-state`, `commands`, `auth` (Sprint 5) |
 | `commands` | `@sar/api-client` |

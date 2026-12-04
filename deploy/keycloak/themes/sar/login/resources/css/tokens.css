@@ -71,6 +71,12 @@
   --role-medic: #ff6b6b;
   --role-armed: #ffd166;
   --role-command: #e8eef4;
+
+  /* Alerts (docs/design/ui-direction.md §3.9) */
+  --alert-critical: #ff4d5a;
+  --alert-critical-glow: rgb(255 77 90 / 55%);
+  --alert-scrim: rgb(6 10 14 / 55%);
+  --alert-warning: #ffb020;
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;

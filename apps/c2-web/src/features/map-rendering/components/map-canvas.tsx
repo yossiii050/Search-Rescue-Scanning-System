@@ -47,6 +47,12 @@ export interface MapCanvasProps {
   clock?: Clock;
   /** Called when a click picks a participant, or `undefined` when it hits bare map (conventions §2.2: leaves as a callback). */
   onSelect?: (participationId: string | undefined) => void;
+  /** Called when the user clicks an In distress ring or Critical finding marker (S7-24). */
+  onAlertClick?: (
+    target:
+      | { readonly kind: 'finding'; readonly alertId: string }
+      | { readonly kind: 'distress'; readonly participationId: string },
+  ) => void;
   /** Called with WGS 84 coordinates when the user clicks the map surface (e.g. picking a reference point). */
   onMapClick?: (point: { lat: number; lon: number }) => void;
   /** Frames a participant or an area when it changes to a new request (FR-711). */
@@ -94,6 +100,7 @@ export function MapCanvas({
   layers = NO_LAYERS,
   clock = systemClock,
   onSelect,
+  onAlertClick,
   onMapClick,
   focus,
   getChromePadding,
@@ -254,6 +261,7 @@ export function MapCanvas({
           layers={layers}
           clock={clock}
           onSelect={isDrawing ? undefined : onSelect}
+          onAlertClick={isDrawing ? undefined : onAlertClick}
           draftPolygon={draftPreview}
           onSelectedAnchor={onSelectedAnchor}
         />

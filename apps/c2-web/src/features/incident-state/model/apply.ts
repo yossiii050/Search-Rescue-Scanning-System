@@ -104,6 +104,12 @@ export function applyOperationsSnapshot(
   const teamIds = (snapshot.teams ?? []).map((team) => team.teamId);
   const tasks = Object.fromEntries((snapshot.tasks ?? []).map((task) => [task.taskId, task]));
   const taskIds = (snapshot.tasks ?? []).map((task) => task.taskId);
+  const alerts = Object.fromEntries((snapshot.alerts ?? []).map((alert) => [alert.alertId, alert]));
+  const alertIds = (snapshot.alerts ?? []).map((alert) => alert.alertId);
+  const broadcasts = Object.fromEntries(
+    (snapshot.broadcasts ?? []).map((broadcast) => [broadcast.broadcastId, broadcast]),
+  );
+  const broadcastIds = (snapshot.broadcasts ?? []).map((broadcast) => broadcast.broadcastId);
   return {
     ...withParticipants(data, next),
     incident: snapshot.incident,
@@ -115,6 +121,10 @@ export function applyOperationsSnapshot(
     teamIds,
     tasks,
     taskIds,
+    alerts,
+    alertIds,
+    broadcasts,
+    broadcastIds,
     liveLogEntries: [],
     operationsSnapshotCount: data.operationsSnapshotCount + 1,
   };
@@ -199,6 +209,31 @@ export function applyMessage(data: IncidentData, message: AnyLiveMessage): Incid
       const tasks = { ...data.tasks, [task.taskId]: task };
       const taskIds = task.taskId in data.tasks ? data.taskIds : [...data.taskIds, task.taskId];
       return { ...data, tasks, taskIds };
+    }
+    case 'alert.upserted.v1': {
+      const alert = message.data;
+      const current = data.alerts[alert.alertId];
+      if (current && alert.version < current.version) return data;
+      const alerts = { ...data.alerts, [alert.alertId]: alert };
+      const alertIds =
+        alert.alertId in data.alerts ? data.alertIds : [...data.alertIds, alert.alertId];
+      const liveInfoAlerts =
+        alert.level === 'info' &&
+        !data.liveInfoAlerts.some((existing) => existing.alertId === alert.alertId)
+          ? [...data.liveInfoAlerts, alert]
+          : data.liveInfoAlerts;
+      return { ...data, alerts, alertIds, liveInfoAlerts };
+    }
+    case 'broadcast.upserted.v1': {
+      const broadcast = message.data;
+      const current = data.broadcasts[broadcast.broadcastId];
+      if (current && broadcast.version < current.version) return data;
+      const broadcasts = { ...data.broadcasts, [broadcast.broadcastId]: broadcast };
+      const broadcastIds =
+        broadcast.broadcastId in data.broadcasts
+          ? data.broadcastIds
+          : [...data.broadcastIds, broadcast.broadcastId];
+      return { ...data, broadcasts, broadcastIds };
     }
     case 'log.entry-added.v1': {
       const entry = message.data;

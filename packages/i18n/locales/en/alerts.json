@@ -1,0 +1,78 @@
+{
+  "takeover": {
+    "queueCounter": "{{index}} of {{total}}",
+    "acknowledge": "Acknowledge",
+    "acknowledging": "Acknowledging…",
+    "acknowledgedBy": "Acknowledged by {{actor}}",
+    "focusPosition": "Focus on map",
+    "raisedAgo": "Raised {{ago}}",
+    "sender": "Searcher",
+    "team": "Team",
+    "position": "Position",
+    "battery": "Battery",
+    "message": "Message",
+    "reportText": "Sensitive report text",
+    "loadReportText": "Load report text",
+    "loadingReportText": "Loading report text…",
+    "noAcknowledgePermission": "Waiting for an authorized operator to acknowledge"
+  },
+  "sound": {
+    "mute": "Mute alert sound",
+    "unmute": "Unmute alert sound",
+    "enableChip": "Sound off: click to enable"
+  },
+  "panel": {
+    "criticalHeading": "Open critical alerts",
+    "warningsHeading": "Open warnings",
+    "warningsEmpty": "No open warnings",
+    "markHandled": "Mark handled",
+    "handling": "Marking handled…",
+    "handledBy": "Handled by {{actor}}",
+    "handledNotice": "Marked handled",
+    "unacknowledged": "Unacknowledged",
+    "focus": "Focus"
+  },
+  "resolution": {
+    "resolveSos": "Resolve SOS",
+    "resolveSosNoteLabel": "Resolution note (required)",
+    "resolveSosNotePlaceholder": "Describe how the distress was resolved…",
+    "resolveSosNoteRequired": "A resolution note (1–1000 characters) is required",
+    "confirmResolveSos": "Confirm resolution",
+    "verifySubjectFound": "Verify",
+    "rejectSubjectFound": "Reject",
+    "rejectReasonLabel": "Rejection reason (required)",
+    "rejectReasonPlaceholder": "Explain why the report was rejected…",
+    "rejectReasonRequired": "A rejection reason (1–500 characters) is required",
+    "confirmReject": "Confirm rejection",
+    "verifiedPrompt": "Report verified. Open Subjects to resolve the missing person?",
+    "openSubjects": "Open subjects",
+    "markFindingHandled": "Mark handled",
+    "cancel": "Cancel",
+    "submitting": "Saving…"
+  },
+  "broadcast": {
+    "heading": "Critical broadcast",
+    "scopeLabel": "Recipients",
+    "scopeAll": "All searchers",
+    "scopeTeam": "One team",
+    "teamLabel": "Team",
+    "teamRequired": "Choose a team",
+    "templateLabel": "Template",
+    "templateFreeText": "Free text",
+    "textLabel": "Message",
+    "textPlaceholder": "Write a critical message for the field…",
+    "textRequired": "Message text (1–500 characters) is required",
+    "review": "Review broadcast",
+    "confirmTitle": "Confirm critical broadcast",
+    "confirmSend": "Send broadcast",
+    "sending": "Sending…",
+    "back": "Back",
+    "historyHeading": "Sent broadcasts",
+    "historyEmpty": "No critical broadcasts sent yet",
+    "recipientsSummary": "{{acked}} / {{total}} acknowledged"
+  },
+  "toasts": {
+    "regionLabel": "Info notifications",
+    "dismiss": "Dismiss notification"
+  }
+}

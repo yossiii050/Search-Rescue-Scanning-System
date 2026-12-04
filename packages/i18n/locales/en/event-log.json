@@ -58,7 +58,18 @@
     "assignmentRejected": "Assignment rejected",
     "outcomeReported": "Outcome: {{outcome}}",
     "outcomeReportedCoverage": "Outcome: {{outcome}} · coverage {{value}}",
-    "taskCause": "Cause: {{cause}}"
+    "taskCause": "Cause: {{cause}}",
+    "alertRaised": "{{type}} · {{level}}",
+    "alertResolvedCause": "Cause: {{cause}}",
+    "broadcastScopeAll": "All participants",
+    "broadcastScopeTeam": "Team",
+    "broadcastSent": "{{scope}} · {{count}} recipients",
+    "broadcastSentTemplate": "{{scope}} · {{template}} · {{count}} recipients",
+    "priorityEventReceived": "Event: {{type}}"
+  },
+  "refs": {
+    "alert": "Alert",
+    "broadcast": "Broadcast"
   },
   "errors": {
     "textRequired": "Entry text is required.",

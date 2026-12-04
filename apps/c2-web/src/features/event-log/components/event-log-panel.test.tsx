@@ -58,6 +58,12 @@ function makeStore(
     teamIds: [],
     tasks: {},
     taskIds: [],
+    alerts: {},
+    alertIds: [],
+    liveInfoAlerts: [],
+    broadcasts: {},
+    broadcastIds: [],
+    alertsSummaryHintCount: 0,
     liveLogEntries,
     operationsSnapshotCount: 1,
     coverage: undefined,
@@ -186,6 +192,12 @@ describe('EventLogPanel (S5-17 AC 1–4)', () => {
     // Live entry pushed via incident-state appears immediately without reload.
     act(() => {
       zStore.setState({
+        alerts: {},
+        alertIds: [],
+        liveInfoAlerts: [],
+        broadcasts: {},
+        broadcastIds: [],
+        alertsSummaryHintCount: 0,
         liveLogEntries: [
           {
             entryId: 'log-live-9',
@@ -239,5 +251,39 @@ describe('EventLogPanel (S5-17 AC 1–4)', () => {
     renderPanel({ lang: 'he' });
     expect(await screen.findByRole('heading', { name: 'יומן אירועים' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'הוספת רשומה' })).toBeInTheDocument();
+  });
+
+  test('renders alert/broadcast refs and never displays subject-found sensitive report text in the log view (S7-27 AC 1, AC 2)', async () => {
+    const secretText = 'PRIVATE_MEDICAL_CONDITION_REPORT';
+    const entries: LogEntry[] = [
+      {
+        entryId: 'log-alert-1',
+        incidentId: 'inc-1',
+        logSeq: 10,
+        serverTime: '2026-12-01T10:00:00Z',
+        actor: 'Sim-03',
+        type: 'priority-event-received',
+        refs: [{ kind: 'alert', id: 'alert-1' }],
+        data: { eventId: 'evt-1', type: 'subject-found', reportText: secretText },
+        text: secretText,
+      },
+      {
+        entryId: 'log-bcast-1',
+        incidentId: 'inc-1',
+        logSeq: 11,
+        serverTime: '2026-12-01T10:01:00Z',
+        actor: 'Commander Dana',
+        type: 'broadcast-sent',
+        refs: [{ kind: 'broadcast', id: 'bcast-1' }],
+        data: { broadcastId: 'bcast-1', scope: 'all', recipientCount: 4 },
+        text: 'Return to assembly point',
+      },
+    ];
+    renderPanel({ entries });
+    expect(await screen.findByText('Event: Subject found')).toBeInTheDocument();
+    expect(screen.getByText('Alert')).toBeInTheDocument();
+    expect(screen.getByText('Broadcast')).toBeInTheDocument();
+    expect(screen.getByText('Return to assembly point')).toBeInTheDocument();
+    expect(screen.queryByText(secretText)).not.toBeInTheDocument();
   });
 });

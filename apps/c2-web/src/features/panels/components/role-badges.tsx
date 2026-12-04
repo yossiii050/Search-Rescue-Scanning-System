@@ -26,6 +26,8 @@ export function ParticipantRoleBadges({
   const roles = roleBadges({
     qualifications: participant?.summary?.qualifications,
     isTeamLeader,
+    isIncidentCommander:
+      participant?.summary?.appointments?.includes('incident-commander') === true,
   });
   if (roles.length === 0) return null;
   return (

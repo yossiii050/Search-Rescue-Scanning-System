@@ -1,3 +1,4 @@
+import { AlertsPanel } from '../alerts';
 import { EventLogPanel } from '../event-log';
 import { IncidentDetailsPanel, IncidentLifecyclePanel, ReferencePointsPanel } from '../incidents';
 import {
@@ -55,6 +56,9 @@ export function PanelView(props: PanelViewProps) {
     }
     case 'tasks': {
       return <TasksPanel />;
+    }
+    case 'alerts': {
+      return <AlertsPanel />;
     }
     case 'subjects': {
       return <SubjectsPanel onPromptEndSearch={props.onPromptEndSearch} />;

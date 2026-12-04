@@ -1,0 +1,71 @@
+/* Info toasts (FR-804, ui-direction.md §3.9): bottom of inline-start side, glass, at most 3,
+   never above the Critical takeover (--z-alerts < --z-critical). Logical CSS properties only. */
+
+.container {
+  position: fixed;
+  inset-block-end: var(--space-4);
+  inset-inline-start: calc(56px + var(--space-4));
+  z-index: var(--z-alerts);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  inline-size: min(320px, calc(100vi - 5rem));
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--glass-border);
+  border-inline-start: 3px solid var(--color-accent);
+  border-radius: var(--radius-2);
+  background: var(--glass-bg-strong);
+  color: var(--color-text);
+  font-size: var(--font-size-1);
+  pointer-events: auto;
+}
+
+.body {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.icon {
+  flex-shrink: 0;
+  color: var(--color-accent);
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.title {
+  font-weight: 600;
+}
+
+.sub {
+  color: var(--color-text-muted);
+}
+
+.dismiss {
+  flex-shrink: 0;
+  padding: var(--space-1);
+  border: none;
+  border-radius: var(--radius-1);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.dismiss:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}

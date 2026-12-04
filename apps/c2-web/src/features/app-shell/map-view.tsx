@@ -55,6 +55,7 @@ export function MapView({ onMapClick, getChromePadding, onSelectedAnchor }: MapV
   const {
     select,
     focus: requestFocus,
+    showView,
     setTopDown,
     completePolygonDraw,
     cancelPolygonDraw,
@@ -168,6 +169,7 @@ export function MapView({ onMapClick, getChromePadding, onSelectedAnchor }: MapV
           onSelect={(participationId) => {
             select(participationId === undefined ? undefined : participantTarget(participationId));
           }}
+          onAlertClick={() => showView('alerts')}
           {...(onMapClick ? { onMapClick } : {})}
           canMoveReferencePoints={canMoveReferencePoints}
           canEditSearchArea={canEditSearchArea}
