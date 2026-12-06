@@ -156,6 +156,12 @@ export async function completeFirstLogin(userId, password) {
   if (reset.status !== 204) throw new Error(`password change answered ${reset.status}`);
 }
 
+/** A 401 here usually means the services rejected the token: its issuer is the origin it was fetched from, which must be EDGE_PUBLIC_ORIGIN. */
+const tokenHint = (status) =>
+  status === 401
+    ? ` (the token was rejected: check that SAR_EDGE_URL, now ${edgeUrl}, equals EDGE_PUBLIC_ORIGIN in deploy/compose/.env)`
+    : '';
+
 /**
  * A user with a global role, as the Sprint 5 demo needs them (S5-19): the seeded administrator does its first login (what a person does), the user is
  * registered, provisioned by its first `/v1/me`, and given the role through the identity API; the role is waited for on the user's own token.
@@ -178,15 +184,20 @@ export async function provisionUser(role, label) {
   const phone = `+97254${String(Math.floor(1000000 + Math.random() * 8999999))}`;
   const userId = await registerUser(username, `${label} ${unique}`, phone, password);
   const token = await grantOf(username, password);
-  await apiAs(token, 'GET', '/v1/me'); // provisions the profile (Casual, no roles)
+  const me = await apiAs(token, 'GET', '/v1/me'); // provisions the profile (Casual, no roles)
+  if (me.status !== 200) throw new Error(`/v1/me answered ${me.status}${tokenHint(me.status)}`);
   if (role) {
     const adminToken = await grantOf(seededAdmin.username, seededAdmin.password);
-    const user = (await apiAs(adminToken, 'GET', `/v1/users/${userId}`)).data;
+    const found = await apiAs(adminToken, 'GET', `/v1/users/${userId}`);
+    if (found.status !== 200)
+      throw new Error(`reading the user answered ${found.status}${tokenHint(found.status)}`);
+    const user = found.data;
     const assigned = await apiAs(adminToken, 'PUT', `/v1/users/${userId}/roles`, {
       roles: [role],
       expectedVersion: user.version,
     });
-    if (assigned.status !== 200) throw new Error(`role assignment answered ${assigned.status}`);
+    if (assigned.status !== 200)
+      throw new Error(`role assignment answered ${assigned.status}${tokenHint(assigned.status)}`);
     const deadline = Date.now() + 15_000;
     while (Date.now() < deadline) {
       const me = await apiAs(await grantOf(username, password), 'GET', '/v1/me');
