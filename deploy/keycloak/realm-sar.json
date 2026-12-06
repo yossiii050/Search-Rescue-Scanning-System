@@ -76,9 +76,17 @@
       "redirectUris": [
         "http://localhost:5173/*",
         "http://localhost:5000/*",
-        "http://127.0.0.1:5173/*"
+        "http://127.0.0.1:5173/*",
+        "${C2_PUBLIC_ORIGIN}/*",
+        "${EDGE_PUBLIC_ORIGIN}/*"
       ],
-      "webOrigins": ["http://localhost:5173", "http://localhost:5000", "http://127.0.0.1:5173"],
+      "webOrigins": [
+        "http://localhost:5173",
+        "http://localhost:5000",
+        "http://127.0.0.1:5173",
+        "${C2_PUBLIC_ORIGIN}",
+        "${EDGE_PUBLIC_ORIGIN}"
+      ],
       "attributes": {
         "pkce.code.challenge.method": "S256",
         "client.session.idle.timeout": "28800"

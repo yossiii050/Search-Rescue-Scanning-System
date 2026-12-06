@@ -70,6 +70,13 @@ public sealed class EdgeGatewayOptions : IValidatableObject
     [Range(1, 100_000)]
     public int LoginRateLimitPerMinute { get; set; } = 30;
 
+    /// <summary>
+    /// When true, <c>X-Forwarded-Proto</c> and <c>X-Forwarded-Host</c> of the incoming request replace the scheme and host the gateway
+    /// forwards to upstreams (Keycloak builds its public URLs, and so the token issuer, from them). Enable only when a trusted TLS proxy
+    /// such as Tailscale Serve is the sole client of the gateway (development, deploy/compose/README.md). Off by default.
+    /// </summary>
+    public bool TrustForwardedHeaders { get; set; }
+
     [Required]
     [MinLength(1)]
     public string[] AllowedOrigins { get; set; } = [];

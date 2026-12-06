@@ -194,6 +194,41 @@ public sealed class EdgeGatewayRoutingTests
         Assert.False(string.IsNullOrEmpty(body.GetProperty("forwardedHost").GetString()), "Keycloak builds its public URLs from the forwarded host");
     }
 
+    /// <summary>Behind Tailscale Serve (dev): with forwarded headers trusted, Keycloak receives https and the original public host.</summary>
+    [Fact]
+    public async Task Trusted_forwarded_headers_reach_keycloak_as_https_and_the_original_host()
+    {
+        await using var harness = await EdgeGatewayTestHarness.StartAsync(trustForwardedHeaders: true);
+        using var client = harness.CreateHttpClient();
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/auth/realms/sar/.well-known/openid-configuration");
+        request.Headers.Add("X-Forwarded-Proto", "https");
+        request.Headers.Add("X-Forwarded-Host", "yossi.tail037128.ts.net:8443");
+
+        using var response = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("https", body.GetProperty("forwardedProto").GetString());
+        Assert.Equal("yossi.tail037128.ts.net:8443", body.GetProperty("forwardedHost").GetString());
+    }
+
+    /// <summary>Default (off): client-supplied forwarded headers are ignored, so a direct client cannot spoof the issuer origin.</summary>
+    [Fact]
+    public async Task Forwarded_headers_are_ignored_unless_trusted()
+    {
+        await using var harness = await EdgeGatewayTestHarness.StartAsync();
+        using var client = harness.CreateHttpClient();
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/auth/realms/sar/.well-known/openid-configuration");
+        request.Headers.Add("X-Forwarded-Proto", "https");
+        request.Headers.Add("X-Forwarded-Host", "evil.example");
+
+        using var response = await client.SendAsync(request);
+
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("http", body.GetProperty("forwardedProto").GetString());
+        Assert.NotEqual("evil.example", body.GetProperty("forwardedHost").GetString());
+    }
+
     /// <summary>S4-11 AC 3: more login attempts per minute from one source than configured are answered 429; the login page itself is not limited.</summary>
     [Fact]
     public async Task Login_attempts_over_the_limit_from_one_source_are_rejected_with_429()

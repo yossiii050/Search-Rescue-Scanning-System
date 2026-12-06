@@ -36,7 +36,7 @@ internal sealed class EdgeGatewayTestHarness : IAsyncDisposable
 
     public HttpClient CreateHttpClient() => new() { BaseAddress = GatewayAddress };
 
-    public static async Task<EdgeGatewayTestHarness> StartAsync(string[]? allowedOrigins = null, int loginRateLimitPerMinute = 1000)
+    public static async Task<EdgeGatewayTestHarness> StartAsync(string[]? allowedOrigins = null, int loginRateLimitPerMinute = 1000, bool trustForwardedHeaders = false)
     {
         var apps = new List<WebApplication>();
         try
@@ -70,6 +70,7 @@ internal sealed class EdgeGatewayTestHarness : IAsyncDisposable
                 ["Sar:EdgeGateway:SubjectVaultBaseUrl"] = subjectVaultUrl.ToString(),
                 ["Sar:EdgeGateway:LoginRateLimitPerMinute"] = loginRateLimitPerMinute.ToString(System.Globalization.CultureInfo.InvariantCulture),
             };
+            settings["Sar:EdgeGateway:TrustForwardedHeaders"] = trustForwardedHeaders ? "true" : "false";
             for (var i = 0; i < origins.Length; i++)
             {
                 settings[$"Sar:EdgeGateway:AllowedOrigins:{i}"] = origins[i];
