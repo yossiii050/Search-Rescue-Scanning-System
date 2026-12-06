@@ -145,3 +145,21 @@
   overflow-block: auto;
   pointer-events: none;
 }
+
+@media (width <= 640px) {
+  .rail {
+    inset-inline-start: var(--space-1);
+    inset-block: var(--space-1);
+  }
+
+  .panelSlot {
+    inset-block: 4rem 2.75rem;
+    inset-inline: calc(var(--space-1) * 2 + 3.5rem) var(--space-1);
+    inline-size: auto;
+  }
+
+  .endStack {
+    inset-inline-end: var(--space-1);
+    max-inline-size: calc(100% - 4.75rem);
+  }
+}
