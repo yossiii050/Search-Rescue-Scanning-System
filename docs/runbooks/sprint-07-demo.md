@@ -6,7 +6,7 @@ Status: the scenario and the simulator are ready; the Compose run of this runboo
 
 1. `docker compose -f deploy/compose/compose.yaml --profile full up -d --build --wait`.
 2. Two browsers: one as Incident Commander, one as C2 Operator. Open an Exercise incident.
-3. `node tools/demo/src/demo.mjs` with the run request `tools/demo/scenarios/sprint-07.json` (12 simulated searchers; searcher 1 is "Cmdr Dana" with the `incident-commander` appointment; searcher 4 is "Noam"). Create teams Alpha and Bravo and put Noam in Alpha with a leader before the first step fires (60 s).
+3. `node tools/demo/src/demo.mjs scenario tools/demo/scenarios/sprint-07.json` (opens an Exercise incident and starts the run; `--last` reuses the last opened incident) (12 simulated searchers; searcher 1 is "Cmdr Dana" with the `incident-commander` appointment; searcher 4 is "Noam"). Create teams Alpha and Bravo and put Noam in Alpha with a leader before the first step fires (60 s).
 
 ## Timeline of the scenario (seconds after the run starts)
 
