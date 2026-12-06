@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { useIsPhone } from '../../shared/lib/use-is-phone';
 import { CrossFade, GlassPanel, IconButton, SlideIn } from '../../shared/ui';
 import { useUiActions, useUiState } from '../../shared/ui-state/ui-state';
 import { PanelView, type PanelViewProps } from './incident-panel-views';
@@ -19,13 +20,14 @@ export function SidePanel({ viewProps, picking, panelRef }: SidePanelProps) {
   const open = useUiState((state) => state.panelOpen);
   const active = useUiState((state) => state.activeView);
   const view = isViewId(active) ? active : undefined;
+  const isPhone = useIsPhone();
   return (
     <SlideIn open={open && view !== undefined} from="start" className={styles.panelSlot}>
       {view ? (
         <GlassPanel
           as="aside"
           blur
-          chromeEdge="start"
+          chromeEdge={isPhone ? 'bottom' : 'start'}
           className={styles.panel}
           aria-label={t(`app-shell:incident.rail.${view}`)}
         >

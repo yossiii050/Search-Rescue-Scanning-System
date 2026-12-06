@@ -207,3 +207,43 @@
   color: var(--color-text-muted);
   font-size: 0.625rem;
 }
+
+/* Phones: two rows (name and alerts, then figures), full width; the drone teaser is hidden. */
+@media (width <= 640px) {
+  .bar {
+    inset-block-start: var(--space-1);
+    inset-inline: var(--space-1);
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-2);
+    block-size: auto;
+    padding-block: var(--space-2);
+    padding-inline: var(--space-3);
+  }
+
+  .group {
+    flex: 1 1 0;
+    order: 1;
+    min-inline-size: 0;
+  }
+
+  .alertsSlot {
+    flex: none;
+    order: 2;
+  }
+
+  .figures {
+    flex: 1 1 100%;
+    order: 3;
+    justify-content: space-between;
+  }
+
+  .subject {
+    flex: 1 1 100%;
+    order: 4;
+    max-inline-size: none;
+  }
+
+  .drone {
+    display: none;
+  }
+}

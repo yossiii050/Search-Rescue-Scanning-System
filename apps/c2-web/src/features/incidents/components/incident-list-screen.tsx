@@ -191,7 +191,7 @@ export function IncidentListScreen({ renderMapPicker }: IncidentListScreenProps)
                     const isExercise = incident.mode === 'exercise';
                     return (
                       <tr key={incident.incidentId}>
-                        <td>
+                        <td data-label={t('incidents:list.columns.name')}>
                           <Link
                             className={styles.incidentLink}
                             to={`/incidents/${encodeURIComponent(incident.incidentId)}`}
@@ -199,13 +199,13 @@ export function IncidentListScreen({ renderMapPicker }: IncidentListScreenProps)
                             <bdi>{incident.name}</bdi>
                           </Link>
                         </td>
-                        <td>
+                        <td data-label={t('incidents:list.columns.id')}>
                           <span className={styles.mono}>{incident.incidentId}</span>
                         </td>
-                        <td>
+                        <td data-label={t('incidents:list.columns.mode')}>
                           <Badge tone={isExercise ? 'warning' : 'neutral'}>{modeLabel}</Badge>
                         </td>
-                        <td>
+                        <td data-label={t('incidents:list.columns.state')}>
                           <Badge>{stateLabel}</Badge>
                           {subStatusLabel ? (
                             <span className={[styles.badge, styles.badgeSubStatus].join(' ')}>
@@ -213,8 +213,12 @@ export function IncidentListScreen({ renderMapPicker }: IncidentListScreenProps)
                             </span>
                           ) : null}
                         </td>
-                        <td>{formatDateTime(item.openedAt, language)}</td>
-                        <td>{item.activeParticipantCount}</td>
+                        <td data-label={t('incidents:list.columns.openedAt')}>
+                          {formatDateTime(item.openedAt, language)}
+                        </td>
+                        <td data-label={t('incidents:list.columns.activeParticipants')}>
+                          {item.activeParticipantCount}
+                        </td>
                       </tr>
                     );
                   })}

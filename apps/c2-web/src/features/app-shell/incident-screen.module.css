@@ -145,3 +145,54 @@
   overflow-block: auto;
   pointer-events: none;
 }
+
+/*
+ * Phones: the rail becomes a bottom bar that scrolls sideways, the side panel a bottom sheet above it, and
+ * the chat dock and drone teaser step aside. The bar stays above the map attribution (a licence duty).
+ */
+@media (width <= 640px) {
+  .screen {
+    --phone-attribution: 2.25rem;
+    --phone-rail: 3.5rem;
+  }
+
+  .rail {
+    inset-block: auto var(--phone-attribution);
+    inset-inline: var(--space-1);
+    inline-size: auto;
+    block-size: var(--phone-rail);
+    padding-block: 0;
+    padding-inline: var(--space-1);
+
+    /* stylelint-disable-next-line liberty/use-logical-spec -- fallback for browsers without overflow-inline */
+    overflow-x: auto;
+    overflow-inline: auto;
+    overflow-block: hidden;
+  }
+
+  .railBody {
+    flex: none;
+    flex-direction: row;
+    gap: var(--space-2);
+    min-inline-size: max-content;
+  }
+
+  .railBody > [data-orientation] {
+    flex-direction: row;
+  }
+
+  .railGroup {
+    flex-direction: row;
+  }
+
+  .panelSlot {
+    inset-block: auto calc(var(--phone-attribution) + var(--phone-rail) + var(--space-2));
+    inset-inline: var(--space-1);
+    inline-size: auto;
+    block-size: min(55dvb, calc(100% - 8rem));
+  }
+
+  .endStack {
+    display: none;
+  }
+}

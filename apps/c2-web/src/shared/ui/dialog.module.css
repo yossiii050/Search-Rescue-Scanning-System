@@ -7,13 +7,14 @@
 
 .content {
   position: fixed;
-  inset-block-start: 50%;
-  inset-inline-start: 50%;
-  translate: -50% -50%;
+  inset: 0;
+  margin: auto;
   z-index: var(--z-alerts);
-  inline-size: min(36rem, calc(100vi - 2rem));
-  max-block-size: calc(100vb - 2rem);
+  inline-size: min(36rem, calc(100% - 2rem));
+  block-size: fit-content;
+  max-block-size: calc(100dvb - 2rem);
   overflow-block: auto;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
@@ -34,4 +35,12 @@
 .description {
   margin: 0;
   color: var(--color-text-muted);
+}
+
+@media (width <= 640px) {
+  .content {
+    inline-size: calc(100% - 1rem);
+    max-block-size: calc(100dvb - 1rem);
+    padding: var(--space-3);
+  }
 }

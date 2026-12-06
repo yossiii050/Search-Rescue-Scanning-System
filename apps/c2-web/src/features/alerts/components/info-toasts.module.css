@@ -69,3 +69,12 @@
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
+
+/* Phones: above the bottom bar of the incident chrome, full width. */
+@media (width <= 640px) {
+  .container {
+    inset-block-end: 6.5rem;
+    inset-inline: var(--space-2);
+    inline-size: auto;
+  }
+}
