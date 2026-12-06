@@ -39,7 +39,7 @@ public sealed class RuntimeRoleTests(InfrastructureFixture infra)
         _ = factory.Server; // starts the host: the migration and the grants run at startup
         var runtime = new NpgsqlConnectionStringBuilder(factory.ConnectionString) { Username = role, Password = $"rt-{suffix}", Pooling = false }.ConnectionString;
 
-        foreach (var table in new[] { "incident.incidents", "incident.outbox", "participation.participations", "participation.outbox", "public.identity_users" })
+        foreach (var table in new[] { "incident.incidents", "incident.outbox", "participation.participations", "participation.outbox", "alerts.alerts", "alerts.downlink_messages", "public.identity_users" })
         {
             Assert.Null(await ExecuteAsync(runtime, $"SELECT count(*) FROM {table}"));
             Assert.Null(await ExecuteAsync(runtime, $"DELETE FROM {table} WHERE false"));
