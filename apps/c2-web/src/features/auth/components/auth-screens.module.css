@@ -98,3 +98,9 @@
   font-size: var(--font-size-1);
   cursor: pointer;
 }
+
+@media (width <= 640px) {
+  .userMenu {
+    flex-wrap: wrap;
+  }
+}

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import { useIsPhone } from '../../shared/lib/use-is-phone';
 import { documentDirection, GlassPanel } from '../../shared/ui';
 import {
   participantTarget,
@@ -30,6 +31,7 @@ type Point = { lat: number; lon: number } | undefined;
  * view, and the top strip float over it.
  */
 export function IncidentScreen() {
+  const isPhone = useIsPhone();
   const { t } = useTranslation();
   const { incidentId = '' } = useParams();
   const { showView, closePanel, setDroneOpen } = useUiActions();
@@ -158,7 +160,7 @@ export function IncidentScreen() {
         <GlassPanel
           as="nav"
           blur
-          chromeEdge="start"
+          chromeEdge={isPhone ? 'bottom' : 'start'}
           className={styles.rail}
           aria-label={t('app-shell:incident.panels')}
         >

@@ -41,3 +41,10 @@
   display: inline-flex;
   margin-block: var(--space-3);
 }
+
+/* Phones: the visible height, not the height with the browser toolbar hidden. */
+@supports (block-size: 100dvb) {
+  .incidentFrame {
+    block-size: 100dvb;
+  }
+}
