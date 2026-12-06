@@ -181,8 +181,14 @@
     flex-direction: row;
   }
 
+  /* The back link (the incident list) comes first, so it never scrolls out of view. */
   .railGroup {
-    flex-direction: row;
+    display: contents;
+  }
+
+  .railLink {
+    order: -1;
+    flex: none;
   }
 
   .panelSlot {
