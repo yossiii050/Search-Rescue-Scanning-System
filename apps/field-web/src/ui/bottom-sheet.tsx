@@ -34,7 +34,7 @@ export function BottomSheet({
         <span className={styles.gripBar} aria-hidden="true" />
       </button>
       {children}
-      <div className={styles.expandArea} data-expanded={expanded}>
+      <div className={styles.expandArea} data-expanded={expanded} inert={!expanded}>
         <div className={styles.expandInner}>{expandedContent}</div>
       </div>
     </section>

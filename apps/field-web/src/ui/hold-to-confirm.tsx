@@ -82,6 +82,10 @@ export function HoldToConfirm({
   function onKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
+      // A hold in flight must not keep running behind the confirm step.
+      pointerDown.current = false;
+      stopTimer();
+      setProgress(0);
       setConfirmStep(true);
     }
   }
