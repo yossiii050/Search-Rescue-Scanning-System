@@ -17,7 +17,9 @@
     "incident-demo": "node src/incident-demo.mjs",
     "verify:coverage": "node src/verify-coverage.mjs",
     "sprint6-demo": "node src/sprint6-demo.mjs",
-    "sprint6-setup": "node src/sprint6-setup.mjs"
+    "sprint6-setup": "node src/sprint6-setup.mjs",
+    "field-demo": "node src/field-demo.mjs",
+    "test": "node --test \"src/*.test.mjs\""
   },
   "dependencies": {
     "@microsoft/signalr": "10.0.11",
