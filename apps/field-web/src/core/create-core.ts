@@ -7,7 +7,6 @@ import { backoffMs } from './engine/retry';
 import { Uplink } from './engine/uplink';
 import {
   type FieldGateway,
-  type FieldParticipationView,
   GatewayError,
   type LonLat,
   reasonCodeOf,
@@ -23,6 +22,7 @@ import {
   systemClock,
   toIso,
 } from './platform/clock';
+import { createMemoryDevice, type DeviceAdapters } from './platform/device';
 import { type BooleanSignal, createSettableSignal } from './platform/signals';
 import { createMemoryStorage, type KeyValueStorage } from './platform/storage';
 import { createStore, readOnly } from './store';
@@ -37,6 +37,8 @@ import type {
   LinkSnapshot,
   MapDataSnapshot,
   ParticipationSnapshot,
+  ParticipationView,
+  ReadinessSnapshot,
   SendPriorityResult,
   SessionSnapshot,
   SessionUser,
@@ -56,6 +58,8 @@ export interface CreateCoreOptions {
   location?: LocationFeed;
   online?: BooleanSignal;
   visibility?: BooleanSignal;
+  /** Permission, wake lock, display mode, battery, sound (readiness). Default: in-memory fakes until S8-03. */
+  device?: DeviceAdapters;
   /** Until S8-06 (Keycloak): the user that `signIn()` signs in. */
   user?: SessionUser;
   appVersion?: string;
@@ -63,15 +67,11 @@ export interface CreateCoreOptions {
   random?: () => number;
 }
 
-/** ICD-004 `IncidentTelemetrySettings` defaults (NFR-402), used until the first downlink `config` arrives. */
-const DEFAULT_CONFIG: FieldConfig = {
-  configVersion: null,
-  samplingIntervalSec: 2,
-  uploadIntervalSec: 5,
-  lowAccuracyThresholdM: 20,
-  lowBatteryPct: 20,
-  criticalBatteryPct: 10,
-};
+/**
+ * Technical pull interval while the participation has no downlink `config` yet (right after the join, before the
+ * first answer). It only schedules the next pull; nothing is sampled or uploaded without a `config` (ICD-001 §5).
+ */
+const PULL_BEFORE_CONFIG_MS = 5000;
 
 const ok: CommandResult = { ok: true };
 const fail = (reasonCode: string): { ok: false; reasonCode: string } => ({ ok: false, reasonCode });
@@ -92,6 +92,29 @@ const browsing = (): Browsing => ({
   joinError: null,
 });
 
+const CONFIG_KEYS = [
+  'samplingIntervalSec',
+  'uploadIntervalSec',
+  'lowAccuracyThresholdM',
+  'lowBatteryPct',
+  'criticalBatteryPct',
+] as const;
+
+/**
+ * A downlink `config` over the previous one (the schema makes each field optional). A config that is still
+ * incomplete afterwards is not used: the previous one (or none) stays, so nothing runs on a guessed value.
+ */
+function mergeConfig(
+  previous: FieldConfig | null,
+  config: DownlinkConfig,
+  configVersion: number,
+): FieldConfig | null {
+  const merged = { ...previous, ...config, configVersion };
+  return CONFIG_KEYS.every((key) => typeof merged[key] === 'number')
+    ? (merged as FieldConfig)
+    : previous;
+}
+
 export function createCore(options: CreateCoreOptions): FieldCore {
   const gateway = options.gateway;
   const clock = options.clock ?? systemClock;
@@ -100,6 +123,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
   const random = options.random ?? Math.random;
   const online = options.online ?? createSettableSignal(true);
   const visibility = options.visibility ?? createSettableSignal(true);
+  const device = options.device ?? createMemoryDevice();
   const devHidden = createSettableSignal(false);
   const nowIso = () => toIso(clock.now());
 
@@ -124,7 +148,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     scanningSince: null,
     distanceM: 0,
     hiddenTime: null,
-    config: DEFAULT_CONFIG,
+    config: null,
   });
   const link = createStore<LinkSnapshot>({
     online: online.get(),
@@ -133,14 +157,43 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     sending: false,
     lastErrorReasonCode: null,
   });
-  const emptyMap = (): MapDataSnapshot => ({
+  /** An empty map; the track version moves on when the track is cleared (it never goes back). */
+  const emptyMap = (previous?: MapDataSnapshot): MapDataSnapshot => ({
     ownPosition: null,
     ownTrack: [],
+    trackVersion: previous ? previous.trackVersion + (previous.ownTrack.length > 0 ? 1 : 0) : 0,
     taskArea: null,
     searchArea: null,
-    lowAccuracyThresholdM: collection.getSnapshot().config.lowAccuracyThresholdM,
+    lowAccuracyThresholdM: collection.getSnapshot().config?.lowAccuracyThresholdM ?? null,
   });
   const mapData = createStore<MapDataSnapshot>(emptyMap());
+  let keepOpenAcknowledged = false;
+  let soundEnabled = false;
+  const readinessNow = (): ReadinessSnapshot => {
+    const c = collection.getSnapshot();
+    return {
+      locationPermission:
+        c.location === 'denied'
+          ? 'denied'
+          : c.location === 'ok'
+            ? 'granted'
+            : device.locationPermission.get(),
+      positionFix: c.location === 'ok' && c.lastFixAt !== null,
+      accuracyM: c.accuracyM,
+      wakeLock: device.wakeLock.get(),
+      standalone: device.standalone.get(),
+      soundEnabled,
+      batteryLevel: device.battery.get(),
+      appKeepOpenAcknowledged: keepOpenAcknowledged,
+    };
+  };
+  const readiness = createStore<ReadinessSnapshot>(readinessNow());
+  const refreshReadiness = () => {
+    const next = readinessNow();
+    const previous = readiness.getSnapshot();
+    const keys = Object.keys(next) as (keyof ReadinessSnapshot)[];
+    if (keys.some((key) => !Object.is(next[key], previous[key]))) readiness.set(next);
+  };
 
   // ---- device state that is not a store ----------------------------------------------------------------------
 
@@ -167,6 +220,10 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     });
   const onReachability = (wasReached: boolean, reasonCode: string | null) => {
     reached = wasReached;
+    // Until S8-06 there is no token to refresh: a 401 ends the session (device data stays).
+    const s = session.getSnapshot();
+    if (reasonCode === 'auth.unauthenticated' && s.status === 'signed-in')
+      session.set({ status: 'expired', reasonCode, user: s.user });
     link.set({
       ...link.getSnapshot(),
       online: reached && online.get(),
@@ -237,18 +294,21 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     const p = participation.getSnapshot();
     return p.phase === 'participating' ? p : null;
   };
+  // An expired session keeps its user for the commands that queue on the phone (FR-806 AC 2); server reads
+  // (`refreshIncidents`, `join`) need a live session.
   const user = () => {
     const s = session.getSnapshot();
-    return s.status === 'signed-in' ? s.user : null;
+    return s.status === 'signed-in' || s.status === 'expired' ? s.user : null;
   };
+  const signedIn = () => session.getSnapshot().status === 'signed-in';
   const can = (capability: string) => user()?.capabilities.includes(capability) ?? false;
 
-  function setView(view: FieldParticipationView): void {
+  function setView(view: ParticipationView): void {
     const p = current();
     if (!p) return;
     const fieldDataAvailable =
       view.fieldDataAvailable && downlink.store.getSnapshot().fieldDataAvailable;
-    const next: FieldParticipationView = fieldDataAvailable
+    const next: ParticipationView = fieldDataAvailable
       ? view
       : {
           participation: view.participation,
@@ -274,15 +334,18 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     updateCollection();
   }
 
-  /** FR-515: collect only while Scanning (mode not `stop`) or under safety tracking, never after check-out. */
+  /**
+   * FR-515: collect only while Scanning with downlink mode `scanning`, or under safety tracking, never after
+   * check-out, and never before a downlink brought the mode and the `config` (ICD-001 §5).
+   */
   function collectionState(): CollectionState {
     const p = current();
     if (!p || p.checkOut.status !== 'none') return 'not-collecting';
     const state = p.view.participation.state;
     if (['checked-out', 'removed', 'rejected'].includes(state)) return 'not-collecting';
-    const mode = collection.getSnapshot().mode;
-    if (mode === 'safety') return 'safety';
-    if (state === 'scanning') return mode === 'stop' ? 'not-collecting' : 'scanning';
+    const { mode, config } = collection.getSnapshot();
+    if (mode === 'safety' && config) return 'safety';
+    if (state === 'scanning') return mode === 'scanning' && config ? 'scanning' : 'not-collecting';
     if (state === 'paused') return 'paused';
     return 'not-collecting';
   }
@@ -309,15 +372,25 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     config: DownlinkConfig | undefined,
   ): void {
     const snapshot = collection.getSnapshot();
-    const nextConfig: FieldConfig = config
-      ? { ...snapshot.config, ...config, configVersion }
+    const nextConfig = config
+      ? mergeConfig(snapshot.config, config, configVersion)
       : snapshot.config;
     const settling =
-      snapshot.accuracyM !== null && snapshot.accuracyM > nextConfig.lowAccuracyThresholdM;
+      nextConfig !== null &&
+      snapshot.accuracyM !== null &&
+      snapshot.accuracyM > nextConfig.lowAccuracyThresholdM;
     collection.set({ ...snapshot, mode, config: nextConfig, settling });
-    if (config) {
+    if (nextConfig) {
       const map = mapData.getSnapshot();
-      mapData.set({ ...map, lowAccuracyThresholdM: nextConfig.lowAccuracyThresholdM });
+      const threshold = nextConfig.lowAccuracyThresholdM;
+      if (map.lowAccuracyThresholdM !== threshold)
+        mapData.set({
+          ...map,
+          lowAccuracyThresholdM: threshold,
+          ownPosition: map.ownPosition
+            ? { ...map.ownPosition, lowAccuracy: map.ownPosition.accuracyM > threshold }
+            : null,
+        });
     }
     updateCollection();
   }
@@ -326,8 +399,8 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     if (disposed || isHidden()) return; // a hidden page records nothing (ADR-0026 rule 7)
     lastSample = sample;
     const snapshot = collection.getSnapshot();
-    const threshold = snapshot.config.lowAccuracyThresholdM;
-    const lowAccuracy = sample.accuracyM > threshold;
+    const threshold = snapshot.config?.lowAccuracyThresholdM ?? null;
+    const lowAccuracy = threshold !== null && sample.accuracyM > threshold;
     const at = toIso(sample.deviceTime);
     collection.set({
       ...snapshot,
@@ -350,8 +423,13 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     };
     const p = current();
     const state = collection.getSnapshot().state;
-    const dueMs = snapshot.config.samplingIntervalSec * 1000;
-    if (p && isCollecting(state) && sample.deviceTime - lastReportAt >= dueMs) {
+    const config = snapshot.config;
+    if (
+      p &&
+      config &&
+      isCollecting(state) &&
+      sample.deviceTime - lastReportAt >= config.samplingIntervalSec * 1000
+    ) {
       lastReportAt = sample.deviceTime;
       uplink.add(p.view.participation.participationId, sample);
       const track = map.ownTrack;
@@ -366,6 +444,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
       map = {
         ...map,
         ownTrack: startNewSegment ? [...track, nextSegment] : [...track.slice(0, -1), nextSegment],
+        trackVersion: map.trackVersion + 1,
       };
       startNewSegment = false;
     }
@@ -408,10 +487,17 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     collection.set({ ...collection.getSnapshot(), location: 'off' });
   }
 
-  /** Purge of cached incident data (FR-1008, FR-1009, FR-1012); own unsent reports stay in the buffer. */
+  /**
+   * Purge of cached incident data (FR-1008, FR-1009, FR-1012): the view, the map, and the incident's entry in the
+   * incident list; own unsent reports stay in the buffer.
+   */
   function purgeIncidentData(type: string, at: string): void {
     const p = current();
     if (p) {
+      const incidentId = p.view.incident.incidentId;
+      const list = incidents.getSnapshot();
+      if (list.items.some((i) => i.incidentId === incidentId))
+        incidents.set({ ...list, items: list.items.filter((i) => i.incidentId !== incidentId) });
       participation.set({
         ...p,
         view: {
@@ -428,7 +514,8 @@ export function createCore(options: CreateCoreOptions): FieldCore {
               },
       });
     }
-    mapData.set({ ...emptyMap(), ownPosition: mapData.getSnapshot().ownPosition });
+    const map = mapData.getSnapshot();
+    mapData.set({ ...emptyMap(map), ownPosition: map.ownPosition });
     refreshView = true;
   }
 
@@ -465,11 +552,11 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     outbox.clearDelivered();
     lastReportAt = Number.NEGATIVE_INFINITY;
     startNewSegment = true;
-    mapData.set(emptyMap());
     collection.set({
       ...collection.getSnapshot(),
       state: 'not-collecting',
       mode: null,
+      config: null,
       scanningMs: 0,
       scanningSince: null,
       distanceM: 0,
@@ -477,6 +564,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
       accuracyM: null,
       settling: false,
     });
+    mapData.set(emptyMap(mapData.getSnapshot()));
   }
 
   // ---- sync loop: upload or pull every uploadIntervalSec ------------------------------------------------------
@@ -488,6 +576,12 @@ export function createCore(options: CreateCoreOptions): FieldCore {
       syncTimer = undefined;
       void sync();
     }, ms);
+  }
+
+  /** `uploadIntervalSec` of the downlink config; before the first config only a technical pull interval. */
+  function syncIntervalMs(): number {
+    const config = collection.getSnapshot().config;
+    return config ? config.uploadIntervalSec * 1000 : PULL_BEFORE_CONFIG_MS;
   }
 
   function stopSync(): void {
@@ -520,7 +614,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
       syncing = false;
     }
     syncAttempt = success ? 0 : syncAttempt + 1;
-    const interval = collection.getSnapshot().config.uploadIntervalSec * 1000;
+    const interval = syncIntervalMs();
     scheduleSync(
       success ? interval : Math.max(interval, backoffMs(syncAttempt, SYNC_RETRY_BASE_MS, random)),
     );
@@ -620,10 +714,14 @@ export function createCore(options: CreateCoreOptions): FieldCore {
       outbox: readOnly(outbox.store),
       downlink: readOnly(downlink.store),
       mapData: readOnly(mapData),
+      readiness: readOnly(readiness),
     },
     ready,
     dev: null,
 
+    now: () => clock.now(),
+
+    // `register` opens the Keycloak registration page in S8-06; the fixture user signs in either way.
     async signIn() {
       if (!options.user) return fail('command.not-allowed');
       session.set({ status: 'signed-in', user: options.user });
@@ -640,7 +738,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     },
 
     async refreshIncidents() {
-      if (!user()) return fail('command.not-allowed');
+      if (!signedIn()) return fail('command.not-allowed');
       incidents.set({ ...incidents.getSnapshot(), status: 'loading', reasonCode: null });
       try {
         const { items } = await gateway.listIncidents();
@@ -674,7 +772,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     async join(joinOptions = {}) {
       await ready;
       const p = participation.getSnapshot();
-      if (!user() || p.phase !== 'browsing' || !p.selectedIncidentId)
+      if (!signedIn() || p.phase !== 'browsing' || !p.selectedIncidentId)
         return fail('command.not-allowed');
       if (!can('incidents.join')) return fail('command.capability-missing');
       if (!p.dataNoticeAcceptedAt) return fail('join.data-notice-required');
@@ -683,6 +781,8 @@ export function createCore(options: CreateCoreOptions): FieldCore {
         .items.find((i) => i.incidentId === p.selectedIncidentId);
       if (incident && !incident.acceptingJoins) return fail('incident.not-accepting-joins');
       const incidentId = p.selectedIncidentId;
+      // Battery at join only when known (FR-302); never a guessed value.
+      const batteryPct = joinOptions.batteryPct ?? device.battery.get();
       // The same requestId on a retry of the same request: a repeat returns the original result (§1.21).
       if (pendingJoin?.incidentId !== incidentId) pendingJoin = { incidentId, requestId: newId() };
       participation.set({ phase: 'requesting', incidentId });
@@ -690,9 +790,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
         const joined = await gateway.requestJoin(incidentId, {
           requestId: pendingJoin.requestId,
           dataNoticeAcceptedAt: p.dataNoticeAcceptedAt,
-          ...(joinOptions.batteryPct === undefined
-            ? {}
-            : { batteryPctAtJoin: joinOptions.batteryPct }),
+          ...(batteryPct === null ? {} : { batteryPctAtJoin: batteryPct }),
         });
         pendingJoin = null;
         onReachability(true, null);
@@ -701,7 +799,8 @@ export function createCore(options: CreateCoreOptions): FieldCore {
           phase: 'participating',
           view: {
             participation: joined,
-            incident: { incidentId, mode: incident?.mode ?? 'exercise' },
+            // The mode comes from the incident list or the view; never guessed (undefined until the view).
+            incident: { incidentId, mode: incident?.mode },
             fieldDataAvailable: true,
           },
           checkOut: NO_CHECK_OUT,
@@ -716,7 +815,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
           onReachability(error instanceof GatewayError, reasonCodeOf(error));
         }
         startLocation();
-        scheduleSync(collection.getSnapshot().config.uploadIntervalSec * 1000);
+        scheduleSync(syncIntervalMs());
         return ok;
       } catch (error) {
         onReachability(error instanceof GatewayError, reasonCodeOf(error));
@@ -739,10 +838,24 @@ export function createCore(options: CreateCoreOptions): FieldCore {
       return requestCheckOut(undefined);
     },
 
-    enableLocation() {
+    async enableLocation() {
+      await ready;
       if (!options.location) return fail('command.not-allowed');
       startLocation();
       return ok;
+    },
+
+    acknowledgeKeepOpen() {
+      keepOpenAcknowledged = true;
+      refreshReadiness();
+      return ok;
+    },
+
+    async enableSound() {
+      const played = await device.playTestTone().catch(() => false);
+      soundEnabled = soundEnabled || played;
+      refreshReadiness();
+      return played ? ok : fail('sound.unavailable');
     },
 
     async startScan() {
@@ -858,6 +971,11 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     }),
     visibility.subscribe(onVisibility),
     devHidden.subscribe(onVisibility),
+    collection.subscribe(refreshReadiness),
+    device.locationPermission.subscribe(refreshReadiness),
+    device.wakeLock.subscribe(refreshReadiness),
+    device.standalone.subscribe(refreshReadiness),
+    device.battery.subscribe(refreshReadiness),
   ];
 
   if (gateway instanceof LoopbackFieldGateway) return { ...core, dev: devControls(gateway) };

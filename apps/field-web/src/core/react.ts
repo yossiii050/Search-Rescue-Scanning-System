@@ -20,6 +20,7 @@ import type {
   MapDataSnapshot,
   OutboxSnapshot,
   ParticipationSnapshot,
+  ReadinessSnapshot,
   SessionSnapshot,
 } from './types';
 
@@ -49,3 +50,4 @@ export const useLink = (): LinkSnapshot => useStore(useCore().stores.link);
 export const useOutbox = (): OutboxSnapshot => useStore(useCore().stores.outbox);
 export const useDownlink = (): DownlinkSnapshot => useStore(useCore().stores.downlink);
 export const useMapData = (): MapDataSnapshot => useStore(useCore().stores.mapData);
+export const useReadiness = (): ReadinessSnapshot => useStore(useCore().stores.readiness);

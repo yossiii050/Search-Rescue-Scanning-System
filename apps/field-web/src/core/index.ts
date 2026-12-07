@@ -34,13 +34,20 @@ export type {
   OutboxSnapshot,
   OwnPosition,
   ParticipationSnapshot,
+  ParticipationView,
+  PriorityDetails,
   PriorityEventView,
+  ReadinessSnapshot,
   SendPriorityResult,
   SessionSnapshot,
   SessionUser,
   TakeoverMessage,
   ToastMessage,
 } from './types';
+
+// Derived values and product switches.
+export { liveScanningMs } from './selectors';
+export { FIELD_FLAGS } from './flags';
 
 // Codes shown by the field (looked up in `field-codes`).
 export {
@@ -94,4 +101,12 @@ export {
 export { demoFixture } from './fixture/demo-fixture';
 export { createScaledClock, systemClock, type Clock, type ScaledClock } from './platform/clock';
 export { createSettableSignal, type BooleanSignal, type SettableSignal } from './platform/signals';
+export {
+  createMemoryDevice,
+  type DeviceAdapters,
+  type LocationPermission,
+  type MemoryDevice,
+  type ValueSignal,
+  type WakeLockState,
+} from './platform/device';
 export { createMemoryStorage, type KeyValueStorage } from './platform/storage';

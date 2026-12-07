@@ -2,14 +2,25 @@ import { createLoopbackCore } from './loopback-core';
 import { browserOnlineSignal, browserVisibilitySignal } from './platform/signals';
 import type { FieldCore } from './types';
 
+/** The gateways the app can run on. `http` (`HttpFieldGateway`) arrives with S8-12. */
+const AVAILABLE_GATEWAYS = ['loopback'] as const;
+type GatewayKind = (typeof AVAILABLE_GATEWAYS)[number];
+
 /**
- * The app's core, chosen by `VITE_FIELD_GATEWAY`: `loopback` (default, milestone M1) uses the field fixture and the
- * fixture track. `http` arrives with S8-12 (`HttpFieldGateway`); until then it falls back to the loopback.
+ * The gateway named by `VITE_FIELD_GATEWAY`: unset or empty means `loopback`. Any other value (a typo, or `http`
+ * before S8-12) throws, so a build never runs on another gateway than the one asked for.
  */
+export function selectGateway(value: string | undefined): GatewayKind {
+  const name = value?.trim() || 'loopback';
+  if ((AVAILABLE_GATEWAYS as readonly string[]).includes(name)) return name as GatewayKind;
+  throw new Error(
+    `VITE_FIELD_GATEWAY=${name} is not available: use ${AVAILABLE_GATEWAYS.join(', ')} (http arrives with S8-12)`,
+  );
+}
+
+/** The app's core, on the gateway that `VITE_FIELD_GATEWAY` selects (milestone M1: the loopback and the fixture). */
 function createDefaultCore(): FieldCore {
-  const gateway = (import.meta.env['VITE_FIELD_GATEWAY'] as string | undefined) ?? 'loopback';
-  if (gateway !== 'loopback')
-    console.warn(`VITE_FIELD_GATEWAY=${gateway} is not available yet (S8-12); using loopback`);
+  selectGateway(import.meta.env['VITE_FIELD_GATEWAY'] as string | undefined);
   return createLoopbackCore({
     online: browserOnlineSignal(),
     visibility: browserVisibilitySignal(),

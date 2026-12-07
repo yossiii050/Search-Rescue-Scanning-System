@@ -32,4 +32,12 @@ test('the developer panel opens at /__dev in dev builds and drives the loopback'
   fireEvent.click(screen.getByRole('button', { name: 'Sign in (fixture user)' }));
   await act(() => vi.advanceTimersByTimeAsync(10));
   expect(screen.getByText('session')).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Acknowledge keep open' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Enable sound' }));
+  await act(() => vi.advanceTimersByTimeAsync(10));
+  // The readiness store's live snapshot shows both.
+  expect(screen.getByText(/"appKeepOpenAcknowledged": true/)).toHaveTextContent(
+    '"soundEnabled": true',
+  );
 });

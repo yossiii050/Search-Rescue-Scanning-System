@@ -15,6 +15,7 @@ import type {
   LonLat,
   SearchAreaShape,
 } from './gateway/field-gateway';
+import type { LocationPermission, WakeLockState } from './platform/device';
 import type { ReadableStore } from './store';
 
 /*
@@ -32,10 +33,17 @@ export interface SessionUser {
   readonly capabilities: readonly string[];
 }
 
+/**
+ * `expired`: the session ended without a sign-out (`401` that a refresh cannot fix, `session.revoked`). Show
+ * `fieldCodeKey('reasonCode', reasonCode)` and offer `signIn()`; device data (buffer, outbox) stays. `user` is the
+ * last signed-in user: commands that queue on the phone (critical actions, pause, resume, start scan, check-out)
+ * keep working (FR-806 AC 2); `refreshIncidents` and `join` need `signIn()` first.
+ */
 export type SessionSnapshot =
   | { readonly status: 'signed-out' }
   | { readonly status: 'signing-in' }
-  | { readonly status: 'signed-in'; readonly user: SessionUser };
+  | { readonly status: 'signed-in'; readonly user: SessionUser }
+  | { readonly status: 'expired'; readonly reasonCode: string; readonly user: SessionUser };
 
 // ---- incidents --------------------------------------------------------------------------------------------------
 
@@ -79,6 +87,16 @@ export interface CheckOutSummary {
   readonly unsentReports: number;
 }
 
+/**
+ * provisional: OQ-065. The §1.21 `FieldParticipationView` as the device holds it: `incident.mode` is undefined only
+ * between the join answer and the first view read (the core never guesses a mode).
+ */
+export type ParticipationView = Omit<FieldParticipationView, 'incident'> & {
+  readonly incident: Omit<FieldParticipationView['incident'], 'mode'> & {
+    readonly mode: string | undefined;
+  };
+};
+
 /** provisional: OQ-065. The view of ICD-004 v0.7 §1.21 plus the device's own progress. */
 export type ParticipationSnapshot =
   | {
@@ -92,7 +110,7 @@ export type ParticipationSnapshot =
   | {
       readonly phase: 'participating';
       /** `view.participation.state` is the FR-307 state; `view.fieldDataAvailable` false after a purge. */
-      readonly view: FieldParticipationView;
+      readonly view: ParticipationView;
       readonly checkOut: CheckOutState;
       readonly disconnect: DisconnectInfo | null;
     }
@@ -100,8 +118,9 @@ export type ParticipationSnapshot =
 
 // ---- collection -------------------------------------------------------------------------------------------------
 
+/** The downlink `config` (ICD-001 §4.1): the only source of the intervals and thresholds (§5). */
 export interface FieldConfig {
-  readonly configVersion: number | null;
+  readonly configVersion: number;
   readonly samplingIntervalSec: number;
   readonly uploadIntervalSec: number;
   readonly lowAccuracyThresholdM: number;
@@ -123,16 +142,47 @@ export interface CollectionSnapshot {
   readonly mode: CollectionMode | null;
   readonly location: LocationStatus;
   readonly accuracyM: number | null;
-  /** Accuracy is worse than `config.lowAccuracyThresholdM` (the "GPS settling" indicator; no filtering, OQ-063). */
+  /**
+   * Accuracy is worse than `config.lowAccuracyThresholdM` (the "GPS settling" indicator; no filtering, OQ-063).
+   * False while there is no config.
+   */
   readonly settling: boolean;
   readonly lastFixAt: string | null;
-  /** Scanning time before `scanningSince`; live time = scanningMs + (now − scanningSince). */
+  /**
+   * Scanning time before `scanningSince`. Show the live time with `liveScanningMs(collection, core.now())`; never
+   * compute it with the screen's own clock.
+   */
   readonly scanningMs: number;
   readonly scanningSince: string | null;
   /** Distance walked along the collected track, meters. */
   readonly distanceM: number;
   readonly hiddenTime: HiddenTimeNotice | null;
-  readonly config: FieldConfig;
+  /**
+   * The participation's downlink `config`, or null until the first downlink brings one. No location is collected
+   * while it is null (ICD-001 §5: intervals are never hard-coded).
+   */
+  readonly config: FieldConfig | null;
+}
+
+// ---- readiness --------------------------------------------------------------------------------------------------
+
+/** What the readiness check reads (field-web-direction.md §5, FR-304 adapted by ADR-0026, OQ-064). */
+export interface ReadinessSnapshot {
+  /** `granted` once a fix arrived; `denied` also when the location source reported it. */
+  readonly locationPermission: LocationPermission;
+  /** A fix arrived since the location source started. */
+  readonly positionFix: boolean;
+  /** Accuracy of the last fix, meters (the live "GPS settling" value). */
+  readonly accuracyM: number | null;
+  readonly wakeLock: WakeLockState;
+  /** The app runs from the Home Screen (installed). */
+  readonly standalone: boolean;
+  /** The two-tone test sound played after a tap (`enableSound()`), so alerts can sound (OQ-067). */
+  readonly soundEnabled: boolean;
+  /** Battery percent, or null when the platform does not tell (iOS): show "not available", never a value. */
+  readonly batteryLevel: number | null;
+  /** The blocking "keep the app open" acknowledgement of OQ-064 (`acknowledgeKeepOpen()`). */
+  readonly appKeepOpenAcknowledged: boolean;
 }
 
 // ---- link -------------------------------------------------------------------------------------------------------
@@ -157,8 +207,11 @@ export interface PriorityEventView {
   readonly delivery: PriorityDelivery;
   readonly deliveredAt: string | null;
   readonly failedReasonCode: string | null;
-  /** Text sent with the event, or added after sending (`held` on the phone, OQ-091). */
-  readonly details: { readonly text: string; readonly delivery: DetailsDelivery } | null;
+  /**
+   * Texts of the event, oldest first: the text given to `sendPriority` (`sent` with the event), then every text
+   * added after sending (`held` on the phone until ICD-001 has a follow-up event, OQ-091). Empty when none.
+   */
+  readonly details: readonly PriorityDetails[];
   /** From `priority-event-resolved` (FR-808): the strip of an SOS clears. */
   readonly resolution: { readonly cause: string; readonly at: string } | null;
   /** A `false-alarm-cancel` sent for this event (FR-807). */
@@ -167,6 +220,12 @@ export interface PriorityEventView {
     readonly delivery: PriorityDelivery;
     readonly requestedAt: string;
   } | null;
+}
+
+export interface PriorityDetails {
+  readonly text: string;
+  readonly delivery: DetailsDelivery;
+  readonly addedAt: string;
 }
 
 export interface OutboxSnapshot {
@@ -209,6 +268,7 @@ export interface DownlinkSnapshot {
   readonly queuedToasts: number;
   /** False after `incident-disconnect`, `participation-removed`, `user-blocked`, `purge-incident-data`. */
   readonly fieldDataAvailable: boolean;
+  /** Diagnostics only: the last purge-type message. Screens read `participation` (`view.fieldDataAvailable`, `disconnect`). */
   readonly purge: { readonly type: string; readonly at: string } | null;
   readonly lastProcessedSeq: number;
 }
@@ -226,8 +286,13 @@ export interface OwnPosition {
 
 export interface MapDataSnapshot {
   readonly ownPosition: OwnPosition | null;
-  /** The collected track, split where collection stopped (pause, hidden page): no line across a gap. */
+  /**
+   * The collected track, split where collection stopped (pause, hidden page): no line across a gap. An append
+   * replaces only the last segment; earlier segments keep their identity.
+   */
   readonly ownTrack: readonly (readonly LonLat[])[];
+  /** Increases on every change of `ownTrack` (never decreases): update the map source only when it changes. */
+  readonly trackVersion: number;
   readonly taskArea: {
     readonly taskId: string;
     readonly taskName: string;
@@ -238,7 +303,8 @@ export interface MapDataSnapshot {
     readonly geometry: GeoPolygon;
     readonly shape: SearchAreaShape | null;
   } | null;
-  readonly lowAccuracyThresholdM: number;
+  /** From the downlink `config`; null before it (no position is then marked low accuracy). */
+  readonly lowAccuracyThresholdM: number | null;
 }
 
 // ---- commands ---------------------------------------------------------------------------------------------------
@@ -261,6 +327,7 @@ export interface FieldStores {
   readonly outbox: ReadableStore<OutboxSnapshot>;
   readonly downlink: ReadableStore<DownlinkSnapshot>;
   readonly mapData: ReadableStore<MapDataSnapshot>;
+  readonly readiness: ReadableStore<ReadinessSnapshot>;
 }
 
 /** Developer controls (loopback gateway only; the panel at `/__dev` in dev builds). */
@@ -295,14 +362,26 @@ export interface FieldCore {
   /** Present with the loopback gateway only. */
   readonly dev: DevControls | null;
 
-  signIn(): Promise<CommandResult>;
+  /**
+   * The core's clock in milliseconds since the epoch (runs faster under the developer clock). Use it for every
+   * time a screen shows (scanning time, "x s ago"); never `Date.now()`.
+   */
+  now(): number;
+
+  /** `register: true` opens the account registration page (Keycloak, S8-06); the fixture user signs in either way. */
+  signIn(options?: { register?: boolean }): Promise<CommandResult>;
   signOut(): Promise<CommandResult>;
   refreshIncidents(): Promise<CommandResult>;
   selectIncident(incidentId: string | null): void;
   acceptDataNotice(): CommandResult;
   join(options?: { batteryPct?: number }): Promise<CommandResult>;
   cancelJoin(): Promise<CommandResult>;
-  enableLocation(): CommandResult;
+  /** Starts the location source (readiness check); S8-03 asks the browser for permission here. */
+  enableLocation(): Promise<CommandResult>;
+  /** The blocking "keep the app open" acknowledgement of the readiness check (OQ-064). */
+  acknowledgeKeepOpen(): CommandResult;
+  /** Plays the two-tone test sound from a tap (unlocks audio on iOS); `readiness.soundEnabled` on success. */
+  enableSound(): Promise<CommandResult>;
   startScan(): Promise<CommandResult>;
   pause(): Promise<CommandResult>;
   resume(): Promise<CommandResult>;

@@ -25,3 +25,15 @@ src/map/        the only importer of maplibre-gl
 src/app/        routes (one placeholder per screen of the direction doc), providers, language switch, service-worker registration
 public/         manifest.webmanifest, sw.js, icons/
 ```
+
+## Starting points owned by the UI lane
+
+`src/ui/styles/tokens.css`, `src/ui/styles/global.css`, `src/ui/styles/contrast-pairs.json`, and `public/icons/**`
+were written by the skeleton lane (S8-01) as **starting points**. From the gate on they belong to the UI lane, which
+is expected to restyle all of them; nothing in `src/core` depends on their values.
+
+The visual direction will change: the Product Owner has not chosen it yet (OQ-096). The UI lane starts from sketch B's
+hero screen and keeps every visual value in design tokens and primitives, so a restyle stays cheap. The EXERCISE
+marking is not drawn (OQ-095, `FIELD_FLAGS.showExerciseMarking`).
+
+The core's public API (stores, commands, hooks) is described in [src/core/README.md](src/core/README.md).

@@ -5,14 +5,17 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { contractCheckedGateway } from '../test/contracts';
 import { createCore } from './create-core';
 import { demoFixture, replayTracks } from './fixture/demo-fixture';
-import { GatewayError } from './gateway/field-gateway';
+import { type FieldDownlink, GatewayError, NetworkError } from './gateway/field-gateway';
 import { LoopbackFieldGateway } from './gateway/loopback-gateway';
 import { FixtureLocationFeed } from './location/fixture-location-feed';
+import { createMemoryDevice } from './platform/device';
 import { systemClock } from './platform/clock';
+import { liveScanningMs } from './selectors';
 import { createSettableSignal } from './platform/signals';
 import type { FieldCore } from './types';
 
 const fixture = demoFixture();
+const USER = { userId: 'u1', displayName: 'Noa Levi', capabilities: fixture.user.capabilities };
 const EXERCISE = fixture.incidents[0]!.incident.incidentId;
 const DEMOBILIZING = fixture.incidents[1]!.incident.incidentId;
 
@@ -37,6 +40,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  // S8-02 AC 2: every message produced or consumed in every test validates against contracts/schemas.
+  expect(checked.issues).toEqual([]);
   core.dispose();
   loopback.dispose();
   vi.useRealTimers();
@@ -51,7 +56,12 @@ const s = () => ({
   outbox: core.stores.outbox.getSnapshot(),
   downlink: core.stores.downlink.getSnapshot(),
   map: core.stores.mapData.getSnapshot(),
+  readiness: core.stores.readiness.getSnapshot(),
 });
+const inbound = (type: string) =>
+  checked.log.filter(
+    (m) => m.contract === 'DownlinkMessage' && (m.data as { type: string }).type === type,
+  );
 const participationId = () => {
   const p = core.stores.participation.getSnapshot();
   return p.phase === 'participating' ? p.view.participation.participationId : '';
@@ -191,10 +201,9 @@ describe('critical actions (demo step 10)', () => {
     expect(s().outbox.events.at(-1)).toMatchObject({ delivery: 'delivered' });
 
     expect(core.addPriorityText(eventId, 'Twisted ankle near the pines')).toEqual({ ok: true });
-    expect(s().outbox.events.at(-1)?.details).toEqual({
-      text: 'Twisted ankle near the pines',
-      delivery: 'held',
-    });
+    expect(s().outbox.events.at(-1)?.details).toEqual([
+      { text: 'Twisted ankle near the pines', delivery: 'held', addedAt: expect.any(String) },
+    ]);
 
     expect(await core.cancelAsFalseAlarm(eventId)).toEqual({ ok: true });
     expect(s().outbox.events.at(-1)?.cancellation?.delivery).toBe('pending');
@@ -220,12 +229,31 @@ describe('critical actions (demo step 10)', () => {
     await advance(70_000);
     expect(s().outbox.events.at(-1)).toMatchObject({
       delivery: 'delivered',
-      details: { delivery: 'sent' },
+      details: [{ text: 'Need help', delivery: 'sent' }],
     });
     const ids = checked.log
       .filter((m) => m.contract === 'PriorityEvent')
       .map((m) => (m.data as { eventId: string }).eventId);
     expect(new Set(ids)).toEqual(new Set([sent.ok ? sent.eventId : '']));
+  });
+
+  test('a text added after a sent text keeps the sent one and holds only the addendum (OQ-091)', async () => {
+    await scanning();
+    const sent = await core.sendPriority('critical-finding', { text: 'Backpack by the well' });
+    await advance(0);
+    const eventId = sent.ok ? sent.eventId : '';
+    expect(core.addPriorityText(eventId, 'Blue, with a red strap')).toEqual({ ok: true });
+    expect(s().outbox.events.at(-1)).toMatchObject({
+      delivery: 'delivered',
+      details: [
+        { text: 'Backpack by the well', delivery: 'sent' },
+        { text: 'Blue, with a red strap', delivery: 'held' },
+      ],
+    });
+    expect(core.addPriorityText(eventId, '   ')).toEqual({
+      ok: false,
+      reasonCode: 'command.not-allowed',
+    });
   });
 
   test('the dev resolution clears an open SOS', async () => {
@@ -315,8 +343,12 @@ describe('downlink (demo steps 11 to 13)', () => {
     expect(s().map.taskArea).toBeNull();
     expect(s().downlink.fieldDataAvailable).toBe(false);
     expect(s().collection.state).toBe('not-collecting');
+    // FR-1009: the incident is gone from the cached list too.
+    expect(s().incidents.items.map((i) => i.incidentId)).not.toContain(EXERCISE);
+    expect(inbound('participation-removed')).toHaveLength(1); // validated as a DownlinkMessage
     expect((await core.sendPriority('sos')).ok).toBe(true);
     expect(await core.checkOut()).toEqual({ ok: true });
+    await advance(5000);
   });
 
   test('an incident-wide disconnect switches to safety tracking', async () => {
@@ -328,6 +360,8 @@ describe('downlink (demo steps 11 to 13)', () => {
     const before = loopback.state.getSnapshot().acceptedReports;
     await advance(12_000);
     expect(loopback.state.getSnapshot().acceptedReports).toBeGreaterThan(before);
+    expect(inbound('incident-disconnect')).toHaveLength(1); // validated as a DownlinkMessage
+    expect(s().incidents.items.map((i) => i.incidentId)).not.toContain(EXERCISE);
   });
 });
 
@@ -363,7 +397,8 @@ describe('preconditions', () => {
 
   test('a check-out the server rejects as ended ends the participation on the phone (OQ-094)', async () => {
     core.dispose();
-    const ended = contractCheckedGateway(loopback).gateway;
+    checked = contractCheckedGateway(loopback);
+    const ended = checked.gateway;
     core = createCore({
       gateway: {
         ...ended,
@@ -380,5 +415,241 @@ describe('preconditions', () => {
     await advance(100);
     const p = s().participation;
     expect(p.phase === 'checked-out' && p.summary.kind).toBe('checked-out');
+  });
+});
+
+describe('downlink config (ICD-001 §5: intervals never hard-coded)', () => {
+  test('nothing is collected before a downlink brings the config', async () => {
+    core.dispose();
+    let hold = true;
+    let withheld: FieldDownlink['config'];
+    // Withholds the config of the downlinks until released, then delivers it once (as a server would).
+    const release = (downlink: FieldDownlink): FieldDownlink => {
+      const rest: FieldDownlink = { ...downlink };
+      delete (rest as { config?: unknown }).config;
+      if (hold) {
+        withheld = downlink.config ?? withheld;
+        return rest;
+      }
+      const config = downlink.config ?? withheld;
+      withheld = undefined;
+      return config ? { ...rest, config } : rest;
+    };
+    const inner = checked.gateway;
+    core = createCore({
+      gateway: {
+        ...inner,
+        pullDownlink: async (id, after) => release(await inner.pullDownlink(id, after)),
+        uploadBatch: async (batch) => {
+          const result = await inner.uploadBatch(batch);
+          return { ...result, downlink: release(result.downlink) };
+        },
+      },
+      clock: systemClock,
+      location: new FixtureLocationFeed(replayTracks['lane-sweep']!, systemClock),
+      user: USER,
+    });
+    await joinExercise();
+    await advance(6000);
+    expect(s().collection.config).toBeNull();
+    expect(await core.startScan()).toEqual({ ok: true });
+    await advance(12_000);
+    expect(s().collection).toMatchObject({
+      mode: 'scanning',
+      state: 'not-collecting',
+      config: null,
+    });
+    expect(s().collection.settling).toBe(false);
+    expect(s().link.bufferedCount).toBe(0);
+    expect(s().map).toMatchObject({ ownTrack: [], lowAccuracyThresholdM: null });
+    expect(s().map.ownPosition?.lowAccuracy).toBe(false);
+
+    hold = false;
+    await advance(12_000);
+    expect(s().collection.state).toBe('scanning');
+    expect(s().collection.config).toMatchObject({ samplingIntervalSec: 2, uploadIntervalSec: 5 });
+    expect(s().map.lowAccuracyThresholdM).toBe(20);
+    expect(loopback.state.getSnapshot().acceptedReports).toBeGreaterThan(0);
+  });
+
+  test('the config ends with the participation', async () => {
+    await scanning();
+    expect(s().collection.config).not.toBeNull();
+    await core.checkOut();
+    await advance(10_000);
+    expect(s().participation.phase).toBe('checked-out');
+    expect(s().collection).toMatchObject({ config: null, mode: null });
+  });
+});
+
+describe('readiness (inputs of the readiness check)', () => {
+  test('fed by the device adapters and the location source; an unknown battery stays null', async () => {
+    core.dispose();
+    const device = createMemoryDevice({ locationPermission: 'prompt' });
+    core = createCore({
+      gateway: checked.gateway,
+      clock: systemClock,
+      location: new FixtureLocationFeed(replayTracks['lane-sweep']!, systemClock),
+      device,
+      user: USER,
+    });
+    expect(s().readiness).toEqual({
+      locationPermission: 'prompt',
+      positionFix: false,
+      accuracyM: null,
+      wakeLock: 'unsupported',
+      standalone: false,
+      soundEnabled: false,
+      batteryLevel: null,
+      appKeepOpenAcknowledged: false,
+    });
+    expect(await core.enableLocation()).toEqual({ ok: true });
+    await advance(2000);
+    expect(s().readiness).toMatchObject({
+      locationPermission: 'granted',
+      positionFix: true,
+      accuracyM: expect.any(Number),
+    });
+    device.wakeLock.set('active');
+    device.standalone.set(true);
+    device.battery.set(64);
+    expect(s().readiness).toMatchObject({ wakeLock: 'active', standalone: true, batteryLevel: 64 });
+    expect(core.acknowledgeKeepOpen()).toEqual({ ok: true });
+
+    device.toneResult = false;
+    expect(await core.enableSound()).toEqual({ ok: false, reasonCode: 'sound.unavailable' });
+    expect(s().readiness.soundEnabled).toBe(false);
+    device.toneResult = true;
+    expect(await core.enableSound()).toEqual({ ok: true });
+    expect(s().readiness).toMatchObject({ soundEnabled: true, appKeepOpenAcknowledged: true });
+    expect(device.tonesPlayed).toBe(2);
+  });
+
+  test('enableLocation without a location source is rejected', async () => {
+    core.dispose();
+    core = createCore({ gateway: checked.gateway, clock: systemClock, user: USER });
+    expect(await core.enableLocation()).toEqual({ ok: false, reasonCode: 'command.not-allowed' });
+  });
+});
+
+describe('time and track (map and screen helpers)', () => {
+  test('core.now() is the core clock and liveScanningMs uses it', async () => {
+    await scanning();
+    expect(core.now()).toBe(Date.now());
+    const c = s().collection;
+    expect(c.scanningSince).not.toBeNull();
+    expect(liveScanningMs(c, core.now())).toBe(
+      c.scanningMs + core.now() - Date.parse(c.scanningSince!),
+    );
+    await core.pause();
+    const paused = s().collection;
+    expect(paused.scanningSince).toBeNull();
+    expect(liveScanningMs(paused, core.now() + 60_000)).toBe(paused.scanningMs);
+  });
+
+  test('trackVersion grows with every track change; earlier segments keep their identity', async () => {
+    await scanning();
+    expect(s().map.trackVersion).toBeGreaterThan(0);
+    await core.pause();
+    await advance(3000);
+    await core.resume();
+    await advance(8000);
+    const map = s().map;
+    expect(map.ownTrack).toHaveLength(2);
+    await advance(4000);
+    expect(s().map.trackVersion).toBeGreaterThan(map.trackVersion);
+    expect(s().map.ownTrack[0]).toBe(map.ownTrack[0]);
+    const beforeCheckOut = s().map.trackVersion;
+    await core.checkOut();
+    await advance(10_000);
+    expect(s().map.ownTrack).toEqual([]);
+    expect(s().map.trackVersion).toBeGreaterThan(beforeCheckOut);
+  });
+});
+
+describe('session and mode', () => {
+  test('a 401 ends the session as expired; signing in again restores it', async () => {
+    core.dispose();
+    let unauthenticated = true;
+    const inner = checked.gateway;
+    core = createCore({
+      gateway: {
+        ...inner,
+        listIncidents: async () => {
+          if (unauthenticated) throw new GatewayError(401, 'auth.unauthenticated');
+          return inner.listIncidents();
+        },
+      },
+      clock: systemClock,
+      user: USER,
+    });
+    expect(await core.signIn({ register: true })).toEqual({ ok: true });
+    expect(await core.refreshIncidents()).toEqual({
+      ok: false,
+      reasonCode: 'auth.unauthenticated',
+    });
+    expect(s().session).toEqual({
+      status: 'expired',
+      reasonCode: 'auth.unauthenticated',
+      user: USER,
+    });
+    expect(await core.refreshIncidents()).toEqual({ ok: false, reasonCode: 'command.not-allowed' });
+    unauthenticated = false;
+    await core.signIn();
+    expect(s().session.status).toBe('signed-in');
+    expect(await core.refreshIncidents()).toEqual({ ok: true });
+  });
+
+  test('an expired session keeps the critical actions while participating (FR-806 AC 2)', async () => {
+    core.dispose();
+    let unauthenticated = false;
+    const inner = checked.gateway;
+    core = createCore({
+      gateway: {
+        ...inner,
+        listIncidents: async () => {
+          if (unauthenticated) throw new GatewayError(401, 'auth.unauthenticated');
+          return inner.listIncidents();
+        },
+      },
+      clock: systemClock,
+      user: USER,
+    });
+    await joinExercise();
+    unauthenticated = true;
+    await core.refreshIncidents();
+    expect(s().session.status).toBe('expired');
+    const sent = await core.sendPriority('sos');
+    expect(sent.ok).toBe(true);
+    expect(s().outbox.events.map((e) => e.type)).toContain('sos');
+    expect(await core.join()).toEqual({ ok: false, reasonCode: 'command.not-allowed' });
+  });
+
+  test('the incident mode is never guessed: undefined until the list or the view gives it', async () => {
+    core.dispose();
+    let failView = true;
+    const inner = checked.gateway;
+    core = createCore({
+      gateway: {
+        ...inner,
+        getParticipation: async (id) => {
+          if (failView) throw new NetworkError();
+          return inner.getParticipation(id);
+        },
+      },
+      clock: systemClock,
+      user: USER,
+    });
+    await core.signIn();
+    core.selectIncident(EXERCISE); // the incident list was not loaded
+    core.acceptDataNotice();
+    expect(await core.join()).toEqual({ ok: true });
+    const before = s().participation;
+    expect(before.phase).toBe('participating');
+    expect(before.phase === 'participating' ? before.view.incident.mode : 'x').toBeUndefined();
+    failView = false;
+    await advance(6000);
+    const after = s().participation;
+    expect(after.phase === 'participating' && after.view.incident.mode).toBe('exercise');
   });
 });

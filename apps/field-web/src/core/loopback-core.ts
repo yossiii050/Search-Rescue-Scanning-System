@@ -4,6 +4,7 @@ import { demoFixture, replayTracks } from './fixture/demo-fixture';
 import { LoopbackFieldGateway } from './gateway/loopback-gateway';
 import { FixtureLocationFeed } from './location/fixture-location-feed';
 import { type Clock, createScaledClock } from './platform/clock';
+import type { DeviceAdapters } from './platform/device';
 import type { BooleanSignal } from './platform/signals';
 import type { KeyValueStorage } from './platform/storage';
 import type { FieldCore } from './types';
@@ -16,6 +17,8 @@ export interface LoopbackCoreOptions {
   storage?: KeyValueStorage;
   online?: BooleanSignal;
   visibility?: BooleanSignal;
+  /** Readiness adapters; default: in-memory fakes. */
+  device?: DeviceAdapters;
   /** Replay track name under `fixtures/tracks/`; default the fixture's `track`; null for no location feed. */
   track?: string | null;
   /** Milliseconds between replayed fixes (default 1000). */
@@ -47,6 +50,7 @@ export function createLoopbackCore(options: LoopbackCoreOptions = {}): FieldCore
     ...(options.storage ? { storage: options.storage } : {}),
     ...(options.online ? { online: options.online } : {}),
     ...(options.visibility ? { visibility: options.visibility } : {}),
+    ...(options.device ? { device: options.device } : {}),
     ...(track
       ? {
           location: new FixtureLocationFeed(track, clock, {

@@ -26,8 +26,18 @@ export type CollectionState = (typeof COLLECTION_STATES)[number];
 export const COLLECTION_MODES = ['scanning', 'safety', 'stop'] as const;
 export type CollectionMode = (typeof COLLECTION_MODES)[number];
 
-/** State of the location source (S8-03 fills it from the browser; the fixture feed reports `ok`). */
-const LOCATION_STATUSES = ['off', 'waiting-for-fix', 'ok', 'denied', 'unavailable'] as const;
+/**
+ * State of the location source (S8-03 fills it from the browser; the fixture feed reports `ok`). `timeout`: no fix
+ * arrived in time (the browser's `TIMEOUT`); the source keeps trying.
+ */
+const LOCATION_STATUSES = [
+  'off',
+  'waiting-for-fix',
+  'ok',
+  'denied',
+  'unavailable',
+  'timeout',
+] as const;
 export type LocationStatus = (typeof LOCATION_STATUSES)[number];
 
 /** ICD-001 §4.2 downlink types, plus `unknown` for a type this client does not know (OQ-061). */
@@ -172,6 +182,8 @@ const REASON_CODES = [
   'server.unavailable',
   'join.data-notice-required',
   'session.check-out-first',
+  'session.revoked',
+  'sound.unavailable',
   'command.not-allowed',
   'command.capability-missing',
   'unknown',

@@ -21,6 +21,7 @@ export function DevControlsView({ core, dev }: { core: FieldCore; dev: DevContro
     outbox: useStore(core.stores.outbox),
     downlink: useStore(core.stores.downlink),
     mapData: useStore(core.stores.mapData),
+    readiness: useStore(core.stores.readiness),
   };
   return (
     <main id={DEV_PANEL_MARKER} className={styles.panel}>
@@ -65,6 +66,15 @@ export function DevControlsView({ core, dev }: { core: FieldCore; dev: DevContro
           onClick={() => void core.signIn().then(() => core.refreshIncidents())}
         >
           Sign in (fixture user)
+        </button>
+        <button type="button" onClick={() => void core.enableLocation()}>
+          Enable location
+        </button>
+        <button type="button" onClick={() => void core.enableSound()}>
+          Enable sound
+        </button>
+        <button type="button" onClick={() => core.acknowledgeKeepOpen()}>
+          Acknowledge keep open
         </button>
       </section>
       <section className={styles.group} aria-label="Server">
