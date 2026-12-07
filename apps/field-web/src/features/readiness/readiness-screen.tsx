@@ -51,6 +51,7 @@ export function ReadinessScreen() {
   const navigate = useNavigate();
   const location = useLocation();
   const [soundFailed, setSoundFailed] = useState(false);
+  const [scanFailed, setScanFailed] = useState(false);
 
   const state = location.state as { intent?: 'join' | 'scan' } | null;
   const intent = state?.intent;
@@ -143,6 +144,8 @@ export function ReadinessScreen() {
   };
 
   const badge = (check: ReadinessCheck): string | undefined => {
+    // Mark the gating items in text, so "required" is never conveyed by color alone (NFR-905).
+    if (check.kind === 'blocking') return t('field-ui:readiness.required');
     if (check.id === 'accuracy' && readiness.accuracyM !== null) {
       return t('field-ui:readiness.accuracy.value', { m: Math.round(readiness.accuracyM) });
     }
@@ -172,8 +175,13 @@ export function ReadinessScreen() {
       return;
     }
     if (intent === 'scan') {
+      setScanFailed(false);
       void core.startScan().then((result) => {
-        if (result.ok) void navigate('/field');
+        if (result.ok) {
+          void navigate('/field');
+        } else {
+          setScanFailed(true);
+        }
       });
       return;
     }
@@ -201,6 +209,11 @@ export function ReadinessScreen() {
         {blocked ? (
           <p className={styles.blockedNote} role="status">
             {t('field-ui:readiness.blockedNote')}
+          </p>
+        ) : null}
+        {scanFailed ? (
+          <p className={styles.blockedNote} role="alert">
+            {t('field-ui:readiness.scanFailed')}
           </p>
         ) : null}
         <Button variant="primary" disabled={blocked} onClick={proceed}>

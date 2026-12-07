@@ -209,8 +209,8 @@ describe('readiness fix banner (FR-304 AC 5)', () => {
       </MemoryRouter>,
       { core },
     );
-    expect(screen.getByText(/מוכנות: הרשאת מיקום דורש טיפול/)).toBeTruthy();
+    expect(screen.getByText(/מוכנות: נדרש טיפול בפריט "הרשאת מיקום"/)).toBeTruthy();
     await passBlockers(core);
-    await waitFor(() => expect(screen.queryByText(/דורש טיפול/)).toBeNull());
+    await waitFor(() => expect(screen.queryByText(/נדרש טיפול בפריט/)).toBeNull());
   });
 });

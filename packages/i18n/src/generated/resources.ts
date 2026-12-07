@@ -1256,11 +1256,13 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "ok": "Enough charge for the task."
         },
         "blockedNote": "Complete the required items to continue.",
+        "required": "Required",
+        "scanFailed": "Starting the scan failed. Check the connection and try again.",
         "continueJoin": "Send join request",
         "continueScan": "Start scan",
         "continueBack": "Done",
         "back": "Back",
-        "banner": "Readiness: {{item}} needs attention",
+        "banner": "Readiness: “{{item}}” needs attention",
         "bannerFix": "Fix"
       },
       "screens": {
@@ -3017,11 +3019,13 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "ok": "יש מספיק סוללה למשימה."
         },
         "blockedNote": "יש להשלים את הפריטים הנדרשים כדי להמשיך.",
+        "required": "נדרש",
+        "scanFailed": "התחלת הסריקה נכשלה. בדקו את החיבור ונסו שוב.",
         "continueJoin": "שליחת בקשה להצטרפות",
         "continueScan": "התחלת סריקה",
         "continueBack": "סיום",
         "back": "חזרה",
-        "banner": "מוכנות: {{item}} דורש טיפול",
+        "banner": "מוכנות: נדרש טיפול בפריט \"{{item}}\"",
         "bannerFix": "לתיקון"
       },
       "screens": {

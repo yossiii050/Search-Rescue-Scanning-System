@@ -92,11 +92,13 @@
       "ok": "Enough charge for the task."
     },
     "blockedNote": "Complete the required items to continue.",
+    "required": "Required",
+    "scanFailed": "Starting the scan failed. Check the connection and try again.",
     "continueJoin": "Send join request",
     "continueScan": "Start scan",
     "continueBack": "Done",
     "back": "Back",
-    "banner": "Readiness: {{item}} needs attention",
+    "banner": "Readiness: \u201c{{item}}\u201d needs attention",
     "bannerFix": "Fix"
   },
   "screens": {
