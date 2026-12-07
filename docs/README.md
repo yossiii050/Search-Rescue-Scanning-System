@@ -11,6 +11,6 @@
 | [backlog/](backlog/epics.md) | Epics, roadmap, sprint plans |
 | [conventions/](conventions/README.md) | Coding conventions per area |
 | [design/](design/ui-direction.md) | C2 visual and interaction direction |
-| [research/](research/) | Research conclusions |
+| [research/](research/) | Research conclusions ([searcher web prototype findings](research/2026-12-searcher-web-prototype-findings.md)) |
 | [runbooks/](runbooks/sprint-03-demo.md) | Runbooks (Sprint 1 recorded-feed, Sprint 2 live-feed, and Sprint 3 coverage demos; [Sprint 2](runbooks/sprint-02-demo.md)) |
 | [performance/](performance/c2-rendering.md) | Performance measurements ([C2 rendering NFR-106](performance/c2-rendering.md), [C2 location display latency NFR-101](performance/c2-latency.md)) |
