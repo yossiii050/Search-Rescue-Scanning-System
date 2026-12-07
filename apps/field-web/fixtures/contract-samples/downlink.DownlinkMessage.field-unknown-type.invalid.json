@@ -1,0 +1,10 @@
+{
+  "recipientSeq": 5,
+  "messageId": "8c9d0e1f-2a3b-4c4d-8e5f-6a7b8c9d0e03",
+  "type": "team-leader-ping",
+  "createdAt": "2026-12-07T08:05:02.000Z",
+  "requiresAck": false,
+  "payload": {
+    "code": "come-to-me"
+  }
+}

@@ -1,0 +1,220 @@
+import type { PriorityEvent } from '@sar/contracts';
+import type { PriorityEventType } from '../codes';
+import {
+  type FieldGateway,
+  GatewayError,
+  isRetryable,
+  reasonCodeOf,
+} from '../gateway/field-gateway';
+import { type Clock, type TimerHandle, toIso } from '../platform/clock';
+import { createStore, type WritableStore } from '../store';
+import type { OutboxSnapshot, PriorityEventView } from '../types';
+import { backoffMs } from './retry';
+
+/*
+ * Priority channel (ICD-001 §3): every event is kept until it gets `202` (delivered, FR-508 AC 3) or a
+ * non-retryable `4xx`; retries keep the same `eventId`, so a repeat returns the original response (NFR-303).
+ * S8-05 persists the outbox in IndexedDB so it survives a reload; the delivery rules stay as here.
+ */
+
+interface Entry {
+  readonly event: PriorityEvent;
+  /** The check-out waits until the routine buffer is uploaded (FR-317 AC 3). */
+  readonly flushFirst: boolean;
+  delivery: 'pending' | 'delivered' | 'failed';
+  attempt: number;
+  notBefore: number;
+}
+
+export interface OutboxDeps {
+  gateway: FieldGateway;
+  clock: Clock;
+  random: () => number;
+  /** Uploads the routine buffer; true when it is empty afterwards. */
+  flushRoutine(): Promise<boolean>;
+  onDelivered(event: PriorityEvent): void;
+  onReachability(reached: boolean, reasonCode: string | null): void;
+}
+
+const RETRY_BASE_MS = 2000;
+
+export class PriorityOutbox {
+  private entries: Entry[] = [];
+  private views: PriorityEventView[] = [];
+  private running = false;
+  private rerun = false;
+  private timer: TimerHandle | undefined;
+  private readonly writable: WritableStore<OutboxSnapshot> = createStore<OutboxSnapshot>({
+    events: [],
+  });
+  readonly store = this.writable;
+
+  constructor(private readonly deps: OutboxDeps) {}
+
+  /** Keeps the event, shows it as pending, and sends it immediately. */
+  submit(event: PriorityEvent, options: { flushFirst?: boolean } = {}): void {
+    this.entries.push({
+      event,
+      flushFirst: options.flushFirst ?? false,
+      delivery: 'pending',
+      attempt: 0,
+      notBefore: 0,
+    });
+    if (event.type === 'false-alarm-cancel') {
+      this.updateView(event.payload.cancelsEventId, (v) => ({
+        ...v,
+        cancellation: {
+          eventId: event.eventId,
+          delivery: 'pending',
+          requestedAt: toIso(this.deps.clock.now()),
+        },
+      }));
+    } else {
+      const text =
+        'payload' in event && event.payload && 'text' in event.payload
+          ? event.payload.text
+          : undefined;
+      this.views.push({
+        eventId: event.eventId,
+        type: event.type as PriorityEventType,
+        createdAt: event.deviceTime,
+        delivery: 'pending',
+        deliveredAt: null,
+        failedReasonCode: null,
+        details: text ? { text, delivery: 'sent' } : null,
+        resolution: null,
+        cancellation: null,
+      });
+      this.publish();
+    }
+    void this.run();
+  }
+
+  view(eventId: string): PriorityEventView | undefined {
+    return this.views.find((v) => v.eventId === eventId);
+  }
+
+  /** Text added after sending: kept on the phone until ICD-001 defines the follow-up event (OQ-091). */
+  holdDetails(eventId: string, text: string): boolean {
+    if (!this.view(eventId)) return false;
+    this.updateView(eventId, (v) => ({ ...v, details: { text, delivery: 'held' } }));
+    return true;
+  }
+
+  /** `priority-event-resolved` (FR-808, FR-807 AC 2). */
+  resolve(eventId: string, cause: string, at: string): void {
+    this.updateView(eventId, (v) => ({ ...v, resolution: { cause, at } }));
+  }
+
+  /** Empties the outbox (after a confirmed check-out). Undelivered events are kept. */
+  clearDelivered(): void {
+    const keep = new Set(
+      this.entries.filter((e) => e.delivery === 'pending').map((e) => e.event.eventId),
+    );
+    this.entries = this.entries.filter((e) => keep.has(e.event.eventId));
+    this.views = this.views.filter((v) => keep.has(v.eventId));
+    this.publish();
+  }
+
+  get pendingCount(): number {
+    return this.entries.filter((e) => e.delivery === 'pending').length;
+  }
+
+  dispose(): void {
+    if (this.timer !== undefined) this.deps.clock.clearTimeout(this.timer);
+    this.timer = undefined;
+  }
+
+  /** Sends every pending event that is due; one run at a time. */
+  async run(): Promise<void> {
+    if (this.running) {
+      this.rerun = true;
+      return;
+    }
+    this.running = true;
+    try {
+      do {
+        this.rerun = false;
+        for (const entry of this.entries) {
+          if (entry.delivery !== 'pending' || entry.notBefore > this.deps.clock.now()) continue;
+          await this.send(entry);
+        }
+      } while (this.rerun);
+    } finally {
+      this.running = false;
+      this.scheduleRetry();
+    }
+  }
+
+  private async send(entry: Entry): Promise<void> {
+    if (entry.flushFirst && !(await this.deps.flushRoutine())) {
+      this.later(entry);
+      return;
+    }
+    try {
+      await this.deps.gateway.sendPriorityEvent(entry.event);
+      entry.delivery = 'delivered';
+      this.deps.onReachability(true, null);
+      this.setDelivery(entry, 'delivered', null);
+      this.deps.onDelivered(entry.event);
+    } catch (error) {
+      this.deps.onReachability(error instanceof GatewayError, reasonCodeOf(error));
+      if (isRetryable(error)) this.later(entry);
+      else {
+        entry.delivery = 'failed';
+        this.setDelivery(entry, 'failed', reasonCodeOf(error));
+      }
+    }
+  }
+
+  private later(entry: Entry): void {
+    entry.notBefore =
+      this.deps.clock.now() + backoffMs(entry.attempt, RETRY_BASE_MS, this.deps.random);
+    entry.attempt += 1;
+  }
+
+  private scheduleRetry(): void {
+    if (this.timer !== undefined) this.deps.clock.clearTimeout(this.timer);
+    this.timer = undefined;
+    const due = this.entries.filter((e) => e.delivery === 'pending').map((e) => e.notBefore);
+    if (due.length === 0) return;
+    const wait = Math.max(0, Math.min(...due) - this.deps.clock.now());
+    this.timer = this.deps.clock.setTimeout(() => {
+      this.timer = undefined;
+      void this.run();
+    }, wait);
+  }
+
+  private setDelivery(
+    entry: Entry,
+    delivery: 'delivered' | 'failed',
+    reasonCode: string | null,
+  ): void {
+    const at = delivery === 'delivered' ? toIso(this.deps.clock.now()) : null;
+    const event = entry.event;
+    if (event.type === 'false-alarm-cancel') {
+      this.updateView(event.payload.cancelsEventId, (v) =>
+        v.cancellation ? { ...v, cancellation: { ...v.cancellation, delivery } } : v,
+      );
+      return;
+    }
+    this.updateView(event.eventId, (v) => ({
+      ...v,
+      delivery,
+      deliveredAt: at,
+      failedReasonCode: reasonCode,
+    }));
+  }
+
+  private updateView(
+    eventId: string,
+    change: (view: PriorityEventView) => PriorityEventView,
+  ): void {
+    this.views = this.views.map((v) => (v.eventId === eventId ? change(v) : v));
+    this.publish();
+  }
+
+  private publish(): void {
+    this.writable.set({ events: [...this.views] });
+  }
+}

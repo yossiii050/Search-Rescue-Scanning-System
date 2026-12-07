@@ -1,0 +1,10 @@
+{
+  "recipientSeq": 6,
+  "messageId": "8c9d0e1f-2a3b-4c4d-8e5f-6a7b8c9d0e04",
+  "type": "critical-broadcast",
+  "createdAt": "2026-12-07T08:05:03.000Z",
+  "payload": {
+    "text": "Return now",
+    "templateCode": "search-ended-return"
+  }
+}
