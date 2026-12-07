@@ -1167,6 +1167,41 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       "language": {
         "label": "Language"
       },
+      "exercise": {
+        "banner": "Exercise"
+      },
+      "signIn": {
+        "tagline": "Search and rescue scanning system",
+        "action": "Sign in",
+        "register": "Create account",
+        "expired": "The session expired, please sign in again"
+      },
+      "incidents": {
+        "refresh": "Refresh",
+        "loading": "Loading incidents…",
+        "empty": "No open incidents right now",
+        "emptyHint": "When a new incident opens it will appear here.",
+        "error": "Loading the incidents failed",
+        "retry": "Try again",
+        "notAccepting": "Not accepting joins",
+        "open": "Open for joining"
+      },
+      "join": {
+        "noticeTitle": "Scan data retention",
+        "noticeBody": "Your location and scan data are stored in the system for coordinating the field teams and for the incident debriefing.",
+        "noticeAccept": "I have read and agree",
+        "request": "Send join request",
+        "notAcceptingBody": "This incident is not accepting joins right now. You can go back to the incident list and try again later.",
+        "back": "Back to incidents",
+        "error": "Sending the request failed"
+      },
+      "waiting": {
+        "sending": "Sending the request…",
+        "pendingBody": "The request was sent to command and is waiting for approval. Once approved you will be assigned to a team, and then you can head out.",
+        "awaitingBody": "The request was approved. Waiting for a team assignment — the assignment will appear here.",
+        "stay": "You can keep this screen open; the status updates on its own.",
+        "cancel": "Cancel request"
+      },
       "screens": {
         "signIn": {
           "title": "Sign in"
@@ -2831,6 +2866,41 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       "appName": "קו חיים",
       "language": {
         "label": "שפה"
+      },
+      "exercise": {
+        "banner": "אימון"
+      },
+      "signIn": {
+        "tagline": "מערכת סריקה לחיפוש ולהצלה",
+        "action": "כניסה למערכת",
+        "register": "יצירת חשבון",
+        "expired": "החיבור פג, יש להיכנס מחדש"
+      },
+      "incidents": {
+        "refresh": "רענון",
+        "loading": "טוען אירועים…",
+        "empty": "אין כרגע אירועים פתוחים",
+        "emptyHint": "כשייפתח אירוע חדש הוא יופיע כאן.",
+        "error": "טעינת האירועים נכשלה",
+        "retry": "ניסיון חוזר",
+        "notAccepting": "לא קולט מצטרפים",
+        "open": "פתוח להצטרפות"
+      },
+      "join": {
+        "noticeTitle": "שמירת נתוני סריקה",
+        "noticeBody": "המיקום ונתוני הסריקה שלך נשמרים במערכת לצורך ניהול הכוחות בשטח ותחקיר האירוע.",
+        "noticeAccept": "קראתי ואני מאשר/ת",
+        "request": "שליחת בקשה להצטרפות",
+        "notAcceptingBody": "האירוע אינו קולט מצטרפים כרגע. אפשר לחזור לרשימת האירועים ולנסות מאוחר יותר.",
+        "back": "חזרה לאירועים",
+        "error": "שליחת הבקשה נכשלה"
+      },
+      "waiting": {
+        "sending": "הבקשה נשלחת…",
+        "pendingBody": "הבקשה נשלחה למפקדה וממתינה לאישור. אחרי האישור יגיע שיבוץ לצוות, ואז אפשר לצאת לשטח.",
+        "awaitingBody": "הבקשה אושרה. ממתינים לשיבוץ לצוות — ההודעה על השיבוץ תופיע כאן.",
+        "stay": "אפשר להשאיר את המסך פתוח; המצב מתעדכן לבד.",
+        "cancel": "ביטול הבקשה"
       },
       "screens": {
         "signIn": {

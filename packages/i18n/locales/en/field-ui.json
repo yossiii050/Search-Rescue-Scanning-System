@@ -3,6 +3,41 @@
   "language": {
     "label": "Language"
   },
+  "exercise": {
+    "banner": "Exercise"
+  },
+  "signIn": {
+    "tagline": "Search and rescue scanning system",
+    "action": "Sign in",
+    "register": "Create account",
+    "expired": "The session expired, please sign in again"
+  },
+  "incidents": {
+    "refresh": "Refresh",
+    "loading": "Loading incidents…",
+    "empty": "No open incidents right now",
+    "emptyHint": "When a new incident opens it will appear here.",
+    "error": "Loading the incidents failed",
+    "retry": "Try again",
+    "notAccepting": "Not accepting joins",
+    "open": "Open for joining"
+  },
+  "join": {
+    "noticeTitle": "Scan data retention",
+    "noticeBody": "Your location and scan data are stored in the system for coordinating the field teams and for the incident debriefing.",
+    "noticeAccept": "I have read and agree",
+    "request": "Send join request",
+    "notAcceptingBody": "This incident is not accepting joins right now. You can go back to the incident list and try again later.",
+    "back": "Back to incidents",
+    "error": "Sending the request failed"
+  },
+  "waiting": {
+    "sending": "Sending the request…",
+    "pendingBody": "The request was sent to command and is waiting for approval. Once approved you will be assigned to a team, and then you can head out.",
+    "awaitingBody": "The request was approved. Waiting for a team assignment — the assignment will appear here.",
+    "stay": "You can keep this screen open; the status updates on its own.",
+    "cancel": "Cancel request"
+  },
   "screens": {
     "signIn": { "title": "Sign in" },
     "incidents": { "title": "Incidents" },
