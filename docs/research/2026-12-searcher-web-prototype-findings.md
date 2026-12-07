@@ -2,6 +2,33 @@
 
 A throwaway page ([`spikes/searcher-web-prototype/`](../../spikes/searcher-web-prototype/README.md)) checked what a browser-based searcher app can do on a real phone. It is a spike: it informs decisions, it does not change one. It does not modify ADR-0010, any ICD, or the SRS.
 
+## Interim summary (2026-12-07)
+
+Evidence: two runs on one iPhone (iOS 18.7, installed PWA): a capability check of about 2 minutes and one foreground walk of 65 seconds. Enough for direction, not for fixing values.
+
+**1. Can a web app be the searcher app?** In the foreground yes, in the background no.
+
+- Works: GPS in the foreground (1 fix per second, accuracy 3 to 6.5 m after warm-up), compass and motion sensors, wake lock (must be reacquired after the page was hidden), sound, local storage, PWA install.
+- Does not work: GPS while the screen is locked or another app is open (0 fixes in 34 s), vibration (not supported on iOS web).
+- Not confirmed: delivery of a test notification, battery use (no Battery API in Safari).
+- This agrees with ADR-0010 (React Native with Expo): background location and the 4 h continuity of NFR-502 need a native-capable app. A foreground-only web searcher would only be a fallback, and whether it is wanted is a Product Owner decision ([OQ-062](../open-questions.md)).
+
+**2. What the GPS does (input for the coverage mechanism, ADR-0018).**
+
+- Warm-up fixes add coverage of ground that was not walked: the first 8 fixes (7 s) had accuracy 16 to 21 m and positions up to about 28 m off; they count as `low-accuracy` and added about 580 m² in a replay. This is the main finding ([OQ-063](../open-questions.md)).
+- Noise during a walk was not a problem: after warm-up the signal is smooth and no segment exceeded the 10 km/h threshold. The earlier worry about noise-induced over-speed segments was not confirmed on this device.
+- Reported accuracy is a filtered estimate, not an independent measurement per fix.
+- Fixes reach the page in bursts (gaps up to 7.6 s, fix age up to 6.7 s). Coverage is safe because it uses device time (FR-607), but a live display can lag by seconds.
+- Example area for the 65 s walk (width 20 m): nominal 1 788 m², certain 545 m², possible 4 692 m².
+
+**3. Still unknown.** Reported accuracy against real scatter (no standing-still run), the loss from thinning the sampling (the walk was short and turning), long background locks, Low Power Mode, Android, Web Push, battery.
+
+**4. Next runs.** One minute standing still in the open; a 5 minute pattern walk; a cold start after airplane mode; a 5 minute screen lock; the notification test button; later Android.
+
+**5. C2 phone fixes** (horizontal overflow clipped, visible height for the body, 16 px touch fields) are in place but not verified on a real iPhone; the cut-off screen could not be reproduced.
+
+The prototype shows its version (`0.5.0` or later should be used, which includes warm-up detection and delivery metrics) and puts it in the JSON report.
+
 ## Setup
 
 | Item | Value |
