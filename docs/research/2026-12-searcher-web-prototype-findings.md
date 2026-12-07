@@ -38,6 +38,31 @@ A throwaway page ([`spikes/searcher-web-prototype/`](../../spikes/searcher-web-p
 5. **Install is required for notifications on iPhone** (Add to Home Screen), and the PWA storage is persistent, which supports an offline buffer for a fallback client.
 6. Separately, the Product Owner's review of the C2 on the phone (2026-12-07) showed the screen sometimes shifting or being cut off. Probable causes were fixed in `apps/c2-web/src/shared/styles/global.css` (horizontal overflow clipped, `dvb` height for the body, 16 px touch form fields to stop the iOS focus zoom). This is not yet verified on a real iPhone.
 
+## Coverage lab, run 1 (2026-12-07, iPhone, foreground walk)
+
+One walk of 65 s (68 distinct fixes, about 80 m of real path, no standing-still session). The page was open in the foreground with the wake lock on.
+
+| Item | Result |
+|---|---|
+| Fix rate | 1 fix per second by device timestamp (median 1.0 s, 62.8 per minute) |
+| Warm-up | The first 8 fixes (7 s) had accuracy 16 to 21 m and positions up to about 28 m off; accuracy reached 10 m at fix 9 and 3 to 6.5 m afterwards |
+| Accuracy after warm-up | 3.0 to 6.5 m. Many consecutive values are identical (for example 4.7 m for 15 fixes), so the reported accuracy is a filtered estimate, not an independent per-fix measurement |
+| Reported speed / heading / altitude | 91% / 76% / 100% of fixes; heading is null when nearly still; reported speed is smooth (about 1.0 to 1.3 m/s while walking) |
+| Delivery to the page | Bursty: callbacks arrived in groups (up to 7 fixes within 10 ms), the longest silence between callbacks was 7.6 s, and the oldest fix was 6.7 s old on arrival. The device timestamps stayed regular, so nothing was lost; it is a delivery delay (cause not isolated; scrolling or rendering on the page are possible) |
+| Same timestamp, different coordinates | Present at warm-up (cached fixes). The first version of the analysis computed absurd speeds from them (up to 1 987 m/s); fixed by keeping the best-accuracy fix per timestamp |
+| Over-speed segments (10 km/h) | 6 of 67 (9%), all in the warm-up. None during steady walking |
+| Nominal swept area (width 20 m) | 1 788 m²; the warm-up fixes alone added a large part of it (about 580 m² in a replay of the first 30 fixes), which is coverage of ground that was not walked |
+| Uncertainty range | Certain (width minus accuracy) 545 m²; possible (width plus accuracy) 4 692 m² |
+| Thinning simulation | 5 s sampling kept 79% of the area, 10 s 72%, 30 s 65%; not conclusive: a short, turning path and the warm-up dominate (15 s kept 87%, above 10 s) |
+
+### What this says about the coverage mechanism (inputs for a decision, not decisions)
+
+1. **Warm-up fixes should not add coverage.** At the start (and probably after a lost signal) fixes come with accuracy of 16 to 21 m and are displaced by tens of meters. ADR-0018 counts them as `low-accuracy` (below the 50 m rejection threshold). Options to evaluate: a stricter rejection threshold, ignoring the first fixes until accuracy settles, or a "settling" state per participation. This touches FR-603 and FR-605, so it is an open question for the Product Owner, not a change.
+2. **The earlier worry about noise-induced over-speed segments was not confirmed** on a real iPhone walk: after warm-up the signal is smooth and no segment exceeded 10 km/h. The synthetic test that raised it used much noisier data than this device produced in the open. It may still matter for other phones, tree cover, or urban canyons.
+3. **The sampling interval is a free parameter on the phone side (1 Hz source).** The loss from thinning could not be measured well on this walk; a longer pattern walk is needed.
+4. **Delivery can be bursty and up to several seconds late.** Coverage correctness is unaffected because ADR-0018 uses device time (FR-607), but live display latency (NFR-101, NFR-105) in a web client has to allow for it.
+5. **Reported accuracy is a filtered value.** Its comparison with real scatter needs the standing-still session.
+
 ## Limits of this evidence
 
 - One run, one device, one 34 s background interval. Longer locks (5 minutes or more) and the Low Power Mode were not tested.
@@ -54,7 +79,8 @@ A throwaway page ([`spikes/searcher-web-prototype/`](../../spikes/searcher-web-p
 | 3 | Confirm that a service-worker notification appears (test button) | Evidence gap | Proposed |
 | 4 | Repeat the run on the Android reference phone (Chrome) | Android may allow more in a PWA | Proposed |
 | 5 | Verify the C2 phone fixes on the real iPhone | Finding 6 | Proposed |
-| 6 | Run the new coverage lab (standing 1 min, walking 3 to 5 min) and use its report to tune accuracy and speed rules and the sampling interval | Prototype updated 2026-12-07; first reading from a synthetic test: with about 5 m noise at 1 fix/s, most segments exceed the 10 km/h on-foot threshold, so the per-segment speed rule is noise-dominated (to be confirmed with real data) | Proposed |
+| 6 | Repeat the coverage lab with a 1 minute standing-still session and a 5 minute pattern walk (and once with a cold start after airplane mode, and once among buildings) | Run 1 had no standing-still session and a short path; needed for accuracy realism (CEP95) and thinning loss | Proposed |
+| 6a | Decide how warm-up fixes should be treated by the coverage rules | Finding 1 of the coverage lab; recorded as [OQ-063](../open-questions.md) | Open |
 | 7 | Decide whether a foreground-only web searcher is wanted at all | Product question, recorded as [OQ-062](../open-questions.md) | Open |
 
 The prototype code is never reused in the product (spikes rule).

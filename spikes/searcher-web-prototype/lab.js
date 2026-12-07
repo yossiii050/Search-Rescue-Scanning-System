@@ -14,6 +14,7 @@ const SarLab = (() => {
     maxSpeedKmh: 150,
     gapTimeSec: 120,
     gapDistanceM: 100,
+    settledAccuracyM: 10,
   };
   const SAMPLING_STEPS_SEC = [0, 5, 10, 15, 30, 60]; // 0 = every fix as received
 
@@ -49,8 +50,11 @@ const SarLab = (() => {
     let dupes = 0;
     for (const f of sorted) {
       const last = out[out.length - 1];
-      if (last && last.t === f.t && last.lat === f.lat && last.lon === f.lon) dupes++;
-      else out.push(f);
+      if (last && last.t === f.t) {
+        // Same device timestamp (cached or re-delivered fix): keep the one with the better accuracy.
+        dupes++;
+        if (f.acc < last.acc) out[out.length - 1] = f;
+      } else out.push(f);
     }
     return { pts: out, dupes };
   }
@@ -251,6 +255,28 @@ const SarLab = (() => {
     project(pts);
     const durationSec = (pts[pts.length - 1].t - pts[0].t) / 1000;
     const accs = pts.map((p) => p.acc);
+    // Warm-up: the first fixes of a cold start are coarse and often far from the truth. Settled = from the
+    // first fix at or better than settledAccuracyM.
+    const firstGood = pts.findIndex((p) => p.acc <= P.settledAccuracyM);
+    const k = firstGood > 0 ? firstGood : 0;
+    const settled = pts.slice(k);
+    const warmup = k
+      ? {
+          fixes: k,
+          seconds: +((pts[k].t - pts[0].t) / 1000).toFixed(1),
+          firstAccuracyM: +pts[0].acc.toFixed(1),
+          settledAccuracyM: P.settledAccuracyM,
+        }
+      : null;
+    const byRx = fixes.map((f) => f.rx).sort((a, b) => a - b);
+    const rxGaps = byRx.slice(1).map((v, i) => (v - byRx[i]) / 1000);
+    const delivery = {
+      callbacks: fixes.length,
+      callbackGapSec: stats(rxGaps),
+      burstCallbacksPct: rxGaps.length
+        ? +((100 * rxGaps.filter((g) => g < 0.05).length) / rxGaps.length).toFixed(1)
+        : 0,
+    };
     const bins = [
       ['<5', (a) => a < 5],
       ['5-10', (a) => a >= 5 && a < 10],
@@ -275,19 +301,13 @@ const SarLab = (() => {
     const cy = sum(pts.map((p) => p.y)) / pts.length;
     const scatter = stats(pts.map((p) => Math.hypot(p.x - cx, p.y - cy)));
     const rms = Math.sqrt(sum(pts.map((p) => (p.x - cx) ** 2 + (p.y - cy) ** 2)) / pts.length);
-    const rawPath = sum(segAll.map((s) => s.d));
-    let decPath = 0;
-    let last = pts[0];
-    for (const p of pts.slice(1)) {
-      if (dist(last, p) > p.acc) {
-        decPath += dist(last, p);
-        last = p;
-      }
-    }
+    const settledSegs = segAll.filter((s) => s.i > k);
+    const rawPath = sum(settledSegs.map((s) => s.d));
+    const warmupPath = sum(segAll.filter((s) => s.i <= k).map((s) => s.d));
     const withSpeed = pts.filter((p) => Number.isFinite(p.spd));
     const speedErr = [];
     const headErr = [];
-    segAll.forEach((s) => {
+    settledSegs.forEach((s) => {
       const p = pts[s.i];
       if (Number.isFinite(p.spd)) speedErr.push(Math.abs(p.spd - s.v));
       if (Number.isFinite(p.hdg) && s.d > 3 && s.dt > 0) {
@@ -297,6 +317,9 @@ const SarLab = (() => {
       }
     });
     const cov = coverageFor(pts, P);
+    const covSettled = k ? coverageFor(settled, P) : cov;
+    const overSettled = cov.segs.filter((sg) => sg.over && sg.a >= k).length;
+    const segsSettled = cov.segs.filter((sg) => sg.a >= k).length;
     const sampling = SAMPLING_STEPS_SEC.map((step) => {
       const sub = subsample(pts, step);
       if (sub.length < 2) return { stepSec: step, fixes: sub.length };
@@ -320,6 +343,9 @@ const SarLab = (() => {
       duplicatesDropped: dupes,
       durationSec: +durationSec.toFixed(1),
       accuracyM: stats(accs),
+      accuracySettledM: k ? stats(settled.map((p) => p.acc)) : null,
+      warmup,
+      delivery,
       accuracyBins: bins,
       accuracyClassesPct: {
         normal: share(accs.filter((a) => a <= P.lowAccuracyM).length),
@@ -341,22 +367,28 @@ const SarLab = (() => {
         rms,
       },
       movement: {
+        note: 'path, speeds and steps are computed on settled fixes only (after warm-up)',
         rawPathM: Math.round(rawPath),
-        filteredPathM: Math.round(decPath),
-        pathInflationPct: decPath > 0 ? +((100 * (rawPath - decPath)) / decPath).toFixed(1) : null,
-        segmentsWithinNoisePct: +(
-          (100 * segAll.filter((s) => s.d < pts[s.i].acc).length) /
-          segAll.length
-        ).toFixed(1),
-        computedSpeedMps: stats(segAll.map((s) => s.v)),
+        warmupPathM: Math.round(warmupPath),
+        stepsShorterThanAccuracyPct: settledSegs.length
+          ? +(
+              (100 * settledSegs.filter((s) => s.d < pts[s.i].acc).length) /
+              settledSegs.length
+            ).toFixed(1)
+          : null,
+        computedSpeedMps: stats(settledSegs.map((s) => s.v)),
         reportedVsComputedSpeedErrMps: stats(speedErr),
         headingErrDeg: stats(headErr),
       },
       coverage: {
         pointStatus: cov.counts,
-        segments: cov.segments,
+        segments: Object.assign({}, cov.segments, {
+          overFootSpeedAfterWarmup: overSettled,
+          segmentsAfterWarmup: segsSettled,
+        }),
         areaM2: {
           nominal: Math.round(cov.areaM2.nominal.all),
+          nominalWithoutWarmup: Math.round(covSettled.areaM2.nominal.all),
           nominalNormal: Math.round(cov.areaM2.nominal.normal),
           nominalLowAccuracyOnly: Math.round(cov.areaM2.nominal.lowOnly),
           naiveLengthTimesWidth: Math.round(cov.areaM2.naiveLengthTimesWidth),
@@ -420,20 +452,39 @@ const SarLab = (() => {
       out.push(
         `היה מרווח של ${f0(iv.max)} שנ׳, מעל סף הפער (${P.gapTimeSec} שנ׳), אז הקטע לא נספר ככיסוי.`,
       );
-    const sg = a.coverage.segments;
-    out.push(
-      `קטעים: ${sg.total} בסך הכל, ${sg.coverable} נספרים ככיסוי, ${sg.gap} פערים, ${sg.overFootSpeed} מעל מהירות הליכה (${P.onFootKmh} קמ״ש). נקודות: ${a.coverage.pointStatus.used} תקינות, ${a.coverage.pointStatus.lowAccuracy} דיוק נמוך, ${a.coverage.pointStatus.excludedAccuracy} נפסלו בגלל דיוק, ${a.coverage.pointStatus.excludedJump} קפיצות.`,
-    );
-    const noiseKmh = ((Math.SQRT2 * acc.median) / Math.max(iv.median, 0.5)) * 3.6;
-    const overShare = sg.total ? Math.round((100 * sg.overFootSpeed) / sg.total) : 0;
-    if (overShare >= 15 || noiseKmh > P.onFootKmh)
+    const w = a.warmup;
+    if (w) {
+      const s2 = a.accuracySettledM;
       out.push(
-        `מהירות מדומה מרעש: דיוק ${f1(acc.median)} מ׳ בין קריאות של ${f1(iv.median)} שנ׳ יכול ליצור קפיצות של עד ~${Math.round(noiseKmh)} קמ״ש (סף הליכה ${P.onFootKmh} קמ״ש). ${overShare}% מהקטעים נפסלו כמהירות יתר ו-${a.coverage.areaM2.loneDiscs} נקודות הפכו לעיגולים בודדים. המשמעות: חישוב המהירות לכל קטע בנפרד רגיש מדי לרעש, כדאי לחשב מהירות על חלון (למשל 10–30 שנ׳) או להתחשב בדיוק.`,
+        `חימום GPS: ${w.fixes} קריאות (${w.seconds} שנ׳) עד שהדיוק ירד ל-${P.settledAccuracyM} מ׳ (הראשונה ${w.firstAccuracyM} מ׳). אחרי החימום הדיוק חציון ${f1(s2.median)} מ׳, מקסימום ${f1(s2.max)} מ׳. קריאות החימום מוסיפות ${a.coverage.areaM2.nominal - a.coverage.areaM2.nominalWithoutWarmup} מ״ר לכיסוי וגם מסלול של ${a.movement.warmupPathM} מ׳ שלא נעשה. כדאי להתעלם מקריאות הפתיחה עד שהדיוק מתייצב.`,
       );
-    const mv = a.movement;
-    if (mv.rawPathM > 0)
+    }
+    const dl = a.delivery;
+    if (dl.callbackGapSec && (dl.callbackGapSec.max > 3 || dl.burstCallbacksPct > 20))
       out.push(
-        `${mv.segmentsWithinNoisePct}% מהקטעים קצרים מהדיוק המדווח (תנועה בתוך הרעש). אורך מסלול גולמי ${mv.rawPathM} מ׳ מול ${mv.filteredPathM} מ׳ אחרי סינון (ניפוח ${mv.pathInflationPct}%).`,
+        `מסירת קריאות: ${dl.burstCallbacksPct}% מהקריאות הגיעו בקבוצה (פחות מ-50 מ״ש מהקודמת), המרווח הגדול ביותר בין callbacks ${f1(dl.callbackGapSec.max)} שנ׳, גיל קריאה מקסימלי ${f1(a.fixAgeSec.max)} שנ׳. חותמות הזמן של המכשיר סדירות, אז זמן המכשיר (deviceTime) שומר על הכיסוי (FR-607), אבל תצוגה חיה יכולה לאחר בכמה שניות.`,
+      );
+    const sg = a.coverage.segments;
+    const overShare = sg.segmentsAfterWarmup
+      ? Math.round((100 * sg.overFootSpeedAfterWarmup) / sg.segmentsAfterWarmup)
+      : 0;
+    out.push(
+      `קטעים: ${sg.total} בסך הכל, ${sg.coverable} נספרים ככיסוי, ${sg.gap} פערים, ${sg.overFootSpeed} מעל מהירות הליכה (${P.onFootKmh} קמ״ש), מהם ${sg.overFootSpeedAfterWarmup} אחרי החימום. נקודות: ${a.coverage.pointStatus.used} תקינות, ${a.coverage.pointStatus.lowAccuracy} דיוק נמוך, ${a.coverage.pointStatus.excludedAccuracy} נפסלו בגלל דיוק, ${a.coverage.pointStatus.excludedJump} קפיצות.`,
+    );
+    if (overShare >= 10)
+      out.push(
+        `גם אחרי החימום ${overShare}% מהקטעים נפסלו כמהירות יתר: חישוב מהירות לכל קטע רגיש לרעש. כדאי לחשב מהירות על חלון (10–30 שנ׳) או להתחשב בדיוק.`,
+      );
+    else if (sg.overFootSpeed > 0)
+      out.push('קטעי מהירות היתר נוצרו בעיקר בחימום, לא מרעש רגיל בהליכה.');
+    const mv = a.movement;
+    if (label === 'stationary' && mv.stepsShorterThanAccuracyPct != null)
+      out.push(
+        `בעמידה במקום ${mv.stepsShorterThanAccuracyPct}% מהצעדים קצרים מהדיוק המדווח, כלומר תנועה בתוך הרעש.`,
+      );
+    else if (mv.rawPathM > 0 && a.durationSec > 0)
+      out.push(
+        `מסלול אחרי החימום ${mv.rawPathM} מ׳, מהירות חציונית ${f1(a.movement.computedSpeedMps && a.movement.computedSpeedMps.median)} מ/ש.`,
       );
     const ar = a.coverage.areaM2;
     out.push(
@@ -442,7 +493,7 @@ const SarLab = (() => {
     const ok = a.samplingSimulation.filter(
       (s) => s.stepSec && s.pctOfFull != null && s.pctOfFull >= 95,
     );
-    const worst = a.samplingSimulation[a.samplingSimulation.length - 1];
+    const worst = a.samplingSimulation.filter((x) => x.pctOfFull != null).pop();
     if (ok.length)
       out.push(
         `דגימה דלילה: אפשר לדלל עד פעם בכל ${ok[ok.length - 1].stepSec} שנ׳ ולשמור ≥95% מהשטח של הדגימה המלאה. בכל ${worst.stepSec} שנ׳ נשמר ${worst.pctOfFull}%.`,
@@ -624,8 +675,8 @@ if (typeof document !== 'undefined' && typeof card === 'function') {
           `${a.availabilityPct.speed}% / ${a.availabilityPct.heading}% / ${a.availabilityPct.altitude}%`,
         ],
         [
-          'מסלול גולמי / מסונן',
-          `${a.movement.rawPathM} / ${a.movement.filteredPathM} מ׳`,
+          'מסלול אחרי חימום / בחימום',
+          `${a.movement.rawPathM} / ${a.movement.warmupPathM} מ׳`,
           'מהירות מחושבת חציון / מקס׳',
           a.movement.computedSpeedMps
             ? `${f1(a.movement.computedSpeedMps.median)} / ${f1(a.movement.computedSpeedMps.max)} מ/ש`
