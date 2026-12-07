@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { contractCheckedGateway } from '../test/contracts';
 import { createCore } from './create-core';
 import { demoFixture, replayTracks } from './fixture/demo-fixture';
+import { GatewayError } from './gateway/field-gateway';
 import { LoopbackFieldGateway } from './gateway/loopback-gateway';
 import { FixtureLocationFeed } from './location/fixture-location-feed';
 import { systemClock } from './platform/clock';
@@ -358,5 +359,26 @@ describe('preconditions', () => {
     await advance(6000);
     const p = s().participation;
     expect(p.phase === 'participating' && p.view.participation.state).toBe('joined');
+  });
+
+  test('a check-out the server rejects as ended ends the participation on the phone (OQ-094)', async () => {
+    core.dispose();
+    const ended = contractCheckedGateway(loopback).gateway;
+    core = createCore({
+      gateway: {
+        ...ended,
+        sendPriorityEvent: async (event) => {
+          if (event.type === 'check-out') throw new GatewayError(403, 'participation.ended');
+          return ended.sendPriorityEvent(event);
+        },
+      },
+      clock: systemClock,
+      user: { userId: 'u1', displayName: 'Noa Levi', capabilities: fixture.user.capabilities },
+    });
+    await joinExercise();
+    expect(await core.checkOut()).toEqual({ ok: true });
+    await advance(100);
+    const p = s().participation;
+    expect(p.phase === 'checked-out' && p.summary.kind).toBe('checked-out');
   });
 });

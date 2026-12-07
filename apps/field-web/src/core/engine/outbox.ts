@@ -33,6 +33,8 @@ export interface OutboxDeps {
   /** Uploads the routine buffer; true when it is empty afterwards. */
   flushRoutine(): Promise<boolean>;
   onDelivered(event: PriorityEvent): void;
+  /** A non-retryable rejection: the event will not be sent again. */
+  onFailed(event: PriorityEvent, reasonCode: string): void;
   onReachability(reached: boolean, reasonCode: string | null): void;
 }
 
@@ -163,6 +165,7 @@ export class PriorityOutbox {
       else {
         entry.delivery = 'failed';
         this.setDelivery(entry, 'failed', reasonCodeOf(error));
+        this.deps.onFailed(entry.event, reasonCodeOf(error));
       }
     }
   }

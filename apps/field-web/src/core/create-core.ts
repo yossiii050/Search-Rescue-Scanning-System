@@ -78,6 +78,11 @@ const fail = (reasonCode: string): { ok: false; reasonCode: string } => ({ ok: f
 const SYNC_RETRY_BASE_MS = 2000;
 const PRIORITY_POSITION_MAX_AGE_MS = 60_000;
 const NO_CHECK_OUT = { status: 'none' } as const;
+const ENDED_REASONS = new Set([
+  'participation.ended',
+  'participation.not-found',
+  'participation.not-owned',
+]);
 
 type Browsing = Extract<ParticipationSnapshot, { phase: 'browsing' }>;
 const browsing = (): Browsing => ({
@@ -189,6 +194,11 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     clock,
     random,
     flushRoutine: async () => (await uplink.flush()) !== 'retry',
+    onFailed: (event, reasonCode) => {
+      // OQ-094: a check-out of a participation the server already ended cannot be confirmed by it; end locally.
+      if (event.type === 'check-out' && ENDED_REASONS.has(reasonCode))
+        checkOutConfirmed(event.eventId, nowIso());
+    },
     onDelivered: (event) => {
       const p = participation.getSnapshot();
       if (
