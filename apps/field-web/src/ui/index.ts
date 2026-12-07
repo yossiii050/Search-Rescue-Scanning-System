@@ -3,6 +3,7 @@
 export { BottomSheet } from './bottom-sheet';
 export { Button, type ButtonVariant } from './button';
 export { Card } from './card';
+export { Checkbox } from './checkbox';
 export { Checklist, type ChecklistItem, type ChecklistItemState } from './checklist';
 export { ExerciseBanner } from './exercise-banner';
 export { Figure } from './figure';
@@ -10,6 +11,7 @@ export { FullScreenMessage } from './full-screen-message';
 export { HoldToConfirm } from './hold-to-confirm';
 export { Icon, type IconGlyph } from './icon';
 export { LifebuoyMark } from './lifebuoy-mark';
+export { Spinner } from './spinner';
 export { StatusChip, type StatusTone } from './status-chip';
 export { Toast, type ToastTone } from './toast';
 

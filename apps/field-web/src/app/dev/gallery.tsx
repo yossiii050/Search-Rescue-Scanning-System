@@ -5,6 +5,7 @@ import {
   BottomSheet,
   Button,
   Card,
+  Checkbox,
   Checklist,
   ExerciseBanner,
   Figure,
@@ -19,6 +20,7 @@ import {
   IconUsers,
   IconWifi,
   LifebuoyMark,
+  Spinner,
   StatusChip,
   Toast,
 } from '../../ui';
@@ -165,6 +167,11 @@ export function GalleryScreen() {
 
       <GallerySection title="Exercise banner (flag off: renders nothing)">
         <ExerciseBanner>Exercise</ExerciseBanner>
+      </GallerySection>
+
+      <GallerySection title="Checkbox and spinner">
+        <Checkbox label="I have read and agree" />
+        <Spinner />
       </GallerySection>
 
       <GallerySection title="Takeover">

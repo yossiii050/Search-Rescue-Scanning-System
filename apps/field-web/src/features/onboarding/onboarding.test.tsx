@@ -99,6 +99,17 @@ describe('join screen (FR-303)', () => {
     expect(participation.view.participation.state).toBe('joined');
   });
 
+  it('shows the join error on the join screen after a failed request', async () => {
+    const core = await signedInCore();
+    const { accepting } = incidentsOf(core);
+    renderApp({ core, route: `/incidents/${accepting.incidentId}/join` });
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'קראתי ואני מאשר/ת' }));
+    core.dev?.setNetworkLost(true);
+    fireEvent.click(screen.getByRole('button', { name: 'שליחת בקשה להצטרפות' }));
+    expect(await screen.findByText('שליחת הבקשה נכשלה')).toBeTruthy();
+    await waitFor(() => expect(core.stores.participation.getSnapshot().phase).toBe('browsing'));
+  });
+
   it('offers no join request for an incident that is not accepting joins (FR-301 AC 2)', async () => {
     const core = await signedInCore();
     const { closed } = incidentsOf(core);

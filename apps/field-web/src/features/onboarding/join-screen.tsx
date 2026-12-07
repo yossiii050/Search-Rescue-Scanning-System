@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useNavigate, useParams } from 'react-router';
 import { fieldCodeKey } from '../../core';
@@ -6,11 +6,11 @@ import { useCore, useIncidents, useParticipation, useSession } from '../../core/
 import {
   Button,
   Card,
+  Checkbox,
   ExerciseBanner,
-  Icon,
   IconAlertTriangle,
-  IconLoader2,
   IconX,
+  Spinner,
   Toast,
 } from '../../ui';
 import { flowPath } from './flow';
@@ -26,7 +26,6 @@ export function JoinScreen() {
   const navigate = useNavigate();
   const { incidentId } = useParams();
   const [accepted, setAccepted] = useState(false);
-  const checkboxId = useId();
 
   const browsing = participation.phase === 'browsing';
   const signedIn = session.status === 'signed-in';
@@ -54,6 +53,14 @@ export function JoinScreen() {
       ? participation.joinError
       : null;
 
+  const acceptChange = (checked: boolean) => {
+    setAccepted(checked);
+    // The acceptance is stamped when the box is ticked (core README; FR-303 AC 2).
+    if (checked && participation.phase === 'browsing' && !participation.dataNoticeAcceptedAt) {
+      core.acceptDataNotice();
+    }
+  };
+
   const request = () => {
     if (participation.phase !== 'browsing') return;
     if (!participation.dataNoticeAcceptedAt) {
@@ -72,7 +79,7 @@ export function JoinScreen() {
     return (
       <main data-screen="join" className={styles.screen}>
         <p className={styles.loading} role="status">
-          <Icon icon={IconLoader2} className={styles.spinner} />
+          <Spinner />
           {t('field-ui:incidents.loading')}
         </p>
       </main>
@@ -100,16 +107,11 @@ export function JoinScreen() {
           <div className={styles.notice}>
             <h2 className={styles.noticeTitle}>{t('field-ui:join.noticeTitle')}</h2>
             <p className={styles.noticeBody}>{t('field-ui:join.noticeBody')}</p>
-            <label className={styles.accept} htmlFor={checkboxId}>
-              <input
-                id={checkboxId}
-                type="checkbox"
-                className={styles.checkbox}
-                checked={accepted}
-                onChange={(event) => setAccepted(event.target.checked)}
-              />
-              {t('field-ui:join.noticeAccept')}
-            </label>
+            <Checkbox
+              label={t('field-ui:join.noticeAccept')}
+              checked={accepted}
+              onChange={(event) => acceptChange(event.target.checked)}
+            />
           </div>
         </Card>
       )}

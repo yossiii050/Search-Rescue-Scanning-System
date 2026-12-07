@@ -9,9 +9,9 @@ import {
   Icon,
   IconAlertTriangle,
   IconCheck,
-  IconLoader2,
   IconRefresh,
   IconX,
+  Spinner,
   Toast,
 } from '../../ui';
 import { flowPath } from './flow';
@@ -40,6 +40,8 @@ export function IncidentsScreen() {
   };
 
   const loading = incidents.status === 'loading';
+  // The core keeps the last list while reloading or after an error: keep showing it.
+  const hasItems = incidents.items.length > 0;
   return (
     <main data-screen="incidents" className={styles.screen}>
       <div className={styles.head}>
@@ -70,21 +72,21 @@ export function IncidentsScreen() {
         </div>
       ) : null}
 
-      {loading ? (
+      {loading && !hasItems ? (
         <p className={styles.loading} role="status">
-          <Icon icon={IconLoader2} className={styles.spinner} />
+          <Spinner />
           {t('field-ui:incidents.loading')}
         </p>
       ) : null}
 
-      {incidents.status === 'ready' && incidents.items.length === 0 ? (
+      {incidents.status === 'ready' && !hasItems ? (
         <div className={styles.stateBlock}>
           <p className={styles.empty}>{t('field-ui:incidents.empty')}</p>
           <p className={styles.emptyHint}>{t('field-ui:incidents.emptyHint')}</p>
         </div>
       ) : null}
 
-      {incidents.status === 'ready' && incidents.items.length > 0 ? (
+      {hasItems ? (
         <Card flush>
           <ul className={styles.list}>
             {incidents.items.map((incident) => (

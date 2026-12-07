@@ -40,23 +40,6 @@
   color: var(--color-text-muted);
 }
 
-.accept {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-block-size: var(--touch-min);
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.checkbox {
-  inline-size: 24px;
-  block-size: 24px;
-  margin: 0;
-  flex-shrink: 0;
-  accent-color: var(--color-accent);
-}
-
 .reason {
   display: block;
   color: var(--color-text-muted);
@@ -77,14 +60,4 @@
   margin: 0;
   padding-block: var(--space-8);
   color: var(--color-text-muted);
-}
-
-.spinner {
-  animation: spin 1.2s linear infinite;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
 }

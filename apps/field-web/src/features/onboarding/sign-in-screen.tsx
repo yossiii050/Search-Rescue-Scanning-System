@@ -27,7 +27,8 @@ export function SignInScreen() {
       </div>
       {session.status === 'expired' ? (
         <Toast tone="warn" icon={IconAlertTriangle} className={styles.notice}>
-          {t('field-ui:signIn.expired')} — {t(fieldCodeKey('reasonCode', session.reasonCode))}
+          {t('field-ui:signIn.expired')}
+          <span className={styles.reason}>{t(fieldCodeKey('reasonCode', session.reasonCode))}</span>
         </Toast>
       ) : null}
       <div className={styles.actions}>

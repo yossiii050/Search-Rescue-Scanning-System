@@ -3,15 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Navigate } from 'react-router';
 import { fieldCodeKey } from '../../core';
 import { useCore, useParticipation, useSession } from '../../core/react';
-import {
-  Button,
-  Card,
-  ExerciseBanner,
-  Icon,
-  IconClockHour4,
-  IconLoader2,
-  IconUsers,
-} from '../../ui';
+import { Button, Card, ExerciseBanner, Icon, IconClockHour4, IconUsers, Spinner } from '../../ui';
 import { flowPath } from './flow';
 import styles from './waiting-screen.module.css';
 
@@ -30,6 +22,10 @@ export function WaitingScreen() {
   }, [core, cancelled]);
 
   if (cancelled) return null;
+  // A failed join lands back in browsing with its error: show it on the join screen (FR-303).
+  if (participation.phase === 'browsing' && participation.joinError) {
+    return <Navigate to={`/incidents/${participation.joinError.incidentId}/join`} replace />;
+  }
   const target = flowPath(session, participation);
   if (target !== '/waiting') return <Navigate to={target} replace />;
 
@@ -37,7 +33,7 @@ export function WaitingScreen() {
     return (
       <main data-screen="waiting" className={styles.screen}>
         <p className={styles.loading} role="status">
-          <Icon icon={IconLoader2} className={styles.spinner} />
+          <Spinner />
           {t('field-ui:waiting.sending')}
         </p>
       </main>

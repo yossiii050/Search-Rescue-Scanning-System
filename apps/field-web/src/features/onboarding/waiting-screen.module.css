@@ -45,13 +45,3 @@
   padding-block: var(--space-8);
   color: var(--color-text-muted);
 }
-
-.spinner {
-  animation: spin 1.2s linear infinite;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}

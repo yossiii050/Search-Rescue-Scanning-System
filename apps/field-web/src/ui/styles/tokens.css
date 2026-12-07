@@ -108,6 +108,7 @@
   /* Targets (NFR-905) and the content column */
   --touch-min: 48px;
   --touch-primary: 56px;
+  --size-checkbox: 24px;
   --content-max: 480px;
 
   /* iPhone notch and home indicator */
