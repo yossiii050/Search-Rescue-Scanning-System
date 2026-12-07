@@ -98,8 +98,12 @@ function StartScanButton() {
   result carries the downlink), else pull; while waiting for approval or after a field notification, read the
   participation view again. Network errors back off with jitter (NFR-304); the same `batchId` is reused for the
   same reports; `409 batch.id-conflict` gets a new `batchId`; `404 participation.not-found` is retried for 60 s.
-- **Not yet:** IndexedDB persistence and reload survival (S8-04, S8-05), the real `LocationProvider` with wake lock
-  and the browser device adapters behind `readiness` (S8-03), Keycloak (S8-06), the HTTP gateway and the field hub (S8-12). Until S8-03 the location feed is
+- **Local storage:** reports, stable source ID and next sequence, cached incidents and participation, collection
+  config, and the last contiguous downlink sequence are stored in IndexedDB. The core requests persistent browser
+  storage when available and pulls the downlink before restoring cached incident details after reload. Pending
+  priority events, held gap messages, and user acknowledgements are added in S8-05.
+- **Not yet:** the real `LocationProvider` with wake lock and browser device adapters behind `readiness` (S8-03),
+  Keycloak (S8-06), the HTTP gateway and the field hub (S8-12). Until S8-03 the location feed is
   `FixtureLocationFeed`, an internal `LocationFeed` that replays `fixtures/tracks/<track>.json` interpolated at 1 Hz.
 
 ## Gateway, fixture, and developer panel

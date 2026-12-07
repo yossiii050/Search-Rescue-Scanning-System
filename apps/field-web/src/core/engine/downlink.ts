@@ -2,6 +2,7 @@ import type { DownlinkConfig } from '@sar/contracts';
 import type { CollectionMode } from '../codes';
 import type { AnyDownlinkMessage, FieldDownlink, FieldGateway } from '../gateway/field-gateway';
 import { type Clock, type TimerHandle, toIso } from '../platform/clock';
+import type { KeyValueStorage } from '../platform/storage';
 import { createStore, type WritableStore } from '../store';
 import type { DownlinkSnapshot, TakeoverMessage, ToastMessage } from '../types';
 
@@ -42,7 +43,14 @@ interface DownlinkHandlers {
 export interface DownlinkDeps {
   gateway: FieldGateway;
   clock: Clock;
+  storage: KeyValueStorage;
   handlers: DownlinkHandlers;
+}
+
+interface DownlinkSequenceCheckpoint {
+  participationId: string;
+  lastSeq: number;
+  ackedThrough: number;
 }
 
 interface QueuedToast {
@@ -95,6 +103,19 @@ export class DownlinkProcessor {
     this.publish();
   }
 
+  /** Restores the contiguous sequence before the startup pull (ICD-001 §4.2 rules 1 and 3). */
+  async restore(participationId: string | null): Promise<void> {
+    this.reset(participationId);
+    if (!participationId) return;
+    const saved = await this.deps.storage.get<DownlinkSequenceCheckpoint>(
+      this.sequenceKey(participationId),
+    );
+    if (!saved || saved.participationId !== participationId) return;
+    this.lastSeq = Math.max(0, saved.lastSeq);
+    this.ackedThrough = Math.max(0, saved.ackedThrough);
+    this.publish();
+  }
+
   get lastProcessedSeq(): number {
     return this.lastSeq;
   }
@@ -134,6 +155,7 @@ export class DownlinkProcessor {
     }
     for (const message of run) this.appliedEarly.delete(message.recipientSeq);
     for (const message of run.filter((m) => !PURGE_TYPES.has(m.type))) this.apply(message, at);
+    await this.persistSequence();
     this.publish();
     if (run.length > 0) void this.sendAck();
     if (this.held.size > 0 && pullOnGap) await this.pull();
@@ -170,9 +192,12 @@ export class DownlinkProcessor {
         ...(ids.length > 0 ? { userAcknowledgedMessageIds: ids } : {}),
       })
       .then(
-        () => {
+        async () => {
           sent = true;
-          this.ackedThrough = Math.max(this.ackedThrough, throughSeq);
+          if (this.participationId === id) {
+            this.ackedThrough = Math.max(this.ackedThrough, throughSeq);
+            await this.persistSequence().catch(() => undefined);
+          }
           for (const messageId of ids) this.userAcks.delete(messageId);
         },
         () => undefined,
@@ -298,5 +323,19 @@ export class DownlinkProcessor {
       purge: this.purge,
       lastProcessedSeq: this.lastSeq,
     });
+  }
+
+  private sequenceKey(participationId: string): string {
+    return `downlink.sequence.${participationId}`;
+  }
+
+  private async persistSequence(participationId = this.participationId): Promise<void> {
+    if (!participationId) return;
+    const checkpoint: DownlinkSequenceCheckpoint = {
+      participationId,
+      lastSeq: this.lastSeq,
+      ackedThrough: this.ackedThrough,
+    };
+    await this.deps.storage.set(this.sequenceKey(participationId), checkpoint);
   }
 }
