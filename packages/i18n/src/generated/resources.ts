@@ -1103,7 +1103,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "id-conflict": "Resending the location data."
         },
         "auth": {
-          "token-invalid": "Your sign-in expired. Sign in again."
+          "unauthenticated": "Your sign-in expired. Sign in again.",
+          "capability-missing": "You don't have permission for this action.",
+          "user-blocked": "Your account is blocked."
         },
         "participation": {
           "not-owned": "This participation belongs to another user.",
@@ -2761,7 +2763,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "id-conflict": "שולח שוב את נתוני המיקום."
         },
         "auth": {
-          "token-invalid": "תוקף ההתחברות פג. התחברו מחדש."
+          "unauthenticated": "תוקף ההתחברות פג. התחברו מחדש.",
+          "capability-missing": "אין לכם הרשאה לפעולה הזו.",
+          "user-blocked": "החשבון שלכם חסום."
         },
         "participation": {
           "not-owned": "ההשתתפות הזו שייכת למשתמש אחר.",

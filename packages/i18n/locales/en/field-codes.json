@@ -139,7 +139,9 @@
       "id-conflict": "Resending the location data."
     },
     "auth": {
-      "token-invalid": "Your sign-in expired. Sign in again."
+      "unauthenticated": "Your sign-in expired. Sign in again.",
+      "capability-missing": "You don't have permission for this action.",
+      "user-blocked": "Your account is blocked."
     },
     "participation": {
       "not-owned": "This participation belongs to another user.",

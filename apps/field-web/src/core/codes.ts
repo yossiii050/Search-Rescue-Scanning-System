@@ -134,7 +134,8 @@ const ASSIGNMENT_STATES = [
 ] as const;
 
 /**
- * Reason codes the field can show: ICD-001 §2.5 (report rejections) and §2.6 (whole request), ICD-004 §1.4 and
+ * Reason codes the field can show: ICD-001 §2.5 (report rejections) and §2.6 (whole request; the authorization
+ * codes as ICD-005 §1.9 renamed them), ICD-004 §1.4 and
  * §1.21 (join, state change), and the core's own command rejections (`command.*`, `network.*`, `join.*`).
  */
 const REASON_CODES = [
@@ -147,7 +148,9 @@ const REASON_CODES = [
   'batch.mixed-participation',
   'batch.too-large',
   'batch.id-conflict',
-  'auth.token-invalid',
+  'auth.unauthenticated',
+  'auth.capability-missing',
+  'auth.user-blocked',
   'participation.not-owned',
   'participation.ended',
   'participation.not-found',
