@@ -11,8 +11,8 @@ import type { DownlinkSnapshot, TakeoverMessage, ToastMessage } from '../types';
  * gap holds the later messages and asks for a pull; purge-type messages are applied before the others (rule 2), also
  * when they wait behind a gap (applied at once, once; their sequence is still acknowledged only when contiguous); an
  * unknown type keeps its sequence and is shown generically (OQ-061). Delivery is acknowledged by
- * `throughSeq`, the user's Acknowledge by `userAcknowledgedMessageIds` (FR-811 AC 2). S8-05 persists the sequence
- * state; the field hub push (§4.4) is Sprint 9 / S8-12.
+ * `throughSeq`, the user's Acknowledge by `userAcknowledgedMessageIds` (FR-811 AC 2). S8-05 persists this checkpoint
+ * before acknowledging; the field hub push (§4.4) is Sprint 9 / S8-12.
  */
 
 const PURGE_TYPES = new Set([
@@ -32,12 +32,12 @@ interface DownlinkHandlers {
     mode: CollectionMode,
     configVersion: number,
     config: DownlinkConfig | undefined,
-  ): void;
-  onPurge(type: string, at: string): void;
-  onCheckOutConfirmed(eventId: string | null, at: string): void;
-  onResolved(eventId: string, cause: string, at: string): void;
+  ): void | Promise<void>;
+  onPurge(type: string, at: string): void | Promise<void>;
+  onCheckOutConfirmed(eventId: string | null, at: string): void | Promise<void>;
+  onResolved(eventId: string, cause: string, at: string): void | Promise<void>;
   /** A field notification may change the participation view (team, task): read it again. */
-  onFieldNotification(code: string): void;
+  onFieldNotification(code: string): void | Promise<void>;
 }
 
 export interface DownlinkDeps {
@@ -47,10 +47,17 @@ export interface DownlinkDeps {
   handlers: DownlinkHandlers;
 }
 
-interface DownlinkSequenceCheckpoint {
+interface DownlinkCheckpoint {
   participationId: string;
   lastSeq: number;
   ackedThrough: number;
+  held?: [number, AnyDownlinkMessage][];
+  appliedEarly?: number[];
+  takeover?: TakeoverMessage[];
+  toastQueue?: QueuedToast[];
+  userAcks?: string[];
+  fieldDataAvailable?: boolean;
+  purge?: DownlinkSnapshot['purge'];
 }
 
 interface QueuedToast {
@@ -83,13 +90,16 @@ export class DownlinkProcessor {
   private ackedThrough = 0;
   private userAcks = new Set<string>();
   private acking: Promise<void> | null = null;
+  private processing: Promise<void> = Promise.resolve();
+  private writes: Promise<void> = Promise.resolve();
   private fieldDataAvailable = true;
   private purge: DownlinkSnapshot['purge'] = null;
 
   constructor(private readonly deps: DownlinkDeps) {}
 
   /** Starts a new participation's sequence (or ends it with null). */
-  reset(participationId: string | null): void {
+  async reset(participationId: string | null): Promise<void> {
+    this.clearToastTimer();
     this.participationId = participationId;
     this.lastSeq = 0;
     this.ackedThrough = 0;
@@ -101,18 +111,37 @@ export class DownlinkProcessor {
     this.fieldDataAvailable = true;
     this.purge = null;
     this.publish();
+    await this.persistState();
   }
 
   /** Restores the contiguous sequence before the startup pull (ICD-001 §4.2 rules 1 and 3). */
   async restore(participationId: string | null): Promise<void> {
-    this.reset(participationId);
+    this.clearToastTimer();
+    this.participationId = participationId;
+    this.lastSeq = 0;
+    this.ackedThrough = 0;
+    this.held.clear();
+    this.appliedEarly.clear();
+    this.takeover = [];
+    this.toastQueue = [];
+    this.userAcks.clear();
+    this.fieldDataAvailable = true;
+    this.purge = null;
+    this.publish();
     if (!participationId) return;
-    const saved = await this.deps.storage.get<DownlinkSequenceCheckpoint>(
-      this.sequenceKey(participationId),
+    const saved = await this.deps.storage.get<DownlinkCheckpoint>(
+      this.checkpointKey(participationId),
     );
     if (!saved || saved.participationId !== participationId) return;
     this.lastSeq = Math.max(0, saved.lastSeq);
     this.ackedThrough = Math.max(0, saved.ackedThrough);
+    this.held = new Map(saved.held ?? []);
+    this.appliedEarly = new Set(saved.appliedEarly ?? []);
+    this.takeover = saved.takeover ?? [];
+    this.toastQueue = saved.toastQueue ?? [];
+    this.userAcks = new Set(saved.userAcks ?? []);
+    this.fieldDataAvailable = saved.fieldDataAvailable ?? true;
+    this.purge = saved.purge ?? null;
     this.publish();
   }
 
@@ -130,8 +159,15 @@ export class DownlinkProcessor {
 
   /** Applies a downlink (from a batch result or a pull). Pulls again once when a gap remains. */
   async process(downlink: FieldDownlink, pullOnGap = true): Promise<void> {
+    const operation = this.processing.catch(() => undefined).then(() => this.processOne(downlink));
+    this.processing = operation;
+    await operation;
+    if (this.held.size > 0 && pullOnGap) await this.pull();
+  }
+
+  private async processOne(downlink: FieldDownlink): Promise<void> {
     const at = toIso(this.deps.clock.now());
-    this.deps.handlers.onCollection(
+    await this.deps.handlers.onCollection(
       downlink.collection.mode as CollectionMode,
       downlink.configVersion,
       downlink.config,
@@ -140,41 +176,50 @@ export class DownlinkProcessor {
       if (message.recipientSeq > this.lastSeq) this.held.set(message.recipientSeq, message);
     }
     const run: AnyDownlinkMessage[] = [];
-    while (this.held.has(this.lastSeq + 1)) {
-      run.push(this.held.get(this.lastSeq + 1)!);
-      this.held.delete(this.lastSeq + 1);
-      this.lastSeq += 1;
+    let nextSeq = this.lastSeq;
+    while (this.held.has(nextSeq + 1)) {
+      run.push(this.held.get(nextSeq + 1)!);
+      nextSeq += 1;
     }
     // Rule 2: purge-type messages first (also those still behind a gap, at once), then the rest in recipientSeq order.
-    const purges = [...run, ...this.held.values()]
+    const purges = [
+      ...new Map([...run, ...this.held.values()].map((m) => [m.recipientSeq, m])).values(),
+    ]
       .filter((m) => PURGE_TYPES.has(m.type) && !this.appliedEarly.has(m.recipientSeq))
       .sort((a, b) => a.recipientSeq - b.recipientSeq);
     for (const message of purges) {
-      this.apply(message, at);
+      await this.apply(message, at);
       if (this.held.has(message.recipientSeq)) this.appliedEarly.add(message.recipientSeq);
     }
-    for (const message of run) this.appliedEarly.delete(message.recipientSeq);
-    for (const message of run.filter((m) => !PURGE_TYPES.has(m.type))) this.apply(message, at);
-    await this.persistSequence();
+    for (const message of run.filter((m) => !PURGE_TYPES.has(m.type)))
+      await this.apply(message, at);
+    for (const message of run) {
+      this.held.delete(message.recipientSeq);
+      this.appliedEarly.delete(message.recipientSeq);
+    }
+    this.lastSeq = nextSeq;
     this.publish();
-    if (run.length > 0) void this.sendAck();
-    if (this.held.size > 0 && pullOnGap) await this.pull();
+    await this.persistState();
+    if (run.length > 0 || this.lastSeq > this.ackedThrough || this.userAcks.size > 0)
+      void this.sendAck();
   }
 
   /** The user's Acknowledge of a takeover message (FR-811 AC 2). */
-  acknowledge(messageId: string): boolean {
+  async acknowledge(messageId: string): Promise<boolean> {
     const message = this.takeover.find((m) => m.messageId === messageId);
     if (!message) return false;
     this.takeover = this.takeover.filter((m) => m.messageId !== messageId);
     this.userAcks.add(messageId);
     this.publish();
+    await this.persistState();
     void this.sendAck();
     return true;
   }
 
-  dismissToast(id: string): void {
+  async dismissToast(id: string): Promise<void> {
     this.toastQueue = this.toastQueue.filter((t) => t.toast.id !== id);
     this.publish();
+    await this.persistState();
   }
 
   /** Sends what is not yet acknowledged; kept and retried on the next call when the server is not reached. */
@@ -196,9 +241,10 @@ export class DownlinkProcessor {
           sent = true;
           if (this.participationId === id) {
             this.ackedThrough = Math.max(this.ackedThrough, throughSeq);
-            await this.persistSequence().catch(() => undefined);
+            await this.persistState().catch(() => undefined);
           }
           for (const messageId of ids) this.userAcks.delete(messageId);
+          if (this.participationId === id) await this.persistState().catch(() => undefined);
         },
         () => undefined,
       )
@@ -211,17 +257,21 @@ export class DownlinkProcessor {
   }
 
   dispose(): void {
+    this.clearToastTimer();
+  }
+
+  private clearToastTimer(): void {
     if (this.toastTimer !== undefined) this.deps.clock.clearTimeout(this.toastTimer);
     this.toastTimer = undefined;
   }
 
-  private apply(message: AnyDownlinkMessage, at: string): void {
+  private async apply(message: AnyDownlinkMessage, at: string): Promise<void> {
     const payload = (message.payload ?? {}) as Record<string, unknown>;
     const { handlers } = this.deps;
     if (PURGE_TYPES.has(message.type)) {
       this.fieldDataAvailable = false;
       this.purge = { type: message.type, at };
-      handlers.onPurge(message.type, at);
+      await handlers.onPurge(message.type, at);
     }
     switch (message.type) {
       case 'critical-broadcast':
@@ -237,19 +287,19 @@ export class DownlinkProcessor {
         });
         return;
       case 'check-out-confirmed':
-        handlers.onCheckOutConfirmed(str(payload['eventId']), at);
+        await handlers.onCheckOutConfirmed(str(payload['eventId']), at);
         return;
       case 'priority-event-resolved': {
         const eventId = str(payload['eventId']);
         const cause = str(payload['cause']) ?? 'unknown';
-        if (eventId) handlers.onResolved(eventId, cause, at);
+        if (eventId) await handlers.onResolved(eventId, cause, at);
         this.queueToast(message, cause, str(payload['eventType']));
         return;
       }
       case 'field-notification': {
         const code = str(payload['code']) ?? 'unknown';
         this.queueToast(message, code, null);
-        handlers.onFieldNotification(code);
+        await handlers.onFieldNotification(code);
         return;
       }
       default:
@@ -310,6 +360,7 @@ export class DownlinkProcessor {
     this.toastTimer = this.deps.clock.setTimeout(() => {
       this.toastTimer = undefined;
       this.publish();
+      void this.persistState().catch(() => undefined);
     }, wait);
   }
 
@@ -325,17 +376,28 @@ export class DownlinkProcessor {
     });
   }
 
-  private sequenceKey(participationId: string): string {
+  private checkpointKey(participationId: string): string {
     return `downlink.sequence.${participationId}`;
   }
 
-  private async persistSequence(participationId = this.participationId): Promise<void> {
-    if (!participationId) return;
-    const checkpoint: DownlinkSequenceCheckpoint = {
+  private persistState(participationId = this.participationId): Promise<void> {
+    if (!participationId) return Promise.resolve();
+    const checkpoint: DownlinkCheckpoint = {
       participationId,
       lastSeq: this.lastSeq,
       ackedThrough: this.ackedThrough,
+      held: [...this.held.entries()],
+      appliedEarly: [...this.appliedEarly],
+      takeover: this.takeover,
+      toastQueue: this.toastQueue,
+      userAcks: [...this.userAcks],
+      fieldDataAvailable: this.fieldDataAvailable,
+      purge: this.purge,
     };
-    await this.deps.storage.set(this.sequenceKey(participationId), checkpoint);
+    const write = this.writes
+      .catch(() => undefined)
+      .then(() => this.deps.storage.set(this.checkpointKey(participationId), checkpoint));
+    this.writes = write;
+    return write;
   }
 }

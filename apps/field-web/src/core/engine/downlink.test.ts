@@ -47,13 +47,17 @@ function setup() {
     storage: createMemoryStorage(),
     handlers: {
       onCollection: () => undefined,
-      onPurge: (type) => order.push(`purge:${type}`),
+      onPurge: (type) => {
+        order.push(`purge:${type}`);
+      },
       onCheckOutConfirmed: () => undefined,
       onResolved: () => undefined,
-      onFieldNotification: (code) => order.push(`notification:${code}`),
+      onFieldNotification: (code) => {
+        order.push(`notification:${code}`);
+      },
     },
   });
-  processor.reset('p1');
+  void processor.reset('p1');
   return { processor, order, acks };
 }
 
@@ -144,7 +148,7 @@ test('restores the last contiguous downlink sequence and pulls from it after rel
     });
 
   const first = makeProcessor();
-  first.reset('p1');
+  await first.reset('p1');
   await first.process(
     downlinkOf(message(1, 'field-notification', { code: 'team-changed' })),
     false,
@@ -156,4 +160,107 @@ test('restores the last contiguous downlink sequence and pulls from it after rel
   expect(reloaded.lastProcessedSeq).toBe(1);
   await reloaded.pull();
   expect(afterSeq).toBe(1);
+});
+
+test('restores a purge applied behind a gap and the held messages without applying twice', async () => {
+  const storage = new IndexedDbStorage(`downlink-gap-test-${++databaseNumber}`, new IDBFactory(), {
+    persist: async () => true,
+  });
+  const order: string[] = [];
+  const gateway = {
+    pullDownlink: vi.fn(async () => downlinkOf()),
+    ackDownlink: vi.fn(async () => undefined),
+  } as unknown as FieldGateway;
+  const makeProcessor = () =>
+    new DownlinkProcessor({
+      gateway,
+      clock: systemClock,
+      storage,
+      handlers: {
+        onCollection: () => undefined,
+        onPurge: (type) => {
+          order.push(`purge:${type}`);
+        },
+        onCheckOutConfirmed: () => undefined,
+        onResolved: () => undefined,
+        onFieldNotification: () => undefined,
+      },
+    });
+
+  const first = makeProcessor();
+  await first.reset('p1');
+  await first.process(
+    downlinkOf(
+      message(2, 'participation-removed'),
+      message(3, 'critical-broadcast', { text: 'Return' }, true),
+    ),
+    false,
+  );
+  first.dispose();
+
+  const reloaded = makeProcessor();
+  await reloaded.restore('p1');
+  expect(reloaded.store.getSnapshot()).toMatchObject({
+    lastProcessedSeq: 0,
+    fieldDataAvailable: false,
+    takeover: [],
+  });
+  await reloaded.process(downlinkOf(message(1, 'alert')), false);
+  expect(order).toEqual(['purge:participation-removed']);
+  expect(reloaded.store.getSnapshot()).toMatchObject({
+    lastProcessedSeq: 3,
+    takeover: [{ recipientSeq: 3, kind: 'critical-broadcast' }],
+  });
+});
+
+test('persists user acknowledgements until the server accepts them after reload', async () => {
+  const storage = new IndexedDbStorage(
+    `downlink-user-ack-test-${++databaseNumber}`,
+    new IDBFactory(),
+    { persist: async () => true },
+  );
+  const ackAttempts: { throughSeq: number; userAcknowledgedMessageIds?: string[] }[] = [];
+  let offline = true;
+  const gateway = {
+    pullDownlink: vi.fn(async () => downlinkOf()),
+    ackDownlink: vi.fn(async (ack: (typeof ackAttempts)[number]) => {
+      ackAttempts.push(ack);
+      if (offline) throw new Error('offline');
+    }),
+  } as unknown as FieldGateway;
+  const makeProcessor = () =>
+    new DownlinkProcessor({
+      gateway,
+      clock: systemClock,
+      storage,
+      handlers: {
+        onCollection: () => undefined,
+        onPurge: () => undefined,
+        onCheckOutConfirmed: () => undefined,
+        onResolved: () => undefined,
+        onFieldNotification: () => undefined,
+      },
+    });
+
+  const first = makeProcessor();
+  await first.reset('p1');
+  await first.process(
+    downlinkOf(message(1, 'critical-broadcast', { text: 'Return' }, true)),
+    false,
+  );
+  await first.sendAck();
+  const messageId = first.store.getSnapshot().takeover[0]!.messageId;
+  expect(await first.acknowledge(messageId)).toBe(true);
+  await first.sendAck();
+  first.dispose();
+
+  offline = false;
+  const reloaded = makeProcessor();
+  await reloaded.restore('p1');
+  await reloaded.sendAck();
+  expect(reloaded.store.getSnapshot().takeover).toEqual([]);
+  expect(ackAttempts.at(-1)).toMatchObject({
+    throughSeq: 1,
+    userAcknowledgedMessageIds: [messageId],
+  });
 });

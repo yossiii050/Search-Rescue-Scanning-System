@@ -99,9 +99,10 @@ function StartScanButton() {
   participation view again. Network errors back off with jitter (NFR-304); the same `batchId` is reused for the
   same reports; `409 batch.id-conflict` gets a new `batchId`; `404 participation.not-found` is retried for 60 s.
 - **Local storage:** reports, stable source ID and next sequence, cached incidents and participation, collection
-  config, and the last contiguous downlink sequence are stored in IndexedDB. The core requests persistent browser
-  storage when available and pulls the downlink before restoring cached incident details after reload. Pending
-  priority events, held gap messages, and user acknowledgements are added in S8-05.
+  config, pending priority events, and the downlink checkpoint (contiguous sequence, gap-held messages, purge state,
+  takeover messages, toasts, and user acknowledgements) are stored in IndexedDB. The core requests persistent browser
+  storage when available, retries pending priority events after reload, and pulls the downlink before restoring cached
+  incident details. Own unsent reports remain buffered when incident data is purged.
 - **Not yet:** the real `LocationProvider` with wake lock and browser device adapters behind `readiness` (S8-03),
   Keycloak (S8-06), the HTTP gateway and the field hub (S8-12). Until S8-03 the location feed is
   `FixtureLocationFeed`, an internal `LocationFeed` that replays `fixtures/tracks/<track>.json` interpolated at 1 Hz.

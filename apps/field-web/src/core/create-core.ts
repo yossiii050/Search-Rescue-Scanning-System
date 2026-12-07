@@ -335,14 +335,15 @@ export function createCore(options: CreateCoreOptions): FieldCore {
   const outbox = new PriorityOutbox({
     gateway,
     clock,
+    storage,
     random,
     flushRoutine: async () => (await uplink.flush()) !== 'retry',
-    onFailed: (event, reasonCode) => {
+    onFailed: async (event, reasonCode) => {
       // OQ-094: a check-out of a participation the server already ended cannot be confirmed by it; end locally.
       if (event.type === 'check-out' && ENDED_REASONS.has(reasonCode))
-        checkOutConfirmed(event.eventId, nowIso());
+        await checkOutConfirmed(event.eventId, nowIso());
     },
-    onDelivered: (event) => {
+    onDelivered: async (event) => {
       const p = participation.getSnapshot();
       if (
         event.type === 'check-out' &&
@@ -351,6 +352,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
         p.checkOut.eventId === event.eventId
       )
         participation.set({ ...p, checkOut: { ...p.checkOut, delivered: true } });
+      await persistCache();
       // A sent event is a good moment to look at the downlink (resolution, confirmation).
       scheduleSync(1000);
     },
@@ -363,7 +365,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     storage,
     handlers: {
       onCollection: applyCollection,
-      onPurge: purgeIncidentData,
+      onPurge: async (type, at) => purgeIncidentData(type, at),
       onCheckOutConfirmed: checkOutConfirmed,
       onResolved: (eventId, cause, at) => outbox.resolve(eventId, cause, at),
       onFieldNotification: () => {
@@ -375,6 +377,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
 
   const ready = (async () => {
     await uplink.init();
+    await outbox.init();
     const [savedIncidents, savedParticipation, savedPolicy] = await Promise.all([
       storage.get<IncidentsSnapshot>('core.cache.incidents'),
       storage.get<ParticipationSnapshot>('core.cache.participation'),
@@ -407,9 +410,16 @@ export function createCore(options: CreateCoreOptions): FieldCore {
       });
       updateCollection();
       await downlink.restore(view.participation.participationId);
+      const downlinkState = downlink.store.getSnapshot();
+      if (!downlinkState.fieldDataAvailable)
+        await purgeIncidentData(
+          downlinkState.purge?.type ?? 'purge-incident-data',
+          downlinkState.purge?.at ?? nowIso(),
+        );
       cacheRestorePending = true;
       try {
         await downlink.pull(); // ICD-001 §4.2 rule 3: purge before restoring cached incident details.
+        await downlink.sendAck();
         restoreCachedIncidentData();
         const active = current();
         if (active?.view.fieldDataAvailable) {
@@ -435,6 +445,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
       installCachePersistence();
       await persistCache();
     }
+    await outbox.run();
     updateLink();
   })();
 
@@ -654,7 +665,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
    * Purge of cached incident data (FR-1008, FR-1009, FR-1012): the view, the map, and the incident's entry in the
    * incident list; own unsent reports stay in the buffer.
    */
-  function purgeIncidentData(type: string, at: string): void {
+  async function purgeIncidentData(type: string, at: string): Promise<void> {
     const p = current();
     if (p) {
       const incidentId = p.view.incident.incidentId;
@@ -680,9 +691,10 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     const map = mapData.getSnapshot();
     mapData.set({ ...emptyMap(map), ownPosition: map.ownPosition });
     refreshView = true;
+    await persistCache();
   }
 
-  function checkOutConfirmed(eventId: string | null, at: string): void {
+  async function checkOutConfirmed(eventId: string | null, at: string): Promise<void> {
     const p = current();
     if (!p || p.checkOut.status !== 'pending') return;
     if (eventId !== null && eventId !== p.checkOut.eventId) return;
@@ -704,15 +716,14 @@ export function createCore(options: CreateCoreOptions): FieldCore {
         unsentReports: uplink.count,
       },
     });
-    endParticipation();
+    await endParticipation();
   }
 
   /** After the confirmed check-out: no collection (FR-317 AC 5) and no cached incident data (FR-1009). */
-  function endParticipation(): void {
+  async function endParticipation(): Promise<void> {
     stopSync();
     stopLocation();
-    void downlink.sendAck().finally(() => downlink.reset(null));
-    outbox.clearDelivered();
+    await outbox.clearDelivered();
     lastReportAt = Number.NEGATIVE_INFINITY;
     startNewSegment = true;
     collection.set({
@@ -729,6 +740,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     });
     incidents.set({ status: 'idle', items: [], reasonCode: null, loadedAt: null });
     mapData.set(emptyMap(mapData.getSnapshot()));
+    await persistCache();
   }
 
   // ---- sync loop: upload or pull every uploadIntervalSec ------------------------------------------------------
@@ -868,7 +880,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     });
     await persistCache();
     updateCollection(); // stops collection at once (FR-317)
-    outbox.submit(event, { flushFirst: true });
+    await outbox.submit(event, { flushFirst: true });
     return ok;
   }
 
@@ -977,7 +989,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
         pendingJoin = null;
         collectionForbiddenFor = null;
         onReachability(true, null);
-        downlink.reset(joined.participationId);
+        await downlink.reset(joined.participationId);
         participation.set({
           phase: 'participating',
           view: {
@@ -1086,7 +1098,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
         ...priorityBase(type),
         ...(text ? { payload: { text } } : {}),
       } as PriorityEvent;
-      outbox.submit(event);
+      await outbox.submit(event);
       return { ok: true, eventId: event.eventId };
     },
 
@@ -1114,7 +1126,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
         view.resolution
       )
         return fail('command.not-allowed');
-      outbox.submit({
+      await outbox.submit({
         ...priorityBase('false-alarm-cancel'),
         type: 'false-alarm-cancel',
         payload: { cancelsEventId: eventId },
@@ -1123,7 +1135,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     },
 
     async acknowledge(messageId) {
-      return downlink.acknowledge(messageId) ? ok : fail('command.not-allowed');
+      return (await downlink.acknowledge(messageId)) ? ok : fail('command.not-allowed');
     },
 
     dismissToast: (id) => downlink.dismissToast(id),

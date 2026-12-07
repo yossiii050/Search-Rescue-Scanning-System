@@ -94,6 +94,37 @@ describe('core cache recovery (S8-04)', () => {
     expect(reloaded.stores.downlink.getSnapshot().lastProcessedSeq).toBe(0);
   }, 15_000);
 
+  test('an offline SOS is restored and delivered after recreating the core (S8-05 AC 1)', async () => {
+    const first = newCore();
+    await join(first);
+    loopback.setNetworkAvailable(false);
+    const sent = await first.sendPriority('sos', { text: 'Need help' });
+    expect(sent.ok).toBe(true);
+    if (!sent.ok) throw new Error('SOS was not queued');
+    expect(first.stores.outbox.getSnapshot().events).toMatchObject([
+      { eventId: sent.eventId, type: 'sos', delivery: 'pending' },
+    ]);
+    await vi.waitFor(() => expect(first.stores.link.getSnapshot().online).toBe(false));
+    first.dispose();
+
+    loopback.setNetworkAvailable(true);
+    const reloaded = newCore();
+    await reloaded.ready;
+    await vi.waitFor(
+      () =>
+        expect(reloaded.stores.outbox.getSnapshot().events).toMatchObject([
+          { eventId: sent.eventId, type: 'sos', delivery: 'delivered' },
+        ]),
+      { timeout: 5000 },
+    );
+    const deliveries = checkedGateways.flatMap((checked) =>
+      checked.log
+        .filter((message) => message.contract === 'PriorityEvent')
+        .map((message) => (message.data as { eventId: string }).eventId),
+    );
+    expect(deliveries).toEqual([sent.eventId, sent.eventId]);
+  }, 15_000);
+
   test('a purge received on startup is applied before cached incident details return', async () => {
     const first = newCore();
     await join(first);
