@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
-import { IconCheck, IconLoader2, IconX } from '@tabler/icons-react';
+import { IconCheck, IconLoader2, IconMinus, IconX } from '@tabler/icons-react';
 import { Icon, type IconGlyph } from './icon';
 import styles from './checklist.module.css';
 
-export type ChecklistItemState = 'pass' | 'fail' | 'checking';
+export type ChecklistItemState = 'pass' | 'fail' | 'checking' | 'unknown';
 
 export type ChecklistItem = {
   id: string;
@@ -25,6 +25,8 @@ const STATE_ICON: Record<ChecklistItemState, IconGlyph> = {
   pass: IconCheck,
   fail: IconX,
   checking: IconLoader2,
+  // `unknown`: the platform cannot tell (e.g. battery on iOS); never a fake value or a failure.
+  unknown: IconMinus,
 };
 
 /** Readiness checklist (S8-20, FR-801): rows of icon + state + words, no color-only signals. */

@@ -67,7 +67,8 @@ export function JoinScreen() {
       const result = core.acceptDataNotice();
       if (!result.ok) return;
     }
-    void core.join();
+    // The readiness check runs before every join request (FR-304); its Continue sends the join.
+    void navigate('/readiness', { state: { intent: 'join' } });
   };
 
   const back = () => {

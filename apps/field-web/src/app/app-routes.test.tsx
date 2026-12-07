@@ -5,14 +5,12 @@ import { SCREENS } from './screens';
 
 const TITLES = {
   he: {
-    readiness: 'בדיקת מוכנות',
     field: 'בשטח',
     criticalMessage: 'הודעה קריטית',
     disconnected: 'נותקת מהאירוע',
     checkedOut: 'יצאת מהאירוע',
   },
   en: {
-    readiness: 'Readiness check',
     field: 'In the field',
     criticalMessage: 'Critical message',
     disconnected: 'Disconnected from the incident',

@@ -26,7 +26,7 @@
     "noticeTitle": "Scan data retention",
     "noticeBody": "Your location and scan data are stored in the system for coordinating the field teams and for the incident debriefing.",
     "noticeAccept": "I have read and agree",
-    "request": "Send join request",
+    "request": "Continue to readiness check",
     "notAcceptingBody": "This incident is not accepting joins right now. You can go back to the incident list and try again later.",
     "back": "Back to incidents",
     "error": "Sending the request failed"
@@ -42,6 +42,62 @@
     "region": "Search map",
     "recenter": "Back to my position",
     "tilt": "Tilt the map"
+  },
+  "readiness": {
+    "intro": "Before heading out, make sure the phone is ready. Items marked as required must pass first.",
+    "state": {
+      "pass": "Passed",
+      "fail": "Needs attention",
+      "checking": "Checking…",
+      "unknown": "Unknown"
+    },
+    "location": {
+      "name": "Location permission",
+      "fix": "Allow location so your track is recorded.",
+      "denied": "Location is blocked. Allow location for the browser in the phone settings, then return here.",
+      "enable": "Enable location"
+    },
+    "positionFix": {
+      "name": "GPS fix",
+      "waiting": "Waiting for a GPS fix. Open sky helps.",
+      "needsLocation": "Enable location first."
+    },
+    "keepOpen": {
+      "name": "Keep the app open",
+      "explain": "Tracking stops when the app is closed or the screen locks. Keep the screen on while searching.",
+      "ack": "I understand"
+    },
+    "standalone": {
+      "name": "Installed on the Home Screen",
+      "guide": "In Safari: Share → Add to Home Screen → Add, then open from the Home Screen.",
+      "done": "Running from the Home Screen."
+    },
+    "accuracy": {
+      "name": "GPS accuracy",
+      "settling": "Settling…",
+      "value": "{{m}} m",
+      "good": "Accuracy is good enough for scanning."
+    },
+    "sound": {
+      "name": "Sound for alerts",
+      "explain": "One tap plays a test tone and lets critical alerts sound.",
+      "enable": "Enable sound",
+      "failed": "The test tone did not play. Check the ring switch and volume, then try again.",
+      "done": "Test tone played."
+    },
+    "battery": {
+      "name": "Battery",
+      "notAvailable": "Not available on this phone",
+      "low": "Battery is low. Charge the phone before heading out.",
+      "ok": "Enough charge for the task."
+    },
+    "blockedNote": "Complete the required items to continue.",
+    "continueJoin": "Send join request",
+    "continueScan": "Start scan",
+    "continueBack": "Done",
+    "back": "Back",
+    "banner": "Readiness: {{item}} needs attention",
+    "bannerFix": "Fix"
   },
   "screens": {
     "signIn": { "title": "Sign in" },

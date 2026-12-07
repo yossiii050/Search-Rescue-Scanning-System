@@ -1190,7 +1190,7 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "noticeTitle": "Scan data retention",
         "noticeBody": "Your location and scan data are stored in the system for coordinating the field teams and for the incident debriefing.",
         "noticeAccept": "I have read and agree",
-        "request": "Send join request",
+        "request": "Continue to readiness check",
         "notAcceptingBody": "This incident is not accepting joins right now. You can go back to the incident list and try again later.",
         "back": "Back to incidents",
         "error": "Sending the request failed"
@@ -1206,6 +1206,62 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "region": "Search map",
         "recenter": "Back to my position",
         "tilt": "Tilt the map"
+      },
+      "readiness": {
+        "intro": "Before heading out, make sure the phone is ready. Items marked as required must pass first.",
+        "state": {
+          "pass": "Passed",
+          "fail": "Needs attention",
+          "checking": "Checking…",
+          "unknown": "Unknown"
+        },
+        "location": {
+          "name": "Location permission",
+          "fix": "Allow location so your track is recorded.",
+          "denied": "Location is blocked. Allow location for the browser in the phone settings, then return here.",
+          "enable": "Enable location"
+        },
+        "positionFix": {
+          "name": "GPS fix",
+          "waiting": "Waiting for a GPS fix. Open sky helps.",
+          "needsLocation": "Enable location first."
+        },
+        "keepOpen": {
+          "name": "Keep the app open",
+          "explain": "Tracking stops when the app is closed or the screen locks. Keep the screen on while searching.",
+          "ack": "I understand"
+        },
+        "standalone": {
+          "name": "Installed on the Home Screen",
+          "guide": "In Safari: Share → Add to Home Screen → Add, then open from the Home Screen.",
+          "done": "Running from the Home Screen."
+        },
+        "accuracy": {
+          "name": "GPS accuracy",
+          "settling": "Settling…",
+          "value": "{{m}} m",
+          "good": "Accuracy is good enough for scanning."
+        },
+        "sound": {
+          "name": "Sound for alerts",
+          "explain": "One tap plays a test tone and lets critical alerts sound.",
+          "enable": "Enable sound",
+          "failed": "The test tone did not play. Check the ring switch and volume, then try again.",
+          "done": "Test tone played."
+        },
+        "battery": {
+          "name": "Battery",
+          "notAvailable": "Not available on this phone",
+          "low": "Battery is low. Charge the phone before heading out.",
+          "ok": "Enough charge for the task."
+        },
+        "blockedNote": "Complete the required items to continue.",
+        "continueJoin": "Send join request",
+        "continueScan": "Start scan",
+        "continueBack": "Done",
+        "back": "Back",
+        "banner": "Readiness: {{item}} needs attention",
+        "bannerFix": "Fix"
       },
       "screens": {
         "signIn": {
@@ -2895,7 +2951,7 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "noticeTitle": "שמירת נתוני סריקה",
         "noticeBody": "המיקום ונתוני הסריקה שלך נשמרים במערכת לצורך ניהול הכוחות בשטח ותחקיר האירוע.",
         "noticeAccept": "קראתי ואני מאשר/ת",
-        "request": "שליחת בקשה להצטרפות",
+        "request": "המשך לבדיקת מוכנות",
         "notAcceptingBody": "האירוע אינו קולט מצטרפים כרגע. אפשר לחזור לרשימת האירועים ולנסות מאוחר יותר.",
         "back": "חזרה לאירועים",
         "error": "שליחת הבקשה נכשלה"
@@ -2911,6 +2967,62 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "region": "מפת החיפוש",
         "recenter": "חזרה למיקום שלי",
         "tilt": "הטיית המפה"
+      },
+      "readiness": {
+        "intro": "לפני היציאה לשטח, ודאו שהטלפון מוכן. פריטים המסומנים כנדרשים חייבים לעבור קודם.",
+        "state": {
+          "pass": "תקין",
+          "fail": "דורש טיפול",
+          "checking": "בבדיקה…",
+          "unknown": "לא ידוע"
+        },
+        "location": {
+          "name": "הרשאת מיקום",
+          "fix": "אשרו גישה למיקום כדי שהמסלול שלכם יוקלט.",
+          "denied": "המיקום חסום. אפשרו מיקום לדפדפן בהגדרות הטלפון וחזרו לכאן.",
+          "enable": "הפעלת מיקום"
+        },
+        "positionFix": {
+          "name": "קליטת GPS",
+          "waiting": "ממתינים לקליטת GPS. שמיים פתוחים עוזרים.",
+          "needsLocation": "קודם הפעילו מיקום."
+        },
+        "keepOpen": {
+          "name": "להשאיר את האפליקציה פתוחה",
+          "explain": "ההקלטה נעצרת כשהאפליקציה נסגרת או כשהמסך ננעל. השאירו את המסך דולק בזמן הסריקה.",
+          "ack": "הבנתי"
+        },
+        "standalone": {
+          "name": "התקנה במסך הבית",
+          "guide": "בספארי: שיתוף ← הוספה למסך הבית ← הוספה, ואז פתחו מהמסך הבית.",
+          "done": "פועל ממסך הבית."
+        },
+        "accuracy": {
+          "name": "דיוק GPS",
+          "settling": "מתייצב…",
+          "value": "{{m}} מ׳",
+          "good": "הדיוק מספיק לסריקה."
+        },
+        "sound": {
+          "name": "צליל להתרעות",
+          "explain": "הקשה אחת משמיעה צליל בדיקה ומאפשרת התרעות קוליות.",
+          "enable": "הפעלת צליל",
+          "failed": "צליל הבדיקה לא הושמע. בדקו את מתג הצלצול ואת העוצמה ונסו שוב.",
+          "done": "צליל הבדיקה הושמע."
+        },
+        "battery": {
+          "name": "סוללה",
+          "notAvailable": "לא זמין בטלפון הזה",
+          "low": "הסוללה חלשה. טענו את הטלפון לפני היציאה.",
+          "ok": "יש מספיק סוללה למשימה."
+        },
+        "blockedNote": "יש להשלים את הפריטים הנדרשים כדי להמשיך.",
+        "continueJoin": "שליחת בקשה להצטרפות",
+        "continueScan": "התחלת סריקה",
+        "continueBack": "סיום",
+        "back": "חזרה",
+        "banner": "מוכנות: {{item}} דורש טיפול",
+        "bannerFix": "לתיקון"
       },
       "screens": {
         "signIn": {

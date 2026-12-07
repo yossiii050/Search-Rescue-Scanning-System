@@ -82,40 +82,38 @@ describe('incidents screen (FR-301)', () => {
 });
 
 describe('join screen (FR-303)', () => {
-  it('blocks the join request until the data notice is accepted (AC 1)', async () => {
+  it('blocks the continue until the data notice is accepted (AC 1), then opens readiness', async () => {
     const core = await signedInCore();
     const { accepting } = incidentsOf(core);
     renderApp({ core, route: `/incidents/${accepting.incidentId}/join` });
-    const request = await screen.findByRole('button', { name: 'שליחת בקשה להצטרפות' });
+    const request = await screen.findByRole('button', { name: 'המשך לבדיקת מוכנות' });
     expect(request.hasAttribute('disabled')).toBe(true);
     fireEvent.click(screen.getByRole('checkbox', { name: 'קראתי ואני מאשר/ת' }));
     expect(request.hasAttribute('disabled')).toBe(false);
     fireEvent.click(request);
-    await waitFor(() =>
-      expect(core.stores.participation.getSnapshot().phase).toBe('participating'),
-    );
-    const participation = core.stores.participation.getSnapshot();
-    if (participation.phase !== 'participating') throw new Error('not participating');
-    expect(participation.view.participation.state).toBe('joined');
+    // The join itself is sent from the readiness screen (FR-304); here nothing was sent yet.
+    expect(await screen.findByRole('heading', { name: 'בדיקת מוכנות' })).toBeTruthy();
+    expect(core.stores.participation.getSnapshot().phase).toBe('browsing');
   });
 
   it('shows the join error on the join screen after a failed request', async () => {
     const core = await signedInCore();
     const { accepting } = incidentsOf(core);
-    renderApp({ core, route: `/incidents/${accepting.incidentId}/join` });
-    fireEvent.click(await screen.findByRole('checkbox', { name: 'קראתי ואני מאשר/ת' }));
+    core.selectIncident(accepting.incidentId);
+    core.acceptDataNotice();
     core.dev?.setNetworkLost(true);
-    fireEvent.click(screen.getByRole('button', { name: 'שליחת בקשה להצטרפות' }));
+    await core.join();
+    renderApp({ core, route: `/incidents/${accepting.incidentId}/join` });
     expect(await screen.findByText('שליחת הבקשה נכשלה')).toBeTruthy();
     await waitFor(() => expect(core.stores.participation.getSnapshot().phase).toBe('browsing'));
   });
 
-  it('offers no join request for an incident that is not accepting joins (FR-301 AC 2)', async () => {
+  it('offers no continue for an incident that is not accepting joins (FR-301 AC 2)', async () => {
     const core = await signedInCore();
     const { closed } = incidentsOf(core);
     renderApp({ core, route: `/incidents/${closed.incidentId}/join` });
     expect(await screen.findByText('לא קולט מצטרפים')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'שליחת בקשה להצטרפות' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'המשך לבדיקת מוכנות' })).toBeNull();
     expect(screen.queryByRole('checkbox')).toBeNull();
   });
 

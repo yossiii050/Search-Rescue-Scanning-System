@@ -11,8 +11,15 @@ import { recordMissingKey } from './missing-keys';
 /**
  * Render the app routes at `route` in a language; a text missing in it fails the test (setup.ts).
  * `core` gives the tree its own core (a fresh loopback per test) instead of the app singleton.
+ * A `route` object carries router state (e.g. the readiness intent).
  */
-export function renderApp(options: { lang?: string; route?: string; core?: FieldCore } = {}) {
+export function renderApp(
+  options: {
+    lang?: string;
+    route?: string | { pathname: string; state?: unknown };
+    core?: FieldCore;
+  } = {},
+) {
   const i18n = createFieldI18n({ stored: options.lang ?? 'he', onMissingKey: recordMissingKey });
   const routes = options.core ? (
     <CoreProvider core={options.core}>
