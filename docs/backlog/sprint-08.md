@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Version | v1.0 (planned 2026-12-07; every decision was taken by the architect on the Product Owner's delegation of 2026-12-07, and the Product Owner may reopen any of them at the Sprint 8 review) |
+| Version | v1.1 (v1.0 planned 2026-12-07; v1.1 same day: live milestone M2, Codex lane, usage-limit rule, craft bar; every decision was taken by the architect on the Product Owner's delegation of 2026-12-07, and the Product Owner may reopen any of them at the Sprint 8 review) |
 | Date | 2026-12-07 |
 | Related | `docs/backlog/epics.md` §3 (E12, E14), ADR-0026 (new), ADR-0004, ADR-0007, ADR-0008, ADR-0010, ADR-0011, ADR-0013, ADR-0017, ADR-0018, ADR-0025; ICD-001 v0.3 (unchanged); `docs/design/field-web-direction.md` (new); `docs/research/2026-12-searcher-web-prototype-findings.md`; FR-217, FR-301–307, FR-317, FR-503–505, FR-508, FR-509, FR-512, FR-515, FR-806, FR-807, FR-811, FR-1008–1012; NFR-301, NFR-303, NFR-606, NFR-903, NFR-905, NFR-1001, NFR-1002 |
 
@@ -18,7 +18,11 @@ A searcher opens a polished, installable web app on the iPhone and goes through 
 - receives a critical broadcast as a full-screen message with sound and acknowledges it;
 - checks out with a task outcome.
 
-**What is real and what is not:** login, `/v1/me`, GPS, the device buffer, the priority outbox, and the downlink processing are real and built to ICD-001. The server side of join, upload, priority events, and downlink is a local loopback (`LoopbackFieldGateway`, ADR-0026 rule 5) driven by a field fixture, because the user participation flows are not yet in ICD-004 (OQ-065). Sprint 9 swaps the loopback for the real backend without changing the screens or the core.
+**Two milestones.**
+- **M1 (guaranteed):** the whole flow above on a local loopback server (`LoopbackFieldGateway`, ADR-0026 rule 5).
+- **M2 (live, Product Owner request 2026-12-07):** the same app talks to the real backend. A real user joins an Exercise incident and appears on the C2 map; SOS from the phone raises the Critical takeover in the C2; a critical broadcast from the C2 ("test message") reaches the phone as a full-screen message and the C2 sees it acknowledged; check-out is confirmed. This uses ICD-004 v0.7 §1.21 (new, additive) and the paths already built for simulated participations in Sprint 7.
+
+**What is real and what is not (M1):** login, `/v1/me`, GPS, the device buffer, the priority outbox, and the downlink processing are real and built to ICD-001. The server side of join, upload, priority events, and downlink is a local loopback (`LoopbackFieldGateway`, ADR-0026 rule 5) driven by a field fixture, because the user participation flows are not yet in ICD-004 (OQ-065). Sprint 9 swaps the loopback for the real backend without changing the screens or the core.
 
 ## 2. Status at Planning (repository `main` at `a2d3234`, 2026-12-07)
 
@@ -40,14 +44,16 @@ A searcher opens a polished, installable web app on the iPhone and goes through 
 | # | Decision | Decision taken | Why |
 |---|---|---|---|
 | D1 | Field client for Sprint 8 | The interim web field client `apps/field-web` (ADR-0026). The React Native app stays the product field app (ADR-0010 unchanged). OQ-062 resolved. | Product Owner's goal (2026-12-07); the iOS React Native path is unproven (S1-13 not run); ADR-0010 and ADR-0004 rule 8 already foresee a browser client |
-| D2 | Sprint size | Full field UI and device logic on a loopback server; real login only. Sending to the real backend is Sprint 9. | The user join and ownership contract does not exist (ICD-004 §4). Writing it, building it in `operations` and `telemetry`, and building the UI in one sprint is too much for one increment; the UI goal must not wait for it |
-| D3 | Roadmap | Sprint 9: ICD-004 v0.7 (user participation flows), backend for user join, ownership, user field hub subscription; `HttpFieldGateway`; the Sprint 7 field leftovers. Sprint 10+: React Native app after S1-13 | Keeps one demoable increment per sprint (`epics.md` §3 updated) |
+| D2 | Sprint size | M1: full field UI and device logic on a loopback server, real login. M2 (v1.1): the live path, after M1, below the cut line of the UI goal | v1.1: the owner checks already exist in `telemetry` and the field hub; only the join, the field read, and the owned state change were missing, now ICD-004 v0.7 §1.21 (small, additive). The Product Owner wants messages working both ways |
+| D3 | Roadmap | Sprint 9: whatever of M2 is not finished; Team Leader field actions; the Sprint 7 field leftovers; OQ-063; backend carry-overs. Sprint 10+: React Native app after S1-13 | Keeps one demoable increment per sprint (`epics.md` §3 updated) |
 | D4 | Contract values for the web client | `sourceType = phone`, `precisionClass = consumer-gnss`, `clientInfo.platform = web`. ICD1-OP-2 resolved as proposed, no contract change | ADR-0026 rule 4 |
 | D5 | Carry-overs | S6-11, S6-10, S5-00, S3-17 are not in Sprint 8 (no backend work in this sprint). They are first in the Sprint 9 backend lane. S6U-13 to S6U-15 unchanged | This sprint has no backend lane; Sprint 9 has |
 | D6 | Lanes and gate | As in Sprint 7 (D3, D4 there): Claude Code builds the app skeleton, the core public API, the fixture, and the strings first, sends the gate report, then continues with the device core; Antigravity builds the UI from the gate. One branch per agent, one PR each, the Product Owner merges Claude Code first | Worked in Sprint 7 |
 | D7 | Device results | The Product Owner's results from the prototype page (follow-ups 1 to 6 of the findings) do not block the sprint. They are recorded by S8-08 and can change the readiness item list (S8-23) | Lets both lanes start now |
 | D8 | Sprint 7 open questions | OQ-053, OQ-057, OQ-060: interim kept as the decision. OQ-058, OQ-061: proposals accepted; the web client follows them now; ICD-001 text added in the Sprint 9 ICD revision. OQ-054, OQ-055, OQ-056, OQ-059: proposals accepted, built in Sprint 9 with user participations | Architect, on delegation |
 | D9 | CI | Local checks replace CI while GitHub Actions is unavailable (as Sprint 7 D9) | Unchanged |
+| D11 | Codex | A small, separate lane for Codex (free plan): S8-15, its own branch and folder, its own PR; plus an optional read-only review of the core lane PR | Uses free capacity without touching the other lanes' files |
+| D12 | Models and usage | Orchestrator: the thread's model. Core logic and reviews: Opus. UI: Sonnet. Housekeeping, runbook, screenshot runs: Haiku. Fable is not used (cost per task too high for a long run). Before each task the orchestrator checks the remaining usage (§8.3 rule 7) | Efficiency; the run must not stop in the middle of a task |
 | D10 | Map in the field | MapLibre GL JS in the `map` module of `apps/field-web` only; 2D by default with a tilt toggle; OpenFreeMap tiles with a field style | ADR-0026 rule 9; `field-web-direction.md` §4.1 |
 
 ## 4. Planning Deliverables (this PR, merged before S8-00)
@@ -55,6 +61,7 @@ A searcher opens a polished, installable web app on the iPhone and goes through 
 - **P-1:** ADR-0026 (Proposed) and the ADR index.
 - **P-2:** `docs/design/field-web-direction.md` v1.0.
 - **P-3:** `architecture.md` v0.9.8 (§7.3 `apps/field-web`, §14 notes); `epics.md` (Sprint 7 status, Sprints 8, 9, 10 rows); `AGENTS.md` (current-work pointer and the Sprint 8 run rule); `open-questions.md` (decisions D8, OQ-062 resolution, OQ-064 to OQ-067); ICD-001 §6 (ICD1-OP-2 marked resolved, no contract change); this file.
+- **P-5 (v1.1):** ICD-004 v0.7 §1.21; ADR-0026 amendment (M2 moved into Sprint 8); `field-web-direction.md` §8 craft bar; OQ-065 resolved.
 - **P-4:** the searcher web prototype spike and its findings (branch `claude/bold-curie-fdxjox`, included in this PR).
 - `srs.md` is unchanged. No ICD contract changes.
 
@@ -76,9 +83,17 @@ Run on the Product Owner's iPhone, with the dev stack on the PC and Tailscale Se
 12. Check out with "Partially completed": pending, then confirmed (`check-out-confirmed`); the summary shows "All data sent"; incident data is purged (developer panel shows an empty incident store).
 13. Repeat from step 5 and let the fixture send `participation-removed`: the app purges first and shows only the general message, own state, check-out, and the critical actions.
 
+**M2 (live), with the app built with `VITE_FIELD_GATEWAY=http`:**
+
+14. Sign in on the iPhone with a user that holds the Trained qualification (set in the C2 administration screen). The incident list now comes from the backend; join an Exercise incident. In the C2 browser the user appears in the participant list (not marked simulated).
+15. Start scan and walk: the C2 map shows the user's marker, track, and coverage.
+16. Hold SOS on the phone: within 5 s the C2 shows the red takeover with sound. Acknowledge and resolve it in the C2: the phone's SOS strip clears.
+17. In the C2, send a critical broadcast to all ("test message"): the phone shows it full screen; after Acknowledge, the C2 recipient list shows acknowledged.
+18. Check out on the phone: the C2 shows the participant checked out; the phone shows the confirmed summary.
+
 ## 6. Out of Scope
 
-- Any change to backend services, ICDs, or the SRS; real join, upload, priority events, or downlink against the backend (Sprint 9).
+- Any backend change beyond ICD-004 v0.7 §1.21 and rule 6; any SRS change.
 - Team Leader screens (FR-316, FR-305 AC 4, FR-405) (Sprint 9 or later).
 - Web Push and notifications while the app is closed (OQ-066).
 - Background location in the web client (impossible on iPhone; ADR-0026 rule 1).
@@ -193,6 +208,7 @@ Dependencies: S8-02.
 Dependencies: S8-04, S8-05, S8-06.
 
 **S8-08: Device results record (Product Owner, with Claude Code).** Owner: `docs/research`.
+- v1.1: an interim summary of the Product Owner's results is already on `main` (#338). Read it at the start of the sprint and apply it to the readiness items through open questions; later runs are added when they arrive.
 - The Product Owner sends the prototype page results (findings follow-ups 1 to 6: 5-minute lock, Low Power Mode, notification test, standing-still and pattern walk). Claude Code adds them to the findings document and lists any effect on the readiness items (`field-web-direction.md` §5) or on OQ-063 as new open questions.
 - AC: the findings document has a "Run 2" section; any proposed change is an open question, not an edit of a decision.
 
@@ -268,7 +284,8 @@ Dependencies: S8-20.
 
 Dependencies: S8-20, S8-24.
 
-**S8-27: Field E2E, screenshots, and audit.** Owner: `apps/field-web` E2E.
+**S8-27: Field E2E, screenshots, design review, and audit.** Owner: `apps/field-web` E2E.
+- Design review pass: compare every screen's screenshots with `field-web-direction.md` (including the §8 craft bar), list the gaps, fix them, and take the screenshots again.
 - Playwright on WebKit with the iPhone device profile, against the fixture: demo steps 3 to 13 (the sign-in step mocked), offline and reload cases, RTL and LTR.
 - Screenshots of every screen in Hebrew and English; an accessibility scan (axe) and a Lighthouse PWA and accessibility run, scores in the report.
 - AC:
@@ -276,6 +293,51 @@ Dependencies: S8-20, S8-24.
   2. The screenshots and scores are in the end report (§8.1).
 
 Dependencies: S8-21 to S8-26.
+
+### 7.5 Live path, milestone M2 (Claude Code, after S8-06; below the M1 cut line)
+
+**S8-09: Contracts for ICD-004 v0.7.** Owner: `contracts`, `packages/i18n` (`codes`).
+- `operations.v1.yaml` and `operations.schema.json`: `FieldIncident`, `JoinRequest`, `FieldParticipationView`, the three new operations, the new reason codes; `check-out-confirmed` payload in `location.schema.json` if not yet specific.
+- Regenerate `packages/contracts`, `libs/contracts`, `packages/api-client`. Hebrew and English strings for the new codes.
+- AC: 1. Lint, classification, and breaking-change checks pass; all changes are additive. 2. Valid and `.invalid` examples for each new schema. 3. Generated code compiles and is committed.
+
+Dependencies: S8-02 (and the gate).
+
+**S8-10: `operations` user participation.** Owner: `services/operations` (Participation module).
+- §1.21: field incident list, join request, owned read with field context, owned state change, rule 6 (`check-out-confirmed`).
+- AC: 1. One test per rejection of §1.21 rule 3. 2. Trained joins as `joined`, Casual as `pending-approval`; the C2 snapshot and live stream show the participant (contract test). 3. Sensitive qualification codes never appear in `Participation` (test with a sensitive tag). 4. A non-owner gets `404` on the read and `403`/capability errors on the state change. 5. A `check-out` priority event enqueues exactly one `check-out-confirmed` in the same transaction. 6. Architecture tests still pass.
+
+Dependencies: S8-09.
+
+**S8-11: Edge routes, Keycloak client, and owner paths end to end.** Owner: `edge-gateway`, `deploy/keycloak`, `tests`.
+- Routes for the three new operations (S8-06 already added the `field-web` client).
+- Integration tests with a real user token: batch upload and priority event for an owned participation (ICD-001 §2.3 rule 1), downlink pull and ack, field hub `subscribeParticipation` as the owner (ICD-001 §4.4).
+- AC: 1. Each path passes for the owner and is rejected for another user. 2. WebSocket upgrade on `/hubs/field` with a user token works through the edge.
+
+Dependencies: S8-10.
+
+**S8-12: `HttpFieldGateway` and field hub client.** Owner: `apps/field-web` `core/gateway`, `core/downlink`.
+- `HttpFieldGateway` on the generated `packages/api-client` only (no hand-written HTTP for backend endpoints), the field hub with `@microsoft/signalr` (push, then pull by `recipientSeq`, ICD-001 §4.4), token from `core/session`.
+- `VITE_FIELD_GATEWAY=loopback|http` selects the gateway; the screens do not change. The provisional operations of S8-02 map to §1.21; any mismatch is fixed in the core, never in the screens.
+- AC: 1. The core test suite passes against both gateways (the HTTP one against a mocked server from the contract examples). 2. A message pushed and pulled is processed once. 3. No file under `src/features`, `src/ui`, or `src/map` changes.
+
+Dependencies: S8-05, S8-09.
+
+**S8-13: Live E2E and demo.** Owner: `tests`, `tools/demo`, `docs/runbooks`.
+- Playwright against Compose with two browsers (field-web with a WebKit iPhone profile, and the C2): M2 demo steps 14 to 18.
+- `tools/demo`: a command that prepares the live demo (an Exercise incident, a Trained demo user for the field).
+- AC: 1. The specs pass on Compose. 2. The runbook of S8-07 gains the M2 section. 3. NFR-102 (SOS to C2) is measured once with the real path and reported (p95 over 20 runs is enough).
+
+Dependencies: S8-11, S8-12, and S8-24 to S8-26 merged into the UI lane (the E2E runs on the Claude Code branch with the UI lane merged in a throw-away local branch; nothing from the UI lane is committed to `sprint-08/claude-code`).
+
+### 7.6 Codex lane (small, separate)
+
+**S8-15: Recorded field tracks for replay.** Owner: `tools/field-tracks`, `apps/field-web/fixtures/tracks/` (Codex only). Branch `sprint-08/codex` from `origin/main`, its own PR.
+- A Node script `tools/field-tracks` that converts the "copy JSON report" output of the spike page (`coverageLab` sessions in `spikes/searcher-web-prototype`) into replay files, and three sample tracks: a straight walk, a lane-sweep pattern, and a walk with a 60 s signal loss.
+- Replay file format (binding for S8-03): `{ "formatVersion": 1, "name": string, "source": string, "fixes": [ { "t": number (ms from start), "lat": number, "lon": number, "accuracyM": number, "speedMps"?: number, "headingDeg"?: number, "altitudeM"?: number } ] }`, fixes ascending by `t`; JSON Schema in `tools/field-tracks/track.schema.json`.
+- AC: 1. Unit tests for the converter (same-timestamp fixes: keep the best accuracy, as the spike). 2. The three samples validate against the schema. 3. No file outside the two owned folders changes.
+
+Dependencies: none. **Optional second Codex job:** a read-only review of the core lane PR against ICD-001 and §1.21, posted as a PR comment.
 
 ### 7.4 Integration
 
@@ -287,8 +349,9 @@ Dependencies: every other task of the lane.
 
 | Lane | Tasks, in order | Why this lane |
 |---|---|---|
-| Claude Code (`sprint-08/claude-code`) | S8-00 → S8-01 → S8-02 → **gate report** → S8-03 → S8-04 → S8-05 → S8-06 → S8-07 → S8-08 (when results arrive) → S8-14 | Contract-bound logic, schema validation, storage, ordering and retry rules, Keycloak and Compose changes: the parts where a subtle bug breaks data and where the repo rules and contracts matter most |
+| Claude Code (`sprint-08/claude-code`) | S8-00 → S8-01 → S8-02 → **gate report** → S8-03 → S8-04 → S8-05 → S8-06 → S8-08 → S8-07 (M1 runbook) → **M1 done** → S8-09 → S8-10 → S8-11 → S8-12 → S8-13 → S8-14 | Contract-bound logic, schema validation, storage, ordering and retry rules, Keycloak and Compose changes: the parts where a subtle bug breaks data and where the repo rules and contracts matter most |
 | Antigravity (`sprint-08/antigravity`) | (after the gate report) S8-20 → S8-21 → S8-22 → S8-23 → S8-24 → S8-25 → S8-26 → S8-27 → S8-14 | Visual work with fast iteration and screenshots; works only against the stable core API and the fixture, so it needs no backend |
+| Codex (`sprint-08/codex`) | S8-15 (any time), then optionally the read-only review of the core PR | Small, isolated, uses the free Codex plan |
 | Product Owner | Merge this planning PR; forward the gate report; send the device results (S8-08); run the demo on the iPhone; merge the two PRs (Claude Code first) | |
 
 **File ownership (two writers never touch the same file):**
@@ -301,7 +364,9 @@ Dependencies: every other task of the lane.
 | `packages/i18n/locales/*/field-codes.json` | Claude Code |
 | `packages/i18n/locales/*/field-ui.json` | Antigravity (Claude Code creates the empty file in S8-01) |
 | `deploy/**`, `scripts/**`, `docs/runbooks/**`, `docs/conventions/field-web.md`, `docs/research/**` | Claude Code |
-| `docs/open-questions.md` | Both, append only: Claude Code uses OQ-090 to OQ-099, Antigravity OQ-100 to OQ-119 |
+| `services/**`, `edge-gateway/**`, `contracts/**`, `packages/contracts/**`, `packages/api-client/**`, `libs/**`, `tests/**`, `tools/demo/**` | Claude Code (M2) |
+| `tools/field-tracks/**`, `apps/field-web/fixtures/tracks/**` | Codex |
+| `docs/open-questions.md` | All, append only: Claude Code OQ-090 to OQ-099, Antigravity (UI lane) OQ-100 to OQ-119, Codex OQ-120 to OQ-124 |
 
 A new dependency that the UI lane needs (for example `@fontsource/heebo`, `@tabler/icons-react`) is listed in the Antigravity start brief; Claude Code adds it to `apps/field-web/package.json` in S8-01 so the lock file has one writer. If Antigravity still needs a new package later, it records an open question with its interim choice and adds the package in its own PR; the Product Owner resolves the lock-file conflict at the second merge.
 
@@ -321,6 +386,10 @@ The Product Owner gave the sprint a free hand. Instead of starting two tools by 
 4. **Parallel work:** the core lane and the UI lane run in parallel after the gate. Inside a lane, tasks run in order. Extra helper subagents are allowed only read-only (reviews with the `reviewer` subagent, test writing with the `qa` subagent in the lane's own worktree), so two writers never touch the same files (§8 ownership table still applies).
 5. Everything else of §8.1 applies: no waiting for approval, open questions with interim choices, local checks, reviewer checklist before each push, never push to `main`, never merge. It ends with the two lane PRs (S8-14) and the Hebrew end report with screenshots.
 6. If a usage limit or an error stops the run, the orchestrator writes a short "where I stopped" note (task, branch, last commit, next step) as a comment on the planning PR, so a new session can continue from it.
+7. **Usage before every task.** Before starting a task, the orchestrator estimates its size and checks the remaining usage (`/usage` when available, otherwise `npx ccusage blocks`). It starts the task only when the remaining budget clearly covers it. When in doubt it does not start the task; it says so in one line, and moves the task forward in a cheaper way instead (a written implementation plan in the issue or in a short file under the lane's own folder, test cases written first, contract examples), then continues with the next small task or stops cleanly with rule 6.
+8. **Models (D12).** Opus for S8-02 to S8-06, S8-09 to S8-12, and every review; Sonnet for the UI lane; Haiku for S8-00, S8-07, S8-08, and screenshot runs. Fable is not used.
+9. **GitHub without `gh`.** When the GitHub CLI is not available: use the GitHub tools of the host (T3) for issues and PRs; if they also fail, skip the issues (task IDs in commit messages are enough), push the branches, and put each PR's title, body, and its `https://github.com/<owner>/<repo>/compare/main...<branch>` link in the end report, so the Product Owner opens it with one click.
+10. **No stops for permissions.** At the start, the orchestrator writes a git-ignored `.claude/settings.local.json` that allows the commands the run needs (git add, commit, switch, worktree, push to `sprint-08/*` branches; npm install and npx; docker compose). It never uses the commands that stay on "ask" (force push, push to `main`, branch deletion, hard reset, `git clean`, `rm -rf`, merge) and works around them instead.
 
 ### 8.2 Lane briefs (paste into T3 Code)
 
@@ -334,10 +403,11 @@ The Product Owner gave the sprint a free hand. Instead of starting two tools by 
 
 ## 9. Risks and Notes
 
-- **Sprint size.** 17 tasks. The cut line, in order: (1) S8-27 Lighthouse and axe runs (keep the E2E specs); (2) the tilt toggle and the gallery route; (3) S8-07 helper script (keep the runbook). The sprint goal does not depend on them.
+- **Sprint size.** 23 tasks. M1 is the sprint goal; M2 is the stretch. The cut line, in order: (1) S8-13 latency measurement; (2) S8-13 E2E (keep the manual M2 demo); (3) S8-27 Lighthouse and axe runs (keep the E2E specs); (4) the tilt toggle and the gallery route; (5) S8-07 helper script (keep the runbook).
 - **The loopback can hide contract gaps.** Mitigation: every message the core sends or receives validates against the real schemas (S8-02 AC 2), and the provisional operations are marked in code and listed in OQ-065, which drives the Sprint 9 ICD revision.
 - **iPhone-only behavior** (wake lock, hidden page, sound gesture, install). The Product Owner's device check in the Claude Code report covers it; WebKit Playwright covers layout only.
 - **Sunlight readability of a dark UI.** Higher contrast and opaque cards (`field-web-direction.md` §1); a light theme is a backlog idea.
+- **"Looks AI-made."** The Product Owner wants a professional, hand-crafted result. `field-web-direction.md` §8 sets the craft bar, and S8-27 includes a design review pass against it with at least one round of fixes.
 - **Expectations.** The web client is foreground-only. The demo and the runbook say so; it never replaces the React Native app for real searches (ADR-0026).
 - **CI (D9).** Local checks only; a full CI run before merge when available.
 
@@ -360,5 +430,10 @@ flowchart LR
   S820 --> S825[S8-25 Critical actions]
   S824 --> S826[S8-26 Messages + check-out]
   S821 & S825 & S826 --> S827[S8-27 E2E + screenshots]
-  S807 & S827 --> S814[S8-14 Two lane PRs]
+  S807 --> M1{{M1 done}}
+  M1 --> S809[S8-09 Contracts v0.7] --> S810[S8-10 operations join] --> S811[S8-11 Edge + owner paths]
+  S805 & S809 --> S812[S8-12 HttpFieldGateway]
+  S811 & S812 & S826 --> S813[S8-13 Live E2E]
+  S815[S8-15 Codex: replay tracks]
+  S813 & S827 & S815 --> S814[S8-14 Lane PRs]
 ```

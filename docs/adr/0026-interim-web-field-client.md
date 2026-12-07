@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | **Proposed** (architect, on the Product Owner's delegation of 2026-12-07; accepted when the Product Owner merges the Sprint 8 planning PR) |
+| Status | **Accepted** (merged with the Sprint 8 planning PR #337, 2026-12-07; amended 2026-12-07, see below) |
 | Date | 2026-12-07 |
 | Decider | Yossi (Product Owner) |
 | Related | ADR-0004 (rule 8), ADR-0005, ADR-0007, ADR-0008, ADR-0009, ADR-0010, ADR-0011, ADR-0013, ADR-0017, ADR-0025; ICD-001 (ICD1-OP-2), ICD-004 §4; OQ-062, OQ-063, OQ-064 to OQ-067; `docs/research/2026-12-searcher-web-prototype-findings.md`; FR-301–307, FR-317, FR-503–505, FR-508, FR-509, FR-512, FR-515, FR-806, FR-807, FR-811, FR-1008–1012; NFR-301, NFR-303, NFR-501, NFR-502, NFR-606, NFR-903, NFR-905, NFR-1001, NFR-1002 |
@@ -49,3 +49,7 @@
 - OQ-062 is resolved by this ADR. S1-13 (#14) stays open and is still required before the React Native app (Sprint 10 or later).
 - The web client cannot keep tracking in a pocket. Exercises that use it must keep the app open; C2 will show the resulting gaps as No comms or gaps, which is correct behavior.
 - A second field client adds UI work. It is limited by keeping one core and one set of contracts.
+
+## Amendment (2026-12-07, Sprint 8 planning v1.1)
+
+Scheduling only, no decision changed: at the Product Owner's request, `HttpFieldGateway` (rule 5) moves from Sprint 9 into Sprint 8 as milestone M2, together with ICD-004 v0.7 §1.21 (user participation for field clients). The loopback gateway stays for tests and desk demos.

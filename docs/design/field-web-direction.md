@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Version | v1.0 (Sprint 8 planning) |
+| Version | v1.1 (Sprint 8 planning; v1.1 adds §8 craft bar) |
 | Date | 2026-12-07 |
 | Decider | Yossi (Product Owner); written by the architect on the Product Owner's delegation of 2026-12-07 |
 | Related | ADR-0026, ADR-0017, ADR-0013; `docs/design/ui-direction.md` (C2, the shared look); FR-217, FR-301–307, FR-317, FR-503, FR-505, FR-508, FR-512, FR-515, FR-806, FR-807, FR-811, FR-1008; NFR-903, NFR-905, NFR-904, NFR-1001 |
@@ -114,3 +114,16 @@ Blocked attempts are not sent (FR-304 AC 3). The final item list follows the Pro
 - RTL and LTR from logical CSS properties only; the map controls and the SOS button mirror.
 - Every icon button has an accessible name; the takeover uses `role="alertdialog"`; focus moves to its button.
 - Hebrew and English screenshots of every screen are part of the Definition of Done of each UI task.
+
+## 8. Craft Bar (it must not look AI-made)
+
+The Product Owner's bar (2026-12-07): the app must look designed by a professional product team. A screen that breaks one of these rules is not done.
+
+1. **One grid.** Spacing only from the 4 px scale (4, 8, 12, 16, 24, 32, 48); one corner radius family (8 for controls, 16 for cards and sheets); alignment checked on every screenshot.
+2. **No generic AI look:** no purple or rainbow gradients, no glowing blobs, no emoji as icons, no stock "hero" illustrations, no centered card stacks with identical drop shadows, no lorem or placeholder copy, no "Welcome back! 👋".
+3. **Real copy.** Short, specific, written for a searcher in the field, in natural Hebrew (not translated English) and in English. Buttons are verbs ("Start scan", "התחל סריקה"). Every empty, loading, and error state has its own sentence that says what to do next.
+4. **Hierarchy by size and weight, not by color.** At most one primary action per screen; status colors only for status (§1).
+5. **Own identity.** A simple app mark (geometric, one color on the dark ground) used for the icon, the splash, and the sign-in screen; no stock icon as the logo.
+6. **Native feel on iPhone.** Safe areas respected, no text selection on controls, no blue tap highlight, no layout jump when the keyboard opens, 60 fps transitions, system-like sheet behavior.
+7. **Details.** Tabular figures for live numbers, consistent icon size and stroke, real loading skeletons instead of spinners where content has a shape, pressed states on every control.
+8. **Review.** Every UI task compares its screenshots with this document before it is pushed; S8-27 runs a full design review and one round of fixes.

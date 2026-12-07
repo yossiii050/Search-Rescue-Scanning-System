@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Version | Draft v0.6 (Sprint 7 subset) |
-| Date | 2026-12-03 |
+| Version | Draft v0.7 (Sprint 8 subset) |
+| Date | 2026-12-07 |
 | Provider | `operations` |
 | Consumers | Bus events: `telemetry`, `coverage`, `realtime-gateway`, `subject-vault` (v0.4). API: C2 web (v0.4), `realtime-gateway` (incident lookup, v0.4), `simulator`, demo tooling, later the mobile app (through the edge gateway) |
 | Spec | `contracts/openapi/operations.v1.yaml` (API, extends the existing snapshot spec); `contracts/asyncapi/bus-operations.v1.yaml` (events, new); shared schemas in `contracts/schemas/` |
@@ -21,6 +21,7 @@ This ICD resolves **DD-4a**: the `sar.operations.*` events that `telemetry` and 
 | 0.4 | 2026-11-27 | Sprint 5 planning (all changes additive): incident list, lookup, edit, search area, catalogs (§1.8); reference points (§1.9); subjects with visibility tiers and photo (§1.10, ADR-0022); end search, accountability, close (§1.11); event log API (§1.12, ADR-0021); effects on existing endpoints and the actor of simulated participations (§1.13, OQ-034); `incident-updated` produces `closedAt` and adds lifecycle fields, `participation-upserted` adds `endReason` (§2.2, §2.3); new events `subject-upserted`, `reference-point-upserted`, `log-entry-appended` (§2.4–§2.6); log entry type catalog (§6). Opening is now recorded in the log (§1.2 step 4). |
 | 0.5 | 2026-11-28 | Sprint 6 planning (all changes additive, ADR-0024): participation management (§1.14: trust level and qualifications for simulated participations, approval, rejection, release, removal, accounted-for marking, team rule for Casual scanning); teams (§1.15); tasks and assignments (§1.16, §1.17); catalogs add `taskTypes` and `taskSweepWidthM`; end search closes or suspends tasks (§1.11, FR-211 AC 1); accountability adds removed participations and `teamId` (§1.11, FR-212 AC 2–3); `participation-upserted` produces `teamId`, `taskId`, adds `qualifications`, `accountedFor` and end reasons `released`, `removed`, `rejected` (§2.3); new events `team-upserted`, `task-upserted` (§2.8, §2.9); `operations` consumes `sar.coverage.updated.v1` task statistics (§2.10); new log types (§6). |
 | 0.6 | 2026-12-03 | Sprint 7 planning (all changes additive, ADR-0025; closes DD-4b): alerts (§1.18), critical broadcasts (§1.19), downlink queues and field notifications (§1.20), cross-incident alert summary (§1.18); simulated participations add `batteryPctAtJoin` and `appointments` (§1.3, OQ-042); `Participation` adds `appointments` (§1.5); `IncidentSummary` adds `openedAt`, filled by `operations` in the snapshot and in `incident-updated` (§2.2, ICD-002 v0.8, OQ-044); end search sends the `search-ended-return` broadcast (§1.11, FR-211 AC 2); catalogs add `alertTypes` and `broadcastTemplates`; operations snapshot adds `alerts` and `broadcasts`; new events `alert-upserted`, `broadcast-upserted`, `downlink-enqueued` (§2.11–§2.13); consumed telemetry events (§2.14); new log types (§6). |
+| 0.7 | 2026-12-07 | Sprint 8 planning (all changes additive, ADR-0026; resolves OQ-065): user participation for field clients (§1.21): field incident list, join request with data notice, owned participation read with field context, owned state change (`scan.operate`, planned since v0.1); `check-out-confirmed` downlink on a check-out priority event (§1.21 rule 6); new reason codes. |
 
 Common conventions (time, coordinates, catalogs, errors, classification) follow the ICD README. Req. column rule: a field that is not marked optional is required.
 
@@ -36,7 +37,7 @@ Common conventions (time, coordinates, catalogs, errors, classification) follow 
 | `GET` | `/v1/c2/incidents/{incidentId}/operations-snapshot` | `c2.view` | Operations snapshot (ICD-002 §4, unchanged). |
 | `POST` | `/v1/incidents/{incidentId}/simulated-participations` | `simulation.manage` (scope `E`) | Create a simulated participation (FR-513 AC 3, AC 5; ADR-0011 §4). |
 | `PUT` | `/v1/incidents/{incidentId}/coverage-settings` | `incidents.settings.edit` | Change the incident's coverage settings (FR-612, NFR-402). Added in v0.2. |
-| `POST` | `/v1/participations/{participationId}/state` | `simulation.manage` (scope `E`) for simulated participations; `scan.operate` on an owned participation (planned, mobile sprint) | Change the participation state (FR-307 subset). |
+| `POST` | `/v1/participations/{participationId}/state` | `simulation.manage` (scope `E`) for simulated participations; `scan.operate` on an owned participation (active since v0.7, §1.21) | Change the participation state (FR-307 subset). |
 | `GET` | `/v1/incidents` | `incidents.view` | Incident list (FR-216). v0.4, §1.8. |
 | `GET` | `/v1/incidents/{incidentId}` | `incidents.view` | One incident (FR-216 AC 2; lookup by `realtime-gateway`, ICD-002 §2.2 rule 3). v0.4. |
 | `PATCH` | `/v1/incidents/{incidentId}` | `incidents.edit` | Edit name, type, sensitivity (FR-204). v0.4. |
@@ -75,6 +76,9 @@ Common conventions (time, coordinates, catalogs, errors, classification) follow 
 | `POST` | `/v1/assignments/{assignmentId}/cancel` | `tasks.manage` | Cancel an assignment (FR-410 reassignment). v0.5. |
 | `POST` | `/v1/assignments/{assignmentId}/response` | `tasks.respond` (mobile sprint); `simulation.manage` (scope `E`) for a simulated respondent | Accept or reject (FR-404). v0.5. |
 | `POST` | `/v1/assignments/{assignmentId}/outcome` | `tasks.respond` (mobile sprint); `simulation.manage` (scope `E`) for a simulated respondent | Report the outcome (FR-408). v0.5. |
+| `GET` | `/v1/field/incidents` | `incidents.join` | Field incident list with the caller's active participation (FR-301). v0.7, §1.21. |
+| `POST` | `/v1/incidents/{incidentId}/participations` | `incidents.join` | Join request by the calling user (FR-302, FR-303, FR-305). v0.7, §1.21. |
+| `GET` | `/v1/field/participations/{participationId}` | `incidents.join` on an owned participation | The caller's participation with its field context (FR-306, FR-406 subset). v0.7, §1.21. |
 | `GET` | `/v1/incidents/{incidentId}/alerts?state=` | `c2.view` | Alerts of the incident; `subject-found` only with `alerts.subjectfound.receive` (FR-801, FR-809). v0.6, §1.18. |
 | `POST` | `/v1/alerts/{alertId}/acknowledge` | `alerts.acknowledge` | Acknowledge a Critical alert (FR-802). v0.6. |
 | `POST` | `/v1/alerts/{alertId}/handle` | `alerts.acknowledge` | Mark a Warning or a Critical finding handled (FR-803, FR-810). v0.6. |
@@ -565,6 +569,55 @@ Every alert change appends its log entry (§6) and publishes `alert-upserted` (�
 Delivery status: `operations` consumes `sar.telemetry.downlink-acknowledged.v1` (§2.14) and sets `delivered` for every message up to `throughSeq`, and `acknowledged` for every id in `userAcknowledgedMessageIds`. A broadcast recipient status change publishes `broadcast-upserted`.
 
 
+### 1.21 User Participation for Field Clients (v0.7, ADR-0026)
+
+The owner of a participation is the user whose `sub` created it (`Participation` keeps `userId`, already carried by `participation-upserted`, §2.3). "Owned" below means: `userId` equals the caller's `sub`. Everything a user participation does after joining uses the existing paths: uploads and priority events through ICD-001 (owner check of ICD-001 §2.3 rule 1), the downlink (§1.20), and the field hub (ICD-001 §4.4).
+
+**`GET /v1/field/incidents`** (`incidents.join`) → `200 { items: FieldIncident[] }`, open incidents only (FR-301 AC 1), ordered by `openedAt` descending.
+
+| Field | Type | Req. | Class | Description |
+|---|---|---|---|---|
+| `incidentId` | uuid | Yes | Int | |
+| `name` | string | Yes | Pers | As `IncidentSummary.name`. |
+| `type` | string | Yes | Int | Incident type code (FR-203). |
+| `mode` | string | Yes | Int | `exercise` or `real` (FR-301 AC 3). |
+| `acceptingJoins` | boolean | Yes | Int | False while `subStatus = demobilizing` or after an incident-wide disconnect (FR-301 AC 2). |
+| `openedAt` | time | Yes | Int | |
+| `myParticipation` | `{ participationId, state, version }` | Optional | Int | The caller's non-terminal participation in this incident, if any (lets a client resume after a restart). |
+
+**`POST /v1/incidents/{incidentId}/participations`** (`incidents.join`). Request `JoinRequest`:
+
+| Field | Type | Req. | Class | Description |
+|---|---|---|---|---|
+| `requestId` | uuid | Yes | Int | Idempotency key; a repeated `requestId` of the same user returns the original result. |
+| `dataNoticeAcceptedAt` | time | Yes | Int | When the user accepted the data notice (FR-303 AC 1–2); stored with the participation. |
+| `batteryPctAtJoin` | number (0–100) | Optional | Int | As §1.3 (FR-304 AC 4, `low-battery-at-join` Warning). |
+
+Processing:
+1. `userId` = caller `sub`; `displayName` and `trustLevel` from the identity read model (ICD-005 §3); `qualifications` = the user's **non-sensitive** qualification codes only (FR-1003); `isSimulated = false`.
+2. State `joined` for `trained` and `tl-qualified`, `pending-approval` for `casual` (FR-305 AC 1–2), exactly as §1.3 for simulated participations; the same events, log entry (`participation-created`), Info alerts, and Warnings follow.
+3. Rejections, in this order: `404 incident.not-found`; `422 incident.not-open`; `422 incident.not-accepting-joins` (FR-211 AC 3, FR-1008 AC 5); `409 participation.already-active` when the user has a non-terminal participation in any incident (FR-302 AC 1); `403 participation.rejoin-not-allowed` when the user was removed from this incident (FR-319 AC 5). A user whose earlier participation here ended by check-out may join again as a new participation (FR-320).
+4. Response `201 Created`: `Participation` (§1.5), `Location: /v1/field/participations/{participationId}`.
+
+**`GET /v1/field/participations/{participationId}`** (owned; otherwise `404 participation.not-found`, so existence is not revealed) → `200 FieldParticipationView`:
+
+| Field | Type | Req. | Class | Description |
+|---|---|---|---|---|
+| `participation` | `Participation` | Yes | — | §1.5. |
+| `incident` | `{ incidentId, name, mode, subStatus?, searchArea, searchAreaShape }` | Yes | Pers (name, searchArea), rest Int | As `IncidentSummary` fields. |
+| `team` | `{ teamId, name, isLeader }` | Optional | Int (name Pers) | The participation's team; `isLeader` when it is the Team Leader. |
+| `assignment` | `{ assignmentId, taskId, taskName, geometry, sweepWidthM, instructions?, state }` | Optional | geometry and instructions Pers, rest Int | The current assignment of the participation or of its team (ADR-0024), for the field map (FR-406 subset). |
+| `fieldDataAvailable` | boolean | Yes | Int | False after an incident-wide disconnect, removal, or block: `incident`, `team`, and `assignment` then hold only what FR-1008 AC 3 allows (`incident.incidentId` and `mode`; no search area, team, or assignment). |
+
+**Owned state change.** `POST /v1/participations/{participationId}/state` (§1.4) accepts an owned participation with `scan.operate`; the allowed transitions are those of §1.4. `joined` → `scanning` is rejected for a participation without a team when its trust level is `casual` (existing v0.5 rule).
+
+**Rules:**
+5. Cancelling a pending request and checking out use the existing `check-out` priority event (ICD-001 §3.2, FR-317 AC 1); no new endpoint.
+6. When a `check-out` priority event ends a participation (user or simulated), `operations` enqueues a `check-out-confirmed` downlink message (ICD-001 §4.2, `requiresAck = false`, payload `{ eventId }`) in the same transaction (FR-317 AC 4).
+7. A Team Leader's field actions (FR-305 AC 4, FR-316, FR-405) are not part of v0.7.
+
+New reason codes: `participation.already-active` (409), `participation.rejoin-not-allowed` (403). Both are added to the i18n code catalog.
+
 ---
 
 ## 2. Bus Events
@@ -706,7 +759,7 @@ Subject: `sar.operations.downlink-enqueued.<incidentId>`. `telemetry` stores mes
 ---
 
 ## 4. Planned (later revisions, DD-4b)
-Telemetry settings changes; Team Leader distribution of a team's task (FR-405) and Team Leader approval into the team (FR-305 AC 4); wiring `tl-qualification-revoked` to identity events (ADR-0025 rule 11); user participation flows (join, approval, check-out by the user, removal, accountability marking); changing the primary reference point; exports.
+Telemetry settings changes; Team Leader distribution of a team's task (FR-405) and Team Leader approval into the team (FR-305 AC 4); wiring `tl-qualification-revoked` to identity events (ADR-0025 rule 11); user participation flows beyond v0.7 §1.21 (Team Leader approval and distribution, user-facing removal notices beyond the downlink); changing the primary reference point; exports.
 
 ## 5. Open Points
 

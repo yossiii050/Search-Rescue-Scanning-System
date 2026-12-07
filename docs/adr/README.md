@@ -31,7 +31,7 @@ Format: Context, Options, Decision, Consequences, Status. One file per decision:
 | [0023](0023-runtime-database-roles.md) | Runtime database roles (resolves OQ-032) | Accepted | 2026-11-27 |
 | [0024](0024-teams-and-tasking-model.md) | Teams and tasking model | Proposed (architect on PO delegation) | 2026-11-28 |
 | [0025](0025-alerts-and-priority-channel.md) | Alerts, priority channel, and field delivery (closes DD-4b) | Proposed (architect on PO delegation) | 2026-12-03 |
-| [0026](0026-interim-web-field-client.md) | Interim web field client (`apps/field-web`), foreground only | Proposed (architect on PO delegation) | 2026-12-07 |
+| [0026](0026-interim-web-field-client.md) | Interim web field client (`apps/field-web`), foreground only | Accepted (amended 2026-12-07) | 2026-12-07 |
 
 ## Deferred Decisions
 
