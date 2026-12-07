@@ -1,0 +1,17 @@
+{
+  "appName": "SAR שטח",
+  "language": {
+    "label": "שפה"
+  },
+  "screens": {
+    "signIn": { "title": "כניסה" },
+    "incidents": { "title": "אירועים" },
+    "join": { "title": "בקשת הצטרפות" },
+    "waiting": { "title": "ממתין לאישור" },
+    "readiness": { "title": "בדיקת מוכנות" },
+    "field": { "title": "בשטח" },
+    "criticalMessage": { "title": "הודעה קריטית" },
+    "disconnected": { "title": "נותקת מהאירוע" },
+    "checkedOut": { "title": "יצאת מהאירוע" }
+  }
+}

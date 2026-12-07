@@ -1,6 +1,6 @@
 // i18n checks (conventions c2-web.md A23 and A24):
 //   - all languages have the same namespaces and keys
-//   - keys used in source (`t('namespace:key')`) exist, and defined keys are used (codes is dynamic)
+//   - keys used in source (`t('namespace:key')`) exist, and defined keys are used (codes and field-codes are dynamic)
 //   - every code in the contracts has a translation in every language
 
 import { readFileSync, readdirSync, statSync } from 'node:fs';
@@ -31,7 +31,8 @@ function sourceFiles(dir) {
 }
 
 const locales = loadLocales(join(pkgRoot, 'locales'));
-const referenced = [join(repoRoot, 'apps', 'c2-web', 'src')]
+const referenced = ['c2-web', 'field-web']
+  .map((app) => join(repoRoot, 'apps', app, 'src'))
   .flatMap((dir) => (statSync(dir, { throwIfNoEntry: false }) ? sourceFiles(dir) : []))
   .flatMap((file) => extractKeys(readFileSync(file, 'utf8')));
 

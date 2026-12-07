@@ -21,7 +21,7 @@ export const languages: readonly LanguageInfo[] = [
   }
 ];
 
-export const namespaces: readonly string[] = ["administration","alerts","app-shell","auth","codes","common","event-log","incidents","map-rendering","panels","tasks","teams"];
+export const namespaces: readonly string[] = ["administration","alerts","app-shell","auth","codes","common","event-log","field-codes","field-ui","incidents","map-rendering","panels","tasks","teams"];
 
 export const resources: Record<string, Record<string, Record<string, unknown>>> = {
   "en": {
@@ -960,6 +960,47 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       "errors": {
         "textRequired": "Entry text is required.",
         "locationInvalid": "Enter valid latitude (-90 to 90) and longitude (-180 to 180)."
+      }
+    },
+    "field-codes": {
+      "participationState": {
+        "pending-approval": "Waiting for approval",
+        "joined": "Joined"
+      }
+    },
+    "field-ui": {
+      "appName": "SAR Field",
+      "language": {
+        "label": "Language"
+      },
+      "screens": {
+        "signIn": {
+          "title": "Sign in"
+        },
+        "incidents": {
+          "title": "Incidents"
+        },
+        "join": {
+          "title": "Request to join"
+        },
+        "waiting": {
+          "title": "Waiting for approval"
+        },
+        "readiness": {
+          "title": "Readiness check"
+        },
+        "field": {
+          "title": "In the field"
+        },
+        "criticalMessage": {
+          "title": "Critical message"
+        },
+        "disconnected": {
+          "title": "Disconnected from the incident"
+        },
+        "checkedOut": {
+          "title": "Checked out"
+        }
       }
     },
     "incidents": {
@@ -2390,6 +2431,47 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       "errors": {
         "textRequired": "יש להזין תוכן לרשומה.",
         "locationInvalid": "יש להזין קו רוחב (90- עד 90) וקו אורך (180- עד 180) תקינים."
+      }
+    },
+    "field-codes": {
+      "participationState": {
+        "pending-approval": "ממתין לאישור",
+        "joined": "הצטרפת"
+      }
+    },
+    "field-ui": {
+      "appName": "SAR שטח",
+      "language": {
+        "label": "שפה"
+      },
+      "screens": {
+        "signIn": {
+          "title": "כניסה"
+        },
+        "incidents": {
+          "title": "אירועים"
+        },
+        "join": {
+          "title": "בקשת הצטרפות"
+        },
+        "waiting": {
+          "title": "ממתין לאישור"
+        },
+        "readiness": {
+          "title": "בדיקת מוכנות"
+        },
+        "field": {
+          "title": "בשטח"
+        },
+        "criticalMessage": {
+          "title": "הודעה קריטית"
+        },
+        "disconnected": {
+          "title": "נותקת מהאירוע"
+        },
+        "checkedOut": {
+          "title": "יצאת מהאירוע"
+        }
       }
     },
     "incidents": {

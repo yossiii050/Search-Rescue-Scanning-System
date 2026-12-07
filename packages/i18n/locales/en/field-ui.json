@@ -1,0 +1,17 @@
+{
+  "appName": "SAR Field",
+  "language": {
+    "label": "Language"
+  },
+  "screens": {
+    "signIn": { "title": "Sign in" },
+    "incidents": { "title": "Incidents" },
+    "join": { "title": "Request to join" },
+    "waiting": { "title": "Waiting for approval" },
+    "readiness": { "title": "Readiness check" },
+    "field": { "title": "In the field" },
+    "criticalMessage": { "title": "Critical message" },
+    "disconnected": { "title": "Disconnected from the incident" },
+    "checkedOut": { "title": "Checked out" }
+  }
+}
