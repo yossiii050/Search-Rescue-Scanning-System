@@ -1,0 +1,17 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": ["scripts/*.{ts,mjs}", "src/core/index.ts", "src/map/index.ts", "src/ui/index.ts"],
+  "project": ["src/**/*.{ts,tsx}", "scripts/*.{ts,mjs}"],
+  "ignoreDependencies": [
+    "@fontsource/heebo",
+    "@microsoft/signalr",
+    "@sar/contracts",
+    "@tabler/icons-react",
+    "ajv",
+    "ajv-formats",
+    "fake-indexeddb",
+    "maplibre-gl",
+    "oidc-client-ts",
+    "zustand"
+  ]
+}

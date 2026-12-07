@@ -1,0 +1,74 @@
+@import url('@fontsource/heebo/400.css');
+@import url('@fontsource/heebo/500.css');
+@import url('@fontsource/heebo/600.css');
+@import url('./tokens.css');
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--color-bg);
+
+  /* Phones: nothing may widen the page, and the page never rubber-bands over the map. */
+  overflow-inline: clip;
+  overscroll-behavior: none;
+  text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  margin: 0;
+  min-block-size: 100vb;
+  overflow-inline: clip;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-body);
+  line-height: 1.5;
+}
+
+/* The visible height on phones, not the height with the browser toolbar hidden. */
+@supports (min-block-size: 100dvb) {
+  body {
+    min-block-size: 100dvb;
+  }
+}
+
+/* iOS Safari zooms the page when a field below 16px gets focus and does not zoom back. */
+@media (pointer: coarse) {
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']),
+  select,
+  textarea {
+    font-size: max(1rem, 16px);
+  }
+}
+
+button,
+select {
+  font: inherit;
+  user-select: none;
+  /* stylelint-disable-next-line property-no-vendor-prefix -- Safari on iOS still needs the prefix */
+  -webkit-user-select: none;
+}
+
+a {
+  color: var(--color-accent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
