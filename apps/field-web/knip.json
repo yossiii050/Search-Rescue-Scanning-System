@@ -10,7 +10,6 @@
   "project": ["src/**/*.{ts,tsx}", "scripts/*.{ts,mjs}"],
   "ignoreDependencies": [
     "@fontsource/heebo",
-    "@microsoft/signalr",
     "@tabler/icons-react",
     "ajv-formats",
     "fake-indexeddb",
