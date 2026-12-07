@@ -309,6 +309,19 @@ A new dependency that the UI lane needs (for example `@fontsource/heebo`, `@tabl
 
 Sprint 7 §8.1 applies unchanged, with `sprint-07` replaced by `sprint-08`, S7 task IDs by S8 IDs, and the OQ ranges of the table above. In short: start brief, own branch only, reviewer checklist before each push, local checks (`npm run format:check && npm run lint && npm test && npm run build`; `dotnet build && dotnet test` only if a .NET project is touched; no Sprint 8 task plans to), never push to `main`, never stop to ask (record an open question with an interim choice), short end report with screenshots and at most five "What to check" steps.
 
+**End report (both lanes and the autopilot, Product Owner request 2026-12-07):** in addition to Sprint 7 §8.1 rule 8, the final report is written **in simple, clear Hebrew** (what was built, what works, what does not, what to check, in plain words without jargon) and includes **screenshots**: every field screen in Hebrew and English at 393 × 852, saved under `docs/design/screenshots/s8/` and embedded in the PR description. The report is posted as the first section of each lane PR and sent as the last chat message.
+
+### 8.3 Autopilot mode (one orchestrator, Product Owner decision 2026-12-07)
+
+The Product Owner gave the sprint a free hand. Instead of starting two tools by hand, one Claude Code session (in T3 Code) may run the whole sprint as an **orchestrator**:
+
+1. It runs the Claude Code lane itself, in order (§8 table), on `sprint-08/claude-code`.
+2. When S8-01 and S8-02 are pushed (the gate), it starts the UI lane itself as a subagent in its own git worktree on `sprint-08/antigravity` (the branch keeps this name whichever agent runs it), created from the gate `<sha>`, with the Antigravity brief of §8.2 as its instructions. No Product Owner action is needed at the gate; the gate report goes into the final report instead.
+3. **Models:** the orchestrator picks the model per piece of work: the strongest model for contract-bound core logic (S8-02 to S8-06) and for reviews; a fast model for housekeeping (S8-00), runbooks, and screenshot runs; a balanced model for the UI tasks. It records which model did which task in the report.
+4. **Parallel work:** the core lane and the UI lane run in parallel after the gate. Inside a lane, tasks run in order. Extra helper subagents are allowed only read-only (reviews with the `reviewer` subagent, test writing with the `qa` subagent in the lane's own worktree), so two writers never touch the same files (§8 ownership table still applies).
+5. Everything else of §8.1 applies: no waiting for approval, open questions with interim choices, local checks, reviewer checklist before each push, never push to `main`, never merge. It ends with the two lane PRs (S8-14) and the Hebrew end report with screenshots.
+6. If a usage limit or an error stops the run, the orchestrator writes a short "where I stopped" note (task, branch, last commit, next step) as a comment on the planning PR, so a new session can continue from it.
+
 ### 8.2 Lane briefs (paste into T3 Code)
 
 **Claude Code brief:**
