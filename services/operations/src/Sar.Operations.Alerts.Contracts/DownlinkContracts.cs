@@ -46,6 +46,8 @@ public interface IDownlink
 {
     /// <summary>Queues a <c>field-notification</c> for a participation (FR-310, FR-313, FR-314, FR-318, FR-412).</summary>
     Task NotifyAsync(DbContext unitOfWork, FieldNotification notification, DateTimeOffset now, CancellationToken cancellationToken);
+
+    Task CheckOutConfirmedAsync(DbContext unitOfWork, Guid incidentId, Guid participationId, Guid eventId, DateTimeOffset now, CancellationToken cancellationToken);
 }
 
 /// <summary>Outcome of a broadcast use case: the broadcast, or a rejection with status and reason code (ICD-004 section 1.19).</summary>

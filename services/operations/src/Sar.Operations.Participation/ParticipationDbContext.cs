@@ -16,6 +16,8 @@ internal sealed class ParticipationDbContext(DbContextOptions<ParticipationDbCon
     /// <summary>Field notifications of the unit of work in progress (ICD-004 section 1.20); queued in the same transaction when it commits, then cleared.</summary>
     public List<FieldNotification> PendingNotifications { get; } = [];
 
+    public List<(Guid IncidentId, Guid ParticipationId, Guid EventId)> PendingCheckOutConfirmations { get; } = [];
+
     public DbSet<ParticipationRecord> Participations => Set<ParticipationRecord>();
 
     public DbSet<TeamRecord> Teams => Set<TeamRecord>();
@@ -32,6 +34,8 @@ internal sealed class ParticipationDbContext(DbContextOptions<ParticipationDbCon
             e.HasKey(x => x.Id);
             e.Property(x => x.Id).HasColumnName("id");
             e.Property(x => x.IncidentId).HasColumnName("incident_id");
+            e.Property(x => x.UserId).HasColumnName("user_id");
+            e.Property(x => x.DataNoticeAcceptedAt).HasColumnName("data_notice_accepted_at");
             e.Property(x => x.RequestId).HasColumnName("request_id");
             e.Property(x => x.DisplayName).HasColumnName("display_name").HasMaxLength(200);
             e.Property(x => x.State).HasColumnName("state").HasMaxLength(64);
@@ -59,6 +63,8 @@ internal sealed class ParticipationDbContext(DbContextOptions<ParticipationDbCon
                         v => JsonSerializer.Serialize(v, ContractJson.Options).GetHashCode(StringComparison.Ordinal),
                         v => JsonSerializer.Deserialize<List<CollectionWindow>>(JsonSerializer.Serialize(v, ContractJson.Options), ContractJson.Options)!));
             e.HasIndex(x => new { x.IncidentId, x.RequestId }).IsUnique(); // the idempotency key is per incident
+            e.HasIndex(x => new { x.UserId, x.RequestId }, "ux_participations_user_request").IsUnique()
+                .HasFilter("user_id IS NOT NULL"); // user join idempotency spans incident retries
             e.HasIndex(x => x.IncidentId);
             // ADR-0025 rule 19: at most one live holder of incident-commander per incident.
             // The filter lists the terminal states of ParticipationStates (a new terminal state needs a new migration).

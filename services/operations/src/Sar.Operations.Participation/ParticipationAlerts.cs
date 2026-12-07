@@ -106,6 +106,13 @@ internal sealed class ParticipationAlerts
         {
             await downlink.NotifyAsync(db, notification, now, cancellationToken).ConfigureAwait(false);
         }
+
+        var confirmations = db.PendingCheckOutConfirmations.ToArray();
+        db.PendingCheckOutConfirmations.Clear();
+        foreach (var confirmation in confirmations)
+        {
+            await downlink.CheckOutConfirmedAsync(db, confirmation.IncidentId, confirmation.ParticipationId, confirmation.EventId, now, cancellationToken).ConfigureAwait(false);
+        }
     }
 
     private static async Task RaiseForParticipationAsync(

@@ -294,7 +294,7 @@ paths:
         Allowed transitions (FR-307 AC 1 subset): `joined` and `scanning` in both directions,
         `scanning` and `paused` in both directions, any non-terminal state to `checked-out`;
         `checked-out` is terminal. Requires `simulation.manage` with Exercise scope for simulated
-        participations; `scan.operate` on an owned participation is planned for the mobile sprint.
+        participations; `scan.operate` on an owned participation (ICD-004 section 1.21).
       parameters:
         - name: participationId
           in: path
@@ -2523,6 +2523,114 @@ paths:
               schema:
                 $ref: ../schemas/common.schema.json#/$defs/Problem
 
+  /v1/field/incidents:
+    get:
+      tags: [Participations]
+      operationId: listFieldIncidents
+      summary: List incidents available to the field user
+      description: Open incidents ordered by openedAt descending. Requires incidents.join.
+      responses:
+        '200':
+          description: Field incident list.
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/operations.schema.json#/$defs/FieldIncidentPage
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /v1/incidents/{incidentId}/participations:
+    post:
+      tags: [Participations]
+      operationId: joinIncident
+      summary: Request to join an incident
+      description: Creates an owned field participation. Requires incidents.join.
+      parameters:
+        - name: incidentId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/operations.schema.json#/$defs/JoinRequest
+      responses:
+        '201':
+          description: Participation created.
+          headers:
+            Location:
+              schema:
+                type: string
+                x-classification: Internal
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/operations.schema.json#/$defs/Participation
+        '400':
+          description: Malformed request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: 'Rejoining after removal is forbidden (`participation.rejoin-not-allowed`).'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '404':
+          description: 'Incident not found (`incident.not-found`).'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '409':
+          description: 'The user has an active participation (`participation.already-active`).'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '422':
+          description: 'Incident is closed or is not accepting joins.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+  /v1/field/participations/{participationId}:
+    get:
+      tags: [Participations]
+      operationId: getFieldParticipation
+      summary: Read an owned participation and field context
+      description: Returns 404 for missing or non-owned participations to avoid revealing their existence.
+      parameters:
+        - name: participationId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+      responses:
+        '200':
+          description: Field participation view.
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/operations.schema.json#/$defs/FieldParticipationView
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: 'Participation not found (`participation.not-found`).'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
 components:
   securitySchemes:
     bearerAuth:
