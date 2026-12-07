@@ -54,6 +54,7 @@ A throwaway page ([`spikes/searcher-web-prototype/`](../../spikes/searcher-web-p
 | 3 | Confirm that a service-worker notification appears (test button) | Evidence gap | Proposed |
 | 4 | Repeat the run on the Android reference phone (Chrome) | Android may allow more in a PWA | Proposed |
 | 5 | Verify the C2 phone fixes on the real iPhone | Finding 6 | Proposed |
-| 6 | Decide whether a foreground-only web searcher is wanted at all | Product question, recorded as [OQ-062](../open-questions.md) | Open |
+| 6 | Run the new coverage lab (standing 1 min, walking 3 to 5 min) and use its report to tune accuracy and speed rules and the sampling interval | Prototype updated 2026-12-07; first reading from a synthetic test: with about 5 m noise at 1 fix/s, most segments exceed the 10 km/h on-foot threshold, so the per-segment speed rule is noise-dominated (to be confirmed with real data) | Proposed |
+| 7 | Decide whether a foreground-only web searcher is wanted at all | Product question, recorded as [OQ-062](../open-questions.md) | Open |
 
 The prototype code is never reused in the product (spikes rule).

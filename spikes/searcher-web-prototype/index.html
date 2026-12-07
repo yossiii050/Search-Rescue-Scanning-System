@@ -243,6 +243,7 @@
       }
 
       // ---------- 1. GPS ----------
+      let gpsOpts = { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 };
       let watchId = null,
         fixes = 0,
         lastFixAt = 0,
@@ -281,6 +282,7 @@
         watchId = navigator.geolocation.watchPosition(
           (p) => {
             const now = Date.now();
+            if (window.labOnFix) window.labOnFix(p);
             if (lastFixAt) maxGapMs = Math.max(maxGapMs, now - lastFixAt);
             if (lastFixAt && now - lastFixAt > 15000 && document.visibilityState === 'visible')
               log(`פער GPS של ${Math.round((now - lastFixAt) / 1000)} שנ׳ בזמן שהדף גלוי`);
@@ -319,7 +321,7 @@
               }[e.code] || e.message;
             set('gps', e.code === 3 ? 'warn' : 'bad', why);
           },
-          { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 },
+          gpsOpts,
         );
       }
       function stopGps() {
@@ -719,6 +721,7 @@
             ),
             data,
             gpsTrackSample: gpsTrack.slice(-30),
+            coverageLab: window.labReport ? window.labReport() : null,
             log: logLines.slice(-80),
           },
           null,
@@ -747,5 +750,6 @@
       summary();
       log('נטען. ' + (isSecureContext ? 'HTTPS תקין' : 'אזהרה: לא HTTPS'));
     </script>
+    <script src="lab.js"></script>
   </body>
 </html>

@@ -1,6 +1,6 @@
 // Prototype service worker: caches the shell so the page opens offline.
-const CACHE = 'searcher-proto-v1';
-const SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
+const CACHE = 'searcher-proto-v2';
+const SHELL = ['./', './index.html', './lab.js', './manifest.webmanifest', './icon.svg'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)));
   self.skipWaiting();
