@@ -530,6 +530,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         },
         "participation": {
           "not-found": "Participation not found",
+          "already-active": "You already have an active participation in an incident",
+          "rejoin-not-allowed": "You cannot rejoin an incident after being removed",
           "transition-not-allowed": "Participation state transition is not allowed",
           "not-pending": "Participant is not pending approval",
           "terminal": "Participant has already ended participation",
@@ -1967,7 +1969,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "already-accounted-for": "המשתתף כבר סומן כנמצא בבטחה",
           "not-approved": "המשתתף טרם אושר",
           "casual-must-stay-in-team": "לא ניתן להוציא משתתף מזדמן מצוות בזמן סריקה או השהיה",
-          "appointment-taken": "המינוי כבר מוחזק על ידי משתתף אחר"
+          "appointment-taken": "המינוי כבר מוחזק על ידי משתתף אחר",
+          "already-active": "כבר יש לך השתתפות פעילה באירוע",
+          "rejoin-not-allowed": "לא ניתן להצטרף מחדש לאירוע לאחר שהוסרת ממנו"
         },
         "photo": {
           "not-found": "התמונה לא נמצאה",
