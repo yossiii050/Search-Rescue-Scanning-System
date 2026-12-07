@@ -12,9 +12,10 @@ import type { ParticipationState } from '../codes';
 
 /*
  * The one port through which the core reaches the server (ADR-0026 rule 5). The ICD-001 operations use the
- * generated contract types of `packages/contracts`. The user participation operations of ICD-004 v0.7 §1.21 have
- * no generated types yet (S8-09 adds them): their app-local types below follow §1.21 field by field and are marked
- * `provisional: OQ-065`. S8-12 adds `HttpFieldGateway` on the generated `packages/api-client`.
+ * generated contract types of `packages/contracts`. The user participation operations of ICD-004 v0.7 §1.21 keep
+ * their app-local types below (the store shapes rest on them); they match the generated ones of S8-09 field by field,
+ * and `HttpFieldGateway` (S8-12, on the generated `packages/api-client`) maps between the two. The OQ-065 marks
+ * record where they came from.
  */
 
 /** A WGS 84 position `[lon, lat]`. */
