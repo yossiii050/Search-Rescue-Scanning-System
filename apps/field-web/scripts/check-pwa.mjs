@@ -1,6 +1,7 @@
 // Installability check of the built app (S8-01 AC 3): serves dist/ with `vite preview`, opens it in WebKit with
 // an iPhone-like viewport (393 x 852), reads the served manifest, and asserts a registered, activated service
-// worker that reports its version, versions its cache, and serves the app offline.
+// worker that reports its version, versions its cache, and serves the app offline: after a reload, and cold (offline
+// right after the first visit, with no reload, so only the install precache can serve the hashed assets).
 //   npm run test:pwa -w @sar/field-web        (builds first; WebKit must be installed for playwright-core)
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
@@ -108,6 +109,42 @@ try {
     assert.ok(!version.includes('__APP_VERSION__'));
     assert.deepEqual(answer.caches, [`sar-field-${version}`]);
   });
+
+  await check(
+    'a cold start offline right after the first visit works (install precache)',
+    async () => {
+      // Its own server and browser context: a fresh install, and the main server stays up for the next check.
+      const coldServer = await preview({ root, preview: { port: 0, host: '127.0.0.1' } });
+      const coldOrigin = coldServer.resolvedUrls?.local[0]?.replace(/\/$/, '');
+      const coldContext = await browser.newContext(iphone);
+      try {
+        const coldPage = await coldContext.newPage();
+        await coldPage.goto(coldOrigin, { waitUntil: 'load' });
+        await coldPage.evaluate(async () => {
+          const registration = await navigator.serviceWorker.ready;
+          if (registration.active?.state !== 'activated')
+            await new Promise((resolve) =>
+              registration.active?.addEventListener('statechange', resolve, { once: true }),
+            );
+        });
+        const cached = await coldPage.evaluate(async () => {
+          const keys = await caches.keys();
+          const cache = await caches.open(keys[0]);
+          return (await cache.keys()).map((request) => new URL(request.url).pathname);
+        });
+        assert.ok(
+          cached.some((path) => /^\/assets\/.+\.js$/.test(path)),
+          `the hashed JS is precached: ${cached.join(', ')}`,
+        );
+        await coldServer.close();
+        await coldPage.goto(`${coldOrigin}/field`, { waitUntil: 'load' });
+        await coldPage.getByRole('heading', { level: 1 }).waitFor({ timeout: 10_000 });
+      } finally {
+        await coldContext.close();
+        await coldServer.close().catch(() => undefined);
+      }
+    },
+  );
 
   await check('the app is served again from the cache while offline', async () => {
     await page.reload({ waitUntil: 'load' }); // the worker now controls the page
