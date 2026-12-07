@@ -68,6 +68,9 @@ export function FieldMap({ className }: { className?: string }) {
   const followingRef = useRef(true);
   const [following, setFollowing] = useState(true);
   const [tilted, setTilted] = useState(false);
+  // Mirrors `tilted` (written only in `toggleTilt`) so a language-change remount can keep
+  // the current tilt without re-running the effect when the user toggles it.
+  const tiltedRef = useRef(false);
 
   const language = i18n.language;
   useEffect(() => {
@@ -82,6 +85,7 @@ export function FieldMap({ className }: { className?: string }) {
       style: buildFieldMapStyle({ language, color }),
       center: [...view.center],
       zoom: view.zoom,
+      pitch: tiltedRef.current ? TILT_PITCH : 0,
       attributionControl: { compact: true, customAttribution: MAP_ATTRIBUTION },
     });
     mapRef.current = map;
@@ -128,6 +132,7 @@ export function FieldMap({ className }: { className?: string }) {
   const toggleTilt = () => {
     const next = !tilted;
     setTilted(next);
+    tiltedRef.current = next;
     mapRef.current?.easeTo({ pitch: next ? TILT_PITCH : 0 });
   };
 
