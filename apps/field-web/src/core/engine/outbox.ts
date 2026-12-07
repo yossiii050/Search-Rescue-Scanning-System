@@ -7,6 +7,7 @@ import {
   reasonCodeOf,
 } from '../gateway/field-gateway';
 import { type Clock, type TimerHandle, toIso } from '../platform/clock';
+import type { KeyValueStorage } from '../platform/storage';
 import { createStore, type WritableStore } from '../store';
 import type { OutboxSnapshot, PriorityEventView } from '../types';
 import { backoffMs } from './retry';
@@ -29,16 +30,23 @@ interface Entry {
 export interface OutboxDeps {
   gateway: FieldGateway;
   clock: Clock;
+  storage: KeyValueStorage;
   random: () => number;
   /** Uploads the routine buffer; true when it is empty afterwards. */
   flushRoutine(): Promise<boolean>;
-  onDelivered(event: PriorityEvent): void;
+  onDelivered(event: PriorityEvent): void | Promise<void>;
   /** A non-retryable rejection: the event will not be sent again. */
-  onFailed(event: PriorityEvent, reasonCode: string): void;
+  onFailed(event: PriorityEvent, reasonCode: string): void | Promise<void>;
   onReachability(reached: boolean, reasonCode: string | null): void;
 }
 
 const RETRY_BASE_MS = 2000;
+const OUTBOX_KEY = 'priority.outbox';
+
+interface PersistedOutbox {
+  entries: Entry[];
+  views: PriorityEventView[];
+}
 
 export class PriorityOutbox {
   private entries: Entry[] = [];
@@ -46,6 +54,7 @@ export class PriorityOutbox {
   private running = false;
   private rerun = false;
   private timer: TimerHandle | undefined;
+  private writes: Promise<void> = Promise.resolve();
   private readonly writable: WritableStore<OutboxSnapshot> = createStore<OutboxSnapshot>({
     events: [],
   });
@@ -53,8 +62,21 @@ export class PriorityOutbox {
 
   constructor(private readonly deps: OutboxDeps) {}
 
+  async init(): Promise<void> {
+    const saved = await this.deps.storage.get<PersistedOutbox>(OUTBOX_KEY);
+    if (!saved) return;
+    this.entries = saved.entries;
+    this.views = saved.views;
+    this.publish();
+  }
+
   /** Keeps the event, shows it as pending, and sends it immediately. */
-  submit(event: PriorityEvent, options: { flushFirst?: boolean } = {}): void {
+  async submit(event: PriorityEvent, options: { flushFirst?: boolean } = {}): Promise<void> {
+    if (this.entries.some((entry) => entry.event.eventId === event.eventId)) {
+      await this.writes;
+      void this.run();
+      return;
+    }
     this.entries.push({
       event,
       flushFirst: options.flushFirst ?? false,
@@ -89,6 +111,7 @@ export class PriorityOutbox {
       });
       this.publish();
     }
+    await this.persist();
     void this.run();
   }
 
@@ -107,22 +130,25 @@ export class PriorityOutbox {
       ...v,
       details: [...v.details, { text, delivery: 'held', addedAt }],
     }));
+    void this.persist().catch(() => undefined);
     return true;
   }
 
   /** `priority-event-resolved` (FR-808, FR-807 AC 2). */
-  resolve(eventId: string, cause: string, at: string): void {
+  async resolve(eventId: string, cause: string, at: string): Promise<void> {
     this.updateView(eventId, (v) => ({ ...v, resolution: { cause, at } }));
+    await this.persist();
   }
 
   /** Empties the outbox (after a confirmed check-out). Undelivered events are kept. */
-  clearDelivered(): void {
+  async clearDelivered(): Promise<void> {
     const keep = new Set(
       this.entries.filter((e) => e.delivery === 'pending').map((e) => e.event.eventId),
     );
     this.entries = this.entries.filter((e) => keep.has(e.event.eventId));
     this.views = this.views.filter((v) => keep.has(v.eventId));
     this.publish();
+    await this.persist();
   }
 
   get pendingCount(): number {
@@ -158,23 +184,29 @@ export class PriorityOutbox {
   private async send(entry: Entry): Promise<void> {
     if (entry.flushFirst && !(await this.deps.flushRoutine())) {
       this.later(entry);
+      await this.persist();
       return;
     }
     try {
       await this.deps.gateway.sendPriorityEvent(entry.event);
-      entry.delivery = 'delivered';
-      this.deps.onReachability(true, null);
-      this.setDelivery(entry, 'delivered', null);
-      this.deps.onDelivered(entry.event);
     } catch (error) {
       this.deps.onReachability(error instanceof GatewayError, reasonCodeOf(error));
-      if (isRetryable(error)) this.later(entry);
-      else {
+      if (isRetryable(error)) {
+        this.later(entry);
+        await this.persist();
+      } else {
         entry.delivery = 'failed';
         this.setDelivery(entry, 'failed', reasonCodeOf(error));
-        this.deps.onFailed(entry.event, reasonCodeOf(error));
+        await this.persist();
+        await this.deps.onFailed(entry.event, reasonCodeOf(error));
       }
+      return;
     }
+    entry.delivery = 'delivered';
+    this.deps.onReachability(true, null);
+    this.setDelivery(entry, 'delivered', null);
+    await this.persist();
+    await this.deps.onDelivered(entry.event);
   }
 
   private later(entry: Entry): void {
@@ -226,5 +258,18 @@ export class PriorityOutbox {
 
   private publish(): void {
     this.writable.set({ events: [...this.views] });
+  }
+
+  private persist(): Promise<void> {
+    const write = this.writes
+      .catch(() => undefined)
+      .then(() =>
+        this.deps.storage.set(OUTBOX_KEY, {
+          entries: this.entries,
+          views: this.views,
+        } satisfies PersistedOutbox),
+      );
+    this.writes = write;
+    return write;
   }
 }

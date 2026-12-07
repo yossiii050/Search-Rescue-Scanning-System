@@ -31,7 +31,8 @@ import {
 } from './platform/clock';
 import { createMemoryDevice, type DeviceAdapters } from './platform/device';
 import { type BooleanSignal, createSettableSignal } from './platform/signals';
-import { createMemoryStorage, type KeyValueStorage } from './platform/storage';
+import { createPlatformStorage } from './platform/indexeddb-storage';
+import type { KeyValueStorage } from './platform/storage';
 import { createStore, readOnly } from './store';
 import type {
   CollectionSnapshot,
@@ -129,7 +130,7 @@ function mergeConfig(
 export function createCore(options: CreateCoreOptions): FieldCore {
   const gateway = options.gateway;
   const clock = options.clock ?? systemClock;
-  const storage = options.storage ?? createMemoryStorage();
+  const storage = options.storage ?? createPlatformStorage();
   const newId = options.newId ?? newUuid;
   const random = options.random ?? Math.random;
   const online = options.online ?? createSettableSignal(true);
@@ -221,7 +222,82 @@ export function createCore(options: CreateCoreOptions): FieldCore {
   let syncing = false;
   let refreshView = false;
   let pendingJoin: { incidentId: string; requestId: string } | null = null;
+  let collectionForbiddenFor: string | null = null;
   let disposed = false;
+  let cacheReady = false;
+  let cacheRestorePending = false;
+  let cacheSubscriptionsInstalled = false;
+  let cachedIncidents: IncidentsSnapshot | null = null;
+  let cachedParticipation: ParticipationSnapshot | null = null;
+  let cacheWrites: Promise<void> = Promise.resolve();
+
+  function persistCache(): Promise<void> {
+    if (!cacheReady) return Promise.resolve();
+    const values = [
+      { key: 'core.cache.incidents', value: incidents.getSnapshot() },
+      { key: 'core.cache.participation', value: participation.getSnapshot() },
+      {
+        key: 'core.cache.collectionPolicy',
+        value: {
+          mode: collection.getSnapshot().mode,
+          config: collection.getSnapshot().config,
+        },
+      },
+    ];
+    const write = cacheWrites.catch(() => undefined).then(() => storage.setMany(values));
+    cacheWrites = write;
+    return write;
+  }
+
+  function restoreCachedIncidentData(): void {
+    if (!cacheRestorePending) return;
+    cacheRestorePending = false;
+    const p = participation.getSnapshot();
+    if (downlink.store.getSnapshot().fieldDataAvailable && p.phase === 'participating') {
+      if (cachedParticipation?.phase === 'participating' && p.view.fieldDataAvailable) {
+        participation.set({ ...p, view: cachedParticipation.view });
+        if (cachedParticipation.view.fieldDataAvailable && cachedIncidents)
+          incidents.set(cachedIncidents);
+        else if (cachedIncidents)
+          incidents.set({
+            ...cachedIncidents,
+            items: cachedIncidents.items.filter(
+              (incident) => incident.incidentId !== p.view.incident.incidentId,
+            ),
+          });
+      }
+    } else if (p.phase === 'participating') {
+      if (cachedIncidents)
+        incidents.set({
+          ...cachedIncidents,
+          items: cachedIncidents.items.filter(
+            (incident) => incident.incidentId !== p.view.incident.incidentId,
+          ),
+        });
+    }
+    cacheReady = true;
+    installCachePersistence();
+    void persistCache().catch(() => undefined);
+  }
+
+  function installCachePersistence(): void {
+    if (cacheSubscriptionsInstalled) return;
+    cacheSubscriptionsInstalled = true;
+    let policyMode = collection.getSnapshot().mode;
+    let policyConfig = collection.getSnapshot().config;
+    unsubscribers.push(
+      incidents.subscribe(() => void persistCache().catch(() => undefined)),
+      participation.subscribe(() => void persistCache().catch(() => undefined)),
+      collection.subscribe(() => {
+        const snapshot = collection.getSnapshot();
+        if (snapshot.mode !== policyMode || snapshot.config !== policyConfig) {
+          policyMode = snapshot.mode;
+          policyConfig = snapshot.config;
+          void persistCache().catch(() => undefined);
+        }
+      }),
+    );
+  }
 
   const updateLink = () =>
     link.set({
@@ -266,8 +342,18 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     storage,
     newId,
     appVersion: options.appVersion ?? 'dev',
-    onResult: (result) => void downlink.process(result.downlink),
-    onForbidden: () => {
+    onResult: async (result) => {
+      await downlink.process(result.downlink);
+      restoreCachedIncidentData();
+    },
+    onForbidden: (participationId) => {
+      const p = current();
+      if (p?.view.participation.participationId === participationId) {
+        collectionForbiddenFor = participationId;
+        stopLocation();
+        collection.set({ ...collection.getSnapshot(), mode: 'stop' });
+        updateCollection();
+      }
       refreshView = true;
       void downlink.pull().catch(() => undefined);
     },
@@ -278,14 +364,15 @@ export function createCore(options: CreateCoreOptions): FieldCore {
   const outbox = new PriorityOutbox({
     gateway,
     clock,
+    storage,
     random,
     flushRoutine: async () => (await uplink.flush()) !== 'retry',
-    onFailed: (event, reasonCode) => {
+    onFailed: async (event, reasonCode) => {
       // OQ-094: a check-out of a participation the server already ended cannot be confirmed by it; end locally.
       if (event.type === 'check-out' && ENDED_REASONS.has(reasonCode))
-        checkOutConfirmed(event.eventId, nowIso());
+        await checkOutConfirmed(event.eventId, nowIso());
     },
-    onDelivered: (event) => {
+    onDelivered: async (event) => {
       const p = participation.getSnapshot();
       if (
         event.type === 'check-out' &&
@@ -294,6 +381,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
         p.checkOut.eventId === event.eventId
       )
         participation.set({ ...p, checkOut: { ...p.checkOut, delivered: true } });
+      await persistCache();
       // A sent event is a good moment to look at the downlink (resolution, confirmation).
       scheduleSync(1000);
     },
@@ -303,9 +391,10 @@ export function createCore(options: CreateCoreOptions): FieldCore {
   const downlink = new DownlinkProcessor({
     gateway,
     clock,
+    storage,
     handlers: {
       onCollection: applyCollection,
-      onPurge: purgeIncidentData,
+      onPurge: async (type, at) => purgeIncidentData(type, at),
       onCheckOutConfirmed: checkOutConfirmed,
       onResolved: (eventId, cause, at) => outbox.resolve(eventId, cause, at),
       onFieldNotification: () => {
@@ -315,14 +404,86 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     },
   });
 
-  const ready = uplink.init().then(updateLink);
+  const ready = (async () => {
+    await uplink.init();
+    await outbox.init();
+    const [savedIncidents, savedParticipation, savedPolicy] = await Promise.all([
+      storage.get<IncidentsSnapshot>('core.cache.incidents'),
+      storage.get<ParticipationSnapshot>('core.cache.participation'),
+      storage.get<{ mode: CollectionMode | null; config: FieldConfig | null }>(
+        'core.cache.collectionPolicy',
+      ),
+    ]);
+    cachedIncidents = savedIncidents ?? null;
+    cachedParticipation = savedParticipation ?? null;
+    if (savedPolicy)
+      collection.set({
+        ...collection.getSnapshot(),
+        mode: savedPolicy.mode,
+        config: savedPolicy.config,
+      });
+
+    if (savedParticipation?.phase === 'participating') {
+      const { view, ...progress } = savedParticipation;
+      participation.set({
+        ...progress,
+        phase: 'participating',
+        view: {
+          participation: view.participation,
+          incident: {
+            incidentId: view.incident.incidentId,
+            mode: view.incident.mode,
+          },
+          fieldDataAvailable: true,
+        },
+      });
+      updateCollection();
+      await downlink.restore(view.participation.participationId);
+      const downlinkState = downlink.store.getSnapshot();
+      if (!downlinkState.fieldDataAvailable)
+        await purgeIncidentData(
+          downlinkState.purge?.type ?? 'purge-incident-data',
+          downlinkState.purge?.at ?? nowIso(),
+        );
+      cacheRestorePending = true;
+      try {
+        await downlink.pull(); // ICD-001 §4.2 rule 3: purge before restoring cached incident details.
+        await downlink.sendAck();
+        restoreCachedIncidentData();
+        const active = current();
+        if (active?.view.fieldDataAvailable) {
+          try {
+            setView(await gateway.getParticipation(active.view.participation.participationId));
+          } catch (error) {
+            refreshView = true;
+            onReachability(error instanceof GatewayError, reasonCodeOf(error));
+          }
+        }
+      } catch (error) {
+        onReachability(error instanceof GatewayError, reasonCodeOf(error));
+      }
+      installCachePersistence();
+      if (current()) {
+        startLocation();
+        scheduleSync(syncIntervalMs());
+      }
+    } else {
+      if (savedIncidents) incidents.set(savedIncidents);
+      if (savedParticipation) participation.set(savedParticipation);
+      cacheReady = true;
+      installCachePersistence();
+      await persistCache();
+    }
+    await outbox.run();
+    updateLink();
+  })();
 
   // ---- helpers ------------------------------------------------------------------------------------------------
 
-  const current = () => {
+  function current() {
     const p = participation.getSnapshot();
     return p.phase === 'participating' ? p : null;
-  };
+  }
   // An expired session keeps its user for the commands that queue on the phone (FR-806 AC 2); server reads
   // (`refreshIncidents`, `join`) need a live session.
   // Signing in again from `expired` keeps that user for those commands until there is an outcome.
@@ -437,6 +598,11 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     config: DownlinkConfig | undefined,
   ): void {
     const snapshot = collection.getSnapshot();
+    const active = current();
+    const effectiveMode =
+      active && collectionForbiddenFor === active.view.participation.participationId
+        ? 'stop'
+        : mode;
     const nextConfig = config
       ? mergeConfig(snapshot.config, config, configVersion)
       : snapshot.config;
@@ -444,7 +610,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
       nextConfig !== null &&
       snapshot.accuracyM !== null &&
       snapshot.accuracyM > nextConfig.lowAccuracyThresholdM;
-    collection.set({ ...snapshot, mode, config: nextConfig, settling });
+    collection.set({ ...snapshot, mode: effectiveMode, config: nextConfig, settling });
     if (nextConfig) {
       const map = mapData.getSnapshot();
       const threshold = nextConfig.lowAccuracyThresholdM;
@@ -460,7 +626,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     updateCollection();
   }
 
-  function onSample(sample: LocationSample): void {
+  async function onSample(sample: LocationSample): Promise<void> {
     if (disposed || isHidden()) return; // a hidden page records nothing (ADR-0026 rule 7)
     lastSample = sample;
     const snapshot = collection.getSnapshot();
@@ -495,8 +661,16 @@ export function createCore(options: CreateCoreOptions): FieldCore {
       isCollecting(state) &&
       sample.deviceTime - lastReportAt >= config.samplingIntervalSec * 1000
     ) {
+      const previousReportAt = lastReportAt;
       lastReportAt = sample.deviceTime;
-      uplink.add(p.view.participation.participationId, sample);
+      try {
+        await uplink.add(p.view.participation.participationId, sample);
+      } catch {
+        if (lastReportAt === sample.deviceTime) lastReportAt = previousReportAt;
+        onReachability(false, 'storage.unavailable');
+        mapData.set(map);
+        return;
+      }
       const track = map.ownTrack;
       const segment = startNewSegment ? [] : (track.at(-1) ?? []);
       const previous = segment.at(-1);
@@ -540,7 +714,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     if (locationOn || !options.location) return;
     locationOn = true;
     options.location.start({
-      onSample,
+      onSample: (sample) => void onSample(sample).catch(() => undefined),
       onStatus: (status) => collection.set({ ...collection.getSnapshot(), location: status }),
     });
     options.location.setCollecting(isCollecting(collection.getSnapshot().state));
@@ -557,7 +731,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
    * Purge of cached incident data (FR-1008, FR-1009, FR-1012): the view, the map, and the incident's entry in the
    * incident list; own unsent reports stay in the buffer.
    */
-  function purgeIncidentData(type: string, at: string): void {
+  async function purgeIncidentData(type: string, at: string): Promise<void> {
     const p = current();
     if (p) {
       const incidentId = p.view.incident.incidentId;
@@ -583,9 +757,10 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     const map = mapData.getSnapshot();
     mapData.set({ ...emptyMap(map), ownPosition: map.ownPosition });
     refreshView = true;
+    await persistCache();
   }
 
-  function checkOutConfirmed(eventId: string | null, at: string): void {
+  async function checkOutConfirmed(eventId: string | null, at: string): Promise<void> {
     const p = current();
     if (!p || p.checkOut.status !== 'pending') return;
     if (eventId !== null && eventId !== p.checkOut.eventId) return;
@@ -607,15 +782,14 @@ export function createCore(options: CreateCoreOptions): FieldCore {
         unsentReports: uplink.count,
       },
     });
-    endParticipation();
+    await endParticipation();
   }
 
   /** After the confirmed check-out: no collection (FR-317 AC 5) and no cached incident data (FR-1009). */
-  function endParticipation(): void {
+  async function endParticipation(): Promise<void> {
     stopSync();
     stopLocation();
-    void downlink.sendAck().finally(() => downlink.reset(null));
-    outbox.clearDelivered();
+    await outbox.clearDelivered();
     lastReportAt = Number.NEGATIVE_INFINITY;
     startNewSegment = true;
     collection.set({
@@ -630,7 +804,9 @@ export function createCore(options: CreateCoreOptions): FieldCore {
       accuracyM: null,
       settling: false,
     });
+    incidents.set({ status: 'idle', items: [], reasonCode: null, loadedAt: null });
     mapData.set(emptyMap(mapData.getSnapshot()));
+    await persistCache();
   }
 
   // ---- sync loop: upload or pull every uploadIntervalSec ------------------------------------------------------
@@ -664,8 +840,10 @@ export function createCore(options: CreateCoreOptions): FieldCore {
       if (uplink.count > 0) success = (await uplink.flush()) !== 'retry';
       else {
         await downlink.pull();
+        restoreCachedIncidentData();
         onReachability(true, null);
       }
+      restoreCachedIncidentData();
       await downlink.sendAck();
       const state = current()?.view.participation.state;
       if (refreshView || state === 'pending-approval' || state === 'awaiting-team') {
@@ -703,6 +881,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
         onReachability(true, null);
         const latest = current();
         if (latest) setView({ ...latest.view, participation: next });
+        await persistCache();
         return ok;
       } catch (error) {
         onReachability(error instanceof GatewayError, reasonCodeOf(error));
@@ -765,8 +944,9 @@ export function createCore(options: CreateCoreOptions): FieldCore {
         delivered: false,
       },
     });
+    await persistCache();
     updateCollection(); // stops collection at once (FR-317)
-    outbox.submit(event, { flushFirst: true });
+    await outbox.submit(event, { flushFirst: true });
     return ok;
   }
 
@@ -811,23 +991,36 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     },
 
     async signOut() {
+      await ready;
       // FR-103 AC 2: no sign-out while participating; the UI asks to check out first.
       if (current()) return fail('session.check-out-first');
       session.set({ status: 'signed-out' });
       participation.set(browsing());
       incidents.set({ status: 'idle', items: [], reasonCode: null, loadedAt: null });
+      await persistCache();
       // Keycloak: also ends the identity provider's session, which may leave the page and come back.
       await sessionProvider.signOut();
       return ok;
     },
 
     async refreshIncidents() {
+      await ready;
       if (!signedIn()) return fail('command.not-allowed');
+      if (cacheRestorePending) {
+        try {
+          await downlink.pull();
+          restoreCachedIncidentData();
+        } catch (error) {
+          onReachability(error instanceof GatewayError, reasonCodeOf(error));
+          return fail(reasonCodeOf(error));
+        }
+      }
       incidents.set({ ...incidents.getSnapshot(), status: 'loading', reasonCode: null });
       try {
         const { items } = await gateway.listIncidents();
         onReachability(true, null);
         incidents.set({ status: 'ready', items, reasonCode: null, loadedAt: nowIso() });
+        await persistCache();
         return ok;
       } catch (error) {
         onReachability(error instanceof GatewayError, reasonCodeOf(error));
@@ -836,6 +1029,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
           status: 'error',
           reasonCode: reasonCodeOf(error),
         });
+        await persistCache();
         return fail(reasonCodeOf(error));
       }
     },
@@ -877,8 +1071,9 @@ export function createCore(options: CreateCoreOptions): FieldCore {
           ...(batteryPct === null ? {} : { batteryPctAtJoin: batteryPct }),
         });
         pendingJoin = null;
+        collectionForbiddenFor = null;
         onReachability(true, null);
-        downlink.reset(joined.participationId);
+        await downlink.reset(joined.participationId);
         participation.set({
           phase: 'participating',
           view: {
@@ -900,6 +1095,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
         }
         startLocation();
         scheduleSync(syncIntervalMs());
+        await persistCache();
         return ok;
       } catch (error) {
         onReachability(error instanceof GatewayError, reasonCodeOf(error));
@@ -945,6 +1141,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     },
 
     async startScan() {
+      await ready;
       const p = current();
       if (!p || p.view.participation.state !== 'joined' || p.checkOut.status !== 'none')
         return fail('command.not-allowed');
@@ -956,12 +1153,14 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     },
 
     async pause() {
+      await ready;
       const p = current();
       if (!p || p.view.participation.state !== 'scanning') return fail('command.not-allowed');
       return changeState('paused');
     },
 
     async resume() {
+      await ready;
       const p = current();
       if (!p || p.view.participation.state !== 'paused' || p.checkOut.status !== 'none')
         return fail('command.not-allowed');
@@ -985,7 +1184,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
         ...priorityBase(type),
         ...(text ? { payload: { text } } : {}),
       } as PriorityEvent;
-      outbox.submit(event);
+      await outbox.submit(event);
       return { ok: true, eventId: event.eventId };
     },
 
@@ -1013,7 +1212,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
         view.resolution
       )
         return fail('command.not-allowed');
-      outbox.submit({
+      await outbox.submit({
         ...priorityBase('false-alarm-cancel'),
         type: 'false-alarm-cancel',
         payload: { cancelsEventId: eventId },
@@ -1022,7 +1221,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     },
 
     async acknowledge(messageId) {
-      return downlink.acknowledge(messageId) ? ok : fail('command.not-allowed');
+      return (await downlink.acknowledge(messageId)) ? ok : fail('command.not-allowed');
     },
 
     dismissToast: (id) => downlink.dismissToast(id),

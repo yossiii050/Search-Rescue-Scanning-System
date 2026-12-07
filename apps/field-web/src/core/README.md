@@ -128,7 +128,11 @@ function StartScanButton() {
   services), `VITE_FIELD_OIDC_CLIENT_ID` (`field-web`), `VITE_FIELD_API_BASE_URL` (the edge, one value for the API,
   the field hub and `/v1/me`; unset: `http://localhost:5000` on the loopback, the page's own origin on `http`). `npm run test:keycloak -w @sar/field-web` drives WebKit through registration and
   sign-in against a running Compose stack (not part of `npm test`).
-- **Not yet:** IndexedDB persistence and reload survival (S8-04, S8-05).
+- **Local storage:** reports, stable source ID and next sequence, cached incidents and participation, collection
+  config, pending priority events, and the downlink checkpoint (contiguous sequence, gap-held messages, purge state,
+  takeover messages, toasts, and user acknowledgements) are stored in IndexedDB. The core requests persistent browser
+  storage when available, retries pending priority events after reload, and pulls the downlink before restoring cached
+  incident details. Own unsent reports remain buffered when incident data is purged.
 
 ## Gateway, fixture, and developer panel
 
