@@ -7,8 +7,9 @@ import type { DownlinkSnapshot, TakeoverMessage, ToastMessage } from '../types';
 
 /*
  * Downlink processing (ICD-001 §4.2 client rules, §4.3): messages are applied once each in `recipientSeq` order; a
- * gap holds the later messages and asks for a pull; purge-type messages of a response are applied before the others
- * (rule 2); an unknown type keeps its sequence and is shown generically (OQ-061). Delivery is acknowledged by
+ * gap holds the later messages and asks for a pull; purge-type messages are applied before the others (rule 2), also
+ * when they wait behind a gap (applied at once, once; their sequence is still acknowledged only when contiguous); an
+ * unknown type keeps its sequence and is shown generically (OQ-061). Delivery is acknowledged by
  * `throughSeq`, the user's Acknowledge by `userAcknowledgedMessageIds` (FR-811 AC 2). S8-05 persists the sequence
  * state; the field hub push (§4.4) is Sprint 9 / S8-12.
  */
@@ -66,6 +67,8 @@ export class DownlinkProcessor {
   private participationId: string | null = null;
   private lastSeq = 0;
   private held = new Map<number, AnyDownlinkMessage>();
+  /** Purge-type messages behind a gap that were applied at once (rule 2); skipped when the gap closes. */
+  private appliedEarly = new Set<number>();
   private takeover: TakeoverMessage[] = [];
   private toastQueue: QueuedToast[] = [];
   private toastTimer: TimerHandle | undefined;
@@ -83,6 +86,7 @@ export class DownlinkProcessor {
     this.lastSeq = 0;
     this.ackedThrough = 0;
     this.held.clear();
+    this.appliedEarly.clear();
     this.takeover = [];
     this.toastQueue = [];
     this.userAcks.clear();
@@ -120,8 +124,15 @@ export class DownlinkProcessor {
       this.held.delete(this.lastSeq + 1);
       this.lastSeq += 1;
     }
-    // Rule 2: purge-type messages first, then the rest in recipientSeq order.
-    for (const message of run.filter((m) => PURGE_TYPES.has(m.type))) this.apply(message, at);
+    // Rule 2: purge-type messages first (also those still behind a gap, at once), then the rest in recipientSeq order.
+    const purges = [...run, ...this.held.values()]
+      .filter((m) => PURGE_TYPES.has(m.type) && !this.appliedEarly.has(m.recipientSeq))
+      .sort((a, b) => a.recipientSeq - b.recipientSeq);
+    for (const message of purges) {
+      this.apply(message, at);
+      if (this.held.has(message.recipientSeq)) this.appliedEarly.add(message.recipientSeq);
+    }
+    for (const message of run) this.appliedEarly.delete(message.recipientSeq);
     for (const message of run.filter((m) => !PURGE_TYPES.has(m.type))) this.apply(message, at);
     this.publish();
     if (run.length > 0) void this.sendAck();

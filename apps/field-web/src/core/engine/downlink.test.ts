@@ -1,0 +1,110 @@
+// @vitest-environment node
+// Downlink processing rules of ICD-001 §4.2 at unit level: recipientSeq order, purge-type messages first, and
+// purge-type messages behind a gap applied at once and only once (rule 2), acknowledged only when contiguous.
+import { describe, expect, test, vi } from 'vitest';
+import type { AnyDownlinkMessage, FieldDownlink, FieldGateway } from '../gateway/field-gateway';
+import { systemClock } from '../platform/clock';
+import { DownlinkProcessor } from './downlink';
+
+const message = (
+  recipientSeq: number,
+  type: string,
+  payload: Record<string, unknown> = {},
+  requiresAck = false,
+): AnyDownlinkMessage =>
+  ({
+    recipientSeq,
+    messageId: `00000000-0000-4000-8000-00000000000${recipientSeq}`,
+    createdAt: '2026-12-07T08:00:00.000Z',
+    requiresAck,
+    type,
+    payload,
+  }) as AnyDownlinkMessage;
+
+const downlinkOf = (...messages: AnyDownlinkMessage[]): FieldDownlink => ({
+  messages,
+  collection: { mode: 'scanning' },
+  configVersion: 1,
+});
+
+function setup() {
+  const acks: { throughSeq: number }[] = [];
+  const gateway = {
+    pullDownlink: vi.fn(async () => downlinkOf()),
+    ackDownlink: vi.fn(async (ack: { throughSeq: number }) => {
+      acks.push(ack);
+    }),
+  } as unknown as FieldGateway;
+  const order: string[] = [];
+  const processor = new DownlinkProcessor({
+    gateway,
+    clock: systemClock,
+    handlers: {
+      onCollection: () => undefined,
+      onPurge: (type) => order.push(`purge:${type}`),
+      onCheckOutConfirmed: () => undefined,
+      onResolved: () => undefined,
+      onFieldNotification: (code) => order.push(`notification:${code}`),
+    },
+  });
+  processor.reset('p1');
+  return { processor, order, acks };
+}
+
+describe('purge-type messages (ICD-001 §4.2 rule 2)', () => {
+  test('a purge behind a gap is applied at once, once, and acknowledged only when contiguous', async () => {
+    const { processor, order, acks } = setup();
+    await processor.process(
+      downlinkOf(
+        message(
+          3,
+          'critical-broadcast',
+          { text: 'Return', templateCode: 'search-ended-return' },
+          true,
+        ),
+        message(2, 'participation-removed'),
+      ),
+      false,
+    );
+    expect(order).toEqual(['purge:participation-removed']);
+    expect(processor.store.getSnapshot()).toMatchObject({
+      fieldDataAvailable: false,
+      purge: { type: 'participation-removed' },
+      takeover: [],
+      lastProcessedSeq: 0,
+    });
+    await processor.sendAck();
+    expect(acks).toEqual([]); // nothing contiguous yet
+
+    // The gap closes (the pull, and the same messages again): each is applied once, in order.
+    await processor.process(
+      downlinkOf(
+        message(1, 'field-notification', { code: 'team-changed', refs: {}, data: {} }),
+        message(2, 'participation-removed'),
+        message(
+          3,
+          'critical-broadcast',
+          { text: 'Return', templateCode: 'search-ended-return' },
+          true,
+        ),
+      ),
+      false,
+    );
+    expect(order).toEqual(['purge:participation-removed', 'notification:team-changed']);
+    expect(processor.store.getSnapshot().lastProcessedSeq).toBe(3);
+    expect(processor.store.getSnapshot().takeover.map((m) => m.recipientSeq)).toEqual([3]);
+    await processor.sendAck();
+    expect(acks.at(-1)).toMatchObject({ throughSeq: 3 });
+  });
+
+  test('in one contiguous response the purge runs before the earlier messages', async () => {
+    const { processor, order } = setup();
+    await processor.process(
+      downlinkOf(
+        message(1, 'field-notification', { code: 'team-changed', refs: {}, data: {} }),
+        message(2, 'incident-disconnect'),
+      ),
+    );
+    expect(order).toEqual(['purge:incident-disconnect', 'notification:team-changed']);
+  });
+});

@@ -83,7 +83,7 @@ export class PriorityOutbox {
         delivery: 'pending',
         deliveredAt: null,
         failedReasonCode: null,
-        details: text ? { text, delivery: 'sent' } : null,
+        details: text ? [{ text, delivery: 'sent', addedAt: event.deviceTime }] : [],
         resolution: null,
         cancellation: null,
       });
@@ -96,10 +96,17 @@ export class PriorityOutbox {
     return this.views.find((v) => v.eventId === eventId);
   }
 
-  /** Text added after sending: kept on the phone until ICD-001 defines the follow-up event (OQ-091). */
+  /**
+   * Text added after sending: appended and kept on the phone until ICD-001 defines the follow-up event (OQ-091).
+   * Earlier texts keep their own delivery (a text sent with the event stays `sent`).
+   */
   holdDetails(eventId: string, text: string): boolean {
     if (!this.view(eventId)) return false;
-    this.updateView(eventId, (v) => ({ ...v, details: { text, delivery: 'held' } }));
+    const addedAt = toIso(this.deps.clock.now());
+    this.updateView(eventId, (v) => ({
+      ...v,
+      details: [...v.details, { text, delivery: 'held', addedAt }],
+    }));
     return true;
   }
 
