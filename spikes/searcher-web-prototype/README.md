@@ -23,3 +23,7 @@ Press the buttons of each card and accept the permission prompts. The key test i
 The "מעבדת כיסוי" card records labelled GPS sessions and applies the rules of ADR-0018 to them with editable settings (defaults of ICD-004: sweep width 20 m, low accuracy 20 m, rejection 50 m, on-foot 10 km/h, gap 120 s / 100 m). It shows accuracy statistics and classes, sampling intervals, fix age, scatter while standing still (CEP50/CEP95), path inflation caused by noise, segments flagged as gap or over-speed, covered area under four assumptions (nominal union, length times width, width minus accuracy, width plus accuracy), a sampling-thinning simulation (every 5 to 60 s), a map of the track, and a plain-language readout. The analysis is in `lab.js` (`SarLab`, pure, testable in Node).
 
 Suggested run: 1 minute standing still in the open (button "עמידה במקום"), then 3 to 5 minutes of walking a straight line or a search pattern ("הליכה"). Also try the GPS options (high accuracy off, cache age) to see what changes. "העתק דוח JSON" now contains the analysis, the readout, and up to 400 raw fixes per session (`coverageLab`).
+
+## Version
+
+The top card shows `page vX · lab vY · file <date>` and checks the server on load and each time the page becomes visible. If it shows a warning, press "עדכן עכשיו" (removes the service worker and caches, then reloads). Raise the version in both `index.html` (`proto-version` meta) and `lab.js` (`LAB_VERSION`) on every change; the report contains it (`version`).

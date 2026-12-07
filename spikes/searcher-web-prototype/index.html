@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="dark" />
     <meta name="theme-color" content="#0b1117" />
+    <meta name="proto-version" content="0.5.0" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="icon" href="icon.svg" />
@@ -158,6 +159,14 @@
   </head>
   <body>
     <h1>אב-טיפוס מחפש – בדיקת יכולות מכשיר</h1>
+    <div class="card" id="verBox">
+      <div id="ver" dir="ltr"></div>
+      <div id="verMsg" class="mute"></div>
+      <div class="row">
+        <button id="verCheck">בדוק עדכון</button>
+        <button id="verUpdate" class="primary" hidden>עדכן עכשיו</button>
+      </div>
+    </div>
     <p class="mute">
       דף עצמאי, מנותק מהפרויקט. לחץ על הכפתורים בכל כרטיס ואשר הרשאות כשהדפדפן מבקש. בסוף: "העתק
       דוח".
@@ -711,6 +720,7 @@
       function report() {
         return JSON.stringify(
           {
+            version: { page: PAGE_VERSION, lab: window.LAB_VERSION || null },
             generatedAt: new Date().toISOString(),
             sessionMinutes: +((Date.now() - startedAt) / 60000).toFixed(1),
             url: location.origin,
@@ -746,6 +756,51 @@
         storageTest();
         startGps();
       };
+      // ---------- version / update check ----------
+      const PAGE_VERSION = document.querySelector('meta[name=proto-version]').content;
+      const BUILD_TIME = document.lastModified;
+      async function checkUpdate() {
+        $('#verMsg').textContent = 'בודק…';
+        try {
+          const res = await fetch('./?ping=' + Date.now(), { cache: 'no-store' });
+          const m = (await res.text()).match(/name="proto-version"\s+content="([^"]+)"/);
+          const latest = m && m[1];
+          const same = latest === PAGE_VERSION;
+          $('#verMsg').textContent = same
+            ? '✅ זו הגרסה האחרונה בשרת'
+            : '⚠️ בשרת יש גרסה ' + latest;
+          $('#verUpdate').hidden = same;
+        } catch (e) {
+          $('#verMsg').textContent = 'אין חיבור לשרת, לא ניתן לבדוק';
+        }
+      }
+      async function forceUpdate() {
+        $('#verMsg').textContent = 'מעדכן…';
+        for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
+        for (const k of await caches.keys()) await caches.delete(k);
+        location.reload();
+      }
+      function showVersion() {
+        $('#ver').textContent =
+          'page v' +
+          PAGE_VERSION +
+          ' · lab v' +
+          (window.LAB_VERSION || '?') +
+          ' · file ' +
+          BUILD_TIME;
+        if (window.LAB_VERSION && window.LAB_VERSION !== PAGE_VERSION)
+          $('#verMsg').textContent = '⚠️ lab.js ישן, לחץ עדכן';
+      }
+      $('#verCheck').onclick = checkUpdate;
+      $('#verUpdate').onclick = forceUpdate;
+      document.addEventListener(
+        'visibilitychange',
+        () => document.visibilityState === 'visible' && checkUpdate(),
+      );
+      window.addEventListener('load', () => {
+        showVersion();
+        checkUpdate();
+      });
       addEventListener('error', (e) => log('שגיאה: ' + e.message));
       summary();
       log('נטען. ' + (isSecureContext ? 'HTTPS תקין' : 'אזהרה: לא HTTPS'));

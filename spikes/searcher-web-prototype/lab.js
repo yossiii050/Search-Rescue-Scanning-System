@@ -1,4 +1,5 @@
 'use strict';
+window.LAB_VERSION = '0.5.0';
 /*
  * Coverage lab: records raw GPS fixes in labelled sessions (standing still, walking, free) and computes what the
  * coverage service (ADR-0018) would do with them: accuracy classes, sampling gaps, jumps, over-speed segments,
