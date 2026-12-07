@@ -25,7 +25,8 @@
     "waiting-for-fix": "Finding your position…",
     "ok": "Position found",
     "denied": "Location access blocked",
-    "unavailable": "Location unavailable"
+    "unavailable": "Location unavailable",
+    "timeout": "No position yet"
   },
   "downlinkType": {
     "critical-broadcast": "Critical message",
@@ -184,7 +185,11 @@
       "data-notice-required": "Read and accept the data notice first."
     },
     "session": {
-      "check-out-first": "Check out of the incident before you sign out."
+      "check-out-first": "Check out of the incident before you sign out.",
+      "revoked": "You were signed out. Sign in again."
+    },
+    "sound": {
+      "unavailable": "The sound didn't play. Check that the phone isn't on silent and try again."
     },
     "command": {
       "not-allowed": "This action isn't available right now.",

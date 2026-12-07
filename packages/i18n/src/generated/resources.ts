@@ -989,7 +989,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "waiting-for-fix": "Finding your position…",
         "ok": "Position found",
         "denied": "Location access blocked",
-        "unavailable": "Location unavailable"
+        "unavailable": "Location unavailable",
+        "timeout": "No position yet"
       },
       "downlinkType": {
         "critical-broadcast": "Critical message",
@@ -1148,7 +1149,11 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "data-notice-required": "Read and accept the data notice first."
         },
         "session": {
-          "check-out-first": "Check out of the incident before you sign out."
+          "check-out-first": "Check out of the incident before you sign out.",
+          "revoked": "You were signed out. Sign in again."
+        },
+        "sound": {
+          "unavailable": "The sound didn't play. Check that the phone isn't on silent and try again."
         },
         "command": {
           "not-allowed": "This action isn't available right now.",
@@ -2630,7 +2635,7 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "scanning": "בסריקה",
         "paused": "מושהה",
         "checked-out": "יצאת מהאירוע",
-        "removed": "הוצאת מהאירוע",
+        "removed": "הוסרת מהאירוע",
         "rejected": "הבקשה נדחתה"
       },
       "collectionState": {
@@ -2649,12 +2654,13 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "waiting-for-fix": "מאתר את המיקום…",
         "ok": "המיקום אותר",
         "denied": "הגישה למיקום חסומה",
-        "unavailable": "המיקום לא זמין"
+        "unavailable": "המיקום לא זמין",
+        "timeout": "המיקום עדיין לא אותר"
       },
       "downlinkType": {
         "critical-broadcast": "הודעה קריטית",
         "incident-disconnect": "נותקת מהאירוע",
-        "participation-removed": "הוצאת מהאירוע",
+        "participation-removed": "הוסרת מהאירוע",
         "user-blocked": "החשבון נחסם",
         "purge-incident-data": "נתוני האירוע נמחקו מהטלפון",
         "check-out-confirmed": "היציאה אושרה",
@@ -2676,9 +2682,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "unknown": "עדכון חדש מהחמ״ל"
       },
       "broadcastTemplate": {
-        "search-ended-return": "החיפוש הסתיים. חזרו לנקודת הכינוס.",
-        "stop-and-hold-position": "עצרו והישארו במקומכם.",
-        "return-to-assembly-point": "חזרו לנקודת הכינוס."
+        "search-ended-return": "החיפוש הסתיים. חזור לנקודת הכינוס.",
+        "stop-and-hold-position": "עצור והישאר במקומך.",
+        "return-to-assembly-point": "חזור לנקודת הכינוס."
       },
       "priorityEventType": {
         "sos": "SOS",
@@ -2686,7 +2692,7 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "critical-finding": "ממצא קריטי",
         "battery-critical": "סוללה קריטית",
         "check-out": "יציאה מהאירוע",
-        "false-alarm-cancel": "אזעקת שווא"
+        "false-alarm-cancel": "ביטול כאזעקת שווא"
       },
       "priorityDelivery": {
         "pending": "שולח…",
@@ -2709,7 +2715,7 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "incident-closed": "האירוע נסגר",
         "checked-out": "יצאת מהאירוע",
         "released": "שוחררת מהאירוע",
-        "removed": "הוצאת מהאירוע",
+        "removed": "הוסרת מהאירוע",
         "unknown": "נסגר"
       },
       "taskOutcome": {
@@ -2746,7 +2752,7 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "in-progress": "בביצוע",
         "reported": "דווחה",
         "ended": "הסתיימה",
-        "unknown": "שובצה"
+        "unknown": "משימה"
       },
       "reasonCode": {
         "report": {
@@ -2754,46 +2760,46 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "after-participation-end": "המיקום נרשם אחרי שיצאת מהאירוע",
           "after-incident-close": "המיקום נרשם אחרי שהאירוע נסגר",
           "invalid-coordinates": "הטלפון דיווח על מיקום לא תקין",
-          "future-time": "השעון בטלפון מקדים. בדקו את הגדרות התאריך והשעה."
+          "future-time": "השעון בטלפון מקדים. בדוק את הגדרות התאריך והשעה."
         },
         "batch": {
-          "schema-invalid": "השרת לא הצליח לקרוא את נתוני המיקום. עדכנו את האפליקציה.",
-          "mixed-participation": "נתוני מיקום של שני אירועים התערבבו. עדכנו את האפליקציה.",
+          "schema-invalid": "השרת לא הצליח לקרוא את נתוני המיקום. עדכן את האפליקציה.",
+          "mixed-participation": "נתוני מיקום של שני אירועים התערבבו. עדכן את האפליקציה.",
           "too-large": "יותר מדי נתונים בבת אחת. שולח בחלקים.",
           "id-conflict": "שולח שוב את נתוני המיקום."
         },
         "auth": {
-          "unauthenticated": "תוקף ההתחברות פג. התחברו מחדש.",
-          "capability-missing": "אין לכם הרשאה לפעולה הזו.",
-          "user-blocked": "החשבון שלכם חסום."
+          "unauthenticated": "תוקף ההתחברות פג. התחבר מחדש.",
+          "capability-missing": "אין לך הרשאה לפעולה הזו.",
+          "user-blocked": "החשבון שלך חסום."
         },
         "participation": {
           "not-owned": "ההשתתפות הזו שייכת למשתמש אחר.",
           "ended": "ההשתתפות שלך הסתיימה.",
           "not-found": "השרת עדיין לא מכיר את ההשתתפות שלך. מנסה שוב.",
-          "already-active": "אתם כבר משתתפים באירוע אחר. צאו ממנו קודם.",
-          "rejoin-not-allowed": "הוצאתם מהאירוע הזה ולא ניתן להצטרף אליו שוב.",
+          "already-active": "אתה כבר משתתף באירוע אחר. צא ממנו קודם.",
+          "rejoin-not-allowed": "הוסרת מהאירוע הזה ואי אפשר להצטרף אליו שוב.",
           "transition-not-allowed": "הפעולה לא אפשרית במצב הנוכחי.",
-          "team-required": "המתינו לשיבוץ בצוות לפני שמתחילים לסרוק."
+          "team-required": "המתן לשיבוץ בצוות לפני שתתחיל לסרוק."
         },
         "user": {
-          "blocked": "החשבון שלכם חסום."
+          "blocked": "החשבון שלך חסום."
         },
         "incident": {
-          "access-revoked": "כבר אין לכם גישה לאירוע הזה.",
+          "access-revoked": "כבר אין לך גישה לאירוע הזה.",
           "not-found": "האירוע הזה כבר לא קיים.",
           "not-open": "האירוע הזה סגור.",
           "not-accepting-joins": "האירוע לא מקבל מחפשים חדשים."
         },
         "concurrency": {
-          "version-conflict": "הסטטוס שלכם השתנה בינתיים. נסו שוב."
+          "version-conflict": "הסטטוס שלך השתנה בינתיים. נסה שוב."
         },
         "rate": {
-          "limited": "יותר מדי בקשות. ננסה שוב בעוד רגע."
+          "limited": "יותר מדי בקשות. מנסה שוב בעוד רגע."
         },
         "event": {
-          "schema-invalid": "השרת לא הצליח לקרוא את הדיווח. עדכנו את האפליקציה.",
-          "id-conflict": "הדיווח לא נשלח. שלחו אותו שוב."
+          "schema-invalid": "השרת לא הצליח לקרוא את הדיווח. עדכן את האפליקציה.",
+          "id-conflict": "הדיווח לא נשלח. שלח אותו שוב."
         },
         "downlink": {
           "ack-invalid": "ההודעות לא מסונכרנות. טוען אותן מחדש."
@@ -2805,16 +2811,20 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "unavailable": "השרת לא מגיב. מנסה שוב."
         },
         "join": {
-          "data-notice-required": "קראו ואשרו קודם את הודעת הפרטיות."
+          "data-notice-required": "קרא ואשר קודם את הודעת הפרטיות."
         },
         "session": {
-          "check-out-first": "צאו מהאירוע לפני שמתנתקים."
+          "check-out-first": "צא מהאירוע לפני שתתנתק.",
+          "revoked": "החיבור שלך הופסק. התחבר מחדש."
+        },
+        "sound": {
+          "unavailable": "הצליל לא הושמע. בדוק שהטלפון לא על שקט ונסה שוב."
         },
         "command": {
           "not-allowed": "הפעולה לא זמינה כרגע.",
-          "capability-missing": "אין לכם הרשאה לפעולה הזו."
+          "capability-missing": "אין לך הרשאה לפעולה הזו."
         },
-        "unknown": "משהו השתבש. נסו שוב."
+        "unknown": "משהו השתבש. נסה שוב."
       }
     },
     "field-ui": {
