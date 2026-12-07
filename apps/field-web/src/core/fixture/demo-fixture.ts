@@ -2,7 +2,7 @@ import fieldDemo from '../../../fixtures/field-demo.json';
 import laneSweep from '../../../fixtures/tracks/lane-sweep.json';
 import signalLoss from '../../../fixtures/tracks/signal-loss-60s.json';
 import straightWalk from '../../../fixtures/tracks/straight-walk.json';
-import type { ReplayTrack } from '../location/fixture-location-feed';
+import type { ReplayTrack } from '../location/replay-location-provider';
 import { type FieldFixture, parseFieldFixture } from './field-fixture';
 
 /** The field fixture of the desk demo (`fixtures/field-demo.json`), checked once when first used. */

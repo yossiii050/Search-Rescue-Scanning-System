@@ -14,7 +14,8 @@ import {
 import { LoopbackFieldGateway } from './gateway/loopback-gateway';
 import { distanceM } from './geo';
 import { newUuid } from './ids';
-import type { LocationFeed, LocationSample } from './location/location-feed';
+import type { LocationSample } from './location/location-feed';
+import type { LocationProvider } from './location/location-provider';
 import {
   type Clock,
   type ScaledClock,
@@ -54,11 +55,11 @@ export interface CreateCoreOptions {
   gateway: FieldGateway;
   clock?: Clock;
   storage?: KeyValueStorage;
-  /** The location source. Until S8-03 the desk demo uses `FixtureLocationFeed`; without it no fixes arrive. */
-  location?: LocationFeed;
+  /** The location source (`LocationProvider`, ADR-0011 §3); without it no fixes arrive. */
+  location?: LocationProvider;
   online?: BooleanSignal;
   visibility?: BooleanSignal;
-  /** Permission, wake lock, display mode, battery, sound (readiness). Default: in-memory fakes until S8-03. */
+  /** Permission, wake lock, display mode, battery, sound (readiness). Default: in-memory fakes (tests). */
   device?: DeviceAdapters;
   /** Until S8-06 (Keycloak): the user that `signIn()` signs in. */
   user?: SessionUser;
@@ -364,6 +365,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     }
     if (!isCollecting(state)) startNewSegment = true;
     collection.set({ ...snapshot, state, scanningMs, scanningSince });
+    if (locationOn) options.location?.setCollecting(isCollecting(state)); // wake lock while collecting
   }
 
   function applyCollection(
@@ -478,6 +480,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
       onSample,
       onStatus: (status) => collection.set({ ...collection.getSnapshot(), location: status }),
     });
+    options.location.setCollecting(isCollecting(collection.getSnapshot().state));
   }
 
   function stopLocation(): void {
@@ -841,6 +844,8 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     async enableLocation() {
       await ready;
       if (!options.location) return fail('command.not-allowed');
+      // After a denial or a missing source, a new request (the user may have changed the setting).
+      if (['denied', 'unavailable'].includes(collection.getSnapshot().location)) stopLocation();
       startLocation();
       return ok;
     },

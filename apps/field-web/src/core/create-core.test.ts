@@ -7,7 +7,7 @@ import { createCore } from './create-core';
 import { demoFixture, replayTracks } from './fixture/demo-fixture';
 import { type FieldDownlink, GatewayError, NetworkError } from './gateway/field-gateway';
 import { LoopbackFieldGateway } from './gateway/loopback-gateway';
-import { FixtureLocationFeed } from './location/fixture-location-feed';
+import { ReplayLocationProvider } from './location/replay-location-provider';
 import { createMemoryDevice } from './platform/device';
 import { systemClock } from './platform/clock';
 import { liveScanningMs } from './selectors';
@@ -32,7 +32,7 @@ beforeEach(() => {
   core = createCore({
     gateway: checked.gateway,
     clock: systemClock,
-    location: new FixtureLocationFeed(replayTracks['lane-sweep']!, systemClock),
+    location: new ReplayLocationProvider(replayTracks['lane-sweep']!, systemClock),
     visibility: visible,
     user: { userId: 'u1', displayName: 'Noa Levi', capabilities: fixture.user.capabilities },
     random: () => 0.5,
@@ -446,7 +446,7 @@ describe('downlink config (ICD-001 §5: intervals never hard-coded)', () => {
         },
       },
       clock: systemClock,
-      location: new FixtureLocationFeed(replayTracks['lane-sweep']!, systemClock),
+      location: new ReplayLocationProvider(replayTracks['lane-sweep']!, systemClock),
       user: USER,
     });
     await joinExercise();
@@ -489,7 +489,7 @@ describe('readiness (inputs of the readiness check)', () => {
     core = createCore({
       gateway: checked.gateway,
       clock: systemClock,
-      location: new FixtureLocationFeed(replayTracks['lane-sweep']!, systemClock),
+      location: new ReplayLocationProvider(replayTracks['lane-sweep']!, systemClock),
       device,
       user: USER,
     });
