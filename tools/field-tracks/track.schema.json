@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sar.example/schemas/field-track-v1.schema.json",
+  "title": "Field replay track",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["formatVersion", "name", "source", "fixes"],
+  "properties": {
+    "formatVersion": { "const": 1 },
+    "name": { "type": "string", "minLength": 1 },
+    "source": { "type": "string", "minLength": 1 },
+    "fixes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["t", "lat", "lon", "accuracyM"],
+        "properties": {
+          "t": { "type": "number", "minimum": 0 },
+          "lat": { "type": "number", "minimum": -90, "maximum": 90 },
+          "lon": { "type": "number", "minimum": -180, "maximum": 180 },
+          "accuracyM": { "type": "number", "minimum": 0 },
+          "speedMps": { "type": "number", "minimum": 0 },
+          "headingDeg": { "type": "number", "minimum": 0, "exclusiveMaximum": 360 },
+          "altitudeM": { "type": "number" }
+        }
+      }
+    }
+  }
+}

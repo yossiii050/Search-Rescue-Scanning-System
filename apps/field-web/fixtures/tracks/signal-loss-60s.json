@@ -1,0 +1,64 @@
+{
+  "formatVersion": 1,
+  "name": "Walk with 60 second signal loss",
+  "source": "recorded-example",
+  "fixes": [
+    { "t": 0, "lat": 31.783, "lon": 34.927, "accuracyM": 7.2, "speedMps": 1.1, "headingDeg": 90 },
+    {
+      "t": 10000,
+      "lat": 31.783002,
+      "lon": 34.92712,
+      "accuracyM": 6.5,
+      "speedMps": 1.2,
+      "headingDeg": 90
+    },
+    {
+      "t": 20000,
+      "lat": 31.783004,
+      "lon": 34.92724,
+      "accuracyM": 5.9,
+      "speedMps": 1.2,
+      "headingDeg": 91
+    },
+    {
+      "t": 30000,
+      "lat": 31.783006,
+      "lon": 34.92736,
+      "accuracyM": 5.5,
+      "speedMps": 1.1,
+      "headingDeg": 89
+    },
+    {
+      "t": 90000,
+      "lat": 31.783018,
+      "lon": 34.92808,
+      "accuracyM": 8.8,
+      "speedMps": 1.2,
+      "headingDeg": 90
+    },
+    {
+      "t": 100000,
+      "lat": 31.78302,
+      "lon": 34.9282,
+      "accuracyM": 6.7,
+      "speedMps": 1.2,
+      "headingDeg": 90
+    },
+    {
+      "t": 110000,
+      "lat": 31.783022,
+      "lon": 34.92832,
+      "accuracyM": 5.8,
+      "speedMps": 1.2,
+      "headingDeg": 90
+    },
+    {
+      "t": 120000,
+      "lat": 31.783024,
+      "lon": 34.92844,
+      "accuracyM": 5.4,
+      "speedMps": 1.1,
+      "headingDeg": 90
+    }
+  ]
+}

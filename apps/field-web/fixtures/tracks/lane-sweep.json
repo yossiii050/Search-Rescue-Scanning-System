@@ -1,0 +1,104 @@
+{
+  "formatVersion": 1,
+  "name": "Lane sweep pattern",
+  "source": "recorded-example",
+  "fixes": [
+    { "t": 0, "lat": 31.782, "lon": 34.927, "accuracyM": 6.2, "speedMps": 1.1, "headingDeg": 90 },
+    {
+      "t": 12000,
+      "lat": 31.782003,
+      "lon": 34.92714,
+      "accuracyM": 5.8,
+      "speedMps": 1.2,
+      "headingDeg": 90
+    },
+    {
+      "t": 24000,
+      "lat": 31.782005,
+      "lon": 34.92728,
+      "accuracyM": 5.4,
+      "speedMps": 1.2,
+      "headingDeg": 90
+    },
+    {
+      "t": 36000,
+      "lat": 31.782008,
+      "lon": 34.92742,
+      "accuracyM": 5.6,
+      "speedMps": 1.2,
+      "headingDeg": 90
+    },
+    {
+      "t": 48000,
+      "lat": 31.78201,
+      "lon": 34.92756,
+      "accuracyM": 5.1,
+      "speedMps": 1.1,
+      "headingDeg": 90
+    },
+    {
+      "t": 60000,
+      "lat": 31.782055,
+      "lon": 34.92756,
+      "accuracyM": 5.5,
+      "speedMps": 0.5,
+      "headingDeg": 180
+    },
+    {
+      "t": 72000,
+      "lat": 31.782055,
+      "lon": 34.92742,
+      "accuracyM": 5.9,
+      "speedMps": 1.2,
+      "headingDeg": 270
+    },
+    {
+      "t": 84000,
+      "lat": 31.782053,
+      "lon": 34.92728,
+      "accuracyM": 5.3,
+      "speedMps": 1.2,
+      "headingDeg": 270
+    },
+    {
+      "t": 96000,
+      "lat": 31.782052,
+      "lon": 34.92714,
+      "accuracyM": 5.7,
+      "speedMps": 1.1,
+      "headingDeg": 270
+    },
+    {
+      "t": 108000,
+      "lat": 31.78205,
+      "lon": 34.927,
+      "accuracyM": 5.2,
+      "speedMps": 1.2,
+      "headingDeg": 270
+    },
+    {
+      "t": 120000,
+      "lat": 31.782095,
+      "lon": 34.927,
+      "accuracyM": 5.6,
+      "speedMps": 0.5,
+      "headingDeg": 0
+    },
+    {
+      "t": 132000,
+      "lat": 31.782098,
+      "lon": 34.92714,
+      "accuracyM": 5.4,
+      "speedMps": 1.2,
+      "headingDeg": 90
+    },
+    {
+      "t": 144000,
+      "lat": 31.7821,
+      "lon": 34.92728,
+      "accuracyM": 5.8,
+      "speedMps": 1.1,
+      "headingDeg": 90
+    }
+  ]
+}

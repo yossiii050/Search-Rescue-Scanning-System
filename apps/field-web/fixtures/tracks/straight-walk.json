@@ -1,0 +1,56 @@
+{
+  "formatVersion": 1,
+  "name": "Straight walk",
+  "source": "recorded-example",
+  "fixes": [
+    { "t": 0, "lat": 31.7812, "lon": 34.927, "accuracyM": 6.5, "speedMps": 1.1, "headingDeg": 88 },
+    {
+      "t": 10000,
+      "lat": 31.781201,
+      "lon": 34.927118,
+      "accuracyM": 5.8,
+      "speedMps": 1.2,
+      "headingDeg": 89
+    },
+    {
+      "t": 20000,
+      "lat": 31.781202,
+      "lon": 34.927245,
+      "accuracyM": 5.2,
+      "speedMps": 1.3,
+      "headingDeg": 91
+    },
+    {
+      "t": 30000,
+      "lat": 31.781204,
+      "lon": 34.927366,
+      "accuracyM": 5.5,
+      "speedMps": 1.2,
+      "headingDeg": 90
+    },
+    {
+      "t": 40000,
+      "lat": 31.781205,
+      "lon": 34.92749,
+      "accuracyM": 5.1,
+      "speedMps": 1.2,
+      "headingDeg": 89
+    },
+    {
+      "t": 50000,
+      "lat": 31.781207,
+      "lon": 34.927612,
+      "accuracyM": 5.7,
+      "speedMps": 1.1,
+      "headingDeg": 91
+    },
+    {
+      "t": 60000,
+      "lat": 31.781208,
+      "lon": 34.927735,
+      "accuracyM": 5.4,
+      "speedMps": 1.2,
+      "headingDeg": 90
+    }
+  ]
+}
