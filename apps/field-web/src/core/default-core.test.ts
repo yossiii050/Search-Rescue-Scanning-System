@@ -8,7 +8,12 @@ test('unset or empty selects the loopback', () => {
   expect(selectGateway(' loopback ')).toBe('loopback');
 });
 
-test('http before S8-12 and typos fail loudly instead of falling back', () => {
-  expect(() => selectGateway('http')).toThrow(/VITE_FIELD_GATEWAY=http is not available/);
-  expect(() => selectGateway('loopbak')).toThrow(/VITE_FIELD_GATEWAY=loopbak/);
+test('http selects the HTTP gateway (S8-12)', () => {
+  expect(selectGateway('http')).toBe('http');
+  expect(selectGateway(' http ')).toBe('http');
+});
+
+test('typos fail loudly instead of falling back', () => {
+  expect(() => selectGateway('loopbak')).toThrow(/VITE_FIELD_GATEWAY=loopbak is not available/);
+  expect(() => selectGateway('https')).toThrow(/VITE_FIELD_GATEWAY=https/);
 });
