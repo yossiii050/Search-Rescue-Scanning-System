@@ -147,14 +147,36 @@ describe('FieldHubClient', () => {
 describe('the HTTP core with the field hub', () => {
   let loopback: LoopbackFieldGateway;
   let core: FieldCore;
+  /** Downlink pulls held back (their `afterSeq`) until `releasePulls`, so two pulls can overlap. */
+  let held: { afterSeq: string | null; release: () => void }[];
+  let holdPulls: boolean;
+  let pulls: number;
+
+  const releasePulls = () => {
+    holdPulls = false;
+    for (const pull of held.splice(0)) pull.release();
+  };
 
   beforeEach(() => {
     loopback = new LoopbackFieldGateway({ fixture, clock: systemClock });
     server = contractMockServer(loopback);
+    held = [];
+    holdPulls = false;
+    pulls = 0;
     core = createHttpCore({
       baseUrl: '',
       getAccessToken: () => Promise.resolve('field-token'),
-      fetch: server.fetch,
+      fetch: async (input, init) => {
+        const url = new URL(input, 'http://field.test');
+        if (url.pathname === '/v1/telemetry/downlink') {
+          pulls += 1;
+          if (holdPulls)
+            await new Promise<void>((release) =>
+              held.push({ afterSeq: url.searchParams.get('afterSeq'), release }),
+            );
+        }
+        return server.fetch(input, init);
+      },
       hubConnection: server.hub,
       clock: systemClock,
       user: { userId: 'u1', displayName: 'Noa Levi', capabilities: fixture.user.capabilities },
@@ -163,53 +185,61 @@ describe('the HTTP core with the field hub', () => {
   });
 
   afterEach(() => {
+    releasePulls();
     core.dispose();
     loopback.dispose();
   });
 
-  test('a message pushed and pulled is processed once (AC 2), without waiting for the next pull', async () => {
+  async function join(): Promise<void> {
     await core.signIn();
     await core.refreshIncidents();
     core.selectIncident(fixture.incidents[0]!.incident.incidentId);
     core.acceptDataNotice();
     expect(await core.join()).toEqual({ ok: true });
     await advance(6000);
-    const before = core.stores.downlink.getSnapshot().lastProcessedSeq;
-    const pulls = () => server.requests.filter((r) => r.path === '/v1/telemetry/downlink').length;
-    const pullsBefore = pulls();
+  }
 
+  test('a push wakes a pull at once, without waiting for the sync loop', async () => {
+    await join();
+    const pullsBefore = pulls;
     loopback.trigger('critical-broadcast');
     await advance(0);
-    // The push woke a pull at once: the takeover shows before the sync loop's next pull.
     expect(server.pushed.at(-1)!.message.type).toBe('critical-broadcast');
-    expect(pulls()).toBe(pullsBefore + 1);
+    expect(pulls).toBe(pullsBefore + 1);
     expect(core.stores.downlink.getSnapshot().takeover).toHaveLength(1);
-
-    // The message is pushed again (a reconnect race) and pulled again by the sync loop: still once.
-    server.push(server.pushed.at(-1)!.participationId, server.pushed.at(-1)!.message);
-    await advance(30_000);
-    const downlink = core.stores.downlink.getSnapshot();
-    expect(downlink.takeover).toHaveLength(1);
-    expect(downlink.lastProcessedSeq).toBe(before + 1);
   });
 
-  test('without a session there is no hub connection, and dispose closes it', async () => {
-    expect(server.hubs).toHaveLength(0);
-    await core.signIn();
-    await core.refreshIncidents();
-    core.selectIncident(fixture.incidents[0]!.incident.incidentId);
-    core.acceptDataNotice();
-    await core.join();
+  test('a message pushed and pulled twice in flight is processed once (AC 2)', async () => {
+    await join();
+    const before = core.stores.downlink.getSnapshot().lastProcessedSeq;
+    holdPulls = true;
+    loopback.trigger('critical-broadcast');
+    // The pull the push woke and the sync loop's own pull both wait, with the same `afterSeq`.
+    await advance(10_000);
+    expect(held.length).toBeGreaterThanOrEqual(2);
+    expect(new Set(held.map((h) => h.afterSeq))).toEqual(new Set([String(before)]));
+    releasePulls();
     await advance(0);
+    expect(core.stores.downlink.getSnapshot().takeover).toHaveLength(1);
+    expect(core.stores.downlink.getSnapshot().lastProcessedSeq).toBe(before + 1);
+
+    // Pushed again (a reconnect race): ignored; later pulls do not bring it back.
+    const { participationId, message } = server.pushed.at(-1)!;
+    server.push(participationId, message);
+    await advance(30_000);
+    expect(core.stores.downlink.getSnapshot().takeover).toHaveLength(1);
+    expect(core.stores.downlink.getSnapshot().lastProcessedSeq).toBe(before + 1);
+    const acks = server.requests.filter((r) => r.path === '/v1/telemetry/downlink/ack');
+    expect(acks.every((r) => (r.body as { throughSeq: number }).throughSeq <= before + 1)).toBe(
+      true,
+    );
+  });
+
+  test('the hub connects only while a participation is current; dispose closes it', async () => {
+    expect(server.hubs).toHaveLength(0);
+    await join();
     expect(server.hubs.filter((h) => h.connected)).toHaveLength(1);
     core.dispose();
     expect(server.hubs.filter((h) => h.connected)).toHaveLength(0);
-    core = createHttpCore({
-      baseUrl: '',
-      getAccessToken: () => Promise.resolve('field-token'),
-      fetch: server.fetch,
-      hubConnection: server.hub,
-      clock: systemClock,
-    });
   });
 });
