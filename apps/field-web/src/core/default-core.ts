@@ -21,8 +21,8 @@ export function selectGateway(value: string | undefined): GatewayKind {
 
 /**
  * The app's core, on the gateway that `VITE_FIELD_GATEWAY` selects. `http` talks to the edge gateway at
- * `VITE_FIELD_API_BASE_URL` (default: the page's own origin, OQ-147). Until S8-06 wires the Keycloak session there
- * is no access token: the server answers `401` and sign-in is required before the field flow works (OQ-148).
+ * `VITE_FIELD_API_BASE_URL` (default: the page's own origin, OQ-147). Until S8-06 wires the Keycloak session it has
+ * no user and no access token (`signIn()` answers `command.not-allowed`), and until S8-03 no location source (OQ-148).
  */
 function createDefaultCore(): FieldCore {
   const common = {

@@ -127,9 +127,10 @@ reasonCode)` and `NetworkError`.
 - `VITE_FIELD_GATEWAY` selects the gateway of the app's `core`: unset or `loopback` (default), or `http`
   (`createHttpCore` in `http-core.ts`: `HttpFieldGateway` and the field hub against the edge gateway at
   `VITE_FIELD_API_BASE_URL`, default the page's own origin, OQ-147). Typos throw at start (`selectGateway` in
-  `default-core.ts`): no silent fallback. The access token comes from `getAccessToken`; until S8-06 wires the
-  Keycloak session the `http` build has none, so the server answers `401` and sign-in is required (OQ-148).
-  `core.dev` is null on `http`.
+  `default-core.ts`): no silent fallback. The access token comes from `getAccessToken`. Until S8-06 wires the
+  Keycloak session the `http` build has no user and no token (`signIn()` answers `command.not-allowed`), and until
+  S8-03 no location source, so the field flow needs both before it runs on `http` (OQ-148). `core.dev` is null on
+  `http`.
 - `fixtures/field-demo.json` (`parseFieldFixture` checks it): the user (Trained), the join answer, two incidents
   (Exercise "Ben Shemen forest" accepting joins; a demobilizing real incident not accepting), the telemetry config,
   the replay track (`lane-sweep`, inside the task area), and the scripted events:
