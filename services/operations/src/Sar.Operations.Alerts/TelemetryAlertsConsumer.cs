@@ -297,7 +297,7 @@ internal sealed class TelemetryAlertsProcessor(
             ThrowIfRetryable(applied?.Status);
         }
 
-        var result = await participationService.CheckOutAsync(data.ParticipationId, Actor, cancellationToken).ConfigureAwait(false);
+        var result = await participationService.CheckOutAsync(data.ParticipationId, data.EventId, Actor, cancellationToken).ConfigureAwait(false);
         ThrowIfRetryable(result.Status);
     }
 

@@ -7,6 +7,9 @@ namespace Sar.Operations.Participation.Contracts;
 /// <summary>What the API needs to know about a participation to authorize a command on it.</summary>
 public sealed record ParticipationInfo(Guid ParticipationId, Guid IncidentId, bool IsSimulated);
 
+/// <summary>Identity read-model values used to create a human participation (ICD-004 section 1.21).</summary>
+public sealed record FieldJoiner(Guid UserId, string DisplayName, string TrustLevel, IReadOnlyList<string> QualificationCodes);
+
 /// <summary>Outcome of a participation command: the participation, or a rejection with status and reason code (ICD-004 sections 1.3, 1.4).</summary>
 /// <param name="Participation">The created or changed participation.</param>
 /// <param name="Status">HTTP status to answer.</param>
@@ -32,6 +35,14 @@ public interface IParticipationService
 {
     Task<ParticipationInfo?> FindAsync(Guid participationId, CancellationToken cancellationToken);
 
+    Task<ParticipationInfo?> FindOwnedAsync(Guid participationId, Guid userId, CancellationToken cancellationToken);
+
+    Task<ParticipationModel?> GetOwnedAsync(Guid participationId, Guid userId, CancellationToken cancellationToken);
+
+    Task<IReadOnlyDictionary<Guid, Sar.Contracts.FieldParticipationReference>> ListOwnedActiveAsync(Guid userId, IReadOnlyCollection<Guid> incidentIds, CancellationToken cancellationToken);
+
+    Task<ParticipationResult> JoinAsync(Guid incidentId, Sar.Contracts.JoinRequest request, FieldJoiner joiner, CancellationToken cancellationToken);
+
     /// <summary>Creates a simulated participation (state <c>joined</c>, trust level <c>trained</c>); a repeated request id returns the original.</summary>
     Task<ParticipationResult> CreateSimulatedAsync(Guid incidentId, CreateSimulatedParticipationRequest request, string createdBy, CancellationToken cancellationToken);
 
@@ -53,7 +64,7 @@ public interface IParticipationService
     /// Ends a participation as <c>checked-out</c> on behalf of the field (the <c>check-out</c> priority event, FR-317). Idempotent: an ended participation is
     /// returned unchanged. There is no <c>expectedVersion</c>, the participant's own action wins.
     /// </summary>
-    Task<ParticipationResult> CheckOutAsync(Guid participationId, string actor, CancellationToken cancellationToken);
+    Task<ParticipationResult> CheckOutAsync(Guid participationId, Guid eventId, string actor, CancellationToken cancellationToken);
 
     /// <summary>Marks a removed participation accounted for, with a mandatory note (FR-212 AC 2).</summary>
     Task<ParticipationResult> MarkAccountedForAsync(Guid participationId, MarkAccountedForRequest request, string actor, CancellationToken cancellationToken);
@@ -98,6 +109,8 @@ public static class ParticipationReasonCodes
     public const string MemberOfOtherTeam = "team.member-of-other-team";
     public const string InvitationPending = "team.invitation-pending";
     public const string AppointmentTaken = "participation.appointment-taken";
+    public const string AlreadyActive = "participation.already-active";
+    public const string RejoinNotAllowed = "participation.rejoin-not-allowed";
 }
 
 /// <summary>Outcome of a team command: the team or the participation, or a rejection (ICD-004 section 1.15).</summary>

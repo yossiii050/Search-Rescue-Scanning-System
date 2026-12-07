@@ -1819,6 +1819,95 @@ export interface ParticipationAccountedFor {
   at: Time;
 }
 /**
+ * Body of POST /v1/incidents/{incidentId}/participations (ICD-004 section 1.21).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "JoinRequest".
+ */
+export interface JoinRequest {
+  requestId: Uuid;
+  dataNoticeAcceptedAt: Time;
+  batteryPctAtJoin?: number;
+}
+/**
+ * Open incident available to the calling field user (ICD-004 section 1.21).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "FieldIncident".
+ */
+export interface FieldIncident {
+  incidentId: Uuid;
+  name: string;
+  type: Code;
+  mode: Code;
+  acceptingJoins: boolean;
+  openedAt: Time;
+  myParticipation?: FieldParticipationReference;
+}
+/**
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "FieldParticipationReference".
+ */
+export interface FieldParticipationReference {
+  participationId: Uuid;
+  state: Code;
+  version: number;
+}
+/**
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "FieldIncidentPage".
+ */
+export interface FieldIncidentPage {
+  items: FieldIncident[];
+}
+/**
+ * Owned participation with the minimum field context (ICD-004 section 1.21).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "FieldParticipationView".
+ */
+export interface FieldParticipationView {
+  participation: Participation;
+  incident: FieldIncidentContext;
+  team?: FieldTeam;
+  assignment?: FieldAssignment;
+  fieldDataAvailable: boolean;
+}
+/**
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "FieldIncidentContext".
+ */
+export interface FieldIncidentContext {
+  incidentId: Uuid;
+  name: string;
+  mode: Code;
+  subStatus?: Code;
+  searchArea?: GeoJsonGeometry;
+  searchAreaShape?: SearchAreaShape;
+}
+/**
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "FieldTeam".
+ */
+export interface FieldTeam {
+  teamId: Uuid;
+  name: string;
+  isLeader: boolean;
+}
+/**
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "FieldAssignment".
+ */
+export interface FieldAssignment {
+  assignmentId: Uuid;
+  taskId: Uuid;
+  taskName: string;
+  geometry: GeoJsonGeometry;
+  sweepWidthM: number;
+  instructions?: string;
+  state: Code;
+}
+/**
  * `data` member of the Problem Details of a `409 concurrency.version-conflict` (ICD-004 section 1.4, ADR-0015 rule 3).
  *
  * This interface was referenced by `Contracts`'s JSON-Schema

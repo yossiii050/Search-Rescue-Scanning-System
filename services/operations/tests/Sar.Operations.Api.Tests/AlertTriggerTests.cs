@@ -2,6 +2,7 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 using Sar.Contracts;
 using Sar.Operations.Alerts;
 using Sar.Operations.Alerts.Contracts;
@@ -69,6 +70,22 @@ public sealed class AlertTriggerTests(InfrastructureFixture infra)
     private static async Task<ParticipantSummary> PersonAsync(Env env, Guid id) => (await SnapshotAsync(env)).Participants.Single(p => p.ParticipationId == id);
 
     private static async Task<LogPage> LogAsync(Env env) => (await env.Ic.GetFromJsonAsync<LogPage>(Url($"/v1/incidents/{env.Incident}/log?limit=200"), Json))!;
+
+    private static async Task<JsonElement[]> CheckOutConfirmationsAsync(Env env, Guid participationId)
+    {
+        await using var connection = new NpgsqlConnection(env.Factory.ConnectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand("SELECT message FROM alerts.downlink_messages WHERE participation_id = @participationId AND type = 'check-out-confirmed' ORDER BY recipient_seq", connection);
+        command.Parameters.AddWithValue("participationId", participationId);
+        await using var reader = await command.ExecuteReaderAsync();
+        var messages = new List<JsonElement>();
+        while (await reader.ReadAsync())
+        {
+            messages.Add(JsonDocument.Parse(reader.GetString(0)).RootElement.Clone());
+        }
+
+        return [.. messages];
+    }
 
     private static EventEnvelope Envelope<T>(Env env, string type, T data) => new()
     {
@@ -213,7 +230,8 @@ public sealed class AlertTriggerTests(InfrastructureFixture infra)
         task = await ReadAsync<IncidentTask>(await env.Ic.PostAsync(Url($"/v1/tasks/{task.TaskId}/assignments"), Body($$"""{"assignee":{"kind":"participation","id":"{{p.ParticipationId}}"},"expectedVersion":{{task.Version}}}""")));
         task = await ReadAsync<IncidentTask>(await env.Sim.PostAsync(Url($"/v1/assignments/{task.Assignments[^1].AssignmentId}/response"), Body($$"""{"accept":true,"expectedVersion":{{task.Version}}}""")));
 
-        await PriorityAsync(env, p.ParticipationId, "check-out", new { taskOutcome = "partially-completed", reason = "tired" });
+        var checkOutEventId = Guid.NewGuid();
+        await PriorityAsync(env, p.ParticipationId, "check-out", new { taskOutcome = "partially-completed", reason = "tired" }, checkOutEventId);
 
         var person = await PersonAsync(env, p.ParticipationId);
         Assert.Equal(("checked-out", "checked-out"), (person.State, person.EndReason)); // FR-317
@@ -226,8 +244,12 @@ public sealed class AlertTriggerTests(InfrastructureFixture infra)
         var reported = Assert.Single(await OfTypeAsync(env, "task-outcome-reported"));
         Assert.Equal("partially-completed", reported.Data.GetProperty("outcome").GetString());
 
-        await PriorityAsync(env, p.ParticipationId, "check-out"); // a repeat is a no-op
+        await PriorityAsync(env, p.ParticipationId, "check-out", eventId: checkOutEventId); // a repeat is a no-op
         Assert.Single(await OfTypeAsync(env, "participant-checked-out"));
+        var confirmations = await CheckOutConfirmationsAsync(env, p.ParticipationId);
+        var confirmation = Assert.Single(confirmations);
+        Assert.False(confirmation.GetProperty("requiresAck").GetBoolean());
+        Assert.Equal(checkOutEventId, confirmation.GetProperty("payload").GetProperty("eventId").GetGuid());
     }
 
     [Fact]

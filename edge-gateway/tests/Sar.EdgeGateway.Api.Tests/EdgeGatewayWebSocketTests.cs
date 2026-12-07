@@ -57,6 +57,7 @@ public sealed class EdgeGatewayWebSocketTests
         await using var harness = await EdgeGatewayTestHarness.StartAsync();
         using var socket = new ClientWebSocket();
         socket.Options.SetRequestHeader("Origin", EdgeGatewayTestHarness.AllowedOrigin);
+        socket.Options.SetRequestHeader("Authorization", "Bearer user-token");
 
         var wsUri = new UriBuilder(harness.GatewayAddress)
         {

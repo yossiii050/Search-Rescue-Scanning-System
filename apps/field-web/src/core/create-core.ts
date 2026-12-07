@@ -11,6 +11,7 @@ import {
   type LonLat,
   reasonCodeOf,
 } from './gateway/field-gateway';
+import type { DownlinkPush } from './gateway/field-hub';
 import { LoopbackFieldGateway } from './gateway/loopback-gateway';
 import { distanceM } from './geo';
 import { newUuid } from './ids';
@@ -70,6 +71,8 @@ export interface CreateCoreOptions {
   user?: SessionUser;
   /** The sign-in (S8-06): Keycloak with `/v1/me` (`OidcSessionProvider`); default the fixture `user`. */
   session?: SessionProvider;
+  /** The field hub (ICD-001 §4.4): a push wakes a downlink pull for the current participation. */
+  downlinkPush?: DownlinkPush;
   appVersion?: string;
   newId?: () => string;
   random?: () => number;
@@ -1061,6 +1064,14 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     device.standalone.subscribe(refreshReadiness),
     device.battery.subscribe(refreshReadiness),
   ];
+
+  const push = options.downlinkPush;
+  if (push) {
+    const follow = () =>
+      push.follow(current()?.view.participation.participationId ?? null, downlink);
+    follow();
+    unsubscribers.push(participation.subscribe(follow), () => push.follow(null, downlink));
+  }
 
   if (gateway instanceof LoopbackFieldGateway) return { ...core, dev: devControls(gateway) };
   return core;

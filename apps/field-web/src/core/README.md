@@ -128,13 +128,13 @@ function StartScanButton() {
   issuer matches the services), `VITE_FIELD_OIDC_CLIENT_ID` (`field-web`), `VITE_FIELD_API_BASE_URL`
   (`http://localhost:5000`). `npm run test:keycloak -w @sar/field-web` drives WebKit through registration and
   sign-in against a running Compose stack (not part of `npm test`).
-- **Not yet:** IndexedDB persistence and reload survival (S8-04, S8-05), the HTTP gateway and
-  the field hub (S8-12).
+- **Not yet:** IndexedDB persistence and reload survival (S8-04, S8-05).
 
 ## Gateway, fixture, and developer panel
 
 - `FieldGateway` (`gateway/field-gateway.ts`): ICD-001 `uploadBatch`, `sendPriorityEvent`, `pullDownlink`,
-  `ackDownlink`; provisional (OQ-065, §1.21) `listIncidents`, `requestJoin`, `getParticipation`, `changeState`.
+  `ackDownlink`; ICD-004 v0.7 §1.21 `listIncidents`, `requestJoin`, `getParticipation`, `changeState` (the app-local
+  types match the generated ones of S8-09; the HTTP gateway maps them).
   The loopback sends the fixture `config` in each participation's first downlink.
   Cancelling and checking out are the `check-out` priority event (§1.21 rule 5). Errors: `GatewayError(status,
 reasonCode)` and `NetworkError`.
@@ -142,8 +142,22 @@ reasonCode)` and `NetworkError`.
   (idempotent `batchId`, `eventId`, `requestId`; `(sourceId, seq)` dedupe; report rejections of §2.5; contiguous
   `recipientSeq`; config only when changed; `check-out-confirmed` after every `check-out`, rule 6). Defaults: the
   ICD-004 `IncidentTelemetrySettings` defaults (sampling 2 s, upload 5 s, low accuracy 20 m).
-- `VITE_FIELD_GATEWAY` selects the gateway of the app's `core`: unset or `loopback` (default). Any other value,
-  including `http` until S8-12 and typos, throws at start (`selectGateway` in `default-core.ts`): no silent fallback.
+- `HttpFieldGateway` (`gateway/http-field-gateway.ts`, S8-12): the same port on the generated clients of
+  `packages/api-client` (telemetry for ICD-001, operations for §1.21); no hand-written HTTP. A Problem answer becomes
+  `GatewayError(status, reasonCode, data)`; without a body `401` reads as `auth.unauthenticated`, `429` as
+  `rate.limited`, `5xx` as `server.unavailable`; an unreached server or a request without an answer after 30 s is a
+  `NetworkError`. A `MultiPolygon` area is drawn by its first polygon; other geometries have no area (OQ-146).
+- Field hub (`gateway/field-hub.ts`, ICD-001 §4.4): `FieldHubClient` keeps one SignalR connection to
+  `/hubs/field` while a participation is current, calls `subscribeParticipation` as the owner, and pulls on every
+  (re)connect. A pushed `onDownlink` is never applied from the socket: it wakes a downlink pull (coalesced), and the
+  downlink processor applies every message once by `recipientSeq` (OQ-145). A lost or refused connection retries with
+  backoff (1 s doubling to 30 s, jitter); without a token there is no connection.
+- `VITE_FIELD_GATEWAY` selects the gateway of the app's `core`: unset or `loopback` (default), or `http`
+  (`createHttpCore` in `http-core.ts`: `HttpFieldGateway` and the field hub against the edge gateway at
+  `VITE_FIELD_API_BASE_URL`, default the page's own origin, OQ-147). Typos throw at start (`selectGateway` in
+  `default-core.ts`): no silent fallback. The access token comes from `getAccessToken`: the Keycloak session's
+  (`VITE_FIELD_AUTH=keycloak`); with the fixture sign-in there is no token and the API answers `401` (OQ-148). The
+  location source is the one `VITE_FIELD_LOCATION` selects. `core.dev` is null on `http`.
 - `fixtures/field-demo.json` (`parseFieldFixture` checks it): the user (Trained), the join answer, two incidents
   (Exercise "Ben Shemen forest" accepting joins; a demobilizing real incident not accepting), the telemetry config,
   the replay track (`lane-sweep`, inside the task area), and the scripted events:
@@ -170,7 +184,13 @@ reasonCode)` and `NetworkError`.
 
 `create-core.test.ts` runs demo steps 4 to 13 on the loopback with every produced and consumed message validated
 against `contracts/schemas` (`src/test/contracts.ts`; every test asserts no contract issue), plus the config gate,
-readiness, clock, track version, session expiry, and mode rules; `engine/downlink.test.ts` covers the purge order and
+readiness, clock, track version, session expiry, and mode rules; `create-core.http.test.ts` runs the same suite over
+HTTP (S8-12): `HttpFieldGateway` and the field hub against `src/test/contract-mock-server.ts`, a mocked server at the
+generated paths in front of the loopback that validates every request, response, and push on the wire (it lives in
+`src/test` because production code never imports test helpers); `gateway/http-field-gateway.test.ts` checks every
+operation against the answers of `contracts/examples` and the error mapping; `gateway/field-hub.test.ts` the
+subscription, push-then-pull, coalescing, reconnect, and that a message pushed and pulled is processed once;
+`engine/downlink.test.ts` covers the purge order and
 purges behind a gap; `default-core.test.ts` the gateway switch; `gateway/loopback-gateway.test.ts` covers idempotency and
 the rejections; `contract-samples.test.ts` checks `fixtures/contract-samples` (`*.invalid.json` must fail);
 `codes.test.ts` checks that every code has a text in every language; `src/app/core-api.test.tsx` renders a small
