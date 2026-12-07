@@ -12,12 +12,12 @@ describe('language switch (S8-01 AC 4)', () => {
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'שפה' }), 'en');
     expect(document.documentElement).toHaveAttribute('lang', 'en');
     expect(document.documentElement).toHaveAttribute('dir', 'ltr');
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Sign in');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Lifeline');
 
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Language' }), 'he');
     expect(document.documentElement).toHaveAttribute('lang', 'he');
     expect(document.documentElement).toHaveAttribute('dir', 'rtl');
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('כניסה');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('קו חיים');
   });
 
   test('offers every language of packages/i18n by its own name', () => {

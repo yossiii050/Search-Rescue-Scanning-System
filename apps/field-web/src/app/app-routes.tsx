@@ -1,8 +1,9 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, type ReactElement } from 'react';
 import { Navigate, Route, Routes } from 'react-router';
+import { IncidentsScreen, JoinScreen, SignInScreen, WaitingScreen } from '../features/onboarding';
 import { AppFrame } from './app-frame';
 import { PlaceholderScreen } from './placeholder-screen';
-import { HOME_PATH, SCREENS } from './screens';
+import { HOME_PATH, SCREENS, type ScreenId } from './screens';
 
 // The developer panel exists in dev builds only: in a production build `import.meta.env.DEV` is false, the
 // branch is removed, and the panel's chunk is never emitted (`scripts/check-dev-panel.ts` checks `dist/`).
@@ -15,6 +16,14 @@ const GalleryScreen = import.meta.env.DEV
   ? lazy(() => import('./dev/gallery').then((m) => ({ default: m.GalleryScreen })))
   : null;
 
+/** The built features; the rest stay placeholders until their sprint-08 task lands. */
+const SCREEN_ELEMENTS: Partial<Record<ScreenId, ReactElement>> = {
+  signIn: <SignInScreen />,
+  incidents: <IncidentsScreen />,
+  join: <JoinScreen />,
+  waiting: <WaitingScreen />,
+};
+
 /** The routes of every screen of the field app (the router itself is created by the caller). */
 export function AppRoutes() {
   return (
@@ -25,7 +34,7 @@ export function AppRoutes() {
           <Route
             key={screen.id}
             path={screen.path}
-            element={<PlaceholderScreen id={screen.id} />}
+            element={SCREEN_ELEMENTS[screen.id] ?? <PlaceholderScreen id={screen.id} />}
           />
         ))}
         {DevPanel && (
