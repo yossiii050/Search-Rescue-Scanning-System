@@ -10,8 +10,10 @@
   "project": ["src/**/*.{ts,tsx}", "scripts/*.{ts,mjs}"],
   "ignoreDependencies": [
     "@fontsource/heebo",
+    "@fontsource/ibm-plex-sans",
+    "@fontsource/ibm-plex-sans-hebrew",
+    "@fontsource/saira-condensed",
     "@microsoft/signalr",
-    "@tabler/icons-react",
     "ajv-formats",
     "fake-indexeddb",
     "maplibre-gl",

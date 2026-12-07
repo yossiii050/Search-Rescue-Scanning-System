@@ -1,41 +1,81 @@
-/* Field design tokens (docs/design/field-web-direction.md §2): the only place where colors and z-index values
-   are defined. Values start from the C2 tokens (apps/c2-web, not imported: module boundary) and add the field
-   differences: larger type and targets, status colors, safe areas. Dark theme only (a light theme is a backlog
-   idea). Text pairs are listed in contrast-pairs.json and checked by `npm run lint:contrast` (NFR-904). */
+/* Field design tokens: the only place where colors and z-index values are defined (rule F9).
+   Visual direction: baseline B "Cinematic Mission Control" (sketch-v2/B, OQ-096): graphite ground, one
+   electric lime accent, chamfered panels, warm off-white text, condensed tabular figures. The look is
+   expected to change: screens read only these tokens and the src/ui primitives, never raw values, so a
+   restyle is a token swap. Text pairs are listed in contrast-pairs.json and checked by
+   `npm run lint:contrast` (NFR-904, at least 4.5:1). */
 :root {
   color-scheme: dark;
 
-  --color-bg: #0b1117;
-  --color-surface: #121a22;
-  --color-surface-raised: #1a2430;
-  --color-border: #2f3d4c;
-  --color-text: #e8eef4;
-  --color-text-muted: #a3b3c3;
-  --color-accent: #4cc2ff;
-  --color-focus: #7dd3fc;
-  --color-on-status: #0b1117;
+  /* Ground and panels (graphite, slightly warm) */
+  --color-ink: #040506;
+  --color-bg: #0a0b0c;
+  --color-surface: #0e1012;
+  --color-surface-raised: #15181b;
+  --color-surface-sunken: #060708;
+
+  /* Panel face gradient stops (used only inside src/ui primitives) */
+  --panel-hi: #14171a;
+  --panel-lo: #0c0e10;
+
+  /* Hairlines (translucent warm white; critical-toned for red-framed chrome) */
+  --line: rgb(242 238 230 / 10%);
+  --line-2: rgb(242 238 230 / 18%);
+  --line-critical: rgb(255 77 77 / 50%);
+
+  /* Text: warm off-white; muted tones are solid so the contrast check stays exact */
+  --color-text: #f2eee6;
+  --color-text-muted: #aeaba6;
+  --color-text-faint: #8e8c89;
+
+  /* The one accent: electric lime */
+  --color-accent: #c8ff3c;
+  --color-accent-ink: #0b1200;
+  --accent-hi: #d7ff6a;
+  --accent-lo: #b9f22a;
+  --color-focus: #c8ff3c;
 
   /* Status carries meaning and always comes with an icon and a word (field-web-direction §1) */
-  --status-ok: #3ddc97;
-  --status-warn: #ffb020;
-  --status-critical: #ff4d4f;
+  --status-ok: #c8ff3c;
+  --status-warn: #ffb224;
+  --status-critical: #ff4d4d;
+  --color-on-status: #0a0b0c;
+
+  /* SOS and the brand mark */
+  --color-sos: #e01e28;
+  --color-sos-deep: #a80e15;
+  --color-on-sos: #fff;
+  --color-brand: #ff5f1f;
 
   /* Map palette (read by src/map): the darkest and the lightest map colors bound the glass contrast checks */
-  --map-land: #151f2b;
-  --map-water: #0b1929;
-  --map-road: #5c7085;
-  --map-label: #dce7f3;
-  --map-label-halo: #0b1117;
-  --map-hillshade-shadow: #04070b;
-  --map-search-area: #ffd166;
-  --map-track-own: #4cc2ff;
-  --map-accuracy: #7dd3fc;
+  --map-ground: #0a0b0c;
+  --map-hillshade-shadow: #050607;
+  --map-hillshade-light: #30332f;
+  --map-contour: #f2eee6;
+  --map-water: #7fa6b8;
+  --map-label: #dcd9d0;
+  --map-label-halo: #0a0b0c;
+  --map-track-own: #c8ff3c;
+  --map-task-area: #c8ff3c;
+  --map-search-area: #ffb224;
+  --map-accuracy: #f2eee6;
+  --map-position: #fff;
 
-  /* Glass chrome: the top status bar and the bottom sheet only; cards and dialogs are opaque */
-  --glass-bg: rgb(18 26 34 / 90%);
-  --glass-bg-strong: rgb(18 26 34 / 94%);
-  --glass-border: rgb(163 179 195 / 18%);
-  --glass-blur: 12px;
+  /* Instrument chrome: the top HUD and the bottom dock only; cards and dialogs are opaque */
+  --glass-bg: rgb(9 10 12 / 88%);
+  --glass-bg-strong: rgb(9 10 12 / 92%);
+  --glass-blur: 16px;
+
+  /* Glow (box-shadow / drop-shadow values; decorative, never a status signal on its own) */
+  --glow-accent: 0 0 24px rgb(200 255 60 / 28%);
+  --glow-accent-soft: 0 0 12px rgb(200 255 60 / 45%);
+  --glow-sos: 0 0 36px rgb(255 40 50 / 55%);
+  --glow-filter-accent: drop-shadow(0 0 12px rgb(200 255 60 / 30%));
+  --glow-filter-sos: drop-shadow(0 0 14px rgb(255 40 50 / 35%));
+
+  /* Critical takeover ground tints */
+  --critical-tint: rgb(255 40 50 / 30%);
+  --critical-tint-soft: rgb(255 40 50 / 16%);
 
   /* Spacing: the 4 px scale (craft bar 1) */
   --space-1: 4px;
@@ -46,16 +86,23 @@
   --space-8: 32px;
   --space-12: 48px;
 
-  /* One corner radius family: 8 for controls, 16 for cards and sheets */
-  --radius-control: 8px;
-  --radius-card: 16px;
+  /* Chamfered corners (one family): panels 14, buttons 12, small controls 10 */
+  --cut-panel: 14px;
+  --cut-button: 12px;
+  --cut-control: 10px;
 
-  /* Type */
-  --font-sans: heebo, system-ui, 'Segoe UI', roboto, 'Noto Sans Hebrew', 'Arial Hebrew', sans-serif;
+  /* Rounded corners exist only where a chamfer cannot (ring gauges, dots) */
+  --radius-round: 50%;
+
+  /* Type: IBM Plex Sans Hebrew for text, Saira Condensed for figures and instrument labels (OQ-100) */
+  --font-sans: 'IBM Plex Sans Hebrew', 'IBM Plex Sans', system-ui, sans-serif;
+  --font-fig: 'Saira Condensed', 'IBM Plex Sans Hebrew', sans-serif;
   --font-size-body: 17px;
   --font-size-label: 15px;
   --font-size-small: 13px;
-  --font-size-figure: 28px;
+  --font-size-title: 28px;
+  --font-size-figure: 36px;
+  --font-size-figure-sm: 20px;
   --font-weight-figure: 600;
 
   /* Targets (NFR-905) and the content column */
