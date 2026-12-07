@@ -117,6 +117,8 @@ services:
       KC_HOSTNAME_STRICT: 'false'
       # Realm import placeholders (${C2_PUBLIC_ORIGIN} in realm-sar.json): the redirect URIs and web origins of c2-web.
       C2_PUBLIC_ORIGIN: ${C2_PUBLIC_ORIGIN:-http://localhost:5173}
+      # ... and of field-web (S8-06, the interim field web app, ADR-0026).
+      FIELD_PUBLIC_ORIGIN: ${FIELD_PUBLIC_ORIGIN:-http://localhost:5174}
       EDGE_PUBLIC_ORIGIN: ${EDGE_PUBLIC_ORIGIN:-http://localhost:5000}
       SIMULATOR_CLIENT_SECRET: ${SIMULATOR_CLIENT_SECRET:-simulator_dev_secret}
       REALTIME_GATEWAY_CLIENT_SECRET: ${REALTIME_GATEWAY_CLIENT_SECRET:-realtime_gateway_dev_secret}
@@ -382,6 +384,8 @@ services:
       Sar__EdgeGateway__RealtimeGatewayBaseUrl: http://realtime-gateway:8080
       Sar__EdgeGateway__SimulatorBaseUrl: http://simulator:8080
       Sar__EdgeGateway__AllowedOrigins__0: ${C2_PUBLIC_ORIGIN:-http://localhost:5173}
+      # The field web app calls the API cross-origin (S8-06: /v1/me; S8-12: the field endpoints).
+      Sar__EdgeGateway__AllowedOrigins__1: ${FIELD_PUBLIC_ORIGIN:-http://localhost:5174}
       # Behind Tailscale Serve (deploy/compose/README.md): honour X-Forwarded-Proto/Host so Keycloak builds https public URLs. Off by default.
       Sar__EdgeGateway__TrustForwardedHeaders: ${EDGE_TRUST_FORWARDED_HEADERS:-false}
     ports:
