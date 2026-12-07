@@ -139,6 +139,14 @@ namespace Sar.Operations.Participation.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("incident_id");
 
+                    b.Property<Guid?> ("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<DateTimeOffset?>("DataNoticeAcceptedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("data_notice_accepted_at");
+
                     b.Property<bool>("IsSimulated")
                         .HasColumnType("boolean")
                         .HasColumnName("is_simulated");
@@ -189,6 +197,10 @@ namespace Sar.Operations.Participation.Migrations
 
                     b.HasIndex("IncidentId", "RequestId")
                         .IsUnique();
+
+                    b.HasIndex(new[] { "UserId", "RequestId" }, "ux_participations_user_request")
+                        .IsUnique()
+                        .HasFilter("user_id IS NOT NULL");
 
                     b.HasIndex(new[] { "IncidentId" }, "ux_participations_incident_commander")
                         .IsUnique()
