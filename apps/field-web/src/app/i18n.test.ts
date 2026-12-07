@@ -11,14 +11,14 @@ describe('createFieldI18n', () => {
     const i18n = createFieldI18n();
     expect(i18n.language).toBe('he');
     expect(document.documentElement).toHaveAttribute('dir', 'rtl');
-    expect(document.title).toBe('SAR שטח');
+    expect(document.title).toBe('קו חיים');
   });
 
   test('a stored choice wins', () => {
     const i18n = createFieldI18n({ stored: 'en' });
     expect(i18n.language).toBe('en');
     expect(document.documentElement).toHaveAttribute('dir', 'ltr');
-    expect(document.title).toBe('SAR Field');
+    expect(document.title).toBe('Lifeline');
   });
 
   test('an unsupported stored choice falls back to Hebrew', () => {

@@ -1,8 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <rect width="512" height="512" rx="112" fill="#0b1117"/>
   <g transform="translate(256 256) scale(1) translate(-256 -256)">
-    <circle cx="256" cy="256" r="132" fill="none" stroke="#4cc2ff" stroke-width="40" stroke-linecap="round"
-      stroke-dasharray="646.9 829.4" transform="rotate(-60 256 256)"/>
-    <circle cx="256" cy="256" r="44" fill="#4cc2ff"/>
+    <circle cx="256" cy="256" r="150" fill="none" stroke="#f4f1ec" stroke-width="100"/>
+    <circle cx="256" cy="256" r="150" fill="none" stroke="#ff5f1f" stroke-width="100"
+      stroke-dasharray="117.81 117.81" transform="rotate(-22.5 256 256)"/>
+    <line x1="256" y1="160" x2="256" y2="52" stroke="#0b1117" stroke-width="7" transform="rotate(22.5 256 256)"/><line x1="256" y1="160" x2="256" y2="52" stroke="#0b1117" stroke-width="7" transform="rotate(67.5 256 256)"/><line x1="256" y1="160" x2="256" y2="52" stroke="#0b1117" stroke-width="7" transform="rotate(112.5 256 256)"/><line x1="256" y1="160" x2="256" y2="52" stroke="#0b1117" stroke-width="7" transform="rotate(157.5 256 256)"/><line x1="256" y1="160" x2="256" y2="52" stroke="#0b1117" stroke-width="7" transform="rotate(202.5 256 256)"/><line x1="256" y1="160" x2="256" y2="52" stroke="#0b1117" stroke-width="7" transform="rotate(247.5 256 256)"/><line x1="256" y1="160" x2="256" y2="52" stroke="#0b1117" stroke-width="7" transform="rotate(292.5 256 256)"/><line x1="256" y1="160" x2="256" y2="52" stroke="#0b1117" stroke-width="7" transform="rotate(337.5 256 256)"/>
   </g>
 </svg>

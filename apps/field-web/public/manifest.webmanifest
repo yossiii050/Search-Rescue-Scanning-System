@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "SAR Field",
-  "short_name": "SAR Field",
-  "description": "Search and rescue field client: shows your coverage and keeps your team informed.",
+  "name": "קו חיים",
+  "short_name": "קו חיים",
+  "description": "אפליקציית שטח לחיפוש והצלה: מראה את הסריקה שלך ומעדכנת את הצוות.",
   "lang": "he",
   "dir": "auto",
   "start_url": "/",

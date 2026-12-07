@@ -969,7 +969,7 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       }
     },
     "field-ui": {
-      "appName": "SAR Field",
+      "appName": "Lifeline",
       "language": {
         "label": "Language"
       },
@@ -2440,7 +2440,7 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       }
     },
     "field-ui": {
-      "appName": "SAR שטח",
+      "appName": "קו חיים",
       "language": {
         "label": "שפה"
       },
