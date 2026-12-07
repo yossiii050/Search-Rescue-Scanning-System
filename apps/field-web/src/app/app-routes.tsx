@@ -10,6 +10,11 @@ const DevPanel = import.meta.env.DEV
   ? lazy(() => import('./dev/dev-panel').then((m) => ({ default: m.DevPanel })))
   : null;
 
+// The primitive gallery (S8-20) follows the same dev-only pattern.
+const GalleryScreen = import.meta.env.DEV
+  ? lazy(() => import('./dev/gallery').then((m) => ({ default: m.GalleryScreen })))
+  : null;
+
 /** The routes of every screen of the field app (the router itself is created by the caller). */
 export function AppRoutes() {
   return (
@@ -29,6 +34,16 @@ export function AppRoutes() {
             element={
               <Suspense fallback={null}>
                 <DevPanel />
+              </Suspense>
+            }
+          />
+        )}
+        {GalleryScreen && (
+          <Route
+            path="/__gallery"
+            element={
+              <Suspense fallback={null}>
+                <GalleryScreen />
               </Suspense>
             }
           />
