@@ -171,6 +171,11 @@ export default tseslint.config(
       'no-restricted-properties': 'off',
     },
   },
+  // The developer panel (dev builds only, never in production) is an English-only tool, not a screen.
+  {
+    files: ['src/app/dev/**'],
+    rules: { 'i18next/no-literal-string': 'off' },
+  },
   // Configuration files may use default exports and Node globals.
   {
     files: ['*.config.{js,ts}', '*.cjs'],

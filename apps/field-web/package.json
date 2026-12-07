@@ -21,7 +21,7 @@
     "test:pwa": "vite build && node scripts/check-pwa.mjs",
     "generate:icons": "node scripts/generate-icons.mjs",
     "prebuild": "npm run build:contracts",
-    "build": "tsc --noEmit -p tsconfig.json && vite build",
+    "build": "tsc --noEmit -p tsconfig.json && vite build && node scripts/check-dev-panel.ts",
     "build:contracts": "npm run build -w @sar/contracts"
   },
   "dependencies": {
