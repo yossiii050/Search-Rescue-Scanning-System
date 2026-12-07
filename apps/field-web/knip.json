@@ -15,7 +15,6 @@
     "ajv-formats",
     "fake-indexeddb",
     "maplibre-gl",
-    "oidc-client-ts",
     "zustand"
   ]
 }

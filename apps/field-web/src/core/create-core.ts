@@ -17,6 +17,11 @@ import { newUuid } from './ids';
 import type { LocationSample } from './location/location-feed';
 import type { LocationProvider } from './location/location-provider';
 import {
+  FixtureSessionProvider,
+  type SessionOutcome,
+  type SessionProvider,
+} from './session/session-provider';
+import {
   type Clock,
   type ScaledClock,
   type TimerHandle,
@@ -61,8 +66,10 @@ export interface CreateCoreOptions {
   visibility?: BooleanSignal;
   /** Permission, wake lock, display mode, battery, sound (readiness). Default: in-memory fakes (tests). */
   device?: DeviceAdapters;
-  /** Until S8-06 (Keycloak): the user that `signIn()` signs in. */
+  /** The fixture user that `signIn()` signs in when no `session` provider is given (loopback, tests). */
   user?: SessionUser;
+  /** The sign-in (S8-06): Keycloak with `/v1/me` (`OidcSessionProvider`); default the fixture `user`. */
+  session?: SessionProvider;
   appVersion?: string;
   newId?: () => string;
   random?: () => number;
@@ -131,6 +138,8 @@ export function createCore(options: CreateCoreOptions): FieldCore {
   // ---- stores -------------------------------------------------------------------------------------------------
 
   const session = createStore<SessionSnapshot>({ status: 'signed-out' });
+  const sessionProvider: SessionProvider =
+    options.session ?? new FixtureSessionProvider(options.user);
   const incidents = createStore<IncidentsSnapshot>({
     status: 'idle',
     items: [],
@@ -219,12 +228,28 @@ export function createCore(options: CreateCoreOptions): FieldCore {
       sending: uplink.sending,
       lastErrorReasonCode: link.getSnapshot().lastErrorReasonCode,
     });
+  // A 401 renews the token once (one renew at a time); a failed renew, or another 401 after a renew and before
+  // any accepted call, ends the session (device data stays, FR-806).
+  let renewing = false;
+  let renewedSinceAccepted = false;
   const onReachability = (wasReached: boolean, reasonCode: string | null) => {
     reached = wasReached;
-    // Until S8-06 there is no token to refresh: a 401 ends the session (device data stays).
-    const s = session.getSnapshot();
-    if (reasonCode === 'auth.unauthenticated' && s.status === 'signed-in')
-      session.set({ status: 'expired', reasonCode, user: s.user });
+    if (reasonCode !== 'auth.unauthenticated') {
+      if (wasReached) renewedSinceAccepted = false;
+    } else if (session.getSnapshot().status === 'signed-in' && !renewing) {
+      if (!sessionProvider.renew || renewedSinceAccepted) expire(reasonCode);
+      else {
+        renewing = true;
+        renewedSinceAccepted = true;
+        void sessionProvider
+          .renew()
+          .catch(() => false)
+          .then((renewed) => {
+            renewing = false;
+            if (!renewed) expire(reasonCode);
+          });
+      }
+    }
     link.set({
       ...link.getSnapshot(),
       online: reached && online.get(),
@@ -297,11 +322,46 @@ export function createCore(options: CreateCoreOptions): FieldCore {
   };
   // An expired session keeps its user for the commands that queue on the phone (FR-806 AC 2); server reads
   // (`refreshIncidents`, `join`) need a live session.
+  // Signing in again from `expired` keeps that user for those commands until there is an outcome.
+  let userWhileSigningIn: SessionUser | null = null;
   const user = () => {
     const s = session.getSnapshot();
+    if (s.status === 'signing-in') return userWhileSigningIn;
     return s.status === 'signed-in' || s.status === 'expired' ? s.user : null;
   };
   const signedIn = () => session.getSnapshot().status === 'signed-in';
+  function expire(reasonCode: string): void {
+    const s = session.getSnapshot();
+    if (s.status === 'signed-in') session.set({ status: 'expired', reasonCode, user: s.user });
+  }
+  /** Applies a sign-in outcome; `otherwise` for none or a failure. Returns the failure's reason code. */
+  function applySession(outcome: SessionOutcome, otherwise: SessionSnapshot): string | null {
+    if (outcome.kind === 'signed-in') session.set({ status: 'signed-in', user: outcome.user });
+    else if (outcome.kind === 'expired')
+      session.set({ status: 'expired', reasonCode: outcome.reasonCode, user: outcome.user });
+    else if (outcome.kind !== 'redirected') session.set(otherwise);
+    return outcome.kind === 'failed' ? outcome.reasonCode : null;
+  }
+  const unsubscribeSession = sessionProvider.subscribe((event) => {
+    const s = session.getSnapshot();
+    if (event.type === 'ended') expire(event.reasonCode);
+    else if (s.status === 'signed-in' || s.status === 'expired')
+      session.set({ ...s, user: event.user });
+  });
+  let restoring = false;
+  if (sessionProvider.restore) {
+    restoring = true;
+    session.set({ status: 'signing-in' });
+    void sessionProvider
+      .restore()
+      .catch((): SessionOutcome => ({ kind: 'none' }))
+      .then((outcome) => {
+        restoring = false;
+        if (disposed) return;
+        const reasonCode = applySession(outcome, { status: 'signed-out' });
+        if (reasonCode) session.set({ status: 'signed-out', reasonCode });
+      });
+  }
   const can = (capability: string) => user()?.capabilities.includes(capability) ?? false;
 
   function setView(view: ParticipationView): void {
@@ -724,11 +784,27 @@ export function createCore(options: CreateCoreOptions): FieldCore {
 
     now: () => clock.now(),
 
-    // `register` opens the Keycloak registration page in S8-06; the fixture user signs in either way.
-    async signIn() {
-      if (!options.user) return fail('command.not-allowed');
-      session.set({ status: 'signed-in', user: options.user });
-      return ok;
+    // `register` opens the Keycloak registration page; the fixture user signs in either way.
+    async signIn(signInOptions = {}) {
+      if (restoring) return fail('command.not-allowed');
+      // A pending redirect is no lock: back from the sign-in page (back/forward cache) the user can try again.
+      const now = session.getSnapshot();
+      const before: SessionSnapshot =
+        now.status !== 'signing-in'
+          ? now
+          : userWhileSigningIn
+            ? { status: 'expired', reasonCode: 'auth.unauthenticated', user: userWhileSigningIn }
+            : { status: 'signed-out' };
+      userWhileSigningIn = before.status === 'expired' ? before.user : null;
+      session.set({ status: 'signing-in' });
+      const outcome = await sessionProvider
+        .signIn({ register: signInOptions.register ?? false })
+        .catch((): SessionOutcome => ({ kind: 'failed', reasonCode: 'unknown' }));
+      // `redirected` (with Keycloak the promise may never settle): `signing-in` until the page leaves.
+      if (outcome.kind === 'redirected') return ok;
+      userWhileSigningIn = null;
+      const reasonCode = applySession(outcome, before);
+      return reasonCode ? fail(reasonCode) : ok;
     },
 
     async signOut() {
@@ -737,6 +813,8 @@ export function createCore(options: CreateCoreOptions): FieldCore {
       session.set({ status: 'signed-out' });
       participation.set(browsing());
       incidents.set({ status: 'idle', items: [], reasonCode: null, loadedAt: null });
+      // Keycloak: also ends the identity provider's session, which may leave the page and come back.
+      await sessionProvider.signOut();
       return ok;
     },
 
@@ -963,6 +1041,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
       outbox.dispose();
       downlink.dispose();
       for (const unsubscribe of unsubscribers) unsubscribe();
+      unsubscribeSession();
     },
   };
 

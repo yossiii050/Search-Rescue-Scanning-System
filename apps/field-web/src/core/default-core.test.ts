@@ -1,6 +1,6 @@
-// The switches of the app's core (VITE_FIELD_GATEWAY, VITE_FIELD_LOCATION): only values that exist are accepted.
+// The switches of the app's core (VITE_FIELD_GATEWAY, VITE_FIELD_LOCATION, VITE_FIELD_AUTH): only values that exist are accepted.
 import { expect, test } from 'vitest';
-import { selectGateway, selectLocationSource } from './default-core';
+import { selectAuth, selectGateway, selectLocationSource } from './default-core';
 
 test('unset or empty selects the loopback', () => {
   expect(selectGateway(undefined)).toBe('loopback');
@@ -18,4 +18,11 @@ test('the location source defaults to the replay track; gnss selects the browser
   expect(selectLocationSource(' ')).toBe('replay');
   expect(selectLocationSource('gnss')).toBe('gnss');
   expect(() => selectLocationSource('gps')).toThrow(/VITE_FIELD_LOCATION=gps is not available/);
+});
+
+test('the sign-in defaults to the fixture user; keycloak selects Keycloak; typos fail loudly', () => {
+  expect(selectAuth(undefined)).toBe('fixture');
+  expect(selectAuth('')).toBe('fixture');
+  expect(selectAuth(' keycloak ')).toBe('keycloak');
+  expect(() => selectAuth('oidc')).toThrow(/VITE_FIELD_AUTH=oidc is not available/);
 });

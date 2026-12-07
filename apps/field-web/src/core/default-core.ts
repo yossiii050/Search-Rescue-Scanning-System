@@ -3,7 +3,9 @@ import { createLoopbackCore } from './loopback-core';
 import { browserGeolocation, createBrowserDevice } from './platform/browser-device';
 import { systemClock } from './platform/clock';
 import { createMemoryDevice } from './platform/device';
+import { createOidcSessionClient } from './platform/oidc-client';
 import { browserOnlineSignal, browserVisibilitySignal } from './platform/signals';
+import { OidcSessionProvider } from './session/oidc-session-provider';
 import type { FieldCore } from './types';
 
 /** The gateways the app can run on. `http` (`HttpFieldGateway`) arrives with S8-12. */
@@ -37,13 +39,43 @@ export function selectLocationSource(value: string | undefined): LocationSource 
   );
 }
 
+const AUTH_KINDS = ['fixture', 'keycloak'] as const;
+type AuthKind = (typeof AUTH_KINDS)[number];
+
+/**
+ * The sign-in named by `VITE_FIELD_AUTH`: unset or empty means `fixture` (the fixture user, no Keycloak: milestone
+ * M1, e2e); `keycloak` signs in with Keycloak and reads `/v1/me` (S8-06). Anything else throws.
+ */
+export function selectAuth(value: string | undefined): AuthKind {
+  const name = value?.trim() || 'fixture';
+  if ((AUTH_KINDS as readonly string[]).includes(name)) return name as AuthKind;
+  throw new Error(`VITE_FIELD_AUTH=${name} is not available: use ${AUTH_KINDS.join(', ')}`);
+}
+
+function env(name: string, fallback: string): string {
+  const value = import.meta.env[name] as string | undefined;
+  return value?.trim() || fallback;
+}
+
+/** Keycloak (`VITE_FIELD_OIDC_AUTHORITY`, `VITE_FIELD_OIDC_CLIENT_ID`) and the edge gateway (`VITE_FIELD_API_BASE_URL`). */
+function keycloakSession(): OidcSessionProvider {
+  return new OidcSessionProvider({
+    client: createOidcSessionClient({
+      authority: env('VITE_FIELD_OIDC_AUTHORITY', 'http://localhost:5000/auth/realms/sar'),
+      clientId: env('VITE_FIELD_OIDC_CLIENT_ID', 'field-web'),
+    }),
+    apiBaseUrl: env('VITE_FIELD_API_BASE_URL', 'http://localhost:5000'),
+  });
+}
 /**
  * The app's core, on the gateway that `VITE_FIELD_GATEWAY` selects (milestone M1: the loopback and the fixture), with
- * the browser's device adapters (readiness) and the location source that `VITE_FIELD_LOCATION` selects.
+ * the browser's device adapters (readiness), the location source that `VITE_FIELD_LOCATION` selects and the sign-in
+ * that `VITE_FIELD_AUTH` selects.
  */
 function createDefaultCore(): FieldCore {
   selectGateway(import.meta.env['VITE_FIELD_GATEWAY'] as string | undefined);
   const source = selectLocationSource(import.meta.env['VITE_FIELD_LOCATION'] as string | undefined);
+  const auth = selectAuth(import.meta.env['VITE_FIELD_AUTH'] as string | undefined);
   const visibility = browserVisibilitySignal();
   // jsdom (the app's component tests) has none of these browser APIs: the in-memory device stands in.
   const browserDevice = import.meta.env.MODE === 'test' ? null : createBrowserDevice();
@@ -62,6 +94,7 @@ function createDefaultCore(): FieldCore {
           }),
         }
       : {}),
+    ...(auth === 'keycloak' ? { session: keycloakSession() } : {}),
     appVersion: typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev',
   });
 }

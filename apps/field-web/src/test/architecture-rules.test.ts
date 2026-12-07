@@ -288,6 +288,35 @@ const cases: { name: string; files: Record<string, string>; expected: string[] }
     },
     expected: [],
   },
+  // S8-06: oidc-client-ts stays behind its adapter, which only the default core picks
+  {
+    name: 'the session provider imports oidc-client-ts directly',
+    files: {
+      'src/core/session/oidc-session-provider.ts':
+        "import { UserManager } from 'oidc-client-ts';\nexport const m = UserManager;\n",
+    },
+    expected: ['oidc-client-only-in-its-adapter'],
+  },
+  {
+    name: 'the core factory picks the OIDC adapter',
+    files: {
+      'src/core/platform/oidc-client.ts':
+        "import { UserManager } from 'oidc-client-ts';\nexport const m = UserManager;\n",
+      'src/core/create-core.ts':
+        "import { m } from './platform/oidc-client';\nexport const x = m;\n",
+    },
+    expected: ['oidc-adapter-only-in-default-core'],
+  },
+  {
+    name: 'the default core picks the OIDC adapter',
+    files: {
+      'src/core/platform/oidc-client.ts':
+        "import { UserManager } from 'oidc-client-ts';\nexport const m = UserManager;\n",
+      'src/core/default-core.ts':
+        "import { m } from './platform/oidc-client';\nexport const x = m;\n",
+    },
+    expected: [],
+  },
 ];
 
 describe('architecture rules catch what docs/conventions/field-web.md claims', () => {

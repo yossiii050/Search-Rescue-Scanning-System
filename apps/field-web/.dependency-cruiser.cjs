@@ -105,6 +105,20 @@ module.exports = {
         dependencyTypesNot: ['type-only'],
       },
     },
+    {
+      name: 'oidc-client-only-in-its-adapter',
+      comment:
+        'S8-06: oidc-client-ts (tokens, redirects, localStorage) stays behind the OidcSessionClient adapter src/core/platform/oidc-client.ts; only the default core picks Keycloak.',
+      severity: 'error',
+      from: { path: '^src/', pathNot: ['^src/core/platform/oidc-client\\.ts$'] },
+      to: { path: 'oidc-client-ts' },
+    },
+    {
+      name: 'oidc-adapter-only-in-default-core',
+      severity: 'error',
+      from: { path: '^src/', pathNot: ['^src/core/default-core\\.ts$', '\\.test\\.[jt]sx?$'] },
+      to: { path: '^src/core/platform/oidc-client\\.ts$' },
+    },
     { name: 'no-circular', severity: 'error', from: {}, to: { circular: true } },
   ],
   options: {

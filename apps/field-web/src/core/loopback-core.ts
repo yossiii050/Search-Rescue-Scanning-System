@@ -8,6 +8,7 @@ import { type Clock, createScaledClock } from './platform/clock';
 import type { DeviceAdapters } from './platform/device';
 import type { BooleanSignal } from './platform/signals';
 import type { KeyValueStorage } from './platform/storage';
+import type { SessionProvider } from './session/session-provider';
 import type { FieldCore } from './types';
 
 export interface LoopbackCoreOptions {
@@ -29,6 +30,8 @@ export interface LoopbackCoreOptions {
   track?: string | null;
   /** Milliseconds between replayed fixes (default 1000). */
   fixIntervalMs?: number;
+  /** The sign-in; default the fixture user. The app's default core passes Keycloak when `VITE_FIELD_AUTH=keycloak`. */
+  session?: SessionProvider;
   appVersion?: string;
   newId?: () => string;
   random?: () => number;
@@ -65,6 +68,7 @@ export function createLoopbackCore(options: LoopbackCoreOptions = {}): FieldCore
     ...(options.visibility ? { visibility: options.visibility } : {}),
     ...(options.device ? { device: options.device } : {}),
     ...(location ? { location } : {}),
+    ...(options.session ? { session: options.session } : {}),
     user: {
       userId: fixture.user.userId,
       displayName: fixture.user.displayName,
