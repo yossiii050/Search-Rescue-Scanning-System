@@ -29,7 +29,7 @@ Read [docs/architecture.md](docs/architecture.md) before any task. Accepted deci
 - Services: `telemetry`, `operations`, `coverage`, `realtime-gateway`, `identity`, `subject-vault`, `simulator`, `edge-gateway` (architecture §6).
 - C2: React + TypeScript (Vite), MapLibre + deck.gl isolated in `map-rendering` (ADR-0008, 0009). Mobile: React Native + Expo (ADR-0010).
 - Contracts: REST/JSON + OpenAPI 3.1, AsyncAPI 3, JSON Schema (ADR-0004). Real-time: SignalR plus durable per-recipient downlink (ADR-0005).
-- Repo, CI, local dev: [ADR-0012](docs/adr/0012-repository-ci-and-local-development.md). Current work: [docs/backlog/sprint-07.md](docs/backlog/sprint-07.md) (Sprint 7, alerts and priority channel; run rules: its §8.1; decisions: [ADR-0025](docs/adr/0025-alerts-and-priority-channel.md); visual spec: [docs/design/ui-direction.md](docs/design/ui-direction.md) §3.9). S6U-13 to S6U-15 of [sprint-06-ui.md](docs/backlog/sprint-06-ui.md) finish separately under its §7.
+- Repo, CI, local dev: [ADR-0012](docs/adr/0012-repository-ci-and-local-development.md). Current work: [docs/backlog/sprint-08.md](docs/backlog/sprint-08.md) (Sprint 8, field web app on the iPhone; run rules: its §8.1 and file ownership §8; decisions: [ADR-0026](docs/adr/0026-interim-web-field-client.md); visual spec: [docs/design/field-web-direction.md](docs/design/field-web-direction.md)). Field web app: `apps/field-web` (React + TypeScript PWA, foreground only, ADR-0026). S6U-13 to S6U-15 of [sprint-06-ui.md](docs/backlog/sprint-06-ui.md) finish separately under its §7.
 
 ## Rules
 
@@ -65,6 +65,8 @@ A task is done only when:
 Every task = **GitHub issue → branch → PR with tests → Product Owner approves the merge.**
 
 **Sprint 6-UI overnight run (temporary, same rules as the Sprint 6 run of Product Owner decision 2026-11-28):** [docs/backlog/sprint-06-ui.md](docs/backlog/sprint-06-ui.md) §7 replaces, for Sprint 6-UI task branches only, the base branch (`integration/sprint-06-ui` instead of `main`), plan approval (no waiting), "CI is green" (local checks, D11), and the merge rule (the lane agent merges its own reviewed task PR into `integration/sprint-06-ui`, never into `main`, D12). Everything else in this file applies unchanged.
+
+**Sprint 8 run (temporary, Sprint 8 planning 2026-12-07, D6):** the Sprint 7 run rule below applies to Sprint 8 tasks with the branches `sprint-08/claude-code` and `sprint-08/antigravity`, as described in [docs/backlog/sprint-08.md](docs/backlog/sprint-08.md) §8 and §8.1, including its file ownership table.
 
 **Sprint 7 run (temporary, Product Owner decision 2026-12-03, D4):** [docs/backlog/sprint-07.md](docs/backlog/sprint-07.md) §8.1 replaces, for Sprint 7 tasks only, steps 4, 5, 9, and 10 of "Starting and finishing a task": each agent commits only on its own branch (`sprint-07/claude-code` or `sprint-07/antigravity`; never on the other agent's branch; no task branches, no task PRs, no waiting for plan approval), runs the reviewer checklist before each push, uses local checks instead of CI, opens its lane with a short brief and closes it with a short report to the Product Owner. Each agent opens one PR from its branch to `main` and never merges it; the Product Owner merges Claude Code first, then Antigravity. Everything else in this file applies unchanged.
 

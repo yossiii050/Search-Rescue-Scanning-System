@@ -2,7 +2,7 @@
  
 | Field | Value |
 |---|---|
-| Version | Draft v0.1 (proposal for Product Owner approval) |
+| Version | Draft v0.1 (proposal for Product Owner approval); roadmap rows updated at each sprint planning, last 2026-12-07 (Sprint 8) |
 | Date | 2026-11-25 |
 | Related | `docs/srs.md` (v1.0), `docs/architecture.md`, `docs/adr/`, `docs/icd/` |
  
@@ -52,8 +52,9 @@ Follows the planned order in the project instructions: map with mock data → te
 | 6 | **Participation, teams, tasking** (C2 side, with simulated participants answering as the field): approval, release, removal, accounted-for; teams, leaders, invitations; area tasks drawn on the map, assignments, queue, outcomes, per-task coverage; end search closes or suspends tasks (FR-211 AC 1). Plan: `sprint-06.md`, ADR-0024. Field notifications and the FR-314 alert in Sprint 7; Team Leader distribution and approval (FR-305 AC 4, FR-405) and device purge (FR-319 AC 1) with the mobile app | E8, E9, E5 (per-task coverage), E11 (new log types) |
 | 6-UI (side sprint) | **C2 look and feel:** full-screen tilted 3D map with buildings, icon rail and glass side panel, floating top bar, selection with camera fly-to, glowing track and floating card, role badges, movement tails, reserved chat dock, transitions. No contract or backend change. Plan: `sprint-06-ui.md`, design: `docs/design/ui-direction.md` | E1 (C2 experience, G-5) |
 | 7 | **Alerts and priority channel:** full MVP alert catalog (Critical takeover with sound, Warnings, Info), SOS / subject found / critical finding / false alarm from the simulated field, critical broadcast with per-recipient delivery status, Team Leader copies and field notifications through the downlink, field hub, cross-incident indicator. Plan: `sprint-07.md`, ADR-0025 | E10, E8 and E9 (field notifications), E11 (new log types) |
-| 8–9 | **Mobile app:** join, scan, background location, buffer, priority actions, purge; reference-device NFR tests | E12, E13 |
-| 10+ | End-to-end flow (vision §10.2), verification campaigns, early extensions | E13, E14, E15, E16 |
+| 8 | **Field web app on the iPhone:** interim foreground-only PWA (`apps/field-web`, ADR-0026): real sign-in, incident list, join with notice, readiness, scanning with real GPS on a field map, device buffer, priority outbox, downlink takeover, check-out, purge; server side through a loopback gateway and a field fixture. Plan: `sprint-08.md`, design: `docs/design/field-web-direction.md` | E12 (web client), E13 (device purge), E14 |
+| 9 | **Field web app live:** ICD-004 v0.7 user participation flows (join, approval, owned participation, user check-out, user field hub subscription), backend for them, `HttpFieldGateway`; Sprint 7 field leftovers (FR-305 AC 4, FR-405, FR-319 AC 1, FR-211 AC 2/3, OQ-054 to OQ-056, OQ-058, OQ-059, OQ-061 ICD text); OQ-063 warm-up rule; backend carry-overs S6-11, S6-10, S5-00, S3-17 | E8, E9, E10, E12, E13 |
+| 10+ | **React Native field app** (ADR-0010) after S1-13: background location, reference-device NFR tests (NFR-501, NFR-502); then end-to-end flow (vision §10.2), verification campaigns, early extensions | E12, E13, E14, E15, E16 |
  
 The roadmap is a proposal; order after Sprint 2 may change by Product Owner decision.
  
