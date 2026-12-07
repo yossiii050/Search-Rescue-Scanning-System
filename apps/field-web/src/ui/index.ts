@@ -33,6 +33,7 @@ export {
   IconPlayerPauseFilled,
   IconPlayerPlayFilled,
   IconRadar2,
+  IconRefresh,
   IconUsers,
   IconWifi,
   IconWifiOff,

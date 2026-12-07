@@ -1,0 +1,77 @@
+import { useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Navigate } from 'react-router';
+import { fieldCodeKey } from '../../core';
+import { useCore, useParticipation, useSession } from '../../core/react';
+import {
+  Button,
+  Card,
+  ExerciseBanner,
+  Icon,
+  IconClockHour4,
+  IconLoader2,
+  IconUsers,
+} from '../../ui';
+import { flowPath } from './flow';
+import styles from './waiting-screen.module.css';
+
+/** Waiting for approval or for a team (FR-305, FR-306): clear status, what happens next, cancel request. */
+export function WaitingScreen() {
+  const { t } = useTranslation();
+  const core = useCore();
+  const session = useSession();
+  const participation = useParticipation();
+
+  // A cancelled request has no scan data to sum up: skip the check-out summary and go back to the list.
+  const cancelled =
+    participation.phase === 'checked-out' && participation.summary.kind === 'request-cancelled';
+  useEffect(() => {
+    if (cancelled) core.finishCheckOut();
+  }, [core, cancelled]);
+
+  if (cancelled) return null;
+  const target = flowPath(session, participation);
+  if (target !== '/waiting') return <Navigate to={target} replace />;
+
+  if (participation.phase === 'requesting') {
+    return (
+      <main data-screen="waiting" className={styles.screen}>
+        <p className={styles.loading} role="status">
+          <Icon icon={IconLoader2} className={styles.spinner} />
+          {t('field-ui:waiting.sending')}
+        </p>
+      </main>
+    );
+  }
+  if (participation.phase !== 'participating') return null;
+
+  const { view } = participation;
+  const state = view.participation.state;
+  const awaitingTeam = state === 'awaiting-team';
+
+  return (
+    <main data-screen="waiting" className={styles.screen}>
+      {view.incident.mode === 'exercise' ? (
+        <ExerciseBanner>{t('field-ui:exercise.banner')}</ExerciseBanner>
+      ) : null}
+      <header className={styles.head}>
+        {view.incident.name ? <p className="kLabel">{view.incident.name}</p> : null}
+        <h1 className={styles.title}>
+          <Icon icon={awaitingTeam ? IconUsers : IconClockHour4} size={28} />
+          {t(fieldCodeKey('participationState', state))}
+        </h1>
+      </header>
+      <Card>
+        <div className={styles.body}>
+          <p className={styles.explain}>
+            {awaitingTeam ? t('field-ui:waiting.awaitingBody') : t('field-ui:waiting.pendingBody')}
+          </p>
+          <p className={styles.stay}>{t('field-ui:waiting.stay')}</p>
+        </div>
+      </Card>
+      <Button variant="danger-ghost" onClick={() => void core.cancelJoin()}>
+        {t('field-ui:waiting.cancel')}
+      </Button>
+    </main>
+  );
+}
