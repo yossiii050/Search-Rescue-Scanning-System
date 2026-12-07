@@ -10,7 +10,8 @@ import { systemClock } from './platform/clock';
 import { createSettableSignal } from './platform/signals';
 import { ReplayLocationProvider } from './location/replay-location-provider';
 import { Uplink } from './engine/uplink';
-import type { FieldCore } from './types';
+import { FixtureSessionProvider, type SessionOutcome } from './session/session-provider';
+import type { FieldCore, SessionUser } from './types';
 
 const fixture = demoFixture();
 const INCIDENT_ID = fixture.incidents[0]!.incident.incidentId;
@@ -44,11 +45,22 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function newCore(): FieldCore {
+/** A Keycloak-like session: the page reload restores the signed-in user. */
+class RestoringSession extends FixtureSessionProvider {
+  constructor(private readonly restored: SessionUser) {
+    super(restored);
+  }
+  restore(): Promise<SessionOutcome> {
+    return Promise.resolve({ kind: 'signed-in', user: this.restored });
+  }
+}
+
+function newCore(restoredUser?: SessionUser): FieldCore {
   const checked = contractCheckedGateway(loopback);
   checkedGateways.push(checked);
   const core = createCore({
     gateway: checked.gateway,
+    ...(restoredUser ? { session: new RestoringSession(restoredUser) } : {}),
     storage,
     clock: systemClock,
     location: new ReplayLocationProvider(replayTracks['lane-sweep']!, systemClock),
@@ -172,5 +184,30 @@ describe('core cache recovery (S8-04)', () => {
     expect(reloaded.stores.link.getSnapshot().bufferedCount).toBe(1);
     expect(await storage.entries('telemetry.report.')).toHaveLength(1);
     expect(reloaded.stores.downlink.getSnapshot().lastProcessedSeq).toBe(1);
+  }, 15_000);
+
+  test('another user signing in on the phone does not take over the cached device state (OQ-136)', async () => {
+    const first = newCore(USER);
+    await join(first);
+    loopback.setNetworkAvailable(false);
+    expect((await first.sendPriority('sos', { text: 'Need help' })).ok).toBe(true);
+    await vi.waitFor(() => expect(first.stores.link.getSnapshot().online).toBe(false));
+    first.dispose();
+    const sourceId = await storage.get('device.sourceId');
+
+    const sameUser = newCore(USER);
+    await sameUser.ready;
+    expect(sameUser.stores.participation.getSnapshot().phase).toBe('participating');
+    expect(sameUser.stores.outbox.getSnapshot().events).toHaveLength(1);
+    sameUser.dispose();
+
+    const otherUser = newCore({ ...USER, userId: '00000000-0000-4000-8000-0000000000b2' });
+    await otherUser.ready;
+    expect(otherUser.stores.participation.getSnapshot().phase).not.toBe('participating');
+    expect(otherUser.stores.outbox.getSnapshot().events).toEqual([]);
+    expect(await storage.get('core.cache.participation')).not.toMatchObject({
+      phase: 'participating',
+    });
+    expect(await storage.get('device.sourceId')).toBe(sourceId);
   }, 15_000);
 });

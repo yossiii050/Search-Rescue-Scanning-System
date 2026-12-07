@@ -84,6 +84,10 @@ export interface CreateCoreOptions {
  * first answer). It only schedules the next pull; nothing is sampled or uploaded without a `config` (ICD-001 §5).
  */
 const PULL_BEFORE_CONFIG_MS = 5000;
+/** How long 
+eady waits for the session restore before it trusts the cached device state's owner. */
+const SESSION_WAIT_MS = 3000;
+const OWNER_KEY = 'core.cache.owner';
 
 const ok: CommandResult = { ok: true };
 const fail = (reasonCode: string): { ok: false; reasonCode: string } => ({ ok: false, reasonCode });
@@ -404,7 +408,45 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     },
   });
 
+  // Device state belongs to the user who wrote it. A Keycloak sign-in reloads the page, so another user signing in on
+  // the same phone must not take over the cached participation or send its queue with their token (OQ-136).
+  let resolveSessionOutcome: (outcome: SessionOutcome | null) => void = () => undefined;
+  const sessionOutcome = new Promise<SessionOutcome | null>((resolve) => {
+    resolveSessionOutcome = resolve;
+  });
+  let ownerChecked = false;
+  let recordedOwner: string | null = null;
+  function recordOwner(): void {
+    const userId = user()?.userId;
+    if (!ownerChecked || !userId || userId === recordedOwner) return;
+    recordedOwner = userId;
+    void storage.set(OWNER_KEY, userId).catch(() => undefined);
+  }
+  async function dropOtherUsersState(): Promise<void> {
+    let timer: unknown;
+    const outcome = await Promise.race([
+      sessionOutcome,
+      new Promise<null>((resolve) => {
+        timer = clock.setTimeout(() => resolve(null), SESSION_WAIT_MS);
+      }),
+    ]);
+    clock.clearTimeout(timer);
+    const userId =
+      outcome?.kind === 'signed-in' || outcome?.kind === 'expired' ? outcome.user.userId : null;
+    const owner = (await storage.get<string>(OWNER_KEY)) ?? null;
+    recordedOwner = owner;
+    if (userId && owner && owner !== userId) {
+      // The device identity (`device.*`) stays: its sequence numbers must keep rising.
+      const keys = (await storage.keys()).filter((key) => !key.startsWith('device.'));
+      await storage.deleteMany(keys);
+      recordedOwner = null;
+    }
+    ownerChecked = true;
+    recordOwner();
+  }
+
   const ready = (async () => {
+    await dropOtherUsersState();
     await uplink.init();
     await outbox.init();
     const [savedIncidents, savedParticipation, savedPolicy] = await Promise.all([
@@ -520,12 +562,13 @@ export function createCore(options: CreateCoreOptions): FieldCore {
       .restore()
       .catch((): SessionOutcome => ({ kind: 'none' }))
       .then((outcome) => {
+        resolveSessionOutcome(outcome);
         restoring = false;
         if (disposed) return;
         const reasonCode = applySession(outcome, { status: 'signed-out' });
         if (reasonCode) session.set({ status: 'signed-out', reasonCode });
       });
-  }
+  } else resolveSessionOutcome(null);
   const can = (capability: string) => user()?.capabilities.includes(capability) ?? false;
 
   function setView(view: ParticipationView): void {
@@ -1258,6 +1301,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     visibility.subscribe(onVisibility),
     devHidden.subscribe(onVisibility),
     collection.subscribe(refreshReadiness),
+    session.subscribe(recordOwner),
     device.locationPermission.subscribe(refreshReadiness),
     device.wakeLock.subscribe(refreshReadiness),
     device.standalone.subscribe(refreshReadiness),

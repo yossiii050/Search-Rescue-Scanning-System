@@ -132,7 +132,8 @@ function StartScanButton() {
   config, pending priority events, and the downlink checkpoint (contiguous sequence, gap-held messages, purge state,
   takeover messages, toasts, and user acknowledgements) are stored in IndexedDB. The core requests persistent browser
   storage when available, retries pending priority events after reload, and pulls the downlink before restoring cached
-  incident details. Own unsent reports remain buffered when incident data is purged.
+  incident details. Own unsent reports remain buffered when incident data is purged. The state belongs to the signed-in user: when a
+  different user's session is restored at start, the previous user's device state is cleared (OQ-136).
 
 ## Gateway, fixture, and developer panel
 
