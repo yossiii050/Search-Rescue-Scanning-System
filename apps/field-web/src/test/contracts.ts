@@ -2,8 +2,9 @@ import { formatIssues, validatorFor, type ValidationResult } from '@sar/contract
 import { FIELD_CODE_CATALOG, type FieldDownlink, type FieldGateway } from '../core';
 
 /*
- * Contract checks for tests (S8-02 AC 2): every LocationBatch, PriorityEvent, DownlinkMessage, and ack that the core
- * produces or consumes is validated against contracts/schemas with the validators of packages/contracts.
+ * Contract checks for tests (S8-02 AC 2, S8-12): every LocationBatch, PriorityEvent, DownlinkMessage, ack, and
+ * ICD-004 §1.21 request and response that the core produces or consumes is validated against contracts/schemas with
+ * the validators of packages/contracts.
  */
 
 const validators = {
@@ -15,6 +16,11 @@ const validators = {
   DownlinkMessage: validatorFor('downlink', 'DownlinkMessage'),
   DownlinkMessageCommon: validatorFor('downlink', 'DownlinkMessageCommon'),
   DownlinkAck: validatorFor('downlink', 'DownlinkAck'),
+  FieldIncidentPage: validatorFor('operations', 'FieldIncidentPage'),
+  JoinRequest: validatorFor('operations', 'JoinRequest'),
+  Participation: validatorFor('operations', 'Participation'),
+  FieldParticipationView: validatorFor('operations', 'FieldParticipationView'),
+  ChangeParticipationStateRequest: validatorFor('operations', 'ChangeParticipationStateRequest'),
 } as const satisfies Record<string, (data: unknown) => ValidationResult<unknown>>;
 
 export type ContractName = keyof typeof validators;
@@ -28,6 +34,13 @@ export function check(name: ContractName, data: unknown): string[] {
   return result.ok ? [] : [`${name}:\n${formatIssues(result.issues)}`];
 }
 
+/** One downlink message by itself (a pull, a batch result, or a field hub push, ICD-001 §4.4). */
+export function checkDownlinkMessage(message: { type: string }): string[] {
+  return KNOWN_DOWNLINK_TYPES.has(message.type)
+    ? check('DownlinkMessage', message)
+    : check('DownlinkMessageCommon', message);
+}
+
 /**
  * A downlink as the client reads it: the object without its messages, and every message by itself. A message of a
  * type the contract does not know yet (OQ-061) must still have the common envelope (`recipientSeq`, `messageId`,
@@ -36,13 +49,13 @@ export function check(name: ContractName, data: unknown): string[] {
 function checkDownlink(downlink: FieldDownlink, log: CheckedMessage[]): string[] {
   const issues = check('Downlink', { ...downlink, messages: [] });
   for (const message of downlink.messages) {
-    if (KNOWN_DOWNLINK_TYPES.has(message.type)) {
-      issues.push(...check('DownlinkMessage', message));
-      log.push({ contract: 'DownlinkMessage', direction: 'in', data: message });
-    } else {
-      issues.push(...check('DownlinkMessageCommon', message));
-      log.push({ contract: 'unknown-downlink-type', direction: 'in', data: message });
-    }
+    const known = KNOWN_DOWNLINK_TYPES.has(message.type);
+    issues.push(...checkDownlinkMessage(message));
+    log.push({
+      contract: known ? 'DownlinkMessage' : 'unknown-downlink-type',
+      direction: 'in',
+      data: message,
+    });
   }
   return issues;
 }
@@ -92,10 +105,28 @@ export function contractCheckedGateway(inner: FieldGateway): {
       out('DownlinkAck', ack);
       return inner.ackDownlink(ack);
     },
-    listIncidents: () => inner.listIncidents(),
-    requestJoin: (incidentId, request) => inner.requestJoin(incidentId, request),
-    getParticipation: (participationId) => inner.getParticipation(participationId),
-    changeState: (participationId, request) => inner.changeState(participationId, request),
+    async listIncidents() {
+      const page = await inner.listIncidents();
+      inbound('FieldIncidentPage', page);
+      return page;
+    },
+    async requestJoin(incidentId, request) {
+      out('JoinRequest', request);
+      const participation = await inner.requestJoin(incidentId, request);
+      inbound('Participation', participation);
+      return participation;
+    },
+    async getParticipation(participationId) {
+      const view = await inner.getParticipation(participationId);
+      inbound('FieldParticipationView', view);
+      return view;
+    },
+    async changeState(participationId, request) {
+      out('ChangeParticipationStateRequest', request);
+      const participation = await inner.changeState(participationId, request);
+      inbound('Participation', participation);
+      return participation;
+    },
   };
   return { gateway, log, issues };
 }

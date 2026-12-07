@@ -247,7 +247,8 @@ describe('downlink (ICD-001 §4)', () => {
     const view = await gateway.getParticipation(p);
     expect(view).toEqual({
       participation: expect.objectContaining({ state: 'removed', endReason: 'removed' }),
-      incident: { incidentId: EXERCISE, mode: 'exercise' },
+      // Only the context the schema requires (OQ-127): no area, team, or task.
+      incident: { incidentId: EXERCISE, mode: 'exercise', name: expect.any(String) },
       fieldDataAvailable: false,
     });
     await vi.advanceTimersByTimeAsync(1000);
