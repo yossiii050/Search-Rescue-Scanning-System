@@ -255,6 +255,39 @@ const cases: { name: string; files: Record<string, string>; expected: string[] }
     },
     expected: ['production-code-never-imports-tests'],
   },
+  // ADR-0011 §3: only the composition roots pick a location provider
+  {
+    name: 'the core factory imports the browser location provider',
+    files: {
+      'src/core/location/browser-geolocation-provider.ts': 'export class P {}\n',
+      'src/core/create-core.ts':
+        "import { P } from './location/browser-geolocation-provider';\nexport const x = new P();\n",
+    },
+    expected: ['location-providers-only-in-composition-roots'],
+  },
+  {
+    name: 'a feature imports the replay location provider',
+    files: {
+      'src/core/location/replay-location-provider.ts': 'export class R {}\n',
+      'src/features/field/index.ts':
+        "import { R } from '../../core/location/replay-location-provider';\nexport const x = new R();\n",
+    },
+    expected: ['core-only-through-public-api', 'location-providers-only-in-composition-roots'],
+  },
+  {
+    name: 'the composition roots pick providers; a type-only import picks none',
+    files: {
+      'src/core/location/browser-geolocation-provider.ts': 'export class P {}\n',
+      'src/core/location/replay-location-provider.ts': 'export class R {}\nexport type T = 1;\n',
+      'src/core/default-core.ts':
+        "import { P } from './location/browser-geolocation-provider';\nexport const x = new P();\n",
+      'src/core/loopback-core.ts':
+        "import { R } from './location/replay-location-provider';\nexport const y = new R();\n",
+      'src/core/fixture/demo.ts':
+        "import type { T } from '../location/replay-location-provider';\nexport const z: T = 1;\n",
+    },
+    expected: [],
+  },
 ];
 
 describe('architecture rules catch what docs/conventions/field-web.md claims', () => {

@@ -87,6 +87,24 @@ module.exports = {
       from: { path: '^src/', pathNot: ['^src/test/', '\\.test\\.[jt]sx?$'] },
       to: { path: '^src/test/' },
     },
+    {
+      name: 'location-providers-only-in-composition-roots',
+      comment:
+        'ADR-0011 §3, ADR-0026 rule 3: code depends on the LocationProvider interface; only the composition roots (default-core, loopback-core) and tests pick an implementation (type-only imports pick none).',
+      severity: 'error',
+      from: {
+        path: '^src/',
+        pathNot: [
+          '^src/core/location/',
+          '^src/core/(default|loopback)-core\\.ts$',
+          '\\.test\\.[jt]sx?$',
+        ],
+      },
+      to: {
+        path: '^src/core/location/(browser-geolocation|replay-location)-provider\\.ts$',
+        dependencyTypesNot: ['type-only'],
+      },
+    },
     { name: 'no-circular', severity: 'error', from: {}, to: { circular: true } },
   ],
   options: {
