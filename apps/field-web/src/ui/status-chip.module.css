@@ -1,0 +1,40 @@
+/* Instrument readout: a small k-label over a figure, optionally with a live dot or icon.
+   Tone is always paired with an icon or text by the caller — never color alone (NFR-905). */
+
+.chip {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.value {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text);
+  font-size: var(--font-size-body);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ok .value {
+  color: var(--status-ok);
+}
+
+.warn .value {
+  color: var(--status-warn);
+}
+
+.critical .value {
+  color: var(--status-critical);
+}
+
+.dot {
+  inline-size: 9px;
+  block-size: 9px;
+  flex: none;
+  border-radius: 50%;
+  background: currentcolor;
+  box-shadow: var(--glow-accent-soft);
+}

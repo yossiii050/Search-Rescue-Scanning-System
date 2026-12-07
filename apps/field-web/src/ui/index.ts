@@ -1,5 +1,40 @@
-/**
- * Public index of the UI primitives (buttons, sheet, chips, icons). The icon set (`@tabler/icons-react`)
- * is wrapped here. The UI lane fills this module.
- */
-export {};
+// Public surface of the design system (rule F7: screens import primitives and icons only from here).
+// Everything visual lives in these primitives and in styles/tokens.css; screens never hard-code values.
+export { BottomSheet } from './bottom-sheet';
+export { Button, type ButtonVariant } from './button';
+export { Card } from './card';
+export { Checklist, type ChecklistItem, type ChecklistItemState } from './checklist';
+export { ExerciseBanner } from './exercise-banner';
+export { Figure } from './figure';
+export { FullScreenMessage } from './full-screen-message';
+export { HoldToConfirm } from './hold-to-confirm';
+export { Icon, type IconGlyph } from './icon';
+export { LifebuoyMark } from './lifebuoy-mark';
+export { StatusChip, type StatusTone } from './status-chip';
+export { Toast, type ToastTone } from './toast';
+
+// Curated icon set: screens use these names, never @tabler/icons-react directly (rule F7).
+export {
+  IconAlertTriangle,
+  IconAlertTriangleFilled,
+  IconBattery3,
+  IconBatteryOff,
+  IconBroadcast,
+  IconCheck,
+  IconChevronDown,
+  IconChevronUp,
+  IconClockHour4,
+  IconCurrentLocation,
+  IconGps,
+  IconLoader2,
+  IconLogout,
+  IconMapPin,
+  IconMessage,
+  IconPlayerPauseFilled,
+  IconPlayerPlayFilled,
+  IconRadar2,
+  IconUsers,
+  IconWifi,
+  IconWifiOff,
+  IconX,
+} from '@tabler/icons-react';

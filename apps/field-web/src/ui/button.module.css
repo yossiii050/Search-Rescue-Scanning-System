@@ -1,0 +1,80 @@
+/* Chamfered instrument button (baseline B): a 1px hairline frame around a gradient face.
+   Primary is the lime action (56px); every other variant is 48px (NFR-905). */
+
+.button {
+  --cut: var(--cut-button);
+
+  position: relative;
+  display: block;
+  inline-size: 100%;
+  padding: 1px;
+  border: none;
+  background: var(--line-2);
+  clip-path: var(--chamfer);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.face {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-block-size: calc(var(--touch-min) - 2px);
+  padding-inline: var(--space-4);
+  background: linear-gradient(180deg, var(--panel-hi), var(--panel-lo));
+  clip-path: var(--chamfer);
+}
+
+.primary {
+  background: var(--accent-lo);
+  color: var(--color-accent-ink);
+  font-size: 18px;
+  filter: var(--glow-filter-accent);
+}
+
+.primary .face {
+  min-block-size: calc(var(--touch-primary) - 2px);
+  background: linear-gradient(180deg, var(--accent-hi), var(--accent-lo));
+}
+
+.danger {
+  background: var(--color-sos-deep);
+  color: var(--color-on-sos);
+  filter: var(--glow-filter-sos);
+}
+
+.danger .face {
+  background: linear-gradient(180deg, var(--color-sos), var(--color-sos-deep));
+}
+
+.dangerGhost {
+  background: var(--line-critical);
+  color: var(--status-critical);
+}
+
+.quiet {
+  background: transparent;
+}
+
+.quiet .face {
+  background: transparent;
+  color: var(--color-text-muted);
+}
+
+.button:active .face {
+  filter: brightness(0.88);
+}
+
+.button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.button:disabled .face {
+  filter: none;
+}

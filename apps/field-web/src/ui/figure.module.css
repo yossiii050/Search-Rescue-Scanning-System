@@ -1,0 +1,26 @@
+/* Big instrument figure: a k-label over a tabular condensed number. */
+
+.figure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.value {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  color: var(--color-text);
+}
+
+.unit {
+  color: var(--color-text-muted);
+  font-family: var(--font-fig);
+  font-size: var(--font-size-figure-sm);
+  font-weight: var(--font-weight-figure);
+}
+
+.small .value {
+  font-size: var(--font-size-figure-sm);
+}
