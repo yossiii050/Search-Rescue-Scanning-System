@@ -4,8 +4,10 @@
 # Usage (from the repository root, Git Bash on Windows):
 #   scripts/field-serve.sh [--live] [--preview] [--replay]
 #     --live     the backend through the edge gateway (VITE_FIELD_GATEWAY=http, milestone M2); default the loopback (M1)
-#     --preview  build and serve the production bundle (service worker, Add to Home Screen); default the dev server
+#     --preview  build and serve the production bundle (service worker, offline start; no developer panel); default the
+#                dev server with the developer panel at /__dev
 #     --replay   the fixture track instead of the phone's GNSS (desk demos)
+# Both servers listen on 127.0.0.1 only (Tailscale Serve proxies to it; `localhost` may resolve to ::1).
 # Environment: FIELD_TS_PORT (default 8446) and EDGE_TS_PORT (default 8443) are the Tailscale Serve HTTPS ports of
 # the field app and the edge gateway; TS_HOST overrides the tailnet name of this PC.
 set -euo pipefail
@@ -52,6 +54,6 @@ EOF
 
 if $preview; then
   npm run build -w @sar/field-web
-  exec npm run preview -w @sar/field-web -- --port "$field_port" --strictPort
+  exec npm run preview -w @sar/field-web -- --host 127.0.0.1 --port "$field_port" --strictPort
 fi
-exec npm run dev -w @sar/field-web
+exec npm run dev -w @sar/field-web -- --host 127.0.0.1
