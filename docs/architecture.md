@@ -21,6 +21,7 @@
 | 0.9.5 | 2026-11-27 | Sprint 5 planning: Event Log and Subject modules of `operations` (§6.2, ADR-0021); `subject-vault` data path, read model, and access record (§6.6, ADR-0022); `realtime-gateway` incident lookup and per-message recipient capability (§6.4, OQ-035); photo storage and runtime database roles (§9.1, §9.5, ADR-0022, ADR-0023); DD-3b input from OQ-029 (§14). |
 | 0.9.6 | 2026-11-28 | Sprint 6 planning: teams and tasking model of `operations` (§6.2, ADR-0024), new Tasking module; `coverage` consumes task events and computes per-task statistics (§6.3); `operations` consumes coverage task statistics; DD-4b narrowed: teams and tasks events resolved by ICD-004 v0.5, field hub, alerts and downlink remain (§14). |
 | 0.9.7 | 2026-12-03 | Sprint 7 planning: alerts, priority channel, critical broadcasts, and downlink queues in the Alerts & Messaging module of `operations` (§6.2, ADR-0025); `telemetry` serves priority events and the replicated downlink (§6.1); `realtime-gateway` serves `/hubs/field` as a push-only speed channel (§6.4); DD-4b closed (§14). |
+| 0.9.8 | 2026-12-07 | Sprint 8 planning: interim web field client `apps/field-web` (§7.3, ADR-0026), foreground only, beside the React Native app of §7.2 (unchanged); §14 notes on DD-5 to DD-7. |
  
 ---
  
@@ -331,6 +332,8 @@ Map commands are not issued by `map-rendering`: `app-shell` wires map callbacks 
 Incident management, tasking, team, and administration screens are added as feature modules in their sprints, following the same structure.
  
 ### 7.2 Mobile (`apps/mobile`)
+
+The product field app (ADR-0010). Not started; see §7.3 for the interim web client.
  
 | Module | Responsibility | SRS |
 |---|---|---|
@@ -347,8 +350,24 @@ Incident management, tasking, team, and administration screens are added as feat
  
 The mobile map engine is a deferred decision for the mobile sprint (§14).
  
+### 7.3 Field Web (`apps/field-web`, interim, ADR-0026)
+
+Foreground-only PWA for the iPhone and other phones, built to the same contracts as the mobile app. It never claims background operation (NFR-502) or the battery target (NFR-501).
+
+| Module | Responsibility | SRS |
+|---|---|---|
+| `core/location` | `LocationProvider` interface; browser geolocation (wake lock, hidden-time tracking, settling indicator) and replay implementations | FR-503, FR-512, FR-515 |
+| `core/pipeline`, `core/store` | Sampling and upload from downlink config; IndexedDB buffer and per-source `seq`; single purge operation | FR-504, FR-505, FR-515, FR-1009, FR-1010, FR-1012; NFR-301, NFR-606 |
+| `core/outbox`, `core/downlink` | Durable priority events; ordered downlink, purge-first, acknowledgements | FR-508, FR-509, FR-807, FR-811, FR-1008; NFR-303 |
+| `core/session` | Keycloak sign-in (client `field-web`), `/v1/me`, capability gating | FR-102, FR-103, FR-105 AC 4 |
+| `core/gateway` | `FieldGateway` port: `LoopbackFieldGateway` (Sprint 8), `HttpFieldGateway` on `packages/api-client` (Sprint 9) | ICD-001 |
+| `map` | MapLibre field map (the only importer of `maplibre-gl` in the app) | FR-512, FR-613 (own track) |
+| `features/*`, `ui` | Screens and primitives per `docs/design/field-web-direction.md` | FR-217, FR-301–307, FR-317, FR-806; NFR-903, NFR-905, NFR-1001 |
+
+The core is plain TypeScript behind platform adapters, so it can later move into a shared package for the React Native app (ADR-0026 rule 12).
+
 ---
- 
+
 ## 8. Data Flows
  
 ### 8.1 Routine Telemetry to the C2 Map
@@ -578,7 +597,7 @@ Decisions not needed before Sprint 1. Each gets an ADR (or a recorded choice) wh
 | DD-4b | Field real-time hub (`/hubs/field`), remaining `sar.operations.*` events (alerts, downlink) | **Resolved** 2026-12-03 (Sprint 7 planning): closure by ICD-004 v0.4 (Sprint 5); teams, tasks, and assignments by ICD-004 v0.5 and ADR-0024 (Sprint 6); alerts, broadcasts, downlink queues, and the field hub by ADR-0025, ICD-004 v0.6, ICD-001 v0.3, ICD-002 v0.8 |
 | DD-5 | Mobile map engine (for example MapLibre React Native) | Mobile sprint |
 | DD-6 | Mobile background-location implementation (expo-location vs custom native module) | Result of the iPhone/Android spike |
-| DD-7 | iOS build path if the spike fails (Mac + paid account, CON-5/CON-6 revision) | Before the mobile sprint |
+| DD-7 | iOS build path if the spike fails (Mac + paid account, CON-5/CON-6 revision) | Before the mobile sprint. Sprint 8 planning (2026-12-07): the React Native sprint moves to Sprint 10 or later; until then the field client is the interim web app (ADR-0026). S1-13 is still required first. |
 | DD-8 | Credential recovery channel for FR-118 (optional email; SRS change; tracked as SRS OQ-S7) | When FR-118 is scheduled. Sprint 4: deferred; administrator reset (FR-117) is the only recovery path (ADR-0019 rule 13) |
 | DD-9 | Production hosting target and observability backend | Before any non-local deployment |
 | DD-10 | Secrets management for deployed environments | Before any non-local deployment |

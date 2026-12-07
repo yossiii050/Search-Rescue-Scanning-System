@@ -11,16 +11,41 @@
 
 html {
   background: var(--color-bg);
+
+  /* Phones: nothing may widen the page. A wider layout viewport shifts the screen and cuts its end off. */
+  overflow-inline: clip;
+  overscroll-behavior: none;
+  text-size-adjust: 100%;
 }
 
 body {
   margin: 0;
   min-block-size: 100vb;
+  overflow-inline: clip;
   background: var(--color-bg);
   color: var(--color-text);
   font-family: var(--font-sans);
   font-size: var(--font-size-2);
   line-height: 1.5;
+}
+
+/* The visible height on phones, not the height with the browser toolbar hidden (which scrolled the page). */
+@supports (min-block-size: 100dvb) {
+  body {
+    min-block-size: 100dvb;
+  }
+}
+
+/*
+ * iOS Safari zooms the whole page when a field below 16px gets focus and does not zoom back, which shifts
+ * the screen and cuts it off. Touch devices get fields of at least 16px.
+ */
+@media (pointer: coarse) {
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']),
+  select,
+  textarea {
+    font-size: max(1rem, 16px);
+  }
 }
 
 a {

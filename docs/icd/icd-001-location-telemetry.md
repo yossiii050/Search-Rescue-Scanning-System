@@ -229,5 +229,5 @@ Client rule: on `onDownlink` with `recipientSeq` greater than the last processed
 | # | Point | Resolution plan |
 |---|---|---|
 | ICD1-OP-1 | Exact batch size limit (500 reports) and request size limit | Confirm in the telemetry sprint load test. |
-| ICD1-OP-2 | Whether the browser demo client (interim iPhone demos) uses `sourceType = phone` with `platform = web` | Proposed: yes. Confirm when the browser client is scheduled. |
+| ICD1-OP-2 | Whether the browser demo client (interim iPhone demos) uses `sourceType = phone` with `platform = web` | **Resolved** 2026-12-07 (Sprint 8 planning, ADR-0026 rule 4): yes, with `precisionClass = consumer-gnss`. No contract change. |
  

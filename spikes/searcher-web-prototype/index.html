@@ -1,0 +1,810 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#0b1117" />
+    <meta name="proto-version" content="0.5.0" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" href="icon.svg" />
+    <title>אב-טיפוס מחפש</title>
+    <style>
+      :root {
+        --bg: #0b1117;
+        --card: #121a22;
+        --line: #2f3d4c;
+        --text: #e8eef4;
+        --mute: #a3b3c3;
+        --ok: #34d399;
+        --warn: #ffb020;
+        --bad: #ff5a5f;
+        --acc: #4cc2ff;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        -webkit-text-size-adjust: 100%;
+        overflow-x: clip;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font:
+          16px/1.5 system-ui,
+          -apple-system,
+          'Segoe UI',
+          Arial,
+          sans-serif;
+        padding: 12px;
+        padding-block-end: 80px;
+        overflow-x: clip;
+      }
+      h1 {
+        font-size: 1.3rem;
+        margin: 4px 0 2px;
+      }
+      p {
+        margin: 4px 0;
+      }
+      .mute {
+        color: var(--mute);
+        font-size: 0.9rem;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 12px;
+        margin-block: 10px;
+      }
+      .head {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .head h2 {
+        font-size: 1.05rem;
+        margin: 0;
+        flex: 1;
+      }
+      .st {
+        font-size: 1.3rem;
+      }
+      button {
+        font: inherit;
+        color: var(--text);
+        background: #1a2430;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 10px 14px;
+        min-block-size: 44px;
+      }
+      button.primary {
+        background: #0e4a6b;
+        border-color: var(--acc);
+      }
+      button:active {
+        filter: brightness(1.3);
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-block-start: 8px;
+      }
+      dl {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 2px 12px;
+        margin: 8px 0 0;
+        font-size: 0.95rem;
+      }
+      dt {
+        color: var(--mute);
+      }
+      dd {
+        margin: 0;
+        direction: ltr;
+        text-align: start;
+        unicode-bidi: plaintext;
+        overflow-wrap: anywhere;
+      }
+      .ok {
+        color: var(--ok);
+      }
+      .warn {
+        color: var(--warn);
+      }
+      .bad {
+        color: var(--bad);
+      }
+      #log {
+        font:
+          12px/1.4 ui-monospace,
+          Menlo,
+          monospace;
+        direction: ltr;
+        text-align: left;
+        max-block-size: 220px;
+        overflow: auto;
+        white-space: pre-wrap;
+        background: #0a0f14;
+        border-radius: 8px;
+        padding: 8px;
+      }
+      .bar {
+        position: fixed;
+        inset-inline: 0;
+        inset-block-end: 0;
+        background: #0b1117ee;
+        border-block-start: 1px solid var(--line);
+        padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+        display: flex;
+        gap: 8px;
+      }
+      .bar button {
+        flex: 1;
+      }
+      .sum {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+        font-size: 0.95rem;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>אב-טיפוס מחפש – בדיקת יכולות מכשיר</h1>
+    <div class="card" id="verBox">
+      <div id="ver" dir="ltr"></div>
+      <div id="verMsg" class="mute"></div>
+      <div class="row">
+        <button id="verCheck">בדוק עדכון</button>
+        <button id="verUpdate" class="primary" hidden>עדכן עכשיו</button>
+      </div>
+    </div>
+    <p class="mute">
+      דף עצמאי, מנותק מהפרויקט. לחץ על הכפתורים בכל כרטיס ואשר הרשאות כשהדפדפן מבקש. בסוף: "העתק
+      דוח".
+    </p>
+    <div class="card sum" id="summary"></div>
+    <div id="cards"></div>
+    <div class="card">
+      <div class="head"><h2>יומן אירועים</h2></div>
+      <div id="log"></div>
+    </div>
+    <div class="bar">
+      <button class="primary" id="copy">העתק דוח JSON</button><button id="runall">הפעל הכל</button>
+    </div>
+
+    <script>
+      'use strict';
+      const $ = (s) => document.querySelector(s);
+      const startedAt = Date.now();
+      const results = {}; // id -> {status, note}
+      const data = {}; // extra numbers for the report
+      const logLines = [];
+      const ICON = { ok: '✅', warn: '⚠️', bad: '❌', idle: '⚪' };
+
+      function ts() {
+        return new Date().toISOString().slice(11, 23);
+      }
+      function log(msg) {
+        const l = `${ts()} ${msg}`;
+        logLines.push(l);
+        if (logLines.length > 400) logLines.shift();
+        $('#log').textContent = logLines.slice(-60).join('\n');
+        $('#log').scrollTop = 1e9;
+      }
+
+      const checks = [];
+      function card(id, title, desc, buttons) {
+        const el = document.createElement('div');
+        el.className = 'card';
+        el.id = 'c-' + id;
+        el.innerHTML = `<div class="head"><span class="st">${ICON.idle}</span><h2>${title}</h2></div><p class="mute">${desc}</p><dl></dl><div class="row"></div>`;
+        const row = el.querySelector('.row');
+        for (const [label, fn, primary] of buttons) {
+          const b = document.createElement('button');
+          b.textContent = label;
+          if (primary) b.className = 'primary';
+          b.onclick = () =>
+            Promise.resolve()
+              .then(fn)
+              .catch((e) => set(id, 'bad', 'שגיאה: ' + ((e && e.message) || e)));
+          row.append(b);
+        }
+        $('#cards').append(el);
+        results[id] = { title, status: 'idle', note: '' };
+        return el;
+      }
+      function set(id, status, note, facts) {
+        results[id].status = status;
+        results[id].note = note || '';
+        const el = $('#c-' + id);
+        el.querySelector('.st').textContent = ICON[status];
+        if (facts)
+          el.querySelector('dl').innerHTML = Object.entries(facts)
+            .map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`)
+            .join('');
+        if (note) {
+          let n = el.querySelector('.note');
+          if (!n) {
+            n = document.createElement('p');
+            n.className = 'note';
+            el.querySelector('.row').before(n);
+          }
+          n.className = 'note ' + status;
+          n.textContent = note;
+        }
+        log(`[${id}] ${status}: ${note || ''}`);
+        summary();
+      }
+      function summary() {
+        const c = { ok: 0, warn: 0, bad: 0, idle: 0 };
+        Object.values(results).forEach((r) => c[r.status]++);
+        $('#summary').innerHTML =
+          `<span>✅ ${c.ok}</span><span>⚠️ ${c.warn}</span><span>❌ ${c.bad}</span><span>⚪ ${c.idle} לא נבדקו</span><span class="mute">${isSecureContext ? 'HTTPS ✓' : 'לא HTTPS – GPS לא יעבוד'}</span>`;
+      }
+
+      // ---------- 1. GPS ----------
+      let gpsOpts = { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 };
+      let watchId = null,
+        fixes = 0,
+        lastFixAt = 0,
+        maxGapMs = 0,
+        gpsTrack = [];
+      function gpsFacts(p, extra) {
+        const c = p.coords;
+        return Object.assign(
+          {
+            'קו רוחב / אורך': `${c.latitude.toFixed(6)}, ${c.longitude.toFixed(6)}`,
+            דיוק: c.accuracy != null ? Math.round(c.accuracy) + ' מ׳' : '-',
+            מהירות: c.speed != null ? (c.speed * 3.6).toFixed(1) + ' קמ״ש' : '-',
+            'כיוון נסיעה':
+              c.heading != null && !isNaN(c.heading) ? Math.round(c.heading) + '°' : '-',
+            גובה: c.altitude != null ? Math.round(c.altitude) + ' מ׳' : '-',
+            קריאות: fixes,
+            'פער מקסימלי בין קריאות': (maxGapMs / 1000).toFixed(1) + ' שנ׳',
+          },
+          extra,
+        );
+      }
+      card(
+        'gps',
+        'מיקום GPS',
+        'בקשת הרשאה ומעקב רציף. צא החוצה / לחלון לדיוק טוב. הדיוק בסדר אם מתחת ל-20 מ׳.',
+        [
+          ['בקש מיקום וקבל מעקב', startGps, true],
+          ['עצור מעקב', stopGps],
+        ],
+      );
+      function startGps() {
+        if (!('geolocation' in navigator)) return set('gps', 'bad', 'אין Geolocation בדפדפן');
+        if (!isSecureContext) return set('gps', 'bad', 'הדף לא ב-HTTPS, הדפדפן חוסם GPS');
+        if (watchId != null) return;
+        set('gps', 'warn', 'ממתין לקריאה ראשונה…');
+        watchId = navigator.geolocation.watchPosition(
+          (p) => {
+            const now = Date.now();
+            if (window.labOnFix) window.labOnFix(p);
+            if (lastFixAt) maxGapMs = Math.max(maxGapMs, now - lastFixAt);
+            if (lastFixAt && now - lastFixAt > 15000 && document.visibilityState === 'visible')
+              log(`פער GPS של ${Math.round((now - lastFixAt) / 1000)} שנ׳ בזמן שהדף גלוי`);
+            lastFixAt = now;
+            fixes++;
+            gpsTrack.push({
+              t: new Date(now).toISOString(),
+              lat: +p.coords.latitude.toFixed(6),
+              lon: +p.coords.longitude.toFixed(6),
+              acc: Math.round(p.coords.accuracy),
+              vis: document.visibilityState,
+            });
+            if (gpsTrack.length > 300) gpsTrack.shift();
+            const good = p.coords.accuracy <= 20;
+            set(
+              'gps',
+              good ? 'ok' : 'warn',
+              good
+                ? 'מיקום תקין'
+                : 'מיקום התקבל אך הדיוק נמוך (' + Math.round(p.coords.accuracy) + ' מ׳)',
+              gpsFacts(p),
+            );
+            Object.assign(data, {
+              lastAccuracyM: Math.round(p.coords.accuracy),
+              fixes,
+              maxGapSeconds: +(maxGapMs / 1000).toFixed(1),
+            });
+            batteryTick();
+          },
+          (e) => {
+            const why =
+              {
+                1: 'ההרשאה נדחתה (הגדרות > פרטיות > שירותי מיקום > Safari)',
+                2: 'המיקום לא זמין',
+                3: 'פג הזמן',
+              }[e.code] || e.message;
+            set('gps', e.code === 3 ? 'warn' : 'bad', why);
+          },
+          gpsOpts,
+        );
+      }
+      function stopGps() {
+        if (watchId != null) {
+          navigator.geolocation.clearWatch(watchId);
+          watchId = null;
+          log('מעקב GPS נעצר');
+        }
+      }
+
+      // ---------- 2. Orientation / motion ----------
+      let orient = { alpha: null, n: 0 },
+        motionN = 0;
+      card(
+        'orient',
+        'מצפן וחיישני תנועה',
+        'באייפון נדרשת הרשאה מפורשת. סובב את הטלפון ובדוק שהכיוון משתנה.',
+        [['בקש הרשאה והפעל', startOrient, true]],
+      );
+      async function startOrient() {
+        let granted = true;
+        for (const T of [window.DeviceOrientationEvent, window.DeviceMotionEvent]) {
+          if (T && typeof T.requestPermission === 'function') {
+            const r = await T.requestPermission();
+            if (r !== 'granted') granted = false;
+          }
+        }
+        if (!granted)
+          return set(
+            'orient',
+            'bad',
+            'ההרשאה לחיישנים נדחתה (באייפון: סגור את Safari ופתח מחדש כדי לשאול שוב)',
+          );
+        if (!('DeviceOrientationEvent' in window))
+          return set('orient', 'bad', 'אין DeviceOrientation');
+        let last = 0;
+        window.addEventListener('deviceorientation', (e) => {
+          orient.n++;
+          const heading =
+            e.webkitCompassHeading != null
+              ? e.webkitCompassHeading
+              : e.alpha != null
+                ? (360 - e.alpha) % 360
+                : null;
+          const now = Date.now();
+          if (now - last < 300) return;
+          last = now;
+          set(
+            'orient',
+            heading != null ? 'ok' : 'warn',
+            heading != null ? 'מצפן עובד' : 'אין ערך כיוון',
+            {
+              'כיוון מצפן': heading != null ? Math.round(heading) + '°' : '-',
+              'הטיה קדימה/אחורה': e.beta != null ? Math.round(e.beta) + '°' : '-',
+              אירועים: orient.n,
+            },
+          );
+          data.compass = heading != null;
+        });
+        window.addEventListener('devicemotion', () => {
+          motionN++;
+          data.motionEvents = motionN;
+        });
+        set('orient', 'warn', 'ממתין לנתונים…');
+      }
+
+      // ---------- 3. Wake lock ----------
+      let wl = null;
+      card(
+        'wake',
+        'שמירת מסך דלוק',
+        'מונע מהמסך להיכבות בזמן סריקה. נבדוק אם נשמר גם אחרי חזרה לדף.',
+        [
+          ['הפעל', acquireWake, true],
+          [
+            'שחרר',
+            async () => {
+              if (wl) {
+                await wl.release();
+                wl = null;
+                set('wake', 'warn', 'שוחרר');
+              }
+            },
+          ],
+        ],
+      );
+      async function acquireWake() {
+        if (!('wakeLock' in navigator))
+          return set('wake', 'bad', 'Wake Lock לא נתמך (נדרש iOS 16.4+ ו-HTTPS)');
+        wl = await navigator.wakeLock.request('screen');
+        wl.addEventListener('release', () => log('wake lock שוחרר על ידי המערכת'));
+        set('wake', 'ok', 'המסך יישאר דלוק כל עוד הדף גלוי');
+      }
+      document.addEventListener('visibilitychange', async () => {
+        if (document.visibilityState === 'visible' && wl && wl.released) {
+          try {
+            await acquireWake();
+            log('wake lock נרכש מחדש');
+          } catch (e) {}
+        }
+      });
+
+      // ---------- 4. Background behavior ----------
+      let hiddenAt = null,
+        bgEvents = [];
+      card(
+        'bg',
+        'התנהגות ברקע',
+        'נעל את המסך או עבור לאפליקציה אחרת ל-30–60 שניות וחזור. הבדיקה מראה אם ה-GPS המשיך.',
+        [
+          [
+            'התחל בדיקה (הפעל גם GPS)',
+            () => {
+              startGps();
+              set('bg', 'warn', 'עכשיו נעל מסך ל-30+ שניות וחזור');
+            },
+            true,
+          ],
+        ],
+      );
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') {
+          hiddenAt = Date.now();
+          log('הדף הוסתר');
+          return;
+        }
+        if (hiddenAt == null) return;
+        const away = Math.round((Date.now() - hiddenAt) / 1000);
+        const fixesWhileHidden = gpsTrack.filter((p) => p.vis === 'hidden').length;
+        bgEvents.push({ awaySeconds: away, gpsFixesWhileHidden: fixesWhileHidden });
+        data.background = bgEvents;
+        const keptRunning = fixesWhileHidden > 0;
+        set(
+          'bg',
+          away < 10 ? 'warn' : keptRunning ? 'ok' : 'bad',
+          away < 10
+            ? `היית ברקע רק ${away} שנ׳, חזור לנעול ליותר זמן`
+            : keptRunning
+              ? 'ה-GPS המשיך לעדכן ברקע'
+              : 'ה-GPS נעצר ברקע: זו ההגבלה של אפליקציית web',
+          { 'זמן ברקע': away + ' שנ׳', 'קריאות GPS ברקע': fixesWhileHidden },
+        );
+        hiddenAt = null;
+      });
+
+      // ---------- 5. Notifications / vibration / sound ----------
+      let actx = null;
+      card(
+        'alert',
+        'התראות, רטט וצליל',
+        'התראת SOS אמיתית צריכה לצפצף ולרטוט. באייפון התראות דורשות התקנה למסך הבית.',
+        [
+          [
+            'בקש הרשאת התראות',
+            async () => {
+              if (!('Notification' in window))
+                return set(
+                  'alert',
+                  'warn',
+                  'Notification API לא זמין (באייפון: התקן למסך הבית קודם)',
+                );
+              const r = await Notification.requestPermission();
+              set('alert', r === 'granted' ? 'ok' : 'bad', 'הרשאת התראות: ' + r);
+            },
+            true,
+          ],
+          [
+            'שלח התראת בדיקה',
+            async () => {
+              const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.ready : null;
+              if (reg && Notification.permission === 'granted')
+                reg.active.postMessage('notify-test');
+              else if (Notification.permission === 'granted') new Notification('בדיקת התראה');
+              else set('alert', 'bad', 'אין הרשאה');
+            },
+          ],
+          [
+            'רטט',
+            () => {
+              if (!navigator.vibrate)
+                return set('alert', 'warn', 'רטט לא נתמך (אייפון לא תומך ב-web)');
+              navigator.vibrate([300, 100, 300]);
+              log('רטט נשלח');
+            },
+          ],
+          [
+            'צליל',
+            async () => {
+              actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+              await actx.resume();
+              const o = actx.createOscillator(),
+                g = actx.createGain();
+              o.frequency.value = 880;
+              o.connect(g);
+              g.connect(actx.destination);
+              g.gain.value = 0.25;
+              o.start();
+              o.stop(actx.currentTime + 0.6);
+              log('צליל הושמע, כבה מצב שקט בצד הטלפון אם לא שמעת');
+              results.alert.sound = true;
+            },
+          ],
+        ],
+      );
+
+      // ---------- 6. Network ----------
+      card(
+        'net',
+        'רשת',
+        'מצב חיבור וזמן תגובה לשרת שמגיש את הדף. נסה גם מצב טיסה כדי לראות offline.',
+        [['בדוק עכשיו', netCheck, true]],
+      );
+      async function netCheck() {
+        const c = navigator.connection || {};
+        const t0 = performance.now();
+        let rtt = null;
+        try {
+          await fetch('./?ping=' + Date.now(), { cache: 'no-store' });
+          rtt = Math.round(performance.now() - t0);
+        } catch (e) {}
+        data.rttMs = rtt;
+        set(
+          'net',
+          navigator.onLine && rtt != null ? (rtt < 800 ? 'ok' : 'warn') : 'bad',
+          navigator.onLine ? (rtt != null ? 'מחובר' : 'השרת לא נגיש') : 'אין חיבור',
+          {
+            online: navigator.onLine,
+            'זמן תגובה': rtt != null ? rtt + ' מ״ש' : '-',
+            סוג: c.effectiveType || 'לא ידוע (Safari לא חושף)',
+            'הורדה משוערת': c.downlink ? c.downlink + ' Mbps' : '-',
+          },
+        );
+      }
+      addEventListener('online', () => {
+        log('חזרה לאונליין');
+      });
+      addEventListener('offline', () => {
+        log('עבר לאופליין');
+      });
+
+      // ---------- 7. Battery ----------
+      let batt = null,
+        batt0 = null;
+      card(
+        'batt',
+        'סוללה',
+        'מודד כמה סוללה נצרכת בזמן שה-GPS רץ. Safari לא חושף את ה-API, ואז תעקוב ידנית.',
+        [
+          [
+            'בדוק',
+            async () => {
+              if (!navigator.getBattery)
+                return set(
+                  'batt',
+                  'warn',
+                  'Battery API לא זמין בדפדפן הזה (נורמלי ב-Safari). בדוק ידנית בהגדרות.',
+                );
+              batt = await navigator.getBattery();
+              batt0 = { level: batt.level, t: Date.now() };
+              batteryTick();
+            },
+            true,
+          ],
+        ],
+      );
+      function batteryTick() {
+        if (!batt) return;
+        const mins = (Date.now() - batt0.t) / 60000;
+        const drop = (batt0.level - batt.level) * 100;
+        data.battery = {
+          startPct: Math.round(batt0.level * 100),
+          nowPct: Math.round(batt.level * 100),
+          minutes: +mins.toFixed(1),
+        };
+        set('batt', 'ok', 'נמדד', {
+          סוללה: Math.round(batt.level * 100) + '%',
+          בטעינה: batt.charging,
+          'ירידה מאז ההתחלה': drop.toFixed(1) + '% ב-' + mins.toFixed(1) + ' דק׳',
+        });
+      }
+
+      // ---------- 8. Storage ----------
+      card(
+        'store',
+        'אחסון מקומי (עבודה offline)',
+        'שומר ערך, אחרי רענון הדף לחץ שוב ובדוק שהוא נשאר.',
+        [['שמור וקרא', storageTest, true]],
+      );
+      async function storageTest() {
+        const key = 'proto-counter';
+        const n = (+localStorage.getItem(key) || 0) + 1;
+        localStorage.setItem(key, n);
+        const idb = await new Promise((res, rej) => {
+          const r = indexedDB.open('proto', 1);
+          r.onupgradeneeded = () => r.result.createObjectStore('kv');
+          r.onsuccess = () => res(r.result);
+          r.onerror = () => rej(r.error);
+        });
+        const prev = await new Promise((res) => {
+          const q = idb.transaction('kv').objectStore('kv').get('n');
+          q.onsuccess = () => res(q.result || 0);
+        });
+        await new Promise((res) => {
+          const t = idb.transaction('kv', 'readwrite');
+          t.objectStore('kv').put(prev + 1, 'n');
+          t.oncomplete = res;
+        });
+        let persisted = 'לא נתמך';
+        if (navigator.storage && navigator.storage.persist)
+          persisted = await navigator.storage.persist();
+        let est = '';
+        if (navigator.storage && navigator.storage.estimate) {
+          const e = await navigator.storage.estimate();
+          est = Math.round((e.quota || 0) / 1048576) + ' MB';
+        }
+        set('store', 'ok', n > 1 ? 'הנתונים שרדו רענון' : 'נשמר. רענן את הדף ולחץ שוב', {
+          localStorage: n,
+          IndexedDB: prev + 1,
+          'אחסון קבוע': persisted,
+          מכסה: est,
+        });
+        data.storagePersisted = persisted;
+      }
+
+      // ---------- 9. PWA ----------
+      card(
+        'pwa',
+        'התקנה כאפליקציה (PWA)',
+        'באייפון: שיתוף > "הוסף למסך הבית", ואז פתח משם. במצב standalone אין סרגל כתובת וההתראות זמינות.',
+        [['בדוק מצב', pwaCheck, true]],
+      );
+      async function pwaCheck() {
+        const standalone =
+          matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+        let sw = 'לא נתמך';
+        if ('serviceWorker' in navigator) {
+          try {
+            const r = await navigator.serviceWorker.register('sw.js');
+            await navigator.serviceWorker.ready;
+            sw = r.active ? 'פעיל' : 'נרשם';
+          } catch (e) {
+            sw = 'שגיאה: ' + e.message;
+          }
+        }
+        data.standalone = standalone;
+        data.serviceWorker = sw;
+        set(
+          'pwa',
+          standalone && sw === 'פעיל' ? 'ok' : 'warn',
+          standalone ? 'רץ כאפליקציה מותקנת' : 'רץ בדפדפן, לא כאפליקציה',
+          { standalone, 'service worker': sw },
+        );
+      }
+      if ('serviceWorker' in navigator && isSecureContext)
+        navigator.serviceWorker.register('sw.js').catch(() => {});
+
+      // ---------- 10. Screen / device ----------
+      card(
+        'dev',
+        'מכשיר ותצוגה',
+        'פרטי המכשיר, גודל חלון, וכפתור מסך מלא. עזור לאתר את בעיות התצוגה בנייד.',
+        [
+          ['הצג פרטים', devInfo, true],
+          [
+            'מסך מלא',
+            () =>
+              document.documentElement.requestFullscreen
+                ? document.documentElement.requestFullscreen()
+                : set('dev', 'warn', 'מסך מלא לא נתמך (נורמלי ב-iPhone)'),
+          ],
+        ],
+      );
+      function devInfo() {
+        const f = {
+          חלון: innerWidth + '×' + innerHeight,
+          מסך: screen.width + '×' + screen.height,
+          DPR: devicePixelRatio,
+          כיוון: (screen.orientation && screen.orientation.type) || '-',
+          שפה: navigator.language,
+          דפדפן: navigator.userAgent,
+        };
+        data.device = f;
+        set('dev', 'ok', 'נאסף', f);
+      }
+
+      // ---------- report ----------
+      function report() {
+        return JSON.stringify(
+          {
+            version: { page: PAGE_VERSION, lab: window.LAB_VERSION || null },
+            generatedAt: new Date().toISOString(),
+            sessionMinutes: +((Date.now() - startedAt) / 60000).toFixed(1),
+            url: location.origin,
+            secure: isSecureContext,
+            userAgent: navigator.userAgent,
+            results: Object.fromEntries(
+              Object.entries(results).map(([k, v]) => [k, { status: v.status, note: v.note }]),
+            ),
+            data,
+            gpsTrackSample: gpsTrack.slice(-30),
+            coverageLab: window.labReport ? window.labReport() : null,
+            log: logLines.slice(-80),
+          },
+          null,
+          2,
+        );
+      }
+      $('#copy').onclick = async () => {
+        const text = report();
+        try {
+          await navigator.clipboard.writeText(text);
+          log('הדוח הועתק');
+          $('#copy').textContent = 'הועתק ✓';
+        } catch (e) {
+          prompt('העתק ידנית:', text);
+        }
+        setTimeout(() => ($('#copy').textContent = 'העתק דוח JSON'), 2000);
+      };
+      $('#runall').onclick = async () => {
+        devInfo();
+        netCheck();
+        pwaCheck();
+        storageTest();
+        startGps();
+      };
+      // ---------- version / update check ----------
+      const PAGE_VERSION = document.querySelector('meta[name=proto-version]').content;
+      const BUILD_TIME = document.lastModified;
+      async function checkUpdate() {
+        $('#verMsg').textContent = 'בודק…';
+        try {
+          const res = await fetch('./?ping=' + Date.now(), { cache: 'no-store' });
+          const m = (await res.text()).match(/name="proto-version"\s+content="([^"]+)"/);
+          const latest = m && m[1];
+          const same = latest === PAGE_VERSION;
+          $('#verMsg').textContent = same
+            ? '✅ זו הגרסה האחרונה בשרת'
+            : '⚠️ בשרת יש גרסה ' + latest;
+          $('#verUpdate').hidden = same;
+        } catch (e) {
+          $('#verMsg').textContent = 'אין חיבור לשרת, לא ניתן לבדוק';
+        }
+      }
+      async function forceUpdate() {
+        $('#verMsg').textContent = 'מעדכן…';
+        for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
+        for (const k of await caches.keys()) await caches.delete(k);
+        location.reload();
+      }
+      function showVersion() {
+        $('#ver').textContent =
+          'page v' +
+          PAGE_VERSION +
+          ' · lab v' +
+          (window.LAB_VERSION || '?') +
+          ' · file ' +
+          BUILD_TIME;
+        if (window.LAB_VERSION && window.LAB_VERSION !== PAGE_VERSION)
+          $('#verMsg').textContent = '⚠️ lab.js ישן, לחץ עדכן';
+      }
+      $('#verCheck').onclick = checkUpdate;
+      $('#verUpdate').onclick = forceUpdate;
+      document.addEventListener(
+        'visibilitychange',
+        () => document.visibilityState === 'visible' && checkUpdate(),
+      );
+      window.addEventListener('load', () => {
+        showVersion();
+        checkUpdate();
+      });
+      addEventListener('error', (e) => log('שגיאה: ' + e.message));
+      summary();
+      log('נטען. ' + (isSecureContext ? 'HTTPS תקין' : 'אזהרה: לא HTTPS'));
+    </script>
+    <script src="lab.js"></script>
+  </body>
+</html>
