@@ -1,10 +1,13 @@
+import { demoFixture, replayTracks } from './fixture/demo-fixture';
 import { createHttpCore } from './http-core';
 import { BrowserGeolocationProvider } from './location/browser-geolocation-provider';
+import { ReplayLocationProvider } from './location/replay-location-provider';
 import { createLoopbackCore } from './loopback-core';
 import { browserGeolocation, createBrowserDevice } from './platform/browser-device';
 import { systemClock } from './platform/clock';
 import { createMemoryDevice } from './platform/device';
 import { createOidcSessionClient } from './platform/oidc-client';
+import { pageOrigin } from './platform/page-origin';
 import { browserOnlineSignal, browserVisibilitySignal } from './platform/signals';
 import { OidcSessionProvider } from './session/oidc-session-provider';
 import type { FieldCore } from './types';
@@ -58,16 +61,34 @@ function env(name: string, fallback: string): string {
   return value?.trim() || fallback;
 }
 
-/** Keycloak (`VITE_FIELD_OIDC_AUTHORITY`, `VITE_FIELD_OIDC_CLIENT_ID`) and the edge gateway (`VITE_FIELD_API_BASE_URL`). */
-function keycloakSession(): OidcSessionProvider {
+/**
+ * The edge gateway (`VITE_FIELD_API_BASE_URL`), one value for the API, the field hub and `/v1/me`. Unset: the page's
+ * own origin on `http` (the app served behind the edge gateway, OQ-147), `http://localhost:5000` on the loopback
+ * (only `/v1/me` goes there).
+ */
+function apiBaseUrl(gateway: GatewayKind): string {
+  return env('VITE_FIELD_API_BASE_URL', gateway === 'http' ? '' : 'http://localhost:5000');
+}
+
+/** Keycloak (`VITE_FIELD_OIDC_AUTHORITY`, default through the edge gateway; `VITE_FIELD_OIDC_CLIENT_ID`). */
+function keycloakSession(baseUrl: string): OidcSessionProvider {
+  const edge = (baseUrl || pageOrigin()).replace(/\/+$/, '');
   return new OidcSessionProvider({
     client: createOidcSessionClient({
-      authority: env('VITE_FIELD_OIDC_AUTHORITY', 'http://localhost:5000/auth/realms/sar'),
+      authority: env('VITE_FIELD_OIDC_AUTHORITY', `${edge}/auth/realms/sar`),
       clientId: env('VITE_FIELD_OIDC_CLIENT_ID', 'field-web'),
     }),
-    apiBaseUrl: env('VITE_FIELD_API_BASE_URL', 'http://localhost:5000'),
+    apiBaseUrl: baseUrl,
   });
 }
+
+/** The fixture track replayed in real time: the `replay` location source on `http` (desk demos, live e2e). */
+function replayLocation(): ReplayLocationProvider {
+  const track = replayTracks[demoFixture().track];
+  if (!track) throw new Error(`unknown replay track ${demoFixture().track}`);
+  return new ReplayLocationProvider(track, systemClock);
+}
+
 /**
  * The app's core, on the gateway that `VITE_FIELD_GATEWAY` selects, with the browser's device adapters (readiness),
  * the location source that `VITE_FIELD_LOCATION` selects and the sign-in that `VITE_FIELD_AUTH` selects. `http` talks
@@ -82,7 +103,8 @@ function createDefaultCore(): FieldCore {
   // jsdom (the app's component tests) has none of these browser APIs: the in-memory device stands in.
   const browserDevice = import.meta.env.MODE === 'test' ? null : createBrowserDevice();
   const device = browserDevice ?? createMemoryDevice();
-  const session = auth === 'keycloak' ? keycloakSession() : undefined;
+  const baseUrl = apiBaseUrl(gateway);
+  const session = auth === 'keycloak' ? keycloakSession(baseUrl) : undefined;
   const common = {
     online: browserOnlineSignal(),
     visibility,
@@ -96,14 +118,16 @@ function createDefaultCore(): FieldCore {
             ...(browserDevice ? { wakeLock: browserDevice.wakeLock } : {}),
           }),
         }
-      : {}),
+      : gateway === 'http'
+        ? { location: replayLocation() }
+        : {}),
     ...(session ? { session } : {}),
     appVersion: typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev',
   };
   if (gateway === 'http')
     return createHttpCore({
       ...common,
-      baseUrl: (import.meta.env['VITE_FIELD_API_BASE_URL'] as string | undefined)?.trim() ?? '',
+      baseUrl,
       getAccessToken: () => (session ? session.getAccessToken() : Promise.resolve(null)),
     });
   return createLoopbackCore(common);

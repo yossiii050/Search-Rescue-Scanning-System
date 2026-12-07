@@ -124,9 +124,9 @@ function StartScanButton() {
   Keycloak session (still blocked while participating). Capability scopes are not checked on the phone (OQ-099).
   `main.tsx` imports the core before the router so the return from Keycloak (`?code&state`) is read before any
   redirect. `VITE_FIELD_AUTH`: unset or `fixture` (milestone M1, no Keycloak), `keycloak`; with `keycloak`:
-  `VITE_FIELD_OIDC_AUTHORITY` (default `http://localhost:5000/auth/realms/sar`, through the edge gateway so the
-  issuer matches the services), `VITE_FIELD_OIDC_CLIENT_ID` (`field-web`), `VITE_FIELD_API_BASE_URL`
-  (`http://localhost:5000`). `npm run test:keycloak -w @sar/field-web` drives WebKit through registration and
+  `VITE_FIELD_OIDC_AUTHORITY` (default `<edge>/auth/realms/sar`, through the edge gateway so the issuer matches the
+  services), `VITE_FIELD_OIDC_CLIENT_ID` (`field-web`), `VITE_FIELD_API_BASE_URL` (the edge, one value for the API,
+  the field hub and `/v1/me`; unset: `http://localhost:5000` on the loopback, the page's own origin on `http`). `npm run test:keycloak -w @sar/field-web` drives WebKit through registration and
   sign-in against a running Compose stack (not part of `npm test`).
 - **Not yet:** IndexedDB persistence and reload survival (S8-04, S8-05).
 
@@ -157,7 +157,8 @@ reasonCode)` and `NetworkError`.
   `VITE_FIELD_API_BASE_URL`, default the page's own origin, OQ-147). Typos throw at start (`selectGateway` in
   `default-core.ts`): no silent fallback. The access token comes from `getAccessToken`: the Keycloak session's
   (`VITE_FIELD_AUTH=keycloak`); with the fixture sign-in there is no token and the API answers `401` (OQ-148). The
-  location source is the one `VITE_FIELD_LOCATION` selects. `core.dev` is null on `http`.
+  location source is the one `VITE_FIELD_LOCATION` selects (`replay`: the fixture track in real time). `core.dev` is
+  null on `http`.
 - `fixtures/field-demo.json` (`parseFieldFixture` checks it): the user (Trained), the join answer, two incidents
   (Exercise "Ben Shemen forest" accepting joins; a demobilizing real incident not accepting), the telemetry config,
   the replay track (`lane-sweep`, inside the task area), and the scripted events:
