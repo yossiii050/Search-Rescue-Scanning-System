@@ -1202,6 +1202,11 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "stay": "You can keep this screen open; the status updates on its own.",
         "cancel": "Cancel request"
       },
+      "map": {
+        "region": "Search map",
+        "recenter": "Back to my position",
+        "tilt": "Tilt the map"
+      },
       "screens": {
         "signIn": {
           "title": "Sign in"
@@ -2901,6 +2906,11 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "awaitingBody": "הבקשה אושרה. ממתינים לשיבוץ לצוות — ההודעה על השיבוץ תופיע כאן.",
         "stay": "אפשר להשאיר את המסך פתוח; המצב מתעדכן לבד.",
         "cancel": "ביטול הבקשה"
+      },
+      "map": {
+        "region": "מפת החיפוש",
+        "recenter": "חזרה למיקום שלי",
+        "tilt": "הטיית המפה"
       },
       "screens": {
         "signIn": {

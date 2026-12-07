@@ -16,6 +16,11 @@ const GalleryScreen = import.meta.env.DEV
   ? lazy(() => import('./dev/gallery').then((m) => ({ default: m.GalleryScreen })))
   : null;
 
+// A full-screen map preview (S8-22): lets the developer panel drive the map before S8-24 wires it.
+const DevFieldMap = import.meta.env.DEV
+  ? lazy(() => import('../map').then((m) => ({ default: m.FieldMap })))
+  : null;
+
 /** The built features; the rest stay placeholders until their sprint-08 task lands. */
 const SCREEN_ELEMENTS: Partial<Record<ScreenId, ReactElement>> = {
   signIn: <SignInScreen />,
@@ -53,6 +58,18 @@ export function AppRoutes() {
             element={
               <Suspense fallback={null}>
                 <GalleryScreen />
+              </Suspense>
+            }
+          />
+        )}
+        {DevFieldMap && (
+          <Route
+            path="/__map"
+            element={
+              <Suspense fallback={null}>
+                <div style={{ position: 'fixed', inset: 0 }}>
+                  <DevFieldMap />
+                </div>
               </Suspense>
             }
           />

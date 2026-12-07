@@ -1,0 +1,49 @@
+.root {
+  position: relative;
+  inline-size: 100%;
+  block-size: 100%;
+  background: var(--map-ground);
+}
+
+.canvas {
+  position: absolute;
+  inset: 0;
+}
+
+/* Inline-end edge, above the bottom sheet and the attribution; mirrored by logical properties. */
+.controls {
+  position: absolute;
+  inset-block-end: var(--space-8);
+  inset-inline-end: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  z-index: var(--z-map);
+}
+
+.control {
+  min-inline-size: var(--touch-min);
+  padding-inline: 0;
+  background: var(--glass-bg);
+}
+
+/* MapLibre's attribution control, restyled onto the graphite ground. `:global` keeps
+   CSS-modules hashing away from the library's kebab-case class names, so the two rules
+   below are disabled per line rather than loosened project-wide. */
+/* stylelint-disable-next-line selector-pseudo-class-no-unknown, selector-class-pattern */
+.canvas :global(.maplibregl-ctrl-attrib) {
+  background: var(--glass-bg);
+  color: var(--color-text-muted);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-small);
+}
+
+/* stylelint-disable-next-line selector-pseudo-class-no-unknown, selector-class-pattern */
+.canvas :global(.maplibregl-ctrl-attrib a) {
+  color: var(--color-text-muted);
+}
+
+/* stylelint-disable-next-line selector-pseudo-class-no-unknown, selector-class-pattern */
+.canvas :global(.maplibregl-ctrl-attrib-button) {
+  filter: invert(1);
+}

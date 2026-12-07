@@ -17,6 +17,7 @@ export { Toast, type ToastTone } from './toast';
 
 // Curated icon set: screens use these names, never @tabler/icons-react directly (rule F7).
 export {
+  Icon3dRotate,
   IconAlertTriangle,
   IconAlertTriangleFilled,
   IconBattery3,

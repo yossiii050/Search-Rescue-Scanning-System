@@ -38,6 +38,11 @@
     "stay": "You can keep this screen open; the status updates on its own.",
     "cancel": "Cancel request"
   },
+  "map": {
+    "region": "Search map",
+    "recenter": "Back to my position",
+    "tilt": "Tilt the map"
+  },
   "screens": {
     "signIn": { "title": "Sign in" },
     "incidents": { "title": "Incidents" },
