@@ -84,9 +84,8 @@ export interface CreateCoreOptions {
  * first answer). It only schedules the next pull; nothing is sampled or uploaded without a `config` (ICD-001 §5).
  */
 const PULL_BEFORE_CONFIG_MS = 5000;
-/** How long 
-eady waits for the session restore before it trusts the cached device state's owner. */
-const SESSION_WAIT_MS = 3000;
+/** How long `ready` waits for the session restore when cached device state has an owner (OQ-136). */
+const SESSION_WAIT_MS = 15_000;
 const OWNER_KEY = 'core.cache.owner';
 
 const ok: CommandResult = { ok: true };
@@ -416,30 +415,39 @@ export function createCore(options: CreateCoreOptions): FieldCore {
   });
   let ownerChecked = false;
   let recordedOwner: string | null = null;
+  // Set when the session restore outlasted the wait: a late different user does not take over the owner, so the
+  // next start still finds the mismatch and clears the state.
+  let ownerKept = false;
   function recordOwner(): void {
     const userId = user()?.userId;
     if (!ownerChecked || !userId || userId === recordedOwner) return;
+    if (ownerKept && recordedOwner !== null) return;
     recordedOwner = userId;
     void storage.set(OWNER_KEY, userId).catch(() => undefined);
   }
   async function dropOtherUsersState(): Promise<void> {
-    let timer: unknown;
-    const outcome = await Promise.race([
-      sessionOutcome,
-      new Promise<null>((resolve) => {
-        timer = clock.setTimeout(() => resolve(null), SESSION_WAIT_MS);
-      }),
-    ]);
-    clock.clearTimeout(timer);
-    const userId =
-      outcome?.kind === 'signed-in' || outcome?.kind === 'expired' ? outcome.user.userId : null;
     const owner = (await storage.get<string>(OWNER_KEY)) ?? null;
     recordedOwner = owner;
-    if (userId && owner && owner !== userId) {
-      // The device identity (`device.*`) stays: its sequence numbers must keep rising.
-      const keys = (await storage.keys()).filter((key) => !key.startsWith('device.'));
-      await storage.deleteMany(keys);
-      recordedOwner = null;
+    if (owner !== null) {
+      let timer: unknown;
+      const timedOut = Symbol('timed-out');
+      const outcome = await Promise.race([
+        sessionOutcome,
+        new Promise<typeof timedOut>((resolve) => {
+          timer = clock.setTimeout(() => resolve(timedOut), SESSION_WAIT_MS);
+        }),
+      ]);
+      clock.clearTimeout(timer);
+      if (outcome === timedOut) ownerKept = true;
+      else if (
+        (outcome?.kind === 'signed-in' || outcome?.kind === 'expired') &&
+        outcome.user.userId !== owner
+      ) {
+        // The device identity (`device.*`) stays: its sequence numbers must keep rising.
+        const keys = (await storage.keys()).filter((key) => !key.startsWith('device.'));
+        await storage.deleteMany(keys);
+        recordedOwner = null;
+      }
     }
     ownerChecked = true;
     recordOwner();

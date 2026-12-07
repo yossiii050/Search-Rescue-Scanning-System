@@ -6,7 +6,7 @@ import { createCore } from './create-core';
 import { demoFixture, replayTracks } from './fixture/demo-fixture';
 import { LoopbackFieldGateway } from './gateway/loopback-gateway';
 import { IndexedDbStorage } from './platform/indexeddb-storage';
-import { systemClock } from './platform/clock';
+import { type Clock, systemClock } from './platform/clock';
 import { createSettableSignal } from './platform/signals';
 import { ReplayLocationProvider } from './location/replay-location-provider';
 import { Uplink } from './engine/uplink';
@@ -47,22 +47,31 @@ afterEach(() => {
 
 /** A Keycloak-like session: the page reload restores the signed-in user. */
 class RestoringSession extends FixtureSessionProvider {
-  constructor(private readonly restored: SessionUser) {
-    super(restored);
+  constructor(private readonly restored: SessionUser | Promise<SessionUser>) {
+    super(undefined);
   }
-  restore(): Promise<SessionOutcome> {
-    return Promise.resolve({ kind: 'signed-in', user: this.restored });
+  async restore(): Promise<SessionOutcome> {
+    return { kind: 'signed-in', user: await this.restored };
   }
 }
 
-function newCore(restoredUser?: SessionUser): FieldCore {
+/** The real clock, except that the session-restore wait (OQ-136) ends at once. */
+const impatientClock: Clock = {
+  ...systemClock,
+  setTimeout: (callback, ms) => systemClock.setTimeout(callback, ms === 15_000 ? 0 : ms),
+};
+
+function newCore(
+  restoredUser?: SessionUser | Promise<SessionUser>,
+  clock: Clock = systemClock,
+): FieldCore {
   const checked = contractCheckedGateway(loopback);
   checkedGateways.push(checked);
   const core = createCore({
     gateway: checked.gateway,
     ...(restoredUser ? { session: new RestoringSession(restoredUser) } : {}),
     storage,
-    clock: systemClock,
+    clock,
     location: new ReplayLocationProvider(replayTracks['lane-sweep']!, systemClock),
     visibility: visible,
     user: USER,
@@ -209,5 +218,28 @@ describe('core cache recovery (S8-04)', () => {
       phase: 'participating',
     });
     expect(await storage.get('device.sourceId')).toBe(sourceId);
+  }, 15_000);
+
+  test('a session restore slower than the wait does not hand the cached state to another user (OQ-136)', async () => {
+    const first = newCore(USER);
+    await join(first);
+    first.dispose();
+
+    let restoreOther: (user: SessionUser) => void = () => undefined;
+    const late = newCore(
+      new Promise<SessionUser>((resolve) => {
+        restoreOther = resolve;
+      }),
+      impatientClock,
+    );
+    await late.ready;
+    restoreOther({ ...USER, userId: '00000000-0000-4000-8000-0000000000b2' });
+    await vi.waitFor(() => expect(late.stores.session.getSnapshot().status).toBe('signed-in'));
+    expect(await storage.get('core.cache.owner')).toBe(USER.userId);
+    late.dispose();
+
+    const next = newCore({ ...USER, userId: '00000000-0000-4000-8000-0000000000b2' });
+    await next.ready;
+    expect(next.stores.participation.getSnapshot().phase).not.toBe('participating');
   }, 15_000);
 });
