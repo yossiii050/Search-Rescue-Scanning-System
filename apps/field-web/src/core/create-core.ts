@@ -7,6 +7,7 @@ import { backoffMs } from './engine/retry';
 import { Uplink } from './engine/uplink';
 import {
   type FieldGateway,
+  type FieldIncident,
   GatewayError,
   type LonLat,
   reasonCodeOf,
@@ -974,6 +975,43 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     };
   }
 
+  /**
+   * ICD-004 §1.21 `myParticipation`: the caller already has a non-terminal participation (the app restarted, or
+   * the phone was reloaded). Resume it instead of leaving the user stuck behind `participation.already-active`.
+   */
+  async function resumeFromIncidents(items: readonly FieldIncident[]): Promise<void> {
+    if (participation.getSnapshot().phase !== 'browsing') return;
+    const mine = items.find((item) => item.myParticipation);
+    if (!mine?.myParticipation) return;
+    const { participationId } = mine.myParticipation;
+    try {
+      const view = await gateway.getParticipation(participationId);
+      if (participation.getSnapshot().phase !== 'browsing') return;
+      await downlink.reset(participationId);
+      participation.set({
+        phase: 'participating',
+        view: {
+          participation: view.participation,
+          incident: { incidentId: mine.incidentId, mode: mine.mode },
+          fieldDataAvailable: true,
+        },
+        checkOut: NO_CHECK_OUT,
+        disconnect: null,
+      });
+      try {
+        await downlink.pull();
+        setView(view);
+      } catch (error) {
+        refreshView = true;
+        onReachability(error instanceof GatewayError, reasonCodeOf(error));
+      }
+      startLocation();
+      scheduleSync(syncIntervalMs());
+    } catch (error) {
+      onReachability(error instanceof GatewayError, reasonCodeOf(error));
+    }
+  }
+
   async function requestCheckOut(taskOutcome: TaskOutcome | undefined): Promise<CommandResult> {
     await ready;
     const p = current();
@@ -1071,6 +1109,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
         const { items } = await gateway.listIncidents();
         onReachability(true, null);
         incidents.set({ status: 'ready', items, reasonCode: null, loadedAt: nowIso() });
+        await resumeFromIncidents(items);
         await persistCache();
         return ok;
       } catch (error) {
@@ -1157,6 +1196,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
           dataNoticeAcceptedAt: p.dataNoticeAcceptedAt,
           joinError: { incidentId, reasonCode: reasonCodeOf(error) },
         });
+        if (reasonCodeOf(error) === 'participation.already-active') void core.refreshIncidents();
         return fail(reasonCodeOf(error));
       }
     },

@@ -90,6 +90,31 @@ async function scanning(): Promise<void> {
   await advance(12_000);
 }
 
+describe('resume after a restart (ICD-004 §1.21 myParticipation)', () => {
+  test('a fresh core on the same server resumes the active participation instead of staying behind already-active', async () => {
+    await joinExercise();
+    const id = participationId();
+    const restarted = createCore({
+      gateway: checked.gateway,
+      ...server.coreOptions,
+      clock: systemClock,
+      visibility: visible,
+      user: USER,
+      random: () => 0.5,
+    });
+    try {
+      await restarted.signIn();
+      expect(restarted.stores.participation.getSnapshot().phase).toBe('browsing');
+      await restarted.refreshIncidents();
+      const p = restarted.stores.participation.getSnapshot();
+      expect(p.phase === 'participating' && p.view.participation.participationId).toBe(id);
+      expect(restarted.stores.incidents.getSnapshot().status).toBe('ready');
+    } finally {
+      restarted.dispose();
+    }
+  });
+});
+
 describe('join (demo steps 4 and 5)', () => {
   test('incidents, notice, join: joined with the task area and search area', async () => {
     expect(s().session.status).toBe('signed-out');
