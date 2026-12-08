@@ -31,6 +31,7 @@ export {
   IconClockHour4,
   IconCurrentLocation,
   IconDeviceMobile,
+  IconFlag,
   IconGps,
   IconLoader2,
   IconLogout,

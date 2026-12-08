@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { useOutbox, useParticipation } from '../../core/react';
 import { Icon, IconAlertTriangleFilled } from '../../ui';
+import { OPEN_CRITICAL_PANEL_EVENT } from './critical-actions';
 import styles from './critical-actions.module.css';
 import { criticalAllowed, formatTime, openEvents } from './shared';
 
@@ -16,13 +17,17 @@ export function SosStrip() {
   const sos = openEvents(outbox.events).find((event) => event.type === 'sos');
   if (!sos) return null;
   return (
-    <p className={styles.strip} role="status">
+    <button
+      type="button"
+      className={styles.strip}
+      onClick={() => window.dispatchEvent(new Event(OPEN_CRITICAL_PANEL_EVENT))}
+    >
       <Icon icon={IconAlertTriangleFilled} />
       {sos.delivery === 'delivered' && sos.deliveredAt
         ? t('field-ui:critical.strip.delivered', {
             time: formatTime(sos.deliveredAt, i18n.language),
           })
         : t('field-ui:critical.strip.sending')}
-    </p>
+    </button>
   );
 }

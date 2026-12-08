@@ -3,6 +3,7 @@
 03-join.he: clean
 04-readiness.he: clean
 05-waiting.he: clean
+06a-field-collapsed.he: clean
 06-field.he: clean
 07-critical-actions.he: clean
 08-critical-message.he: clean
@@ -13,6 +14,7 @@
 03-join.en: clean
 04-readiness.en: clean
 05-waiting.en: clean
+06a-field-collapsed.en: clean
 06-field.en: clean
 07-critical-actions.en: clean
 08-critical-message.en: clean

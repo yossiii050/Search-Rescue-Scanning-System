@@ -138,6 +138,9 @@ export function FieldScreen() {
         expandedContent={
           <div className={styles.details}>
             <section className={styles.detailBlock}>
+              <CheckOutControls />
+            </section>
+            <section className={styles.detailBlock}>
               <h2 className="kLabel">{t('field-ui:field.taskLabel')}</h2>
               {view.assignment ? (
                 <>
@@ -165,9 +168,6 @@ export function FieldScreen() {
               ) : (
                 <p className={styles.detailMuted}>{t('field-ui:field.noTeam')}</p>
               )}
-            </section>
-            <section className={styles.detailBlock}>
-              <CheckOutControls />
             </section>
           </div>
         }
@@ -199,7 +199,18 @@ export function FieldScreen() {
               {t('field-ui:field.actionFailed')}
             </p>
           ) : null}
-          {primary}
+          <div className={styles.dockRow}>
+            {primary}
+            {checkOut.status === 'none' && !expanded ? (
+              <Button
+                variant="danger-ghost"
+                className={styles.exit}
+                onClick={() => setExpanded(true)}
+              >
+                {t('field-ui:field.checkOut')}
+              </Button>
+            ) : null}
+          </div>
         </div>
       </BottomSheet>
     </main>

@@ -1285,8 +1285,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "finish": "Done"
       },
       "critical": {
-        "open": "SOS – emergency actions",
-        "panelTitle": "Emergency actions",
+        "open": "Report a finding",
+        "panelTitle": "Report a finding",
         "close": "Close",
         "holdHint": "Hold for 1.5 seconds to send",
         "confirmSend": "Send",
@@ -1307,7 +1307,11 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "strip": {
           "sending": "SOS sent…",
           "delivered": "SOS sent · delivered {{time}}"
-        }
+        },
+        "sosLabel": "SOS – hold 1.5 seconds to send",
+        "sosHolding": "Keep holding…",
+        "sosTooShort": "Hold for 1.5 seconds",
+        "sosConfirm": "Send SOS to command?"
       },
       "readiness": {
         "intro": "Before heading out, make sure the phone is ready. Items marked as required must pass first.",
@@ -3150,8 +3154,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "finish": "סיום"
       },
       "critical": {
-        "open": "SOS – פעולות חירום",
-        "panelTitle": "פעולות חירום",
+        "open": "דיווח ממצא",
+        "panelTitle": "דיווח ממצא",
         "close": "סגירה",
         "holdHint": "להחזיק 1.5 שניות לשליחה",
         "confirmSend": "שליחה",
@@ -3172,7 +3176,11 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "strip": {
           "sending": "SOS נשלח…",
           "delivered": "SOS נשלח · נמסר {{time}}"
-        }
+        },
+        "sosLabel": "SOS – להחזיק 1.5 שניות לשליחה",
+        "sosHolding": "ממשיכים להחזיק…",
+        "sosTooShort": "צריך להחזיק 1.5 שניות",
+        "sosConfirm": "לשלוח SOS למפקדה?"
       },
       "readiness": {
         "intro": "לפני היציאה לשטח, ודאו שהטלפון מוכן. פריטים המסומנים כנדרשים חייבים לעבור קודם.",

@@ -95,25 +95,30 @@ test.describe('field flow (demo steps 3-13)', () => {
     page,
   }) => {
     await toField(page, 'he');
-    await page.getByRole('button', { name: label('he', 'critical.open') }).click();
-    const panel = page.getByRole('dialog', { name: label('he', 'critical.panelTitle') });
-    await expect(panel).toBeVisible();
+    const hold = page.getByRole('button', { name: label('he', 'critical.sosLabel') });
+    await expect(hold).toBeVisible();
 
     // A short tap must NOT send (FR-312): press ~200 ms and release, nothing is delivered.
-    const hold = panel.getByRole('button', { name: /^SOS/ });
     await hold.dispatchEvent('pointerdown', { pointerId: 1 });
     await page.waitForTimeout(200);
     await hold.dispatchEvent('pointerup', { pointerId: 1 });
+    await expect(page.getByText(label('he', 'critical.sosTooShort'))).toBeVisible();
     await page.waitForTimeout(800);
     await expect(page.getByText(/נמסר/)).toHaveCount(0);
 
-    // Press and hold for 1.5 s; the hold ring confirms and the event is sent.
+    // Press and hold for 1.5 s; the ring fills and the event is sent.
     await hold.dispatchEvent('pointerdown', { pointerId: 1 });
+    await expect(page.getByText(label('he', 'critical.sosHolding'))).toBeVisible();
     await page.waitForTimeout(1700);
     await hold.dispatchEvent('pointerup', { pointerId: 1 });
 
-    // Delivered via the fixture, shown in the panel's event status.
-    await expect(page.getByText(/נמסר/).first()).toBeVisible({ timeout: 20_000 });
+    // Delivered via the fixture: the red strip says so, and opens the event status.
+    const strip = page.getByText(/SOS נשלח · נמסר/);
+    await expect(strip).toBeVisible({ timeout: 20_000 });
+    await strip.click();
+    const panel = page.getByRole('dialog', { name: label('he', 'critical.panelTitle') });
+    await expect(panel).toBeVisible();
+    await expect(panel.getByText(/נמסר/).first()).toBeVisible();
 
     // Closing the panel leaves the red strip on the field screen.
     await page.getByRole('button', { name: label('he', 'critical.close') }).click();
@@ -201,7 +206,9 @@ test.describe('field flow (demo steps 3-13)', () => {
     await expect(page.getByText(/Team 3/)).toHaveCount(0);
     // Check-out and SOS stay available.
     await expect(page.getByRole('button', { name: label('he', 'field.checkOut') })).toBeVisible();
-    await expect(page.getByRole('button', { name: label('he', 'critical.open') })).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: label('he', 'critical.sosLabel') }),
+    ).toBeVisible();
   });
 });
 
@@ -212,6 +219,8 @@ test.describe('LTR mirror (English)', () => {
     await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
     await joinIncident(page, 'en');
     await expect(page.getByRole('button', { name: label('en', 'field.start') })).toBeVisible();
-    await expect(page.getByRole('button', { name: label('en', 'critical.open') })).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: label('en', 'critical.sosLabel') }),
+    ).toBeVisible();
   });
 });

@@ -52,7 +52,7 @@
     },
     "gps": {
       "settling": "מתייצב",
-      "value": "\u200e±{{m}} m",
+      "value": "‎±{{m}} m",
       "none": "אין קליטה"
     },
     "link": {
@@ -119,8 +119,8 @@
     "finish": "סיום"
   },
   "critical": {
-    "open": "SOS – פעולות חירום",
-    "panelTitle": "פעולות חירום",
+    "open": "דיווח ממצא",
+    "panelTitle": "דיווח ממצא",
     "close": "סגירה",
     "holdHint": "להחזיק 1.5 שניות לשליחה",
     "confirmSend": "שליחה",
@@ -141,7 +141,11 @@
     "strip": {
       "sending": "SOS נשלח…",
       "delivered": "SOS נשלח · נמסר {{time}}"
-    }
+    },
+    "sosLabel": "SOS – להחזיק 1.5 שניות לשליחה",
+    "sosHolding": "ממשיכים להחזיק…",
+    "sosTooShort": "צריך להחזיק 1.5 שניות",
+    "sosConfirm": "לשלוח SOS למפקדה?"
   },
   "readiness": {
     "intro": "לפני היציאה לשטח, ודאו שהטלפון מוכן. פריטים המסומנים כנדרשים חייבים לעבור קודם.",
@@ -202,14 +206,32 @@
     "bannerFix": "לתיקון"
   },
   "screens": {
-    "signIn": { "title": "כניסה" },
-    "incidents": { "title": "אירועים" },
-    "join": { "title": "בקשת הצטרפות" },
-    "waiting": { "title": "ממתין לאישור" },
-    "readiness": { "title": "בדיקת מוכנות" },
-    "field": { "title": "בשטח" },
-    "criticalMessage": { "title": "הודעה קריטית" },
-    "disconnected": { "title": "נותקת מהאירוע" },
-    "checkedOut": { "title": "יצאת מהאירוע" }
+    "signIn": {
+      "title": "כניסה"
+    },
+    "incidents": {
+      "title": "אירועים"
+    },
+    "join": {
+      "title": "בקשת הצטרפות"
+    },
+    "waiting": {
+      "title": "ממתין לאישור"
+    },
+    "readiness": {
+      "title": "בדיקת מוכנות"
+    },
+    "field": {
+      "title": "בשטח"
+    },
+    "criticalMessage": {
+      "title": "הודעה קריטית"
+    },
+    "disconnected": {
+      "title": "נותקת מהאירוע"
+    },
+    "checkedOut": {
+      "title": "יצאת מהאירוע"
+    }
   }
 }

@@ -116,7 +116,7 @@ describe('critical message takeover and toasts (S8-26)', () => {
       expect(screen.queryByText(/Team 3/)).toBeNull();
       // Check-out and the SOS button still work there (FR-1008 AC 3, FR-806 AC 2).
       expect(screen.getByRole('button', { name: 'יציאה מהאירוע' })).toBeTruthy();
-      expect(screen.getByRole('button', { name: 'SOS – פעולות חירום' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'SOS – להחזיק 1.5 שניות לשליחה' })).toBeTruthy();
     },
   );
 });

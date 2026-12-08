@@ -104,3 +104,20 @@
 .sos {
   --sos-offset: calc(var(--space-12) * 5);
 }
+
+/* The primary action and the visible exit share one row, so the dock keeps its height. */
+.dockRow {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-3);
+}
+
+.dockRow > .primary {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.dockRow > .exit {
+  flex: none;
+  inline-size: auto;
+}

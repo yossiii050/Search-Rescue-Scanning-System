@@ -106,6 +106,8 @@ for (const lang of ['he', 'en'] as const) {
 
     // 06 field, scanning with the assignment in the sheet
     await startScan(page, lang);
+    await page.waitForTimeout(1500);
+    await shot(page, lang, '06a-field-collapsed');
     await page.getByRole('button', { name: label(lang, 'field.sheetToggle') }).click();
     await page.getByText('North grove, lane sweep').first().waitFor({ timeout: 20_000 });
     await shot(page, lang, '06-field');

@@ -40,9 +40,11 @@ async function participatingCore(
   return core;
 }
 
+const SOS_LABEL = 'SOS – להחזיק 1.5 שניות לשליחה';
+
 function openPanel() {
-  fireEvent.click(screen.getByRole('button', { name: 'SOS – פעולות חירום' }));
-  return screen.getByRole('dialog', { name: 'פעולות חירום' });
+  fireEvent.click(screen.getByRole('button', { name: 'דיווח ממצא' }));
+  return screen.getByRole('dialog', { name: 'דיווח ממצא' });
 }
 
 describe('critical actions (S8-25)', () => {
@@ -53,12 +55,14 @@ describe('critical actions (S8-25)', () => {
       const core = await participatingCore();
       renderApp({ route: '/field', core });
 
-      const panel = openPanel();
-      const hold = within(panel).getByRole('button', { name: /^SOS/ });
+      const hold = screen.getByRole('button', { name: SOS_LABEL });
       fireEvent.pointerDown(hold);
+      // The hold is visible while it runs (ring, line), and a short tap says why nothing was sent.
+      expect(screen.getByText('ממשיכים להחזיק…')).toBeTruthy();
       await new Promise((resolve) => setTimeout(resolve, 120));
       fireEvent.pointerUp(hold);
       await new Promise((resolve) => setTimeout(resolve, 200));
+      expect(screen.getByText('צריך להחזיק 1.5 שניות')).toBeTruthy();
       expect(core.stores.outbox.getSnapshot().events).toHaveLength(0);
     },
   );
@@ -70,12 +74,11 @@ describe('critical actions (S8-25)', () => {
       const core = await participatingCore();
       renderApp({ route: '/field', core });
 
-      const panel = openPanel();
-      const hold = within(panel).getByRole('button', { name: /^SOS/ });
-      fireEvent.pointerDown(hold);
+      fireEvent.pointerDown(screen.getByRole('button', { name: SOS_LABEL }));
       await waitFor(() => expect(core.stores.outbox.getSnapshot().events).toHaveLength(1), {
         timeout: 5000,
       });
+      const panel = openPanel();
       // FR-508 AC 3: delivered on the loopback 202.
       expect(await within(panel).findByText(/נמסר \d/)).toBeTruthy();
 
@@ -115,7 +118,7 @@ describe('critical actions (S8-25)', () => {
       expect((await core.pause()).ok).toBe(true);
 
       const { unmount } = renderApp({ route: '/field', core });
-      expect(screen.getByRole('button', { name: 'SOS – פעולות חירום' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: SOS_LABEL })).toBeTruthy();
       unmount();
 
       core.dev?.trigger('incident-disconnect');
@@ -125,7 +128,7 @@ describe('critical actions (S8-25)', () => {
       });
       // The flow lands on the disconnected screen; SOS stays one interaction away there too.
       renderApp({ route: '/disconnected', core });
-      expect(screen.getByRole('button', { name: 'SOS – פעולות חירום' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: SOS_LABEL })).toBeTruthy();
       // Sending still works after the disconnect.
       expect((await core.sendPriority('sos')).ok).toBe(true);
     },
@@ -164,6 +167,6 @@ describe('critical actions (S8-25)', () => {
   it('does not render while still pending approval (FR-806 AC 2)', async () => {
     const core = await participatingCore('pending-approval');
     renderApp({ route: '/waiting', core });
-    expect(screen.queryByRole('button', { name: 'SOS – פעולות חירום' })).toBeNull();
+    expect(screen.queryByRole('button', { name: SOS_LABEL })).toBeNull();
   });
 });

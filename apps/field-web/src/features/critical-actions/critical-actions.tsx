@@ -2,16 +2,20 @@
 import { useTranslation } from 'react-i18next';
 import { CRITICAL_ACTION_TYPES, fieldCodeKey, type CriticalActionType } from '../../core';
 import { useCore, useOutbox, useParticipation } from '../../core/react';
-import { Button, HoldToConfirm, IconX } from '../../ui';
+import { Button, HoldToConfirm, IconFlag, IconX } from '../../ui';
+import { SosButton } from './sos-button';
 import styles from './critical-actions.module.css';
 import { EventStatus } from './event-status';
 import { criticalAllowed, openEvents } from './shared';
 
+/** The SOS strip asks the panel to open (the panel holds the event status and the false-alarm cancel). */
+export const OPEN_CRITICAL_PANEL_EVENT = 'field:open-critical-panel';
+
 /**
- * The critical actions entry (S8-25, FR-806/FR-807/FR-508 AC 3): a fixed round SOS button on
- * every participating screen (NFR-903: one interaction), opening a panel with three
- * hold-to-send actions and the status of open events. Renders nothing when the state does
- * not allow critical actions, so hosts can mount it unconditionally.
+ * The critical actions (S8-25, FR-806/FR-807/FR-508 AC 3): SOS is its own round hold-to-send button
+ * (NFR-903: one interaction, always on screen), separate from "Report a finding", which opens a panel
+ * with the finding reports (hold-to-send) and the status of open events. Renders nothing when the
+ * state does not allow critical actions, so hosts can mount it unconditionally.
  */
 export function CriticalActions({ className }: { className?: string }) {
   const { t } = useTranslation();
@@ -21,14 +25,20 @@ export function CriticalActions({ className }: { className?: string }) {
   const [open, setOpen] = useState(false);
   const [sendFailed, setSendFailed] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
-  const sosRef = useRef<HTMLButtonElement>(null);
+  const findingRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    const openPanel = () => setOpen(true);
+    window.addEventListener(OPEN_CRITICAL_PANEL_EVENT, openPanel);
+    return () => window.removeEventListener(OPEN_CRITICAL_PANEL_EVENT, openPanel);
+  }, []);
 
   // A modal dialog: initial focus inside, Tab trapped, Escape closes,
   // focus restored to the SOS launcher on close.
   useEffect(() => {
     if (!open) return undefined;
     const panel = panelRef.current;
-    const launcher = sosRef.current;
+    const launcher = findingRef.current;
     panel?.focus();
     function onKeyDown(event: globalThis.KeyboardEvent) {
       if (event.key === 'Escape') {
@@ -71,15 +81,16 @@ export function CriticalActions({ className }: { className?: string }) {
 
   return (
     <>
+      <SosButton className={className} onSend={() => void send('sos')} />
       <button
-        ref={sosRef}
+        ref={findingRef}
         type="button"
-        className={[styles.sosButton, className].filter(Boolean).join(' ')}
-        aria-label={t('field-ui:critical.open')}
+        className={[styles.findingButton, className].filter(Boolean).join(' ')}
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
       >
-        SOS
+        <IconFlag aria-hidden="true" />
+        {t('field-ui:critical.open')}
       </button>
 
       {open ? (
@@ -100,10 +111,9 @@ export function CriticalActions({ className }: { className?: string }) {
             </header>
 
             <div className={styles.actions}>
-              {CRITICAL_ACTION_TYPES.map((type) => (
+              {CRITICAL_ACTION_TYPES.filter((type) => type !== 'sos').map((type) => (
                 <HoldToConfirm
                   key={type}
-                  className={type === 'sos' ? styles.holdSos : undefined}
                   label={t(fieldCodeKey('priorityEventType', type))}
                   hint={t('field-ui:critical.holdHint')}
                   confirmLabel={t('field-ui:critical.confirmSend')}

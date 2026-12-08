@@ -119,8 +119,8 @@
     "finish": "Done"
   },
   "critical": {
-    "open": "SOS – emergency actions",
-    "panelTitle": "Emergency actions",
+    "open": "Report a finding",
+    "panelTitle": "Report a finding",
     "close": "Close",
     "holdHint": "Hold for 1.5 seconds to send",
     "confirmSend": "Send",
@@ -141,7 +141,11 @@
     "strip": {
       "sending": "SOS sent…",
       "delivered": "SOS sent · delivered {{time}}"
-    }
+    },
+    "sosLabel": "SOS – hold 1.5 seconds to send",
+    "sosHolding": "Keep holding…",
+    "sosTooShort": "Hold for 1.5 seconds",
+    "sosConfirm": "Send SOS to command?"
   },
   "readiness": {
     "intro": "Before heading out, make sure the phone is ready. Items marked as required must pass first.",
@@ -198,18 +202,36 @@
     "continueScan": "Start scan",
     "continueBack": "Done",
     "back": "Back",
-    "banner": "Readiness: \u201c{{item}}\u201d needs attention",
+    "banner": "Readiness: “{{item}}” needs attention",
     "bannerFix": "Fix"
   },
   "screens": {
-    "signIn": { "title": "Sign in" },
-    "incidents": { "title": "Incidents" },
-    "join": { "title": "Request to join" },
-    "waiting": { "title": "Waiting for approval" },
-    "readiness": { "title": "Readiness check" },
-    "field": { "title": "In the field" },
-    "criticalMessage": { "title": "Critical message" },
-    "disconnected": { "title": "Disconnected from the incident" },
-    "checkedOut": { "title": "Checked out" }
+    "signIn": {
+      "title": "Sign in"
+    },
+    "incidents": {
+      "title": "Incidents"
+    },
+    "join": {
+      "title": "Request to join"
+    },
+    "waiting": {
+      "title": "Waiting for approval"
+    },
+    "readiness": {
+      "title": "Readiness check"
+    },
+    "field": {
+      "title": "In the field"
+    },
+    "criticalMessage": {
+      "title": "Critical message"
+    },
+    "disconnected": {
+      "title": "Disconnected from the incident"
+    },
+    "checkedOut": {
+      "title": "Checked out"
+    }
   }
 }

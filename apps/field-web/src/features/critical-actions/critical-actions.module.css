@@ -1,29 +1,39 @@
 /* Critical actions (S8-25, §4.4): the fixed SOS button, the action panel, the SOS strip. */
 
-.sosButton {
+/* "Report a finding": its own button, apart from SOS (FR-806). */
+.findingButton {
   position: fixed;
   z-index: var(--z-banner);
-  inset-inline-end: calc(var(--safe-inline-end) + var(--space-4));
-  inset-block-end: calc(var(--safe-bottom) + var(--sos-offset, var(--space-4)));
-  inline-size: var(--size-sos);
-  block-size: var(--size-sos);
-  border: 1px solid var(--line-critical);
-  border-radius: var(--radius-round);
-  background: var(--color-sos);
-  color: var(--color-on-sos);
-  font-family: var(--font-fig);
-  font-size: var(--font-size-figure-sm);
-  font-weight: var(--font-weight-figure);
-  letter-spacing: 0.04em;
-  box-shadow: var(--glow-sos);
+  inset-inline-start: calc(var(--safe-inline-start) + var(--space-3));
+  inset-block-end: calc(
+    var(--safe-bottom) + var(--sos-offset, var(--space-4)) +
+      (var(--size-sos) - var(--touch-primary)) / 2
+  );
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: var(--touch-primary);
+  padding-inline: var(--space-4);
+  border: 1px solid var(--line-2);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-body);
+  font-weight: 600;
   cursor: pointer;
 }
 
-.sosButton:active {
-  background: var(--color-sos-deep);
+.findingButton:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
 }
 
 .strip {
+  inline-size: 100%;
+  border: none;
+  font-family: var(--font-sans);
+  text-align: start;
+  cursor: pointer;
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -84,10 +94,6 @@
 .actions {
   display: grid;
   gap: var(--space-3);
-}
-
-.holdSos {
-  border-color: var(--line-critical);
 }
 
 .events {
