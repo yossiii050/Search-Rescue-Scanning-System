@@ -99,13 +99,13 @@ internal static class TestEvents
     }
 
     /// <summary>A scanning participation (open window since 10 minutes ago) in an open incident.</summary>
-    public static async Task<(Guid Incident, Guid Participation)> SeedScanningAsync(TelemetryFactory factory, bool simulated = true, string mode = "exercise", Guid? userId = null)
+    public static async Task<(Guid Incident, Guid Participation)> SeedScanningAsync(TelemetryFactory factory, bool simulated = true, string mode = "exercise", Guid? userId = null, IncidentTelemetrySettings? settings = null)
     {
         var incident = Guid.NewGuid();
         var participation = Guid.NewGuid();
         await ProjectAsync(
             factory,
-            Incident(incident, mode),
+            Incident(incident, mode, settings: settings),
             Participation(incident, participation, "scanning", [new CollectionWindow { From = Now().AddMinutes(-10) }], simulated, userId));
         return (incident, participation);
     }

@@ -64,7 +64,18 @@ public sealed class IngestionTests(InfrastructureFixture infra)
     public async Task Simulator_uploads_a_batch_and_gets_the_result_after_the_data_and_its_event_are_committed()
     {
         await using var factory = await TelemetryFactory.CreateAsync(infra);
-        var (incident, participation) = await TestEvents.SeedScanningAsync(factory);
+        // Settings unlike Sar:Telemetry:Defaults, so the downlink config shows it came from the incident (OQ-155).
+        var settings = new IncidentTelemetrySettings
+        {
+            SamplingIntervalSec = 3,
+            UploadIntervalSec = 7,
+            NoCommsAfterSec = 15,
+            LostContactAfterSec = 600,
+            LowAccuracyThresholdM = 25,
+            LowBatteryPct = 30,
+            CriticalBatteryPct = 15,
+        };
+        var (incident, participation) = await TestEvents.SeedScanningAsync(factory, settings: settings);
         var now = TestEvents.Now();
         using var client = Client(factory, "simulator");
 
@@ -80,14 +91,14 @@ public sealed class IngestionTests(InfrastructureFixture infra)
         Assert.Equal(0, body.GetProperty("rejected").GetArrayLength());
         Assert.Equal("scanning", body.GetProperty("downlink").GetProperty("collection").GetProperty("mode").GetString());
         Assert.Equal(0, body.GetProperty("downlink").GetProperty("messages").GetArrayLength());
-        // OQ-155: the collection config (the incident settings of TestEvents.Incident) and the incident version.
+        // OQ-155: the collection config (the incident's settings) and the incident version.
         Assert.Equal(1, body.GetProperty("downlink").GetProperty("configVersion").GetInt64());
         var config = body.GetProperty("downlink").GetProperty("config");
-        Assert.Equal(2, config.GetProperty("samplingIntervalSec").GetDouble());
-        Assert.Equal(5, config.GetProperty("uploadIntervalSec").GetDouble());
-        Assert.Equal(20, config.GetProperty("lowAccuracyThresholdM").GetDouble());
-        Assert.Equal(20, config.GetProperty("lowBatteryPct").GetDouble());
-        Assert.Equal(10, config.GetProperty("criticalBatteryPct").GetDouble());
+        Assert.Equal(3, config.GetProperty("samplingIntervalSec").GetDouble());
+        Assert.Equal(7, config.GetProperty("uploadIntervalSec").GetDouble());
+        Assert.Equal(25, config.GetProperty("lowAccuracyThresholdM").GetDouble());
+        Assert.Equal(30, config.GetProperty("lowBatteryPct").GetDouble());
+        Assert.Equal(15, config.GetProperty("criticalBatteryPct").GetDouble());
 
         // The data is committed by the time the 200 arrives: both times are stored (FR-502 AC 3), and so is the event (outbox).
         var rows = await StoredAsync(factory, participation);
