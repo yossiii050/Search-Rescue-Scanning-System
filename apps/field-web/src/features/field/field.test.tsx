@@ -110,7 +110,7 @@ describe('the field screen (S8-24)', () => {
         timeout: 10_000,
       });
       // The count keeps growing at 20x clock speed; match any number.
-      await waitFor(() => expect(screen.getByText(/נשמר בטלפון · \d+/)).toBeTruthy());
+      expect(await screen.findByText(/נשמר בטלפון · \d+/)).toBeTruthy();
     },
   );
 

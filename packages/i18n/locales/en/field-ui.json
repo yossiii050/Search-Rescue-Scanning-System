@@ -83,6 +83,30 @@
     "checkOutCancel": "Cancel",
     "checkOutPending": "Check-out sent. Waiting for command to confirm…"
   },
+  "critical": {
+    "open": "SOS – emergency actions",
+    "panelTitle": "Emergency actions",
+    "close": "Close",
+    "holdHint": "Hold for 1.5 seconds to send",
+    "confirmSend": "Send",
+    "confirmCancel": "Cancel",
+    "sending": "Sending…",
+    "delivered": "Delivered {{time}}",
+    "failed": "Sending failed. The app keeps retrying automatically.",
+    "sendFailed": "Sending failed. Try again.",
+    "addDetails": "Add details",
+    "addButton": "Add",
+    "addFailed": "Adding the details failed. Try again.",
+    "heldNote": "Saved on phone",
+    "falseAlarm": "Cancel – false alarm",
+    "falseAlarmConfirm": "Confirm cancellation",
+    "falseAlarmKeep": "Keep the event",
+    "falseAlarmPending": "The cancellation was sent to command.",
+    "strip": {
+      "sending": "SOS sent…",
+      "delivered": "SOS sent · delivered {{time}}"
+    }
+  },
   "readiness": {
     "intro": "Before heading out, make sure the phone is ready. Items marked as required must pass first.",
     "state": {

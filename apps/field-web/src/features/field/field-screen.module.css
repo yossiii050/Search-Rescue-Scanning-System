@@ -99,3 +99,8 @@
   gap: var(--space-3);
   margin-block-start: var(--space-2);
 }
+
+/* The SOS button floats above the collapsed dock (§4.4). */
+.sos {
+  --sos-offset: calc(var(--space-12) * 5);
+}

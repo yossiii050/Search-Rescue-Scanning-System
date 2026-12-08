@@ -15,6 +15,7 @@ import {
   Toast,
 } from '../../ui';
 import { flowPath } from '../onboarding';
+import { CriticalActions, SosStrip } from '../critical-actions';
 import { ReadinessBanner } from '../readiness';
 import styles from './field-screen.module.css';
 import { FieldStatusBar } from './status-bar';
@@ -127,6 +128,7 @@ export function FieldScreen() {
         ) : null}
         <FieldStatusBar />
         <div className={styles.notices}>
+          <SosStrip />
           <ReadinessBanner />
           {hiddenMinutes !== null ? (
             <Toast
@@ -140,6 +142,8 @@ export function FieldScreen() {
           ) : null}
         </div>
       </div>
+
+      <CriticalActions className={styles.sos} />
 
       <BottomSheet
         expanded={expanded}

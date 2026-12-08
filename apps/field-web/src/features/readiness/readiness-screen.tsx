@@ -23,6 +23,7 @@ import {
   type IconGlyph,
 } from '../../ui';
 import { flowPath } from '../onboarding';
+import { CriticalActions } from '../critical-actions';
 import { evaluateReadiness, type ReadinessCheck } from './checks';
 import styles from './readiness-screen.module.css';
 
@@ -223,6 +224,7 @@ export function ReadinessScreen() {
           {t('field-ui:readiness.back')}
         </Button>
       </div>
+      <CriticalActions />
     </main>
   );
 }

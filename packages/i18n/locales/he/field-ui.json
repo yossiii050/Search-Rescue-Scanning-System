@@ -83,6 +83,30 @@
     "checkOutCancel": "ביטול",
     "checkOutPending": "הודעת היציאה נשלחה. ממתינים לאישור החמ״ל…"
   },
+  "critical": {
+    "open": "SOS – פעולות חירום",
+    "panelTitle": "פעולות חירום",
+    "close": "סגירה",
+    "holdHint": "להחזיק 1.5 שניות לשליחה",
+    "confirmSend": "שליחה",
+    "confirmCancel": "ביטול",
+    "sending": "נשלח…",
+    "delivered": "נמסר {{time}}",
+    "failed": "השליחה נכשלה. המערכת תנסה שוב אוטומטית.",
+    "sendFailed": "השליחה נכשלה. נסו שוב.",
+    "addDetails": "הוספת פרטים",
+    "addButton": "הוספה",
+    "addFailed": "הוספת הפרטים נכשלה. נסו שוב.",
+    "heldNote": "נשמר בטלפון",
+    "falseAlarm": "ביטול – אזעקת שווא",
+    "falseAlarmConfirm": "אישור הביטול",
+    "falseAlarmKeep": "השארת האירוע",
+    "falseAlarmPending": "הודעת הביטול נשלחה לחמ״ל.",
+    "strip": {
+      "sending": "SOS נשלח…",
+      "delivered": "SOS נשלח · נמסר {{time}}"
+    }
+  },
   "readiness": {
     "intro": "לפני היציאה לשטח, ודאו שהטלפון מוכן. פריטים המסומנים כנדרשים חייבים לעבור קודם.",
     "state": {

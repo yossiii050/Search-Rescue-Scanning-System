@@ -1,0 +1,198 @@
+/* Critical actions (S8-25, §4.4): the fixed SOS button, the action panel, the SOS strip. */
+
+.sosButton {
+  position: fixed;
+  z-index: var(--z-banner);
+  inset-inline-end: calc(var(--safe-inline-end) + var(--space-4));
+  inset-block-end: calc(var(--safe-bottom) + var(--sos-offset, var(--space-4)));
+  inline-size: 64px;
+  block-size: 64px;
+  border: 1px solid var(--line-critical);
+  border-radius: var(--radius-round);
+  background: var(--color-sos);
+  color: var(--color-on-sos);
+  font-family: var(--font-fig);
+  font-size: var(--font-size-figure-sm);
+  font-weight: var(--font-weight-figure);
+  letter-spacing: 0.04em;
+  box-shadow: var(--glow-sos);
+  cursor: pointer;
+}
+
+.sosButton:active {
+  background: var(--color-sos-deep);
+}
+
+.strip {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding-block: var(--space-2);
+  padding-inline: var(--space-3);
+  background: var(--color-sos);
+  color: var(--color-on-sos);
+  font-size: var(--font-size-label);
+  font-weight: 600;
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-critical);
+  display: flex;
+  align-items: flex-end;
+  background: var(--critical-tint-soft);
+  backdrop-filter: blur(var(--glass-blur));
+}
+
+.panel {
+  --cut: var(--cut-panel);
+
+  inline-size: 100%;
+  max-block-size: calc(100dvb - var(--space-12));
+  overflow-block: auto;
+  padding-block: var(--space-3) calc(var(--safe-bottom) + var(--space-4));
+  padding-inline: calc(var(--safe-inline-start) + var(--space-4))
+    calc(var(--safe-inline-end) + var(--space-4));
+  background: var(--color-surface);
+  border-block-start: 1px solid var(--line-critical);
+  clip-path: polygon(0 var(--cut), var(--cut) 0, 100% 0, 100% 100%, 0 100%);
+}
+
+[dir='rtl'] .panel {
+  clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 0 100%);
+}
+
+.panelHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-block-end: var(--space-3);
+}
+
+.panelTitle {
+  margin: 0;
+  font-family: var(--font-fig);
+  font-size: var(--font-size-figure-sm);
+  font-weight: var(--font-weight-figure);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.actions {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.holdSos {
+  border-color: var(--line-critical);
+}
+
+.events {
+  display: grid;
+  gap: var(--space-4);
+  margin-block-start: var(--space-4);
+  padding-block-start: var(--space-4);
+  border-block-start: 1px solid var(--line);
+}
+
+.event {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+}
+
+.eventHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  inline-size: 100%;
+}
+
+.eventName {
+  font-size: var(--font-size-body);
+  font-weight: 600;
+}
+
+.eventDelivered,
+.eventPending {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--font-size-label);
+}
+
+.eventDelivered {
+  color: var(--status-ok);
+}
+
+.eventPending {
+  color: var(--color-text-muted);
+}
+
+.detailsList {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.detailItem {
+  display: flex;
+  gap: var(--space-2);
+  font-size: var(--font-size-label);
+}
+
+.heldNote {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.addRow {
+  display: grid;
+  gap: var(--space-2);
+  inline-size: 100%;
+  justify-items: start;
+}
+
+.addLabel {
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+}
+
+.addInput {
+  inline-size: 100%;
+  padding: var(--space-2);
+  border: 1px solid var(--line-2);
+  background: var(--color-surface-sunken);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-body);
+  resize: block;
+}
+
+.addInput:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+.errorNote {
+  margin: 0;
+  color: var(--status-critical);
+  font-size: var(--font-size-small);
+}
+
+.cancelNote {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-label);
+}
+
+.cancelRow {
+  display: flex;
+  gap: var(--space-3);
+}

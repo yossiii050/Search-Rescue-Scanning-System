@@ -1247,6 +1247,30 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "checkOutCancel": "Cancel",
         "checkOutPending": "Check-out sent. Waiting for command to confirm…"
       },
+      "critical": {
+        "open": "SOS – emergency actions",
+        "panelTitle": "Emergency actions",
+        "close": "Close",
+        "holdHint": "Hold for 1.5 seconds to send",
+        "confirmSend": "Send",
+        "confirmCancel": "Cancel",
+        "sending": "Sending…",
+        "delivered": "Delivered {{time}}",
+        "failed": "Sending failed. The app keeps retrying automatically.",
+        "sendFailed": "Sending failed. Try again.",
+        "addDetails": "Add details",
+        "addButton": "Add",
+        "addFailed": "Adding the details failed. Try again.",
+        "heldNote": "Saved on phone",
+        "falseAlarm": "Cancel – false alarm",
+        "falseAlarmConfirm": "Confirm cancellation",
+        "falseAlarmKeep": "Keep the event",
+        "falseAlarmPending": "The cancellation was sent to command.",
+        "strip": {
+          "sending": "SOS sent…",
+          "delivered": "SOS sent · delivered {{time}}"
+        }
+      },
       "readiness": {
         "intro": "Before heading out, make sure the phone is ready. Items marked as required must pass first.",
         "state": {
@@ -3049,6 +3073,30 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "checkOutConfirm": "אישור יציאה",
         "checkOutCancel": "ביטול",
         "checkOutPending": "הודעת היציאה נשלחה. ממתינים לאישור החמ״ל…"
+      },
+      "critical": {
+        "open": "SOS – פעולות חירום",
+        "panelTitle": "פעולות חירום",
+        "close": "סגירה",
+        "holdHint": "להחזיק 1.5 שניות לשליחה",
+        "confirmSend": "שליחה",
+        "confirmCancel": "ביטול",
+        "sending": "נשלח…",
+        "delivered": "נמסר {{time}}",
+        "failed": "השליחה נכשלה. המערכת תנסה שוב אוטומטית.",
+        "sendFailed": "השליחה נכשלה. נסו שוב.",
+        "addDetails": "הוספת פרטים",
+        "addButton": "הוספה",
+        "addFailed": "הוספת הפרטים נכשלה. נסו שוב.",
+        "heldNote": "נשמר בטלפון",
+        "falseAlarm": "ביטול – אזעקת שווא",
+        "falseAlarmConfirm": "אישור הביטול",
+        "falseAlarmKeep": "השארת האירוע",
+        "falseAlarmPending": "הודעת הביטול נשלחה לחמ״ל.",
+        "strip": {
+          "sending": "SOS נשלח…",
+          "delivered": "SOS נשלח · נמסר {{time}}"
+        }
       },
       "readiness": {
         "intro": "לפני היציאה לשטח, ודאו שהטלפון מוכן. פריטים המסומנים כנדרשים חייבים לעבור קודם.",
