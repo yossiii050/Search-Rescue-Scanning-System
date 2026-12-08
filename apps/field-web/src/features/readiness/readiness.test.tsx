@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   createLoopbackCore,
   createMemoryDevice,
@@ -10,6 +10,9 @@ import {
 } from '../../core';
 import { renderApp } from '../../test/render-app';
 import { evaluateReadiness, readinessBlockers } from './checks';
+
+// The scan intent lands on the field screen: stub its map (jsdom has no WebGL).
+vi.mock('../../map', () => ({ FieldMap: () => <div data-testid="map" /> }));
 
 const cores: FieldCore[] = [];
 

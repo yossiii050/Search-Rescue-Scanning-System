@@ -23,7 +23,7 @@ export function BottomSheet({
 }) {
   const classes = [styles.sheet, className].filter(Boolean).join(' ');
   return (
-    <section className={classes}>
+    <section className={classes} data-expanded={expanded}>
       <button
         type="button"
         className={styles.grip}

@@ -2,6 +2,7 @@ import { lazy, Suspense, type ReactElement } from 'react';
 import { Navigate, Route, Routes } from 'react-router';
 import { IncidentsScreen, JoinScreen, SignInScreen, WaitingScreen } from '../features/onboarding';
 import { ReadinessScreen } from '../features/readiness';
+import { FieldScreen } from '../features/field';
 import { AppFrame } from './app-frame';
 import { PlaceholderScreen } from './placeholder-screen';
 import { HOME_PATH, SCREENS, type ScreenId } from './screens';
@@ -29,6 +30,7 @@ const SCREEN_ELEMENTS: Partial<Record<ScreenId, ReactElement>> = {
   join: <JoinScreen />,
   waiting: <WaitingScreen />,
   readiness: <ReadinessScreen />,
+  field: <FieldScreen />,
 };
 
 /** The routes of every screen of the field app (the router itself is created by the caller). */

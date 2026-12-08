@@ -1,0 +1,94 @@
+/* The field screen (baseline B hero): full-screen map under fixed instrument chrome. */
+
+.screen {
+  position: fixed;
+  inset: 0;
+}
+
+.map {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-map);
+}
+
+.top {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  z-index: var(--z-status-bar);
+  display: grid;
+  gap: var(--space-2);
+  padding-block-start: var(--safe-top);
+}
+
+.notices {
+  display: grid;
+  gap: var(--space-2);
+  padding-inline: calc(var(--safe-inline-start) + var(--space-3))
+    calc(var(--safe-inline-end) + var(--space-3));
+}
+
+.sheetBody {
+  display: grid;
+  gap: var(--space-3);
+  padding-block-end: var(--space-2);
+}
+
+.taskName {
+  margin: 0;
+  font-size: var(--font-size-label);
+  font-weight: 600;
+}
+
+.taskNone {
+  margin: 0;
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+}
+
+.figures {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.primary {
+  inline-size: 100%;
+}
+
+.details {
+  display: grid;
+  gap: var(--space-4);
+  padding-block: var(--space-2) var(--space-3);
+}
+
+.detailBlock {
+  display: grid;
+  gap: var(--space-1);
+  justify-items: start;
+}
+
+.detailTitle {
+  margin: 0;
+  font-size: var(--font-size-body);
+  font-weight: 600;
+}
+
+.detailText {
+  margin: 0;
+  font-size: var(--font-size-label);
+  color: var(--color-text);
+}
+
+.detailMuted {
+  margin: 0;
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+}
+
+.checkOutRow {
+  display: flex;
+  gap: var(--space-3);
+  margin-block-start: var(--space-2);
+}

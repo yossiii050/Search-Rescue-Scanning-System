@@ -1207,6 +1207,42 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "recenter": "Back to my position",
         "tilt": "Tilt the map"
       },
+      "field": {
+        "chips": {
+          "collection": "Collection",
+          "gps": "GPS accuracy",
+          "link": "Link",
+          "battery": "Battery"
+        },
+        "gps": {
+          "settling": "Settling",
+          "value": "±{{m}} m",
+          "none": "No fix"
+        },
+        "link": {
+          "sent": "Sent",
+          "saving": "Saving locally · {{count}}"
+        },
+        "hiddenNotice": "Tracking paused for {{minutes}} min while the app was closed. Keep the app open while searching.",
+        "hiddenDismiss": "Got it",
+        "sheetToggle": "Task and team details",
+        "taskLabel": "Your task",
+        "noTask": "No task yet. Your assignment from command will appear here.",
+        "teamLabel": "Team",
+        "noTeam": "Not assigned to a team yet.",
+        "youLead": "You are the team leader",
+        "scanTime": "Scan time",
+        "distance": "Distance",
+        "sweep": "Sweep",
+        "start": "Start scan",
+        "pause": "Pause",
+        "resume": "Resume scan",
+        "checkOut": "Check out",
+        "checkOutExplain": "Collection stops and command gets a check-out notice.",
+        "checkOutConfirm": "Confirm check out",
+        "checkOutCancel": "Cancel",
+        "checkOutPending": "Check-out sent. Waiting for command to confirm…"
+      },
       "readiness": {
         "intro": "Before heading out, make sure the phone is ready. Items marked as required must pass first.",
         "state": {
@@ -2969,6 +3005,42 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "region": "מפת החיפוש",
         "recenter": "חזרה למיקום שלי",
         "tilt": "הטיית המפה"
+      },
+      "field": {
+        "chips": {
+          "collection": "איסוף",
+          "gps": "דיוק GPS",
+          "link": "קישור",
+          "battery": "סוללה"
+        },
+        "gps": {
+          "settling": "מתייצב",
+          "value": "‎±{{m}} m",
+          "none": "אין קליטה"
+        },
+        "link": {
+          "sent": "נשלח",
+          "saving": "נשמר בטלפון · {{count}}"
+        },
+        "hiddenNotice": "האיסוף הושהה {{minutes}} דק׳ כשהאפליקציה הייתה סגורה. השאירו את האפליקציה פתוחה בזמן הסריקה.",
+        "hiddenDismiss": "הבנתי",
+        "sheetToggle": "פרטי המשימה והצוות",
+        "taskLabel": "המשימה שלך",
+        "noTask": "עדיין אין משימה. השיבוץ מהחמ״ל יופיע כאן.",
+        "teamLabel": "צוות",
+        "noTeam": "עדיין אין שיבוץ לצוות.",
+        "youLead": "אתה ראש הצוות",
+        "scanTime": "זמן סריקה",
+        "distance": "מרחק",
+        "sweep": "נתיב",
+        "start": "התחל סריקה",
+        "pause": "השהה",
+        "resume": "המשך סריקה",
+        "checkOut": "יציאה מהאירוע",
+        "checkOutExplain": "האיסוף ייפסק והחמ״ל יקבל הודעת יציאה.",
+        "checkOutConfirm": "אישור יציאה",
+        "checkOutCancel": "ביטול",
+        "checkOutPending": "הודעת היציאה נשלחה. ממתינים לאישור החמ״ל…"
       },
       "readiness": {
         "intro": "לפני היציאה לשטח, ודאו שהטלפון מוכן. פריטים המסומנים כנדרשים חייבים לעבור קודם.",

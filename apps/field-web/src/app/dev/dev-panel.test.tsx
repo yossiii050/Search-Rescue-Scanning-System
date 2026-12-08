@@ -19,14 +19,19 @@ test('the developer panel opens at /__dev in dev builds and drives the loopback'
   ).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('button', { name: 'Lose network' }));
-  expect(screen.getByRole('button', { name: 'Restore network' })).toHaveAttribute(
+  expect(await screen.findByRole('button', { name: 'Restore network' })).toHaveAttribute(
     'aria-pressed',
     'true',
   );
   fireEvent.click(screen.getByRole('button', { name: 'Restore network' }));
 
   fireEvent.click(screen.getByRole('button', { name: 'Clock 5×' }));
-  expect(screen.getByRole('button', { name: 'Clock 5×' })).toHaveAttribute('aria-pressed', 'true');
+  await vi.waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Clock 5×' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    ),
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Clock 1×' }));
 
   fireEvent.click(screen.getByRole('button', { name: 'Sign in (fixture user)' }));

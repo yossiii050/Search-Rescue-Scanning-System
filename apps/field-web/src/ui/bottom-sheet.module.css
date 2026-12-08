@@ -20,6 +20,12 @@
   clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 0 100%);
 }
 
+/* WebKit skips backdrop blur under clip-path; go opaque when the details are open
+   so the map never bleeds through the expanded content. */
+.sheet[data-expanded='true'] {
+  background: var(--color-surface);
+}
+
 .grip {
   display: flex;
   align-items: center;
