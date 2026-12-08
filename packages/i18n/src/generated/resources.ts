@@ -1223,6 +1223,10 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "sent": "Sent",
           "saving": "Saving locally · {{count}}"
         },
+        "battery": {
+          "low": "Low"
+        },
+        "actionFailed": "That didn't go through. Check your signal and try again.",
         "hiddenNotice": "Tracking paused for {{minutes}} min while the app was closed. Keep the app open while searching.",
         "hiddenDismiss": "Got it",
         "sheetToggle": "Task and team details",
@@ -3022,6 +3026,10 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "sent": "נשלח",
           "saving": "נשמר בטלפון · {{count}}"
         },
+        "battery": {
+          "low": "נמוכה"
+        },
+        "actionFailed": "הפעולה לא נשלחה. בדקו קליטה ונסו שוב.",
         "hiddenNotice": "האיסוף הושהה {{minutes}} דק׳ כשהאפליקציה הייתה סגורה. השאירו את האפליקציה פתוחה בזמן הסריקה.",
         "hiddenDismiss": "הבנתי",
         "sheetToggle": "פרטי המשימה והצוות",

@@ -7,6 +7,9 @@
   z-index: var(--z-sheet);
   inset-block-end: 0;
   inset-inline: 0;
+  display: flex;
+  flex-direction: column;
+  max-block-size: var(--sheet-max-size);
   padding-block-end: calc(var(--safe-bottom) + var(--space-2));
   padding-inline: calc(var(--safe-inline-start) + var(--space-4))
     calc(var(--safe-inline-end) + var(--space-4));
@@ -52,6 +55,7 @@
 .expandArea {
   display: grid;
   grid-template-rows: 0fr;
+  min-block-size: 0;
   transition: grid-template-rows var(--duration-sheet) var(--ease-out);
 }
 
@@ -61,6 +65,12 @@
 
 .expandInner {
   overflow: hidden;
+}
+
+/* Long task instructions scroll inside the sheet instead of pushing the grip off-screen. */
+.expandArea[data-expanded='true'] .expandInner {
+  overflow-block: auto;
+  overscroll-behavior: contain;
 }
 
 @media (prefers-reduced-motion: reduce) {

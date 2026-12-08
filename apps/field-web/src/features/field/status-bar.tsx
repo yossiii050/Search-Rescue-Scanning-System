@@ -49,7 +49,7 @@ export function FieldStatusBar() {
         ? `${accuracy} · ${t('field-ui:field.gps.settling')}`
         : accuracy;
 
-  const saving = link.bufferedCount > 0;
+  const saving = !link.online && link.bufferedCount > 0;
   const lowBattery =
     readiness.batteryLevel !== null &&
     collection.config !== null &&
@@ -81,13 +81,17 @@ export function FieldStatusBar() {
             : t('field-ui:field.link.sent')
         }
         tone={saving ? 'warn' : 'ok'}
-        icon={saving && !link.online ? IconWifiOff : IconCheck}
+        icon={saving ? IconWifiOff : IconCheck}
       />
       {readiness.batteryLevel !== null ? (
         <StatusChip
           className={styles.chip}
           label={t('field-ui:field.chips.battery')}
-          value={`${Math.round(readiness.batteryLevel)}%`}
+          value={
+            lowBattery
+              ? `${Math.round(readiness.batteryLevel)}% · ${t('field-ui:field.battery.low')}`
+              : `${Math.round(readiness.batteryLevel)}%`
+          }
           tone={lowBattery ? 'warn' : 'neutral'}
           icon={IconBattery3}
         />

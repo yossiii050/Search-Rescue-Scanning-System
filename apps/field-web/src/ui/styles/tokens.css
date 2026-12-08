@@ -88,6 +88,7 @@
 
   /* Chamfered corners (one family): panels 14, buttons 12, small controls 10 */
   --cut-panel: 14px;
+  --sheet-max-size: 75dvb;
   --cut-button: 12px;
   --cut-control: 10px;
 

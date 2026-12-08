@@ -88,17 +88,29 @@ describe('the field screen (S8-24)', () => {
       expect((await core.startScan()).ok).toBe(true);
       // Collection starts once the downlink brought mode and config; lose the network only then.
       await waitFor(() => expect(core.stores.collection.getSnapshot().state).toBe('scanning'));
-      core.dev?.setNetworkLost(true);
-      core.dev?.setClockSpeed(20);
-      renderApp({ route: '/field', core });
 
+      // While online the chip stays on "Sent" even between uploads (buffer briefly non-empty).
+      core.dev?.setClockSpeed(20);
+      const { unmount } = renderApp({ route: '/field', core });
       await waitFor(() => expect(core.stores.link.getSnapshot().bufferedCount).toBeGreaterThan(0), {
         timeout: 10_000,
       });
-      await waitFor(() => {
-        const buffered = core.stores.link.getSnapshot().bufferedCount;
-        expect(screen.getByText(`נשמר בטלפון · ${buffered}`)).toBeTruthy();
+      expect(screen.getByText('נשלח')).toBeTruthy();
+      expect(screen.queryByText(/נשמר בטלפון/)).toBeNull();
+      unmount();
+
+      core.dev?.setNetworkLost(true);
+      renderApp({ route: '/field', core });
+
+      // `online` flips only once an upload actually fails on the dead network.
+      await waitFor(() => expect(core.stores.link.getSnapshot().online).toBe(false), {
+        timeout: 10_000,
       });
+      await waitFor(() => expect(core.stores.link.getSnapshot().bufferedCount).toBeGreaterThan(0), {
+        timeout: 10_000,
+      });
+      // The count keeps growing at 20x clock speed; match any number.
+      await waitFor(() => expect(screen.getByText(/נשמר בטלפון · \d+/)).toBeTruthy());
     },
   );
 

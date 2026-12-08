@@ -59,6 +59,10 @@
       "sent": "Sent",
       "saving": "Saving locally · {{count}}"
     },
+    "battery": {
+      "low": "Low"
+    },
+    "actionFailed": "That didn't go through. Check your signal and try again.",
     "hiddenNotice": "Tracking paused for {{minutes}} min while the app was closed. Keep the app open while searching.",
     "hiddenDismiss": "Got it",
     "sheetToggle": "Task and team details",

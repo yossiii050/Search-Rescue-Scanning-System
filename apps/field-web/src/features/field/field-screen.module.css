@@ -57,6 +57,13 @@
   inline-size: 100%;
 }
 
+.actionError {
+  margin: 0;
+  font-size: var(--font-size-small);
+  color: var(--status-critical);
+  text-align: center;
+}
+
 .details {
   display: grid;
   gap: var(--space-4);

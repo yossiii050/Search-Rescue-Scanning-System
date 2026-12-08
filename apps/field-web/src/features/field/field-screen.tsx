@@ -61,6 +61,8 @@ export function FieldScreen() {
   const now = useCoreNow(core);
   const [expanded, setExpanded] = useState(false);
   const [confirmingCheckOut, setConfirmingCheckOut] = useState(false);
+  const [actionBusy, setActionBusy] = useState(false);
+  const [actionFailed, setActionFailed] = useState(false);
 
   const target = flowPath(session, participation);
   if (target !== '/field') return <Navigate to={target} replace />;
@@ -75,8 +77,16 @@ export function FieldScreen() {
     ? Math.max(1, Math.round(collection.hiddenTime.hiddenMs / 60_000))
     : null;
 
+  /** Runs Pause/Resume and surfaces a failure (e.g. offline), never silently (FR-515). */
+  const runAction = async (command: () => Promise<{ ok: boolean }>) => {
+    setActionBusy(true);
+    const result = await command();
+    setActionFailed(!result.ok);
+    setActionBusy(false);
+  };
+
   const primary =
-    state === 'joined' ? (
+    checkOut.status !== 'none' ? null : state === 'joined' ? (
       <Button
         variant="primary"
         icon={IconPlayerPlayFilled}
@@ -90,7 +100,8 @@ export function FieldScreen() {
         variant="secondary"
         icon={IconPlayerPauseFilled}
         className={styles.primary}
-        onClick={() => void core.pause()}
+        disabled={actionBusy}
+        onClick={() => void runAction(() => core.pause())}
       >
         {t('field-ui:field.pause')}
       </Button>
@@ -99,7 +110,8 @@ export function FieldScreen() {
         variant="primary"
         icon={IconPlayerPlayFilled}
         className={styles.primary}
-        onClick={() => void core.resume()}
+        disabled={actionBusy}
+        onClick={() => void runAction(() => core.resume())}
       >
         {t('field-ui:field.resume')}
       </Button>
@@ -212,6 +224,11 @@ export function FieldScreen() {
               />
             ) : null}
           </div>
+          {actionFailed ? (
+            <p className={styles.actionError} role="alert">
+              {t('field-ui:field.actionFailed')}
+            </p>
+          ) : null}
           {primary}
         </div>
       </BottomSheet>
