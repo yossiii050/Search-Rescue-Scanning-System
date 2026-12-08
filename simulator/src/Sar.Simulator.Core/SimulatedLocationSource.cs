@@ -352,7 +352,7 @@ public sealed class SimulatedLocationSource
         LastDownlink = downlink;
         CollectionMode = downlink.Collection.Mode;
 
-        if (downlink.Config is not { } config)
+        if (downlink.Config is not { } config || !_options.FollowDownlinkIntervals)
         {
             return;
         }

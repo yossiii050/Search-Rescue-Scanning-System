@@ -28,6 +28,12 @@ public sealed partial record SimulatedSourceOptions
 
     public TimeSpan UploadInterval { get; init; } = TimeSpan.FromSeconds(10);
 
+    /// <summary>
+    /// Whether a downlink <c>config</c> replaces the sampling and upload intervals, as on a device (ICD-001 section 4.1).
+    /// Simulator runs keep the intervals they were started with (OQ-155).
+    /// </summary>
+    public bool FollowDownlinkIntervals { get; init; } = true;
+
     public long InitialSequenceNumber { get; init; }
 
     public int MaxReportsPerBatch { get; init; } = ContractMaxReportsPerBatch;
