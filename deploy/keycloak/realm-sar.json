@@ -107,6 +107,42 @@
       ]
     },
     {
+      "clientId": "field-web",
+      "name": "Field web app (interim field client, ADR-0026)",
+      "enabled": true,
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://localhost:5174/*",
+        "http://127.0.0.1:5174/*",
+        "${FIELD_PUBLIC_ORIGIN}/*"
+      ],
+      "webOrigins": ["http://localhost:5174", "http://127.0.0.1:5174", "${FIELD_PUBLIC_ORIGIN}"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:5174/*##http://127.0.0.1:5174/*##${FIELD_PUBLIC_ORIGIN}/*",
+        "client.session.idle.timeout": "86400"
+      },
+      "protocolMappers": [
+        {
+          "name": "sar-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "sar-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
       "clientId": "mobile",
       "name": "Mobile app (used from Sprint 8)",
       "enabled": true,

@@ -2,11 +2,13 @@ import { createCore } from './create-core';
 import type { FieldFixture } from './fixture/field-fixture';
 import { demoFixture, replayTracks } from './fixture/demo-fixture';
 import { LoopbackFieldGateway } from './gateway/loopback-gateway';
-import { FixtureLocationFeed } from './location/fixture-location-feed';
+import type { LocationProvider } from './location/location-provider';
+import { ReplayLocationProvider } from './location/replay-location-provider';
 import { type Clock, createScaledClock } from './platform/clock';
 import type { DeviceAdapters } from './platform/device';
 import type { BooleanSignal } from './platform/signals';
 import type { KeyValueStorage } from './platform/storage';
+import type { SessionProvider } from './session/session-provider';
 import type { FieldCore } from './types';
 
 export interface LoopbackCoreOptions {
@@ -19,10 +21,17 @@ export interface LoopbackCoreOptions {
   visibility?: BooleanSignal;
   /** Readiness adapters; default: in-memory fakes. */
   device?: DeviceAdapters;
-  /** Replay track name under `fixtures/tracks/`; default the fixture's `track`; null for no location feed. */
+  /**
+   * The location source. Default: the fixture track (`track`) replayed by a `ReplayLocationProvider`. The app's
+   * default core passes the browser's GNSS here when `VITE_FIELD_LOCATION=gnss`.
+   */
+  location?: LocationProvider;
+  /** Replay track name under `fixtures/tracks/`; default the fixture's `track`; null for no location source. */
   track?: string | null;
   /** Milliseconds between replayed fixes (default 1000). */
   fixIntervalMs?: number;
+  /** The sign-in; default the fixture user. The app's default core passes Keycloak when `VITE_FIELD_AUTH=keycloak`. */
+  session?: SessionProvider;
   appVersion?: string;
   newId?: () => string;
   random?: () => number;
@@ -44,6 +53,13 @@ export function createLoopbackCore(options: LoopbackCoreOptions = {}): FieldCore
   const trackName = options.track === undefined ? fixture.track : options.track;
   const track = trackName === null ? undefined : replayTracks[trackName];
   if (trackName !== null && !track) throw new Error(`unknown replay track ${trackName}`);
+  const location =
+    options.location ??
+    (track
+      ? new ReplayLocationProvider(track, clock, {
+          ...(options.fixIntervalMs ? { intervalMs: options.fixIntervalMs } : {}),
+        })
+      : undefined);
   const core = createCore({
     gateway,
     clock,
@@ -51,13 +67,8 @@ export function createLoopbackCore(options: LoopbackCoreOptions = {}): FieldCore
     ...(options.online ? { online: options.online } : {}),
     ...(options.visibility ? { visibility: options.visibility } : {}),
     ...(options.device ? { device: options.device } : {}),
-    ...(track
-      ? {
-          location: new FixtureLocationFeed(track, clock, {
-            ...(options.fixIntervalMs ? { intervalMs: options.fixIntervalMs } : {}),
-          }),
-        }
-      : {}),
+    ...(location ? { location } : {}),
+    ...(options.session ? { session: options.session } : {}),
     user: {
       userId: fixture.user.userId,
       displayName: fixture.user.displayName,

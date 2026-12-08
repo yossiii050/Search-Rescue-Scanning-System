@@ -1959,7 +1959,7 @@ namespace Sar.Contracts;
     }
 
     /// <summary>
-    /// Field settings, sent only when configVersion changed (FR-504 AC 1, NFR-402).
+    /// Field settings (FR-504 AC 1, NFR-402); telemetry sends them in every response (ICD-001 v0.4 section 4.1).
     /// </summary>
     public sealed partial record DownlinkConfig
     {
@@ -2503,6 +2503,90 @@ namespace Sar.Contracts;
         public required Guid CancelsEventId { get; init; }
     }
 
+    public sealed partial record FieldAssignment
+    {
+        [JsonPropertyName("assignmentId")]
+        public required Guid AssignmentId { get; init; }
+
+        [JsonPropertyName("taskId")]
+        public required Guid TaskId { get; init; }
+
+        [JsonPropertyName("taskName")]
+        public required string TaskName { get; init; }
+
+        [JsonPropertyName("geometry")]
+        public required JsonElement Geometry { get; init; }
+
+        [JsonPropertyName("sweepWidthM")]
+        public required double SweepWidthM { get; init; }
+
+        [JsonPropertyName("instructions")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Instructions { get; init; }
+
+        [JsonPropertyName("state")]
+        public required string State { get; init; }
+    }
+
+    /// <summary>
+    /// Open incident available to the calling field user (ICD-004 section 1.21).
+    /// </summary>
+    public sealed partial record FieldIncident
+    {
+        [JsonPropertyName("incidentId")]
+        public required Guid IncidentId { get; init; }
+
+        [JsonPropertyName("name")]
+        public required string Name { get; init; }
+
+        [JsonPropertyName("type")]
+        public required string Type { get; init; }
+
+        [JsonPropertyName("mode")]
+        public required string Mode { get; init; }
+
+        [JsonPropertyName("acceptingJoins")]
+        public required bool AcceptingJoins { get; init; }
+
+        [JsonPropertyName("openedAt")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset OpenedAt { get; init; }
+
+        [JsonPropertyName("myParticipation")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public FieldParticipationReference? MyParticipation { get; init; }
+    }
+
+    public sealed partial record FieldIncidentContext
+    {
+        [JsonPropertyName("incidentId")]
+        public required Guid IncidentId { get; init; }
+
+        [JsonPropertyName("name")]
+        public required string Name { get; init; }
+
+        [JsonPropertyName("mode")]
+        public required string Mode { get; init; }
+
+        [JsonPropertyName("subStatus")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? SubStatus { get; init; }
+
+        [JsonPropertyName("searchArea")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public JsonElement? SearchArea { get; init; }
+
+        [JsonPropertyName("searchAreaShape")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public SearchAreaShape? SearchAreaShape { get; init; }
+    }
+
+    public sealed partial record FieldIncidentPage
+    {
+        [JsonPropertyName("items")]
+        public required IReadOnlyList<FieldIncident> Items { get; init; }
+    }
+
     /// <summary>
     /// Payload of the downlink message `field-notification` (ICD-001 section 4.2, ADR-0024 rule 18). Codes only.
     /// </summary>
@@ -2545,6 +2629,53 @@ namespace Sar.Contracts;
         [JsonPropertyName("invitationId")]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public Guid? InvitationId { get; init; }
+    }
+
+    public sealed partial record FieldParticipationReference
+    {
+        [JsonPropertyName("participationId")]
+        public required Guid ParticipationId { get; init; }
+
+        [JsonPropertyName("state")]
+        public required string State { get; init; }
+
+        [JsonPropertyName("version")]
+        public required long Version { get; init; }
+    }
+
+    /// <summary>
+    /// Owned participation with the minimum field context (ICD-004 section 1.21).
+    /// </summary>
+    public sealed partial record FieldParticipationView
+    {
+        [JsonPropertyName("participation")]
+        public required Participation Participation { get; init; }
+
+        [JsonPropertyName("incident")]
+        public required FieldIncidentContext Incident { get; init; }
+
+        [JsonPropertyName("team")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public FieldTeam? Team { get; init; }
+
+        [JsonPropertyName("assignment")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public FieldAssignment? Assignment { get; init; }
+
+        [JsonPropertyName("fieldDataAvailable")]
+        public required bool FieldDataAvailable { get; init; }
+    }
+
+    public sealed partial record FieldTeam
+    {
+        [JsonPropertyName("teamId")]
+        public required Guid TeamId { get; init; }
+
+        [JsonPropertyName("name")]
+        public required string Name { get; init; }
+
+        [JsonPropertyName("isLeader")]
+        public required bool IsLeader { get; init; }
     }
 
     public sealed partial record FixtureMessage
@@ -2962,6 +3093,23 @@ namespace Sar.Contracts;
         /// </summary>
         [JsonPropertyName("expectedVersion")]
         public required long ExpectedVersion { get; init; }
+    }
+
+    /// <summary>
+    /// Body of POST /v1/incidents/{incidentId}/participations (ICD-004 section 1.21).
+    /// </summary>
+    public sealed partial record JoinRequest
+    {
+        [JsonPropertyName("requestId")]
+        public required Guid RequestId { get; init; }
+
+        [JsonPropertyName("dataNoticeAcceptedAt")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset DataNoticeAcceptedAt { get; init; }
+
+        [JsonPropertyName("batteryPctAtJoin")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public double? BatteryPctAtJoin { get; init; }
     }
 
     public sealed partial record LatLon

@@ -309,6 +309,45 @@ public sealed class SimulatedLocationSourceTests
     }
 
     [Fact]
+    public async Task Downlink_config_keeps_the_intervals_when_the_source_does_not_follow_them()
+    {
+        var (source, clock, handler) = CreateHarness(
+            seed: 99L,
+            sourceOptions: new SimulatedSourceOptions
+            {
+                ParticipationId = ParticipationId,
+                SourceId = "sim-run-intervals",
+                SamplingInterval = TimeSpan.FromSeconds(2),
+                UploadInterval = TimeSpan.FromSeconds(4),
+                FollowDownlinkIntervals = false,
+            });
+
+        var uploadCount = 0;
+        handler.DownlinkFactory = _ =>
+        {
+            uploadCount++;
+            return new Downlink
+            {
+                Messages = [],
+                Collection = new DownlinkCollection { Mode = "scanning" },
+                ConfigVersion = 2,
+                Config = new DownlinkConfig
+                {
+                    SamplingIntervalSec = 5,
+                    UploadIntervalSec = 10,
+                },
+            };
+        };
+
+        await RunWithFakeClockAsync(clock, source.RunForAsync(TimeSpan.FromSeconds(20)), TimeSpan.FromSeconds(20), TimeSpan.FromSeconds(1));
+
+        Assert.Empty(handler.SchemaErrors);
+        Assert.True(uploadCount >= 2);
+        Assert.Equal(TimeSpan.FromSeconds(2), source.SamplingInterval);
+        Assert.Equal(TimeSpan.FromSeconds(4), source.UploadInterval);
+    }
+
+    [Fact]
     public async Task Supports_custom_pluggable_movement_model_with_altitude_fields()
     {
         var fixedModel = new StubMovementModel(

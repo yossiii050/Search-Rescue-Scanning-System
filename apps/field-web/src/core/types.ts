@@ -38,9 +38,13 @@ export interface SessionUser {
  * `fieldCodeKey('reasonCode', reasonCode)` and offer `signIn()`; device data (buffer, outbox) stays. `user` is the
  * last signed-in user: commands that queue on the phone (critical actions, pause, resume, start scan, check-out)
  * keep working (FR-806 AC 2); `refreshIncidents` and `join` need `signIn()` first.
+ *
+ * `signed-out` with a `reasonCode`: coming back from the identity provider did not sign in (for example
+ * `auth.user-blocked`, `network.unavailable`); show it next to the sign-in button. A failed `signIn()` command
+ * returns its reason code instead.
  */
 export type SessionSnapshot =
-  | { readonly status: 'signed-out' }
+  | { readonly status: 'signed-out'; readonly reasonCode?: string }
   | { readonly status: 'signing-in' }
   | { readonly status: 'signed-in'; readonly user: SessionUser }
   | { readonly status: 'expired'; readonly reasonCode: string; readonly user: SessionUser };

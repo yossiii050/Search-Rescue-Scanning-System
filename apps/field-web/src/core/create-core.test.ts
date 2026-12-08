@@ -3,11 +3,12 @@
 // message the core produces or consumes validated against contracts/schemas (S8-02 AC 2).
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { contractCheckedGateway } from '../test/contracts';
+import { type ServerUnderTest, serverUnderTest } from '../test/server-under-test';
 import { createCore } from './create-core';
 import { demoFixture, replayTracks } from './fixture/demo-fixture';
 import { type FieldDownlink, GatewayError, NetworkError } from './gateway/field-gateway';
 import { LoopbackFieldGateway } from './gateway/loopback-gateway';
-import { FixtureLocationFeed } from './location/fixture-location-feed';
+import { ReplayLocationProvider } from './location/replay-location-provider';
 import { createMemoryDevice } from './platform/device';
 import { systemClock } from './platform/clock';
 import { liveScanningMs } from './selectors';
@@ -20,6 +21,7 @@ const EXERCISE = fixture.incidents[0]!.incident.incidentId;
 const DEMOBILIZING = fixture.incidents[1]!.incident.incidentId;
 
 let loopback: LoopbackFieldGateway;
+let server: ServerUnderTest;
 let checked: ReturnType<typeof contractCheckedGateway>;
 let core: FieldCore;
 let visible: ReturnType<typeof createSettableSignal>;
@@ -27,12 +29,15 @@ let visible: ReturnType<typeof createSettableSignal>;
 beforeEach(() => {
   vi.useFakeTimers({ now: Date.parse('2026-12-07T08:00:00.000Z') });
   loopback = new LoopbackFieldGateway({ fixture, clock: systemClock });
-  checked = contractCheckedGateway(loopback);
+  // The loopback itself, or HTTP against a mocked server in front of it (create-core.http.test.ts, S8-12 AC 1).
+  server = serverUnderTest(loopback);
+  checked = contractCheckedGateway(server.gateway);
   visible = createSettableSignal(true);
   core = createCore({
     gateway: checked.gateway,
+    ...server.coreOptions,
     clock: systemClock,
-    location: new FixtureLocationFeed(replayTracks['lane-sweep']!, systemClock),
+    location: new ReplayLocationProvider(replayTracks['lane-sweep']!, systemClock),
     visibility: visible,
     user: { userId: 'u1', displayName: 'Noa Levi', capabilities: fixture.user.capabilities },
     random: () => 0.5,
@@ -42,7 +47,9 @@ beforeEach(() => {
 afterEach(() => {
   // S8-02 AC 2: every message produced or consumed in every test validates against contracts/schemas.
   expect(checked.issues).toEqual([]);
+  expect(server.issues).toEqual([]);
   core.dispose();
+  server.dispose();
   loopback.dispose();
   vi.useRealTimers();
 });
@@ -207,11 +214,17 @@ describe('critical actions (demo step 10)', () => {
 
     expect(await core.cancelAsFalseAlarm(eventId)).toEqual({ ok: true });
     expect(s().outbox.events.at(-1)?.cancellation?.delivery).toBe('pending');
+    // Over HTTP the field hub brings the resolution at once, so its 5 s toast may be gone after 8 s: record it.
+    const toastKinds = new Set<string>();
+    const stopToasts = core.stores.downlink.subscribe(() => {
+      for (const t of s().downlink.toasts) toastKinds.add(t.kind);
+    });
     await advance(8000);
+    stopToasts();
     const view = s().outbox.events.at(-1)!;
     expect(view.cancellation?.delivery).toBe('delivered');
     expect(view.resolution?.cause).toBe('false-alarm');
-    expect(s().downlink.toasts.some((t) => t.kind === 'priority-event-resolved')).toBe(true);
+    expect(toastKinds.has('priority-event-resolved')).toBe(true);
     expect(await core.cancelAsFalseAlarm(eventId)).toEqual({
       ok: false,
       reasonCode: 'command.not-allowed',
@@ -397,7 +410,7 @@ describe('preconditions', () => {
 
   test('a check-out the server rejects as ended ends the participation on the phone (OQ-094)', async () => {
     core.dispose();
-    checked = contractCheckedGateway(loopback);
+    checked = contractCheckedGateway(server.gateway);
     const ended = checked.gateway;
     core = createCore({
       gateway: {
@@ -446,7 +459,7 @@ describe('downlink config (ICD-001 §5: intervals never hard-coded)', () => {
         },
       },
       clock: systemClock,
-      location: new FixtureLocationFeed(replayTracks['lane-sweep']!, systemClock),
+      location: new ReplayLocationProvider(replayTracks['lane-sweep']!, systemClock),
       user: USER,
     });
     await joinExercise();
@@ -489,7 +502,7 @@ describe('readiness (inputs of the readiness check)', () => {
     core = createCore({
       gateway: checked.gateway,
       clock: systemClock,
-      location: new FixtureLocationFeed(replayTracks['lane-sweep']!, systemClock),
+      location: new ReplayLocationProvider(replayTracks['lane-sweep']!, systemClock),
       device,
       user: USER,
     });

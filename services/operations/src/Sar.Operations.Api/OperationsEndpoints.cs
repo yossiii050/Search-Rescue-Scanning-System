@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using Sar.Authorization;
+using Sar.Authorization.Identity;
 using Sar.Contracts;
 using Sar.Operations.EventLog.Contracts;
 using Sar.Operations.Incident.Contracts;
@@ -46,7 +47,10 @@ internal static partial class OperationsEndpoints
 
         // ICD-004 sections 1.3 and 1.4: simulated participations and their state (capability simulation.manage, scope E).
         endpoints.MapPost("/v1/incidents/{incidentId:guid}/simulated-participations", CreateSimulatedParticipationAsync).DeclareCapability(Capabilities.SimulationManage);
-        endpoints.MapPost("/v1/participations/{participationId:guid}/state", ChangeParticipationStateAsync).DeclareCapability(Capabilities.SimulationManage);
+        endpoints.MapGet("/v1/field/incidents", ListFieldIncidentsAsync).DeclareCapability(Capabilities.IncidentsJoin);
+        endpoints.MapPost("/v1/incidents/{incidentId:guid}/participations", JoinIncidentAsync).DeclareCapability(Capabilities.IncidentsJoin);
+        endpoints.MapGet("/v1/field/participations/{participationId:guid}", GetFieldParticipationAsync).DeclareCapability(Capabilities.ScanOperate);
+        endpoints.MapPost("/v1/participations/{participationId:guid}/state", ChangeParticipationStateAsync).DeclareCapability(Capabilities.ScanOperate);
 
         // ICD-004 section 1.16 (v0.5): tasks.
         endpoints.MapPost("/v1/incidents/{incidentId:guid}/tasks", (Guid incidentId, HttpContext http, ITaskService s, Sar.Operations.Incident.Contracts.IIncidentDirectory d, CancellationToken ct) =>
@@ -769,9 +773,11 @@ internal static partial class OperationsEndpoints
         Sar.Operations.Incident.Contracts.IIncidentDirectory incidents,
         CancellationToken cancellationToken)
     {
-        if (CapabilityGuard.CheckHeldInAnyScope(http, Capabilities.SimulationManage) is { } early)
+        var simulationCapability = CapabilityGuard.CheckHeldInAnyScope(http, Capabilities.SimulationManage);
+        var fieldCapability = CapabilityGuard.CheckHeldInAnyScope(http, Capabilities.ScanOperate);
+        if (simulationCapability is not null && fieldCapability is not null)
         {
-            return early;
+            return simulationCapability;
         }
 
         var request = await ReadAsync<ChangeParticipationStateRequest>(http, cancellationToken).ConfigureAwait(false);
@@ -787,20 +793,203 @@ internal static partial class OperationsEndpoints
         }
 
         var incident = await incidents.FindAsync(info.IncidentId, cancellationToken).ConfigureAwait(false);
-        if (!info.IsSimulated || incident is null)
+        if (incident is null)
         {
-            // Participations of real users change state through their own commands (planned, mobile sprint); not in Sprint 2.
-            return Problem(403, DenyReasons.CapabilityMissing);
+            return Problem(404, ParticipationReasonCodes.NotFound);
         }
 
-        if (CapabilityGuard.Check(http, Capabilities.SimulationManage, IncidentScope.Of(incident.Mode)) is { } denied)
+        if (info.IsSimulated)
         {
-            return denied;
+            if (CapabilityGuard.Check(http, Capabilities.SimulationManage, IncidentScope.Of(incident.Mode)) is { } simulationDenied)
+            {
+                return simulationDenied;
+            }
+        }
+        else
+        {
+            if (!TryUserId(http, out var userId) || await participations.FindOwnedAsync(participationId, userId, cancellationToken).ConfigureAwait(false) is null)
+            {
+                return Problem(403, DenyReasons.CapabilityMissing);
+            }
+
+            if (CapabilityGuard.Check(http, Capabilities.ScanOperate, IncidentScope.Of(incident.Mode)) is { } fieldDenied)
+            {
+                return fieldDenied;
+            }
         }
 
         var changedBy = ActorIdentity.Of(http.User) ?? "unknown"; // the token sub, or client:<clientId> for a service client (D11)
         return ToResult(await participations.ChangeStateAsync(participationId, request, changedBy, cancellationToken).ConfigureAwait(false));
     }
+
+    private static async Task<IResult> ListFieldIncidentsAsync(
+        HttpContext http, IIncidentService incidents, IParticipationService participations, CancellationToken cancellationToken)
+    {
+        if (CapabilityGuard.CheckHeldInAnyScope(http, Capabilities.IncidentsJoin) is { } denied)
+        {
+            return denied;
+        }
+
+        if (!TryUserId(http, out var userId))
+        {
+            return Problem(401, DenyReasons.Unauthenticated);
+        }
+
+        var openIncidents = new List<IncidentListItem>();
+        string? cursor = null;
+        do
+        {
+            var page = await incidents.ListAsync("open", cursor, 200, cancellationToken).ConfigureAwait(false);
+            if (page is null)
+            {
+                return Problem(400, IncidentReasonCodes.SchemaInvalid);
+            }
+
+            openIncidents.AddRange(page.Items);
+            cursor = page.NextCursor;
+        }
+        while (cursor is not null);
+
+        var owned = await participations.ListOwnedActiveAsync(userId, openIncidents.Select(i => i.Incident.IncidentId).ToArray(), cancellationToken).ConfigureAwait(false);
+        var items = openIncidents.Select(i => new FieldIncident
+        {
+            IncidentId = i.Incident.IncidentId,
+            Name = i.Incident.Name,
+            Type = i.Incident.Type ?? "unknown",
+            Mode = i.Incident.Mode,
+            AcceptingJoins = i.Incident.SubStatus != "demobilizing",
+            OpenedAt = i.OpenedAt,
+            MyParticipation = owned.GetValueOrDefault(i.Incident.IncidentId)
+        }).ToArray();
+        return Results.Json(new FieldIncidentPage { Items = items }, ContractJson.Options);
+    }
+
+    private static async Task<IResult> JoinIncidentAsync(
+        Guid incidentId, HttpContext http, IIncidentService incidents, IParticipationService participations, IIdentityStore identity, CancellationToken cancellationToken)
+    {
+        if (CapabilityGuard.CheckHeldInAnyScope(http, Capabilities.IncidentsJoin) is { } denied)
+        {
+            return denied;
+        }
+
+        if (!TryUserId(http, out var userId))
+        {
+            return Problem(401, DenyReasons.Unauthenticated);
+        }
+
+        var request = await ReadAsync<JoinRequest>(http, cancellationToken).ConfigureAwait(false);
+        if (request is null)
+        {
+            return Problem(400, IncidentReasonCodes.SchemaInvalid);
+        }
+
+        var user = await identity.GetAsync(userId, cancellationToken).ConfigureAwait(false);
+        if (user is null || user.IsBlocked)
+        {
+            return Problem(403, DenyReasons.CapabilityMissing);
+        }
+
+        var joiner = new FieldJoiner(userId, user.DisplayName, user.TrustLevel,
+            user.QualificationCodes.Where(c => c is "trained" or "tl-qualified").Distinct(StringComparer.Ordinal).ToArray());
+        var result = await participations.JoinAsync(incidentId, request, joiner, cancellationToken).ConfigureAwait(false);
+        if (result.Participation is not null && result.Status == 201)
+        {
+            return Results.Created($"/v1/field/participations/{result.Participation.ParticipationId:D}", result.Participation);
+        }
+
+        return ToResult(result);
+    }
+
+    private static async Task<IResult> GetFieldParticipationAsync(
+        Guid participationId, HttpContext http, IParticipationService participations, IIncidentService incidents, ITeamDirectory teams,
+        IIdentityStore identity, IEnumerable<ITaskSnapshotSource> taskSources, CancellationToken cancellationToken)
+    {
+        if (CapabilityGuard.CheckHeldInAnyScope(http, Capabilities.ScanOperate) is { } early)
+        {
+            return early;
+        }
+
+        if (!TryUserId(http, out var userId))
+        {
+            return Problem(401, DenyReasons.Unauthenticated);
+        }
+
+        var participation = await participations.GetOwnedAsync(participationId, userId, cancellationToken).ConfigureAwait(false);
+        if (participation is null)
+        {
+            return Problem(404, ParticipationReasonCodes.NotFound);
+        }
+
+        var incident = await incidents.GetAsync(participation.IncidentId, cancellationToken).ConfigureAwait(false);
+        if (incident is null)
+        {
+            return Problem(404, ParticipationReasonCodes.NotFound);
+        }
+
+        if (CapabilityGuard.Check(http, Capabilities.ScanOperate, IncidentScope.Of(incident.Incident.Mode)) is { } denied)
+        {
+            return denied;
+        }
+
+        var summary = incident.Incident;
+        var user = await identity.GetAsync(userId, cancellationToken).ConfigureAwait(false);
+        var available = participation.State is not ("removed" or "rejected") && user is { IsBlocked: false };
+        var context = new FieldIncidentContext
+        {
+            IncidentId = summary.IncidentId,
+            Name = summary.Name,
+            Mode = summary.Mode,
+            SubStatus = available ? summary.SubStatus : null,
+            SearchArea = available ? summary.SearchArea : null,
+            SearchAreaShape = available ? summary.SearchAreaShape : null
+        };
+        FieldTeam? team = null;
+        FieldAssignment? assignment = null;
+        if (available && participation.TeamId is { } teamId)
+        {
+            var teamRecord = await teams.GetAsync(teamId, cancellationToken).ConfigureAwait(false);
+            if (teamRecord is not null)
+            {
+                team = new FieldTeam { TeamId = teamRecord.TeamId, Name = teamRecord.Name, IsLeader = teamRecord.LeaderParticipationId == participationId };
+            }
+        }
+
+        if (available && (participation.TeamId is not null || participation.TaskId is not null))
+        {
+            var tasks = new List<IncidentTask>();
+            foreach (var source in taskSources)
+            {
+                tasks.AddRange(await source.GetTasksAsync(participation.IncidentId, cancellationToken).ConfigureAwait(false));
+            }
+
+            var currentAssignment = tasks.SelectMany(task => task.Assignments.Select(item => (Task: task, Assignment: item)))
+                .FirstOrDefault(item => item.Assignment.State is "offered" or "accepted"
+                    && ((item.Assignment.Assignee.Kind == "participation" && item.Assignment.Assignee.Id == participationId)
+                        || (participation.TeamId is { } assignedTeam && item.Assignment.Assignee.Kind == "team" && item.Assignment.Assignee.Id == assignedTeam)));
+            if (currentAssignment.Assignment is { } current)
+            {
+                var task = currentAssignment.Task;
+                if (task.Geometry is { } geometry)
+                {
+                    assignment = new FieldAssignment
+                    {
+                        AssignmentId = current.AssignmentId,
+                        TaskId = task.TaskId,
+                        TaskName = task.Name,
+                        Geometry = geometry,
+                        SweepWidthM = task.SweepWidthM,
+                        Instructions = task.Instructions,
+                        State = current.State
+                    };
+                }
+            }
+        }
+
+        return Results.Json(new FieldParticipationView { Participation = participation, Incident = context, Team = team, Assignment = assignment, FieldDataAvailable = available }, ContractJson.Options);
+    }
+
+    private static bool TryUserId(HttpContext http, out Guid userId) =>
+        Guid.TryParse(http.User.FindFirst("sub")?.Value, out userId);
 
     /// <summary>Authorization and dispatch of a team command (ICD-004 section 1.15): 401/403, 400, 404, then the capability in the scope of the incident's mode.</summary>
     private static async Task<IResult> ManageTeamAsync<TRequest>(

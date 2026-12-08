@@ -578,6 +578,7 @@ internal sealed class TeamService(ParticipationDbContext db, IIncidentDirectory 
         finally
         {
             db.PendingNotifications.Clear();
+            db.PendingCheckOutConfirmations.Clear();
         }
     }
 

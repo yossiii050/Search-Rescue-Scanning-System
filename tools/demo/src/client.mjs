@@ -1,8 +1,17 @@
 // Thin client of the public APIs through the edge gateway (S2-20). Plain fetch: no generated client is needed for a script.
 import { HubConnectionBuilder, LogLevel } from '@microsoft/signalr';
+import './runtime-env.mjs';
 
-export const edgeUrl = (process.env.SAR_EDGE_URL ?? 'http://localhost:5000').replace(/\/$/, '');
-export const c2Url = (process.env.SAR_C2_URL ?? 'http://localhost:5173').replace(/\/$/, '');
+export const edgeUrl = (
+  process.env.SAR_EDGE_URL ??
+  process.env.EDGE_PUBLIC_ORIGIN ??
+  'http://localhost:5000'
+).replace(/\/$/, '');
+export const c2Url = (
+  process.env.SAR_C2_URL ??
+  process.env.C2_PUBLIC_ORIGIN ??
+  'http://localhost:5173'
+).replace(/\/$/, '');
 // Development principal for C2 read-only views (c2.view) when SAR_C2_TOKEN is not provided; simulator and exercise mutations
 // authenticate with Keycloak OAuth2 client credentials (`simulator` client, S4-12).
 export const principal = process.env.SAR_DEV_PRINCIPAL ?? 'controller';
@@ -189,10 +198,16 @@ export const degradeAccuracy = (runId, participationId, accuracyM, durationSec) 
     durationSec,
   });
 
-/** Connects to the C2 hub as the principal and calls `onMessage` for every live message. */
-export async function connectHub(incidentId, onMessage) {
+/**
+ * Connects to the C2 hub and calls `onMessage` for every live message: as the development principal, or with `accessToken`;
+ * `transport` pins a SignalR transport (the C2 web app uses WebSockets).
+ */
+export async function connectHub(incidentId, onMessage, { accessToken, transport } = {}) {
   const connection = new HubConnectionBuilder()
-    .withUrl(`${edgeUrl}/hubs/c2`, { accessTokenFactory: () => `dev:${principal}` })
+    .withUrl(`${edgeUrl}/hubs/c2`, {
+      accessTokenFactory: () => accessToken ?? `dev:${principal}`,
+      ...(transport === undefined ? {} : { transport }),
+    })
     .configureLogging(LogLevel.Warning)
     .build();
   connection.on('onMessage', onMessage);

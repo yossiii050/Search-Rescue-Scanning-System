@@ -47,6 +47,7 @@ Every rule has a test that feeds it a deliberate violation and expects the failu
 | F10 | Contrast of every text token pair is at least 4.5:1 (NFR-904) | `npm run lint:contrast` over `src/ui/styles/contrast-pairs.json` |
 | F11 | No unused files, exports, or dependencies | knip |
 | F12 | The static files of installability are complete and the built app registers an activated service worker | `src/test/pwa-files.test.ts`; `npm run test:pwa` (WebKit, iPhone viewport 393 x 852) |
+| F13 | **Location through the `LocationProvider` interface** (ADR-0011 §3, ADR-0026 rule 3). Only the composition roots (`core/default-core.ts`, `core/loopback-core.ts`), `core/location/` itself and tests import an implementation (`BrowserGeolocationProvider`, `ReplayLocationProvider`); type-only imports are free | dependency-cruiser `location-providers-only-in-composition-roots` |
 
 Rules about the data inside the core (schemas, ordering, idempotency) come with S8-02 to S8-06 and are tested there.
 

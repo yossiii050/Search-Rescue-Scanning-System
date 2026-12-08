@@ -2,8 +2,8 @@
  
 | Field | Value |
 |---|---|
-| Version | Draft v0.3 |
-| Date | 2026-12-03 |
+| Version | Draft v0.4 |
+| Date | 2026-12-08 |
 | Provider | `telemetry` service (field ingress), through the edge gateway |
 | Consumers | Every location source: mobile app, simulator, future hardware via `source-gateway` (ADR-0011) |
 | Spec | `contracts/openapi/telemetry.v1.yaml` |
@@ -16,6 +16,7 @@
 | 0.1 | 2026-11-25 | First draft. |
 | 0.2 | 2026-11-26 | Sprint 3 planning (additive, resolves OQ-019): `404 participation.not-found` (retryable for a short time) and `409 batch.id-conflict` added to §2.6. |
 | 0.3 | 2026-12-03 | Sprint 7 planning (additive, ADR-0025): downlink types `alert` and `field-notification`, payloads of `critical-broadcast` (`templateCode`) and `priority-event-resolved` (§4.2); field hub `/hubs/field` (§4.4, closes DD-4b). |
+| 0.4 | 2026-12-08 | Clarification from Sprint 8 implementation (resolves OQ-155, no wire change): `telemetry` sends the downlink `config` in every response, and a client applies it whenever it is present (§4.1). |
 
 This contract **is** the scanner interface (ADR-0011). Every location source uses it unchanged, and `telemetry` processes reports identically regardless of source type (FR-501).
  
@@ -171,7 +172,7 @@ Errors follow section 2.6. A priority event is retried until it receives `202` o
 | `messages` | array of `DownlinkMessage` | Pending messages with `recipientSeq` greater than the client's last acknowledged sequence, ascending. |
 | `collection` | object | `mode`: `scanning`, `safety`, or `stop`. Tells the device whether it may collect location (FR-515). |
 | `configVersion` | int | Version of the participation's field settings. |
-| `config` | object | Present only if `configVersion` changed since the last response: `samplingIntervalSec`, `uploadIntervalSec`, `lowAccuracyThresholdM`, `lowBatteryPct`, `criticalBatteryPct` (FR-504 AC 1, NFR-402). |
+| `config` | object | The participation's field settings: `samplingIntervalSec`, `uploadIntervalSec`, `lowAccuracyThresholdM`, `lowBatteryPct`, `criticalBatteryPct` (FR-504 AC 1, NFR-402). Optional in the schema; `telemetry` sends it complete in every response, because a request does not say which version the device holds (a lost response, a reinstall). A client applies it whenever it is present. |
  
 ### 4.2 `DownlinkMessage`
  

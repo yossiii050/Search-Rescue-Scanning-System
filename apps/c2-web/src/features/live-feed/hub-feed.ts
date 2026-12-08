@@ -38,6 +38,8 @@ const KNOWN_TYPES = new Set<string>([
   'log.entry-added.v1',
   'team.upserted.v1',
   'task.upserted.v1',
+  'alert.upserted.v1',
+  'broadcast.upserted.v1',
 ]);
 
 /** Permissive wire envelope so unknown future message types can advance `seq` (ICD-002 §1.1 rule 5). */

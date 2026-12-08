@@ -13,7 +13,7 @@ npm run test:pwa -w @sar/field-web    # build, serve, and check manifest and ser
 npm run generate:icons -w @sar/field-web   # regenerate public/icons from the inline mark (WebKit)
 ```
 
-To reach the dev server from a phone, proxy it with Tailscale Serve (`deploy/compose/README.md`); `*.ts.net` hosts are accepted, more through `FIELD_ALLOWED_HOSTS`.
+To reach the dev server from a phone, proxy it with Tailscale Serve (`deploy/compose/README.md`); `*.ts.net` hosts are accepted, more through `FIELD_ALLOWED_HOSTS`. `scripts/field-serve.sh` sets the variables for the iPhone and prints the `tailscale serve` command and the URL; the demo on the iPhone: [field web app demo runbook](../../docs/runbooks/field-web-demo.md).
 
 ## Structure
 

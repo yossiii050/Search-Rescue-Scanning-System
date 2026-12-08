@@ -73,6 +73,13 @@ internal sealed class EdgeGatewayProxyConfigProvider : IProxyConfigProvider
             },
             new()
             {
+                RouteId = "operations-field-api",
+                ClusterId = "operations",
+                CorsPolicy = EdgeGatewayCorsExtensions.PolicyName,
+                Match = new RouteMatch { Path = "/v1/field/{**catch-all}" },
+            },
+            new()
+            {
                 RouteId = "operations-catalogs-api",
                 ClusterId = "operations",
                 CorsPolicy = EdgeGatewayCorsExtensions.PolicyName,

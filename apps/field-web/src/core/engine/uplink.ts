@@ -11,16 +11,17 @@ import { type Clock, toIso } from '../platform/clock';
 import type { KeyValueStorage } from '../platform/storage';
 
 /*
- * Routine channel (ICD-001 §2): the device buffer and the batch upload. S8-04 moves the buffer to IndexedDB and adds
- * sampling by `samplingIntervalSec`; the rules below already follow the contract: one participation and one source
- * per batch, ascending `seq`, at most 500 reports, the same `batchId` on every retry of the same reports, every
- * report of the batch deleted on `200` (accepted, duplicate, rejected).
+ * Routine channel (ICD-001 §2): reports and sequence numbers are durable before upload. Batches contain one
+ * participation and source, ascending seq, at most 500 reports, and keep their id until a response resolves them.
  */
 
 const MAX_REPORTS = 500;
 const NOT_FOUND_RETRY_MS = 60_000;
 const SOURCE_ID_KEY = 'device.sourceId';
 const NEXT_SEQ_KEY = 'device.nextSeq';
+const BUFFER_PREFIX = 'telemetry.report.';
+const PENDING_BATCH_KEY = 'telemetry.pendingBatch';
+const NOT_FOUND_SINCE_KEY = 'telemetry.notFoundSince';
 
 interface BufferedReport {
   readonly participationId: string;
@@ -40,7 +41,7 @@ export interface UplinkDeps {
   newId: () => string;
   appVersion: string;
   /** Every `200` carries a downlink: process it before anything else (ICD-001 §2.4). */
-  onResult(result: FieldBatchResult): void;
+  onResult(result: FieldBatchResult): void | Promise<void>;
   /** `403` (ICD-001 §2.6): stop collection for the participation and pull the downlink. */
   onForbidden(participationId: string, reasonCode: string): void;
   /** Called after every attempt: true when the server was reached. */
@@ -56,18 +57,33 @@ export class Uplink {
   private nextSeq = 0;
   private notFoundSince: number | null = null;
   private flushing: Promise<FlushOutcome> | null = null;
+  private writeChain: Promise<void> = Promise.resolve();
+  private writeError: unknown = null;
   private sourceIdValue = '';
   lastUploadAt: string | null = null;
 
   constructor(private readonly deps: UplinkDeps) {}
 
-  /** Reads (or creates once per installation) the `sourceId` and the next `seq` (ICD-001 README: never reused). */
+  /** Reads or creates the stable installation id, buffered reports, and the next never-reused seq. */
   async init(): Promise<void> {
     const { storage, newId } = this.deps;
-    const stored = await storage.get<string>(SOURCE_ID_KEY);
-    this.sourceIdValue = stored ?? `web-${newId()}`;
-    if (!stored) await storage.set(SOURCE_ID_KEY, this.sourceIdValue);
-    this.nextSeq = (await storage.get<number>(NEXT_SEQ_KEY)) ?? 0;
+    const storedSourceId = await storage.get<string>(SOURCE_ID_KEY);
+    this.sourceIdValue = storedSourceId ?? `web-${newId()}`;
+    const [storedNextSeq, reports, pending, notFoundSince] = await Promise.all([
+      storage.get<number>(NEXT_SEQ_KEY),
+      storage.entries<BufferedReport>(BUFFER_PREFIX),
+      storage.get<PendingBatch>(PENDING_BATCH_KEY),
+      storage.get<number>(NOT_FOUND_SINCE_KEY),
+    ]);
+    this.buffer = reports.map(({ value }) => value).sort((a, b) => a.report.seq - b.report.seq);
+    this.pending = pending ?? null;
+    this.notFoundSince = notFoundSince ?? null;
+    this.nextSeq = Math.max(storedNextSeq ?? 0, ...this.buffer.map(({ report }) => report.seq + 1));
+    if (!storedSourceId || this.nextSeq !== storedNextSeq)
+      await storage.setMany([
+        { key: SOURCE_ID_KEY, value: this.sourceIdValue },
+        { key: NEXT_SEQ_KEY, value: this.nextSeq },
+      ]);
   }
 
   get sourceId(): string {
@@ -82,8 +98,8 @@ export class Uplink {
     return this.flushing !== null;
   }
 
-  /** Buffers one report of a fix for a participation. */
-  add(participationId: string, sample: LocationSample): void {
+  /** Buffers one sampled fix. The report and incremented seq are committed in one storage transaction. */
+  async add(participationId: string, sample: LocationSample): Promise<void> {
     const report: LocationReport = {
       seq: this.nextSeq,
       deviceTime: toIso(sample.deviceTime),
@@ -100,9 +116,16 @@ export class Uplink {
       positionSource: 'gnss',
     };
     this.nextSeq += 1;
-    void this.deps.storage.set(NEXT_SEQ_KEY, this.nextSeq);
-    this.buffer.push({ participationId, report });
+    const entry = { participationId, report } satisfies BufferedReport;
+    this.buffer.push(entry);
+    const write = this.enqueueWrite(() =>
+      this.deps.storage.setMany([
+        { key: NEXT_SEQ_KEY, value: this.nextSeq },
+        { key: this.reportKey(report.seq), value: entry },
+      ]),
+    );
     this.deps.onChange();
+    await write;
   }
 
   /** Uploads the buffer batch by batch (single flight). `retry` means the caller should back off. */
@@ -116,6 +139,11 @@ export class Uplink {
   }
 
   private async flushAll(): Promise<FlushOutcome> {
+    await this.writeChain;
+    if (this.writeError !== null) {
+      await this.persistCurrent();
+      this.writeError = null;
+    }
     if (this.buffer.length === 0) return 'empty';
     while (this.buffer.length > 0) {
       const outcome = await this.uploadOne();
@@ -124,7 +152,7 @@ export class Uplink {
     return 'sent';
   }
 
-  private nextBatch(): PendingBatch {
+  private async nextBatch(): Promise<PendingBatch> {
     if (this.pending) return this.pending;
     const participationId = this.buffer[0]!.participationId;
     const reports = this.buffer
@@ -133,12 +161,13 @@ export class Uplink {
       .map((b) => b.report)
       .sort((a, b) => a.seq - b.seq);
     this.pending = { batchId: this.deps.newId(), participationId, reports };
+    await this.deps.storage.set(PENDING_BATCH_KEY, this.pending);
     return this.pending;
   }
 
   private async uploadOne(): Promise<'sent' | 'retry'> {
     const { gateway, clock } = this.deps;
-    const pending = this.nextBatch();
+    const pending = await this.nextBatch();
     const batch: LocationBatch = {
       batchId: pending.batchId,
       participationId: pending.participationId,
@@ -149,20 +178,22 @@ export class Uplink {
       sentAt: toIso(clock.now()),
       reports: pending.reports as LocationBatch['reports'],
     };
+    let result: FieldBatchResult;
     try {
-      const result = await gateway.uploadBatch(batch);
-      this.drop(pending);
-      this.notFoundSince = null;
-      this.lastUploadAt = toIso(clock.now());
-      this.deps.onReachability(true, null);
-      this.deps.onResult(result);
-      return 'sent';
+      result = await gateway.uploadBatch(batch);
     } catch (error) {
       return this.failed(pending, error);
     }
+    await this.drop(pending);
+    this.notFoundSince = null;
+    await this.deps.storage.delete(NOT_FOUND_SINCE_KEY);
+    this.lastUploadAt = toIso(clock.now());
+    this.deps.onReachability(true, null);
+    await this.deps.onResult(result);
+    return 'sent';
   }
 
-  private failed(pending: PendingBatch, error: unknown): 'sent' | 'retry' {
+  private async failed(pending: PendingBatch, error: unknown): Promise<'sent' | 'retry'> {
     const reasonCode = reasonCodeOf(error);
     const reached = error instanceof GatewayError;
     this.deps.onReachability(reached, reasonCode);
@@ -171,38 +202,75 @@ export class Uplink {
     switch (error.status) {
       case 409: // batch.id-conflict: a new batchId for the same reports.
         pending.batchId = this.deps.newId();
+        await this.deps.storage.set(PENDING_BATCH_KEY, pending);
         return 'retry';
       case 404: {
         // participation.not-found: the read model may lag; retry for 60 s, then treat as ended.
         const now = this.deps.clock.now();
         this.notFoundSince ??= now;
+        await this.deps.storage.set(NOT_FOUND_SINCE_KEY, this.notFoundSince);
         if (now - this.notFoundSince < NOT_FOUND_RETRY_MS) return 'retry';
         this.notFoundSince = null;
-        this.dropParticipation(pending.participationId);
+        await this.deps.storage.delete(NOT_FOUND_SINCE_KEY);
+        await this.dropParticipation(pending.participationId);
         this.deps.onForbidden(pending.participationId, 'participation.ended');
         return 'sent';
       }
       case 403:
-        this.dropParticipation(pending.participationId);
+        await this.dropParticipation(pending.participationId);
         this.deps.onForbidden(pending.participationId, reasonCode);
         return 'sent';
       default:
         // 400 / 413: not retried unchanged (ICD-001 §2.6); the reports cannot be accepted as they are.
-        this.drop(pending);
+        await this.drop(pending);
         return 'sent';
     }
   }
 
-  private drop(pending: PendingBatch): void {
+  private async drop(pending: PendingBatch): Promise<void> {
     const seqs = new Set(pending.reports.map((r) => r.seq));
     this.buffer = this.buffer.filter((b) => !seqs.has(b.report.seq));
     this.pending = null;
+    await this.deps.storage.deleteMany([
+      ...[...seqs].map((seq) => this.reportKey(seq)),
+      PENDING_BATCH_KEY,
+    ]);
     this.deps.onChange();
   }
 
-  private dropParticipation(participationId: string): void {
+  private async dropParticipation(participationId: string): Promise<void> {
+    const removed = this.buffer.filter((b) => b.participationId === participationId);
     this.buffer = this.buffer.filter((b) => b.participationId !== participationId);
-    this.pending = null;
+    const dropsPending = this.pending?.participationId === participationId;
+    if (dropsPending) this.pending = null;
+    await this.deps.storage.deleteMany([
+      ...removed.map(({ report }) => this.reportKey(report.seq)),
+      ...(dropsPending ? [PENDING_BATCH_KEY] : []),
+    ]);
     this.deps.onChange();
+  }
+
+  private reportKey(seq: number): string {
+    return `${BUFFER_PREFIX}${seq}`;
+  }
+
+  private enqueueWrite(operation: () => Promise<void>): Promise<void> {
+    const write = this.writeChain.then(operation).catch((error: unknown) => {
+      this.writeError = error;
+      throw error;
+    });
+    this.writeChain = write.catch(() => undefined);
+    return write;
+  }
+
+  /** Repairs a failed write before any request is allowed to leave the device. */
+  private async persistCurrent(): Promise<void> {
+    await this.deps.storage.setMany([
+      { key: SOURCE_ID_KEY, value: this.sourceIdValue },
+      { key: NEXT_SEQ_KEY, value: this.nextSeq },
+      ...this.buffer.map((entry) => ({ key: this.reportKey(entry.report.seq), value: entry })),
+      ...(this.pending ? [{ key: PENDING_BATCH_KEY, value: this.pending }] : []),
+    ]);
+    if (!this.pending) await this.deps.storage.delete(PENDING_BATCH_KEY);
   }
 }

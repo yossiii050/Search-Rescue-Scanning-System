@@ -80,3 +80,18 @@ The smoke test also asserts the coverage path (simulator -> `telemetry` -> `cove
 | whole run             | no `stream.resync-required.v1`, coverage sequences ascending and unique                                                                                                       |
 
 `VERIFY_SEARCHERS` (default 6) and `VERIFY_OUTAGE_SEC` (default 45) change the size and the outage. The compose `coverage` service uses one-minute buckets (`Sar__Coverage__BucketSeconds`), so that the coverage of a short run is split into items that become final.
+
+## Live field demo and SOS latency (S8-13)
+
+Milestone M2 of `docs/runbooks/field-web-demo.md`. With the `full` Compose stack running (Keycloak with the `field-web` client):
+
+```bash
+npm run field-demo-setup -w @sar/demo      # the live Exercise incident and the Trained demo user
+npm run measure:sos-latency -w @sar/demo   # NFR-102, SOS to C2, 20 runs
+```
+
+Both read `deploy/compose/.env` (the nearest one above the working directory, or the file in `SAR_COMPOSE_ENV_FILE`) without evaluating it as shell; variables already set win, and empty values are ignored. This also applies to every script that imports `client.mjs` or `auth.mjs`. With `EDGE_PUBLIC_ORIGIN` set (Tailscale Serve), the edge URL defaults to it, so the token issuer and the API origin match; `SAR_EDGE_URL` overrides it.
+
+`field-demo-setup` is safe to repeat. It creates or updates the Keycloak user `field-demo` with the Trained qualification only, the Incident Commander `field-demo-commander` the script works as (password replaced on every run, never stored), and an open Exercise incident "Sprint 8 live field demo" with an 800 m circle search area and one area-scan task in the queue; it reuses that incident while it is open. It prints the incident, its C2 URL, the username, and where the password is, never the password: generated once into `%LOCALAPPDATA%\SAR\field-demo-password.txt` (`~/.config/SAR/field-demo-password.txt` elsewhere); `SAR_FIELD_DEMO_PASSWORD` or `SAR_FIELD_DEMO_PASSWORD_FILE` override it.
+
+`measure:sos-latency` leaves the demo incident and the demo user alone. It opens its own Exercise incident, joins it with a Trained probe user (`field-demo-nfr102`, `SAR_SOS_PROBE_USERNAME`; password replaced on every run), and subscribes to `/hubs/c2` over WebSockets with `subscribeIncident`, as the C2 web app does, with the commander's token. Each sample posts an SOS (`POST /v1/telemetry/priority-events`) with the probe's token through the edge and stops when the subscriber holds the alert with that `sourceEventId`: from the live `alert.upserted.v1`, or, after a sequence gap or `stream.resync-required.v1`, from the operations snapshot that it reloads like the C2 does. It then resolves the SOS (an open SOS absorbs the next one). At the end, also after a failure, it resolves any open SOS, checks the probe out, and ends and closes the incident. It prints a JSON summary on stdout (UTC time, edge, method, p50, p95, max, the delivery path of every sample) and progress on stderr. Settings: `SOS_LATENCY_SAMPLES` (20), `SOS_LATENCY_TIMEOUT_MS` (15000 per sample), `SOS_LATENCY_DEBUG=1` (every hub message). The edge allows 30 sign-ins per minute; each run signs in a few times; wait a minute between a failed run and the next. Not measured: the press-and-hold on the phone and the C2 rendering (OQ-150).

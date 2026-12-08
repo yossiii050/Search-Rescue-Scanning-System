@@ -3,6 +3,7 @@
 // `field-test` client allows the password grant, and the Keycloak admin account is a development default.
 import { createHash, randomBytes } from 'node:crypto';
 import { edgeUrl } from './client.mjs';
+import './runtime-env.mjs';
 
 /** Keycloak through the edge gateway: the issuer of the tokens is the public origin (S4-11). */
 export const oidcUrl = `${edgeUrl}/auth/realms/sar/protocol/openid-connect`;
@@ -142,6 +143,12 @@ export async function userIdOf(username) {
   const response = await admin('GET', `/users?username=${encodeURIComponent(username)}&exact=true`);
   const users = await response.json();
   return users[0]?.id;
+}
+
+/** True while the user still has to choose a password (the seeded administrator before its first login). */
+export async function firstLoginPending(userId) {
+  const user = await (await admin('GET', `/users/${userId}`)).json();
+  return (user.requiredActions ?? []).includes('UPDATE_PASSWORD');
 }
 
 /** What the new administrator does at the first login: chooses a permanent password (the update-password action is cleared). */

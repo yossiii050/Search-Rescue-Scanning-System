@@ -240,6 +240,8 @@
     },
     "participation": {
       "not-found": "Participation not found",
+      "already-active": "You already have an active participation in an incident",
+      "rejoin-not-allowed": "You cannot rejoin an incident after being removed",
       "transition-not-allowed": "Participation state transition is not allowed",
       "not-pending": "Participant is not pending approval",
       "terminal": "Participant has already ended participation",

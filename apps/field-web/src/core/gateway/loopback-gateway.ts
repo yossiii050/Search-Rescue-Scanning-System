@@ -100,6 +100,9 @@ export class LoopbackFieldGateway implements FieldGateway {
     { participationId: string; result: PriorityEventResult }
   >();
   private readonly timers = new Set<TimerHandle>();
+  private readonly enqueued = new Set<
+    (participationId: string, message: AnyDownlinkMessage) => void
+  >();
   private readonly fired: Record<string, number> = {};
   private networkAvailable = true;
   private joinAnswer: FieldFixture['joinAnswer'];
@@ -145,9 +148,19 @@ export class LoopbackFieldGateway implements FieldGateway {
     return true;
   }
 
+  /**
+   * Every message as it enters a participation's downlink queue: the source of a field hub push (ICD-001 §4.4) for a
+   * server that fronts this model (the HTTP gateway tests). Returns the unsubscribe function.
+   */
+  onEnqueued(listener: (participationId: string, message: AnyDownlinkMessage) => void): () => void {
+    this.enqueued.add(listener);
+    return () => this.enqueued.delete(listener);
+  }
+
   dispose(): void {
     for (const timer of this.timers) this.clock.clearTimeout(timer);
     this.timers.clear();
+    this.enqueued.clear();
   }
 
   // ---- ICD-001 ------------------------------------------------------------------------------------------------
@@ -427,10 +440,12 @@ export class LoopbackFieldGateway implements FieldGateway {
   private viewOf(p: LoopParticipation): FieldParticipationView {
     const entry = this.incidents.get(p.participation.incidentId)!;
     const incident = entry.incident;
+    // Without field data: no area, team, or task; the name stays, as the generated `FieldIncidentContext` requires it
+    // (OQ-127). The core shows only `incidentId` and `mode` then (FR-1008 AC 3).
     if (!p.fieldDataAvailable)
       return {
         participation: clone(p.participation),
-        incident: { incidentId: incident.incidentId, mode: incident.mode },
+        incident: { incidentId: incident.incidentId, mode: incident.mode, name: incident.name },
         fieldDataAvailable: false,
       };
     return clone({
@@ -454,14 +469,17 @@ export class LoopbackFieldGateway implements FieldGateway {
     message: { type: string; requiresAck: boolean; payload?: Readonly<Record<string, unknown>> },
   ): void {
     const recipientSeq = (p.queue.at(-1)?.recipientSeq ?? 0) + 1;
-    p.queue.push({
+    const queued = {
       recipientSeq,
       messageId: this.newId(),
       createdAt: toIso(this.clock.now()),
       requiresAck: message.requiresAck,
       type: message.type,
       ...(message.payload ? { payload: clone(message.payload) } : {}),
-    } as AnyDownlinkMessage);
+    } as AnyDownlinkMessage;
+    p.queue.push(queued);
+    for (const listener of [...this.enqueued])
+      listener(p.participation.participationId, clone(queued));
   }
 
   private fire(

@@ -45,6 +45,127 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
         return record is null ? null : new ParticipationInfo(record.Id, record.IncidentId, record.IsSimulated);
     }
 
+    public async Task<ParticipationInfo?> FindOwnedAsync(Guid participationId, Guid userId, CancellationToken cancellationToken)
+    {
+        var record = await db.Participations.AsNoTracking().SingleOrDefaultAsync(p => p.Id == participationId && p.UserId == userId, cancellationToken).ConfigureAwait(false);
+        return record is null ? null : new ParticipationInfo(record.Id, record.IncidentId, record.IsSimulated);
+    }
+
+    public async Task<ParticipationModel?> GetOwnedAsync(Guid participationId, Guid userId, CancellationToken cancellationToken)
+    {
+        var record = await db.Participations.AsNoTracking().SingleOrDefaultAsync(p => p.Id == participationId && p.UserId == userId, cancellationToken).ConfigureAwait(false);
+        return record is null ? null : ToParticipation(record);
+    }
+
+    public async Task<IReadOnlyDictionary<Guid, FieldParticipationReference>> ListOwnedActiveAsync(Guid userId, IReadOnlyCollection<Guid> incidentIds, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(incidentIds);
+        var ids = incidentIds.ToArray();
+        var records = await db.Participations.AsNoTracking()
+            .Where(p => p.UserId == userId && ids.Contains(p.IncidentId) && !TerminalStates.Contains(p.State))
+            .Select(p => new { p.IncidentId, p.Id, p.State, p.Version })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        return records.ToDictionary(
+            p => p.IncidentId,
+            p => new FieldParticipationReference { ParticipationId = p.Id, State = p.State, Version = checked((int)p.Version) });
+    }
+
+    public async Task<ParticipationResult> JoinAsync(Guid incidentId, JoinRequest request, FieldJoiner joiner, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(joiner);
+
+        // A replay of the same caller's request id returns the original participation, even if incident state later changed.
+        var existingRequest = await db.Participations.AsNoTracking()
+            .SingleOrDefaultAsync(p => p.UserId == joiner.UserId && p.RequestId == request.RequestId, cancellationToken).ConfigureAwait(false);
+        if (existingRequest is not null)
+        {
+            return ParticipationResult.Ok(ToParticipation(existingRequest));
+        }
+
+        // Rejection order is binding (ICD-004 section 1.21 rule 3).
+        var incident = await incidents.FindAsync(incidentId, cancellationToken).ConfigureAwait(false);
+        if (incident is null)
+        {
+            return ParticipationResult.Rejected(404, IncidentReasonCodes.NotFound);
+        }
+
+        if (!string.Equals(incident.State, "open", StringComparison.Ordinal))
+        {
+            return ParticipationResult.Rejected(422, IncidentReasonCodes.NotOpen);
+        }
+
+        if (incident.SearchEnded)
+        {
+            return ParticipationResult.Rejected(422, ParticipationReasonCodes.NotAcceptingJoins);
+        }
+
+        if (await db.Participations.AsNoTracking().AnyAsync(p => p.UserId == joiner.UserId && !TerminalStates.Contains(p.State), cancellationToken).ConfigureAwait(false))
+        {
+            return ParticipationResult.Rejected(409, ParticipationReasonCodes.AlreadyActive);
+        }
+
+        if (await db.Participations.AsNoTracking().AnyAsync(p => p.UserId == joiner.UserId && p.IncidentId == incidentId && p.State == ParticipationStates.Removed, cancellationToken).ConfigureAwait(false))
+        {
+            return ParticipationResult.Rejected(403, ParticipationReasonCodes.RejoinNotAllowed);
+        }
+
+        var displayName = joiner.DisplayName.Trim();
+        if (request.RequestId == Guid.Empty || string.IsNullOrWhiteSpace(displayName) || displayName.Length > 200
+            || request.DataNoticeAcceptedAt == default || request.DataNoticeAcceptedAt > time.GetUtcNow()
+            || request.BatteryPctAtJoin is < 0 or > 100
+            || !TrustLevels.Contains(joiner.TrustLevel, StringComparer.Ordinal))
+        {
+            return ParticipationResult.Rejected(400, IncidentReasonCodes.SchemaInvalid);
+        }
+
+        // The identity read model does not include qualification sensitivity metadata. Persist only the two trust tags that ICD-005 defines as
+        // the trust-level inputs; other tags wait for a public identity projection that carries sensitivity classification (OQ-126).
+        var qualifications = joiner.QualificationCodes
+            .Where(code => code is "trained" or "tl-qualified")
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+        var now = Truncate(time.GetUtcNow());
+        var record = new ParticipationRecord
+        {
+            Id = Guid.NewGuid(),
+            IncidentId = incidentId,
+            UserId = joiner.UserId,
+            DataNoticeAcceptedAt = request.DataNoticeAcceptedAt,
+            RequestId = request.RequestId,
+            DisplayName = displayName,
+            State = string.Equals(joiner.TrustLevel, CasualLevel, StringComparison.Ordinal) ? ParticipationStates.PendingApproval : ParticipationStates.Joined,
+            StateChangedAt = now,
+            TrustLevel = joiner.TrustLevel,
+            Qualifications = qualifications,
+            LowBatteryAtJoinPct = request.BatteryPctAtJoin is { } joinBattery && joinBattery < incident.Settings.LowBatteryPct ? joinBattery : null,
+            IsSimulated = false,
+            CollectionWindows = [],
+            ChangedBy = joiner.UserId.ToString("D"),
+            CreatedBy = joiner.UserId.ToString("D"),
+            Version = 1,
+        };
+
+        try
+        {
+            await SaveWithEventAsync(record, isNew: true, now, record.CreatedBy, LogEntryTypes.ParticipationCreated,
+                LogEntryDraft.DataOf(new { displayName = record.DisplayName, isSimulated = false }), cancellationToken).ConfigureAwait(false);
+        }
+        catch (DbUpdateException error) when (error.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            var winner = await db.Participations.AsNoTracking()
+                .SingleOrDefaultAsync(p => p.UserId == joiner.UserId && p.RequestId == request.RequestId, cancellationToken).ConfigureAwait(false);
+            if (winner is not null)
+            {
+                return ParticipationResult.Ok(ToParticipation(winner));
+            }
+
+            throw;
+        }
+
+        return ParticipationResult.Ok(ToParticipation(record), 201);
+    }
+
     public async Task<ParticipationResult> CreateSimulatedAsync(Guid incidentId, CreateSimulatedParticipationRequest request, string createdBy, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -145,7 +266,7 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
         return ParticipationResult.Ok(ToParticipation(record), 201);
     }
 
-    public async Task<ParticipationResult> CheckOutAsync(Guid participationId, string actor, CancellationToken cancellationToken)
+    public async Task<ParticipationResult> CheckOutAsync(Guid participationId, Guid eventId, string actor, CancellationToken cancellationToken)
     {
         var record = await db.Participations.AsNoTracking().SingleOrDefaultAsync(p => p.Id == participationId, cancellationToken).ConfigureAwait(false);
         if (record is null)
@@ -158,10 +279,13 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
             return ParticipationResult.Ok(ToParticipation(record)); // a redelivered check-out
         }
 
-        return await ChangeStateAsync(participationId, new ChangeParticipationStateRequest { TargetState = ParticipationStates.CheckedOut, ExpectedVersion = record.Version }, actor, cancellationToken).ConfigureAwait(false);
+        return await ChangeStateAsync(participationId, new ChangeParticipationStateRequest { TargetState = ParticipationStates.CheckedOut, ExpectedVersion = record.Version }, actor, eventId, cancellationToken).ConfigureAwait(false);
     }
 
-    public async Task<ParticipationResult> ChangeStateAsync(Guid participationId, ChangeParticipationStateRequest request, string changedBy, CancellationToken cancellationToken)
+    public Task<ParticipationResult> ChangeStateAsync(Guid participationId, ChangeParticipationStateRequest request, string changedBy, CancellationToken cancellationToken) =>
+        ChangeStateAsync(participationId, request, changedBy, null, cancellationToken);
+
+    private async Task<ParticipationResult> ChangeStateAsync(Guid participationId, ChangeParticipationStateRequest request, string changedBy, Guid? priorityEventId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         var record = await db.Participations.SingleOrDefaultAsync(p => p.Id == participationId, cancellationToken).ConfigureAwait(false);
@@ -225,6 +349,11 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
 
         try
         {
+            if (priorityEventId is { } eventId && request.TargetState == ParticipationStates.CheckedOut)
+            {
+                db.PendingCheckOutConfirmations.Add((record.IncidentId, record.Id, eventId));
+            }
+
             var (teams, extraLogs) = ParticipationStates.IsTerminal(record.State) ? await LeftEffectsAsync(record, changedBy, now, cancellationToken).ConfigureAwait(false) : ([], []);
             await SaveWithEventAsync(record, isNew: false, now, changedBy, LogEntryTypes.ParticipationStateChanged, LogEntryDraft.ChangesData(("state", previousState, request.TargetState)), cancellationToken, null, teams, extraLogs).ConfigureAwait(false);
         }
@@ -458,6 +587,7 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
             new ParticipationUpsertedData
             {
                 ParticipationId = r.Id,
+                UserId = r.UserId,
                 DisplayName = r.DisplayName,
                 State = r.State,
                 StateChangedAt = r.StateChangedAt,

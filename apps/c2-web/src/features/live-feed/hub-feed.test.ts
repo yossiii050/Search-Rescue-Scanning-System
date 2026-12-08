@@ -226,7 +226,7 @@ describe('HubFeed contract tests against recorded hub traffic and S3-01 examples
     expect(validateLiveMessage(readExample('c2.AnyLiveMessage.task-upserted.json')).ok).toBe(true);
   });
 
-  test('delivers team.upserted.v1 and task.upserted.v1 messages on the operations stream (S6-22 AC 2)', async () => {
+  test('delivers team, task, alert and broadcast upserts on the operations stream (S6-22 AC 2, OQ-156)', async () => {
     const examplesDir = resolve(process.cwd(), '..', '..', 'contracts', 'examples');
     const readExample = <T>(name: string): T =>
       JSON.parse(readFileSync(resolve(examplesDir, name), 'utf8')) as T;
@@ -265,6 +265,19 @@ describe('HubFeed contract tests against recorded hub traffic and S3-01 examples
     hub.pushMessage({ ...taskMsg, incidentId, seq: opsWithTeamsAndTasks.asOfSeq + 2 });
 
     expect(received.map((m) => m.type)).toEqual(['team.upserted.v1', 'task.upserted.v1']);
+
+    // OQ-156: alerts and broadcasts are delivered live, not only through a snapshot reload.
+    const alertMsg = readExample<AnyLiveMessage>('c2.AnyLiveMessage.alert-upserted.json');
+    const broadcastMsg = readExample<AnyLiveMessage>('c2.AnyLiveMessage.broadcast-upserted.json');
+    hub.pushMessage({ ...alertMsg, incidentId, seq: opsWithTeamsAndTasks.asOfSeq + 3 });
+    hub.pushMessage({ ...broadcastMsg, incidentId, seq: opsWithTeamsAndTasks.asOfSeq + 4 });
+
+    expect(received.map((m) => [m.type, m.seq])).toEqual([
+      ['team.upserted.v1', opsWithTeamsAndTasks.asOfSeq + 1],
+      ['task.upserted.v1', opsWithTeamsAndTasks.asOfSeq + 2],
+      ['alert.upserted.v1', opsWithTeamsAndTasks.asOfSeq + 3],
+      ['broadcast.upserted.v1', opsWithTeamsAndTasks.asOfSeq + 4],
+    ]);
     unsubscribe();
   });
 

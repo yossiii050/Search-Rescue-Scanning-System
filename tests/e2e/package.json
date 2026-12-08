@@ -11,7 +11,8 @@
     "e2e:sprint6": "node --test --test-concurrency=1 --test-timeout=1200000 src/sprint6.test.mjs",
     "e2e:sprint6-c2": "node --test --test-concurrency=1 --test-timeout=2400000 src/sprint6-c2.spec.mjs",
     "e2e:c2-layout": "node --test --test-timeout=300000 src/c2-layout.spec.mjs",
-    "e2e:sprint7-c2": "node --test --test-timeout=300000 src/sprint7-c2.spec.mjs"
+    "e2e:sprint7-c2": "node --test --test-timeout=300000 src/sprint7-c2.spec.mjs",
+    "e2e:sprint8-field": "node --test --test-concurrency=1 --test-timeout=900000 src/sprint8-field-live.spec.mjs"
   },
   "dependencies": {
     "@microsoft/signalr": "10.0.11",

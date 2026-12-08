@@ -1,7 +1,8 @@
 /**
  * Device adapters behind the `readiness` store (field-web-direction.md §5, FR-304 as ADR-0026 adapts it): location
  * permission, screen wake lock, display mode (installed to the Home Screen), battery, and the two-tone test sound.
- * S8-02 ships in-memory fakes; S8-03 plugs the browser adapters in behind the same interfaces.
+ * S8-02 shipped these in-memory fakes (tests); S8-03 adds the browser adapters behind the same interfaces
+ * (`browser-device.ts`), which the app's default core uses.
  */
 
 export type LocationPermission = 'unknown' | 'granted' | 'denied' | 'prompt';
