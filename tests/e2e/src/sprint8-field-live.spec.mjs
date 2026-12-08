@@ -132,19 +132,24 @@ async function startFieldServer() {
   };
   child.stdout.on('data', keep);
   child.stderr.on('data', keep);
-  await waitFor(
-    'the field dev server',
-    async () => {
-      if (child.exitCode !== null) throw new Error(`the field dev server exited:\n${output}`);
-      try {
-        return (await fetch(FIELD_URL, { signal: AbortSignal.timeout(2_000) })).ok;
-      } catch {
-        return false;
-      }
-    },
-    90_000,
-    500,
-  );
+  try {
+    await waitFor(
+      'the field dev server',
+      async () => {
+        if (child.exitCode !== null) throw new Error(`the field dev server exited:\n${output}`);
+        try {
+          return (await fetch(FIELD_URL, { signal: AbortSignal.timeout(2_000) })).ok;
+        } catch {
+          return false;
+        }
+      },
+      90_000,
+      500,
+    );
+  } catch (error) {
+    await stopFieldServer(child);
+    throw error;
+  }
   return child;
 }
 
@@ -618,9 +623,7 @@ describe('Sprint 8 live field + C2 (M2 demo steps 14 to 18)', { timeout: 900_000
       30_000,
       500,
     );
-    await field
-      .getByText(new RegExp(escape(lead(fieldUi.critical.strip.sending).replace('?', '')), 'u'))
-      .waitFor({ state: 'detached' });
+    await strip.waitFor({ state: 'detached', timeout: 30_000 });
   });
 
   it('step 17: a critical broadcast "test message" from the C2 takes over the phone; after Acknowledge the C2 lists it acknowledged', async () => {
