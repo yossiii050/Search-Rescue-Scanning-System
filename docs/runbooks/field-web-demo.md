@@ -56,7 +56,7 @@ Finding (OQ-152): most alerts reached the subscriber through a resync, not as th
 Known gaps on the current stack, both also seen in the manual demo:
 
 - Step 15 (OQ-155): the live downlink has no collection `config`, so the phone stays "Not tracking" and sends no positions; the C2 shows the participant scanning but no marker, track, or coverage. The spec keeps that part as a fixme.
-- Steps 16 and 17 (OQ-156): the C2 web drops the live `alert.upserted.v1` and `broadcast.upserted.v1`. The takeover still comes through the OQ-152 resync, but after Acknowledge it can stay open and a broadcast recipient can stay "Pending" until the C2 page is reloaded. The spec reloads the C2 page after 10 s and reports it (`E2E_C2_STRICT_LIVE=1` fails instead).
+- Steps 16 and 17 (OQ-156, fixed 2026-12-08): the C2 web used to drop the live `alert.upserted.v1` and `broadcast.upserted.v1`, so an acknowledged takeover could stay open and a broadcast recipient stay "Pending" until a page reload. Rebuild the `c2-web` image from this branch (`docker compose -p sar --profile full up -d --build --no-deps c2-web`). The spec still reloads the C2 page after 10 s if a result is missing, so the later steps run, and its last test then fails (`E2E_C2_STRICT_LIVE=1` fails at once).
 
 ## When something fails
 

@@ -17,9 +17,10 @@
 // both browsers; E2E_SHOTS_DIR saves the last screen of both at the end; E2E_DEBUG=1 logs the requests and hub messages of both pages.
 //
 // The C2 screen is first given E2E_C2_LIVE_MS (default 10000) to show a result from its live feed, which includes the snapshot it
-// reloads itself after a resync (OQ-152). The C2 web drops the live `alert.upserted.v1` and `broadcast.upserted.v1` (OQ-156), so the
-// spec then reloads the C2 page (a fresh snapshot) and waits E2E_C2_RELOAD_MS (default 30000); the last test lists what needed the
-// reload (a TODO until OQ-156 is fixed). E2E_C2_STRICT_LIVE=1 fails a step instead. Step 15's marker, track and coverage are a fixme
+// reloads itself after a resync (OQ-152). If it does not, the spec reloads the C2 page (a fresh snapshot), waits E2E_C2_RELOAD_MS
+// (default 30000) so the remaining steps still run, and the last test fails listing what needed the reload (OQ-156, fixed: the C2 web
+// needs a build that delivers `alert.upserted.v1` and `broadcast.upserted.v1`). E2E_C2_STRICT_LIVE=1 fails the step at once instead.
+// Step 15's marker, track and coverage are a fixme
 // (OQ-155: the live downlink carries no collection `config`, so the field app records nothing); E2E_RUN_FIXME=1 runs it as a TODO.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -688,13 +689,9 @@ describe('Sprint 8 live field + C2 (M2 demo steps 14 to 18)', { timeout: 900_000
     );
   });
 
-  it(
-    'the C2 showed every result from its live feed, without a page reload',
-    { todo: 'OQ-156: the C2 web drops the live alert.upserted.v1 and broadcast.upserted.v1' },
-    () => {
-      log(`C2 live feed: ${JSON.stringify(livePath)}`);
-      const reloaded = Object.keys(livePath).filter((what) => !livePath[what]);
-      assert.deepEqual(reloaded, [], `shown only after a reload: ${reloaded.join(', ')}`);
-    },
-  );
+  it('the C2 showed every result from its live feed, without a page reload (OQ-156)', () => {
+    log(`C2 live feed: ${JSON.stringify(livePath)}`);
+    const reloaded = Object.keys(livePath).filter((what) => !livePath[what]);
+    assert.deepEqual(reloaded, [], `shown only after a reload: ${reloaded.join(', ')}`);
+  });
 });

@@ -81,7 +81,7 @@ Decisions of S5-20 (recorded here, no requirement changed):
 | 17   | The critical broadcast "test message" full screen; Acknowledge                                            | Broadcast to all from the composer; the history shows "1 / 1 acknowledged" and the recipient acknowledged                          |
 | 18   | Check out, confirmed summary                                                                              | The participant checked out (API and list)                                                                                         |
 
-The C2 web drops the live `alert.upserted.v1` and `broadcast.upserted.v1` (OQ-156): a C2 result is waited for from the live feed first (which includes the snapshot the C2 reloads itself after a resync, OQ-152), then the spec reloads the C2 page and waits again. The last test, a TODO until OQ-156 is fixed, lists what needed the reload.
+A C2 result is waited for from the live feed first (which includes the snapshot the C2 reloads itself after a resync, OQ-152). If it is missing, the spec reloads the C2 page and waits again so the later steps still run, and the last test fails listing what needed the reload. OQ-156 (the C2 web dropped the live `alert.upserted.v1` and `broadcast.upserted.v1`) is fixed; the `c2-web` image must be built from a branch that has the fix.
 
 | Variable                                    | Default                       | Meaning                                                               |
 | ------------------------------------------- | ----------------------------- | --------------------------------------------------------------------- |
