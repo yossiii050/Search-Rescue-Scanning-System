@@ -10,10 +10,11 @@
   inset: 0;
 }
 
-/* Inline-end edge, above the bottom sheet and the attribution; mirrored by logical properties. */
+/* Inline-end edge, above the SOS button and the dock (its height is published as --sheet-size); mirrored by
+   logical properties. */
 .controls {
   position: absolute;
-  inset-block-end: var(--space-8);
+  inset-block-end: calc(var(--sheet-size, 240px) + var(--size-sos) + var(--space-6));
   inset-inline-end: var(--space-3);
   display: flex;
   flex-direction: column;
@@ -25,6 +26,11 @@
   min-inline-size: var(--touch-min);
   padding-inline: 0;
   background: var(--glass-bg);
+}
+
+/* The map follows the own position: the re-center button shows it is on. */
+.following {
+  color: var(--color-accent);
 }
 
 /* MapLibre's attribution control, restyled onto the graphite ground. `:global` keeps

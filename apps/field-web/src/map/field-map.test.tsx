@@ -92,12 +92,15 @@ describe('FieldMap', () => {
     expect(JSON.stringify(map.options.attributionControl)).toContain('OpenMapTiles');
   });
 
-  it('offers the tilt toggle; the re-center button appears only after panning away', () => {
+  it('offers the tilt toggle and an always-present re-center button that shows whether the map follows', () => {
     renderMap();
     const map = engineMap();
     expect(screen.getByRole('button', { name: 'הטיית המפה' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'חזרה למיקום שלי' })).toBeNull();
+    const recenter = screen.getByRole('button', { name: 'חזרה למיקום שלי' });
+    expect(recenter.getAttribute('aria-pressed')).toBe('true');
     act(() => map.handlers.get('dragstart')?.());
-    expect(screen.getByRole('button', { name: 'חזרה למיקום שלי' })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'חזרה למיקום שלי' }).getAttribute('aria-pressed'),
+    ).toBe('false');
   });
 });

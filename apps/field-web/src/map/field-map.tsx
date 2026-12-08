@@ -153,15 +153,14 @@ export function FieldMap({ className }: { className?: string }) {
           aria-pressed={tilted}
           onClick={toggleTilt}
         />
-        {following ? null : (
-          <Button
-            variant="quiet"
-            icon={IconCurrentLocation}
-            className={styles.control}
-            aria-label={t('field-ui:map.recenter')}
-            onClick={recenter}
-          />
-        )}
+        <Button
+          variant="quiet"
+          icon={IconCurrentLocation}
+          className={[styles.control, following ? styles.following : ''].filter(Boolean).join(' ')}
+          aria-label={t('field-ui:map.recenter')}
+          aria-pressed={following}
+          onClick={recenter}
+        />
       </div>
     </div>
   );
