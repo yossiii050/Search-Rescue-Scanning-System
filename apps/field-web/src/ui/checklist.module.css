@@ -9,9 +9,11 @@
 }
 
 .item {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--space-3);
+  column-gap: var(--space-3);
+  row-gap: var(--space-2);
   min-block-size: var(--touch-min);
   padding-block: var(--space-3);
 }
@@ -69,8 +71,8 @@
   color: var(--status-warn);
 }
 
+/* The action sits on its own row under the text, so a long label never squeezes the title column. */
 .action {
-  flex: none;
-  inline-size: auto;
-  min-inline-size: var(--touch-min);
+  grid-column: 3 / -1;
+  justify-self: start;
 }

@@ -51,7 +51,7 @@ export function Checklist({ items, className }: { items: ChecklistItem[]; classN
           {item.badge !== undefined ? (
             <span className={`figNum ${styles.badge}`}>{item.badge}</span>
           ) : null}
-          {item.action}
+          {item.action ? <span className={styles.action}>{item.action}</span> : null}
         </li>
       ))}
     </ul>
