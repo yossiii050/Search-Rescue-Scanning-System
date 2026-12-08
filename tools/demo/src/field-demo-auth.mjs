@@ -115,21 +115,26 @@ export async function ensureTrainedUser({ adminToken, username, displayName, pas
 /** What a Trained field user needs for M2 (join, scan, SOS). */
 export const FIELD_CAPABILITIES = ['incidents.join', 'scan.operate', 'reports.critical.send'];
 
-export async function ensureIncidentCommander(adminToken) {
-  const password = throwawayPassword();
-  let userId = await userIdOf(COMMANDER_USERNAME);
+/**
+ * Creates or updates an Incident Commander account and returns its access token. Its password is replaced on every
+ * call; a caller that signs in on the hosted page (the live E2E) passes its own throwaway `password` and `username`.
+ */
+export async function ensureIncidentCommander(
+  adminToken,
+  {
+    username = COMMANDER_USERNAME,
+    displayName = COMMANDER_DISPLAY_NAME,
+    password = throwawayPassword(),
+  } = {},
+) {
+  let userId = await userIdOf(username);
   if (userId) {
     await completeFirstLogin(userId, password);
   } else {
-    userId = await registerUser(
-      COMMANDER_USERNAME,
-      COMMANDER_DISPLAY_NAME,
-      phoneNumber(),
-      password,
-    );
+    userId = await registerUser(username, displayName, phoneNumber(), password);
   }
 
-  const login = await passwordGrant(COMMANDER_USERNAME, password);
+  const login = await passwordGrant(username, password);
   if (login.status !== 200) {
     throw new Error('Incident Commander demo account login answered ' + login.status + '.');
   }

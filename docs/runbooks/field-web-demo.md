@@ -49,6 +49,15 @@ p50 and p95 are nearest rank (sorted samples 10 and 19 of 20): far inside the 5 
 
 Finding (OQ-152): most alerts reached the subscriber through a resync, not as the live message. Operations publishes each module's outbox with its own relay (`alerts`, `event-log`, ...), but the per-incident `operations` sequence is shared, so the log entry of an SOS (sequence n+1) can reach NATS before its alert (n). The realtime-gateway then logs "Gap on stream operations", sends `stream.resync-required.v1`, and drops the late alert as a redelivery. The C2 still shows the alert once it has reloaded the snapshot (the takeover reads the incident state), so step 16 works, but a critical alert usually costs every C2 a snapshot reload.
 
+### Live E2E (steps 14 to 18)
+
+`npm run e2e:sprint8-field -w @sar/e2e` (repository root, PowerShell; `$env:SAR_COMPOSE_ENV_FILE` set as in step 3; about one minute). It runs `tests/e2e/src/sprint8-field-live.spec.mjs` against the running stack with two browsers: the field app in WebKit with the iPhone profile (393x852) and the C2 web in Chromium. It starts its own field dev server in live mode on `http://127.0.0.1:5174` (port 5174 must be free; stop `field-serve.sh` first) with the fixture replay track instead of GNSS, and stops it at the end. Like the NFR-102 script it leaves the demo incident alone: it opens its own Exercise incident "S8-13 live E2E <time>" with its own Trained user `e2e-s8-field` and Incident Commander `e2e-s8-commander` (passwords replaced on every run, never stored), and in `after` it resolves the SOS, checks the participant out, and closes the incident, also when a step fails. Options and details: `tests/e2e/README.md`.
+
+Known gaps on the current stack, both also seen in the manual demo:
+
+- Step 15 (OQ-155): the live downlink has no collection `config`, so the phone stays "Not tracking" and sends no positions; the C2 shows the participant scanning but no marker, track, or coverage. The spec keeps that part as a fixme.
+- Steps 16 and 17 (OQ-156): the C2 web drops the live `alert.upserted.v1` and `broadcast.upserted.v1`. The takeover still comes through the OQ-152 resync, but after Acknowledge it can stay open and a broadcast recipient can stay "Pending" until the C2 page is reloaded. The spec reloads the C2 page after 10 s and reports it (`E2E_C2_STRICT_LIVE=1` fails instead).
+
 ## When something fails
 
 - Keycloak "Invalid parameter: redirect_uri": `FIELD_PUBLIC_ORIGIN` is not in the `field-web` client; run `add-field-web-client.sh`.
