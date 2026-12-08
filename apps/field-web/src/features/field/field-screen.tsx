@@ -9,12 +9,15 @@ import {
   Button,
   ExerciseBanner,
   Figure,
+  formatDistance,
+  formatScanTime,
   IconAlertTriangle,
   IconPlayerPauseFilled,
   IconPlayerPlayFilled,
   Toast,
 } from '../../ui';
 import { flowPath } from '../onboarding';
+import { CheckOutControls } from '../checkout';
 import { CriticalActions, SosStrip } from '../critical-actions';
 import { ReadinessBanner } from '../readiness';
 import styles from './field-screen.module.css';
@@ -28,22 +31,6 @@ function useCoreNow(core: FieldCore): number {
     return () => clearInterval(id);
   }, [core]);
   return now;
-}
-
-/** `1:24:36` (hours without a leading zero, like the baseline B hero figure). */
-export function formatScanTime(ms: number): string {
-  const totalSeconds = Math.floor(ms / 1000);
-  const hours = Math.floor(totalSeconds / 3600);
-  const minutes = Math.floor((totalSeconds % 3600) / 60);
-  const seconds = totalSeconds % 60;
-  const two = (value: number) => String(value).padStart(2, '0');
-  return `${hours}:${two(minutes)}:${two(seconds)}`;
-}
-
-/** Meters under a kilometer, then kilometers with two decimals (`3.82 km`). */
-export function formatDistance(meters: number): { value: string; unit: string } {
-  if (meters < 1000) return { value: String(Math.round(meters)), unit: 'm' };
-  return { value: (meters / 1000).toFixed(2), unit: 'km' };
 }
 
 /**
@@ -61,7 +48,6 @@ export function FieldScreen() {
   const navigate = useNavigate();
   const now = useCoreNow(core);
   const [expanded, setExpanded] = useState(false);
-  const [confirmingCheckOut, setConfirmingCheckOut] = useState(false);
   const [actionBusy, setActionBusy] = useState(false);
   const [actionFailed, setActionFailed] = useState(false);
 
@@ -181,27 +167,7 @@ export function FieldScreen() {
               )}
             </section>
             <section className={styles.detailBlock}>
-              {checkOut.status === 'pending' ? (
-                <p className={styles.detailMuted} role="status">
-                  {t('field-ui:field.checkOutPending')}
-                </p>
-              ) : confirmingCheckOut ? (
-                <>
-                  <p className={styles.detailText}>{t('field-ui:field.checkOutExplain')}</p>
-                  <div className={styles.checkOutRow}>
-                    <Button variant="danger" onClick={() => void core.checkOut()}>
-                      {t('field-ui:field.checkOutConfirm')}
-                    </Button>
-                    <Button variant="quiet" onClick={() => setConfirmingCheckOut(false)}>
-                      {t('field-ui:field.checkOutCancel')}
-                    </Button>
-                  </div>
-                </>
-              ) : (
-                <Button variant="danger-ghost" onClick={() => setConfirmingCheckOut(true)}>
-                  {t('field-ui:field.checkOut')}
-                </Button>
-              )}
+              <CheckOutControls />
             </section>
           </div>
         }

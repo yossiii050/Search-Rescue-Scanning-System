@@ -1,7 +1,8 @@
 import { lazy, Suspense, type ReactElement } from 'react';
 import { Navigate, Route, Routes } from 'react-router';
 import { IncidentsScreen, JoinScreen, SignInScreen, WaitingScreen } from '../features/onboarding';
-import { CriticalActions } from '../features/critical-actions';
+import { CheckedOutScreen } from '../features/checkout';
+import { DisconnectedScreen } from '../features/messages';
 import { ReadinessScreen } from '../features/readiness';
 import { FieldScreen } from '../features/field';
 import { AppFrame } from './app-frame';
@@ -32,13 +33,8 @@ const SCREEN_ELEMENTS: Partial<Record<ScreenId, ReactElement>> = {
   waiting: <WaitingScreen />,
   readiness: <ReadinessScreen />,
   field: <FieldScreen />,
-  // S8-26 builds the real disconnected screen; critical actions already work there (FR-806 AC 2).
-  disconnected: (
-    <>
-      <PlaceholderScreen id="disconnected" />
-      <CriticalActions />
-    </>
-  ),
+  disconnected: <DisconnectedScreen />,
+  checkedOut: <CheckedOutScreen />,
 };
 
 /** The routes of every screen of the field app (the router itself is created by the caller). */

@@ -7,6 +7,7 @@ export { Checkbox } from './checkbox';
 export { Checklist, type ChecklistItem, type ChecklistItemState } from './checklist';
 export { ExerciseBanner } from './exercise-banner';
 export { Figure } from './figure';
+export { formatDistance, formatScanTime } from './format';
 export { FullScreenMessage } from './full-screen-message';
 export { HoldToConfirm } from './hold-to-confirm';
 export { Icon, type IconGlyph } from './icon';

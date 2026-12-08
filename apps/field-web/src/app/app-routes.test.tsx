@@ -6,13 +6,9 @@ import { SCREENS } from './screens';
 const TITLES = {
   he: {
     criticalMessage: 'הודעה קריטית',
-    disconnected: 'נותקת מהאירוע',
-    checkedOut: 'יצאת מהאירוע',
   },
   en: {
     criticalMessage: 'Critical message',
-    disconnected: 'Disconnected from the incident',
-    checkedOut: 'Checked out',
   },
 } as const;
 

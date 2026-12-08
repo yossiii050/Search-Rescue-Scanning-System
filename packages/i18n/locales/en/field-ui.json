@@ -81,7 +81,42 @@
     "checkOutExplain": "Collection stops and command gets a check-out notice.",
     "checkOutConfirm": "Confirm check out",
     "checkOutCancel": "Cancel",
-    "checkOutPending": "Check-out sent. Waiting for command to confirm…"
+    "checkOutPending": "Check-out sent. Waiting for command to confirm…",
+    "checkOutFailed": "The check-out was not sent. Try again.",
+    "outcomeLabel": "How did the task end? (optional)",
+    "outcomeNone": "No report"
+  },
+  "messages": {
+    "ack": "Acknowledge",
+    "queue": "{{index}} / {{total}}",
+    "receivedAt": "Received {{time}}",
+    "unknownBody": "Command sent a message this version of the app does not recognize. Follow command's instructions.",
+    "resolved": "{{event}} — {{cause}}",
+    "toastDismiss": "Dismiss update"
+  },
+  "disconnected": {
+    "body": {
+      "incident-disconnect": "Command disconnected this incident. Your participation has ended.",
+      "participation-removed": "Command ended your participation in this incident.",
+      "user-blocked": "Your account is blocked. Contact command."
+    },
+    "at": "At {{time}}",
+    "dataRemoved": "Incident data was removed from this phone.",
+    "safetyNote": "Safety tracking keeps sending your location to command until you check out.",
+    "sosNote": "The SOS button still works on this screen."
+  },
+  "checkedOut": {
+    "title": "Checked out",
+    "titleCancelled": "Request cancelled",
+    "thanks": "Thank you for taking part in the search.",
+    "cancelledBody": "Your join request was cancelled before assignment. No scan data was collected.",
+    "confirmedAt": "Confirmed at {{time}}",
+    "scanTime": "Scan time",
+    "distance": "Distance",
+    "outcome": "Task status",
+    "allDataSent": "All data was sent to command.",
+    "unsent": "{{count}} reports are still on this phone, waiting to upload.",
+    "finish": "Done"
   },
   "critical": {
     "open": "SOS – emergency actions",

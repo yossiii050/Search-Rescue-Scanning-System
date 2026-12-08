@@ -1245,7 +1245,42 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "checkOutExplain": "Collection stops and command gets a check-out notice.",
         "checkOutConfirm": "Confirm check out",
         "checkOutCancel": "Cancel",
-        "checkOutPending": "Check-out sent. Waiting for command to confirm…"
+        "checkOutPending": "Check-out sent. Waiting for command to confirm…",
+        "checkOutFailed": "The check-out was not sent. Try again.",
+        "outcomeLabel": "How did the task end? (optional)",
+        "outcomeNone": "No report"
+      },
+      "messages": {
+        "ack": "Acknowledge",
+        "queue": "{{index}} / {{total}}",
+        "receivedAt": "Received {{time}}",
+        "unknownBody": "Command sent a message this version of the app does not recognize. Follow command's instructions.",
+        "resolved": "{{event}} — {{cause}}",
+        "toastDismiss": "Dismiss update"
+      },
+      "disconnected": {
+        "body": {
+          "incident-disconnect": "Command disconnected this incident. Your participation has ended.",
+          "participation-removed": "Command ended your participation in this incident.",
+          "user-blocked": "Your account is blocked. Contact command."
+        },
+        "at": "At {{time}}",
+        "dataRemoved": "Incident data was removed from this phone.",
+        "safetyNote": "Safety tracking keeps sending your location to command until you check out.",
+        "sosNote": "The SOS button still works on this screen."
+      },
+      "checkedOut": {
+        "title": "Checked out",
+        "titleCancelled": "Request cancelled",
+        "thanks": "Thank you for taking part in the search.",
+        "cancelledBody": "Your join request was cancelled before assignment. No scan data was collected.",
+        "confirmedAt": "Confirmed at {{time}}",
+        "scanTime": "Scan time",
+        "distance": "Distance",
+        "outcome": "Task status",
+        "allDataSent": "All data was sent to command.",
+        "unsent": "{{count}} reports are still on this phone, waiting to upload.",
+        "finish": "Done"
       },
       "critical": {
         "open": "SOS – emergency actions",
@@ -3073,7 +3108,42 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "checkOutExplain": "האיסוף ייפסק והחמ״ל יקבל הודעת יציאה.",
         "checkOutConfirm": "אישור יציאה",
         "checkOutCancel": "ביטול",
-        "checkOutPending": "הודעת היציאה נשלחה. ממתינים לאישור החמ״ל…"
+        "checkOutPending": "הודעת היציאה נשלחה. ממתינים לאישור החמ״ל…",
+        "checkOutFailed": "הודעת היציאה לא נשלחה. נסו שוב.",
+        "outcomeLabel": "איך הסתיימה המשימה? (רשות)",
+        "outcomeNone": "בלי דיווח"
+      },
+      "messages": {
+        "ack": "אישור קבלה",
+        "queue": "{{index}} / {{total}}",
+        "receivedAt": "התקבלה {{time}}",
+        "unknownBody": "התקבלה הודעה מהחמ״ל שהגרסה הזו של האפליקציה לא מכירה. פעלו לפי הנחיות החמ״ל.",
+        "resolved": "{{event}} — {{cause}}",
+        "toastDismiss": "סגירת העדכון"
+      },
+      "disconnected": {
+        "body": {
+          "incident-disconnect": "החמ״ל ניתק את האירוע הזה. ההשתתפות שלך הסתיימה.",
+          "participation-removed": "החמ״ל סיים את ההשתתפות שלך באירוע.",
+          "user-blocked": "החשבון שלך נחסם. פנו לחמ״ל לבירור."
+        },
+        "at": "בשעה {{time}}",
+        "dataRemoved": "נתוני האירוע הוסרו מהטלפון.",
+        "safetyNote": "מעקב הבטיחות ממשיך לשלוח את המיקום שלך לחמ״ל עד היציאה.",
+        "sosNote": "לחצן ה-SOS ממשיך לפעול במסך הזה."
+      },
+      "checkedOut": {
+        "title": "יצאת מהאירוע",
+        "titleCancelled": "הבקשה בוטלה",
+        "thanks": "תודה על ההשתתפות בחיפוש.",
+        "cancelledBody": "בקשת ההצטרפות בוטלה לפני שיבוץ. לא נאספו נתוני סריקה.",
+        "confirmedAt": "אושר בשעה {{time}}",
+        "scanTime": "זמן סריקה",
+        "distance": "מרחק",
+        "outcome": "סטטוס המשימה",
+        "allDataSent": "כל הנתונים נשלחו לחמ״ל.",
+        "unsent": "{{count}} דיווחים עדיין בטלפון וממתינים לשליחה.",
+        "finish": "סיום"
       },
       "critical": {
         "open": "SOS – פעולות חירום",

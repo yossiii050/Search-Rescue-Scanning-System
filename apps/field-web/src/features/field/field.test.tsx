@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createLoopbackCore, createMemoryDevice, demoFixture, type FieldCore } from '../../core';
 import { renderApp } from '../../test/render-app';
-import { formatDistance, formatScanTime } from './field-screen';
+import { formatDistance, formatScanTime } from '../../ui';
 
 // jsdom has no WebGL: the field screen is tested around a stub map (the map has its own tests).
 vi.mock('../../map', () => ({ FieldMap: () => <div data-testid="map" /> }));
