@@ -145,6 +145,12 @@ export async function userIdOf(username) {
   return users[0]?.id;
 }
 
+/** True while the user still has to choose a password (the seeded administrator before its first login). */
+export async function firstLoginPending(userId) {
+  const user = await (await admin('GET', `/users/${userId}`)).json();
+  return (user.requiredActions ?? []).includes('UPDATE_PASSWORD');
+}
+
 /** What the new administrator does at the first login: chooses a permanent password (the update-password action is cleared). */
 export async function completeFirstLogin(userId, password) {
   const current = await (await admin('GET', `/users/${userId}`)).json();

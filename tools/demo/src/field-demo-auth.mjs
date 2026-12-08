@@ -2,6 +2,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import {
   apiAs,
   completeFirstLogin,
+  firstLoginPending,
   passwordGrant,
   registerUser,
   seededAdmin,
@@ -24,10 +25,20 @@ export async function getSeededAdminToken() {
       'Seeded SAR administrator ' + seededAdmin.username + ' was not found in Keycloak.',
     );
   }
-  await completeFirstLogin(adminId, seededAdmin.password);
-  const login = await passwordGrant(seededAdmin.username, seededAdmin.password);
+  // The live stack's administrator may have chosen their own password: never reset it after the first login.
+  let login = await passwordGrant(seededAdmin.username, seededAdmin.password);
+  if (login.status !== 200 && (await firstLoginPending(adminId))) {
+    await completeFirstLogin(adminId, seededAdmin.password);
+    login = await passwordGrant(seededAdmin.username, seededAdmin.password);
+  }
   if (login.status !== 200) {
-    throw new Error('Seeded SAR administrator login answered ' + login.status + '.');
+    throw new Error(
+      'Seeded SAR administrator login answered ' +
+        login.status +
+        ': set SAR_ADMIN_PASSWORD to the password of ' +
+        seededAdmin.username +
+        '.',
+    );
   }
   return login.body.access_token;
 }

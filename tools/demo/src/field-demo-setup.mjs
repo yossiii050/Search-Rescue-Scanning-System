@@ -35,7 +35,10 @@ const { accessToken: fieldToken } = await ensureTrainedUser({
 
 let incident = await findOpenIncident(
   adminCall,
-  (item) => item.name === FIELD_DEMO_INCIDENT_NAME && item.mode === 'exercise',
+  (item) =>
+    item.name === FIELD_DEMO_INCIDENT_NAME &&
+    item.mode === 'exercise' &&
+    item.subStatus !== 'demobilizing',
 );
 if (!incident) {
   const created = await adminCall('POST', '/v1/incidents', {
