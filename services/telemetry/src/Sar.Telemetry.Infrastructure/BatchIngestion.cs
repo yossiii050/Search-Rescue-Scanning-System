@@ -128,7 +128,7 @@ internal sealed class BatchIngestion(TelemetryDbContext db, IOptions<IngestionOp
             DuplicateCount = duplicates,
             Rejected = rejected.OrderBy(r => r.Seq).ToList(),
             ServerTime = receivedAt,
-            Downlink = DownlinkResponse.Create(participation, incident, []),
+            Downlink = DownlinkResponse.Create(participation, incident, settings, []),
         };
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
