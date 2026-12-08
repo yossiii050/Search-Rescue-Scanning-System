@@ -13,8 +13,6 @@ export const keycloakUrl = (process.env.SAR_KEYCLOAK_URL ?? 'http://localhost:80
 );
 const adminUser = process.env.KEYCLOAK_ADMIN ?? 'admin';
 const adminPassword = process.env.KEYCLOAK_ADMIN_PASSWORD ?? 'admin_dev_password';
-/** The Keycloak admin account of the development stack (deploy/compose/.env). */
-export const keycloakAdmin = { username: adminUser, password: adminPassword };
 export const seededAdmin = {
   username: process.env.SAR_ADMIN_USERNAME ?? 'sar-admin',
   password: process.env.SAR_ADMIN_PASSWORD ?? 'Admin-Final-Pass-1',

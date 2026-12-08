@@ -50,32 +50,6 @@ node tools/demo/src/demo.mjs pause 4                   # step 7: pause one searc
 
 `node tools/demo/src/sprint6-demo.mjs` (or `npm run sprint6-demo -w @sar/demo`) runs demo steps 2 to 11 of Sprint 6 (docs/backlog/sprint-06.md section 5) at the API level against the stack of `docker compose --profile full up`: it starts the scenario `scenarios/sprint-06.json` (8 simulated searchers: 2 TL-qualified with one `medical`, 3 trained, 3 casual; the simulated field accepts invitations and assignments and reports a partial outcome after 40 s; searcher 5 is checked out while it works on a task), approves two Casual searchers and rejects one, creates the teams Alpha and Bravo with leaders and invitations, draws an area task partly outside the search area, assigns it to Alpha and waits for in progress and a coverage %, has an independent searcher reject a task (a second run with rejection probability 1), checks the partial outcome and closes the task, removes a searcher and marks it accounted for, releases another, sees "assignee left", checks out Alpha's leader and sets Alpha to supervised by C2, and ends the search. Each step asserts its result; the same flow is the end-to-end test `npm run e2e:sprint6 -w @sar/e2e`, which also checks the event log types (FR-902). Both need a Keycloak (users are provisioned through the admin API, as in the Sprint 4 and 5 demos).
 
-## Live field demo preparation (S8-13)
-
-`node tools/demo/src/field-demo.mjs` (or `npm run field-demo -w @sar/demo`) prepares the live part of the Sprint 8 demo (docs/backlog/sprint-08.md section 5, steps 14 to 18: the field web app on the phone against the real backend) on the running stack (`docker compose -f deploy/compose/compose.yaml --profile full up -d --build --wait`). It only prepares; the steps themselves are done by hand on the phone and in the C2 ([docs/runbooks/field-web-demo.md](../../docs/runbooks/field-web-demo.md), S8-07). It does not use the join endpoint (`POST /v1/incidents/{id}/participations`, ICD-004 section 1.21): the phone joins.
-
-```bash
-node --env-file=deploy/compose/.env tools/demo/src/field-demo.mjs --lat 31.935 --lon 34.945 --radius 800   # where you will walk
-node tools/demo/src/field-demo.mjs --dry-run           # print the HTTP calls of a first run; nothing is sent
-node tools/demo/src/field-demo.mjs --reset             # undo (see below); --reset --dry-run prints its calls
-```
-
-What it creates, only through public APIs and the development Keycloak admin API (as the Sprint 4 to 6 demos do in `auth.mjs`; no database access):
-
-| Item                    | How                                                                                                                                                                                                                                                                |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `field-demo-controller` | Keycloak account (display name, phone), provisioned by its first `/v1/me`, role Exercise Controller given by the seeded administrator (`PUT /v1/users/{id}/roles`, ICD-005). The Product Owner signs in with it in the C2 for SOS and the broadcast (steps 16, 17) |
-| `field-demo`            | Keycloak account for the phone, provisioned the same way, qualification `trained` (`PUT /v1/users/{id}/qualifications`, ADR-0013), the same call as the C2 administration screen of step 14                                                                        |
-| The incident            | `POST /v1/incidents` in mode `exercise` by the controller (name "Exercise – Ben Shemen forest" by default), then a circular search area (`PUT /v1/incidents/{id}/search-area`). An open incident that is not demobilizing accepts joins (ICD-004 section 1.21)     |
-
-At the end it prints what to type and open next: the incident name, the C2 link, and both logins. Both accounts share one password: `SAR_FIELD_DEMO_PASSWORD` if set (at least 8 characters), otherwise a generated one that is easy to type on a phone (`sar-xxxx-xxxx`), kept for later runs.
-
-- **Re-runs reuse.** The ids and the password are saved in `tools/demo/.field-demo.json` (git-ignored). A second run creates nothing: it sets the same password on the existing accounts, skips a role or qualification that is already there (a user that is already Trained or TL-qualified is not changed), and reuses the incident while it accepts joins (a different `--radius` updates its search area; a different center is only reported, the center cannot change: run `--reset` first). A closed or demobilizing incident is replaced by a new one. A state saved for another `SAR_EDGE_URL` is not reused.
-- **`--reset`** closes the incident this command opened (outcome `exercise`; with an override and a reason when participants are still active, FR-213) and removes the role and the qualification that this command granted, nothing else. The two accounts stay, because identity has no user deletion (OQ-134); the next run reuses them.
-- **Why not the simulator client of the Sprint 7 demo.** The Sprint 7 demo (`demo.mjs scenario scenarios/sprint-07.json`) opens its incident with the `simulator` client (client credentials). That client cannot read an incident, set the search area, or close it, and it is not a person who can sign in to the C2, so this command uses an Exercise Controller user instead (OQ-134). The two commands are independent: `demo.mjs` keeps its incident in `.last-run.json`, this one in `.field-demo.json`. Before the demo, check the phone user out of any other incident; a join is refused while it has an active participation (the command warns).
-
-`SAR_EDGE_URL`, `SAR_C2_URL`, `SAR_KEYCLOAK_URL`, `KEYCLOAK_ADMIN`, `KEYCLOAK_ADMIN_PASSWORD`, `SAR_ADMIN_USERNAME`, and `SAR_ADMIN_PASSWORD` are those of the earlier demos (development defaults, the same names as `deploy/compose/.env.example`). `SAR_FIELD_URL`, if set, is printed as the address of the field app. The unit tests (`npm test -w @sar/demo`) run the flow against an in-memory fake of the APIs (`src/field-demo-fake.mjs`, also used by `--dry-run`); a live run against Compose is manual.
-
 ## Smoke test (S2-20 AC 2)
 
 ```bash
