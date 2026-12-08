@@ -102,7 +102,7 @@
 
 /* The SOS button floats above the collapsed dock (§4.4). */
 .sos {
-  --sos-offset: calc(var(--space-12) * 5);
+  --sos-offset: calc(var(--sheet-size, 240px) - var(--safe-bottom) + var(--space-3));
 }
 
 /* The primary action and the visible exit share one row, so the dock keeps its height. */

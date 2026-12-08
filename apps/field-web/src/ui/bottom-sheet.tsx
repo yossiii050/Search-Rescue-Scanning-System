@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import styles from './bottom-sheet.module.css';
 
 /**
@@ -22,8 +22,27 @@ export function BottomSheet({
   className?: string;
 }) {
   const classes = [styles.sheet, className].filter(Boolean).join(' ');
+  const sheetRef = useRef<HTMLElement>(null);
+
+  // Floating controls (SOS, report a finding) sit above the dock, whatever its current height is, so they
+  // never cover its content: the dock publishes its height as `--sheet-size` on the document root.
+  useEffect(() => {
+    const element = sheetRef.current;
+    if (!element) return undefined;
+    const root = document.documentElement;
+    const publish = () => root.style.setProperty('--sheet-size', `${element.offsetHeight}px`);
+    publish();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(publish);
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty('--sheet-size');
+    };
+  }, []);
+
   return (
-    <section className={classes} data-expanded={expanded}>
+    <section ref={sheetRef} className={classes} data-expanded={expanded}>
       <button
         type="button"
         className={styles.grip}
