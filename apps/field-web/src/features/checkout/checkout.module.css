@@ -33,6 +33,7 @@
 }
 
 .option {
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -44,8 +45,7 @@
 /* The native radio stays for keyboard and screen readers; the drawn mark carries the look. */
 .radio {
   position: absolute;
-  inline-size: 1px;
-  block-size: 1px;
+  inset: 0;
   opacity: 0;
 }
 
