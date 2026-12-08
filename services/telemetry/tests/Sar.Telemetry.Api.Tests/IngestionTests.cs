@@ -80,6 +80,14 @@ public sealed class IngestionTests(InfrastructureFixture infra)
         Assert.Equal(0, body.GetProperty("rejected").GetArrayLength());
         Assert.Equal("scanning", body.GetProperty("downlink").GetProperty("collection").GetProperty("mode").GetString());
         Assert.Equal(0, body.GetProperty("downlink").GetProperty("messages").GetArrayLength());
+        // OQ-155: the collection config (the incident settings of TestEvents.Incident) and the incident version.
+        Assert.Equal(1, body.GetProperty("downlink").GetProperty("configVersion").GetInt64());
+        var config = body.GetProperty("downlink").GetProperty("config");
+        Assert.Equal(2, config.GetProperty("samplingIntervalSec").GetDouble());
+        Assert.Equal(5, config.GetProperty("uploadIntervalSec").GetDouble());
+        Assert.Equal(20, config.GetProperty("lowAccuracyThresholdM").GetDouble());
+        Assert.Equal(20, config.GetProperty("lowBatteryPct").GetDouble());
+        Assert.Equal(10, config.GetProperty("criticalBatteryPct").GetDouble());
 
         // The data is committed by the time the 200 arrives: both times are stored (FR-502 AC 3), and so is the event (outbox).
         var rows = await StoredAsync(factory, participation);

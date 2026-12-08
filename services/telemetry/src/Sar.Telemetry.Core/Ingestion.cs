@@ -172,15 +172,35 @@ public interface IDownlinkStore
 /// <summary>Builds the <c>Downlink</c> object of batch and pull responses (ICD-001 section 4.1).</summary>
 public static class DownlinkResponse
 {
-    public static Downlink Create(ParticipationReadModel participation, IncidentReadModel? incident, IReadOnlyList<DownlinkMessage> messages)
+    /// <summary>
+    /// The downlink with the field settings of the incident (NFR-402), or <paramref name="defaults"/> while <c>telemetry</c> does not know the
+    /// incident yet. <c>config</c> is sent in every response (ICD-001 v0.4 section 4.1, OQ-155): the request does not say which version the
+    /// device holds, so a lost response, a reinstall, or a pull without <c>afterSeq</c> must still bring it. <c>configVersion</c> is the version of
+    /// the incident (0 for the defaults), which changes whenever its settings change.
+    /// </summary>
+    public static Downlink Create(
+        ParticipationReadModel participation,
+        IncidentReadModel? incident,
+        IncidentTelemetrySettings defaults,
+        IReadOnlyList<DownlinkMessage> messages)
     {
         ArgumentNullException.ThrowIfNull(participation);
+        ArgumentNullException.ThrowIfNull(defaults);
         ArgumentNullException.ThrowIfNull(messages);
+        var settings = incident?.Settings ?? defaults;
         return new Downlink
         {
             Messages = messages,
             Collection = new DownlinkCollection { Mode = ReportScreening.CollectionMode(participation) },
-            ConfigVersion = incident?.Version ?? 0, // interim: the version of the incident settings; per-participation field settings come with the field app (ICD-001 section 4.1)
+            ConfigVersion = incident?.Version ?? 0,
+            Config = new DownlinkConfig
+            {
+                SamplingIntervalSec = settings.SamplingIntervalSec,
+                UploadIntervalSec = settings.UploadIntervalSec,
+                LowAccuracyThresholdM = settings.LowAccuracyThresholdM,
+                LowBatteryPct = settings.LowBatteryPct,
+                CriticalBatteryPct = settings.CriticalBatteryPct,
+            },
         };
     }
 }
