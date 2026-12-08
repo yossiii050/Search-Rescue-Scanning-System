@@ -16,6 +16,39 @@ The interim web field client (`apps/field-web`, ADR-0026) on the Product Owner's
 3. iPhone: open the URL in Safari, Share, **Add to Home Screen**, open the app from the icon (the lifebuoy, "קו חיים"). Register or sign in on the Keycloak page; the app greets you by name from `/v1/me`.
 4. Run the steps of §5. Differences from the §5 text: there is no EXERCISE strip (OQ-095); for M2 the user needs the Trained qualification (C2 administration) and the C2 at `https://<host>/` in a desktop browser.
 
+## M2 live demo (steps 14 to 18)
+
+Needs "Once per PC" (the three `tailscale serve` ports) and the sprint checkout.
+
+1. Stack: `deploy/compose/.env` has `FIELD_PUBLIC_ORIGIN=https://<host>:8446` and the edge and C2 origins of "Once per PC". In `deploy/compose`: `docker compose -p sar --profile full up -d --build --wait`; every container is healthy (`docker compose -p sar ps`).
+2. Keycloak on an existing `keycloak-db` volume (the realm is not imported again): Git Bash, repository root, `MSYS_NO_PATHCONV=1 deploy/keycloak/scripts/add-field-web-client.sh`, and `deploy/keycloak/scripts/add-c2-origin.sh` when the C2 origin changed. `MSYS_NO_PATHCONV=1` keeps Git Bash from rewriting the `/opt/keycloak/...` path that the script passes to `docker compose exec`. Check the issuer as in "Each demo" step 1.
+3. Demo data: `npm run field-demo-setup -w @sar/demo` (repository root; set `SAR_COMPOSE_ENV_FILE` to the Compose `.env` when it is not in this checkout). Safe to repeat: it creates or updates the Keycloak user `field-demo` ("Sprint 8 field demo", the Trained qualification only), the open Exercise incident "Sprint 8 live field demo" (800 m circle search area, one area-scan task in the queue, unassigned: OQ-151), and the Incident Commander account `field-demo-commander` that the script itself uses (its password is replaced on every run and never stored). It prints the incident, its C2 URL, the username, and where the password is: generated once into `%LOCALAPPDATA%\SAR\field-demo-password.txt` (outside the repository; `SAR_FIELD_DEMO_PASSWORD` or `SAR_FIELD_DEMO_PASSWORD_FILE` override it). The password itself is never printed. Sign in to the C2 with your own administrator or Incident Commander account.
+4. Field app: `scripts/field-serve.sh --live` (Git Bash, repository root): the backend through the edge gateway, Keycloak sign-in, the phone's GNSS. If port 8446 is not served yet: `tailscale serve --bg --https=8446 http://127.0.0.1:5174` (tailnet only; never `tailscale funnel`). `tailscale serve status` lists 443, 8443 and 8446, each "(tailnet only)".
+5. iPhone: open `https://<host>:8446/` (or the Home Screen icon) and sign in as `field-demo`. C2: in a desktop browser on the tailnet, open the incident URL that step 3 printed.
+6. The steps of §5:
+   - 14: the incident list comes from the backend; join "Sprint 8 live field demo". The C2 participant list shows "Sprint 8 field demo", not marked simulated.
+   - 15: Start scan and walk outdoors: the C2 map shows the marker, the track, and the coverage.
+   - 16: hold SOS: within 5 s the C2 shows the red takeover with sound (NFR-102 below). Acknowledge it, then resolve it in the C2: the phone's SOS strip clears.
+   - 17: in the C2, send a critical broadcast to all, "test message": the phone shows it full screen; after Acknowledge the C2 recipient list shows it acknowledged.
+   - 18: check out on the phone: the C2 shows the participant checked out; the phone shows the confirmed summary.
+7. Next demo: step 3 reuses the incident while it is open. Close it in the C2 first to start from an empty one.
+
+### NFR-102 (SOS to C2)
+
+`npm run measure:sos-latency -w @sar/demo` (same environment as step 3; `SOS_LATENCY_SAMPLES`, default 20; `SOS_LATENCY_DEBUG=1` logs every hub message). It does not touch the demo incident or the demo user: each run opens its own Exercise incident "S8-13 NFR-102 measurement <time>" and uses its own Trained probe user `field-demo-nfr102` (password replaced on every run, never stored); it resolves every SOS, checks the probe out, and closes the incident.
+
+- Path: the probe's bearer token → the edge gateway at `https://<host>:8443` (Tailscale Serve, as the phone) → `POST /v1/telemetry/priority-events` (`type: sos`) → `telemetry` → `operations` (alert) → `realtime-gateway` → `/hubs/c2` over WebSockets, subscribed with `subscribeIncident` like the C2 web app, with an Incident Commander token.
+- Start: just before the HTTP request. End: the subscriber holds the alert (matched by `sourceEventId`), from the live `alert.upserted.v1`, or, as the C2 does after a sequence gap or `stream.resync-required.v1`, from the operations snapshot it reloads. Each SOS is resolved before the next (an open SOS would absorb the next one).
+- Not measured: the press-and-hold on the phone, the phone's radio and tailnet hop, and the C2 rendering. Step 16 checks those by eye (OQ-150).
+
+| Measured (UTC) | Environment | Runs | p50 | p95 | max | Delivered |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-08 00:29 | Product Owner's Windows PC, Compose project `sar` (`full` profile, built from the sprint-08 code); the script on the same PC, through Tailscale Serve | 20 | 245 ms | 507 ms | 538 ms | 3 live, 17 snapshot after resync |
+
+p50 and p95 are nearest rank (sorted samples 10 and 19 of 20): far inside the 5 s of §5 step 16.
+
+Finding (OQ-152): most alerts reached the subscriber through a resync, not as the live message. Operations publishes each module's outbox with its own relay (`alerts`, `event-log`, ...), but the per-incident `operations` sequence is shared, so the log entry of an SOS (sequence n+1) can reach NATS before its alert (n). The realtime-gateway then logs "Gap on stream operations", sends `stream.resync-required.v1`, and drops the late alert as a redelivery. The C2 still shows the alert once it has reloaded the snapshot (the takeover reads the incident state), so step 16 works, but a critical alert usually costs every C2 a snapshot reload.
+
 ## When something fails
 
 - Keycloak "Invalid parameter: redirect_uri": `FIELD_PUBLIC_ORIGIN` is not in the `field-web` client; run `add-field-web-client.sh`.

@@ -3,6 +3,7 @@
 // `field-test` client allows the password grant, and the Keycloak admin account is a development default.
 import { createHash, randomBytes } from 'node:crypto';
 import { edgeUrl } from './client.mjs';
+import './runtime-env.mjs';
 
 /** Keycloak through the edge gateway: the issuer of the tokens is the public origin (S4-11). */
 export const oidcUrl = `${edgeUrl}/auth/realms/sar/protocol/openid-connect`;
