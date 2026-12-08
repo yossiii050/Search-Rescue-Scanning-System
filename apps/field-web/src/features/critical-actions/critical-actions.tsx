@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react';
+﻿import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CRITICAL_ACTION_TYPES, fieldCodeKey, type CriticalActionType } from '../../core';
 import { useCore, useOutbox, useParticipation } from '../../core/react';
@@ -20,14 +20,45 @@ export function CriticalActions({ className }: { className?: string }) {
   const outbox = useOutbox();
   const [open, setOpen] = useState(false);
   const [sendFailed, setSendFailed] = useState(false);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const sosRef = useRef<HTMLButtonElement>(null);
 
+  // A modal dialog: initial focus inside, Tab trapped, Escape closes,
+  // focus restored to the SOS launcher on close.
   useEffect(() => {
-    if (!open) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false);
+    if (!open) return undefined;
+    const panel = panelRef.current;
+    const launcher = sosRef.current;
+    panel?.focus();
+    function onKeyDown(event: globalThis.KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setOpen(false);
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const focusable = panelRef.current?.querySelectorAll<HTMLElement>(
+        'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+      );
+      if (!focusable || focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (!first || !last) return;
+      if (
+        event.shiftKey &&
+        (document.activeElement === first || document.activeElement === panel)
+      ) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+    panel?.addEventListener('keydown', onKeyDown);
+    return () => {
+      panel?.removeEventListener('keydown', onKeyDown);
+      launcher?.focus();
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
   }, [open]);
 
   if (!criticalAllowed(participation)) return null;
@@ -41,6 +72,7 @@ export function CriticalActions({ className }: { className?: string }) {
   return (
     <>
       <button
+        ref={sosRef}
         type="button"
         className={[styles.sosButton, className].filter(Boolean).join(' ')}
         aria-label={t('field-ui:critical.open')}
@@ -53,6 +85,8 @@ export function CriticalActions({ className }: { className?: string }) {
       {open ? (
         <div className={styles.overlay}>
           <div
+            ref={panelRef}
+            tabIndex={-1}
             className={styles.panel}
             role="dialog"
             aria-modal="true"

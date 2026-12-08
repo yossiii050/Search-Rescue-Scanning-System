@@ -5,8 +5,8 @@
   z-index: var(--z-banner);
   inset-inline-end: calc(var(--safe-inline-end) + var(--space-4));
   inset-block-end: calc(var(--safe-bottom) + var(--sos-offset, var(--space-4)));
-  inline-size: 64px;
-  block-size: 64px;
+  inline-size: var(--size-sos);
+  block-size: var(--size-sos);
   border: 1px solid var(--line-critical);
   border-radius: var(--radius-round);
   background: var(--color-sos);

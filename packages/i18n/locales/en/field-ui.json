@@ -102,6 +102,7 @@
     "falseAlarmConfirm": "Confirm cancellation",
     "falseAlarmKeep": "Keep the event",
     "falseAlarmPending": "The cancellation was sent to command.",
+    "cancelFailed": "The cancellation could not be sent. Try again.",
     "strip": {
       "sending": "SOS sent…",
       "delivered": "SOS sent · delivered {{time}}"

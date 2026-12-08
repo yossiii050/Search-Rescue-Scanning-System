@@ -1266,6 +1266,7 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "falseAlarmConfirm": "Confirm cancellation",
         "falseAlarmKeep": "Keep the event",
         "falseAlarmPending": "The cancellation was sent to command.",
+        "cancelFailed": "The cancellation could not be sent. Try again.",
         "strip": {
           "sending": "SOS sent…",
           "delivered": "SOS sent · delivered {{time}}"
@@ -3093,6 +3094,7 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "falseAlarmConfirm": "אישור הביטול",
         "falseAlarmKeep": "השארת האירוע",
         "falseAlarmPending": "הודעת הביטול נשלחה לחמ״ל.",
+        "cancelFailed": "שליחת הביטול נכשלה. נסו שוב.",
         "strip": {
           "sending": "SOS נשלח…",
           "delivered": "SOS נשלח · נמסר {{time}}"

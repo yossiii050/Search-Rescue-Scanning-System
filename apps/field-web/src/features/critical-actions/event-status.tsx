@@ -13,6 +13,7 @@ export function EventStatus({ event }: { event: PriorityEventView }) {
   const [text, setText] = useState('');
   const [confirmingCancel, setConfirmingCancel] = useState(false);
   const [addFailed, setAddFailed] = useState(false);
+  const [cancelFailed, setCancelFailed] = useState(false);
 
   const delivery =
     event.delivery === 'delivered' && event.deliveredAt
@@ -27,6 +28,11 @@ export function EventStatus({ event }: { event: PriorityEventView }) {
     const result = core.addPriorityText(event.eventId, trimmed);
     setAddFailed(!result.ok);
     if (result.ok) setText('');
+  };
+
+  const cancelAsFalseAlarm = async () => {
+    const result = await core.cancelAsFalseAlarm(event.eventId);
+    setCancelFailed(!result.ok);
   };
 
   const inputId = `critical-details-${event.eventId}`;
@@ -83,7 +89,7 @@ export function EventStatus({ event }: { event: PriorityEventView }) {
         </p>
       ) : confirmingCancel ? (
         <div className={styles.cancelRow}>
-          <Button variant="danger" onClick={() => void core.cancelAsFalseAlarm(event.eventId)}>
+          <Button variant="danger" onClick={() => void cancelAsFalseAlarm()}>
             {t('field-ui:critical.falseAlarmConfirm')}
           </Button>
           <Button variant="quiet" onClick={() => setConfirmingCancel(false)}>
@@ -95,6 +101,11 @@ export function EventStatus({ event }: { event: PriorityEventView }) {
           {t('field-ui:critical.falseAlarm')}
         </Button>
       )}
+      {cancelFailed ? (
+        <p className={styles.errorNote} role="alert">
+          {t('field-ui:critical.cancelFailed')}
+        </p>
+      ) : null}
     </section>
   );
 }

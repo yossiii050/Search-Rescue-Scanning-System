@@ -23,7 +23,7 @@ import {
   type IconGlyph,
 } from '../../ui';
 import { flowPath } from '../onboarding';
-import { CriticalActions } from '../critical-actions';
+import { CriticalActions, SosStrip } from '../critical-actions';
 import { evaluateReadiness, type ReadinessCheck } from './checks';
 import styles from './readiness-screen.module.css';
 
@@ -199,6 +199,7 @@ export function ReadinessScreen() {
   return (
     <main data-screen="readiness" className={styles.screen}>
       <ExerciseBanner>{t('field-ui:exercise.banner')}</ExerciseBanner>
+      <SosStrip />
       <header className={styles.head}>
         <h1 className={styles.title}>{t('field-ui:screens.readiness.title')}</h1>
         <p className={styles.intro}>{t('field-ui:readiness.intro')}</p>

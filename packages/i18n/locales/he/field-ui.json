@@ -102,6 +102,7 @@
     "falseAlarmConfirm": "אישור הביטול",
     "falseAlarmKeep": "השארת האירוע",
     "falseAlarmPending": "הודעת הביטול נשלחה לחמ״ל.",
+    "cancelFailed": "שליחת הביטול נכשלה. נסו שוב.",
     "strip": {
       "sending": "SOS נשלח…",
       "delivered": "SOS נשלח · נמסר {{time}}"
