@@ -20,8 +20,8 @@
 // reloads itself after a resync (OQ-152). If it does not, the spec reloads the C2 page (a fresh snapshot), waits E2E_C2_RELOAD_MS
 // (default 30000) so the remaining steps still run, and the last test fails listing what needed the reload (OQ-156, fixed: the C2 web
 // needs a build that delivers `alert.upserted.v1` and `broadcast.upserted.v1`). E2E_C2_STRICT_LIVE=1 fails the step at once instead.
-// Step 15's marker, track and coverage are a fixme
-// (OQ-155: the live downlink carries no collection `config`, so the field app records nothing); E2E_RUN_FIXME=1 runs it as a TODO.
+// Step 15's marker, track and coverage need a telemetry build whose downlink carries the collection `config` (OQ-155, fixed);
+// without it the field app records nothing.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
@@ -50,9 +50,6 @@ const C2_RELOAD_MS = Number(process.env.E2E_C2_RELOAD_MS ?? 30_000);
 const C2_STRICT_LIVE = process.env.E2E_C2_STRICT_LIVE === '1';
 /** The C2 repeats the alarm every 10 s while a Critical alert waits (`ALERT_SOUND_REPEAT_MS`). */
 const ALARM_REPEAT_MS = 10_000;
-/** node:test has no `fixme`: skipped by default, or run as a TODO (reported, never failing the run) with E2E_RUN_FIXME=1. */
-const fixme = (reason) =>
-  process.env.E2E_RUN_FIXME === '1' ? { todo: `fixme: ${reason}` } : { skip: `fixme: ${reason}` };
 const BROADCAST_TEXT = 'test message';
 // The start of the field app's replay track (`lane-sweep`, VITE_FIELD_LOCATION=replay): the incident is opened there, so the
 // walk lies in its search area.
@@ -504,49 +501,41 @@ describe('Sprint 8 live field + C2 (M2 demo steps 14 to 18)', { timeout: 900_000
     );
   });
 
-  it(
-    'step 15: walking; the C2 shows the marker position, the track, and coverage',
-    fixme(
-      'OQ-155: the live downlink carries no collection config, so the field app never records or uploads a position',
-    ),
-    async () => {
-      // The marker: the participant has a position (the list and details read the same state as the map layer).
-      await showView(shellUi.incident.rail.searchers);
-      const row = participantRow();
-      await row
-        .filter({ hasNotText: panelsUi.participants.noPosition })
-        .waitFor({ timeout: 60_000 });
-      await row.click();
-      const details = c2.getByRole('region', { name: 'Participant details' });
-      await details.getByText(panelsUi.details.position, { exact: true }).waitFor();
+  it('step 15: walking; the C2 shows the marker position, the track, and coverage (OQ-155: needs the telemetry build that sends the downlink config)', async () => {
+    // The marker: the participant has a position (the list and details read the same state as the map layer).
+    await showView(shellUi.incident.rail.searchers);
+    const row = participantRow();
+    await row.filter({ hasNotText: panelsUi.participants.noPosition }).waitFor({ timeout: 60_000 });
+    await row.click();
+    const details = c2.getByRole('region', { name: 'Participant details' });
+    await details.getByText(panelsUi.details.position, { exact: true }).waitFor();
 
-      // The track: the raw-track points the C2's "Raw tracks" layer loads.
-      const points = await waitFor(
-        'raw-track points of the walk',
-        async () => {
-          const tracks = await c2Call(
-            'GET',
-            `/v1/c2/incidents/${incidentId}/tracks?participationId=${participationId}`,
-          );
-          assert.equal(tracks.status, 200, 'tracks');
-          const found = tracks.data.tracks.find((item) => item.participationId === participationId);
-          return (found?.points.length ?? 0) >= 3 ? found.points : undefined;
-        },
-        60_000,
-        1_000,
-      );
-      log(`track points ${points.length}`);
+    // The track: the raw-track points the C2's "Raw tracks" layer loads.
+    const points = await waitFor(
+      'raw-track points of the walk',
+      async () => {
+        const tracks = await c2Call(
+          'GET',
+          `/v1/c2/incidents/${incidentId}/tracks?participationId=${participationId}`,
+        );
+        assert.equal(tracks.status, 200, 'tracks');
+        const found = tracks.data.tracks.find((item) => item.participationId === participationId);
+        return (found?.points.length ?? 0) >= 3 ? found.points : undefined;
+      },
+      60_000,
+      1_000,
+    );
+    log(`track points ${points.length}`);
 
-      // Coverage: the Overview's coverage summary shows an estimate instead of "No coverage recorded yet".
-      await showView(shellUi.incident.rail.overview);
-      const coverage = c2.getByRole('region', { name: panelsUi.coverage.title });
-      const estimate = coverage.getByText(
-        new RegExp(`${escape(fill(panelsUi.coverage.estimateValue, { value: '' }))}$`, 'u'),
-      );
-      await estimate.first().waitFor({ timeout: 180_000 });
-      log(`coverage ${(await estimate.first().innerText()).trim()}`);
-    },
-  );
+    // Coverage: the Overview's coverage summary shows an estimate instead of "No coverage recorded yet".
+    await showView(shellUi.incident.rail.overview);
+    const coverage = c2.getByRole('region', { name: panelsUi.coverage.title });
+    const estimate = coverage.getByText(
+      new RegExp(`${escape(fill(panelsUi.coverage.estimateValue, { value: '' }))}$`, 'u'),
+    );
+    await estimate.first().waitFor({ timeout: 180_000 });
+    log(`coverage ${(await estimate.first().innerText()).trim()}`);
+  });
 
   it('step 16: SOS held on the phone raises the C2 takeover with sound; acknowledged and resolved in the C2, the phone strip clears', async () => {
     await c2.getByRole('toolbar', { name: shellUi.incident.rail.label }).click(); // a gesture: the C2 unlocks its audio

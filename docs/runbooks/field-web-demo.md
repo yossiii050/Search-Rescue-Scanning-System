@@ -53,9 +53,9 @@ Finding (OQ-152): most alerts reached the subscriber through a resync, not as th
 
 `npm run e2e:sprint8-field -w @sar/e2e` (repository root, PowerShell; `$env:SAR_COMPOSE_ENV_FILE` set as in step 3; about one minute). It runs `tests/e2e/src/sprint8-field-live.spec.mjs` against the running stack with two browsers: the field app in WebKit with the iPhone profile (393x852) and the C2 web in Chromium. It starts its own field dev server in live mode on `http://127.0.0.1:5174` (port 5174 must be free; stop `field-serve.sh` first) with the fixture replay track instead of GNSS, and stops it at the end. Like the NFR-102 script it leaves the demo incident alone: it opens its own Exercise incident "S8-13 live E2E <time>" with its own Trained user `e2e-s8-field` and Incident Commander `e2e-s8-commander` (passwords replaced on every run, never stored), and in `after` it resolves the SOS, checks the participant out, and closes the incident, also when a step fails. Options and details: `tests/e2e/README.md`.
 
-Known gaps on the current stack, both also seen in the manual demo:
+Gaps found by the spec, both also seen in the manual demo and both fixed:
 
-- Step 15 (OQ-155): the live downlink has no collection `config`, so the phone stays "Not tracking" and sends no positions; the C2 shows the participant scanning but no marker, track, or coverage. The spec keeps that part as a fixme.
+- Step 15 (OQ-155, fixed 2026-12-08): the live downlink used to carry no collection `config`, so the phone stayed "Not tracking" and sent no positions, and the C2 showed no marker, track, or coverage. Telemetry now sends the full `config` with every downlink; rebuild the `telemetry` image from this branch (`docker compose -p sar --profile full up -d --build --no-deps telemetry`).
 - Steps 16 and 17 (OQ-156, fixed 2026-12-08): the C2 web used to drop the live `alert.upserted.v1` and `broadcast.upserted.v1`, so an acknowledged takeover could stay open and a broadcast recipient stay "Pending" until a page reload. Rebuild the `c2-web` image from this branch (`docker compose -p sar --profile full up -d --build --no-deps c2-web`). The spec still reloads the C2 page after 10 s if a result is missing, so the later steps run, and its last test then fails (`E2E_C2_STRICT_LIVE=1` fails at once).
 
 ## When something fails
