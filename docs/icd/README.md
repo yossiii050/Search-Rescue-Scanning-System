@@ -23,7 +23,7 @@ Sprint 6 (ICD-004 v0.5, ICD-002 v0.7): participation management, teams, tasks an
 
 Sprint 7 (ICD-004 v0.6, ICD-002 v0.8, ICD-001 v0.3): alerts, critical broadcasts, downlink queues and field notifications, field hub, cross-incident alert summary; see ADR-0025 (closes DD-4b).
 
-Sprint 8 (ICD-004 v0.7, ICD-001 v0.4): user participation for field clients, check-out confirmation, downlink `config` in every response; see ADR-0026.
+Sprint 8 (ICD-004 v0.7, ICD-001 v0.4): user participation for field clients, check-out confirmation, downlink `config` in every response (OQ-155); see ADR-0026 for the field client.
 
 Sprint 9 (ICD-004 v0.8, ICD-001 v0.5, S9-04): clarifications from the Sprint 8 implementation, no wire or schema change (join clock tolerance, qualification codes, cancel join, alert copies, push as wake-up, clock skew).
 
