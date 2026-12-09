@@ -254,9 +254,13 @@ export interface TakeoverMessage {
 
 export interface ToastMessage {
   readonly id: string;
-  readonly kind: 'field-notification' | 'priority-event-resolved' | 'unknown';
+  /** `alert`: a new or changed Team Leader alert copy (S9-12); `code` is its alert type. */
+  readonly kind: 'field-notification' | 'priority-event-resolved' | 'alert' | 'unknown';
   readonly type: string;
-  /** `field-notification` code, or the resolution cause of `priority-event-resolved`. */
+  /**
+   * `field-notification` code, the resolution cause of `priority-event-resolved`, or the alert type of `alert`
+   * (show `fieldCodeKey('alertType', code)`).
+   */
   readonly code: string | null;
   /** For `priority-event-resolved`: the resolved event's type. */
   readonly eventType: string | null;
@@ -275,6 +279,49 @@ export interface DownlinkSnapshot {
   /** Diagnostics only: the last purge-type message. Screens read `participation` (`view.fieldDataAvailable`, `disconnect`). */
   readonly purge: { readonly type: string; readonly at: string } | null;
   readonly lastProcessedSeq: number;
+}
+
+// ---- team alerts ------------------------------------------------------------------------------------------------
+
+/**
+ * The latest Team Leader copy of one alert (downlink `alert`, ICD-001 §4.2, ADR-0025 rule 13): a later copy of the
+ * same `alertId` replaces the earlier one. Codes are open catalogs: show them with `fieldCodeKey('alertType' |
+ * 'alertLevel' | 'alertState', code)`. The copy carries no member name (OQ-175): show "Team member".
+ */
+export interface TeamAlertCopy {
+  readonly alertId: string;
+  /** `sos`, `subject-found`, `critical-finding`, `lost-contact`, `battery-critical`, or a newer type. */
+  readonly type: string;
+  /** `critical`, `warning`, `info`, or a newer level. */
+  readonly level: string;
+  /** `open` or `resolved` (a newer state counts as open, so it is never hidden). */
+  readonly state: string;
+  /** False when `state` is `resolved`. */
+  readonly isOpen: boolean;
+  /** C2 acknowledged the alert ("C2 acknowledged"). */
+  readonly isAcknowledged: boolean;
+  /** The team member the alert concerns, or null. */
+  readonly concernsParticipationId: string | null;
+  /** Where the alert was raised (WGS 84 `[lon, lat]`), or null. Personal data. */
+  readonly position: { readonly lonLat: LonLat; readonly accuracyM: number | null } | null;
+  readonly raisedAt: string;
+  /** `createdAt` of the downlink message that brought this copy. */
+  readonly updatedAt: string;
+  /** `recipientSeq` of that message: a copy only replaces one with a lower sequence. */
+  readonly recipientSeq: number;
+}
+
+/**
+ * The Team Leader alert copies of the current participation. Cleared by every purge-type downlink message, by the
+ * check-out confirmation, and by a new participation, on the phone's storage too (FR-1008, FR-1012).
+ */
+export interface TeamAlertsSnapshot {
+  /** Every copy: open ones first, then resolved ones; newest `raisedAt` first within each. */
+  readonly items: readonly TeamAlertCopy[];
+  /** Open copies only (the "Needs attention" list), same order. */
+  readonly open: readonly TeamAlertCopy[];
+  /** Open copies with level `critical` (the red strip on the field screen), same order. */
+  readonly openCritical: readonly TeamAlertCopy[];
 }
 
 // ---- map data ---------------------------------------------------------------------------------------------------
@@ -330,6 +377,8 @@ export interface FieldStores {
   readonly link: ReadableStore<LinkSnapshot>;
   readonly outbox: ReadableStore<OutboxSnapshot>;
   readonly downlink: ReadableStore<DownlinkSnapshot>;
+  /** Team Leader alert copies (S9-12); show them only when `isTeamLeader(participation)` is true. */
+  readonly teamAlerts: ReadableStore<TeamAlertsSnapshot>;
   readonly mapData: ReadableStore<MapDataSnapshot>;
   readonly readiness: ReadableStore<ReadinessSnapshot>;
 }

@@ -16,6 +16,9 @@ function toastText(toast: ToastMessage, t: TFunction): string {
           : t(fieldCodeKey('downlinkType', 'priority-event-resolved')),
         cause: t(fieldCodeKey('resolutionCause', toast.code ?? 'unknown')),
       });
+    case 'alert':
+      // S9-12a interim: the alert type label; the UI lane owns the final wording (`field-ui:team.alerts.toast`).
+      return t(fieldCodeKey('alertType', toast.code ?? 'unknown'));
     default:
       return t(fieldCodeKey('downlinkType', 'unknown'));
   }
@@ -24,6 +27,7 @@ function toastText(toast: ToastMessage, t: TFunction): string {
 const TOAST_TONE: Record<ToastMessage['kind'], ToastTone> = {
   'field-notification': 'neutral',
   'priority-event-resolved': 'neutral',
+  alert: 'neutral',
   unknown: 'neutral',
 };
 

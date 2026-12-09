@@ -1048,6 +1048,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
       link: readOnly(link),
       outbox: readOnly(outbox.store),
       downlink: readOnly(downlink.store),
+      teamAlerts: readOnly(downlink.teamAlertsStore),
       mapData: readOnly(mapData),
       readiness: readOnly(readiness),
     },

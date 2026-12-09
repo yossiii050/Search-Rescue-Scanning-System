@@ -4,7 +4,14 @@ import type { AnyDownlinkMessage, FieldDownlink, FieldGateway } from '../gateway
 import { type Clock, type TimerHandle, toIso } from '../platform/clock';
 import type { KeyValueStorage } from '../platform/storage';
 import { createStore, type WritableStore } from '../store';
-import type { DownlinkSnapshot, TakeoverMessage, ToastMessage } from '../types';
+import type {
+  DownlinkSnapshot,
+  TakeoverMessage,
+  TeamAlertCopy,
+  TeamAlertsSnapshot,
+  ToastMessage,
+} from '../types';
+import { alertCopyOf, isVisibleChange, teamAlertsSnapshot } from './team-alerts';
 
 /*
  * Downlink processing (ICD-001 §4.2 client rules, §4.3): messages are applied once each in `recipientSeq` order; a
@@ -12,7 +19,9 @@ import type { DownlinkSnapshot, TakeoverMessage, ToastMessage } from '../types';
  * when they wait behind a gap (applied at once, once; their sequence is still acknowledged only when contiguous); an
  * unknown type keeps its sequence and is shown generically (OQ-061). Delivery is acknowledged by
  * `throughSeq`, the user's Acknowledge by `userAcknowledgedMessageIds` (FR-811 AC 2). S8-05 persists this checkpoint
- * before acknowledging; the field hub push (§4.4) is Sprint 9 / S8-12.
+ * before acknowledging; the field hub push (§4.4) is Sprint 9 / S8-12. Team Leader `alert` copies (S9-12) are kept per
+ * `alertId` in the same checkpoint and cleared by purge-type messages, the check-out confirmation, and a new
+ * participation (FR-1008, FR-1012).
  */
 
 const PURGE_TYPES = new Set([
@@ -21,9 +30,10 @@ const PURGE_TYPES = new Set([
   'user-blocked',
   'purge-incident-data',
 ]);
-const KNOWN_TOAST_TYPES = new Set(['field-notification', 'priority-event-resolved']);
+const KNOWN_TOAST_TYPES = new Set(['field-notification', 'priority-event-resolved', 'alert']);
 /** Types handled without a visible message of their own. */
-const SILENT_TYPES = new Set(['check-out-confirmed', 'alert', ...PURGE_TYPES]);
+const SILENT_TYPES = new Set(['check-out-confirmed', ...PURGE_TYPES]);
+const CHECKPOINT_PREFIX = 'downlink.sequence.';
 const TOAST_MS = 5000;
 const MAX_TOASTS = 2;
 
@@ -58,6 +68,7 @@ interface DownlinkCheckpoint {
   userAcks?: string[];
   fieldDataAvailable?: boolean;
   purge?: DownlinkSnapshot['purge'];
+  teamAlerts?: TeamAlertCopy[];
 }
 
 interface QueuedToast {
@@ -79,6 +90,13 @@ const str = (value: unknown): string | null => (typeof value === 'string' ? valu
 export class DownlinkProcessor {
   private readonly writable: WritableStore<DownlinkSnapshot> = createStore(initial);
   readonly store = this.writable;
+  private readonly teamAlertsWritable: WritableStore<TeamAlertsSnapshot> = createStore(
+    teamAlertsSnapshot([]),
+  );
+  /** Team Leader alert copies of the participation (S9-12). */
+  readonly teamAlertsStore = this.teamAlertsWritable;
+  private teamAlerts = new Map<string, TeamAlertCopy>();
+  private teamAlertsChanged = false;
   private participationId: string | null = null;
   private lastSeq = 0;
   private held = new Map<number, AnyDownlinkMessage>();
@@ -110,8 +128,10 @@ export class DownlinkProcessor {
     this.userAcks.clear();
     this.fieldDataAvailable = true;
     this.purge = null;
+    this.clearTeamAlerts();
     this.publish();
     await this.persistState();
+    await this.dropOtherCheckpoints(participationId);
   }
 
   /** Restores the contiguous sequence before the startup pull (ICD-001 §4.2 rules 1 and 3). */
@@ -127,6 +147,7 @@ export class DownlinkProcessor {
     this.userAcks.clear();
     this.fieldDataAvailable = true;
     this.purge = null;
+    this.clearTeamAlerts();
     this.publish();
     if (!participationId) return;
     const saved = await this.deps.storage.get<DownlinkCheckpoint>(
@@ -142,6 +163,8 @@ export class DownlinkProcessor {
     this.userAcks = new Set(saved.userAcks ?? []);
     this.fieldDataAvailable = saved.fieldDataAvailable ?? true;
     this.purge = saved.purge ?? null;
+    this.teamAlerts = new Map((saved.teamAlerts ?? []).map((c) => [c.alertId, c]));
+    this.teamAlertsChanged = true;
     this.publish();
   }
 
@@ -271,6 +294,7 @@ export class DownlinkProcessor {
     if (PURGE_TYPES.has(message.type)) {
       this.fieldDataAvailable = false;
       this.purge = { type: message.type, at };
+      this.clearTeamAlerts(); // FR-1008, FR-1012: no alert copy (positions are Personal) after a purge.
       await handlers.onPurge(message.type, at);
     }
     switch (message.type) {
@@ -287,7 +311,11 @@ export class DownlinkProcessor {
         });
         return;
       case 'check-out-confirmed':
+        this.clearTeamAlerts(); // The participation ended: no Team Leader data stays (FR-1012).
         await handlers.onCheckOutConfirmed(str(payload['eventId']), at);
+        return;
+      case 'alert':
+        this.applyAlertCopy(message);
         return;
       case 'priority-event-resolved': {
         const eventId = str(payload['eventId']);
@@ -318,6 +346,40 @@ export class DownlinkProcessor {
           });
         else this.queueToast(message, null, null);
     }
+  }
+
+  /** ADR-0025 rule 13: the latest copy per `alertId` replaces the earlier one; a visible change shows a toast. */
+  private applyAlertCopy(message: AnyDownlinkMessage): void {
+    const copy = alertCopyOf(message);
+    if (!copy) return; // Not an `AlertPayload`: its sequence is still acknowledged (never stalls the downlink).
+    const previous = this.teamAlerts.get(copy.alertId);
+    if (previous && previous.recipientSeq >= copy.recipientSeq) return;
+    this.teamAlerts.set(copy.alertId, copy);
+    this.teamAlertsChanged = true;
+    if (isVisibleChange(previous, copy)) this.queueToast(message, copy.type, null);
+  }
+
+  private clearTeamAlerts(): void {
+    this.toastQueue = this.toastQueue.filter((t) => t.toast.kind !== 'alert');
+    if (this.teamAlerts.size === 0) return;
+    this.teamAlerts = new Map();
+    this.teamAlertsChanged = true;
+  }
+
+  /**
+   * A new participation: the checkpoints of earlier participations (their sequence, toasts, and alert copies) are of
+   * no further use and are removed from the phone (FR-1012).
+   */
+  private async dropOtherCheckpoints(participationId: string | null): Promise<void> {
+    const keep = participationId ? this.checkpointKey(participationId) : null;
+    const write = this.writes
+      .catch(() => undefined)
+      .then(async () => {
+        const stale = (await this.deps.storage.keys(CHECKPOINT_PREFIX)).filter((k) => k !== keep);
+        if (stale.length > 0) await this.deps.storage.deleteMany(stale);
+      });
+    this.writes = write;
+    await write;
   }
 
   private queueToast(
@@ -374,10 +436,14 @@ export class DownlinkProcessor {
       purge: this.purge,
       lastProcessedSeq: this.lastSeq,
     });
+    if (this.teamAlertsChanged) {
+      this.teamAlertsChanged = false;
+      this.teamAlertsWritable.set(teamAlertsSnapshot(this.teamAlerts.values()));
+    }
   }
 
   private checkpointKey(participationId: string): string {
-    return `downlink.sequence.${participationId}`;
+    return `${CHECKPOINT_PREFIX}${participationId}`;
   }
 
   private persistState(participationId = this.participationId): Promise<void> {
@@ -393,6 +459,7 @@ export class DownlinkProcessor {
       userAcks: [...this.userAcks],
       fieldDataAvailable: this.fieldDataAvailable,
       purge: this.purge,
+      teamAlerts: [...this.teamAlerts.values()],
     };
     const write = this.writes
       .catch(() => undefined)
