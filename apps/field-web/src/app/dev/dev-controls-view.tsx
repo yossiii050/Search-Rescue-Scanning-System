@@ -20,6 +20,7 @@ export function DevControlsView({ core, dev }: { core: FieldCore; dev: DevContro
     link: useStore(core.stores.link),
     outbox: useStore(core.stores.outbox),
     downlink: useStore(core.stores.downlink),
+    teamAlerts: useStore(core.stores.teamAlerts),
     mapData: useStore(core.stores.mapData),
     readiness: useStore(core.stores.readiness),
   };

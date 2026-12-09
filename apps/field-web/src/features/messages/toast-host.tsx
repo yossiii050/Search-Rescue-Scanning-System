@@ -1,8 +1,15 @@
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { fieldCodeKey, type ToastMessage } from '../../core';
-import { useCore, useDownlink } from '../../core/react';
-import { IconCheck, IconMessage, Toast, type ToastTone } from '../../ui';
+import { useCore, useDownlink, useIsTeamLeader } from '../../core/react';
+import {
+  IconAlertTriangle,
+  IconCheck,
+  IconMessage,
+  Toast,
+  type IconGlyph,
+  type ToastTone,
+} from '../../ui';
 import styles from './messages.module.css';
 
 function toastText(toast: ToastMessage, t: TFunction): string {
@@ -17,8 +24,9 @@ function toastText(toast: ToastMessage, t: TFunction): string {
         cause: t(fieldCodeKey('resolutionCause', toast.code ?? 'unknown')),
       });
     case 'alert':
-      // S9-12a interim: the alert type label; the UI lane owns the final wording (`field-ui:team.alerts.toast`).
-      return t(fieldCodeKey('alertType', toast.code ?? 'unknown'));
+      return t('field-ui:team.alerts.toast', {
+        type: t(fieldCodeKey('alertType', toast.code ?? 'unknown')),
+      });
     default:
       return t(fieldCodeKey('downlinkType', 'unknown'));
   }
@@ -27,26 +35,36 @@ function toastText(toast: ToastMessage, t: TFunction): string {
 const TOAST_TONE: Record<ToastMessage['kind'], ToastTone> = {
   'field-notification': 'neutral',
   'priority-event-resolved': 'neutral',
-  alert: 'neutral',
+  alert: 'critical',
   unknown: 'neutral',
 };
 
+const TOAST_ICON: Record<ToastMessage['kind'], IconGlyph> = {
+  'field-notification': IconMessage,
+  'priority-event-resolved': IconCheck,
+  alert: IconAlertTriangle,
+  unknown: IconMessage,
+};
+
 /**
- * Toasts (S8-26, direction §4.6): field notifications and resolved events, at most 2 for 5 s each
- * (the core enforces both and never shows one over a takeover). Mounted once in the app frame.
+ * Toasts (S8-26, direction §4.6; S9-12 Team Leader alert copies): field notifications,
+ * resolved events, and alert copies, at most 2 for 5 s each (the core enforces both and
+ * never shows one over a takeover). Mounted once in the app frame.
  */
 export function ToastHost() {
   const { t } = useTranslation();
   const core = useCore();
   const downlink = useDownlink();
-  if (downlink.toasts.length === 0) return null;
+  const isLeader = useIsTeamLeader();
+  const visible = downlink.toasts.filter((toast) => toast.kind !== 'alert' || isLeader);
+  if (visible.length === 0) return null;
   return (
     <div className={styles.toasts}>
-      {downlink.toasts.map((toast) => (
+      {visible.map((toast) => (
         <Toast
           key={toast.id}
           tone={TOAST_TONE[toast.kind]}
-          icon={toast.kind === 'priority-event-resolved' ? IconCheck : IconMessage}
+          icon={TOAST_ICON[toast.kind]}
           dismissLabel={t('field-ui:messages.toastDismiss')}
           onDismiss={() => core.dismissToast(toast.id)}
         >

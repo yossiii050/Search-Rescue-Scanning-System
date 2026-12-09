@@ -2,7 +2,13 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useNavigate } from 'react-router';
 import { fieldCodeKey, liveScanningMs, type FieldCore } from '../../core';
-import { useCollection, useCore, useParticipation, useSession } from '../../core/react';
+import {
+  useCollection,
+  useCore,
+  useIsTeamLeader,
+  useParticipation,
+  useSession,
+} from '../../core/react';
 import { FieldMap } from '../../map';
 import {
   BottomSheet,
@@ -14,12 +20,14 @@ import {
   IconAlertTriangle,
   IconPlayerPauseFilled,
   IconPlayerPlayFilled,
+  IconUsers,
   Toast,
 } from '../../ui';
 import { flowPath } from '../onboarding';
 import { CheckOutControls } from '../checkout';
 import { CriticalActions, SosStrip } from '../critical-actions';
 import { ReadinessBanner } from '../readiness';
+import { TeamAlertStrip } from '../team';
 import styles from './field-screen.module.css';
 import { FieldStatusBar } from './status-bar';
 
@@ -44,6 +52,7 @@ export function FieldScreen() {
   const core = useCore();
   const session = useSession();
   const participation = useParticipation();
+  const isLeader = useIsTeamLeader();
   const collection = useCollection();
   const navigate = useNavigate();
   const now = useCoreNow(core);
@@ -115,6 +124,7 @@ export function FieldScreen() {
         <FieldStatusBar />
         <div className={styles.notices}>
           <SosStrip />
+          <TeamAlertStrip />
           <ReadinessBanner />
           {hiddenMinutes !== null ? (
             <Toast
@@ -161,8 +171,18 @@ export function FieldScreen() {
               {view.team ? (
                 <>
                   <p className={styles.detailTitle}>{view.team.name}</p>
-                  {view.team.isLeader ? (
-                    <p className={styles.detailMuted}>{t('field-ui:field.youLead')}</p>
+                  {isLeader ? (
+                    <>
+                      <p className={styles.detailMuted}>{t('field-ui:field.youLead')}</p>
+                      <Button
+                        variant="secondary"
+                        icon={IconUsers}
+                        className={styles.teamEntry}
+                        onClick={() => void navigate('/team')}
+                      >
+                        {t('field-ui:team.entry')}
+                      </Button>
+                    </>
                   ) : null}
                 </>
               ) : (
