@@ -97,6 +97,8 @@ export class DownlinkProcessor {
   readonly teamAlertsStore = this.teamAlertsWritable;
   private teamAlerts = new Map<string, TeamAlertCopy>();
   private teamAlertsChanged = false;
+  /** Set by `endTeamAlerts()`; a new or restored participation starts open again. */
+  private teamAlertsEnded = false;
   private participationId: string | null = null;
   private lastSeq = 0;
   private held = new Map<number, AnyDownlinkMessage>();
@@ -128,7 +130,8 @@ export class DownlinkProcessor {
     this.userAcks.clear();
     this.fieldDataAvailable = true;
     this.purge = null;
-    this.clearTeamAlerts();
+    this.dropTeamAlerts();
+    this.teamAlertsEnded = false;
     this.publish();
     await this.persistState();
     await this.dropOtherCheckpoints(participationId);
@@ -147,7 +150,8 @@ export class DownlinkProcessor {
     this.userAcks.clear();
     this.fieldDataAvailable = true;
     this.purge = null;
-    this.clearTeamAlerts();
+    this.dropTeamAlerts();
+    this.teamAlertsEnded = false;
     this.publish();
     if (!participationId) return;
     const saved = await this.deps.storage.get<DownlinkCheckpoint>(
@@ -164,7 +168,7 @@ export class DownlinkProcessor {
     this.fieldDataAvailable = saved.fieldDataAvailable ?? true;
     this.purge = saved.purge ?? null;
     this.teamAlerts = new Map((saved.teamAlerts ?? []).map((c) => [c.alertId, c]));
-    this.teamAlertsChanged = true;
+    if (this.teamAlerts.size > 0) this.teamAlertsChanged = true;
     this.publish();
   }
 
@@ -294,7 +298,7 @@ export class DownlinkProcessor {
     if (PURGE_TYPES.has(message.type)) {
       this.fieldDataAvailable = false;
       this.purge = { type: message.type, at };
-      this.clearTeamAlerts(); // FR-1008, FR-1012: no alert copy (positions are Personal) after a purge.
+      this.dropTeamAlerts(); // FR-1008, FR-1012: no alert copy (positions are Personal) after a purge.
       await handlers.onPurge(message.type, at);
     }
     switch (message.type) {
@@ -311,7 +315,7 @@ export class DownlinkProcessor {
         });
         return;
       case 'check-out-confirmed':
-        this.clearTeamAlerts(); // The participation ended: no Team Leader data stays (FR-1012).
+        // The core clears the copies through `endTeamAlerts()` once it accepts the confirmation (FR-1012).
         await handlers.onCheckOutConfirmed(str(payload['eventId']), at);
         return;
       case 'alert':
@@ -350,6 +354,9 @@ export class DownlinkProcessor {
 
   /** ADR-0025 rule 13: the latest copy per `alertId` replaces the earlier one; a visible change shows a toast. */
   private applyAlertCopy(message: AnyDownlinkMessage): void {
+    // FR-1008, FR-1012: after a purge-type message (applied first, rule 2, so also one later in the same response)
+    // or after the participation ended, no copy is kept; its sequence is still acknowledged.
+    if (!this.fieldDataAvailable || this.teamAlertsEnded) return;
     const copy = alertCopyOf(message);
     if (!copy) return; // Not an `AlertPayload`: its sequence is still acknowledged (never stalls the downlink).
     const previous = this.teamAlerts.get(copy.alertId);
@@ -359,7 +366,18 @@ export class DownlinkProcessor {
     if (isVisibleChange(previous, copy)) this.queueToast(message, copy.type, null);
   }
 
-  private clearTeamAlerts(): void {
+  /**
+   * The participation ended on this phone (check-out confirmed by the server, or ended locally under OQ-094): drop
+   * the alert copies from memory and from the stored checkpoint, and keep none that arrive later (FR-1012).
+   */
+  async endTeamAlerts(): Promise<void> {
+    this.teamAlertsEnded = true;
+    this.dropTeamAlerts();
+    this.publish();
+    await this.persistState();
+  }
+
+  private dropTeamAlerts(): void {
     this.toastQueue = this.toastQueue.filter((t) => t.toast.kind !== 'alert');
     if (this.teamAlerts.size === 0) return;
     this.teamAlerts = new Map();

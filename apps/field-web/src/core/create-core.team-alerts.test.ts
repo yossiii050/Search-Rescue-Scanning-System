@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { contractCheckedGateway } from '../test/contracts';
 import { createCore } from './create-core';
 import { teamLeaderFixture } from './fixture/demo-fixture';
+import { type AnyDownlinkMessage, type FieldGateway, GatewayError } from './gateway/field-gateway';
 import { LoopbackFieldGateway } from './gateway/loopback-gateway';
 import { systemClock } from './platform/clock';
 import { createSettableSignal } from './platform/signals';
@@ -29,8 +30,12 @@ beforeEach(() => {
   loopback = new LoopbackFieldGateway({ fixture, clock: systemClock });
   checked = contractCheckedGateway(loopback);
   storage = createMemoryStorage();
-  core = createCore({
-    gateway: checked.gateway,
+  core = newCore(checked.gateway);
+});
+
+function newCore(gateway: FieldGateway): FieldCore {
+  return createCore({
+    gateway,
     clock: systemClock,
     storage,
     visibility: createSettableSignal(true),
@@ -41,7 +46,7 @@ beforeEach(() => {
     },
     random: () => 0.5,
   });
-});
+}
 
 afterEach(() => {
   // Every downlink message the core consumed validates against contracts/schemas (contract-first, no change).
@@ -157,18 +162,7 @@ describe('team alert copies (S9-12 AC 3)', () => {
   test('the copies survive a reload of the page with the downlink checkpoint', async () => {
     await joinAsLeader();
     core.dispose();
-    core = createCore({
-      gateway: checked.gateway,
-      clock: systemClock,
-      storage,
-      visibility: createSettableSignal(true),
-      user: {
-        userId: fixture.user.userId,
-        displayName: fixture.user.displayName,
-        capabilities: fixture.user.capabilities,
-      },
-      random: () => 0.5,
-    });
+    core = newCore(checked.gateway);
     await core.ready;
     expect(ids(alerts().items)).toEqual([SOS, FINDING, BATTERY]);
   });
@@ -212,5 +206,96 @@ describe('clearing the copies (S9-12 AC 5, FR-1008, FR-1012)', () => {
     expect(alerts().items).toEqual([]);
     // Only the new participation's checkpoint is left on the phone.
     expect(await storage.keys('downlink.sequence.')).toHaveLength(1);
+  });
+
+  test('a copy in the same response as a purge, or after it, is not kept (blocking 1)', async () => {
+    let extra: AnyDownlinkMessage[] = [];
+    const gateway: FieldGateway = {
+      ...checked.gateway,
+      pullDownlink: async (id, afterSeq) => {
+        const downlink = await checked.gateway.pullDownlink(id, afterSeq);
+        const next = Math.max(afterSeq ?? 0, ...downlink.messages.map((m) => m.recipientSeq));
+        const injected = extra.map((m, i) => ({ ...m, recipientSeq: next + i + 1 }));
+        extra = [];
+        return { ...downlink, messages: [...downlink.messages, ...injected] };
+      },
+    };
+    core.dispose();
+    core = newCore(gateway);
+    await joinAsLeader();
+    const copy = (seq: number) =>
+      ({
+        recipientSeq: seq,
+        messageId: `00000000-0000-4000-8000-0000000009${String(seq).padStart(2, '0')}`,
+        createdAt: '2026-12-09T09:00:10.000Z',
+        requiresAck: false,
+        type: 'alert',
+        payload: {
+          alertId: '3f1d2c4b-5a6e-4f70-8b91-a2b3c4d5e699',
+          type: 'sos',
+          level: 'critical',
+          state: 'open',
+          isAcknowledged: false,
+          position: { lat: 31.7826, lon: 34.9281 },
+          raisedAt: '2026-12-09T09:00:05.000Z',
+        },
+      }) as AnyDownlinkMessage;
+    // The loopback's removal is queued first; the copy is injected after it in the same pulled response.
+    loopback.trigger('participation-removed');
+    extra = [copy(0)];
+    await advance(6000);
+    expect(alerts().items).toEqual([]);
+    expect(await storedCopies()).toEqual([]);
+    expect(core.stores.downlink.getSnapshot().fieldDataAvailable).toBe(false);
+  });
+
+  test('a check-out the server rejects as ended (OQ-094) clears memory and storage too (blocking 2)', async () => {
+    core.dispose();
+    const ended = checked.gateway;
+    core = newCore({
+      ...ended,
+      sendPriorityEvent: async (event) => {
+        if (event.type === 'check-out') throw new GatewayError(403, 'participation.ended');
+        return ended.sendPriorityEvent(event);
+      },
+    });
+    await joinAsLeader();
+    expect(await storedCopies()).toHaveLength(3);
+    expect(await core.checkOut()).toEqual({ ok: true });
+    await advance(1000);
+    expect(core.stores.participation.getSnapshot().phase).toBe('checked-out');
+    expect(alerts().items).toEqual([]);
+    expect(await storedCopies()).toEqual([]);
+  });
+
+  test('a check-out-confirmed that does not match the pending check-out keeps the copies (nit 2)', async () => {
+    let stray: AnyDownlinkMessage | null = null;
+    const gateway: FieldGateway = {
+      ...checked.gateway,
+      pullDownlink: async (id, afterSeq) => {
+        const downlink = await checked.gateway.pullDownlink(id, afterSeq);
+        if (!stray) return downlink;
+        const next = Math.max(afterSeq ?? 0, ...downlink.messages.map((m) => m.recipientSeq)) + 1;
+        const message = { ...stray, recipientSeq: next };
+        stray = null;
+        return { ...downlink, messages: [...downlink.messages, message] };
+      },
+    };
+    core.dispose();
+    core = newCore(gateway);
+    await joinAsLeader();
+    stray = {
+      recipientSeq: 0,
+      messageId: '00000000-0000-4000-8000-000000000999',
+      createdAt: '2026-12-09T09:00:10.000Z',
+      requiresAck: false,
+      type: 'check-out-confirmed',
+      payload: { eventId: '00000000-0000-4000-8000-000000000998' },
+    } as AnyDownlinkMessage;
+    await advance(6000); // the next pull brings the stray confirmation; no check-out is pending
+    expect(stray).toBeNull();
+    expect(core.stores.participation.getSnapshot().phase).toBe('participating');
+    expect(ids(alerts().items)).toEqual([SOS, FINDING, BATTERY]);
+    expect(await storedCopies()).toHaveLength(3);
   });
 });

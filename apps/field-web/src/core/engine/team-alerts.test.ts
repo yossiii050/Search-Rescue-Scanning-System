@@ -246,13 +246,61 @@ describe('DownlinkProcessor team alerts (ADR-0025 rule 13)', () => {
     expect(copies().items).toEqual([]);
   });
 
-  test('check-out-confirmed clears the copies and the stored checkpoint', async () => {
-    const { processor, copies, storage } = await setup();
+  test('copies in the same response as a purge are not kept, before or after it (FR-1008, FR-1012)', async () => {
+    for (const messages of [
+      [alert(1), message(2, 'incident-disconnect')], // an older copy: rule 2 applies the purge first
+      [message(1, 'incident-disconnect'), alert(2)], // a newer copy
+    ]) {
+      const { processor, copies, storage, acks } = await setup();
+      await processor.process(downlinkOf(...messages));
+      await processor.sendAck();
+      expect(copies().items).toEqual([]);
+      expect(processor.store.getSnapshot().toasts.filter((t) => t.kind === 'alert')).toEqual([]);
+      expect(processor.store.getSnapshot().queuedToasts).toBe(0);
+      const saved = await storage.get<{ teamAlerts: unknown[] }>('downlink.sequence.p1');
+      expect(saved?.teamAlerts).toEqual([]);
+      expect(acks.at(-1)).toMatchObject({ throughSeq: 2 }); // still acknowledged
+    }
+  });
+
+  test('copies arriving after a purge, in a later response or after a reload, are not kept', async () => {
+    const storage = createMemoryStorage();
+    const { processor, copies, acks } = await setup(storage);
+    await processor.process(downlinkOf(message(1, 'participation-removed')));
+    await processor.process(downlinkOf(alert(2)));
+    await processor.sendAck();
+    expect(copies().items).toEqual([]);
+    expect(acks.at(-1)).toMatchObject({ throughSeq: 2 });
+    const reloaded = await setup(storage);
+    await reloaded.processor.restore('p1');
+    await reloaded.processor.process(downlinkOf(alert(3, { alertId: B })));
+    expect(reloaded.copies().items).toEqual([]);
+    expect(
+      (await storage.get<{ teamAlerts: unknown[] }>('downlink.sequence.p1'))?.teamAlerts,
+    ).toEqual([]);
+  });
+
+  test('check-out-confirmed alone keeps the copies: the core ends them once it accepts the confirmation', async () => {
+    const { processor, copies } = await setup();
     await processor.process(downlinkOf(alert(1)));
     await processor.process(downlinkOf(message(2, 'check-out-confirmed', { eventId: A })));
+    expect(copies().items).toHaveLength(1);
+  });
+
+  test('endTeamAlerts clears memory and the stored checkpoint and keeps no later copy; a new participation reopens', async () => {
+    const { processor, copies, storage } = await setup();
+    await processor.process(downlinkOf(alert(1)));
+    await processor.endTeamAlerts();
     expect(copies().items).toEqual([]);
-    const saved = await storage.get<{ teamAlerts: unknown[] }>('downlink.sequence.p1');
-    expect(saved?.teamAlerts).toEqual([]);
+    expect(
+      (await storage.get<{ teamAlerts: unknown[] }>('downlink.sequence.p1'))?.teamAlerts,
+    ).toEqual([]);
+    expect(processor.store.getSnapshot().toasts.filter((t) => t.kind === 'alert')).toEqual([]);
+    await processor.process(downlinkOf(alert(2, { alertId: B })));
+    expect(copies().items).toEqual([]);
+    await processor.reset('p2');
+    await processor.process(downlinkOf(alert(1)));
+    expect(copies().items).toHaveLength(1);
   });
 
   test('a new participation starts empty and removes the earlier checkpoints from storage', async () => {

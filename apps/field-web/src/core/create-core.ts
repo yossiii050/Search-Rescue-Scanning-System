@@ -841,6 +841,8 @@ export function createCore(options: CreateCoreOptions): FieldCore {
   async function endParticipation(): Promise<void> {
     stopSync();
     stopLocation();
+    // FR-1012, S9-12 AC 5: no Team Leader alert copy stays, in memory or stored, on either check-out path.
+    await downlink.endTeamAlerts();
     await outbox.clearDelivered();
     lastReportAt = Number.NEGATIVE_INFINITY;
     startNewSegment = true;
