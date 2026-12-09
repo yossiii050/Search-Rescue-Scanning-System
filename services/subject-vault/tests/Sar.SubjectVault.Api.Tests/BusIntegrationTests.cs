@@ -11,7 +11,7 @@ using EventEnvelope = Sar.Messaging.EventEnvelope;
 
 namespace Sar.SubjectVault.Api.Tests;
 
-/// <summary>S5-10 (#182) AC 5: the read model is fed by real <c>OPERATIONS</c> events and the write is published to <c>SUBJECT_VAULT</c>, through PostgreSQL and NATS.</summary>
+/// <summary>S5-10 (#182) AC 5: the read model is fed by real <c>OPERATIONS</c> events and the write is published to <c>SUBJECT_VAULT</c>, through PostgreSQL and the NATS bus.</summary>
 [Collection("infrastructure")]
 public sealed class BusIntegrationTests(InfrastructureFixture infra)
 {
