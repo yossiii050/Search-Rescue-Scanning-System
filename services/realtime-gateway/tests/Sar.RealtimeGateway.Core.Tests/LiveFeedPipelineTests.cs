@@ -352,6 +352,34 @@ public sealed class LiveFeedPipelineTests
         AssertValid(message);
     }
 
+    /// <summary>S9-02 (S8-10 AC 2): a user participation (owner set, not simulated) reaches the C2 live stream; the owner stays in operations (NFR-702).</summary>
+    [Fact]
+    public async Task A_user_participation_is_forwarded_to_the_live_stream_without_its_owner()
+    {
+        var (pipeline, sink) = Create();
+        var owner = Guid.Parse("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1");
+
+        await pipeline.HandleAsync(Envelope(ConsumedEvents.ParticipationUpserted, 2, new ParticipationUpsertedData
+        {
+            ParticipationId = P2,
+            UserId = owner,
+            DisplayName = "Field user",
+            State = "joined",
+            StateChangedAt = T0,
+            TrustLevel = "trained",
+            IsSimulated = false,
+            CollectionWindows = [],
+            Version = 1,
+        }), default);
+
+        var message = Assert.IsType<LiveMessageParticipantUpserted>(Assert.Single(sink.Sent));
+        Assert.Equal((2, P2, "joined", false), (message.Seq, message.Data.ParticipationId, message.Data.State, message.Data.IsSimulated));
+        var json = AssertValid(message);
+        Assert.Equal("participant.upserted.v1", json.GetProperty("type").GetString());
+        Assert.False(json.GetProperty("data").TryGetProperty("userId", out _));
+        Assert.DoesNotContain(owner.ToString("D"), json.GetRawText(), StringComparison.OrdinalIgnoreCase);
+    }
+
     [Fact]
     public async Task The_incident_commander_appointment_and_opened_at_are_forwarded()
     {
