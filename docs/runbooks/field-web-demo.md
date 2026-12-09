@@ -89,3 +89,66 @@ Gaps found by the spec, both also seen in the manual demo and both fixed:
 - Blank page or "Blocked request" from Vite: the host is not `*.ts.net`; set `FIELD_ALLOWED_HOSTS`.
 - A container `unhealthy` with "database unreachable": `postgres`, `nats` or `keycloak` stopped; `docker compose ... up -d --wait` again.
 - A new build is not shown on the iPhone: close the app from the app switcher and open it again (the service worker updates on the next start).
+- `field-demo-setup` or `field-demo-reset` prints "The edge sign-in limit (30 per minute) was reached": it waits up to 75 s by itself; if it then stops, wait a minute and run it again.
+- `docker compose ... up --wait` on a new machine stops with `service "db-init" didn't complete successfully: exit 2` and `connection refused` in `docker logs <project>-db-init-1`: an older `compose.yaml` checked PostgreSQL over the Unix socket, which is ready before the first-start restart. Fixed in S9-08 (the health checks use TCP); with an older checkout, run the same `up` command again.
+
+## Appendix: S9-08 verification (2026-12-09, clean stack)
+
+What was run, on the Product Owner's Windows PC, from the S9-08 branch, on a **new** Compose project with new volumes (a clean machine as far as Docker, Keycloak, and the demo accounts go). To leave the running `sar` stack and its images alone, the test used `COMPOSE_PROJECT_NAME=sar-s908b`, other host ports (edge 25000, C2 25173, Keycloak 28081, ...) in `deploy/compose/.env`, a Compose override that only renamed the built images, and password files in a temporary folder (`SAR_FIELD_DEMO_PASSWORD_FILE`, `SAR_FIELD_DEMO_C2_PASSWORD_FILE`). A demo uses the defaults of this runbook instead.
+
+1. `docker compose -f deploy/compose/compose.yaml --profile full up -d --build --wait`: the first try on new volumes failed at `db-init` (`connection refused`, see "When something fails"); after the health check fix every container was healthy on the first `up` of another new project (`compose=0`, 5 min with cached images).
+2. Setup twice, reset twice, setup again (`npm run field-demo-<setup|reset>`, repository root). Every run exited 0. Trimmed output:
+
+   ```text
+   ===== npm run field-demo-setup (22:19:07Z)
+   Clock: This PC is 7.6 s behind real time.
+   Clock: The stack is 8.0 s behind real time.
+   Keycloak clients: field-web: unchanged, c2-web: unchanged
+   Ready for the Sprint 8 live field demo.
+     Incident:  Sprint 8 live field demo (c4bf7fa3-2c80-47db-99d8-e703c76e31b2)
+     Phone user: field-demo (Trained)
+     Password:  generated once and saved to <temp>/field-demo-password.txt (value is not printed)
+     C2 user:   field-demo-c2 (Incident Commander), password: generated once and saved to <temp>/field-demo-c2-password.txt
+     Join:      the Exercise incident is accepting field joins
+     Task:      Sprint 8 field demo search area is available in the task queue
+   ===== npm run field-demo-setup (22:19:22Z)
+   Keycloak clients: field-web: unchanged, c2-web: unchanged
+     Incident:  Sprint 8 live field demo (c4bf7fa3-2c80-47db-99d8-e703c76e31b2)   <- same incident
+     Password:  local password file <temp>/field-demo-password.txt (value is not printed)
+   ===== npm run field-demo-reset (22:19:26Z)
+   Field demo reset:
+     Sprint 8 live field demo (c4bf7fa3-2c80-47db-99d8-e703c76e31b2): closed
+   ===== npm run field-demo-reset (22:19:32Z)
+   Nothing to reset: no open "Sprint 8 live field demo" incident.
+   ===== npm run field-demo-setup (22:19:33Z)
+     Incident:  Sprint 8 live field demo (61c793f5-8e5f-4c79-9591-30c616daec27)   <- a new incident
+   ```
+
+3. An origin change on the existing realm (what an older `keycloak-db` volume needs), run twice: `FIELD_PUBLIC_ORIGIN=https://demo-pc.example.ts.net:8446 C2_PUBLIC_ORIGIN=https://demo-pc.example.ts.net npm run field-demo-setup` printed `field-web: updated, c2-web: updated`, then `field-web: unchanged, c2-web: unchanged`.
+4. Steps 14 to 18 without a phone: after `field-demo-reset` and `field-demo-setup`, a script signed in as `field-demo` and made the phone's calls (field incident list, join, start scan, pull downlink, a location batch, SOS, downlink acknowledgement of the broadcast, check-out priority event) while the C2's calls were made as an Incident Commander (operations and telemetry snapshots, acknowledge and resolve the SOS, send the broadcast, read its recipients). All 19 checks passed:
+
+   ```text
+   PASS 14 field incident list has the demo incident, accepting joins
+   PASS 14 join answered 201
+   PASS 14 C2 participant list shows Sprint 8 field demo — simulated=false
+   PASS 15 start scan answered 200
+   PASS 15 downlink says scanning and carries the collection config (OQ-155) — {"collection":{"mode":"scanning"},"config":{"samplingIntervalSec":2,"uploadIntervalSec":5,...}}
+   PASS 15 batch accepted, nothing rejected — 200 []
+   PASS 15 C2 telemetry snapshot has the position
+   PASS 16 SOS answered 202
+   PASS 16 C2 holds the SOS alert within 5 s
+   PASS 16 C2 acknowledge answered 200
+   PASS 16 C2 resolve answered 200
+   PASS 16 phone downlink has priority-event-resolved (SOS strip clears)
+   PASS 17 broadcast answered 201
+   PASS 17 phone downlink has the critical broadcast
+   PASS 17 phone ack answered 2xx — 204
+   PASS 17 C2 recipient list shows acknowledged
+   PASS 18 check-out answered 202
+   PASS 18 C2 shows the participant checked out
+   PASS 18 phone downlink has check-out-confirmed (summary)
+   ```
+
+5. The C2 sign-in of step 5 in a browser (WebKit, headless): `field-demo-c2` with its stored password reached the incident URL that setup printed, with the live feed connected and the Exercise strip.
+
+Verified: M2 steps 1 to 3 and 7 of this section as written; steps 14 to 18 at the API level; the C2 sign-in of step 5. **Needs the phone** (not verified here): Tailscale Serve and the `*.ts.net` origins (steps 4 and 5, "Once per PC"), the sign-in on the iPhone, GNSS while walking and the marker, track and coverage drawn on the C2 map (15), the press-and-hold SOS and the red takeover with sound (16), the full-screen broadcast on the phone (17), and the summary screen (18). The browser E2E of "Live E2E" was not run: its port 5174 was taken by another field-web server on the PC. One timing note from step 4: location reports stamped before the scan started were rejected (`report.outside-collection-window`), as expected; reports taken after the downlink said `scanning` were all accepted.

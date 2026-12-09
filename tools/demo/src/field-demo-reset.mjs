@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Undo of field-demo-setup.mjs (S9-08): resolves any open SOS and closes every open Exercise incident named
 // "Sprint 8 live field demo" (end of search, then close; checked-in participants are checked out by the close with
-// an override, FR-213, FR-214). The accounts `field-demo` and `field-demo-commander` and the Keycloak client origins
+// an override, FR-213, FR-214). The accounts `field-demo`, `field-demo-c2` and `field-demo-commander` and the Keycloak client origins
 // stay: the next setup reuses them (OQ-134 interim, OQ-153). Idempotent: with nothing open it changes nothing.
 import { apiAs } from './auth.mjs';
 import { getSeededAdminToken, ensureIncidentCommander } from './field-demo-auth.mjs';
@@ -55,7 +55,7 @@ console.log(
       ? 'Nothing to reset: no open "' + FIELD_DEMO_INCIDENT_NAME + '" incident.'
       : 'Field demo reset:',
     ...lines,
-    '  Kept: the accounts field-demo and field-demo-commander, the Keycloak client origins.',
+    '  Kept: the accounts field-demo, field-demo-c2 and field-demo-commander, the Keycloak client origins.',
     '  Next: npm run field-demo-setup opens a new demo incident.',
     '',
   ].join('\n'),

@@ -3,12 +3,17 @@ import {
   apiAs,
   completeFirstLogin,
   firstLoginPending,
-  passwordGrant,
+  passwordGrant as passwordGrantOnce,
   registerUser,
   seededAdmin,
   userIdOf,
 } from './auth.mjs';
 import { waitFor } from './client.mjs';
+import { retryWhileRateLimited } from './field-demo-lib.mjs';
+
+/** A password grant that waits out the edge sign-in limit (429) instead of failing at once. */
+const signIn = (username, password) =>
+  retryWhileRateLimited(() => passwordGrantOnce(username, password));
 
 const COMMANDER_USERNAME = process.env.SAR_FIELD_DEMO_COMMANDER_USERNAME ?? 'field-demo-commander';
 const COMMANDER_DISPLAY_NAME = 'Sprint 8 demo controller';
@@ -26,10 +31,15 @@ export async function getSeededAdminToken() {
     );
   }
   // The live stack's administrator may have chosen their own password: never reset it after the first login.
-  let login = await passwordGrant(seededAdmin.username, seededAdmin.password);
+  let login = await signIn(seededAdmin.username, seededAdmin.password);
   if (login.status !== 200 && (await firstLoginPending(adminId))) {
     await completeFirstLogin(adminId, seededAdmin.password);
-    login = await passwordGrant(seededAdmin.username, seededAdmin.password);
+    login = await signIn(seededAdmin.username, seededAdmin.password);
+  }
+  if (login.status === 429) {
+    throw new Error(
+      'The edge sign-in limit (30 per minute) is still reached: wait a minute and run again.',
+    );
   }
   if (login.status !== 200) {
     throw new Error(
@@ -60,7 +70,7 @@ export async function ensureTrainedUser({ adminToken, username, displayName, pas
   }
 
   const token = async () => {
-    const login = await passwordGrant(username, password);
+    const login = await signIn(username, password);
     if (login.status !== 200) throw new Error(username + ' login answered ' + login.status + '.');
     return login.body.access_token;
   };
@@ -134,7 +144,7 @@ export async function ensureIncidentCommander(
     userId = await registerUser(username, displayName, phoneNumber(), password);
   }
 
-  const login = await passwordGrant(username, password);
+  const login = await signIn(username, password);
   if (login.status !== 200) {
     throw new Error('Incident Commander demo account login answered ' + login.status + '.');
   }

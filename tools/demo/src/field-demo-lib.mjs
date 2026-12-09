@@ -145,3 +145,27 @@ export async function closeExerciseIncident(call, incidentId, reason) {
   if (closed.status !== 200) throw new Error('close answered ' + closed.status + '.');
   return how;
 }
+
+/**
+ * Repeats `attempt()` while it answers `{ status: 429 }`: the edge gateway allows 30 sign-ins per minute, and a setup,
+ * a second setup, and a reset in a row come close to it (S9-08). Waits `stepMs` between tries, `maxWaitMs` in all.
+ */
+export async function retryWhileRateLimited(
+  attempt,
+  {
+    stepMs = 5_000,
+    maxWaitMs = 75_000,
+    sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    log = (line) => console.error(line),
+  } = {},
+) {
+  let waited = 0;
+  for (;;) {
+    const result = await attempt();
+    if (result.status !== 429 || waited >= maxWaitMs) return result;
+    if (waited === 0)
+      log('The edge sign-in limit (30 per minute) was reached; waiting up to 75 s.');
+    await sleep(stepMs);
+    waited += stepMs;
+  }
+}

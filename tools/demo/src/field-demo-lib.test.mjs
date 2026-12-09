@@ -168,3 +168,33 @@ test('the C2 demo account keeps its own password file and variable', async () =>
     source: 'SAR_FIELD_DEMO_C2_PASSWORD environment variable',
   });
 });
+
+test('sign-ins wait out the edge limit (429) and give up after the maximum wait', async () => {
+  const { retryWhileRateLimited } = await import('./field-demo-lib.mjs');
+  const answers = [{ status: 429 }, { status: 429 }, { status: 200, body: 'token' }];
+  const slept = [];
+  const logged = [];
+  const result = await retryWhileRateLimited(async () => answers.shift(), {
+    sleep: async (ms) => slept.push(ms),
+    log: (line) => logged.push(line),
+  });
+  assert.equal(result.status, 200);
+  assert.deepEqual(slept, [5_000, 5_000]);
+  assert.equal(logged.length, 1);
+
+  let calls = 0;
+  const limited = await retryWhileRateLimited(
+    async () => {
+      calls += 1;
+      return { status: 429 };
+    },
+    { stepMs: 10, maxWaitMs: 30, sleep: async () => {}, log: () => {} },
+  );
+  assert.equal(limited.status, 429);
+  assert.equal(calls, 4);
+
+  const unauthorized = await retryWhileRateLimited(async () => ({ status: 401 }), {
+    sleep: async () => assert.fail('no wait on 401'),
+  });
+  assert.equal(unauthorized.status, 401);
+});

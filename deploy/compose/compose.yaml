@@ -46,8 +46,10 @@ services:
       - '127.0.0.1:${POSTGRES_PORT:-5432}:5432'
     volumes:
       - postgres-data:/var/lib/postgresql/data
+    # Over TCP: on a new volume the image first runs a temporary server on the Unix socket only (initdb, PostGIS), which a
+    # socket check reports healthy; db-init then hit "connection refused" during the restart (S9-08, clean machine).
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}']
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}']
       interval: 5s
       timeout: 5s
       retries: 10
@@ -90,7 +92,7 @@ services:
     volumes:
       - keycloak-db-data:/var/lib/postgresql/data
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U keycloak -d keycloak']
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U keycloak -d keycloak'] # over TCP, as postgres above
       interval: 5s
       timeout: 5s
       retries: 10
