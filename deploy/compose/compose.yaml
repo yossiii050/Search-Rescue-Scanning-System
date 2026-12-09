@@ -53,6 +53,7 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+      start_period: 30s
 
   nats:
     image: nats:2.11-alpine
@@ -96,6 +97,7 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+      start_period: 30s
 
   keycloak:
     image: quay.io/keycloak/keycloak:26.4.0

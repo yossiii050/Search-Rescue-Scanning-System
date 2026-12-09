@@ -30,6 +30,10 @@ export async function measureOffset(url, { fetchImpl = fetch, now = Date.now } =
     });
     const receivedAt = now();
     await response.body?.cancel?.();
+    // Only a 2xx answer comes from the server asked: a captive portal or proxy (a redirect, 407, 5xx) has its own clock.
+    if (!(response.status >= 200 && response.status < 300)) {
+      return { error: 'answer ' + response.status + ', not 2xx' };
+    }
     const offsetMs = offsetFromDateHeader(response.headers.get('date'), sentAt, receivedAt);
     if (offsetMs === undefined) return { error: 'no Date header' };
     // A slow answer blurs the reading; one second is far below the 30 s limit.
@@ -107,8 +111,16 @@ export const CLOCK_FIX_HINT = [
   '  Windows (administrator PowerShell): w32tm /resync /force   (if it fails: net start w32time, then again)',
   '  macOS: sudo sntp -sS time.apple.com      Linux: sudo chronyc makestep (or timedatectl set-ntp true)',
   '  Docker clock behind after sleep (Windows): wsl --shutdown, then start Docker Desktop and the stack again',
-  'SAR_SKIP_CLOCK_CHECK=1 skips this check (the phone reports are then likely rejected as report.future-time).',
+  'SAR_SKIP_CLOCK_CHECK=1 (or true) skips this check (the phone reports are then likely rejected as report.future-time).',
 ].join('\n');
+
+/** `SAR_SKIP_CLOCK_CHECK`: `1` or `true` in any case skips the check; anything else keeps it. */
+export const skipRequested = (value) =>
+  ['1', 'true'].includes(
+    String(value ?? '')
+      .trim()
+      .toLowerCase(),
+  );
 
 /** Measures and judges the clocks. Throws with the fix when they are too far apart. */
 export async function checkClocks({
@@ -117,8 +129,8 @@ export async function checkClocks({
   fetchImpl = fetch,
   log = console.log,
 } = {}) {
-  if (env.SAR_SKIP_CLOCK_CHECK === '1') {
-    log('Clock check skipped (SAR_SKIP_CLOCK_CHECK=1).');
+  if (skipRequested(env.SAR_SKIP_CLOCK_CHECK)) {
+    log('Clock check skipped (SAR_SKIP_CLOCK_CHECK=' + env.SAR_SKIP_CLOCK_CHECK + ').');
     return { ok: true, skipped: true, problems: [], notes: [] };
   }
   const referenceUrl = env.SAR_TIME_REFERENCE_URL || DEFAULT_TIME_REFERENCE_URL;

@@ -6,6 +6,7 @@ import {
   evaluateClocks,
   measureOffset,
   offsetFromDateHeader,
+  skipRequested,
 } from './clock-check.mjs';
 
 const at = (iso) => Date.parse(iso);
@@ -58,6 +59,7 @@ test('an unreachable stack fails the check', () => {
 });
 
 const fakeFetch = (dates) => async (url) => ({
+  status: 200,
   headers: new Headers(dates[url] ? { date: dates[url] } : {}),
   body: null,
 });
@@ -82,6 +84,7 @@ test('measureOffset reads the Date header and reports a missing one', async () =
 test('checkClocks throws with the sync commands when a clock is off, and can be skipped', async () => {
   const nowDate = new Date(Date.now() + 120_000).toUTCString(); // reference two minutes ahead of this PC
   const fetchImpl = async (url) => ({
+    status: 200,
     headers: new Headers({
       date: url.startsWith('http://edge') ? new Date().toUTCString() : nowDate,
     }),
@@ -105,4 +108,28 @@ test('checkClocks throws with the sync commands when a clock is off, and can be 
     log: () => {},
   });
   assert.equal(inSync.ok, true);
+});
+
+test('only a 2xx answer counts: a captive portal redirect or a proxy error is not a clock', async () => {
+  const now = () => at('2026-12-09T10:00:00.000Z');
+  const answer = (status) => async () => ({
+    status,
+    headers: new Headers({ date: 'Wed, 09 Dec 2026 11:00:00 GMT' }),
+    body: null,
+  });
+  for (const status of [302, 407, 503]) {
+    assert.deepEqual(await measureOffset('https://ref', { fetchImpl: answer(status), now }), {
+      error: 'answer ' + status + ', not 2xx',
+    });
+  }
+  const ok = await measureOffset('https://ref', { fetchImpl: answer(204), now });
+  assert.equal(ok.offsetMs, 3_600_500);
+});
+
+test('SAR_SKIP_CLOCK_CHECK accepts 1 or true in any case, nothing else', () => {
+  for (const value of ['1', 'true', 'TRUE', 'True', ' true '])
+    assert.equal(skipRequested(value), true);
+  for (const value of [undefined, '', '0', 'false', 'yes', 'no']) {
+    assert.equal(skipRequested(value), false);
+  }
 });

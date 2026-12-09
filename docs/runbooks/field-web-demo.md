@@ -17,6 +17,8 @@ Do this first, before every demo (M1 and M2), and again after the PC slept.
 
 `npm run field-demo-setup` checks it for you: it compares this PC and the stack (the edge gateway's `Date` header) with a true-time reference (OQ-173) and prints, for example, `Clock: This PC is 0.3 s ahead of real time.` and `Clock: The stack is 0.4 s ahead of real time.`
 
+The setup contacts the true-time reference on the internet, `https://www.google.com/generate_204` by default (one request, it reads only the `Date` header of a 2xx answer; `SAR_TIME_REFERENCE_URL` changes it). To turn the internet check off, set `SAR_TIME_REFERENCE_URL=none` (only the stack is then compared with this PC); `SAR_SKIP_CLOCK_CHECK=1` (or `true`) skips the whole clock check.
+
 ## Once per PC
 
 1. Tailscale runs on the PC and the iPhone, signed in to the same tailnet. `tailscale status` lists both.
