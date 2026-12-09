@@ -1,0 +1,72 @@
+/* Critical takeover: full-screen opaque ground with a red-framed chamfered panel (FR-805). */
+
+.takeover {
+  position: fixed;
+  z-index: var(--z-critical);
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding-block: calc(var(--safe-top) + var(--space-6)) calc(var(--safe-bottom) + var(--space-6));
+  padding-inline: calc(var(--safe-inline-start) + var(--space-4))
+    calc(var(--safe-inline-end) + var(--space-4));
+  background:
+    radial-gradient(120% 55% at 50% 0%, var(--critical-tint), transparent 70%),
+    radial-gradient(100% 45% at 50% 100%, var(--critical-tint-soft), transparent 70%),
+    var(--color-ink);
+}
+
+.frame {
+  --cut: var(--cut-panel);
+
+  max-inline-size: var(--content-max);
+  inline-size: 100%;
+  margin-inline: auto;
+  padding: 1px;
+  background: var(--line-critical);
+  clip-path: var(--chamfer);
+}
+
+.face {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-6);
+  background: var(--color-surface);
+  clip-path: var(--chamfer);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  color: var(--status-critical);
+}
+
+.count {
+  color: var(--color-text-muted);
+}
+
+.title {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-size-title);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.body {
+  color: var(--color-text);
+  font-size: var(--font-size-body);
+  line-height: 1.45;
+}
+
+.meta {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.ack {
+  margin-block-start: var(--space-2);
+}

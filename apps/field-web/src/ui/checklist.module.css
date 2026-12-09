@@ -1,0 +1,77 @@
+/* Readiness checklist (FR-801): each item carries an icon, a word and a state — never color alone. */
+
+.list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  min-block-size: var(--touch-min);
+  padding-block: var(--space-3);
+}
+
+.item + .item {
+  border-block-start: 1px solid var(--line);
+}
+
+.state {
+  flex: none;
+  color: var(--color-text-muted);
+}
+
+.pass .state {
+  color: var(--status-ok);
+}
+
+.fail.blocking .state {
+  color: var(--status-critical);
+}
+
+.fail.warning .state {
+  color: var(--status-warn);
+}
+
+.text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.name {
+  color: var(--color-text);
+  font-size: var(--font-size-body);
+  font-weight: 600;
+}
+
+.description {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.badge {
+  flex: none;
+  color: var(--color-text-muted);
+}
+
+.fail.blocking .badge {
+  color: var(--status-critical);
+}
+
+.fail.warning .badge {
+  color: var(--status-warn);
+}
+
+/* The action sits on its own row under the text, so a long label never squeezes the title column. */
+.action {
+  grid-column: 3 / -1;
+  justify-self: start;
+}

@@ -1169,6 +1169,208 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       "language": {
         "label": "Language"
       },
+      "exercise": {
+        "banner": "Exercise"
+      },
+      "signIn": {
+        "tagline": "Search and rescue scanning system",
+        "action": "Sign in",
+        "register": "Create account",
+        "expired": "The session expired, please sign in again"
+      },
+      "incidents": {
+        "refresh": "Refresh",
+        "loading": "Loading incidents…",
+        "empty": "No open incidents right now",
+        "emptyHint": "When a new incident opens it will appear here.",
+        "error": "Loading the incidents failed",
+        "retry": "Try again",
+        "notAccepting": "Not accepting joins",
+        "open": "Open for joining"
+      },
+      "join": {
+        "noticeTitle": "Scan data retention",
+        "noticeBody": "Your location and scan data are stored in the system for coordinating the field teams and for the incident debriefing.",
+        "noticeAccept": "I have read and agree",
+        "request": "Continue to readiness check",
+        "notAcceptingBody": "This incident is not accepting joins right now. You can go back to the incident list and try again later.",
+        "back": "Back to incidents",
+        "error": "Sending the request failed"
+      },
+      "waiting": {
+        "sending": "Sending the request…",
+        "pendingBody": "The request was sent to command and is waiting for approval. Once approved you will be assigned to a team, and then you can head out.",
+        "awaitingBody": "The request was approved. Waiting for a team assignment — the assignment will appear here.",
+        "stay": "You can keep this screen open; the status updates on its own.",
+        "cancel": "Cancel request"
+      },
+      "map": {
+        "region": "Search map",
+        "recenter": "Back to my position",
+        "tilt": "Tilt the map"
+      },
+      "field": {
+        "chips": {
+          "collection": "Collection",
+          "gps": "GPS accuracy",
+          "link": "Link",
+          "battery": "Battery"
+        },
+        "gps": {
+          "settling": "Settling",
+          "value": "±{{m}} m",
+          "none": "No fix"
+        },
+        "link": {
+          "sent": "Sent",
+          "saving": "Saving locally · {{count}}"
+        },
+        "battery": {
+          "low": "Low"
+        },
+        "actionFailed": "That didn't go through. Check your signal and try again.",
+        "hiddenNotice": "Tracking paused for {{minutes}} min while the app was closed. Keep the app open while searching.",
+        "hiddenDismiss": "Got it",
+        "sheetToggle": "Task and team details",
+        "taskLabel": "Your task",
+        "noTask": "No task yet. Your assignment from command will appear here.",
+        "teamLabel": "Team",
+        "noTeam": "Not assigned to a team yet.",
+        "youLead": "You are the team leader",
+        "scanTime": "Scan time",
+        "distance": "Distance",
+        "sweep": "Sweep",
+        "start": "Start scan",
+        "pause": "Pause",
+        "resume": "Resume scan",
+        "checkOut": "Check out",
+        "checkOutExplain": "Collection stops and command gets a check-out notice.",
+        "checkOutConfirm": "Confirm check out",
+        "checkOutCancel": "Cancel",
+        "checkOutPending": "Check-out sent. Waiting for command to confirm…",
+        "checkOutFailed": "The check-out was not sent. Try again.",
+        "outcomeLabel": "How did the task end? (optional)",
+        "outcomeNone": "No report"
+      },
+      "messages": {
+        "ack": "Acknowledge",
+        "queue": "{{index}} / {{total}}",
+        "receivedAt": "Received {{time}}",
+        "unknownBody": "Command sent a message this version of the app does not recognize. Follow command's instructions.",
+        "resolved": "{{event}} — {{cause}}",
+        "toastDismiss": "Dismiss update"
+      },
+      "disconnected": {
+        "body": {
+          "incident-disconnect": "Command disconnected this incident. Your participation has ended.",
+          "participation-removed": "Command ended your participation in this incident.",
+          "user-blocked": "Your account is blocked. Contact command."
+        },
+        "at": "At {{time}}",
+        "dataRemoved": "Incident data was removed from this phone.",
+        "safetyNote": "Safety tracking keeps sending your location to command until you check out.",
+        "sosNote": "The SOS button still works on this screen."
+      },
+      "checkedOut": {
+        "title": "Checked out",
+        "titleCancelled": "Request cancelled",
+        "thanks": "Thank you for taking part in the search.",
+        "cancelledBody": "Your join request was cancelled before assignment. No scan data was collected.",
+        "confirmedAt": "Confirmed at {{time}}",
+        "scanTime": "Scan time",
+        "distance": "Distance",
+        "outcome": "Task status",
+        "allDataSent": "All data was sent to command.",
+        "unsent": "{{count}} reports are still on this phone, waiting to upload.",
+        "finish": "Done"
+      },
+      "critical": {
+        "open": "Report a finding",
+        "panelTitle": "Report a finding",
+        "close": "Close",
+        "holdHint": "Hold for 1.5 seconds to send",
+        "confirmSend": "Send",
+        "confirmCancel": "Cancel",
+        "sending": "Sending…",
+        "delivered": "Delivered {{time}}",
+        "failed": "Sending failed. The app keeps retrying automatically.",
+        "sendFailed": "Sending failed. Try again.",
+        "addDetails": "Add details",
+        "addButton": "Add",
+        "addFailed": "Adding the details failed. Try again.",
+        "heldNote": "Saved on phone",
+        "falseAlarm": "Cancel – false alarm",
+        "falseAlarmConfirm": "Confirm cancellation",
+        "falseAlarmKeep": "Keep the event",
+        "falseAlarmPending": "The cancellation was sent to command.",
+        "cancelFailed": "The cancellation could not be sent. Try again.",
+        "strip": {
+          "sending": "SOS sent…",
+          "delivered": "SOS sent · delivered {{time}}"
+        },
+        "sosLabel": "SOS – hold 1.5 seconds to send",
+        "sosHolding": "Keep holding…",
+        "sosTooShort": "Hold for 1.5 seconds",
+        "sosConfirm": "Send SOS to command?"
+      },
+      "readiness": {
+        "intro": "Before heading out, make sure the phone is ready. Items marked as required must pass first.",
+        "state": {
+          "pass": "Passed",
+          "fail": "Needs attention",
+          "checking": "Checking…",
+          "unknown": "Unknown"
+        },
+        "location": {
+          "name": "Location permission",
+          "fix": "Allow location so your track is recorded.",
+          "denied": "Location is blocked. Allow location for the browser in the phone settings, then return here.",
+          "enable": "Enable location"
+        },
+        "positionFix": {
+          "name": "GPS fix",
+          "waiting": "Waiting for a GPS fix. Open sky helps.",
+          "needsLocation": "Enable location first."
+        },
+        "keepOpen": {
+          "name": "Keep the app open",
+          "explain": "Tracking stops when the app is closed or the screen locks. Keep the screen on while searching.",
+          "ack": "I understand"
+        },
+        "standalone": {
+          "name": "Installed on the Home Screen",
+          "guide": "In Safari: Share → Add to Home Screen → Add, then open from the Home Screen.",
+          "done": "Running from the Home Screen."
+        },
+        "accuracy": {
+          "name": "GPS accuracy",
+          "settling": "Settling…",
+          "value": "{{m}} m",
+          "good": "Accuracy is good enough for scanning."
+        },
+        "sound": {
+          "name": "Sound for alerts",
+          "explain": "One tap plays a test tone and lets critical alerts sound.",
+          "enable": "Enable sound",
+          "failed": "The test tone did not play. Check the ring switch and volume, then try again.",
+          "done": "Test tone played."
+        },
+        "battery": {
+          "name": "Battery",
+          "notAvailable": "Not available on this phone",
+          "low": "Battery is low. Charge the phone before heading out.",
+          "ok": "Enough charge for the task."
+        },
+        "blockedNote": "Complete the required items to continue.",
+        "required": "Required",
+        "scanFailed": "Starting the scan failed. Check the connection and try again.",
+        "continueJoin": "Send join request",
+        "continueScan": "Start scan",
+        "continueBack": "Done",
+        "back": "Back",
+        "banner": "Readiness: “{{item}}” needs attention",
+        "bannerFix": "Fix"
+      },
       "screens": {
         "signIn": {
           "title": "Sign in"
@@ -2835,6 +3037,208 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       "appName": "קו חיים",
       "language": {
         "label": "שפה"
+      },
+      "exercise": {
+        "banner": "אימון"
+      },
+      "signIn": {
+        "tagline": "מערכת סריקה לחיפוש ולהצלה",
+        "action": "כניסה למערכת",
+        "register": "יצירת חשבון",
+        "expired": "החיבור פג, יש להיכנס מחדש"
+      },
+      "incidents": {
+        "refresh": "רענון",
+        "loading": "טוען אירועים…",
+        "empty": "אין כרגע אירועים פתוחים",
+        "emptyHint": "כשייפתח אירוע חדש הוא יופיע כאן.",
+        "error": "טעינת האירועים נכשלה",
+        "retry": "ניסיון חוזר",
+        "notAccepting": "לא קולט מצטרפים",
+        "open": "פתוח להצטרפות"
+      },
+      "join": {
+        "noticeTitle": "שמירת נתוני סריקה",
+        "noticeBody": "המיקום ונתוני הסריקה שלך נשמרים במערכת לצורך ניהול הכוחות בשטח ותחקיר האירוע.",
+        "noticeAccept": "קראתי ואני מאשר/ת",
+        "request": "המשך לבדיקת מוכנות",
+        "notAcceptingBody": "האירוע אינו קולט מצטרפים כרגע. אפשר לחזור לרשימת האירועים ולנסות מאוחר יותר.",
+        "back": "חזרה לאירועים",
+        "error": "שליחת הבקשה נכשלה"
+      },
+      "waiting": {
+        "sending": "הבקשה נשלחת…",
+        "pendingBody": "הבקשה נשלחה למפקדה וממתינה לאישור. אחרי האישור יגיע שיבוץ לצוות, ואז אפשר לצאת לשטח.",
+        "awaitingBody": "הבקשה אושרה. ממתינים לשיבוץ לצוות — ההודעה על השיבוץ תופיע כאן.",
+        "stay": "אפשר להשאיר את המסך פתוח; המצב מתעדכן לבד.",
+        "cancel": "ביטול הבקשה"
+      },
+      "map": {
+        "region": "מפת החיפוש",
+        "recenter": "חזרה למיקום שלי",
+        "tilt": "הטיית המפה"
+      },
+      "field": {
+        "chips": {
+          "collection": "איסוף",
+          "gps": "דיוק GPS",
+          "link": "קישור",
+          "battery": "סוללה"
+        },
+        "gps": {
+          "settling": "מתייצב",
+          "value": "‎±{{m}} m",
+          "none": "אין קליטה"
+        },
+        "link": {
+          "sent": "נשלח",
+          "saving": "נשמר בטלפון · {{count}}"
+        },
+        "battery": {
+          "low": "נמוכה"
+        },
+        "actionFailed": "הפעולה לא נשלחה. בדקו קליטה ונסו שוב.",
+        "hiddenNotice": "האיסוף הושהה {{minutes}} דק׳ כשהאפליקציה הייתה סגורה. השאירו את האפליקציה פתוחה בזמן הסריקה.",
+        "hiddenDismiss": "הבנתי",
+        "sheetToggle": "פרטי המשימה והצוות",
+        "taskLabel": "המשימה שלך",
+        "noTask": "עדיין אין משימה. השיבוץ מהחמ״ל יופיע כאן.",
+        "teamLabel": "צוות",
+        "noTeam": "עדיין אין שיבוץ לצוות.",
+        "youLead": "אתה ראש הצוות",
+        "scanTime": "זמן סריקה",
+        "distance": "מרחק",
+        "sweep": "נתיב",
+        "start": "התחל סריקה",
+        "pause": "השהה",
+        "resume": "המשך סריקה",
+        "checkOut": "יציאה מהאירוע",
+        "checkOutExplain": "האיסוף ייפסק והחמ״ל יקבל הודעת יציאה.",
+        "checkOutConfirm": "אישור יציאה",
+        "checkOutCancel": "ביטול",
+        "checkOutPending": "הודעת היציאה נשלחה. ממתינים לאישור החמ״ל…",
+        "checkOutFailed": "הודעת היציאה לא נשלחה. נסו שוב.",
+        "outcomeLabel": "איך הסתיימה המשימה? (רשות)",
+        "outcomeNone": "בלי דיווח"
+      },
+      "messages": {
+        "ack": "אישור קבלה",
+        "queue": "{{index}} / {{total}}",
+        "receivedAt": "התקבלה {{time}}",
+        "unknownBody": "התקבלה הודעה מהחמ״ל שהגרסה הזו של האפליקציה לא מכירה. פעלו לפי הנחיות החמ״ל.",
+        "resolved": "{{event}} — {{cause}}",
+        "toastDismiss": "סגירת העדכון"
+      },
+      "disconnected": {
+        "body": {
+          "incident-disconnect": "החמ״ל ניתק את האירוע הזה. ההשתתפות שלך הסתיימה.",
+          "participation-removed": "החמ״ל סיים את ההשתתפות שלך באירוע.",
+          "user-blocked": "החשבון שלך נחסם. פנו לחמ״ל לבירור."
+        },
+        "at": "בשעה {{time}}",
+        "dataRemoved": "נתוני האירוע הוסרו מהטלפון.",
+        "safetyNote": "מעקב הבטיחות ממשיך לשלוח את המיקום שלך לחמ״ל עד היציאה.",
+        "sosNote": "לחצן ה-SOS ממשיך לפעול במסך הזה."
+      },
+      "checkedOut": {
+        "title": "יצאת מהאירוע",
+        "titleCancelled": "הבקשה בוטלה",
+        "thanks": "תודה על ההשתתפות בחיפוש.",
+        "cancelledBody": "בקשת ההצטרפות בוטלה לפני שיבוץ. לא נאספו נתוני סריקה.",
+        "confirmedAt": "אושר בשעה {{time}}",
+        "scanTime": "זמן סריקה",
+        "distance": "מרחק",
+        "outcome": "סטטוס המשימה",
+        "allDataSent": "כל הנתונים נשלחו לחמ״ל.",
+        "unsent": "{{count}} דיווחים עדיין בטלפון וממתינים לשליחה.",
+        "finish": "סיום"
+      },
+      "critical": {
+        "open": "דיווח ממצא",
+        "panelTitle": "דיווח ממצא",
+        "close": "סגירה",
+        "holdHint": "להחזיק 1.5 שניות לשליחה",
+        "confirmSend": "שליחה",
+        "confirmCancel": "ביטול",
+        "sending": "נשלח…",
+        "delivered": "נמסר {{time}}",
+        "failed": "השליחה נכשלה. המערכת תנסה שוב אוטומטית.",
+        "sendFailed": "השליחה נכשלה. נסו שוב.",
+        "addDetails": "הוספת פרטים",
+        "addButton": "הוספה",
+        "addFailed": "הוספת הפרטים נכשלה. נסו שוב.",
+        "heldNote": "נשמר בטלפון",
+        "falseAlarm": "ביטול – אזעקת שווא",
+        "falseAlarmConfirm": "אישור הביטול",
+        "falseAlarmKeep": "השארת האירוע",
+        "falseAlarmPending": "הודעת הביטול נשלחה לחמ״ל.",
+        "cancelFailed": "שליחת הביטול נכשלה. נסו שוב.",
+        "strip": {
+          "sending": "SOS נשלח…",
+          "delivered": "SOS נשלח · נמסר {{time}}"
+        },
+        "sosLabel": "SOS – להחזיק 1.5 שניות לשליחה",
+        "sosHolding": "ממשיכים להחזיק…",
+        "sosTooShort": "צריך להחזיק 1.5 שניות",
+        "sosConfirm": "לשלוח SOS למפקדה?"
+      },
+      "readiness": {
+        "intro": "לפני היציאה לשטח, ודאו שהטלפון מוכן. פריטים המסומנים כנדרשים חייבים לעבור קודם.",
+        "state": {
+          "pass": "תקין",
+          "fail": "דורש טיפול",
+          "checking": "בבדיקה…",
+          "unknown": "לא ידוע"
+        },
+        "location": {
+          "name": "הרשאת מיקום",
+          "fix": "אשרו גישה למיקום כדי שהמסלול שלכם יוקלט.",
+          "denied": "המיקום חסום. אפשרו מיקום לדפדפן בהגדרות הטלפון וחזרו לכאן.",
+          "enable": "הפעלת מיקום"
+        },
+        "positionFix": {
+          "name": "קליטת GPS",
+          "waiting": "ממתינים לקליטת GPS. שמיים פתוחים עוזרים.",
+          "needsLocation": "קודם הפעילו מיקום."
+        },
+        "keepOpen": {
+          "name": "להשאיר את האפליקציה פתוחה",
+          "explain": "ההקלטה נעצרת כשהאפליקציה נסגרת או כשהמסך ננעל. השאירו את המסך דולק בזמן הסריקה.",
+          "ack": "הבנתי"
+        },
+        "standalone": {
+          "name": "התקנה במסך הבית",
+          "guide": "בספארי: שיתוף ← הוספה למסך הבית ← הוספה, ואז פתחו מהמסך הבית.",
+          "done": "פועל ממסך הבית."
+        },
+        "accuracy": {
+          "name": "דיוק GPS",
+          "settling": "מתייצב…",
+          "value": "{{m}} מ׳",
+          "good": "הדיוק מספיק לסריקה."
+        },
+        "sound": {
+          "name": "צליל להתרעות",
+          "explain": "הקשה אחת משמיעה צליל בדיקה ומאפשרת התרעות קוליות.",
+          "enable": "הפעלת צליל",
+          "failed": "צליל הבדיקה לא הושמע. בדקו את מתג הצלצול ואת העוצמה ונסו שוב.",
+          "done": "צליל הבדיקה הושמע."
+        },
+        "battery": {
+          "name": "סוללה",
+          "notAvailable": "לא זמין בטלפון הזה",
+          "low": "הסוללה חלשה. טענו את הטלפון לפני היציאה.",
+          "ok": "יש מספיק סוללה למשימה."
+        },
+        "blockedNote": "יש להשלים את הפריטים הנדרשים כדי להמשיך.",
+        "required": "נדרש",
+        "scanFailed": "התחלת הסריקה נכשלה. בדקו את החיבור ונסו שוב.",
+        "continueJoin": "שליחת בקשה להצטרפות",
+        "continueScan": "התחלת סריקה",
+        "continueBack": "סיום",
+        "back": "חזרה",
+        "banner": "מוכנות: נדרש טיפול בפריט \"{{item}}\"",
+        "bannerFix": "לתיקון"
       },
       "screens": {
         "signIn": {

@@ -1,6 +1,13 @@
-@import url('@fontsource/heebo/400.css');
-@import url('@fontsource/heebo/500.css');
-@import url('@fontsource/heebo/600.css');
+@import url('@fontsource/ibm-plex-sans-hebrew/400.css');
+@import url('@fontsource/ibm-plex-sans-hebrew/500.css');
+@import url('@fontsource/ibm-plex-sans-hebrew/600.css');
+@import url('@fontsource/ibm-plex-sans-hebrew/700.css');
+@import url('@fontsource/ibm-plex-sans/400.css');
+@import url('@fontsource/ibm-plex-sans/500.css');
+@import url('@fontsource/ibm-plex-sans/600.css');
+@import url('@fontsource/saira-condensed/500.css');
+@import url('@fontsource/saira-condensed/600.css');
+@import url('@fontsource/saira-condensed/700.css');
 @import url('./tokens.css');
 
 *,
@@ -35,6 +42,58 @@ body {
   body {
     min-block-size: 100dvb;
   }
+}
+
+/* Chamfered corner, mirrored by writing direction (baseline B panels). Components set --cut
+   and use `clip-path: var(--chamfer)`. A custom property resolves its var() references where it
+   is DECLARED, not where it is used, so --chamfer must be declared on every element (the
+   universal selector): there `--cut` is the component's own value. Direction is a sign factor
+   (--mirror) because polygon coordinates cannot be logical: mirror(x) = 50% - (50% - x) * sign. */
+[dir='ltr'] {
+  --mirror: 1;
+}
+
+[dir='rtl'] {
+  --mirror: -1;
+}
+
+* {
+  --chamfer: polygon(
+    calc(50% - (50% - var(--cut)) * var(--mirror)) 0,
+    calc(50% + 50% * var(--mirror)) 0,
+    calc(50% + 50% * var(--mirror)) calc(100% - var(--cut)),
+    calc(50% - (var(--cut) - 50%) * var(--mirror)) 100%,
+    calc(50% - 50% * var(--mirror)) 100%,
+    calc(50% - 50% * var(--mirror)) var(--cut)
+  );
+}
+
+/* Instrument label: small condensed caps over figures (baseline B `.k`). Letter-spacing and
+   uppercase apply to Latin glyphs; Hebrew labels keep the text face via the RTL override. */
+.kLabel {
+  font-family: var(--font-fig);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  line-height: 1;
+  text-transform: uppercase;
+  color: var(--color-text-faint);
+}
+
+[dir='rtl'] .kLabel {
+  font-family: var(--font-sans);
+  font-size: var(--font-size-small);
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+/* Live figure: big condensed tabular numerals (baseline B `.fig`). */
+.figNum {
+  font-family: var(--font-fig);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-weight-figure);
+  letter-spacing: 0.01em;
+  color: var(--color-text);
 }
 
 /* iOS Safari zooms the page when a field below 16px gets focus and does not zoom back. */

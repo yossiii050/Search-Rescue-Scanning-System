@@ -1,0 +1,118 @@
+/* The SOS button (FR-806): a big round button with a ring that fills while the hold runs. */
+
+.wrap {
+  position: fixed;
+  z-index: var(--z-banner);
+  inset-inline-end: calc(var(--safe-inline-end) + var(--space-3));
+  inset-block-end: calc(var(--safe-bottom) + var(--sos-offset, var(--space-4)));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.stage {
+  position: relative;
+  inline-size: var(--size-sos);
+  block-size: var(--size-sos);
+  transition: transform 120ms ease-out;
+}
+
+.stageHolding {
+  transform: scale(1.1);
+}
+
+.ring {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  pointer-events: none;
+}
+
+.track {
+  stroke: var(--line-critical);
+  opacity: 0.55;
+}
+
+.fill {
+  stroke: var(--color-on-sos);
+}
+
+.button {
+  position: absolute;
+  inset: calc(var(--size-sos) * 0.12);
+  border: none;
+  border-radius: var(--radius-round);
+  background: var(--color-sos);
+  color: var(--color-on-sos);
+  font-family: var(--font-fig);
+  font-size: var(--font-size-figure);
+  font-weight: var(--font-weight-figure);
+  letter-spacing: 0.04em;
+  box-shadow: var(--glow-sos);
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  /* stylelint-disable-next-line property-no-vendor-prefix -- Safari on iOS still needs the prefix */
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.stageHolding .button {
+  background: var(--color-sos-deep);
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 3px;
+}
+
+.line {
+  margin: 0;
+  padding-block: var(--space-1);
+  padding-inline: var(--space-3);
+  background: var(--color-surface);
+  border: 1px solid var(--line-critical);
+  color: var(--color-text);
+  font-size: var(--font-size-label);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.lineWarn {
+  color: var(--status-warn);
+}
+
+.confirmOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-critical);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+  background: var(--critical-tint-soft);
+  backdrop-filter: blur(var(--glass-blur));
+}
+
+.confirmPanel {
+  inline-size: 100%;
+  max-inline-size: var(--content-max);
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--line-critical);
+}
+
+.confirmText {
+  margin: 0;
+  font-size: var(--font-size-body);
+  font-weight: 600;
+}
+
+.confirmRow {
+  display: flex;
+  gap: var(--space-3);
+}

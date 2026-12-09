@@ -1,0 +1,80 @@
+/* Bottom instrument dock: glass, chamfered at the top leading corner, expands with a grip. */
+
+.sheet {
+  --cut: var(--cut-panel);
+
+  position: fixed;
+  z-index: var(--z-sheet);
+  inset-block-end: 0;
+  inset-inline: 0;
+  display: flex;
+  flex-direction: column;
+  max-block-size: var(--sheet-max-size);
+  padding-block-end: calc(var(--safe-bottom) + var(--space-2));
+  padding-inline: calc(var(--safe-inline-start) + var(--space-4))
+    calc(var(--safe-inline-end) + var(--space-4));
+  background: var(--glass-bg);
+  backdrop-filter: blur(var(--glass-blur));
+  box-shadow: inset 0 1px 0 var(--line-2);
+  clip-path: polygon(0 var(--cut), var(--cut) 0, 100% 0, 100% 100%, 0 100%);
+}
+
+[dir='rtl'] .sheet {
+  clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 0 100%);
+}
+
+/* WebKit skips backdrop blur under clip-path; go opaque when the details are open
+   so the map never bleeds through the expanded content. */
+.sheet[data-expanded='true'] {
+  background: var(--color-surface);
+}
+
+.grip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 100%;
+  min-block-size: var(--touch-min);
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.gripBar {
+  inline-size: 44px;
+  block-size: 4px;
+  border-radius: 2px;
+  background: var(--line-2);
+}
+
+.grip:active .gripBar {
+  background: var(--color-text-muted);
+}
+
+.expandArea {
+  display: grid;
+  grid-template-rows: 0fr;
+  min-block-size: 0;
+  transition: grid-template-rows var(--duration-sheet) var(--ease-out);
+}
+
+.expandArea[data-expanded='true'] {
+  grid-template-rows: 1fr;
+}
+
+.expandInner {
+  overflow: hidden;
+}
+
+/* Long task instructions scroll inside the sheet instead of pushing the grip off-screen. */
+.expandArea[data-expanded='true'] .expandInner {
+  overflow-block: auto;
+  overscroll-behavior: contain;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .expandArea {
+    transition: none;
+  }
+}

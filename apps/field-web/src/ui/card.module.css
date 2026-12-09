@@ -1,0 +1,19 @@
+/* Chamfered opaque panel: hairline frame (brighter at the top edge) around a graphite face. */
+
+.card {
+  --cut: var(--cut-panel);
+
+  padding: 1px;
+  background: linear-gradient(180deg, var(--line-2), var(--line));
+  clip-path: var(--chamfer);
+}
+
+.face {
+  padding: var(--space-4);
+  background: linear-gradient(180deg, var(--panel-hi), var(--panel-lo));
+  clip-path: var(--chamfer);
+}
+
+.flush .face {
+  padding: 0;
+}

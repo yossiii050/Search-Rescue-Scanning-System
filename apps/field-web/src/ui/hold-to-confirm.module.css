@@ -1,0 +1,91 @@
+/* Hold-to-confirm row (FR-806): a chamfered row with a ring gauge that fills over 1.5 s. */
+
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.hold {
+  --cut: var(--cut-button);
+
+  position: relative;
+  display: block;
+  inline-size: 100%;
+  padding: 1px;
+  border: none;
+  background: var(--line-critical);
+  clip-path: var(--chamfer);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+
+.face {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-block-size: calc(var(--touch-primary) - 2px);
+  padding-block: var(--space-2);
+  padding-inline: var(--space-3);
+  background: linear-gradient(180deg, var(--panel-hi), var(--panel-lo));
+  clip-path: var(--chamfer);
+  text-align: start;
+}
+
+.holding .face {
+  background: linear-gradient(180deg, var(--color-surface-raised), var(--panel-lo));
+}
+
+.ring {
+  flex: none;
+  color: var(--status-critical);
+}
+
+.ringTrack {
+  stroke: var(--line-2);
+}
+
+.ringFill {
+  stroke: currentcolor;
+  transition: stroke-dashoffset 60ms linear;
+}
+
+.labels {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.label {
+  font-size: var(--font-size-body);
+  font-weight: 600;
+}
+
+.hint {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.hintActive {
+  color: var(--status-warn);
+}
+
+.confirmRow {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.confirmRow > * {
+  flex: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ringFill {
+    transition: none;
+  }
+}

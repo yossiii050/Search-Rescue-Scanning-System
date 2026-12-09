@@ -11,6 +11,10 @@
   "ignoreDependencies": [
     "@fontsource/heebo",
     "@tabler/icons-react",
+    "@fontsource/ibm-plex-sans",
+    "@fontsource/ibm-plex-sans-hebrew",
+    "@fontsource/saira-condensed",
+    "@microsoft/signalr",
     "ajv-formats",
     "fake-indexeddb",
     "maplibre-gl",

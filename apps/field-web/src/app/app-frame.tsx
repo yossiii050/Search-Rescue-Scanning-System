@@ -1,4 +1,5 @@
 import { Outlet } from 'react-router';
+import { TakeoverHost, ToastHost } from '../features/messages';
 import { LanguageSwitch } from './language-switch';
 import styles from './app-frame.module.css';
 
@@ -10,6 +11,9 @@ export function AppFrame() {
         <LanguageSwitch />
       </header>
       <Outlet />
+      {/* Mounted once: a takeover covers every screen; toasts show on every screen (S8-26). */}
+      <ToastHost />
+      <TakeoverHost />
     </div>
   );
 }
