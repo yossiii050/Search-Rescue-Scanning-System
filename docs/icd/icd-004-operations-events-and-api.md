@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Version | Draft v0.7 (Sprint 8 subset) |
-| Date | 2026-12-07 |
+| Version | Draft v0.8 (Sprint 9 subset) |
+| Date | 2026-12-09 |
 | Provider | `operations` |
 | Consumers | Bus events: `telemetry`, `coverage`, `realtime-gateway`, `subject-vault` (v0.4). API: C2 web (v0.4), `realtime-gateway` (incident lookup, v0.4), `simulator`, demo tooling, later the mobile app (through the edge gateway) |
 | Spec | `contracts/openapi/operations.v1.yaml` (API, extends the existing snapshot spec); `contracts/asyncapi/bus-operations.v1.yaml` (events, new); shared schemas in `contracts/schemas/` |
@@ -22,6 +22,7 @@ This ICD resolves **DD-4a**: the `sar.operations.*` events that `telemetry` and 
 | 0.5 | 2026-11-28 | Sprint 6 planning (all changes additive, ADR-0024): participation management (§1.14: trust level and qualifications for simulated participations, approval, rejection, release, removal, accounted-for marking, team rule for Casual scanning); teams (§1.15); tasks and assignments (§1.16, §1.17); catalogs add `taskTypes` and `taskSweepWidthM`; end search closes or suspends tasks (§1.11, FR-211 AC 1); accountability adds removed participations and `teamId` (§1.11, FR-212 AC 2–3); `participation-upserted` produces `teamId`, `taskId`, adds `qualifications`, `accountedFor` and end reasons `released`, `removed`, `rejected` (§2.3); new events `team-upserted`, `task-upserted` (§2.8, §2.9); `operations` consumes `sar.coverage.updated.v1` task statistics (§2.10); new log types (§6). |
 | 0.6 | 2026-12-03 | Sprint 7 planning (all changes additive, ADR-0025; closes DD-4b): alerts (§1.18), critical broadcasts (§1.19), downlink queues and field notifications (§1.20), cross-incident alert summary (§1.18); simulated participations add `batteryPctAtJoin` and `appointments` (§1.3, OQ-042); `Participation` adds `appointments` (§1.5); `IncidentSummary` adds `openedAt`, filled by `operations` in the snapshot and in `incident-updated` (§2.2, ICD-002 v0.8, OQ-044); end search sends the `search-ended-return` broadcast (§1.11, FR-211 AC 2); catalogs add `alertTypes` and `broadcastTemplates`; operations snapshot adds `alerts` and `broadcasts`; new events `alert-upserted`, `broadcast-upserted`, `downlink-enqueued` (§2.11–§2.13); consumed telemetry events (§2.14); new log types (§6). |
 | 0.7 | 2026-12-07 | Sprint 8 planning (all changes additive, ADR-0026; resolves OQ-065): user participation for field clients (§1.21): field incident list, join request with data notice, owned participation read with field context, owned state change (`scan.operate`, planned since v0.1); `check-out-confirmed` downlink on a check-out priority event (§1.21 rule 6); new reason codes. |
+| 0.8 | 2026-12-09 | Sprint 9 S9-04 (clarifications from the Sprint 8 implementation, no wire change, no schema change; resolves OQ-092, OQ-093, OQ-125, OQ-126, OQ-127, OQ-157): §1.21 rules 8–13: 5-minute tolerance for a `dataNoticeAcceptedAt` ahead of the server clock; only `trained` and `tl-qualified` as qualification codes of a user participation until identity provides sensitivity; `incident.name` stays present when field data is unavailable; no own endpoint or gateway operation for cancelling a join; `alert` copies on a client without Team Leader screens; `check-out-confirmed` payload stays permissive in v1. |
 
 Common conventions (time, coordinates, catalogs, errors, classification) follow the ICD README. Req. column rule: a field that is not marked optional is required.
 
@@ -615,6 +616,15 @@ Processing:
 5. Cancelling a pending request and checking out use the existing `check-out` priority event (ICD-001 §3.2, FR-317 AC 1); no new endpoint.
 6. When a `check-out` priority event ends a participation (user or simulated), `operations` enqueues a `check-out-confirmed` downlink message (ICD-001 §4.2, `requiresAck = false`, payload `{ eventId }`) in the same transaction (FR-317 AC 4).
 7. A Team Leader's field actions (FR-305 AC 4, FR-316, FR-405) are not part of v0.7.
+
+**Rules added in v0.8 (Sprint 9 S9-04; clarifications, no wire change):**
+
+8. **Data notice time and clock skew (OQ-157).** `dataNoticeAcceptedAt` is the device time of the acceptance, so a phone clock ahead of the server must not block a join. `operations` accepts a value up to **5 minutes** later than its own clock on receipt; a later value is rejected with `400 request.schema-invalid`, like a malformed request. There is no lower bound. This tolerance applies only to the join request; the threshold for location reports (`report.future-time`, ICD-001 §2.5, configured skew threshold, default 60 s) is unchanged. Confirmed by Sprint 9 run under PO delegation, 2026-12-09.
+9. **Qualification codes of a user participation (OQ-126).** Until identity provides the sensitivity of each qualification code in a public projection (ICD-005 §3), `operations` treats only the trust tags `trained` and `tl-qualified` as non-sensitive and leaves every other code out of `Participation.qualifications` of a user participation (processing step 1). This is stricter than step 1, never wider; simulated participations keep the codes given in §1.3.
+10. **Incident context without field data (OQ-127).** `FieldIncidentContext` requires `name` in `contracts/schemas/operations.schema.json`, so `incident.name` stays present when `fieldDataAvailable = false`, together with `incidentId` and `mode`; `searchArea`, `searchAreaShape`, `team`, and `assignment` are left out. The field client does not show the name after a disconnect (FR-1008 AC 3).
+11. **Cancelling a join (OQ-092).** Rule 5 is the whole interface: a client cancels a pending request by sending the `check-out` priority event (ICD-001 §3.2). There is no `cancelJoin` endpoint and no gateway operation of that name; a client's own "cancel join" command maps to the `check-out` event. A client reads its participation with `GET /v1/field/participations/{participationId}` above.
+12. **Team Leader alert copies on a field client (OQ-093).** Until a field client has Team Leader screens (rule 7), it processes `alert` downlink messages (§1.20, ICD-001 §4.2) in `recipientSeq` order and acknowledges them with `throughSeq` (ICD-001 §4.3), but does not have to show them. `operations` sends the copies unchanged (ADR-0025 rule 13).
+13. **`check-out-confirmed` payload (OQ-125).** The v1 schema keeps `check-out-confirmed.payload` a permissive object (adding a property to the existing variant counts as breaking under ADR-0004 rule 3). `operations` still always sends `payload.eventId` (rule 6) and a client reads it when present. A typed payload needs a versioning decision.
 
 New reason codes: `participation.already-active` (409), `participation.rejoin-not-allowed` (403). Both are added to the i18n code catalog.
 

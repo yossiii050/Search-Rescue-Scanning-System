@@ -2,8 +2,8 @@
  
 | Field | Value |
 |---|---|
-| Version | Draft v0.4 |
-| Date | 2026-12-08 |
+| Version | Draft v0.5 |
+| Date | 2026-12-09 |
 | Provider | `telemetry` service (field ingress), through the edge gateway |
 | Consumers | Every location source: mobile app, simulator, future hardware via `source-gateway` (ADR-0011) |
 | Spec | `contracts/openapi/telemetry.v1.yaml` |
@@ -17,6 +17,7 @@
 | 0.2 | 2026-11-26 | Sprint 3 planning (additive, resolves OQ-019): `404 participation.not-found` (retryable for a short time) and `409 batch.id-conflict` added to §2.6. |
 | 0.3 | 2026-12-03 | Sprint 7 planning (additive, ADR-0025): downlink types `alert` and `field-notification`, payloads of `critical-broadcast` (`templateCode`) and `priority-event-resolved` (§4.2); field hub `/hubs/field` (§4.4, closes DD-4b). |
 | 0.4 | 2026-12-08 | Clarification from Sprint 8 implementation (resolves OQ-155, no wire change): `telemetry` sends the downlink `config` in every response, and a client applies it whenever it is present (§4.1). |
+| 0.5 | 2026-12-09 | Sprint 9 S9-04 (clarifications, no wire change, no schema change; resolves OQ-145, OQ-158): text added after a priority event is not transmitted in v1 (§3.2, OQ-091 stays open); a field hub push is a wake-up for a pull (§4.4); clock skew between device and server, the unchanged `report.future-time` threshold, and how a client learns the server time (§5). |
 
 This contract **is** the scanner interface (ADR-0011). Every location source uses it unchanged, and `telemetry` processes reports identically regardless of source type (FR-501).
  
@@ -147,6 +148,8 @@ All optional fields may be omitted; a report without them is accepted (FR-502 AC
 | `check-out` | `taskOutcome?` (`completed`, `partially-completed`, `not-completed`, or absent), `reason?` (Pers) | Client uploads buffered routine reports before sending (FR-317 AC 3). |
 | `false-alarm-cancel` | `cancelsEventId` (uuid) | FR-807. |
  
+**Text added after sending (v0.5, OQ-091).** In v1 the only way to send a text with `sos`, `subject-found`, or `critical-finding` is `payload.text` of the event itself. A repeated `eventId` returns the original response and does not change the stored event (§3.3), and a new `sos` event would raise a second alert, so neither carries a text added later. A client keeps such text on the device and tells the user it was not sent. A follow-up event type needs a new payload variant in `contracts/schemas/location.schema.json` and stays open (OQ-091).
+
 In `contracts/schemas/location.schema.json` each type has its own payload schema and `PriorityEvent` is a `oneOf` discriminated by `type`; the wire format is unchanged. The class of `payload` follows the type: `sos` and `critical-finding` Pers, `subject-found` Sens, `check-out` Pers, `false-alarm-cancel` Int. `false-alarm-cancel` requires `payload.cancelsEventId`. A new event type is an additive new variant.
 
 ### 3.3 Response `202 Accepted`
@@ -220,12 +223,15 @@ A speed channel only: every message it pushes is also in the downlink, and deliv
 | Server → client | `onDownlink(participationId, DownlinkMessage)`. |
 
 Client rule: on `onDownlink` with `recipientSeq` greater than the last processed one plus 1, the client pulls (§4.3) instead of applying it (§4.2 rule 1). A message pushed and then pulled again is processed once, by `recipientSeq`.
+
+**Push as wake-up (v0.5, OQ-145).** A pushed message carries no `collection`, `configVersion`, or `config` (§4.1), while a client applies whole `Downlink` objects. A client may therefore treat every `onDownlink` as a wake-up only: it pulls with `afterSeq` = the last processed `recipientSeq`, merges wake-ups that arrive while a pull runs into one further pull, and ignores a push whose `recipientSeq` is already processed. Applying a pushed message directly, in `recipientSeq` order, is also allowed. Either way delivery and acknowledgement stay on §4.3, and each message is applied once.
 ---
  
 ## 5. Non-Functional Notes
 - Typical routine report size ≈ 200 bytes JSON; a 10-report batch ≈ 1 KB gzip, well within NFR-305.
 - Upload interval and sampling interval come from the downlink `config` and are never hard-coded in the client.
 - The contract carries no display text.
+- **Clock skew (v0.5, OQ-158, FR-507).** `report.future-time` (§2.5) uses the configured skew threshold of `telemetry`, default 60 s; this rule is unchanged, so a device clock (or a server clock) more than the threshold apart makes routine reports fail. The field client detects skew itself: it compares the device clock with the server time from `serverTime` in `BatchResult` (§2.4), `serverTime` of `subscribeParticipation` (§4.4), or the HTTP `Date` header of an API response (for example `GET /v1/me`, ICD-005), and warns the user above 30 s. A browser client on another origin can read `Date` only when the edge gateway lists it in `Access-Control-Expose-Headers`; otherwise it uses `serverTime`. Deployments keep server clocks synchronized (runbook). The 5-minute tolerance of ICD-004 §1.21 rule 8 applies only to the join request.
 ## 6. Open Points
 | # | Point | Resolution plan |
 |---|---|---|
