@@ -1,11 +1,13 @@
 import { act, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { renderApp } from '../../test/render-app';
+import { setSimulatedClockSkewSec, SIMULATED_CLOCK_SKEW_SEC } from './dev-clock-skew';
 
 beforeEach(() => {
   vi.useFakeTimers({ now: Date.parse('2026-12-07T08:00:00.000Z'), shouldAdvanceTime: true });
 });
 afterEach(() => {
+  setSimulatedClockSkewSec(null);
   vi.useRealTimers();
 });
 
@@ -45,4 +47,23 @@ test('the developer panel opens at /__dev in dev builds and drives the loopback'
   expect(screen.getByText(/"appKeepOpenAcknowledged": true/)).toHaveTextContent(
     '"soundEnabled": true',
   );
+});
+
+test('the clock skew control toggles simulated skew in the readiness store (S9-07b)', async () => {
+  renderApp({ route: '/__dev', lang: 'en' });
+  const toggleOn = await screen.findByRole('button', { name: 'Simulate clock skew (+2 min)' });
+  expect(toggleOn).toHaveAttribute('aria-pressed', 'false');
+  expect(screen.getByText(/"clockSkewSec": null/)).toBeInTheDocument();
+
+  fireEvent.click(toggleOn);
+  const toggleOff = await screen.findByRole('button', { name: 'Clear clock skew' });
+  expect(toggleOff).toHaveAttribute('aria-pressed', 'true');
+  expect(
+    screen.getByText(new RegExp(`"clockSkewSec": ${SIMULATED_CLOCK_SKEW_SEC}`)),
+  ).toBeInTheDocument();
+
+  fireEvent.click(toggleOff);
+  const reset = await screen.findByRole('button', { name: 'Simulate clock skew (+2 min)' });
+  expect(reset).toHaveAttribute('aria-pressed', 'false');
+  expect(screen.getByText(/"clockSkewSec": null/)).toBeInTheDocument();
 });
