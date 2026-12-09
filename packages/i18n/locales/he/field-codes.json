@@ -196,5 +196,24 @@
       "capability-missing": "אין לך הרשאה לפעולה הזו."
     },
     "unknown": "משהו השתבש. נסה שוב."
+  },
+  "alertType": {
+    "sos": "SOS",
+    "subject-found": "הנעדר נמצא",
+    "critical-finding": "ממצא קריטי",
+    "lost-contact": "אין קשר",
+    "battery-critical": "סוללה קריטית",
+    "unknown": "התראה"
+  },
+  "alertLevel": {
+    "critical": "קריטי",
+    "warning": "אזהרה",
+    "info": "מידע",
+    "unknown": "התראה"
+  },
+  "alertState": {
+    "open": "פתוחה",
+    "resolved": "טופלה",
+    "unknown": "לא ידוע"
   }
 }

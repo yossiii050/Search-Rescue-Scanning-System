@@ -143,6 +143,22 @@ const ASSIGNMENT_STATES = [
   'unknown',
 ] as const;
 
+/** ICD-004 §1.18 alert types a Team Leader copy may carry (open catalog, OQ-061), plus `unknown`. */
+export const ALERT_TYPES = [
+  'sos',
+  'subject-found',
+  'critical-finding',
+  'lost-contact',
+  'battery-critical',
+  'unknown',
+] as const;
+
+/** ICD-004 §1.18 alert levels, plus `unknown`. */
+export const ALERT_LEVELS = ['critical', 'warning', 'info', 'unknown'] as const;
+
+/** Alert states of a Team Leader copy (ICD-001 §4.2 `AlertPayload.state`), plus `unknown`. */
+export const ALERT_STATES = ['open', 'resolved', 'unknown'] as const;
+
 /**
  * Reason codes the field can show: ICD-001 §2.5 (report rejections) and §2.6 (whole request; the authorization
  * codes as ICD-005 §1.9 renamed them), ICD-004 §1.4 and
@@ -208,6 +224,9 @@ export const FIELD_CODE_CATALOG = {
   incidentMode: INCIDENT_MODES,
   incidentType: INCIDENT_TYPES,
   assignmentState: ASSIGNMENT_STATES,
+  alertType: ALERT_TYPES,
+  alertLevel: ALERT_LEVELS,
+  alertState: ALERT_STATES,
   reasonCode: REASON_CODES,
 } as const satisfies Record<string, readonly string[]>;
 

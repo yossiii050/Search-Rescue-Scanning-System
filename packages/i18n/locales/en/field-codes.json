@@ -196,5 +196,24 @@
       "capability-missing": "You don't have permission for this action."
     },
     "unknown": "Something went wrong. Try again."
+  },
+  "alertType": {
+    "sos": "SOS",
+    "subject-found": "Subject found",
+    "critical-finding": "Critical finding",
+    "lost-contact": "Lost contact",
+    "battery-critical": "Battery critical",
+    "unknown": "Alert"
+  },
+  "alertLevel": {
+    "critical": "Critical",
+    "warning": "Warning",
+    "info": "Info",
+    "unknown": "Alert"
+  },
+  "alertState": {
+    "open": "Open",
+    "resolved": "Resolved",
+    "unknown": "Unknown"
   }
 }

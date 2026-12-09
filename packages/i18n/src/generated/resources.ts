@@ -1162,6 +1162,25 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "capability-missing": "You don't have permission for this action."
         },
         "unknown": "Something went wrong. Try again."
+      },
+      "alertType": {
+        "sos": "SOS",
+        "subject-found": "Subject found",
+        "critical-finding": "Critical finding",
+        "lost-contact": "Lost contact",
+        "battery-critical": "Battery critical",
+        "unknown": "Alert"
+      },
+      "alertLevel": {
+        "critical": "Critical",
+        "warning": "Warning",
+        "info": "Info",
+        "unknown": "Alert"
+      },
+      "alertState": {
+        "open": "Open",
+        "resolved": "Resolved",
+        "unknown": "Unknown"
       }
     },
     "field-ui": {
@@ -3031,6 +3050,25 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "capability-missing": "אין לך הרשאה לפעולה הזו."
         },
         "unknown": "משהו השתבש. נסה שוב."
+      },
+      "alertType": {
+        "sos": "SOS",
+        "subject-found": "הנעדר נמצא",
+        "critical-finding": "ממצא קריטי",
+        "lost-contact": "אין קשר",
+        "battery-critical": "סוללה קריטית",
+        "unknown": "התראה"
+      },
+      "alertLevel": {
+        "critical": "קריטי",
+        "warning": "אזהרה",
+        "info": "מידע",
+        "unknown": "התראה"
+      },
+      "alertState": {
+        "open": "פתוחה",
+        "resolved": "טופלה",
+        "unknown": "לא ידוע"
       }
     },
     "field-ui": {
