@@ -1,6 +1,6 @@
 import { HttpTransportType, HubConnectionBuilder, LogLevel } from '@microsoft/signalr';
-import { backoffMs } from '../engine/retry';
 import type { ClockSkewMonitor } from '../clock-skew';
+import { backoffMs } from '../engine/retry';
 import type { Clock, TimerHandle } from '../platform/clock';
 
 /*

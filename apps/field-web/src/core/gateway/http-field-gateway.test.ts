@@ -14,9 +14,9 @@ import {
   examplesBackend,
   type ContractMockServer,
 } from '../../test/contract-mock-server';
+import { createClockSkewMonitor } from '../clock-skew';
 import type { FieldGateway } from './field-gateway';
 import { GatewayError, NetworkError } from './field-gateway';
-import { createClockSkewMonitor } from '../clock-skew';
 import { HttpFieldGateway } from './http-field-gateway';
 
 const PARTICIPATION = '7d3f9c1e-2a4b-4e6f-8a9b-0c1d2e3f4a02';

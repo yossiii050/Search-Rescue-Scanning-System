@@ -1,3 +1,4 @@
+import type { ClockSkewMonitor } from './clock-skew';
 import { createCore } from './create-core';
 import type { FieldFixture } from './fixture/field-fixture';
 import { demoFixture, replayTracks } from './fixture/demo-fixture';
@@ -9,7 +10,6 @@ import type { DeviceAdapters } from './platform/device';
 import type { BooleanSignal } from './platform/signals';
 import type { KeyValueStorage } from './platform/storage';
 import type { SessionProvider } from './session/session-provider';
-import type { ClockSkewMonitor } from './clock-skew';
 import type { FieldCore } from './types';
 
 export interface LoopbackCoreOptions {

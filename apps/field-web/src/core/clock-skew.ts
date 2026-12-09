@@ -69,7 +69,8 @@ export function createClockSkewMonitor(clock: Pick<Clock, 'now'>): ClockSkewMoni
   const observe = (serverTimeMs: number | null, deviceTimeMs = clock.now()) => {
     const skew = clockSkewMs(serverTimeMs, deviceTimeMs);
     if (skew === null) return;
-    const skewSec = isClockSkewed(skew) ? Math.round(skew / 1000) : null;
+    // Whole seconds away from zero, so a skew just above 30 s never reads as "30 s".
+    const skewSec = isClockSkewed(skew) ? Math.sign(skew) * Math.ceil(Math.abs(skew) / 1000) : null;
     if (state.getSnapshot().skewSec !== skewSec) state.set({ skewSec });
   };
   const observeRequest = async <T>(

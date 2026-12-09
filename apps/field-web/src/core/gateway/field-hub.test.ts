@@ -7,12 +7,12 @@ import {
   contractMockServer,
   type ContractMockServer,
 } from '../../test/contract-mock-server';
+import { createClockSkewMonitor } from '../clock-skew';
 import { demoFixture } from '../fixture/demo-fixture';
 import { createHttpCore } from '../http-core';
 import { systemClock } from '../platform/clock';
 import type { FieldCore } from '../types';
 import type { AnyDownlinkMessage } from './field-gateway';
-import { createClockSkewMonitor } from '../clock-skew';
 import { FieldHubClient } from './field-hub';
 import { LoopbackFieldGateway } from './loopback-gateway';
 

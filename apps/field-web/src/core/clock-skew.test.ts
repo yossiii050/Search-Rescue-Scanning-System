@@ -77,7 +77,7 @@ describe('createClockSkewMonitor', () => {
     monitor.state.subscribe(() => changes++);
 
     monitor.observe(SERVER);
-    expect(monitor.state.getSnapshot().skewSec).toBe(-94);
+    expect(monitor.state.getSnapshot().skewSec).toBe(-95);
 
     // The same skew again does not notify.
     monitor.observe(SERVER);
@@ -87,6 +87,19 @@ describe('createClockSkewMonitor', () => {
     monitor.observe(SERVER);
     expect(monitor.state.getSnapshot().skewSec).toBeNull();
     expect(changes).toBe(2);
+  });
+
+  it('rounds the shown seconds away from zero, so a skew just above 30 s never shows as 30 s', () => {
+    const clock = fakeClock(SERVER + 30_001);
+    const monitor = createClockSkewMonitor(clock);
+    monitor.observe(SERVER);
+    expect(monitor.state.getSnapshot().skewSec).toBe(31);
+    clock.at = SERVER - 30_499;
+    monitor.observe(SERVER);
+    expect(monitor.state.getSnapshot().skewSec).toBe(-31);
+    clock.at = SERVER + 30_000;
+    monitor.observe(SERVER);
+    expect(monitor.state.getSnapshot().skewSec).toBeNull();
   });
 
   it('keeps the last state when an answer has no server time', () => {

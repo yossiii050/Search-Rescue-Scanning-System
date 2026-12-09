@@ -1,7 +1,7 @@
 import type { DownlinkConfig, PriorityEvent } from '@sar/contracts';
+import { type ClockSkewMonitor, createClockSkewMonitor } from './clock-skew';
 import type { CollectionMode, CollectionState, CriticalActionType, TaskOutcome } from './codes';
 import { CRITICAL_ACTION_TYPES } from './codes';
-import { type ClockSkewMonitor, createClockSkewMonitor } from './clock-skew';
 import { DownlinkProcessor } from './engine/downlink';
 import { PriorityOutbox } from './engine/outbox';
 import { backoffMs } from './engine/retry';
