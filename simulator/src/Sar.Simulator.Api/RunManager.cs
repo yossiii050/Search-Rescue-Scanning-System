@@ -309,6 +309,7 @@ public sealed partial class RunManager(
                 SourceId = name,
                 SamplingInterval = TimeSpan.FromSeconds(run.Request.SamplingIntervalSec),
                 UploadInterval = TimeSpan.FromSeconds(run.Request.UploadIntervalSec),
+                FollowDownlinkIntervals = false,
                 BatteryPct = spec.BatteryPctAtJoin,
             },
             injections,

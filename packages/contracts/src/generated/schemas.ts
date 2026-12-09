@@ -887,7 +887,7 @@ export const schemas: object[] = [
         }
       },
       "DownlinkConfig": {
-        "description": "Field settings, sent only when configVersion changed (FR-504 AC 1, NFR-402).",
+        "description": "Field settings (FR-504 AC 1, NFR-402); telemetry sends them in every response (ICD-001 v0.4 section 4.1).",
         "type": "object",
         "properties": {
           "samplingIntervalSec": {

@@ -1,0 +1,200 @@
+{
+  "participationState": {
+    "pending-approval": "Waiting for approval",
+    "awaiting-team": "Waiting for a team",
+    "joined": "Joined",
+    "scanning": "Scanning",
+    "paused": "Paused",
+    "checked-out": "Checked out",
+    "removed": "Removed from the incident",
+    "rejected": "Request declined"
+  },
+  "collectionState": {
+    "not-collecting": "Not tracking",
+    "scanning": "Scanning",
+    "paused": "Paused",
+    "safety": "Safety tracking"
+  },
+  "collectionMode": {
+    "scanning": "Scanning",
+    "safety": "Safety tracking",
+    "stop": "Stopped"
+  },
+  "locationStatus": {
+    "off": "Location off",
+    "waiting-for-fix": "Finding your position…",
+    "ok": "Position found",
+    "denied": "Location access blocked",
+    "unavailable": "Location unavailable",
+    "timeout": "No position yet"
+  },
+  "downlinkType": {
+    "critical-broadcast": "Critical message",
+    "incident-disconnect": "Disconnected from the incident",
+    "participation-removed": "Removed from the incident",
+    "user-blocked": "Account blocked",
+    "purge-incident-data": "Incident data removed from this phone",
+    "check-out-confirmed": "Check-out confirmed",
+    "priority-event-resolved": "Report handled",
+    "alert": "Alert",
+    "field-notification": "Update from the command post",
+    "unknown": "New message from the command post"
+  },
+  "fieldNotification": {
+    "team-invitation": "You're invited to a team",
+    "team-invitation-declined": "Your team invitation was declined",
+    "team-changed": "Your team changed",
+    "participation-released": "You were released from the incident",
+    "assignment-offered": "A new task is waiting for you",
+    "assignment-ended": "Your task ended",
+    "task-closed": "Task closed",
+    "task-suspended": "Task on hold",
+    "team-without-leader": "Your team has no leader right now",
+    "unknown": "New update from the command post"
+  },
+  "broadcastTemplate": {
+    "search-ended-return": "Search ended. Return to the assembly point.",
+    "stop-and-hold-position": "Stop and hold your position.",
+    "return-to-assembly-point": "Return to the assembly point."
+  },
+  "priorityEventType": {
+    "sos": "SOS",
+    "subject-found": "Subject found",
+    "critical-finding": "Critical finding",
+    "battery-critical": "Battery critical",
+    "check-out": "Check-out",
+    "false-alarm-cancel": "False alarm"
+  },
+  "priorityDelivery": {
+    "pending": "Sending…",
+    "delivered": "Delivered",
+    "failed": "Not sent",
+    "resolved": "Handled",
+    "cancelled": "Cancelled as a false alarm"
+  },
+  "detailsDelivery": {
+    "held": "Saved on the phone",
+    "sent": "Sent"
+  },
+  "resolutionCause": {
+    "resolved": "Handled by the command post",
+    "verified": "Verified",
+    "rejected": "Rejected",
+    "false-alarm": "Closed as a false alarm",
+    "handled": "Handled",
+    "auto-cleared": "Cleared",
+    "incident-closed": "Incident closed",
+    "checked-out": "You checked out",
+    "released": "You were released",
+    "removed": "You were removed",
+    "unknown": "Closed"
+  },
+  "taskOutcome": {
+    "completed": "Completed",
+    "partially-completed": "Partially completed",
+    "not-completed": "Not completed"
+  },
+  "trustLevel": {
+    "casual": "Casual",
+    "trained": "Trained",
+    "tl-qualified": "Team Leader qualified"
+  },
+  "qualification": {
+    "medical": "Medical",
+    "trained": "Trained",
+    "firearm-licence": "Firearm licence",
+    "mountain-rescue": "Mountain rescue",
+    "tl-qualified": "Team Leader qualified",
+    "unknown": "Other qualification"
+  },
+  "incidentMode": {
+    "exercise": "Exercise",
+    "real": "Real incident"
+  },
+  "incidentType": {
+    "adult": "Missing adult",
+    "child": "Missing child",
+    "elderly-dementia": "Missing elderly person",
+    "other": "Missing person"
+  },
+  "assignmentState": {
+    "offered": "Offered",
+    "accepted": "Accepted",
+    "in-progress": "In progress",
+    "reported": "Reported",
+    "ended": "Ended",
+    "unknown": "Assigned"
+  },
+  "reasonCode": {
+    "report": {
+      "outside-collection-window": "Location was recorded while not scanning",
+      "after-participation-end": "Location was recorded after you left the incident",
+      "after-incident-close": "Location was recorded after the incident closed",
+      "invalid-coordinates": "The phone reported an invalid position",
+      "future-time": "The phone's clock is ahead. Check the date and time settings."
+    },
+    "batch": {
+      "schema-invalid": "The server could not read the location data. Update the app.",
+      "mixed-participation": "Location data of two incidents was mixed. Update the app.",
+      "too-large": "Too much data at once. Sending it in parts.",
+      "id-conflict": "Resending the location data."
+    },
+    "auth": {
+      "unauthenticated": "Your sign-in expired. Sign in again.",
+      "capability-missing": "You don't have permission for this action.",
+      "user-blocked": "Your account is blocked."
+    },
+    "participation": {
+      "not-owned": "This participation belongs to another user.",
+      "ended": "Your participation has ended.",
+      "not-found": "The server doesn't know your participation yet. Retrying.",
+      "already-active": "You're already taking part in another incident. Check out there first.",
+      "rejoin-not-allowed": "You were removed from this incident and can't join again.",
+      "transition-not-allowed": "This isn't possible in your current state.",
+      "team-required": "Wait for a team before you start scanning."
+    },
+    "user": {
+      "blocked": "Your account is blocked."
+    },
+    "incident": {
+      "access-revoked": "You no longer have access to this incident.",
+      "not-found": "This incident no longer exists.",
+      "not-open": "This incident is closed.",
+      "not-accepting-joins": "This incident isn't taking new searchers."
+    },
+    "concurrency": {
+      "version-conflict": "Your status changed meanwhile. Try again."
+    },
+    "rate": {
+      "limited": "Too many requests. Retrying shortly."
+    },
+    "event": {
+      "schema-invalid": "The server could not read the report. Update the app.",
+      "id-conflict": "The report was not sent. Send it again."
+    },
+    "downlink": {
+      "ack-invalid": "Messages are out of sync. Loading them again."
+    },
+    "network": {
+      "unavailable": "No connection. Data is saved on the phone."
+    },
+    "server": {
+      "unavailable": "The server isn't responding. Retrying."
+    },
+    "join": {
+      "data-notice-required": "Read and accept the data notice first."
+    },
+    "session": {
+      "check-out-first": "Check out of the incident before you sign out.",
+      "revoked": "You were signed out. Sign in again."
+    },
+    "sound": {
+      "unavailable": "The sound didn't play. Check that the phone isn't on silent and try again."
+    },
+    "command": {
+      "not-allowed": "This action isn't available right now.",
+      "capability-missing": "You don't have permission for this action."
+    },
+    "unknown": "Something went wrong. Try again."
+  }
+}

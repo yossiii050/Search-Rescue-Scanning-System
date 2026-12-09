@@ -1,0 +1,200 @@
+{
+  "participationState": {
+    "pending-approval": "ממתין לאישור",
+    "awaiting-team": "ממתין לשיבוץ בצוות",
+    "joined": "הצטרפת",
+    "scanning": "בסריקה",
+    "paused": "מושהה",
+    "checked-out": "יצאת מהאירוע",
+    "removed": "הוסרת מהאירוע",
+    "rejected": "הבקשה נדחתה"
+  },
+  "collectionState": {
+    "not-collecting": "המיקום לא נאסף",
+    "scanning": "סורק",
+    "paused": "מושהה",
+    "safety": "מעקב בטיחות"
+  },
+  "collectionMode": {
+    "scanning": "סריקה",
+    "safety": "מעקב בטיחות",
+    "stop": "עצירה"
+  },
+  "locationStatus": {
+    "off": "המיקום כבוי",
+    "waiting-for-fix": "מאתר את המיקום…",
+    "ok": "המיקום אותר",
+    "denied": "הגישה למיקום חסומה",
+    "unavailable": "המיקום לא זמין",
+    "timeout": "המיקום עדיין לא אותר"
+  },
+  "downlinkType": {
+    "critical-broadcast": "הודעה קריטית",
+    "incident-disconnect": "נותקת מהאירוע",
+    "participation-removed": "הוסרת מהאירוע",
+    "user-blocked": "החשבון נחסם",
+    "purge-incident-data": "נתוני האירוע נמחקו מהטלפון",
+    "check-out-confirmed": "היציאה אושרה",
+    "priority-event-resolved": "הדיווח טופל",
+    "alert": "התראה",
+    "field-notification": "עדכון מהחמ״ל",
+    "unknown": "הודעה חדשה מהחמ״ל"
+  },
+  "fieldNotification": {
+    "team-invitation": "הוזמנת לצוות",
+    "team-invitation-declined": "ההזמנה לצוות נדחתה",
+    "team-changed": "הצוות שלך השתנה",
+    "participation-released": "שוחררת מהאירוע",
+    "assignment-offered": "משימה חדשה ממתינה לך",
+    "assignment-ended": "המשימה שלך הסתיימה",
+    "task-closed": "המשימה נסגרה",
+    "task-suspended": "המשימה הושהתה",
+    "team-without-leader": "לצוות שלך אין כרגע ראש צוות",
+    "unknown": "עדכון חדש מהחמ״ל"
+  },
+  "broadcastTemplate": {
+    "search-ended-return": "החיפוש הסתיים. חזור לנקודת הכינוס.",
+    "stop-and-hold-position": "עצור והישאר במקומך.",
+    "return-to-assembly-point": "חזור לנקודת הכינוס."
+  },
+  "priorityEventType": {
+    "sos": "SOS",
+    "subject-found": "הנעדר נמצא",
+    "critical-finding": "ממצא קריטי",
+    "battery-critical": "סוללה קריטית",
+    "check-out": "יציאה מהאירוע",
+    "false-alarm-cancel": "ביטול כאזעקת שווא"
+  },
+  "priorityDelivery": {
+    "pending": "שולח…",
+    "delivered": "התקבל",
+    "failed": "לא נשלח",
+    "resolved": "טופל",
+    "cancelled": "בוטל כאזעקת שווא"
+  },
+  "detailsDelivery": {
+    "held": "נשמר בטלפון",
+    "sent": "נשלח"
+  },
+  "resolutionCause": {
+    "resolved": "טופל בחמ״ל",
+    "verified": "אומת",
+    "rejected": "נדחה",
+    "false-alarm": "נסגר כאזעקת שווא",
+    "handled": "טופל",
+    "auto-cleared": "בוטל",
+    "incident-closed": "האירוע נסגר",
+    "checked-out": "יצאת מהאירוע",
+    "released": "שוחררת מהאירוע",
+    "removed": "הוסרת מהאירוע",
+    "unknown": "נסגר"
+  },
+  "taskOutcome": {
+    "completed": "הושלמה",
+    "partially-completed": "הושלמה חלקית",
+    "not-completed": "לא הושלמה"
+  },
+  "trustLevel": {
+    "casual": "מזדמן",
+    "trained": "מיומן",
+    "tl-qualified": "מוסמך ראש צוות"
+  },
+  "qualification": {
+    "medical": "רפואי",
+    "trained": "מיומן",
+    "firearm-licence": "רישיון נשק",
+    "mountain-rescue": "חילוץ הרים",
+    "tl-qualified": "מוסמך ראש צוות",
+    "unknown": "הסמכה אחרת"
+  },
+  "incidentMode": {
+    "exercise": "תרגיל",
+    "real": "אירוע אמת"
+  },
+  "incidentType": {
+    "adult": "נעדר מבוגר",
+    "child": "ילד נעדר",
+    "elderly-dementia": "קשיש נעדר",
+    "other": "נעדר"
+  },
+  "assignmentState": {
+    "offered": "הוצעה",
+    "accepted": "התקבלה",
+    "in-progress": "בביצוע",
+    "reported": "דווחה",
+    "ended": "הסתיימה",
+    "unknown": "משימה"
+  },
+  "reasonCode": {
+    "report": {
+      "outside-collection-window": "המיקום נרשם שלא בזמן סריקה",
+      "after-participation-end": "המיקום נרשם אחרי שיצאת מהאירוע",
+      "after-incident-close": "המיקום נרשם אחרי שהאירוע נסגר",
+      "invalid-coordinates": "הטלפון דיווח על מיקום לא תקין",
+      "future-time": "השעון בטלפון מקדים. בדוק את הגדרות התאריך והשעה."
+    },
+    "batch": {
+      "schema-invalid": "השרת לא הצליח לקרוא את נתוני המיקום. עדכן את האפליקציה.",
+      "mixed-participation": "נתוני מיקום של שני אירועים התערבבו. עדכן את האפליקציה.",
+      "too-large": "יותר מדי נתונים בבת אחת. שולח בחלקים.",
+      "id-conflict": "שולח שוב את נתוני המיקום."
+    },
+    "auth": {
+      "unauthenticated": "תוקף ההתחברות פג. התחבר מחדש.",
+      "capability-missing": "אין לך הרשאה לפעולה הזו.",
+      "user-blocked": "החשבון שלך חסום."
+    },
+    "participation": {
+      "not-owned": "ההשתתפות הזו שייכת למשתמש אחר.",
+      "ended": "ההשתתפות שלך הסתיימה.",
+      "not-found": "השרת עדיין לא מכיר את ההשתתפות שלך. מנסה שוב.",
+      "already-active": "אתה כבר משתתף באירוע אחר. צא ממנו קודם.",
+      "rejoin-not-allowed": "הוסרת מהאירוע הזה ואי אפשר להצטרף אליו שוב.",
+      "transition-not-allowed": "הפעולה לא אפשרית במצב הנוכחי.",
+      "team-required": "המתן לשיבוץ בצוות לפני שתתחיל לסרוק."
+    },
+    "user": {
+      "blocked": "החשבון שלך חסום."
+    },
+    "incident": {
+      "access-revoked": "כבר אין לך גישה לאירוע הזה.",
+      "not-found": "האירוע הזה כבר לא קיים.",
+      "not-open": "האירוע הזה סגור.",
+      "not-accepting-joins": "האירוע לא מקבל מחפשים חדשים."
+    },
+    "concurrency": {
+      "version-conflict": "הסטטוס שלך השתנה בינתיים. נסה שוב."
+    },
+    "rate": {
+      "limited": "יותר מדי בקשות. מנסה שוב בעוד רגע."
+    },
+    "event": {
+      "schema-invalid": "השרת לא הצליח לקרוא את הדיווח. עדכן את האפליקציה.",
+      "id-conflict": "הדיווח לא נשלח. שלח אותו שוב."
+    },
+    "downlink": {
+      "ack-invalid": "ההודעות לא מסונכרנות. טוען אותן מחדש."
+    },
+    "network": {
+      "unavailable": "אין חיבור. הנתונים נשמרים בטלפון."
+    },
+    "server": {
+      "unavailable": "השרת לא מגיב. מנסה שוב."
+    },
+    "join": {
+      "data-notice-required": "קרא ואשר קודם את הודעת הפרטיות."
+    },
+    "session": {
+      "check-out-first": "צא מהאירוע לפני שתתנתק.",
+      "revoked": "החיבור שלך הופסק. התחבר מחדש."
+    },
+    "sound": {
+      "unavailable": "הצליל לא הושמע. בדוק שהטלפון לא על שקט ונסה שוב."
+    },
+    "command": {
+      "not-allowed": "הפעולה לא זמינה כרגע.",
+      "capability-missing": "אין לך הרשאה לפעולה הזו."
+    },
+    "unknown": "משהו השתבש. נסה שוב."
+  }
+}

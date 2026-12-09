@@ -1,0 +1,14 @@
+.frame {
+  box-sizing: border-box;
+  inline-size: 100%;
+  max-inline-size: var(--content-max);
+  margin-inline: auto;
+  padding-block: calc(var(--safe-top) + var(--space-4)) calc(var(--safe-bottom) + var(--space-4));
+  padding-inline: calc(var(--safe-inline-start) + var(--space-4))
+    calc(var(--safe-inline-end) + var(--space-4));
+}
+
+.header {
+  display: flex;
+  justify-content: flex-end;
+}

@@ -74,7 +74,7 @@ export function dynamicKeyPattern(key) {
 }
 
 /**
- * A23 (part 2): referenced keys exist; resource keys are referenced (namespace `codes` is dynamic).
+ * A23 (part 2): referenced keys exist; resource keys are referenced (namespaces `codes` and `field-codes` are dynamic).
  * Template keys (`t(\`ns:key.${value}\`)`) are matched against the defined keys instead of being
  * looked up literally: they must match at least one key, and every key they match counts as used.
  */
@@ -97,7 +97,7 @@ export function compareWithSource(locales, referenced) {
     if (![...defined].some((d) => pattern.test(d)))
       problems.push(`template key matches no defined key: ${key}`);
   for (const key of defined) {
-    if (key.startsWith('codes:')) continue;
+    if (key.startsWith('codes:') || key.startsWith('field-codes:')) continue;
     if (literal.has(key)) continue;
     if (dynamic.some(({ pattern }) => pattern.test(key))) continue;
     problems.push(`key defined but never used: ${key}`);

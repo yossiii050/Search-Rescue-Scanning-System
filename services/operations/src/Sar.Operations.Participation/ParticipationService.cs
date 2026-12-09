@@ -37,6 +37,8 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
     private const string IncidentCommander = "incident-commander";
     private const string TrainedLevel = "trained";
     private const string CasualLevel = "casual";
+    /// <summary>The data notice time is the device clock (ICD-004 §1.21); a phone a little ahead of the server must still be able to join (OQ-157).</summary>
+    private static readonly TimeSpan DataNoticeClockSkew = TimeSpan.FromMinutes(5);
     private static readonly string[] TrustLevels = [CasualLevel, TrainedLevel, "tl-qualified"];
 
     public async Task<ParticipationInfo?> FindAsync(Guid participationId, CancellationToken cancellationToken)
@@ -112,7 +114,7 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
 
         var displayName = joiner.DisplayName.Trim();
         if (request.RequestId == Guid.Empty || string.IsNullOrWhiteSpace(displayName) || displayName.Length > 200
-            || request.DataNoticeAcceptedAt == default || request.DataNoticeAcceptedAt > time.GetUtcNow()
+            || request.DataNoticeAcceptedAt == default || request.DataNoticeAcceptedAt > time.GetUtcNow() + DataNoticeClockSkew
             || request.BatteryPctAtJoin is < 0 or > 100
             || !TrustLevels.Contains(joiner.TrustLevel, StringComparer.Ordinal))
         {

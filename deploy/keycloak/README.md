@@ -5,6 +5,7 @@ Realm as code for Keycloak (ADR-0007, ADR-0019, Sprint 4 decision D6). `realm-sa
 | Client             | Type                              | Use                                                                                         |
 | ------------------ | --------------------------------- | ------------------------------------------------------------------------------------------- |
 | `c2-web`           | public, PKCE S256                 | C2 login; idle session 8 h (NFR-603 AC 1)                                                   |
+| `field-web`        | public, PKCE S256                 | The interim field web app (S8-06, ADR-0026); origins from `FIELD_PUBLIC_ORIGIN`; idle 24 h  |
 | `mobile`           | public, PKCE S256                 | Created now, used from Sprint 8; idle session 24 h (NFR-603 AC 2)                           |
 | `field-test`       | public, PKCE S256, password grant | Automated tests only (Development)                                                          |
 | `simulator`        | confidential, client credentials  | Simulator and demo tools (`simulation.manage`)                                              |

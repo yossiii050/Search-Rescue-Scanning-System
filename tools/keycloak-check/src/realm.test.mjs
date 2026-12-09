@@ -28,6 +28,7 @@ test('realm sar with the clients of D6 and the gateway client of S5-12', () => {
   assert.deepEqual(realm.clients.map((c) => c.clientId).sort(), [
     'c2-web',
     'field-test',
+    'field-web',
     'identity-admin',
     'mobile',
     'realtime-gateway',
@@ -54,7 +55,7 @@ test('brute-force delay after 5 failures (NFR-604) and login events on (NFR-605)
 });
 
 test('public clients use the authorization code flow with PKCE S256; no implicit flow', () => {
-  for (const id of ['c2-web', 'mobile', 'field-test']) {
+  for (const id of ['c2-web', 'field-web', 'mobile', 'field-test']) {
     const c = client(id);
     assert.equal(c.publicClient, true);
     assert.equal(c.attributes['pkce.code.challenge.method'], 'S256');
@@ -65,6 +66,24 @@ test('public clients use the authorization code flow with PKCE S256; no implicit
       .filter((c) => c.directAccessGrantsEnabled)
       .map((c) => c.clientId)
       .every((id) => id === 'field-test'),
+  );
+});
+
+test('field-web: origins from FIELD_PUBLIC_ORIGIN, the sar-api audience, idle 24 h (S8-06)', () => {
+  const c = client('field-web');
+  assert.equal(c.directAccessGrantsEnabled, false);
+  assert.ok(c.redirectUris.includes('${FIELD_PUBLIC_ORIGIN}/*'));
+  assert.ok(c.redirectUris.includes('http://localhost:5174/*'));
+  assert.ok(c.webOrigins.includes('${FIELD_PUBLIC_ORIGIN}'));
+  assert.ok(
+    c.attributes['post.logout.redirect.uris'].split('##').includes('${FIELD_PUBLIC_ORIGIN}/*'),
+  );
+  assert.equal(c.attributes['client.session.idle.timeout'], '86400');
+  assert.equal(
+    c.protocolMappers.find((m) => m.protocolMapper === 'oidc-audience-mapper').config[
+      'included.custom.audience'
+    ],
+    'sar-api',
   );
 });
 

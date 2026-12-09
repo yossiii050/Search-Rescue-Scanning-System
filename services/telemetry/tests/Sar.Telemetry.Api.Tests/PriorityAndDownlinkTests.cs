@@ -273,6 +273,44 @@ public sealed class PriorityAndDownlinkTests(InfrastructureFixture infra)
         Assert.Equal(4, await scope.ServiceProvider.GetRequiredService<TelemetryDbContext>().DownlinkMessages.CountAsync(m => m.ParticipationId == participation));
     }
 
+    // OQ-155 (ICD-001 section 4.1, NFR-402): every downlink carries the complete collection config: the configured defaults while the incident
+    // is unknown (configVersion 0), then the incident settings with the incident version; a repeated pull brings it again.
+    [Fact]
+    public async Task Pull_carries_the_config_from_the_configured_defaults_then_from_the_incident_settings()
+    {
+        var extra = new Dictionary<string, string?>(NoBackgroundTimer)
+        {
+            ["Sar:Telemetry:Defaults:SamplingIntervalSec"] = "4",
+            ["Sar:Telemetry:Defaults:UploadIntervalSec"] = "10",
+        };
+        await using var factory = await TelemetryFactory.CreateAsync(infra, extra: extra);
+        var incident = Guid.NewGuid();
+        var participation = Guid.NewGuid();
+        await TestEvents.ProjectAsync(factory, TestEvents.Participation(incident, participation, "scanning", [new CollectionWindow { From = TestEvents.Now().AddMinutes(-10) }], simulated: false, userId: TestEvents.OwnerId));
+        var url = $"/v1/telemetry/downlink?participationId={participation:D}";
+        var owner = TestEvents.OwnerId.ToString("D");
+
+        var (status, before) = await SendAsync(factory, HttpMethod.Get, url, principal: owner);
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.True(ContractSchemas.Validate("downlink", "Downlink", before.GetRawText()).IsValid);
+        Assert.Equal(0, before.GetProperty("configVersion").GetInt64());
+        Assert.Equal(
+            """{"samplingIntervalSec":4,"uploadIntervalSec":10,"lowAccuracyThresholdM":20,"lowBatteryPct":20,"criticalBatteryPct":10}""",
+            before.GetProperty("config").GetRawText());
+
+        var settings = new IncidentTelemetrySettings { SamplingIntervalSec = 3, UploadIntervalSec = 7, NoCommsAfterSec = 21, LostContactAfterSec = 900, LowAccuracyThresholdM = 25, LowBatteryPct = 30, CriticalBatteryPct = 12 };
+        await TestEvents.ProjectAsync(factory, TestEvents.Incident(incident, mode: "real", settings: settings));
+        for (var pull = 0; pull < 2; pull++)
+        {
+            var (_, after) = await SendAsync(factory, HttpMethod.Get, url, principal: owner);
+            Assert.True(ContractSchemas.Validate("downlink", "Downlink", after.GetRawText()).IsValid);
+            Assert.Equal(1, after.GetProperty("configVersion").GetInt64());
+            Assert.Equal(
+                """{"samplingIntervalSec":3,"uploadIntervalSec":7,"lowAccuracyThresholdM":25,"lowBatteryPct":30,"criticalBatteryPct":12}""",
+                after.GetProperty("config").GetRawText());
+        }
+    }
+
     [Fact]
     public async Task Pull_and_ack_are_limited_to_the_owner_and_validate_their_input()
     {

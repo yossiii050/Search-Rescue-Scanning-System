@@ -68,3 +68,27 @@ Decisions of S5-20 (recorded here, no requirement changed):
 ## Sprint 6 (S6-11)
 
 `npm run e2e:sprint6 -w @sar/e2e` runs the Sprint 6 demo flow (`tools/demo/src/sprint6-lib.mjs`, demo steps 2 to 11) on the stack of `docker compose --profile full up`: participation approval, teams, the task lifecycle with the simulated field, queue reasons, removal and accountability, and the end of the search, with the log entry types checked.
+
+## Sprint 8 live field and C2 (S8-13)
+
+`npm run e2e:sprint8-field -w @sar/e2e` runs M2 demo steps 14 to 18 (`docs/backlog/sprint-08.md` ?5) in two browsers against the running stack (`--profile full`, the Tailscale origins of `deploy/compose/.env`; set `SAR_COMPOSE_ENV_FILE` when the `.env` is in another checkout): the field app in WebKit with the iPhone profile (393x852) and the C2 web in Chromium. The spec (`src/sprint8-field-live.spec.mjs`) starts the field dev server in live mode on `http://127.0.0.1:5174` (an origin of the Keycloak client `field-web`; the port must be free) with `src/field-live.vite.config.mjs`, which proxies `/v1` and `/hubs` to the edge, and the fixture replay track as the location source. It opens its own Exercise incident (300 m circle) and uses its own Trained user `e2e-s8-field` and Incident Commander `e2e-s8-commander` (Keycloak admin API, development only, passwords replaced on every run), so the M2 demo incident is never touched. `after` resolves an open SOS, checks the participant out, and closes the incident, also when a step fails, and stops the dev server.
+
+| Step | Field (WebKit, iPhone)                                                                                    | C2 (Chromium) and API                                                                                                                                                         |
+| ---- | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 14   | Keycloak sign-in, the incident from the backend list, join notice, readiness (location, sound, keep open) | The participant in the Searchers list and details, not simulated                                                                                                              |
+| 15   | Start scan, then walk (the fixture replay track)                                                          | The participant scanning; then the position, the raw track (3+ points), and a coverage estimate (OQ-155, fixed: needs the `telemetry` build that sends the downlink `config`) |
+| 16   | SOS held 1.7 s; delivered; the strip clears after the resolution                                          | The takeover with its alarm tone (release-to-takeover time logged, goal 5 s), Acknowledge, Resolve SOS with a note (API: resolved)                                            |
+| 17   | The critical broadcast "test message" full screen; Acknowledge                                            | Broadcast to all from the composer; the history shows "1 / 1 acknowledged" and the recipient acknowledged                                                                     |
+| 18   | Check out, confirmed summary                                                                              | The participant checked out (API and list)                                                                                                                                    |
+
+A C2 result is waited for from the live feed first (which includes the snapshot the C2 reloads itself after a resync, OQ-152). If it is missing, the spec reloads the C2 page and waits again so the later steps still run, and the last test fails listing what needed the reload. OQ-156 (the C2 web dropped the live `alert.upserted.v1` and `broadcast.upserted.v1`) is fixed; the `c2-web` image must be built from a branch that has the fix.
+
+| Variable                                    | Default                       | Meaning                                                               |
+| ------------------------------------------- | ----------------------------- | --------------------------------------------------------------------- |
+| `E2E_C2_LIVE_MS`                            | 10000                         | Wait for a C2 result from the live feed before the page reload        |
+| `E2E_C2_RELOAD_MS`                          | 30000                         | Wait for it after the reload                                          |
+| `E2E_C2_STRICT_LIVE`                        | unset                         | `1`: no reload; a result missing from the live feed fails the step    |
+| `E2E_CHROMIUM_PATH`, `E2E_CHROMIUM_CHANNEL` | bundled Chromium, else Chrome | The C2 browser                                                        |
+| `E2E_HEADED`                                | unset                         | `1`: show both browsers                                               |
+| `E2E_SHOTS_DIR`                             | unset                         | Saves the last screen of both browsers there (`field.png`, `c2.png`)  |
+| `E2E_DEBUG`                                 | unset                         | `1`: logs the API requests, downlinks, and hub messages of both pages |

@@ -21,7 +21,7 @@ export const languages: readonly LanguageInfo[] = [
   }
 ];
 
-export const namespaces: readonly string[] = ["administration","alerts","app-shell","auth","codes","common","event-log","incidents","map-rendering","panels","tasks","teams"];
+export const namespaces: readonly string[] = ["administration","alerts","app-shell","auth","codes","common","event-log","field-codes","field-ui","incidents","map-rendering","panels","tasks","teams"];
 
 export const resources: Record<string, Record<string, Record<string, unknown>>> = {
   "en": {
@@ -962,6 +962,241 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       "errors": {
         "textRequired": "Entry text is required.",
         "locationInvalid": "Enter valid latitude (-90 to 90) and longitude (-180 to 180)."
+      }
+    },
+    "field-codes": {
+      "participationState": {
+        "pending-approval": "Waiting for approval",
+        "awaiting-team": "Waiting for a team",
+        "joined": "Joined",
+        "scanning": "Scanning",
+        "paused": "Paused",
+        "checked-out": "Checked out",
+        "removed": "Removed from the incident",
+        "rejected": "Request declined"
+      },
+      "collectionState": {
+        "not-collecting": "Not tracking",
+        "scanning": "Scanning",
+        "paused": "Paused",
+        "safety": "Safety tracking"
+      },
+      "collectionMode": {
+        "scanning": "Scanning",
+        "safety": "Safety tracking",
+        "stop": "Stopped"
+      },
+      "locationStatus": {
+        "off": "Location off",
+        "waiting-for-fix": "Finding your position…",
+        "ok": "Position found",
+        "denied": "Location access blocked",
+        "unavailable": "Location unavailable",
+        "timeout": "No position yet"
+      },
+      "downlinkType": {
+        "critical-broadcast": "Critical message",
+        "incident-disconnect": "Disconnected from the incident",
+        "participation-removed": "Removed from the incident",
+        "user-blocked": "Account blocked",
+        "purge-incident-data": "Incident data removed from this phone",
+        "check-out-confirmed": "Check-out confirmed",
+        "priority-event-resolved": "Report handled",
+        "alert": "Alert",
+        "field-notification": "Update from the command post",
+        "unknown": "New message from the command post"
+      },
+      "fieldNotification": {
+        "team-invitation": "You're invited to a team",
+        "team-invitation-declined": "Your team invitation was declined",
+        "team-changed": "Your team changed",
+        "participation-released": "You were released from the incident",
+        "assignment-offered": "A new task is waiting for you",
+        "assignment-ended": "Your task ended",
+        "task-closed": "Task closed",
+        "task-suspended": "Task on hold",
+        "team-without-leader": "Your team has no leader right now",
+        "unknown": "New update from the command post"
+      },
+      "broadcastTemplate": {
+        "search-ended-return": "Search ended. Return to the assembly point.",
+        "stop-and-hold-position": "Stop and hold your position.",
+        "return-to-assembly-point": "Return to the assembly point."
+      },
+      "priorityEventType": {
+        "sos": "SOS",
+        "subject-found": "Subject found",
+        "critical-finding": "Critical finding",
+        "battery-critical": "Battery critical",
+        "check-out": "Check-out",
+        "false-alarm-cancel": "False alarm"
+      },
+      "priorityDelivery": {
+        "pending": "Sending…",
+        "delivered": "Delivered",
+        "failed": "Not sent",
+        "resolved": "Handled",
+        "cancelled": "Cancelled as a false alarm"
+      },
+      "detailsDelivery": {
+        "held": "Saved on the phone",
+        "sent": "Sent"
+      },
+      "resolutionCause": {
+        "resolved": "Handled by the command post",
+        "verified": "Verified",
+        "rejected": "Rejected",
+        "false-alarm": "Closed as a false alarm",
+        "handled": "Handled",
+        "auto-cleared": "Cleared",
+        "incident-closed": "Incident closed",
+        "checked-out": "You checked out",
+        "released": "You were released",
+        "removed": "You were removed",
+        "unknown": "Closed"
+      },
+      "taskOutcome": {
+        "completed": "Completed",
+        "partially-completed": "Partially completed",
+        "not-completed": "Not completed"
+      },
+      "trustLevel": {
+        "casual": "Casual",
+        "trained": "Trained",
+        "tl-qualified": "Team Leader qualified"
+      },
+      "qualification": {
+        "medical": "Medical",
+        "trained": "Trained",
+        "firearm-licence": "Firearm licence",
+        "mountain-rescue": "Mountain rescue",
+        "tl-qualified": "Team Leader qualified",
+        "unknown": "Other qualification"
+      },
+      "incidentMode": {
+        "exercise": "Exercise",
+        "real": "Real incident"
+      },
+      "incidentType": {
+        "adult": "Missing adult",
+        "child": "Missing child",
+        "elderly-dementia": "Missing elderly person",
+        "other": "Missing person"
+      },
+      "assignmentState": {
+        "offered": "Offered",
+        "accepted": "Accepted",
+        "in-progress": "In progress",
+        "reported": "Reported",
+        "ended": "Ended",
+        "unknown": "Assigned"
+      },
+      "reasonCode": {
+        "report": {
+          "outside-collection-window": "Location was recorded while not scanning",
+          "after-participation-end": "Location was recorded after you left the incident",
+          "after-incident-close": "Location was recorded after the incident closed",
+          "invalid-coordinates": "The phone reported an invalid position",
+          "future-time": "The phone's clock is ahead. Check the date and time settings."
+        },
+        "batch": {
+          "schema-invalid": "The server could not read the location data. Update the app.",
+          "mixed-participation": "Location data of two incidents was mixed. Update the app.",
+          "too-large": "Too much data at once. Sending it in parts.",
+          "id-conflict": "Resending the location data."
+        },
+        "auth": {
+          "unauthenticated": "Your sign-in expired. Sign in again.",
+          "capability-missing": "You don't have permission for this action.",
+          "user-blocked": "Your account is blocked."
+        },
+        "participation": {
+          "not-owned": "This participation belongs to another user.",
+          "ended": "Your participation has ended.",
+          "not-found": "The server doesn't know your participation yet. Retrying.",
+          "already-active": "You're already taking part in another incident. Check out there first.",
+          "rejoin-not-allowed": "You were removed from this incident and can't join again.",
+          "transition-not-allowed": "This isn't possible in your current state.",
+          "team-required": "Wait for a team before you start scanning."
+        },
+        "user": {
+          "blocked": "Your account is blocked."
+        },
+        "incident": {
+          "access-revoked": "You no longer have access to this incident.",
+          "not-found": "This incident no longer exists.",
+          "not-open": "This incident is closed.",
+          "not-accepting-joins": "This incident isn't taking new searchers."
+        },
+        "concurrency": {
+          "version-conflict": "Your status changed meanwhile. Try again."
+        },
+        "rate": {
+          "limited": "Too many requests. Retrying shortly."
+        },
+        "event": {
+          "schema-invalid": "The server could not read the report. Update the app.",
+          "id-conflict": "The report was not sent. Send it again."
+        },
+        "downlink": {
+          "ack-invalid": "Messages are out of sync. Loading them again."
+        },
+        "network": {
+          "unavailable": "No connection. Data is saved on the phone."
+        },
+        "server": {
+          "unavailable": "The server isn't responding. Retrying."
+        },
+        "join": {
+          "data-notice-required": "Read and accept the data notice first."
+        },
+        "session": {
+          "check-out-first": "Check out of the incident before you sign out.",
+          "revoked": "You were signed out. Sign in again."
+        },
+        "sound": {
+          "unavailable": "The sound didn't play. Check that the phone isn't on silent and try again."
+        },
+        "command": {
+          "not-allowed": "This action isn't available right now.",
+          "capability-missing": "You don't have permission for this action."
+        },
+        "unknown": "Something went wrong. Try again."
+      }
+    },
+    "field-ui": {
+      "appName": "Lifeline",
+      "language": {
+        "label": "Language"
+      },
+      "screens": {
+        "signIn": {
+          "title": "Sign in"
+        },
+        "incidents": {
+          "title": "Incidents"
+        },
+        "join": {
+          "title": "Request to join"
+        },
+        "waiting": {
+          "title": "Waiting for approval"
+        },
+        "readiness": {
+          "title": "Readiness check"
+        },
+        "field": {
+          "title": "In the field"
+        },
+        "criticalMessage": {
+          "title": "Critical message"
+        },
+        "disconnected": {
+          "title": "Disconnected from the incident"
+        },
+        "checkedOut": {
+          "title": "Checked out"
+        }
       }
     },
     "incidents": {
@@ -2394,6 +2629,241 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       "errors": {
         "textRequired": "יש להזין תוכן לרשומה.",
         "locationInvalid": "יש להזין קו רוחב (90- עד 90) וקו אורך (180- עד 180) תקינים."
+      }
+    },
+    "field-codes": {
+      "participationState": {
+        "pending-approval": "ממתין לאישור",
+        "awaiting-team": "ממתין לשיבוץ בצוות",
+        "joined": "הצטרפת",
+        "scanning": "בסריקה",
+        "paused": "מושהה",
+        "checked-out": "יצאת מהאירוע",
+        "removed": "הוסרת מהאירוע",
+        "rejected": "הבקשה נדחתה"
+      },
+      "collectionState": {
+        "not-collecting": "המיקום לא נאסף",
+        "scanning": "סורק",
+        "paused": "מושהה",
+        "safety": "מעקב בטיחות"
+      },
+      "collectionMode": {
+        "scanning": "סריקה",
+        "safety": "מעקב בטיחות",
+        "stop": "עצירה"
+      },
+      "locationStatus": {
+        "off": "המיקום כבוי",
+        "waiting-for-fix": "מאתר את המיקום…",
+        "ok": "המיקום אותר",
+        "denied": "הגישה למיקום חסומה",
+        "unavailable": "המיקום לא זמין",
+        "timeout": "המיקום עדיין לא אותר"
+      },
+      "downlinkType": {
+        "critical-broadcast": "הודעה קריטית",
+        "incident-disconnect": "נותקת מהאירוע",
+        "participation-removed": "הוסרת מהאירוע",
+        "user-blocked": "החשבון נחסם",
+        "purge-incident-data": "נתוני האירוע נמחקו מהטלפון",
+        "check-out-confirmed": "היציאה אושרה",
+        "priority-event-resolved": "הדיווח טופל",
+        "alert": "התראה",
+        "field-notification": "עדכון מהחמ״ל",
+        "unknown": "הודעה חדשה מהחמ״ל"
+      },
+      "fieldNotification": {
+        "team-invitation": "הוזמנת לצוות",
+        "team-invitation-declined": "ההזמנה לצוות נדחתה",
+        "team-changed": "הצוות שלך השתנה",
+        "participation-released": "שוחררת מהאירוע",
+        "assignment-offered": "משימה חדשה ממתינה לך",
+        "assignment-ended": "המשימה שלך הסתיימה",
+        "task-closed": "המשימה נסגרה",
+        "task-suspended": "המשימה הושהתה",
+        "team-without-leader": "לצוות שלך אין כרגע ראש צוות",
+        "unknown": "עדכון חדש מהחמ״ל"
+      },
+      "broadcastTemplate": {
+        "search-ended-return": "החיפוש הסתיים. חזור לנקודת הכינוס.",
+        "stop-and-hold-position": "עצור והישאר במקומך.",
+        "return-to-assembly-point": "חזור לנקודת הכינוס."
+      },
+      "priorityEventType": {
+        "sos": "SOS",
+        "subject-found": "הנעדר נמצא",
+        "critical-finding": "ממצא קריטי",
+        "battery-critical": "סוללה קריטית",
+        "check-out": "יציאה מהאירוע",
+        "false-alarm-cancel": "ביטול כאזעקת שווא"
+      },
+      "priorityDelivery": {
+        "pending": "שולח…",
+        "delivered": "התקבל",
+        "failed": "לא נשלח",
+        "resolved": "טופל",
+        "cancelled": "בוטל כאזעקת שווא"
+      },
+      "detailsDelivery": {
+        "held": "נשמר בטלפון",
+        "sent": "נשלח"
+      },
+      "resolutionCause": {
+        "resolved": "טופל בחמ״ל",
+        "verified": "אומת",
+        "rejected": "נדחה",
+        "false-alarm": "נסגר כאזעקת שווא",
+        "handled": "טופל",
+        "auto-cleared": "בוטל",
+        "incident-closed": "האירוע נסגר",
+        "checked-out": "יצאת מהאירוע",
+        "released": "שוחררת מהאירוע",
+        "removed": "הוסרת מהאירוע",
+        "unknown": "נסגר"
+      },
+      "taskOutcome": {
+        "completed": "הושלמה",
+        "partially-completed": "הושלמה חלקית",
+        "not-completed": "לא הושלמה"
+      },
+      "trustLevel": {
+        "casual": "מזדמן",
+        "trained": "מיומן",
+        "tl-qualified": "מוסמך ראש צוות"
+      },
+      "qualification": {
+        "medical": "רפואי",
+        "trained": "מיומן",
+        "firearm-licence": "רישיון נשק",
+        "mountain-rescue": "חילוץ הרים",
+        "tl-qualified": "מוסמך ראש צוות",
+        "unknown": "הסמכה אחרת"
+      },
+      "incidentMode": {
+        "exercise": "תרגיל",
+        "real": "אירוע אמת"
+      },
+      "incidentType": {
+        "adult": "נעדר מבוגר",
+        "child": "ילד נעדר",
+        "elderly-dementia": "קשיש נעדר",
+        "other": "נעדר"
+      },
+      "assignmentState": {
+        "offered": "הוצעה",
+        "accepted": "התקבלה",
+        "in-progress": "בביצוע",
+        "reported": "דווחה",
+        "ended": "הסתיימה",
+        "unknown": "משימה"
+      },
+      "reasonCode": {
+        "report": {
+          "outside-collection-window": "המיקום נרשם שלא בזמן סריקה",
+          "after-participation-end": "המיקום נרשם אחרי שיצאת מהאירוע",
+          "after-incident-close": "המיקום נרשם אחרי שהאירוע נסגר",
+          "invalid-coordinates": "הטלפון דיווח על מיקום לא תקין",
+          "future-time": "השעון בטלפון מקדים. בדוק את הגדרות התאריך והשעה."
+        },
+        "batch": {
+          "schema-invalid": "השרת לא הצליח לקרוא את נתוני המיקום. עדכן את האפליקציה.",
+          "mixed-participation": "נתוני מיקום של שני אירועים התערבבו. עדכן את האפליקציה.",
+          "too-large": "יותר מדי נתונים בבת אחת. שולח בחלקים.",
+          "id-conflict": "שולח שוב את נתוני המיקום."
+        },
+        "auth": {
+          "unauthenticated": "תוקף ההתחברות פג. התחבר מחדש.",
+          "capability-missing": "אין לך הרשאה לפעולה הזו.",
+          "user-blocked": "החשבון שלך חסום."
+        },
+        "participation": {
+          "not-owned": "ההשתתפות הזו שייכת למשתמש אחר.",
+          "ended": "ההשתתפות שלך הסתיימה.",
+          "not-found": "השרת עדיין לא מכיר את ההשתתפות שלך. מנסה שוב.",
+          "already-active": "אתה כבר משתתף באירוע אחר. צא ממנו קודם.",
+          "rejoin-not-allowed": "הוסרת מהאירוע הזה ואי אפשר להצטרף אליו שוב.",
+          "transition-not-allowed": "הפעולה לא אפשרית במצב הנוכחי.",
+          "team-required": "המתן לשיבוץ בצוות לפני שתתחיל לסרוק."
+        },
+        "user": {
+          "blocked": "החשבון שלך חסום."
+        },
+        "incident": {
+          "access-revoked": "כבר אין לך גישה לאירוע הזה.",
+          "not-found": "האירוע הזה כבר לא קיים.",
+          "not-open": "האירוע הזה סגור.",
+          "not-accepting-joins": "האירוע לא מקבל מחפשים חדשים."
+        },
+        "concurrency": {
+          "version-conflict": "הסטטוס שלך השתנה בינתיים. נסה שוב."
+        },
+        "rate": {
+          "limited": "יותר מדי בקשות. מנסה שוב בעוד רגע."
+        },
+        "event": {
+          "schema-invalid": "השרת לא הצליח לקרוא את הדיווח. עדכן את האפליקציה.",
+          "id-conflict": "הדיווח לא נשלח. שלח אותו שוב."
+        },
+        "downlink": {
+          "ack-invalid": "ההודעות לא מסונכרנות. טוען אותן מחדש."
+        },
+        "network": {
+          "unavailable": "אין חיבור. הנתונים נשמרים בטלפון."
+        },
+        "server": {
+          "unavailable": "השרת לא מגיב. מנסה שוב."
+        },
+        "join": {
+          "data-notice-required": "קרא ואשר קודם את הודעת הפרטיות."
+        },
+        "session": {
+          "check-out-first": "צא מהאירוע לפני שתתנתק.",
+          "revoked": "החיבור שלך הופסק. התחבר מחדש."
+        },
+        "sound": {
+          "unavailable": "הצליל לא הושמע. בדוק שהטלפון לא על שקט ונסה שוב."
+        },
+        "command": {
+          "not-allowed": "הפעולה לא זמינה כרגע.",
+          "capability-missing": "אין לך הרשאה לפעולה הזו."
+        },
+        "unknown": "משהו השתבש. נסה שוב."
+      }
+    },
+    "field-ui": {
+      "appName": "קו חיים",
+      "language": {
+        "label": "שפה"
+      },
+      "screens": {
+        "signIn": {
+          "title": "כניסה"
+        },
+        "incidents": {
+          "title": "אירועים"
+        },
+        "join": {
+          "title": "בקשת הצטרפות"
+        },
+        "waiting": {
+          "title": "ממתין לאישור"
+        },
+        "readiness": {
+          "title": "בדיקת מוכנות"
+        },
+        "field": {
+          "title": "בשטח"
+        },
+        "criticalMessage": {
+          "title": "הודעה קריטית"
+        },
+        "disconnected": {
+          "title": "נותקת מהאירוע"
+        },
+        "checkedOut": {
+          "title": "יצאת מהאירוע"
+        }
       }
     },
     "incidents": {

@@ -1,0 +1,25 @@
+.panel {
+  display: grid;
+  gap: 16px;
+  padding-block: 16px;
+  padding-inline: 16px;
+  color: var(--color-text);
+}
+
+.group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.group h2 {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.store pre {
+  overflow: auto;
+  max-block-size: 320px;
+  font-size: 13px;
+}

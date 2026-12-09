@@ -154,6 +154,7 @@ internal static class TelemetryEndpoints
         ITelemetryReadModel readModel,
         IDownlinkStore store,
         ICapabilityEvaluator evaluator,
+        IOptions<TelemetryDefaultsOptions> defaults,
         CancellationToken cancellationToken)
     {
         if (!HoldsAnyUploadCapability(http, evaluator))
@@ -174,7 +175,7 @@ internal static class TelemetryEndpoints
         }
 
         var messages = await store.PendingAsync(id, afterSeq, cancellationToken).ConfigureAwait(false);
-        return Results.Json(DownlinkResponse.Create(resolved.Participation!, resolved.Incident, messages), ContractJson.Options);
+        return Results.Json(DownlinkResponse.Create(resolved.Participation!, resolved.Incident, defaults.Value.ToSettings(), messages), ContractJson.Options);
     }
 
     private static async Task<IResult> AcknowledgeDownlinkAsync(

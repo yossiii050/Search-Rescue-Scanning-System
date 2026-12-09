@@ -1,0 +1,10 @@
+.select {
+  min-block-size: var(--touch-min);
+  min-inline-size: 8rem;
+  padding-inline: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  font-size: var(--font-size-label);
+}

@@ -57,6 +57,33 @@ public sealed class FieldParticipationTests(InfrastructureFixture infra)
         Assert.Equal("pending-approval", JsonDocument.Parse(await casualJoin.Content.ReadAsStringAsync()).RootElement.GetProperty("state").GetString());
     }
 
+    [Fact]
+    public async Task Join_accepts_a_device_clock_slightly_ahead_but_rejects_a_far_future_data_notice_time()
+    {
+        using var tokens = new TestTokenIssuer();
+        var extra = TestTokenIssuer.Settings;
+        extra["Sar:Authorization:Development:Enabled"] = "true";
+        extra["Sar:Authorization:IdentityConsumer:Durable"] = "field-" + Guid.NewGuid().ToString("N")[..12];
+        await using var factory = await OperationsFactory.CreateAsync(infra, extra: extra);
+        factory.Tokens = tokens;
+        var incident = await OpenAsync(factory);
+        var skewed = Guid.NewGuid();
+        var wrong = Guid.NewGuid();
+        await SeedUserAsync(factory, skewed, ["trained"]);
+        await SeedUserAsync(factory, wrong, ["trained"]);
+
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokens.User(wrong));
+        var farFuture = DateTimeOffset.UtcNow.AddHours(1).ToString("O");
+        using var rejected = await client.PostAsync($"/v1/incidents/{incident:D}/participations", Json($$"""{"requestId":"{{Guid.NewGuid()}}","dataNoticeAcceptedAt":"{{farFuture}}"}"""));
+        Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
+
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokens.User(skewed));
+        var slightlyAhead = DateTimeOffset.UtcNow.AddMinutes(2).ToString("O");
+        using var accepted = await client.PostAsync($"/v1/incidents/{incident:D}/participations", Json($$"""{"requestId":"{{Guid.NewGuid()}}","dataNoticeAcceptedAt":"{{slightlyAhead}}"}"""));
+        Assert.Equal(HttpStatusCode.Created, accepted.StatusCode);
+    }
+
     private static async Task<Guid> OpenAsync(OperationsFactory factory)
     {
         using var client = factory.ClientFor("ic");

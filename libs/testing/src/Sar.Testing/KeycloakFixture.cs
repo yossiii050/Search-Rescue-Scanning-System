@@ -79,6 +79,7 @@ public sealed class KeycloakFixture : IAsyncLifetime
             .WithEnvironment("KC_HOSTNAME_STRICT", "false")
             .WithEnvironment("C2_PUBLIC_ORIGIN", Environment.GetEnvironmentVariable("C2_PUBLIC_ORIGIN") ?? "http://localhost:5173")
             .WithEnvironment("EDGE_PUBLIC_ORIGIN", Environment.GetEnvironmentVariable("EDGE_PUBLIC_ORIGIN") ?? "http://localhost:5000")
+            .WithEnvironment("FIELD_PUBLIC_ORIGIN", Environment.GetEnvironmentVariable("FIELD_PUBLIC_ORIGIN") ?? "http://localhost:5174")
             .WithEnvironment("SIMULATOR_CLIENT_SECRET", SimulatorSecret)
             .WithEnvironment("IDENTITY_ADMIN_CLIENT_SECRET", IdentityAdminSecret)
             .WithBindMount(Path.Combine(root, "deploy", "keycloak", "realm-sar.json"), "/opt/keycloak/data/import/realm-sar.json", AccessMode.ReadOnly)

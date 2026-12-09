@@ -213,6 +213,70 @@ await step('PKCE: field-test logs in through the hosted page and exchanges the c
   assert.notEqual(missing.status, 200, 'PKCE is required');
 });
 
+await step(
+  'field-web (S8-06): prompt=create opens the registration page; PKCE login to the app root with the sar-api audience',
+  async () => {
+    const fieldRedirect = process.env.FIELD_PUBLIC_ORIGIN
+      ? `${process.env.FIELD_PUBLIC_ORIGIN}/`
+      : 'http://localhost:5174/';
+    const verifier = randomBytes(32).toString('base64url');
+    const challenge = createHash('sha256').update(verifier).digest('base64url');
+    const params = {
+      client_id: 'field-web',
+      response_type: 'code',
+      scope: 'openid',
+      redirect_uri: fieldRedirect,
+      code_challenge: challenge,
+      code_challenge_method: 'S256',
+      state: 'f',
+    };
+    const register = await fetch(`${oidc}/auth?${form({ ...params, prompt: 'create' })}`, {
+      redirect: 'manual',
+    });
+    assert.equal(register.status, 200, 'registration page');
+    assert.match(await register.text(), /name="password-confirm"/, 'registration form');
+    const page = await fetch(`${oidc}/auth?${form(params)}`, { redirect: 'manual' });
+    assert.equal(page.status, 200);
+    const cookies = page.headers
+      .getSetCookie()
+      .map((c) => c.split(';')[0])
+      .join('; ');
+    const action = /action="([^"]+)"/.exec(await page.text())?.[1].replaceAll('&amp;', '&');
+    assert.ok(action, 'login form found');
+    const login = await post(action, { username, password }, { cookie: cookies });
+    assert.equal(login.status, 302);
+    const back = new URL(login.headers.get('location'));
+    assert.equal(`${back.origin}${back.pathname}`, fieldRedirect);
+    const exchange = await post(
+      `${oidc}/token`,
+      {
+        grant_type: 'authorization_code',
+        client_id: 'field-web',
+        code: back.searchParams.get('code'),
+        code_verifier: verifier,
+        redirect_uri: fieldRedirect,
+      },
+      { origin: new URL(fieldRedirect).origin },
+    );
+    assert.equal(exchange.status, 200);
+    assert.equal(
+      exchange.headers.get('access-control-allow-origin'),
+      new URL(fieldRedirect).origin,
+      'CORS for the field origin',
+    );
+    const tokens = await exchange.json();
+    assert.ok(tokens.refresh_token, 'refresh token for renewal');
+    const claims = decode(tokens.access_token);
+    assert.equal(claims.azp, 'field-web');
+    assert.ok([claims.aud].flat().includes('sar-api'));
+    const elsewhere = await fetch(
+      `${oidc}/auth?${form({ ...params, redirect_uri: 'https://evil.example/' })}`,
+      { redirect: 'manual' },
+    );
+    assert.notEqual(elsewhere.status, 302, 'no redirect to an unknown origin');
+  },
+);
+
 await step('session idle timeouts: C2 8 h, mobile 24 h', async () => {
   const clients = await (await admin(token, 'GET', '/clients')).json();
   const idle = (id) =>

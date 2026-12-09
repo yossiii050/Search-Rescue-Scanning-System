@@ -1,0 +1,91 @@
+/* Field design tokens (docs/design/field-web-direction.md §2): the only place where colors and z-index values
+   are defined. Values start from the C2 tokens (apps/c2-web, not imported: module boundary) and add the field
+   differences: larger type and targets, status colors, safe areas. Dark theme only (a light theme is a backlog
+   idea). Text pairs are listed in contrast-pairs.json and checked by `npm run lint:contrast` (NFR-904). */
+:root {
+  color-scheme: dark;
+
+  --color-bg: #0b1117;
+  --color-surface: #121a22;
+  --color-surface-raised: #1a2430;
+  --color-border: #2f3d4c;
+  --color-text: #e8eef4;
+  --color-text-muted: #a3b3c3;
+  --color-accent: #4cc2ff;
+  --color-focus: #7dd3fc;
+  --color-on-status: #0b1117;
+
+  /* Status carries meaning and always comes with an icon and a word (field-web-direction §1) */
+  --status-ok: #3ddc97;
+  --status-warn: #ffb020;
+  --status-critical: #ff4d4f;
+
+  /* Map palette (read by src/map): the darkest and the lightest map colors bound the glass contrast checks */
+  --map-land: #151f2b;
+  --map-water: #0b1929;
+  --map-road: #5c7085;
+  --map-label: #dce7f3;
+  --map-label-halo: #0b1117;
+  --map-hillshade-shadow: #04070b;
+  --map-search-area: #ffd166;
+  --map-track-own: #4cc2ff;
+  --map-accuracy: #7dd3fc;
+
+  /* Glass chrome: the top status bar and the bottom sheet only; cards and dialogs are opaque */
+  --glass-bg: rgb(18 26 34 / 90%);
+  --glass-bg-strong: rgb(18 26 34 / 94%);
+  --glass-border: rgb(163 179 195 / 18%);
+  --glass-blur: 12px;
+
+  /* Spacing: the 4 px scale (craft bar 1) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+
+  /* One corner radius family: 8 for controls, 16 for cards and sheets */
+  --radius-control: 8px;
+  --radius-card: 16px;
+
+  /* Type */
+  --font-sans: heebo, system-ui, 'Segoe UI', roboto, 'Noto Sans Hebrew', 'Arial Hebrew', sans-serif;
+  --font-size-body: 17px;
+  --font-size-label: 15px;
+  --font-size-small: 13px;
+  --font-size-figure: 28px;
+  --font-weight-figure: 600;
+
+  /* Targets (NFR-905) and the content column */
+  --touch-min: 48px;
+  --touch-primary: 56px;
+  --content-max: 480px;
+
+  /* iPhone notch and home indicator */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-inline-start: env(safe-area-inset-left, 0px);
+  --safe-inline-end: env(safe-area-inset-right, 0px);
+
+  /* Motion */
+  --duration-screen: 200ms;
+  --duration-sheet: 250ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* Layers */
+  --z-map: 0;
+  --z-sheet: 10;
+  --z-status-bar: 20;
+  --z-banner: 25;
+  --z-toast: 30;
+  --z-critical: 40;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass-bg: var(--glass-bg-strong);
+    --glass-blur: 0px;
+  }
+}

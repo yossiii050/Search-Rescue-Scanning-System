@@ -51,8 +51,11 @@ test('extractKeys finds namespaced literal keys only', () => {
   assert.deepEqual(extractKeys(source), ['ui:a.b', 'ui:c', 'ui:d']);
 });
 
-test('compareWithSource reports undefined and unused keys, and ignores the codes namespace', () => {
-  const l = locales({ ui: { used: '1', unused: '2' }, codes: { x: { y: '1' } } }, {});
+test('compareWithSource reports undefined and unused keys, and ignores the codes and field-codes namespaces', () => {
+  const l = locales(
+    { ui: { used: '1', unused: '2' }, codes: { x: { y: '1' } }, 'field-codes': { x: { y: '1' } } },
+    {},
+  );
   const problems = compareWithSource(l, ['ui:used', 'ui:missing']);
   assert.deepEqual(problems.sort(), [
     'key defined but never used: ui:unused',
