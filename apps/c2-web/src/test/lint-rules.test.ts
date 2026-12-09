@@ -319,8 +319,17 @@ const cases: { name: string; file: string; code: string; expected: string[] }[] 
   },
 ];
 
+// Each case runs a real ESLint over the full c2-web config; the first case also loads every plugin and the
+// TypeScript project, which takes longer than the 5 s default when the whole suite runs in parallel (S9-01).
+// The per-test timeout is raised for this file only; the assertions are unchanged.
+const LINT_CASE_TIMEOUT_MS = 60_000;
+
 describe('lint rules catch what conventions §11 claims', () => {
-  test.each(cases)('$name', async ({ file, code, expected }) => {
-    expect(await rulesFor(file, code)).toEqual(expected);
-  });
+  test.each(cases)(
+    '$name',
+    async ({ file, code, expected }) => {
+      expect(await rulesFor(file, code)).toEqual(expected);
+    },
+    LINT_CASE_TIMEOUT_MS,
+  );
 });
