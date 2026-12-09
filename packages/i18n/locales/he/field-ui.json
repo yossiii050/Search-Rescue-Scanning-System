@@ -205,6 +205,47 @@
     "banner": "מוכנות: נדרש טיפול בפריט \"{{item}}\"",
     "bannerFix": "לתיקון"
   },
+  "team": {
+    "entry": "הצוות שלי",
+    "title": "{{name}}",
+    "youLead": "הצוות בהובלתך",
+    "needsAttention": "דורש תשומת לב",
+    "noOpenAlerts": "אין התראות פתוחות בצוות",
+    "member": "חבר צוות",
+    "memberListUnavailable": "רשימת חברי הצוות עדיין לא זמינה בגרסה הזו.",
+    "place": "{{distance}} מ׳ {{direction}}",
+    "direction": {
+      "n": "צפון",
+      "ne": "צפון־מזרח",
+      "e": "מזרח",
+      "se": "דרום־מזרח",
+      "s": "דרום",
+      "sw": "דרום־מערב",
+      "w": "מערב",
+      "nw": "צפון־מערב"
+    },
+    "ago": "לפני {{time}}",
+    "duration": {
+      "seconds": "{{count}} שנ׳",
+      "minutes": "{{count}} דק׳",
+      "hours": "{{count}} שע׳"
+    },
+    "back": "חזרה",
+    "assignment": {
+      "title": "משימת הצוות",
+      "allMembers": "כל חברי הצוות עובדים על המשימה",
+      "offeredNoAnswer": "עדיין אי אפשר לאשר מהאפליקציה. פנו לחמ״ל.",
+      "none": "עדיין אין משימה לצוות",
+      "sweepWidth": "רוחב סריקה {{value}} מ׳"
+    },
+    "alerts": {
+      "title": "התראות הצוות",
+      "acknowledgedByC2": "החמ״ל אישר קבלה",
+      "empty": "אין התראות צוות",
+      "strip": "{{type}} · חבר צוות · {{ago}}",
+      "toast": "התראת צוות: {{type}}"
+    }
+  },
   "screens": {
     "signIn": {
       "title": "כניסה"

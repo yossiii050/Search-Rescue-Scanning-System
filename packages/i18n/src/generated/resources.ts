@@ -1390,6 +1390,47 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "banner": "Readiness: “{{item}}” needs attention",
         "bannerFix": "Fix"
       },
+      "team": {
+        "entry": "My team",
+        "title": "{{name}}",
+        "youLead": "You lead this team",
+        "needsAttention": "Needs attention",
+        "noOpenAlerts": "No open alerts in your team",
+        "member": "Team member",
+        "memberListUnavailable": "The member list is not available in this version.",
+        "place": "{{distance}} m {{direction}}",
+        "direction": {
+          "n": "N",
+          "ne": "NE",
+          "e": "E",
+          "se": "SE",
+          "s": "S",
+          "sw": "SW",
+          "w": "W",
+          "nw": "NW"
+        },
+        "ago": "{{time}} ago",
+        "duration": {
+          "seconds": "{{count}} s",
+          "minutes": "{{count}} min",
+          "hours": "{{count}} h"
+        },
+        "back": "Back",
+        "assignment": {
+          "title": "Team task",
+          "allMembers": "All team members work on this task",
+          "offeredNoAnswer": "Accepting from the field app is not available yet. Contact C2.",
+          "none": "No task for your team yet",
+          "sweepWidth": "Sweep width {{value}} m"
+        },
+        "alerts": {
+          "title": "Team alerts",
+          "acknowledgedByC2": "C2 acknowledged",
+          "empty": "No team alerts",
+          "strip": "{{type}} · Team member · {{ago}}",
+          "toast": "Team alert: {{type}}"
+        }
+      },
       "screens": {
         "signIn": {
           "title": "Sign in"
@@ -3277,6 +3318,47 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "back": "חזרה",
         "banner": "מוכנות: נדרש טיפול בפריט \"{{item}}\"",
         "bannerFix": "לתיקון"
+      },
+      "team": {
+        "entry": "הצוות שלי",
+        "title": "{{name}}",
+        "youLead": "הצוות בהובלתך",
+        "needsAttention": "דורש תשומת לב",
+        "noOpenAlerts": "אין התראות פתוחות בצוות",
+        "member": "חבר צוות",
+        "memberListUnavailable": "רשימת חברי הצוות עדיין לא זמינה בגרסה הזו.",
+        "place": "{{distance}} מ׳ {{direction}}",
+        "direction": {
+          "n": "צפון",
+          "ne": "צפון־מזרח",
+          "e": "מזרח",
+          "se": "דרום־מזרח",
+          "s": "דרום",
+          "sw": "דרום־מערב",
+          "w": "מערב",
+          "nw": "צפון־מערב"
+        },
+        "ago": "לפני {{time}}",
+        "duration": {
+          "seconds": "{{count}} שנ׳",
+          "minutes": "{{count}} דק׳",
+          "hours": "{{count}} שע׳"
+        },
+        "back": "חזרה",
+        "assignment": {
+          "title": "משימת הצוות",
+          "allMembers": "כל חברי הצוות עובדים על המשימה",
+          "offeredNoAnswer": "עדיין אי אפשר לאשר מהאפליקציה. פנו לחמ״ל.",
+          "none": "עדיין אין משימה לצוות",
+          "sweepWidth": "רוחב סריקה {{value}} מ׳"
+        },
+        "alerts": {
+          "title": "התראות הצוות",
+          "acknowledgedByC2": "החמ״ל אישר קבלה",
+          "empty": "אין התראות צוות",
+          "strip": "{{type}} · חבר צוות · {{ago}}",
+          "toast": "התראת צוות: {{type}}"
+        }
       },
       "screens": {
         "signIn": {
