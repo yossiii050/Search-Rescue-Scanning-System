@@ -109,3 +109,62 @@ test('uses an explicitly supplied demo password from the environment', async () 
   assert.equal(value.password, 'test-only-value');
   assert.equal(value.source, 'SAR_FIELD_DEMO_PASSWORD environment variable');
 });
+
+test('closeExerciseIncident ends the search, then closes with an override when people are still in', async () => {
+  const { closeExerciseIncident, openSosAlerts } = await import('./field-demo-lib.mjs');
+  const calls = [];
+  let closes = 0;
+  const call = async (method, path, body) => {
+    calls.push([method, path, body]);
+    if (method === 'GET') {
+      return {
+        status: 200,
+        data: { incident: { state: 'open', subStatus: 'active', version: 4 } },
+      };
+    }
+    if (path.endsWith('/end-search')) return { status: 200, data: { version: 5 } };
+    closes += 1;
+    return closes === 1
+      ? { status: 409, reasonCode: 'incident.accountability-not-empty' }
+      : { status: 200, data: {} };
+  };
+  assert.match(await closeExerciseIncident(call, 'i1', 'Field demo reset'), /override/);
+  assert.deepEqual(calls.at(-1), [
+    'POST',
+    '/v1/incidents/i1/close',
+    { outcome: 'exercise', override: { reason: 'Field demo reset' }, expectedVersion: 5 },
+  ]);
+
+  const closed = async () => ({ status: 200, data: { incident: { state: 'closed' } } });
+  assert.equal(await closeExerciseIncident(closed, 'i1', 'x'), 'already closed');
+
+  assert.deepEqual(
+    openSosAlerts({
+      alerts: [
+        { alertId: 'a', type: 'sos', state: 'open' },
+        { alertId: 'b', type: 'sos', state: 'resolved' },
+        { alertId: 'c', type: 'battery-low', state: 'open' },
+      ],
+    }).map((alert) => alert.alertId),
+    ['a'],
+  );
+});
+
+test('the C2 demo account keeps its own password file and variable', async () => {
+  const { FIELD_DEMO_C2_ACCOUNT, defaultFieldDemoPasswordPath } = await import(
+    './field-demo-lib.mjs'
+  );
+  const env = { LOCALAPPDATA: path.join(tmpdir(), 'sar-local') };
+  assert.equal(
+    defaultFieldDemoPasswordPath(env, FIELD_DEMO_C2_ACCOUNT),
+    path.join(env.LOCALAPPDATA, 'SAR', 'field-demo-c2-password.txt'),
+  );
+  const fromEnv = await getFieldDemoPassword({
+    env: { SAR_FIELD_DEMO_PASSWORD: 'field-only', SAR_FIELD_DEMO_C2_PASSWORD: 'c2-only' },
+    account: FIELD_DEMO_C2_ACCOUNT,
+  });
+  assert.deepEqual(fromEnv, {
+    password: 'c2-only',
+    source: 'SAR_FIELD_DEMO_C2_PASSWORD environment variable',
+  });
+});

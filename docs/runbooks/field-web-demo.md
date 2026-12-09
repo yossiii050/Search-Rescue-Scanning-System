@@ -2,36 +2,58 @@
 
 The interim web field client (`apps/field-web`, ADR-0026) on the Product Owner's iPhone, served from the development PC through **Tailscale Serve (tailnet only; never `tailscale funnel`)**. The demo steps are [sprint-08 §5](../backlog/sprint-08.md#5-demo-script): steps 1 to 13 on the loopback (milestone M1), 14 to 18 live (M2).
 
+## Before anything else: sync the PC clock
+
+Do this first, before every demo (M1 and M2), and again after the PC slept.
+
+**Why** (OQ-157, OQ-158, sprint-09 D4): the iPhone takes its time from the network, the stack takes it from this PC (the Docker VM). Telemetry rejects every position report more than 60 s ahead of the server (`report.future-time`, ICD-001 §5) without telling the phone, so a PC clock that is 94 s behind real time (the Sprint 8 live test) shows the alerts in the C2 but no searcher, no position, no track. The field app warns above 30 s (S9-07), and `npm run field-demo-setup` stops above 30 s, but neither can fix the clock.
+
+| System | Sync | Check |
+| --- | --- | --- |
+| Windows (PowerShell **as administrator**) | `w32tm /resync /force`; if it answers "The service has not been started": `net start w32time`, then again | `w32tm /stripchart /computer:time.windows.com /samples:3 /dataonly`: each offset within ±1 s (`+00.0xxxs`); or open https://time.is ("Your clock is exact") |
+| macOS | `sudo sntp -sS time.apple.com` | `sntp time.apple.com` (offset within ±1 s), or https://time.is |
+| Linux | `sudo timedatectl set-ntp true`, then `sudo chronyc makestep` (with chrony) | `timedatectl` says "System clock synchronized: yes"; `chronyc tracking` |
+| Docker Desktop (Windows, after sleep) | `wsl --shutdown`, start Docker Desktop again, then the stack | `npm run field-demo-setup` prints "The stack is … real time" |
+
+`npm run field-demo-setup` checks it for you: it compares this PC and the stack (the edge gateway's `Date` header) with a true-time reference (OQ-173) and prints, for example, `Clock: This PC is 0.3 s ahead of real time.` and `Clock: The stack is 0.4 s ahead of real time.`
+
 ## Once per PC
 
 1. Tailscale runs on the PC and the iPhone, signed in to the same tailnet. `tailscale status` lists both.
 2. `deploy/compose/.env`, from `.env.example` (`<host>` = this PC's tailnet name, for example `yossi.tail037128.ts.net`):
-   `FIELD_PUBLIC_ORIGIN=https://<host>:8446`, `EDGE_PUBLIC_ORIGIN=https://<host>:8443`, `C2_PUBLIC_ORIGIN=https://<host>`, `EDGE_TRUST_FORWARDED_HEADERS=true`. Set your own `KEYCLOAK_ADMIN_PASSWORD`.
+   `FIELD_PUBLIC_ORIGIN=https://<host>:8446`, `EDGE_PUBLIC_ORIGIN=https://<host>:8443`, `C2_PUBLIC_ORIGIN=https://<host>`, `EDGE_TRUST_FORWARDED_HEADERS=true`. Set your own `KEYCLOAK_ADMIN_PASSWORD`, and `SAR_ADMIN_PASSWORD` (the password the demo tools give the seeded administrator `sar-admin` at its first login on a new stack, and then sign in with; default `Admin-Final-Pass-1`). If you already chose another password for `sar-admin` in the browser, put that one here.
+   One `.env` per PC: the tools read the `deploy/compose/.env` of the checkout you run them from; for a `.env` in another checkout set `SAR_COMPOSE_ENV_FILE` to its path.
 3. Serve the ports (they stay until `tailscale serve reset`): `tailscale serve --bg --https=8446 http://127.0.0.1:5174`, `tailscale serve --bg --https=8443 http://127.0.0.1:5000`, `tailscale serve --bg --https=443 http://127.0.0.1:5173` (C2). `tailscale serve status` must say "(tailnet only)" for each.
 
 ## Each demo
 
-1. Stack: `docker compose -f deploy/compose/compose.yaml --profile full up -d --build --wait` (Keycloak, `identity`, and for M2 `operations`, the edge and realtime gateways). The first time after changing the origins (an existing `keycloak-db` volume does not re-import the realm), with the stack running: `deploy/keycloak/scripts/add-field-web-client.sh` and `deploy/keycloak/scripts/add-c2-origin.sh`. Check the issuer: `curl -s https://<host>:8443/auth/realms/sar/.well-known/openid-configuration` prints `"issuer":"https://<host>:8443/auth/realms/sar"`.
+1. Stack: `docker compose -f deploy/compose/compose.yaml --profile full up -d --build --wait` (Keycloak, `identity`, and for M2 `operations`, the edge and realtime gateways). The first time after changing the origins (an existing `keycloak-db` volume does not re-import the realm), with the stack running: `npm run field-demo-setup` (M2 step 3; it adds the origins through the Keycloak admin API), or the kcadm scripts `deploy/keycloak/scripts/add-field-web-client.sh` and `add-c2-origin.sh` (Git Bash: `MSYS_NO_PATHCONV=1`). Check the issuer: `curl -s https://<host>:8443/auth/realms/sar/.well-known/openid-configuration` prints `"issuer":"https://<host>:8443/auth/realms/sar"`.
 2. Field app (Git Bash, repository root): `scripts/field-serve.sh` for M1, `scripts/field-serve.sh --live` for M2. The script prints the `tailscale serve` commands and the iPhone URL `https://<host>:8446/`. It runs the dev server with the developer panel at `/__dev`: the loopback runs inside the phone's page, so open `/__dev` on the iPhone itself (Safari, same tab) to fire the manual fixture events of ?5 steps 11 and 13 and to see the incident store of step 12. `--preview` serves the production bundle instead (service worker, offline start after the first load; no developer panel). `--replay` uses the fixture track instead of GNSS for a desk demo.
 3. iPhone: open the URL in Safari, Share, **Add to Home Screen**, open the app from the icon (the lifebuoy, "קו חיים"). Register or sign in on the Keycloak page; the app greets you by name from `/v1/me`.
 4. Run the steps of §5. Differences from the §5 text: there is no EXERCISE strip (OQ-095); for M2 the user needs the Trained qualification (C2 administration) and the C2 at `https://<host>/` in a desktop browser.
 
 ## M2 live demo (steps 14 to 18)
 
-Needs "Once per PC" (the three `tailscale serve` ports) and the sprint checkout.
+Needs "Before anything else", "Once per PC" (the three `tailscale serve` ports) and the sprint checkout. All commands from the repository root; PowerShell or Git Bash unless a step says otherwise. Every command here is safe to run twice (S9-08: the second run changes nothing).
 
-1. Stack: `deploy/compose/.env` has `FIELD_PUBLIC_ORIGIN=https://<host>:8446` and the edge and C2 origins of "Once per PC". In `deploy/compose`: `docker compose -p sar --profile full up -d --build --wait`; every container is healthy (`docker compose -p sar ps`).
-2. Keycloak on an existing `keycloak-db` volume (the realm is not imported again): Git Bash, repository root, `MSYS_NO_PATHCONV=1 deploy/keycloak/scripts/add-field-web-client.sh`, and `MSYS_NO_PATHCONV=1 deploy/keycloak/scripts/add-c2-origin.sh` when the C2 origin changed. `MSYS_NO_PATHCONV=1` keeps Git Bash from rewriting the `/opt/keycloak/...` path that the script passes to `docker compose exec`. Check the issuer as in "Each demo" step 1.
-3. Demo data: `npm run field-demo-setup -w @sar/demo` (repository root; set `SAR_COMPOSE_ENV_FILE` to the Compose `.env` when it is not in this checkout). Safe to repeat: it creates or updates the Keycloak user `field-demo` ("Sprint 8 field demo", the Trained qualification only), the open Exercise incident "Sprint 8 live field demo" (800 m circle search area, one area-scan task in the queue, unassigned: OQ-151), and the Incident Commander account `field-demo-commander` that the script itself uses (its password is replaced on every run and never stored). It prints the incident, its C2 URL, the username, and where the password is: generated once into `%LOCALAPPDATA%\SAR\field-demo-password.txt` (outside the repository; `SAR_FIELD_DEMO_PASSWORD` or `SAR_FIELD_DEMO_PASSWORD_FILE` override it). The password itself is never printed. Sign in to the C2 with your own administrator or Incident Commander account. The script signs in as the seeded administrator (`SAR_ADMIN_USERNAME`, `SAR_ADMIN_PASSWORD`); it sets that password only while the first login is still pending, so after you chose your own password set `SAR_ADMIN_PASSWORD` for the script.
-4. Field app: `scripts/field-serve.sh --live` (Git Bash, repository root): the backend through the edge gateway, Keycloak sign-in, the phone's GNSS. If port 8446 is not served yet: `tailscale serve --bg --https=8446 http://127.0.0.1:5174` (tailnet only; never `tailscale funnel`). `tailscale serve status` lists 443, 8443 and 8446, each "(tailnet only)".
-5. iPhone: open `https://<host>:8446/` (or the Home Screen icon) and sign in as `field-demo`. C2: in a desktop browser on the tailnet, open the incident URL that step 3 printed.
+1. Clock: "Before anything else" above.
+2. Stack: `docker compose -f deploy/compose/compose.yaml --profile full up -d --build --wait` (first build about 10 to 20 minutes). The project name is `sar` (from `compose.yaml`; `COMPOSE_PROJECT_NAME` in `deploy/compose/.env` overrides it, as for any `docker compose -f deploy/compose/compose.yaml` command). Every container healthy: `docker compose -f deploy/compose/compose.yaml --profile full ps`. Check the issuer: `curl -s https://<host>:8443/auth/realms/sar/.well-known/openid-configuration` prints `"issuer":"https://<host>:8443/auth/realms/sar"`.
+3. Setup: `npm run field-demo-setup` (or `npm run field-demo-setup -w @sar/demo`). In this order, each step reused when already done:
+   - the clock check (above; stops with the sync commands when a clock is more than 30 s off);
+   - the Keycloak clients (OQ-154): adds `FIELD_PUBLIC_ORIGIN` to the `field-web` client (creates it when an old `keycloak-db` volume predates it) and `C2_PUBLIC_ORIGIN`, `EDGE_PUBLIC_ORIGIN` to `c2-web`, through the Keycloak admin API. The kcadm scripts of `deploy/keycloak/scripts` are no longer needed (they still work: Git Bash with `MSYS_NO_PATHCONV=1`);
+   - the accounts (OQ-153): the phone user `field-demo` ("Sprint 8 field demo", Trained only), the C2 user `field-demo-c2` (Incident Commander, OQ-172), and the script's own Incident Commander `field-demo-commander` (random password on every run, never stored). The passwords of `field-demo` and `field-demo-c2` are generated once into `%LOCALAPPDATA%\SAR\field-demo-password.txt` and `field-demo-c2-password.txt` (`~/.config/SAR/` on macOS and Linux; outside the repository) and never printed: `Get-Content $env:LOCALAPPDATA\SAR\field-demo-password.txt` shows one;
+   - the open Exercise incident "Sprint 8 live field demo" (800 m circle search area, one unassigned area-scan task in the queue: OQ-151).
+
+   It ends with `Ready for the Sprint 8 live field demo.`, the incident id, its C2 URL, both usernames and where their passwords are. It signs in as `sar-admin` with `SAR_ADMIN_PASSWORD` and sets that password only while the first login is still pending: if it stops with "Seeded SAR administrator login answered 401", put the current `sar-admin` password in `SAR_ADMIN_PASSWORD`. If it stops with "The stack clock could not be read", the stack is not running or not healthy (step 2).
+4. Field app: `scripts/field-serve.sh --live` (Git Bash): the backend through the edge gateway, Keycloak sign-in, the phone's GNSS. If port 8446 is not served yet: `tailscale serve --bg --https=8446 http://127.0.0.1:5174` (tailnet only; never `tailscale funnel`). `tailscale serve status` lists 443, 8443 and 8446, each "(tailnet only)".
+5. iPhone: open `https://<host>:8446/` (or the Home Screen icon) and sign in as `field-demo`. C2: in a desktop browser on the tailnet, open the incident URL that step 3 printed and sign in as `field-demo-c2` (or your own Incident Commander account).
 6. The steps of §5:
    - 14: the incident list comes from the backend; join "Sprint 8 live field demo". The C2 participant list shows "Sprint 8 field demo", not marked simulated.
    - 15: Start scan and walk outdoors: the C2 map shows the marker, the track, and the coverage.
    - 16: hold SOS: within 5 s the C2 shows the red takeover with sound (NFR-102 below). Acknowledge it, then resolve it in the C2: the phone's SOS strip clears.
    - 17: in the C2, send a critical broadcast to all, "test message": the phone shows it full screen; after Acknowledge the C2 recipient list shows it acknowledged.
    - 18: check out on the phone: the C2 shows the participant checked out; the phone shows the confirmed summary.
-7. Next demo: step 3 reuses the incident while it is open. Close it in the C2 first to start from an empty one.
+7. Next demo: `npm run field-demo-reset` resolves any open SOS and closes the demo incident (with an override when someone is still checked in, FR-213); then `npm run field-demo-setup` opens a new, empty one. Without the reset, step 3 reuses the open incident with its history. The reset keeps the accounts, their passwords, and the Keycloak origins; with nothing to close it prints "Nothing to reset" and exits 0.
 
 ### NFR-102 (SOS to C2)
 
@@ -60,7 +82,9 @@ Gaps found by the spec, both also seen in the manual demo and both fixed:
 
 ## When something fails
 
-- Keycloak "Invalid parameter: redirect_uri": `FIELD_PUBLIC_ORIGIN` is not in the `field-web` client; run `add-field-web-client.sh`.
+- Keycloak "Invalid parameter: redirect_uri": `FIELD_PUBLIC_ORIGIN` (or `C2_PUBLIC_ORIGIN`) is not in the client; run `npm run field-demo-setup` again after fixing `deploy/compose/.env`.
+- The C2 shows the alerts but no searcher, no position, no track: a clock is off (`report.future-time`); "Before anything else", then reload both apps.
+- `field-demo-setup` stops with "Clock check failed": sync as the message says and run it again. Behind a firewall that blocks the reference: `SAR_TIME_REFERENCE_URL=none` (only the stack against this PC is checked; check https://time.is by eye).
 - Signed in, then `401` or "session expired" at once: the token issuer does not match; check step 1 of "Each demo" and `EDGE_TRUST_FORWARDED_HEADERS=true`.
 - Blank page or "Blocked request" from Vite: the host is not `*.ts.net`; set `FIELD_ALLOWED_HOSTS`.
 - A container `unhealthy` with "database unreachable": `postgres`, `nats` or `keycloak` stopped; `docker compose ... up -d --wait` again.
