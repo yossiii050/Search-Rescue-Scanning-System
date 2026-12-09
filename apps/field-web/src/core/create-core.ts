@@ -1,6 +1,7 @@
 import type { DownlinkConfig, PriorityEvent } from '@sar/contracts';
 import type { CollectionMode, CollectionState, CriticalActionType, TaskOutcome } from './codes';
 import { CRITICAL_ACTION_TYPES } from './codes';
+import { type ClockSkewMonitor, createClockSkewMonitor } from './clock-skew';
 import { DownlinkProcessor } from './engine/downlink';
 import { PriorityOutbox } from './engine/outbox';
 import { backoffMs } from './engine/retry';
@@ -75,6 +76,12 @@ export interface CreateCoreOptions {
   session?: SessionProvider;
   /** The field hub (ICD-001 §4.4): a push wakes a downlink pull for the current participation. */
   downlinkPush?: DownlinkPush;
+  /**
+   * The clock skew seen in the server answers (S9-07, OQ-158): the readiness check and the status bar show it. Fed by
+   * the HTTP gateway and the hub (`serverTime`) and by the `fetch` the composition root wraps (`Date`); default: one
+   * that is never fed (loopback, tests), so no warning.
+   */
+  clockSkew?: ClockSkewMonitor;
   appVersion?: string;
   newId?: () => string;
   random?: () => number;
@@ -187,6 +194,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
   const mapData = createStore<MapDataSnapshot>(emptyMap());
   let keepOpenAcknowledged = false;
   let soundEnabled = false;
+  const clockSkew = options.clockSkew ?? createClockSkewMonitor(systemClock);
   const readinessNow = (): ReadinessSnapshot => {
     const c = collection.getSnapshot();
     return {
@@ -203,6 +211,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
       soundEnabled,
       batteryLevel: device.battery.get(),
       appKeepOpenAcknowledged: keepOpenAcknowledged,
+      clockSkewSec: clockSkew.state.getSnapshot().skewSec,
     };
   };
   const readiness = createStore<ReadinessSnapshot>(readinessNow());
@@ -1354,6 +1363,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     device.wakeLock.subscribe(refreshReadiness),
     device.standalone.subscribe(refreshReadiness),
     device.battery.subscribe(refreshReadiness),
+    clockSkew.state.subscribe(refreshReadiness),
   ];
 
   const push = options.downlinkPush;

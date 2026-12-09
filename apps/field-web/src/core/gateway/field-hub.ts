@@ -1,5 +1,6 @@
 import { HttpTransportType, HubConnectionBuilder, LogLevel } from '@microsoft/signalr';
 import { backoffMs } from '../engine/retry';
+import type { ClockSkewMonitor } from '../clock-skew';
 import type { Clock, TimerHandle } from '../platform/clock';
 
 /*
@@ -66,9 +67,17 @@ export interface FieldHubClientOptions {
   /** First reconnect delay; doubles with jitter up to `maxRetryMs` (NFR-304). */
   retryBaseMs?: number;
   maxRetryMs?: number;
+  /** Reads the `serverTime` that `subscribeParticipation` answers with (ICD-001 §4.4), for the skew warning (S9-07). */
+  clockSkew?: Pick<ClockSkewMonitor, 'observeRequest'>;
 }
 
 const ON_DOWNLINK = 'onDownlink';
+
+/** `{ serverTime }` of the `subscribeParticipation` result (`field-realtime.v1.yaml`); anything else has none. */
+const serverTimeOf = (result: unknown): unknown =>
+  typeof result === 'object' && result !== null && 'serverTime' in result
+    ? result.serverTime
+    : undefined;
 
 /**
  * Keeps one hub connection while a participation is followed: connect, `subscribeParticipation`, then a pull (a
@@ -143,7 +152,11 @@ export class FieldHubClient implements DownlinkPush {
       this.connection = connection;
       await connection.start();
       if (stale()) return;
-      await connection.invoke('subscribeParticipation', participationId);
+      const hub = connection;
+      const subscribe = () => hub.invoke<unknown>('subscribeParticipation', participationId);
+      await (this.options.clockSkew
+        ? this.options.clockSkew.observeRequest(subscribe, serverTimeOf)
+        : subscribe());
       if (stale()) return;
       this.attempt = 0;
       this.requestPull();

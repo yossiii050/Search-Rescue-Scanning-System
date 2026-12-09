@@ -91,6 +91,13 @@ export {
 } from './gateway/field-gateway';
 export { LoopbackFieldGateway, type LoopbackState } from './gateway/loopback-gateway';
 
+// The clock skew warning (S9-07, OQ-158): the monitor a caller may pass to the factories.
+export {
+  createClockSkewMonitor,
+  type ClockSkewMonitor,
+  type ClockSkewSnapshot,
+} from './clock-skew';
+
 // The field fixture and the platform adapters a caller may pass to the factories.
 export {
   FixtureError,

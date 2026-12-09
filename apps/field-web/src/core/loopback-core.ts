@@ -9,6 +9,7 @@ import type { DeviceAdapters } from './platform/device';
 import type { BooleanSignal } from './platform/signals';
 import type { KeyValueStorage } from './platform/storage';
 import type { SessionProvider } from './session/session-provider';
+import type { ClockSkewMonitor } from './clock-skew';
 import type { FieldCore } from './types';
 
 export interface LoopbackCoreOptions {
@@ -32,6 +33,8 @@ export interface LoopbackCoreOptions {
   fixIntervalMs?: number;
   /** The sign-in; default the fixture user. The app's default core passes Keycloak when `VITE_FIELD_AUTH=keycloak`. */
   session?: SessionProvider;
+  /** The clock skew seen in server answers (S9-07); the app's default core feeds it from `/v1/me`. */
+  clockSkew?: ClockSkewMonitor;
   appVersion?: string;
   newId?: () => string;
   random?: () => number;
@@ -69,6 +72,7 @@ export function createLoopbackCore(options: LoopbackCoreOptions = {}): FieldCore
     ...(options.device ? { device: options.device } : {}),
     ...(location ? { location } : {}),
     ...(options.session ? { session: options.session } : {}),
+    ...(options.clockSkew ? { clockSkew: options.clockSkew } : {}),
     user: {
       userId: fixture.user.userId,
       displayName: fixture.user.displayName,

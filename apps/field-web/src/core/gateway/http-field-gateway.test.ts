@@ -16,6 +16,7 @@ import {
 } from '../../test/contract-mock-server';
 import type { FieldGateway } from './field-gateway';
 import { GatewayError, NetworkError } from './field-gateway';
+import { createClockSkewMonitor } from '../clock-skew';
 import { HttpFieldGateway } from './http-field-gateway';
 
 const PARTICIPATION = '7d3f9c1e-2a4b-4e6f-8a9b-0c1d2e3f4a02';
@@ -205,4 +206,21 @@ test('a request without an answer times out as a NetworkError', async () => {
       ),
   });
   expect(await failure(gateway.listIncidents())).toBeInstanceOf(NetworkError);
+});
+
+test('S9-07: an upload reads BatchResult.serverTime for the clock skew warning (no Date header needed)', async () => {
+  // The example answers `serverTime: 2026-11-25T08:15:41.000Z`; the mocked answers carry no `Date` (as cross-origin).
+  const device = { at: Date.parse('2026-11-25T08:17:15.000Z'), now: () => device.at };
+  const clockSkew = createClockSkewMonitor(device);
+  server = contractMockServer(examplesBackend());
+  const gateway = new HttpFieldGateway({
+    baseUrl: 'https://edge.test/',
+    getAccessToken: () => Promise.resolve('field-token'),
+    fetch: clockSkew.wrapFetch(server.fetch),
+    clockSkew,
+  });
+  await gateway.pullDownlink(PARTICIPATION);
+  expect(clockSkew.state.getSnapshot().skewSec).toBeNull();
+  await gateway.uploadBatch(contractExample<LocationBatch>('location.LocationBatch.full.json'));
+  expect(clockSkew.state.getSnapshot().skewSec).toBe(94);
 });

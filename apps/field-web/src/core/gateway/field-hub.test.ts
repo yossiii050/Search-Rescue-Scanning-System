@@ -12,6 +12,7 @@ import { createHttpCore } from '../http-core';
 import { systemClock } from '../platform/clock';
 import type { FieldCore } from '../types';
 import type { AnyDownlinkMessage } from './field-gateway';
+import { createClockSkewMonitor } from '../clock-skew';
 import { FieldHubClient } from './field-hub';
 import { LoopbackFieldGateway } from './loopback-gateway';
 
@@ -53,6 +54,24 @@ describe('FieldHubClient', () => {
   });
 
   afterEach(() => hub.dispose());
+
+  test('S9-07: reads the serverTime of the subscribeParticipation result for the clock skew warning', async () => {
+    // The mocked hub answers with the server's `new Date()`; the device clock is 94 s behind it.
+    const device = { now: () => Date.now() - 94_000 };
+    const clockSkew = createClockSkewMonitor(device);
+    hub.dispose();
+    hub = new FieldHubClient({
+      connect: server.hub,
+      getAccessToken: () => Promise.resolve(token),
+      clock: systemClock,
+      random: () => 0.5,
+      clockSkew,
+    });
+    hub.follow('p1', target);
+    await advance(0);
+    expect(target.pull).toHaveBeenCalledTimes(1);
+    expect(clockSkew.state.getSnapshot().skewSec).toBe(-94);
+  });
 
   test('subscribes as the owner and pulls once connected (catch-up)', async () => {
     hub.follow('p1', target);

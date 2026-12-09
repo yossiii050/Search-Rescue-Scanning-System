@@ -10,6 +10,8 @@ import { createOidcSessionClient } from './platform/oidc-client';
 import { pageOrigin } from './platform/page-origin';
 import { browserOnlineSignal, browserVisibilitySignal } from './platform/signals';
 import { OidcSessionProvider } from './session/oidc-session-provider';
+import { createClockSkewMonitor } from './clock-skew';
+import type { FetchLike } from '@sar/api-client';
 import type { FieldCore } from './types';
 
 /** The gateways the app can run on: the loopback server model, or the backend through `HttpFieldGateway`. */
@@ -71,7 +73,7 @@ function apiBaseUrl(gateway: GatewayKind): string {
 }
 
 /** Keycloak (`VITE_FIELD_OIDC_AUTHORITY`, default through the edge gateway; `VITE_FIELD_OIDC_CLIENT_ID`). */
-function keycloakSession(baseUrl: string): OidcSessionProvider {
+function keycloakSession(baseUrl: string, fetch: FetchLike): OidcSessionProvider {
   const edge = (baseUrl || pageOrigin()).replace(/\/+$/, '');
   return new OidcSessionProvider({
     client: createOidcSessionClient({
@@ -79,6 +81,7 @@ function keycloakSession(baseUrl: string): OidcSessionProvider {
       clientId: env('VITE_FIELD_OIDC_CLIENT_ID', 'field-web'),
     }),
     apiBaseUrl: baseUrl,
+    fetch,
   });
 }
 
@@ -104,8 +107,13 @@ function createDefaultCore(): FieldCore {
   const browserDevice = import.meta.env.MODE === 'test' ? null : createBrowserDevice();
   const device = browserDevice ?? createMemoryDevice();
   const baseUrl = apiBaseUrl(gateway);
-  const session = auth === 'keycloak' ? keycloakSession(baseUrl) : undefined;
+  // Server times against the device clock (S9-07, OQ-158): the `Date` header of every answer it can read (`/v1/me`,
+  // downlink; same origin only) here, `serverTime` of uploads and hub subscriptions in the gateway and the hub.
+  const clockSkew = createClockSkewMonitor(systemClock);
+  const fetch = clockSkew.wrapFetch((input, init) => globalThis.fetch(input, init));
+  const session = auth === 'keycloak' ? keycloakSession(baseUrl, fetch) : undefined;
   const common = {
+    clockSkew,
     online: browserOnlineSignal(),
     visibility,
     device,
@@ -128,6 +136,7 @@ function createDefaultCore(): FieldCore {
     return createHttpCore({
       ...common,
       baseUrl,
+      fetch,
       getAccessToken: () => (session ? session.getAccessToken() : Promise.resolve(null)),
     });
   return createLoopbackCore(common);

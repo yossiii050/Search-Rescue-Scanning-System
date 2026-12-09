@@ -36,12 +36,14 @@ export function createHttpCore(options: HttpCoreOptions): FieldCore {
     getAccessToken,
     ...(fetch ? { fetch } : {}),
     ...(requestTimeoutMs === undefined ? {} : { requestTimeoutMs }),
+    ...(coreOptions.clockSkew ? { clockSkew: coreOptions.clockSkew } : {}),
   });
   const hub = new FieldHubClient({
     connect: hubConnection ?? signalRFieldHub(`${baseUrl.replace(/\/+$/, '')}/hubs/field`),
     getAccessToken,
     clock: coreOptions.clock ?? systemClock,
     ...(coreOptions.random ? { random: coreOptions.random } : {}),
+    ...(coreOptions.clockSkew ? { clockSkew: coreOptions.clockSkew } : {}),
   });
   const core = createCore({ ...coreOptions, gateway, downlinkPush: hub });
   return {
