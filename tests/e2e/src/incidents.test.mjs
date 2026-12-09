@@ -12,6 +12,7 @@ import { before, describe, it } from 'node:test';
 import { HubConnectionBuilder, LogLevel } from '@microsoft/signalr';
 import { apiAs, passwordGrant, provisionUser, seededAdmin } from '@sar/demo/auth';
 import { edgeUrl, simulatorApi, sleep, startRun, stopRun, waitFor } from '@sar/demo/client';
+import { sql } from './compose.mjs';
 import { instantiate, specOperationCount, specOperations } from './security-lib.mjs';
 
 const unique = Date.now().toString(36);
@@ -21,6 +22,30 @@ const PHOTO_PNG = Buffer.from(
   'base64',
 );
 const schemaDir = fileURLToPath(new URL('../../../contracts/schemas/', import.meta.url));
+
+/** The log entry types of Sprint 5 decision D7 (`docs/backlog/sprint-05.md`), the scope of part (a). */
+const D7_TYPES = [
+  'incident-opened',
+  'incident-details-changed',
+  'search-area-changed',
+  'coverage-settings-changed',
+  'search-ended',
+  'incident-closed',
+  'incident-close-overridden',
+  'reference-point-added',
+  'reference-point-changed',
+  'reference-point-moved',
+  'subject-added',
+  'subject-changed',
+  'subject-photo-changed',
+  'subject-photo-removed',
+  'subject-sensitive-fields-changed',
+  'subject-resolved',
+  'participation-created',
+  'participation-state-changed',
+  'manual-entry',
+  'correction',
+];
 
 const ok = (result, status, what) =>
   assert.equal(result.status, status, `${what}: ${result.status} ${result.reasonCode ?? ''}`);
@@ -247,9 +272,15 @@ describe('(a) FR-902: every event type of D7 produces its log entry', () => {
     ok(closed, 200, 'close with override');
     await stopRun(run.runId).catch(() => undefined);
 
+    // The 20 types of Sprint 5 D7. Later sprints add their own types and test them in their own tasks (D7: "the list grows with the
+    // features"), so the catalog must hold these 20, not only these (S9-01; the catalog has 46 types since Sprint 8).
     const catalog = (await as(tokens.commander, 'GET', '/v1/catalogs')).data.logEntryTypes;
-    assert.equal(catalog.length, 20, 'the catalog of D7 has 20 types');
-    const wanted = new Set(catalog);
+    assert.deepEqual(
+      D7_TYPES.filter((t) => !catalog.includes(t)),
+      [],
+      'the catalog holds every type of D7',
+    );
+    const wanted = new Set(D7_TYPES);
     await waitFor(
       'one entry of every type',
       async () => {
@@ -268,13 +299,21 @@ describe('(a) FR-902: every event type of D7 produces its log entry', () => {
 
 describe('(b) FR-1006: no sensitive subject field outside subject-vault', () => {
   const sensitiveNames = ['sensitiveBackground', 'contacts'];
+  // Sensitive data that is not subject data (FR-1006 is about the subject fields): the free text of an alert report, which the contract
+  // classifies Sensitive and serves on its own audited endpoint (ICD-004 section 1.18, ADR-0025). Exact paths, one by one (S9-01, OQ-162).
+  const NOT_SUBJECT_DATA = ['operations/$defs/AlertReportText/properties/text'];
 
   it('the schemas of every spec but the vault have no sensitive property (all message types included)', () => {
     const walk = (node, path, failures) => {
       if (Array.isArray(node)) node.forEach((n, i) => walk(n, `${path}/${i}`, failures));
       else if (node && typeof node === 'object') {
         for (const [key, value] of Object.entries(node)) {
-          if (key === 'x-classification' && value === 'Sensitive') failures.push(path);
+          if (
+            key === 'x-classification' &&
+            value === 'Sensitive' &&
+            !NOT_SUBJECT_DATA.includes(path)
+          )
+            failures.push(path);
           if (key === 'properties' && value && typeof value === 'object')
             for (const name of sensitiveNames) if (name in value) failures.push(`${path}/${name}`);
           walk(value, `${path}/${key}`, failures);
@@ -287,7 +326,8 @@ describe('(b) FR-1006: no sensitive subject field outside subject-vault', () => 
       const schema = JSON.parse(readFileSync(`${schemaDir}${file}.schema.json`, 'utf8'));
       walk(schema, file, failures);
       if (file === 'c2')
-        messages += (schema.$defs.LiveMessage.oneOf ?? schema.$defs.LiveMessage.anyOf ?? []).length;
+        // The union of the live messages is AnyLiveMessage; LiveMessage is their common envelope (S9-01).
+        messages += (schema.$defs.AnyLiveMessage.oneOf ?? []).length;
     }
     assert.deepEqual(failures, []);
     assert.ok(messages > 0, 'the live message types were read from the c2 schema');
@@ -332,8 +372,10 @@ describe('(b) FR-1006: no sensitive subject field outside subject-vault', () => 
     await sleep(3_000);
     await hub.stop();
     assert.ok(messages.length > 0, 'live messages arrived');
+    // A sensitive field as a property is a leak; its name in the `changedFields` of the log entry `subject-sensitive-fields-changed` is
+    // the contract (ICD-004 section 2.7 and the log type table: names only), so only the property form is searched (S9-01).
     assert.deepEqual(
-      messages.filter((m) => m.includes(MARK) || m.includes('sensitiveBackground')),
+      messages.filter((m) => m.includes(MARK) || m.includes('"sensitiveBackground":')),
       [],
       'a live message carried a sensitive field',
     );
@@ -370,7 +412,8 @@ describe('(b) FR-1006: no sensitive subject field outside subject-vault', () => 
       const type = response.headers.get('content-type') ?? '';
       const text = type.startsWith('image/') ? '' : await response.text();
       called += 1;
-      if (text.includes(MARK) || text.includes('sensitiveBackground'))
+      // The property form only: the log names changed fields by contract (see the live messages above).
+      if (text.includes(MARK) || text.includes('"sensitiveBackground":'))
         leaks.push(`${operation.method} ${operation.path}`);
     }
     assert.deepEqual(leaks, []);
@@ -576,7 +619,16 @@ describe('(d) FR-214: the effects of a closure', () => {
       }),
     );
 
-    // subject-vault: read-only, the stored value is still readable by its holder.
+    // subject-vault: read-only, the stored value is still readable by its holder. The vault learns of the closure from the operations
+    // events (ADR-0022 rule 4, eventually consistent), so the write is tried once its read model holds the closed state (S9-01, OQ-162).
+    await waitFor(
+      'the vault to know of the closure',
+      async () =>
+        (
+          await sql('subject_vault', `SELECT state FROM incidents WHERE incident_id = '${id}'`)
+        )[0]?.[0] === 'closed',
+      20_000,
+    );
     const vaultWrite = await apiAs(
       tokens.commander,
       'PUT',
@@ -590,7 +642,7 @@ describe('(d) FR-214: the effects of a closure', () => {
     assert.equal(
       vaultWrite.reasonCode,
       'incident.not-open',
-      'the vault is read-only after the closure',
+      `the vault is read-only after the closure (answered ${vaultWrite.status})`,
     );
     const vaultRead = await apiAs(
       tokens.commander,
