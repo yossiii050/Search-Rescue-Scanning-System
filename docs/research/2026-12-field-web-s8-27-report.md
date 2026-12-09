@@ -6,7 +6,7 @@
 | Date | 2026-12-09 |
 | Tasks | S8-27 (`docs/backlog/sprint-08.md`), completed in S9-05 (`docs/backlog/sprint-09.md` §4.1) |
 | App | `apps/field-web` (ADR-0026 interim web field client) |
-| References | `docs/design/field-web-direction.md`, `docs/conventions/field-web.md`, NFR-903, NFR-904, NFR-905, NFR-1001, OQ-095, OQ-096, OQ-101, OQ-103 |
+| References | `docs/design/field-web-direction.md`, `docs/conventions/field-web.md`, NFR-903, NFR-904, NFR-905, NFR-1001, OQ-095, OQ-096, OQ-101, OQ-103, OQ-181 |
 
 ## 1. Summary
 
@@ -72,8 +72,12 @@ Verified on WebKit (iPhone 15 profile, 393×852) against `vite preview`:
 ## 6. Touch-Target Audit (NFR-905, >= 48×48 px)
 
 - **Spec:** `apps/field-web/e2e/touch-targets.spec.ts` (Playwright WebKit, 393×852 viewport).
-- **Coverage:** Sign-in, Incidents, Join (data notice), Readiness (initial & ready), Waiting, Field (collapsed, expanded, and with active SOS strip), Critical actions panel, Critical message takeover, Disconnected, Checked out, and `/__gallery` in both Hebrew (RTL) and English (LTR).
-- **Measurement notes:** Native checkboxes and radios wrapped in a `<label>` are measured via their enclosing `<label>` (the interactive touch target). MapLibre's internal `.maplibregl-ctrl-attrib` widget is third-party and excluded.
+- **Coverage:**
+  - Field screens audited in Hebrew (RTL): Sign-in, Incidents, Join (data notice), Readiness (initial & ready), Waiting, Field (collapsed, expanded, and with active SOS strip), Critical actions panel, Critical message takeover, Disconnected, and Checked out. (An independent review probe also verified English LTR field-screen controls measure >= 48 px.)
+  - Primitive gallery (`/__gallery`) audited in both Hebrew (RTL) and English (LTR).
+- **Measurement notes & known exceptions:**
+  - Native checkboxes and radios wrapped in a `<label>` are measured via their enclosing `<label>` (the activating touch target).
+  - **Known exception (third-party attribution):** MapLibre's internal `.maplibregl-ctrl-attrib` widget contains inline attribution links (`© OpenMapTiles`, `OpenStreetMap contributors`, `OpenFreeMap`, `Mapterhorn`, 17–37 px height). These are required third-party map credits, not operational controls (WCAG 2.5.8 inline exception), and are excluded from the app-control assertion.
 - **Result:** Zero violations across all audited screens after adding `min-block-size: var(--touch-min)` to `SosStrip`.
 
 ## 7. E2E & Primitive Test Suite

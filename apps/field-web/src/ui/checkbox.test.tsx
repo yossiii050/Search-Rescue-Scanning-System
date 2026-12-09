@@ -1,24 +1,45 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, test, vi } from 'vitest';
 import { Checkbox } from './checkbox';
 
 describe('Checkbox', () => {
-  test('associates the label with the checkbox and toggles on click', () => {
+  test('associates the label with the checkbox and toggles on click', async () => {
+    const user = userEvent.setup();
     render(<Checkbox label="I understand the data notice" />);
 
     const box = screen.getByRole('checkbox', { name: 'I understand the data notice' });
     expect(box).not.toBeChecked();
 
-    fireEvent.click(box);
+    await user.click(box);
     expect(box).toBeChecked();
 
-    fireEvent.click(box);
+    await user.click(box);
     expect(box).not.toBeChecked();
   });
 
-  test('respects explicit id, controlled checked state, onChange, and disabled', () => {
+  test('respects explicit id, controlled checked state, onChange, and disabled', async () => {
+    const user = userEvent.setup();
     const onChange = vi.fn();
-    render(
+    const { rerender } = render(
+      <Checkbox
+        id="notice-box"
+        label="Accept terms"
+        checked={false}
+        onChange={onChange}
+        className="custom-checkbox"
+      />,
+    );
+
+    const box = screen.getByRole('checkbox', { name: 'Accept terms' });
+    expect(box).toHaveAttribute('id', 'notice-box');
+    expect(box).not.toBeChecked();
+
+    await user.click(box);
+    expect(onChange).toHaveBeenCalledTimes(1);
+
+    onChange.mockClear();
+    rerender(
       <Checkbox
         id="notice-box"
         label="Accept terms"
@@ -29,10 +50,10 @@ describe('Checkbox', () => {
       />,
     );
 
-    const box = screen.getByRole('checkbox', { name: 'Accept terms' });
-    expect(box).toHaveAttribute('id', 'notice-box');
     expect(box).toBeChecked();
     expect(box).toBeDisabled();
+    await user.click(box);
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   test('assigns distinct generated ids when multiple checkboxes render without explicit ids', () => {
