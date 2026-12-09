@@ -1,0 +1,421 @@
+{
+  "formatVersion": 1,
+  "name": "Sprint 9 Team Leader demo (team-leader-field-actions.md section 4)",
+  "user": {
+    "userId": "field-team-leader-user",
+    "displayName": "Dana Mizrahi",
+    "trustLevel": "tl-qualified",
+    "qualifications": ["tl-qualified"],
+    "capabilities": ["incidents.join", "scan.operate", "reports.critical.send"]
+  },
+  "joinAnswer": "joined",
+  "config": {
+    "configVersion": 1,
+    "samplingIntervalSec": 2,
+    "uploadIntervalSec": 5,
+    "lowAccuracyThresholdM": 20,
+    "lowBatteryPct": 20,
+    "criticalBatteryPct": 10
+  },
+  "clockSkewThresholdSec": 60,
+  "incidents": [
+    {
+      "incident": {
+        "incidentId": "5b0f3c2e-8a41-4d7e-9c55-0e1f2a3b4c01",
+        "name": "Exercise – Ben Shemen forest",
+        "type": "adult",
+        "mode": "exercise",
+        "acceptingJoins": true,
+        "openedAt": "2026-12-07T06:30:00.000Z"
+      },
+      "searchArea": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [34.9273, 31.790983],
+            [34.929362, 31.790811],
+            [34.931344, 31.790299],
+            [34.933171, 31.789469],
+            [34.934772, 31.788352],
+            [34.936087, 31.786991],
+            [34.937063, 31.785438],
+            [34.937665, 31.783753],
+            [34.937868, 31.782],
+            [34.937665, 31.780247],
+            [34.937063, 31.778562],
+            [34.936087, 31.777009],
+            [34.934772, 31.775648],
+            [34.933171, 31.774531],
+            [34.931344, 31.773701],
+            [34.929362, 31.773189],
+            [34.9273, 31.773017],
+            [34.925238, 31.773189],
+            [34.923256, 31.773701],
+            [34.921429, 31.774531],
+            [34.919828, 31.775648],
+            [34.918513, 31.777009],
+            [34.917537, 31.778562],
+            [34.916935, 31.780247],
+            [34.916732, 31.782],
+            [34.916935, 31.783753],
+            [34.917537, 31.785438],
+            [34.918513, 31.786991],
+            [34.919828, 31.788352],
+            [34.921429, 31.789469],
+            [34.923256, 31.790299],
+            [34.925238, 31.790811],
+            [34.9273, 31.790983]
+          ]
+        ]
+      },
+      "searchAreaShape": {
+        "type": "circle",
+        "radiusM": 1000
+      }
+    },
+    {
+      "incident": {
+        "incidentId": "5b0f3c2e-8a41-4d7e-9c55-0e1f2a3b4c02",
+        "name": "Missing hiker – Nahal Kziv",
+        "type": "adult",
+        "mode": "real",
+        "acceptingJoins": false,
+        "openedAt": "2026-12-06T15:10:00.000Z"
+      },
+      "subStatus": "demobilizing",
+      "searchArea": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [35.2105, 33.048166],
+            [35.214681, 33.047821],
+            [35.218701, 33.046799],
+            [35.222406, 33.045138],
+            [35.225653, 33.042904],
+            [35.228318, 33.040181],
+            [35.230298, 33.037075],
+            [35.231518, 33.033705],
+            [35.23193, 33.0302],
+            [35.231518, 33.026695],
+            [35.230298, 33.023325],
+            [35.228318, 33.020219],
+            [35.225653, 33.017496],
+            [35.222406, 33.015262],
+            [35.218701, 33.013601],
+            [35.214681, 33.012579],
+            [35.2105, 33.012234],
+            [35.206319, 33.012579],
+            [35.202299, 33.013601],
+            [35.198594, 33.015262],
+            [35.195347, 33.017496],
+            [35.192682, 33.020219],
+            [35.190702, 33.023325],
+            [35.189482, 33.026695],
+            [35.18907, 33.0302],
+            [35.189482, 33.033705],
+            [35.190702, 33.037075],
+            [35.192682, 33.040181],
+            [35.195347, 33.042904],
+            [35.198594, 33.045138],
+            [35.202299, 33.046799],
+            [35.206319, 33.047821],
+            [35.2105, 33.048166]
+          ]
+        ]
+      },
+      "searchAreaShape": {
+        "type": "circle",
+        "radiusM": 2000
+      }
+    }
+  ],
+  "track": "lane-sweep",
+  "events": [
+    {
+      "id": "assign-team-as-leader",
+      "trigger": {
+        "on": "join",
+        "delayMs": 2000
+      },
+      "action": {
+        "kind": "assign",
+        "notificationCode": "team-changed",
+        "team": {
+          "teamId": "7c2e4f60-1b3d-4a59-8e7f-2d3c4b5a6f01",
+          "name": "Team 3",
+          "isLeader": true
+        },
+        "assignment": {
+          "assignmentId": "9e4a6b82-3d5f-4c7b-a091-4f5e6d7c8b01",
+          "taskId": "8d3f5a71-2c4e-4b6a-9f80-3e4d5c6b7a01",
+          "taskName": "North grove, lane sweep",
+          "sweepWidthM": 20,
+          "instructions": "Walk east-west lanes 20 m apart. Check under the pines.",
+          "state": "accepted",
+          "geometry": {
+            "type": "Polygon",
+            "coordinates": [
+              [
+                [34.92655, 31.78165],
+                [34.92805, 31.78165],
+                [34.92805, 31.78245],
+                [34.92655, 31.78245],
+                [34.92655, 31.78165]
+              ]
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "team-alert-sos-open",
+      "trigger": {
+        "on": "join",
+        "delayMs": 3000
+      },
+      "action": {
+        "kind": "downlink",
+        "message": {
+          "type": "alert",
+          "requiresAck": false,
+          "payload": {
+            "alertId": "3f1d2c4b-5a6e-4f70-8b91-a2b3c4d5e601",
+            "type": "sos",
+            "level": "critical",
+            "state": "open",
+            "isAcknowledged": false,
+            "concernsParticipationId": "6a7b8c9d-0e1f-4a2b-9c3d-4e5f6a7b8c01",
+            "position": {
+              "lat": 31.78262,
+              "lon": 34.92812,
+              "horizontalAccuracyM": 8
+            },
+            "raisedAt": "2026-12-09T08:58:00.000Z"
+          }
+        }
+      }
+    },
+    {
+      "id": "team-alert-finding-acknowledged",
+      "trigger": {
+        "on": "join",
+        "delayMs": 3500
+      },
+      "action": {
+        "kind": "downlink",
+        "message": {
+          "type": "alert",
+          "requiresAck": false,
+          "payload": {
+            "alertId": "3f1d2c4b-5a6e-4f70-8b91-a2b3c4d5e602",
+            "type": "critical-finding",
+            "level": "critical",
+            "state": "open",
+            "isAcknowledged": true,
+            "concernsParticipationId": "6a7b8c9d-0e1f-4a2b-9c3d-4e5f6a7b8c02",
+            "position": {
+              "lat": 31.78178,
+              "lon": 34.92668,
+              "horizontalAccuracyM": 8
+            },
+            "raisedAt": "2026-12-09T08:50:00.000Z"
+          }
+        }
+      }
+    },
+    {
+      "id": "team-alert-battery-resolved",
+      "trigger": {
+        "on": "join",
+        "delayMs": 4000
+      },
+      "action": {
+        "kind": "downlink",
+        "message": {
+          "type": "alert",
+          "requiresAck": false,
+          "payload": {
+            "alertId": "3f1d2c4b-5a6e-4f70-8b91-a2b3c4d5e603",
+            "type": "battery-critical",
+            "level": "warning",
+            "state": "resolved",
+            "isAcknowledged": false,
+            "concernsParticipationId": "6a7b8c9d-0e1f-4a2b-9c3d-4e5f6a7b8c03",
+            "position": {
+              "lat": 31.78301,
+              "lon": 34.92745,
+              "horizontalAccuracyM": 8
+            },
+            "raisedAt": "2026-12-09T08:40:00.000Z"
+          }
+        }
+      }
+    },
+    {
+      "id": "team-alert-sos-acknowledged",
+      "trigger": {
+        "on": "manual"
+      },
+      "action": {
+        "kind": "downlink",
+        "message": {
+          "type": "alert",
+          "requiresAck": false,
+          "payload": {
+            "alertId": "3f1d2c4b-5a6e-4f70-8b91-a2b3c4d5e601",
+            "type": "sos",
+            "level": "critical",
+            "state": "open",
+            "isAcknowledged": true,
+            "concernsParticipationId": "6a7b8c9d-0e1f-4a2b-9c3d-4e5f6a7b8c01",
+            "position": {
+              "lat": 31.78262,
+              "lon": 34.92812,
+              "horizontalAccuracyM": 8
+            },
+            "raisedAt": "2026-12-09T08:58:00.000Z"
+          }
+        }
+      }
+    },
+    {
+      "id": "team-alert-sos-resolved",
+      "trigger": {
+        "on": "manual"
+      },
+      "action": {
+        "kind": "downlink",
+        "message": {
+          "type": "alert",
+          "requiresAck": false,
+          "payload": {
+            "alertId": "3f1d2c4b-5a6e-4f70-8b91-a2b3c4d5e601",
+            "type": "sos",
+            "level": "critical",
+            "state": "resolved",
+            "isAcknowledged": true,
+            "concernsParticipationId": "6a7b8c9d-0e1f-4a2b-9c3d-4e5f6a7b8c01",
+            "position": {
+              "lat": 31.78262,
+              "lon": 34.92812,
+              "horizontalAccuracyM": 8
+            },
+            "raisedAt": "2026-12-09T08:58:00.000Z"
+          }
+        }
+      }
+    },
+    {
+      "id": "team-alert-lost-contact",
+      "trigger": {
+        "on": "manual"
+      },
+      "action": {
+        "kind": "downlink",
+        "message": {
+          "type": "alert",
+          "requiresAck": false,
+          "payload": {
+            "alertId": "3f1d2c4b-5a6e-4f70-8b91-a2b3c4d5e605",
+            "type": "lost-contact",
+            "level": "warning",
+            "state": "open",
+            "isAcknowledged": false,
+            "concernsParticipationId": "6a7b8c9d-0e1f-4a2b-9c3d-4e5f6a7b8c03",
+            "raisedAt": "2026-12-09T09:00:00.000Z"
+          }
+        }
+      }
+    },
+    {
+      "id": "team-alert-unknown-type",
+      "trigger": {
+        "on": "manual"
+      },
+      "action": {
+        "kind": "downlink",
+        "message": {
+          "type": "alert",
+          "requiresAck": false,
+          "payload": {
+            "alertId": "3f1d2c4b-5a6e-4f70-8b91-a2b3c4d5e604",
+            "type": "gas-leak",
+            "level": "unknown-level",
+            "state": "open",
+            "isAcknowledged": false,
+            "raisedAt": "2026-12-09T09:01:00.000Z"
+          }
+        }
+      }
+    },
+    {
+      "id": "critical-broadcast",
+      "trigger": {
+        "on": "manual"
+      },
+      "action": {
+        "kind": "downlink",
+        "message": {
+          "type": "critical-broadcast",
+          "requiresAck": true,
+          "payload": {
+            "text": "Search ended. Return to the assembly point at the forest entrance.",
+            "templateCode": "search-ended-return",
+            "broadcastId": "a15b7c93-4e60-4d8c-b1a2-5f6e7d8c9a01"
+          }
+        }
+      }
+    },
+    {
+      "id": "sos-resolved",
+      "trigger": {
+        "on": "manual"
+      },
+      "action": {
+        "kind": "resolve-open-event",
+        "cause": "resolved"
+      }
+    },
+    {
+      "id": "false-alarm-resolved",
+      "trigger": {
+        "on": "priority-event",
+        "eventType": "false-alarm-cancel",
+        "delayMs": 1500
+      },
+      "action": {
+        "kind": "resolve-cancelled-event",
+        "cause": "false-alarm"
+      }
+    },
+    {
+      "id": "check-out-confirmed",
+      "trigger": {
+        "on": "priority-event",
+        "eventType": "check-out",
+        "delayMs": 1500
+      },
+      "action": {
+        "kind": "confirm-check-out"
+      }
+    },
+    {
+      "id": "participation-removed",
+      "trigger": {
+        "on": "manual"
+      },
+      "action": {
+        "kind": "remove-participation"
+      }
+    },
+    {
+      "id": "incident-disconnect",
+      "trigger": {
+        "on": "manual"
+      },
+      "action": {
+        "kind": "disconnect-incident"
+      }
+    }
+  ]
+}

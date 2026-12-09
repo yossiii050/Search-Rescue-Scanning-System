@@ -6,7 +6,7 @@ import Ajv2020 from 'ajv/dist/2020.js';
 import { describe, expect, test } from 'vitest';
 import { check } from '../../test/contracts';
 import type { LonLat } from '../gateway/field-gateway';
-import { demoFixture, replayTracks } from './demo-fixture';
+import { demoFixture, replayTracks, teamLeaderFixture } from './demo-fixture';
 import { FixtureError, parseFieldFixture } from './field-fixture';
 
 const fixture = demoFixture();
@@ -99,6 +99,62 @@ describe('fixtures/field-demo.json', () => {
     const validate = new Ajv2020({ strict: false }).compile(schema);
     for (const [name, track] of Object.entries(replayTracks))
       expect(validate(track), name).toBe(true);
+  });
+});
+
+describe('fixtures/field-team-leader.json (S9-12a)', () => {
+  const leader = teamLeaderFixture();
+  const alertsOf = (state: string) =>
+    leader.events.filter(
+      (e) =>
+        e.trigger.on === 'join' &&
+        e.action.kind === 'downlink' &&
+        e.action.message.type === 'alert' &&
+        (e.action.message.payload as { state: string }).state === state,
+    );
+
+  test('makes the user the leader of a team with a task', () => {
+    const assign = leader.events.find((e) => e.id === 'assign-team-as-leader')!;
+    expect(assign.trigger).toMatchObject({ on: 'join' });
+    expect(assign.action).toMatchObject({ kind: 'assign', team: { isLeader: true } });
+  });
+
+  test('sends an open unacknowledged SOS, an acknowledged open copy, and a resolved copy after the join', () => {
+    expect(
+      alertsOf('open').map((e) => e.action.kind === 'downlink' && e.action.message.payload),
+    ).toEqual([
+      expect.objectContaining({ type: 'sos', level: 'critical', isAcknowledged: false }),
+      expect.objectContaining({ level: 'critical', isAcknowledged: true }),
+    ]);
+    expect(alertsOf('resolved')).toHaveLength(1);
+    expect(leader.events.map((e) => e.id)).toEqual(
+      expect.arrayContaining([
+        'team-alert-sos-acknowledged',
+        'team-alert-sos-resolved',
+        'team-alert-lost-contact',
+        'team-alert-unknown-type',
+        'check-out-confirmed',
+        'participation-removed',
+        'incident-disconnect',
+      ]),
+    );
+  });
+
+  test('every scripted downlink message is a valid DownlinkMessage (AlertPayload)', () => {
+    leader.events.forEach((event, i) => {
+      if (event.action.kind !== 'downlink') return;
+      expect(check('DownlinkMessage', stamp(event.action.message, i + 1)), event.id).toEqual([]);
+    });
+  });
+
+  test('the alert positions lie inside the search area', () => {
+    const search = leader.incidents[0]!.searchArea.coordinates[0]!;
+    for (const event of leader.events) {
+      if (event.action.kind !== 'downlink' || event.action.message.type !== 'alert') continue;
+      const position = (event.action.message.payload as { position?: { lon: number; lat: number } })
+        .position;
+      if (position) expect(inside([position.lon, position.lat], search), event.id).toBe(true);
+    }
   });
 });
 
