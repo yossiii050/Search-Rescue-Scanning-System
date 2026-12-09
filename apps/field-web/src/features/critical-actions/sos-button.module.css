@@ -54,6 +54,7 @@
   cursor: pointer;
   touch-action: none;
   user-select: none;
+  /* stylelint-disable-next-line property-no-vendor-prefix -- Safari on iOS still needs the prefix */
   -webkit-user-select: none;
   -webkit-touch-callout: none;
 }
