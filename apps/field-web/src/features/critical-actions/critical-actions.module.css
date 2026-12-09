@@ -30,6 +30,7 @@
 
 .strip {
   inline-size: 100%;
+  min-block-size: var(--touch-min);
   border: none;
   font-family: var(--font-sans);
   text-align: start;
