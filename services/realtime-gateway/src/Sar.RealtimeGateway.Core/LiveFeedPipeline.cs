@@ -16,6 +16,12 @@ namespace Sar.RealtimeGateway.Core;
 /// participation whose status is not known) still advances the stream: the next message carries <c>fromSeq</c> from it, so the client sees
 /// no false gap (ICD-002 section 1, merged messages).
 /// </para>
+/// <para>
+/// Reorder window (S9-01, OQ-152, OQ-161): a producer may publish one stream through several outbox relays (<c>operations</c> runs one per
+/// module), so an event can reach the gateway before an event with a lower sequence. An event after a skipped sequence is held for
+/// <see cref="LiveFeedOptions.ReorderWindow"/>; when the missing events arrive, everything leaves in sequence order. Only a sequence still
+/// missing when the window ends is a gap.
+/// </para>
 /// </summary>
 public sealed partial class LiveFeedPipeline(ILiveMessageSink sink, ISubscriptionRegistry subscriptions, TimeProvider time, LiveFeedOptions options, ILogger<LiveFeedPipeline> logger) : IDisposable
 {
@@ -47,61 +53,187 @@ public sealed partial class LiveFeedPipeline(ILiveMessageSink sink, ISubscriptio
         {
             if (state.LastSeen is { } last)
             {
-                if (seq <= last)
+                if (seq <= last || state.Held.ContainsKey(seq))
                 {
                     return; // a redelivery
                 }
 
                 if (seq > last + 1)
                 {
-                    LogGap(envelope.IncidentId, stream, last, seq);
-                    await FlushAsync(state, envelope.IncidentId, cancellationToken).ConfigureAwait(false);
-                    await SendResyncAsync(envelope.IncidentId, stream, cancellationToken).ConfigureAwait(false);
-                    state.AbsorbedFrom = null; // the skipped events are missing, not absorbed
+                    if (options.ReorderWindow > TimeSpan.Zero && state.Held.Count < MaxHeldPerStream)
+                    {
+                        state.Held.Add(seq, envelope);
+                        ArmReorder(state, envelope.IncidentId, stream);
+                        return; // the events before it may still be on their way
+                    }
+
+                    await ReleaseHeldAsync(state, envelope.IncidentId, stream, untilEmpty: true, cancellationToken).ConfigureAwait(false);
+                    if (state.LastSeen is { } now && seq <= now)
+                    {
+                        return;
+                    }
+
+                    if (state.LastSeen is { } before && seq > before + 1)
+                    {
+                        await DeclareGapAsync(state, envelope.IncidentId, stream, before, seq, cancellationToken).ConfigureAwait(false);
+                    }
                 }
             }
 
-            var hint = false;
-            if (envelope.Type == ConsumedEvents.ReportsAccepted)
-            {
-                // Positions are batched per incident (ICD-002 section 5.1): the latest position per participation inside the window.
-                AddToBatch(state, envelope.IncidentId, LiveMessageMapper.LatestPosition(envelope), seq);
-            }
-            else
-            {
-                var message = Map(envelope, seq, time.GetUtcNow());
-                if (message is null)
-                {
-                    state.AbsorbedFrom ??= seq;
-                }
-                else
-                {
-                    // A message of this stream leaves after the pending batch, so messages leave in ascending sequence order (ICD-002 section 1).
-                    await FlushAsync(state, envelope.IncidentId, cancellationToken).ConfigureAwait(false);
-                    var earlier = state.AbsorbedFrom;
-                    await sink.SendAsync(WithFromSeq(message, earlier, seq), cancellationToken).ConfigureAwait(false);
-
-                    // A restricted message (a log entry for log.view, a subject-found alert for alerts.subjectfound.receive) reaches only some connections
-                    // (ICD-002 section 2.2 rule 6): the next message, which everybody gets, covers its sequence number and any earlier uncovered one,
-                    // so a connection that did not receive it sees no false gap.
-                    state.AbsorbedFrom = LiveMessageMapper.IsRecipientRestricted(message) ? earlier ?? seq : null;
-
-                    hint = LiveMessageMapper.ChangesAlertSummary(message);
-                }
-            }
-
-            state.LastSeen = seq;
-
-            // The hint of ICD-002 section 5.16 goes to every c2.view connection, after the message it follows from. It is sent once the sequence is
-            // recorded, so a redelivery after a failed send does not repeat the message with a wrong fromSeq.
-            if (hint)
-            {
-                await sink.SendAsync(LiveMessageMapper.AlertsSummaryChanged(envelope.IncidentId, time.GetUtcNow()), cancellationToken).ConfigureAwait(false);
-            }
+            await ProcessAsync(state, envelope, seq, cancellationToken).ConfigureAwait(false);
+            await ReleaseConsecutiveAsync(state, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
             state.Lock.Release();
+        }
+    }
+
+    /// <summary>At most this many events are held per stream while the window waits for a missing sequence; one more declares the gap at once.</summary>
+    private const int MaxHeldPerStream = 1000;
+
+    /// <summary>Declares a gap: the pending batch leaves first, then <c>stream.resync-required.v1</c>. The caller holds the stream lock.</summary>
+    private async ValueTask DeclareGapAsync(StreamState state, Guid incidentId, string stream, long last, long received, CancellationToken cancellationToken)
+    {
+        LogGap(incidentId, stream, last, received);
+        await FlushAsync(state, incidentId, cancellationToken).ConfigureAwait(false);
+        await SendResyncAsync(incidentId, stream, cancellationToken).ConfigureAwait(false);
+        state.AbsorbedFrom = null; // the skipped events are missing, not absorbed
+    }
+
+    /// <summary>Processes the held events that now follow the last sequence without a hole. The caller holds the stream lock.</summary>
+    private async ValueTask ReleaseConsecutiveAsync(StreamState state, CancellationToken cancellationToken)
+    {
+        state.PruneHeld();
+        while (state.LastSeen is { } last && state.Held.TryGetValue(last + 1, out var next))
+        {
+            await ProcessAsync(state, next, last + 1, cancellationToken).ConfigureAwait(false);
+            state.Held.Remove(last + 1); // after the send: a failed send keeps it held, and the window retries it
+        }
+
+        if (state.Held.Count == 0)
+        {
+            state.DisarmReorder();
+        }
+    }
+
+    /// <summary>
+    /// The window ended (or the hold is full): the first hole is a gap. The held events up to the next hole leave in order; with
+    /// <paramref name="untilEmpty"/> every held event leaves, a gap declared at each hole. The caller holds the stream lock.
+    /// </summary>
+    private async ValueTask ReleaseHeldAsync(StreamState state, Guid incidentId, string stream, bool untilEmpty, CancellationToken cancellationToken)
+    {
+        do
+        {
+            state.PruneHeld();
+            if (state.Held.Count == 0)
+            {
+                break;
+            }
+
+            var (first, envelope) = state.Held.First();
+            if (state.LastSeen is { } last && first > last + 1)
+            {
+                await DeclareGapAsync(state, incidentId, stream, last, first, cancellationToken).ConfigureAwait(false);
+            }
+
+            await ProcessAsync(state, envelope, first, cancellationToken).ConfigureAwait(false);
+            state.Held.Remove(first);
+            await ReleaseConsecutiveAsync(state, cancellationToken).ConfigureAwait(false);
+        }
+        while (untilEmpty);
+    }
+
+    /// <summary>Starts the reorder window unless one is running. The caller holds the stream lock.</summary>
+    private void ArmReorder(StreamState state, Guid incidentId, string stream)
+    {
+        if (state.ReorderTimer is not null)
+        {
+            return;
+        }
+
+        var token = new object();
+        state.ReorderToken = token;
+        state.ReorderTimer = time.CreateTimer(_ => _ = ReorderTimeoutAsync(state, incidentId, stream, token), null, options.ReorderWindow, Timeout.InfiniteTimeSpan);
+    }
+
+    private async Task ReorderTimeoutAsync(StreamState state, Guid incidentId, string stream, object token)
+    {
+        try
+        {
+            await state.Lock.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                if (!ReferenceEquals(state.ReorderToken, token))
+                {
+                    return; // the missing events arrived, or the consumer restarted
+                }
+
+                state.DisarmReorder();
+                await ReleaseHeldAsync(state, incidentId, stream, untilEmpty: false, CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (Exception error)
+            {
+                LogReorderFailed(error, incidentId, stream);
+            }
+            finally
+            {
+                if (state.Held.Count > 0)
+                {
+                    ArmReorder(state, incidentId, stream); // a later hole, or a failed send, gets its own window
+                }
+
+                state.Lock.Release();
+            }
+        }
+        catch (ObjectDisposedException)
+        {
+            // the host is stopping
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Releasing the held events of stream {Stream} of incident {IncidentId} failed; it is retried in the next window")]
+    private partial void LogReorderFailed(Exception error, Guid incidentId, string stream);
+
+    /// <summary>Forwards one event in sequence and records its sequence. The caller holds the stream lock.</summary>
+    private async ValueTask ProcessAsync(StreamState state, EventEnvelope envelope, long seq, CancellationToken cancellationToken)
+    {
+        var hint = false;
+        if (envelope.Type == ConsumedEvents.ReportsAccepted)
+        {
+            // Positions are batched per incident (ICD-002 section 5.1): the latest position per participation inside the window.
+            AddToBatch(state, envelope.IncidentId, LiveMessageMapper.LatestPosition(envelope), seq);
+        }
+        else
+        {
+            var message = Map(envelope, seq, time.GetUtcNow());
+            if (message is null)
+            {
+                state.AbsorbedFrom ??= seq;
+            }
+            else
+            {
+                // A message of this stream leaves after the pending batch, so messages leave in ascending sequence order (ICD-002 section 1).
+                await FlushAsync(state, envelope.IncidentId, cancellationToken).ConfigureAwait(false);
+                var earlier = state.AbsorbedFrom;
+                await sink.SendAsync(WithFromSeq(message, earlier, seq), cancellationToken).ConfigureAwait(false);
+
+                // A restricted message (a log entry for log.view, a subject-found alert for alerts.subjectfound.receive) reaches only some connections
+                // (ICD-002 section 2.2 rule 6): the next message, which everybody gets, covers its sequence number and any earlier uncovered one,
+                // so a connection that did not receive it sees no false gap.
+                state.AbsorbedFrom = LiveMessageMapper.IsRecipientRestricted(message) ? earlier ?? seq : null;
+
+                hint = LiveMessageMapper.ChangesAlertSummary(message);
+            }
+        }
+
+        state.LastSeen = seq;
+
+        // The hint of ICD-002 section 5.16 goes to every c2.view connection, after the message it follows from. It is sent once the sequence is
+        // recorded, so a redelivery after a failed send does not repeat the message with a wrong fromSeq.
+        if (hint)
+        {
+            await sink.SendAsync(LiveMessageMapper.AlertsSummaryChanged(envelope.IncidentId, time.GetUtcNow()), cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -125,6 +257,7 @@ public sealed partial class LiveFeedPipeline(ILiveMessageSink sink, ISubscriptio
                 state.LastSeen = null;
                 state.AbsorbedFrom = null;
                 state.DropBatch(); // the clients reload the stream: a batch from before the restart is stale
+                state.DropHeld(); // the same for events held by the reorder window
                 if (subscribed.Contains(key.Incident))
                 {
                     await SendResyncAsync(key.Incident, stream, cancellationToken).ConfigureAwait(false);
@@ -239,6 +372,7 @@ public sealed partial class LiveFeedPipeline(ILiveMessageSink sink, ISubscriptio
         foreach (var state in _streams.Values)
         {
             state.DropBatch();
+            state.DropHeld();
         }
     }
 
@@ -376,6 +510,35 @@ public sealed partial class LiveFeedPipeline(ILiveMessageSink sink, ISubscriptio
         {
             DisarmTimer();
             Batch = null;
+        }
+
+        /// <summary>Events after a skipped sequence, by sequence, waiting for the reorder window (only touched under <see cref="Lock"/>).</summary>
+        public SortedDictionary<long, EventEnvelope> Held { get; } = [];
+
+        public ITimer? ReorderTimer { get; set; }
+
+        public object? ReorderToken { get; set; }
+
+        public void DisarmReorder()
+        {
+            ReorderTimer?.Dispose();
+            ReorderTimer = null;
+            ReorderToken = null;
+        }
+
+        /// <summary>Drops held events at or below the last sequence (one processed before a later send of its step failed).</summary>
+        public void PruneHeld()
+        {
+            while (Held.Count > 0 && LastSeen is { } last && Held.First().Key <= last)
+            {
+                Held.Remove(Held.First().Key);
+            }
+        }
+
+        public void DropHeld()
+        {
+            DisarmReorder();
+            Held.Clear();
         }
     }
 
