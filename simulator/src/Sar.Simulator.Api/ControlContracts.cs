@@ -54,7 +54,7 @@ public sealed record PersonaRequest
     /// <summary>Battery level at join (0 to 100); also the level reported until a scenario step drains it (S7-10, FR-511).</summary>
     public double? BatteryPctAtJoin { get; init; }
 
-    /// <summary>Appointments of the persona, for example <c>incident-commander</c> (S7-10: the persona "Cmdr Dana").</summary>
+    /// <summary>Appointments of the persona, for example the Incident Commander appointment (S7-10: the persona "Cmdr Dana").</summary>
     public IReadOnlyList<string>? Appointments { get; init; }
 }
 

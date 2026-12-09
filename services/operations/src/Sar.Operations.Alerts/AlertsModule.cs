@@ -14,7 +14,9 @@ public static class AlertsModule
     {
         ArgumentNullException.ThrowIfNull(services);
         services.AddDbContext<AlertsDbContext>(OperationsDatabase.Configure(AlertsDbContext.Schema));
-        services.AddOptions<AlertsOptions>().BindConfiguration(AlertsOptions.Section);
+        services.AddOptions<AlertsOptions>().BindConfiguration(AlertsOptions.Section)
+            .Validate(o => !string.IsNullOrWhiteSpace(o.TeamLeaderBundle), $"Configuration '{AlertsOptions.Section}:{nameof(AlertsOptions.TeamLeaderBundle)}' is required.")
+            .ValidateOnStart();
         services.AddSingleton<IAlertCatalog, AlertCatalog>();
         services.AddScoped<AlertEngineFactory>();
         services.AddScoped<AlertService>();

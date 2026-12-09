@@ -66,7 +66,7 @@ internal sealed class ParticipationDbContext(DbContextOptions<ParticipationDbCon
             e.HasIndex(x => new { x.UserId, x.RequestId }, "ux_participations_user_request").IsUnique()
                 .HasFilter("user_id IS NOT NULL"); // user join idempotency spans incident retries
             e.HasIndex(x => x.IncidentId);
-            // ADR-0025 rule 19: at most one live holder of incident-commander per incident.
+            // ADR-0025 rule 19: at most one live holder of the Incident Commander appointment per incident.
             // The filter lists the terminal states of ParticipationStates (a new terminal state needs a new migration).
             e.HasIndex(x => x.IncidentId, "ux_participations_incident_commander").IsUnique()
                 .HasFilter("'incident-commander' = ANY(appointments) AND state NOT IN ('checked-out','rejected','removed')");
