@@ -27,7 +27,7 @@ const ok = (result, status, what) =>
 
 let commander; // incident-commander: full operational access and the sensitive view
 let operator; // c2-operator
-let limited; // every operational role of the bundles that lacks subjects.sensitive.view (see README)
+let limited; // the assignable roles and trust level that lack subjects.sensitive.view (see README)
 const tokens = {};
 
 /** Opens an incident near the demo area; `name` is unique so reruns do not collide. */
@@ -70,16 +70,22 @@ async function storeSensitive(subjectId, background, expectedVersion = 0) {
   );
 }
 
-async function assignRoles(userId, roles) {
+/** Replaces the global roles and the qualification tags of a user (ICD-005 `PUT /v1/users/{id}/roles` and `/qualifications`). */
+async function assignRolesAndQualifications(userId, roles, codes) {
   const admin = (await passwordGrant(seededAdmin.username, seededAdmin.password)).body.access_token;
   const user = (await apiAs(admin, 'GET', `/v1/users/${userId}`)).data;
+  const assigned = await apiAs(admin, 'PUT', `/v1/users/${userId}/roles`, {
+    roles,
+    expectedVersion: user.version,
+  });
+  ok(assigned, 200, 'role assignment');
   ok(
-    await apiAs(admin, 'PUT', `/v1/users/${userId}/roles`, {
-      roles,
-      expectedVersion: user.version,
+    await apiAs(admin, 'PUT', `/v1/users/${userId}/qualifications`, {
+      codes,
+      expectedVersion: assigned.data.version,
     }),
     200,
-    'role assignment',
+    'qualification assignment',
   );
 }
 
@@ -87,9 +93,11 @@ before(async () => {
   commander = await provisionUser('incident-commander', 'e2e-commander');
   operator = await provisionUser('c2-operator', 'e2e-operator');
   limited = await provisionUser(null, 'e2e-limited');
-  // The bundles have no role that holds everything but subjects.sensitive.view, so the limited user holds the roles that lack it
-  // (administration, team leadership, field work); the operational endpoints are also scanned with the commander (see README, decision 1).
-  await assignRoles(limited.userId, ['system-administrator', 'team-leader', 'trained']);
+  // The bundles have no role that holds everything but subjects.sensitive.view, so the limited user holds what lacks it: the global
+  // role of administration and the Trained trust level of field work (a qualification, FR-111). The Team Leader bundle is incident-scoped
+  // (ADR-0013 rule 3) and not a global role, so it cannot be assigned here (S9-01). The operational endpoints are also scanned with the
+  // commander (see README, decision 1).
+  await assignRolesAndQualifications(limited.userId, ['system-administrator'], ['trained']);
   await waitFor(
     'the roles of the limited user',
     async () => {
