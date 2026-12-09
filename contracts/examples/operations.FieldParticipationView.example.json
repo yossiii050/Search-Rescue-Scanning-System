@@ -1,0 +1,30 @@
+{
+  "participation": {
+    "participationId": "7d3f9c1e-2a4b-4e6f-8a9b-0c1d2e3f4a02",
+    "incidentId": "0b8f4f0a-5f0e-4c2b-9d7e-1a2b3c4d5e01",
+    "displayName": "Searcher One",
+    "state": "joined",
+    "trustLevel": "trained",
+    "isSimulated": false,
+    "qualifications": [],
+    "version": 1
+  },
+  "incident": {
+    "incidentId": "0b8f4f0a-5f0e-4c2b-9d7e-1a2b3c4d5e01",
+    "name": "Exercise Negev 1",
+    "mode": "exercise",
+    "searchArea": {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [34.95, 31.01],
+          [34.96, 31.01],
+          [34.96, 31.02],
+          [34.95, 31.01]
+        ]
+      ]
+    },
+    "searchAreaShape": { "type": "circle", "radiusM": 500 }
+  },
+  "fieldDataAvailable": true
+}

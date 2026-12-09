@@ -41,12 +41,15 @@ import type {
   EditTaskRequest,
   EditTeamRequest,
   EndSearchRequest,
+  FieldIncidentPage,
+  FieldParticipationView,
   HandleAlertRequest,
   IncidentListItem,
   IncidentListPage,
   IncidentSummary,
   IncidentTask,
   InviteToTeamRequest,
+  JoinRequest,
   LocationBatch,
   LogEntry,
   LogPage,
@@ -284,6 +287,12 @@ export interface OperationsApiClient {
   listBroadcasts(incidentId: string, options?: RequestOptions): Promise<BroadcastList>;
   /** Send a critical broadcast (POST /v1/incidents/{incidentId}/broadcasts). */
   sendBroadcast(incidentId: string, body: SendBroadcastRequest, options?: RequestOptions): Promise<Broadcast>;
+  /** List incidents available to the field user (GET /v1/field/incidents). */
+  listFieldIncidents(options?: RequestOptions): Promise<FieldIncidentPage>;
+  /** Request to join an incident (POST /v1/incidents/{incidentId}/participations). */
+  joinIncident(incidentId: string, body: JoinRequest, options?: RequestOptions): Promise<Participation>;
+  /** Read an owned participation and field context (GET /v1/field/participations/{participationId}). */
+  getFieldParticipation(participationId: string, options?: RequestOptions): Promise<FieldParticipationView>;
 }
 
 export function createOperationsClient(config: ApiClientConfig): OperationsApiClient {
@@ -446,6 +455,15 @@ export function createOperationsClient(config: ApiClientConfig): OperationsApiCl
     },
     sendBroadcast(incidentId: string, body: SendBroadcastRequest, options?: RequestOptions): Promise<Broadcast> {
       return requestJson<Broadcast>(config, 'POST', `/v1/incidents/${encodeURIComponent(incidentId)}/broadcasts`, { body, ...(options?.signal ? { signal: options.signal } : {}) });
+    },
+    listFieldIncidents(options?: RequestOptions): Promise<FieldIncidentPage> {
+      return requestJson<FieldIncidentPage>(config, 'GET', `/v1/field/incidents`, { ...(options?.signal ? { signal: options.signal } : {}) });
+    },
+    joinIncident(incidentId: string, body: JoinRequest, options?: RequestOptions): Promise<Participation> {
+      return requestJson<Participation>(config, 'POST', `/v1/incidents/${encodeURIComponent(incidentId)}/participations`, { body, ...(options?.signal ? { signal: options.signal } : {}) });
+    },
+    getFieldParticipation(participationId: string, options?: RequestOptions): Promise<FieldParticipationView> {
+      return requestJson<FieldParticipationView>(config, 'GET', `/v1/field/participations/${encodeURIComponent(participationId)}`, { ...(options?.signal ? { signal: options.signal } : {}) });
     },
   };
 }

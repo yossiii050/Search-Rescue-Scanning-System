@@ -47,8 +47,7 @@ public sealed class EdgeGatewayRoutingTests
     }
 
     /// <summary>
-    /// Regression (S3-09 AC 3): the effective YARP route table is exactly the Sprint 2 table plus the two
-    /// coverage routes of S3-09. Any other added, removed, or re-pointed route fails this test.
+    /// Regression (S3-09 AC 3): the effective YARP route table includes the routes of each accepted sprint. Any unexpected added, removed, or re-pointed route fails this test.
     /// </summary>
     [Fact]
     public async Task Route_table_is_the_sprint_2_table_plus_the_coverage_routes()
@@ -89,12 +88,17 @@ public sealed class EdgeGatewayRoutingTests
         {
             "operations-assignments-api", "operations-tasks-api", "operations-team-invitations-api", "operations-teams-api",
         };
-        // S7-09 adds the alert routes and the field hub; every earlier route is unchanged.
+        // S7-09 adds alert routes and the field hub; every earlier route is unchanged.
         var sprint7RouteIds = new[] { "field-hub", "operations-alerts-api", "operations-c2-alerts-api" };
-        Assert.Equal(expected, actual.Where(route => !identityAndAuthRouteIds.Contains(route.RouteId) && !sprint5RouteIds.Contains(route.RouteId) && !sprint6RouteIds.Contains(route.RouteId) && !sprint7RouteIds.Contains(route.RouteId)).ToArray());
+        // S8-11 adds the field API route; every earlier route is unchanged.
+        var sprint8RouteIds = new[] { "operations-field-api" };
+        Assert.Equal(expected, actual.Where(route => !identityAndAuthRouteIds.Contains(route.RouteId) && !sprint5RouteIds.Contains(route.RouteId) && !sprint6RouteIds.Contains(route.RouteId) && !sprint7RouteIds.Contains(route.RouteId) && !sprint8RouteIds.Contains(route.RouteId)).ToArray());
         Assert.Equal(
             sprint7RouteIds.Order(StringComparer.Ordinal).ToArray(),
             actual.Select(route => route.RouteId).Where(sprint7RouteIds.Contains).ToArray());
+        Assert.Equal(
+            sprint8RouteIds.Order(StringComparer.Ordinal).ToArray(),
+            actual.Select(route => route.RouteId).Where(sprint8RouteIds.Contains).ToArray());
         Assert.Equal(
             sprint6RouteIds.Order(StringComparer.Ordinal).ToArray(),
             actual.Select(route => route.RouteId).Where(sprint6RouteIds.Contains).ToArray());
@@ -437,6 +441,29 @@ public sealed class EdgeGatewayRoutingTests
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal(expectedUpstream, body.GetProperty("upstream").GetString());
+        Assert.Equal(method, body.GetProperty("method").GetString());
+        Assert.Equal(pathAndQuery, body.GetProperty("path").GetString() + body.GetProperty("query").GetString());
+        Assert.Equal("Bearer header.payload.signature", body.GetProperty("authorization").GetString());
+    }
+
+    /// <summary>S8-11 AC 1 and 2: field operations reach Operations through the gateway with the user's bearer token unchanged.</summary>
+    [Theory]
+    [InlineData("GET", "/v1/field/incidents")]
+    [InlineData("POST", $"/v1/incidents/{IncidentId}/participations")]
+    [InlineData("GET", $"/v1/field/participations/{ParticipationId}")]
+    [InlineData("POST", $"/v1/participations/{ParticipationId}/state")]
+    public async Task Sprint_8_field_endpoints_are_reached_with_the_bearer_token(string method, string pathAndQuery)
+    {
+        await using var harness = await EdgeGatewayTestHarness.StartAsync();
+        using var client = harness.CreateHttpClient();
+        using var request = new HttpRequestMessage(new HttpMethod(method), pathAndQuery);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", "header.payload.signature");
+
+        using var response = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("operations", body.GetProperty("upstream").GetString());
         Assert.Equal(method, body.GetProperty("method").GetString());
         Assert.Equal(pathAndQuery, body.GetProperty("path").GetString() + body.GetProperty("query").GetString());
         Assert.Equal("Bearer header.payload.signature", body.GetProperty("authorization").GetString());

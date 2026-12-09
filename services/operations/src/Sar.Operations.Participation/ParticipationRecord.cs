@@ -9,6 +9,12 @@ internal sealed class ParticipationRecord
 
     public Guid IncidentId { get; set; }
 
+    /// <summary>The owning human user; null for simulated participations (ICD-004 section 1.21).</summary>
+    public Guid? UserId { get; set; }
+
+    /// <summary>Acceptance time of the data notice for human participation; internal record only (FR-303).</summary>
+    public DateTimeOffset? DataNoticeAcceptedAt { get; set; }
+
     /// <summary>Client idempotency key of the creation request (ICD-004 section 1.3).</summary>
     public Guid RequestId { get; set; }
 

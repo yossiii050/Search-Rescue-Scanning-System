@@ -1,0 +1,8 @@
+{
+  "recipientSeq": 9,
+  "messageId": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c07",
+  "createdAt": "2026-12-07T12:01:00.000Z",
+  "requiresAck": false,
+  "type": "check-out-confirmed",
+  "payload": "invalid"
+}

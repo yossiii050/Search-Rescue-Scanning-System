@@ -914,6 +914,43 @@ public sealed class OperationsClient(HttpClient http)
         await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
         return (await response.Content.ReadFromJsonAsync<Broadcast>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
     }
+
+    /// <summary>
+    /// List incidents available to the field user (GET /v1/field/incidents).
+    /// </summary>
+    public async Task<FieldIncidentPage> ListFieldIncidentsAsync(CancellationToken cancellationToken = default)
+    {
+        var uri = $"/v1/field/incidents";
+        using var message = new HttpRequestMessage(HttpMethod.Get, new Uri(uri, UriKind.Relative));
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+        return (await response.Content.ReadFromJsonAsync<FieldIncidentPage>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    /// <summary>
+    /// Request to join an incident (POST /v1/incidents/{incidentId}/participations).
+    /// </summary>
+    public async Task<Participation> JoinIncidentAsync(Guid incidentId, JoinRequest request, CancellationToken cancellationToken = default)
+    {
+        var uri = $"/v1/incidents/{Uri.EscapeDataString(incidentId.ToString()!)}/participations";
+        using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(uri, UriKind.Relative));
+        message.Content = JsonContent.Create(request, options: ContractJson.Options);
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+        return (await response.Content.ReadFromJsonAsync<Participation>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    /// <summary>
+    /// Read an owned participation and field context (GET /v1/field/participations/{participationId}).
+    /// </summary>
+    public async Task<FieldParticipationView> GetFieldParticipationAsync(Guid participationId, CancellationToken cancellationToken = default)
+    {
+        var uri = $"/v1/field/participations/{Uri.EscapeDataString(participationId.ToString()!)}";
+        using var message = new HttpRequestMessage(HttpMethod.Get, new Uri(uri, UriKind.Relative));
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+        return (await response.Content.ReadFromJsonAsync<FieldParticipationView>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
+    }
 }
 
 /// <summary>

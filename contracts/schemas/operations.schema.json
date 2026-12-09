@@ -195,6 +195,122 @@
         }
       }
     },
+    "JoinRequest": {
+      "description": "Body of POST /v1/incidents/{incidentId}/participations (ICD-004 section 1.21).",
+      "type": "object",
+      "required": ["requestId", "dataNoticeAcceptedAt"],
+      "properties": {
+        "requestId": { "$ref": "common.schema.json#/$defs/Uuid", "x-classification": "Internal" },
+        "dataNoticeAcceptedAt": {
+          "$ref": "common.schema.json#/$defs/Time",
+          "x-classification": "Internal"
+        },
+        "batteryPctAtJoin": {
+          "type": "number",
+          "x-classification": "Internal",
+          "minimum": 0,
+          "maximum": 100
+        }
+      }
+    },
+    "FieldIncident": {
+      "description": "Open incident available to the calling field user (ICD-004 section 1.21).",
+      "type": "object",
+      "required": ["incidentId", "name", "type", "mode", "acceptingJoins", "openedAt"],
+      "properties": {
+        "incidentId": { "$ref": "common.schema.json#/$defs/Uuid", "x-classification": "Internal" },
+        "name": { "type": "string", "x-classification": "Personal", "minLength": 1 },
+        "type": { "$ref": "common.schema.json#/$defs/Code", "x-classification": "Internal" },
+        "mode": { "$ref": "common.schema.json#/$defs/Code", "x-classification": "Internal" },
+        "acceptingJoins": { "type": "boolean", "x-classification": "Internal" },
+        "openedAt": { "$ref": "common.schema.json#/$defs/Time", "x-classification": "Internal" },
+        "myParticipation": {
+          "$ref": "#/$defs/FieldParticipationReference",
+          "x-classification": "Internal"
+        }
+      }
+    },
+    "FieldParticipationReference": {
+      "type": "object",
+      "required": ["participationId", "state", "version"],
+      "properties": {
+        "participationId": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "x-classification": "Internal"
+        },
+        "state": { "$ref": "common.schema.json#/$defs/Code", "x-classification": "Internal" },
+        "version": { "type": "integer", "x-classification": "Internal", "minimum": 1 }
+      }
+    },
+    "FieldIncidentPage": {
+      "type": "object",
+      "required": ["items"],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/FieldIncident" },
+          "x-classification": "Personal"
+        }
+      }
+    },
+    "FieldParticipationView": {
+      "description": "Owned participation with the minimum field context (ICD-004 section 1.21).",
+      "type": "object",
+      "required": ["participation", "incident", "fieldDataAvailable"],
+      "properties": {
+        "participation": { "$ref": "#/$defs/Participation", "x-classification": "Personal" },
+        "incident": { "$ref": "#/$defs/FieldIncidentContext", "x-classification": "Personal" },
+        "team": { "$ref": "#/$defs/FieldTeam", "x-classification": "Personal" },
+        "assignment": { "$ref": "#/$defs/FieldAssignment", "x-classification": "Personal" },
+        "fieldDataAvailable": { "type": "boolean", "x-classification": "Internal" }
+      }
+    },
+    "FieldIncidentContext": {
+      "type": "object",
+      "required": ["incidentId", "name", "mode"],
+      "properties": {
+        "incidentId": { "$ref": "common.schema.json#/$defs/Uuid", "x-classification": "Internal" },
+        "name": { "type": "string", "x-classification": "Personal", "minLength": 1 },
+        "mode": { "$ref": "common.schema.json#/$defs/Code", "x-classification": "Internal" },
+        "subStatus": { "$ref": "common.schema.json#/$defs/Code", "x-classification": "Internal" },
+        "searchArea": {
+          "$ref": "common.schema.json#/$defs/GeoJsonGeometry",
+          "x-classification": "Personal"
+        },
+        "searchAreaShape": {
+          "$ref": "c2.schema.json#/$defs/SearchAreaShape",
+          "x-classification": "Internal"
+        }
+      }
+    },
+    "FieldTeam": {
+      "type": "object",
+      "required": ["teamId", "name", "isLeader"],
+      "properties": {
+        "teamId": { "$ref": "common.schema.json#/$defs/Uuid", "x-classification": "Internal" },
+        "name": { "type": "string", "x-classification": "Personal" },
+        "isLeader": { "type": "boolean", "x-classification": "Internal" }
+      }
+    },
+    "FieldAssignment": {
+      "type": "object",
+      "required": ["assignmentId", "taskId", "taskName", "geometry", "sweepWidthM", "state"],
+      "properties": {
+        "assignmentId": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "x-classification": "Internal"
+        },
+        "taskId": { "$ref": "common.schema.json#/$defs/Uuid", "x-classification": "Internal" },
+        "taskName": { "type": "string", "x-classification": "Personal" },
+        "geometry": {
+          "$ref": "common.schema.json#/$defs/GeoJsonGeometry",
+          "x-classification": "Personal"
+        },
+        "sweepWidthM": { "type": "number", "x-classification": "Internal", "exclusiveMinimum": 0 },
+        "instructions": { "type": "string", "x-classification": "Personal" },
+        "state": { "$ref": "common.schema.json#/$defs/Code", "x-classification": "Internal" }
+      }
+    },
     "VersionConflictData": {
       "description": "`data` member of the Problem Details of a `409 concurrency.version-conflict` (ICD-004 section 1.4, ADR-0015 rule 3).",
       "type": "object",
