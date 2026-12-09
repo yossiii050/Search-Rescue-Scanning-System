@@ -49,7 +49,7 @@ internal static partial class OperationsEndpoints
         endpoints.MapPost("/v1/incidents/{incidentId:guid}/simulated-participations", CreateSimulatedParticipationAsync).DeclareCapability(Capabilities.SimulationManage);
         endpoints.MapGet("/v1/field/incidents", ListFieldIncidentsAsync).DeclareCapability(Capabilities.IncidentsJoin);
         endpoints.MapPost("/v1/incidents/{incidentId:guid}/participations", JoinIncidentAsync).DeclareCapability(Capabilities.IncidentsJoin);
-        endpoints.MapGet("/v1/field/participations/{participationId:guid}", GetFieldParticipationAsync).DeclareCapability(Capabilities.ScanOperate);
+        endpoints.MapGet("/v1/field/participations/{participationId:guid}", GetFieldParticipationAsync).DeclareCapability(Capabilities.IncidentsJoin); // ICD-004 section 1.21 (S9-02)
         endpoints.MapPost("/v1/participations/{participationId:guid}/state", ChangeParticipationStateAsync).DeclareCapability(Capabilities.ScanOperate);
 
         // ICD-004 section 1.16 (v0.5): tasks.
@@ -851,7 +851,9 @@ internal static partial class OperationsEndpoints
         while (cursor is not null);
 
         var owned = await participations.ListOwnedActiveAsync(userId, openIncidents.Select(i => i.Incident.IncidentId).ToArray(), cancellationToken).ConfigureAwait(false);
-        var items = openIncidents.Select(i => new FieldIncident
+
+        // ICD-004 section 1.21: ordered by openedAt descending, whatever order the incident list returns; the incident id makes ties deterministic.
+        var items = openIncidents.OrderByDescending(i => i.OpenedAt).ThenByDescending(i => i.Incident.IncidentId).Select(i => new FieldIncident
         {
             IncidentId = i.Incident.IncidentId,
             Name = i.Incident.Name,
@@ -904,7 +906,7 @@ internal static partial class OperationsEndpoints
         Guid participationId, HttpContext http, IParticipationService participations, IIncidentService incidents, ITeamDirectory teams,
         IIdentityStore identity, IEnumerable<ITaskSnapshotSource> taskSources, CancellationToken cancellationToken)
     {
-        if (CapabilityGuard.CheckHeldInAnyScope(http, Capabilities.ScanOperate) is { } early)
+        if (CapabilityGuard.CheckHeldInAnyScope(http, Capabilities.IncidentsJoin) is { } early)
         {
             return early;
         }
@@ -926,7 +928,7 @@ internal static partial class OperationsEndpoints
             return Problem(404, ParticipationReasonCodes.NotFound);
         }
 
-        if (CapabilityGuard.Check(http, Capabilities.ScanOperate, IncidentScope.Of(incident.Incident.Mode)) is { } denied)
+        if (CapabilityGuard.Check(http, Capabilities.IncidentsJoin, IncidentScope.Of(incident.Incident.Mode)) is { } denied)
         {
             return denied;
         }
