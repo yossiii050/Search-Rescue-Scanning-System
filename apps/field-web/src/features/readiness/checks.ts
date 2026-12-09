@@ -2,7 +2,15 @@ import type { CollectionSnapshot, ReadinessSnapshot } from '../../core';
 
 /** One evaluated row of the readiness checklist (`field-web-direction.md` §5). */
 export interface ReadinessCheck {
-  id: 'location' | 'positionFix' | 'keepOpen' | 'standalone' | 'accuracy' | 'sound' | 'battery';
+  id:
+    | 'location'
+    | 'positionFix'
+    | 'keepOpen'
+    | 'standalone'
+    | 'accuracy'
+    | 'sound'
+    | 'battery'
+    | 'clock';
   kind: 'blocking' | 'warning';
   /** `unknown`: the platform cannot tell (battery on iOS); shown as "not available", never failed. */
   state: 'pass' | 'fail' | 'checking' | 'unknown';
@@ -71,6 +79,10 @@ export function evaluateReadiness(
             ? 'fail'
             : 'pass',
     },
+    // The clock warning appears only while the phone clock is more than 30 s off the server (S9-07, OQ-158).
+    ...(readiness.clockSkewSec === null
+      ? []
+      : [{ id: 'clock', kind: 'warning', state: 'fail' } satisfies ReadinessCheck]),
   ];
 }
 

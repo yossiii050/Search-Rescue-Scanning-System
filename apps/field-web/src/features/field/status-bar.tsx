@@ -4,6 +4,7 @@ import { useCollection, useLink, useReadiness } from '../../core/react';
 import {
   IconBattery3,
   IconCheck,
+  IconClockHour4,
   IconGps,
   IconPlayerPauseFilled,
   IconRadar2,
@@ -30,7 +31,8 @@ const COLLECTION_ICON: Record<string, IconGlyph | undefined> = {
 /**
  * The glass instrument bar of `field-web-direction.md` §4.2, always visible over the map:
  * collection state (FR-515 AC 4), GPS accuracy, link (FR-505 AC 1), and battery when the
- * browser exposes it (hidden on iOS, never a fake value).
+ * browser exposes it (hidden on iOS, never a fake value), and the clock warning while the phone
+ * clock is more than 30 s off the server (S9-07, OQ-158).
  */
 export function FieldStatusBar() {
   const { t } = useTranslation();
@@ -94,6 +96,19 @@ export function FieldStatusBar() {
           }
           tone={lowBattery ? 'warn' : 'neutral'}
           icon={IconBattery3}
+        />
+      ) : null}
+      {readiness.clockSkewSec !== null ? (
+        <StatusChip
+          className={styles.chip}
+          label={t('field-ui:field.chips.clock')}
+          value={
+            readiness.clockSkewSec > 0
+              ? t('field-ui:readiness.clock.ahead', { s: readiness.clockSkewSec })
+              : t('field-ui:readiness.clock.behind', { s: -readiness.clockSkewSec })
+          }
+          tone="warn"
+          icon={IconClockHour4}
         />
       ) : null}
     </div>

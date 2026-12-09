@@ -48,7 +48,8 @@
       "collection": "Collection",
       "gps": "GPS accuracy",
       "link": "Link",
-      "battery": "Battery"
+      "battery": "Battery",
+      "clock": "Clock"
     },
     "gps": {
       "settling": "Settling",
@@ -194,6 +195,12 @@
       "notAvailable": "Not available on this phone",
       "low": "Battery is low. Charge the phone before heading out.",
       "ok": "Enough charge for the task."
+    },
+    "clock": {
+      "name": "Phone clock",
+      "explain": "The phone clock does not match the server clock, so your track may not reach command. Set the date and time to automatic in the phone settings.",
+      "ahead": "{{s}} s ahead",
+      "behind": "{{s}} s behind"
     },
     "blockedNote": "Complete the required items to continue.",
     "required": "Required",
