@@ -49,7 +49,7 @@
 | D3 (planner) | Back to one branch and one PR per task, straight to `main`, with green CI (AGENTS.md workflow). No sprint integration branch and no stacked PRs. The temporary run rules of Sprints 6-UI, 7, and 8 do not apply. | In Sprint 9, CI first ran after 15 branches were merged. In Sprint 6-UI, stacked PRs lost S6U-14 and S6U-15. |
 | D4 (planner) | `NU1903` is fixed by a patched version, never by `NoWarn`, by turning off NuGet audit, or by lowering the audit level. | A suppressed high-severity advisory is a weakened check. |
 | D5 (planner) | Run 3 takes place after S10-01 to S10-04 are merged. | It must test the build we keep, with a clock warning that is right. |
-| D6 (planner, to confirm: §6 row 1) | OQ-095: the Product Owner asked to remove the EXERCISE strip and marking from the field UI everywhere ("irrelevant"). FR-217 AC 1 requires a prominent, persistent indication, and FR-217 is unchanged. The plan follows FR-217 with a compact but prominent tag instead of the strip (S10-10), and S10-10 starts only after he confirms it. | A real incident must never be mistaken for a drill, or the reverse. The other choice is his amendment of FR-217. |
+| D6 (confirmed by the Product Owner, 2026-12-24) | OQ-095: the Product Owner asked to remove the EXERCISE strip and marking from the field UI everywhere ("irrelevant"). FR-217 AC 1 requires a prominent, persistent indication, and FR-217 is unchanged. The plan follows FR-217 with a compact but prominent tag instead of the strip (S10-10), and he confirmed it on 2026-12-24. | A real incident must never be mistaken for a drill, or the reverse. The other choice is his amendment of FR-217. |
 | D7 (planner) | The new topic below the cut line is the native app spike (#14), not Team Leader commands. | Tracking with the screen locked is the largest unproven risk (AR-1, AR-2), and the web client cannot do it. Team Leader commands need an ICD-004 revision and FR-112 first (OQ-175 to OQ-178); they are the candidate for Sprint 11. |
 | D8 (planner) | The clock fix is made in the client only. ICD-001 stays unchanged; its unclear text is recorded as OQ-200. | ICD-001 §2.3 rule 4 requires a repeated `batchId` to return the original result, so the server is right. |
 
@@ -59,7 +59,7 @@ Every task gets a GitHub issue before it starts (S10-00). "CI" means every job o
 
 ### 4.0 Setup
 
-**S10-00: Issues.** Owner: repo. Create one issue per task S10-01 to S10-10, labelled `sprint-10` with its lane. Use the existing issues for S10-11 to S10-15.
+**S10-00: Issues.** Owner: repo. Create one issue per task S10-01 to S10-10 (#348 to #357), labelled `sprint-10` with its lane. Use the existing issues for S10-11 to S10-15.
 - AC: every task of this file has an open issue that links to its section.
 - Dependencies: Product Owner approval of this plan.
 
@@ -121,7 +121,7 @@ Replace the full strip with a compact tag that is always visible in the status a
 - Two existing tests assert that no marking is shown (`src/ui/exercise-banner.test.tsx` and `src/features/onboarding/onboarding.test.tsx`). They change to the FR-217 behavior; this is an intended change, not a weakened test.
 - Claude Code follows with the parts it owns: the `FIELD_FLAGS` export in `src/core/index.ts`, the two READMEs, the title and comment in `e2e/field-flow.spec.ts`, and the "fixed amber strip" text in `docs/design/field-web-direction.md`.
 - AC: 1. Component tests: every Exercise incident screen shows the tag and it cannot be dismissed; sign-in and the incident list do not show it. 2. The tag uses the warning color with text and an icon, stays in view while scrolling, and is not covered by the bottom sheet. 3. Text from `packages/i18n` in Hebrew and English; contrast and accessibility checks pass. 4. Screenshots in both languages, approved by the Product Owner. 5. OQ-095 is resolved.
-- Dependencies: §6 row 1.
+- Dependencies: none to start (§6 row 1 is decided).
 
 ### 4.4 Backend carry-overs (after S10-02 (a))
 
@@ -173,6 +173,8 @@ Two writers never touch the same file.
 `contracts/**` and `docs/icd/**` have no writer in this sprint. In `docs/adr/**`, only ADR-0027 changes. `docs/srs.md`, `docs/adr/README.md`, and ADR-0018 change only through S10-09 (b), after the Product Owner's decision.
 
 ## 6. Decisions Needed from the Product Owner
+
+**Status 2026-12-24:** the Product Owner approved the recommendations of rows 1 to 4. Rows 5 and 6 are open.
 
 | # | Question | Recommendation | Blocks |
 |---|---|---|---|

@@ -32,6 +32,7 @@ import {
   type LonLat,
   NetworkError,
   type Participation,
+  type UploadOptions,
 } from './field-gateway';
 
 /*
@@ -50,7 +51,10 @@ export interface HttpFieldGatewayOptions {
   fetch?: FetchLike;
   /** A request without an answer after this long counts as a network failure and is retried (default 30 s). */
   requestTimeoutMs?: number;
-  /** Reads `BatchResult.serverTime` of every upload for the clock skew warning (S9-07, ICD-001 §2.4, §5). */
+  /**
+   * Reads `BatchResult.serverTime` of every first upload, not of a repeated batch (OQ-200), for the clock skew warning
+   * (S9-07, ICD-001 §2.4, §5).
+   */
   clockSkew?: Pick<ClockSkewMonitor, 'observeRequest'>;
 }
 
@@ -186,14 +190,15 @@ export class HttpFieldGateway implements FieldGateway {
 
   // ---- ICD-001 ------------------------------------------------------------------------------------------------
 
-  uploadBatch(batch: LocationBatch): Promise<FieldBatchResult> {
+  uploadBatch(batch: LocationBatch, options: UploadOptions = {}): Promise<FieldBatchResult> {
     // The downlink may carry types newer than the contract (OQ-061): `FieldBatchResult` reads them as such.
     const upload = () =>
       this.call(
         (signal) =>
           this.telemetry.uploadLocationBatch(batch, { signal }) as Promise<FieldBatchResult>,
       );
-    return this.clockSkew
+    // The `serverTime` of a replayed result is from the first upload, not from now (S10-04, OQ-200).
+    return this.clockSkew && !options.repeated
       ? this.clockSkew.observeRequest(upload, (result) => result.serverTime)
       : upload();
   }

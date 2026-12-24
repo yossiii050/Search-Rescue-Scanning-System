@@ -719,6 +719,67 @@ public sealed class LiveFeedPipelineTests
     }
 
     [Fact]
+    public async Task A_later_hole_gets_its_own_full_window_when_the_first_hole_fills()
+    {
+        // S10-03: hole A (2) opens at 0, hole B (4) shortly before A's window ends.
+        var (pipeline, sink, clock) = CreateWithClock(Incident);
+        await pipeline.HandleAsync(ParticipationUpserted(1, P1), default);
+        await pipeline.HandleAsync(ParticipationUpserted(3, P1), default);
+        clock.Advance(Reorder * 0.9);
+        await pipeline.HandleAsync(ParticipationUpserted(5, P1), default);
+        await pipeline.HandleAsync(ParticipationUpserted(2, P1), default);
+
+        clock.Advance(Reorder / 2); // past A's window, inside B's
+        await Task.Delay(50);
+        await pipeline.HandleAsync(ParticipationUpserted(4, P1), default);
+
+        Assert.DoesNotContain(sink.Sent, m => m is LiveMessageResyncRequired);
+        Assert.Equal([1L, 2L, 3L, 4L, 5L], sink.Sent.Select(m => Assert.IsType<LiveMessageParticipantUpserted>(m).Seq));
+    }
+
+    [Fact]
+    public async Task A_later_hole_that_never_fills_is_one_gap_a_full_window_after_the_first_hole_filled()
+    {
+        var (pipeline, sink, clock) = CreateWithClock(Incident);
+        await pipeline.HandleAsync(ParticipationUpserted(1, P1), default);
+        await pipeline.HandleAsync(ParticipationUpserted(3, P1), default);
+        await pipeline.HandleAsync(ParticipationUpserted(5, P1), default);
+        clock.Advance(Reorder * 0.9);
+        await pipeline.HandleAsync(ParticipationUpserted(2, P1), default);
+
+        clock.Advance(Reorder * 0.9);
+        await Task.Delay(50);
+        Assert.Equal(3, sink.Sent.Count); // 4 still has time
+
+        clock.Advance(Reorder * 0.1);
+        await SettleAsync(sink, 5);
+        Assert.Equal(5, sink.Sent.Count);
+        Assert.IsType<LiveMessageResyncRequired>(sink.Sent[3]);
+        Assert.Equal(5, Assert.IsType<LiveMessageParticipantUpserted>(sink.Sent[4]).Seq);
+        clock.Advance(Reorder * 2);
+        await Task.Delay(50);
+        Assert.Single(sink.Sent, m => m is LiveMessageResyncRequired);
+    }
+
+    [Fact]
+    public async Task A_redelivery_a_new_event_or_a_partial_fill_of_the_same_hole_does_not_extend_its_window()
+    {
+        var (pipeline, sink, clock) = CreateWithClock(Incident);
+        await pipeline.HandleAsync(ParticipationUpserted(1, P1), default);
+        await pipeline.HandleAsync(ParticipationUpserted(4, P1), default); // hole: 2 and 3
+        clock.Advance(Reorder * 0.9);
+        await pipeline.HandleAsync(ParticipationUpserted(4, P1), default);
+        await pipeline.HandleAsync(ParticipationUpserted(5, P1), default);
+        await pipeline.HandleAsync(ParticipationUpserted(2, P1), default);
+
+        clock.Advance(Reorder * 0.1);
+        await SettleAsync(sink, 5);
+
+        Assert.Equal(5, sink.Sent.Count); // 1, 2, resync for 3, 4, 5
+        Assert.IsType<LiveMessageResyncRequired>(sink.Sent[2]);
+    }
+
+    [Fact]
     public async Task A_consumer_restart_drops_the_held_events()
     {
         var (pipeline, sink, clock) = CreateWithClock(Incident);
