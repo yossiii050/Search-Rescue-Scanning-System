@@ -125,12 +125,14 @@ async function followCoverage(incidentId) {
   let items = new Map();
   let lastSeq = 0;
   let queue = [];
+  let lastLiveUpdateAt = 0;
   let loading;
   const apply = (message) => {
     if (message.seq <= lastSeq) return;
     if ((message.fromSeq ?? message.seq) > lastSeq + 1) return void reload(message);
     lastSeq = message.seq;
     if (message.type !== 'coverage.updated.v1') return;
+    lastLiveUpdateAt = Date.now();
     for (const id of message.data.removedItemIds ?? []) items.delete(id);
     for (const item of message.data.upserted) items.set(item.itemId, item);
   };
@@ -155,7 +157,8 @@ async function followCoverage(incidentId) {
   const connect = async () => {
     const hub = await connectHub(incidentId, (message) => {
       if (message.type === 'stream.resync-required.v1') {
-        if (message.data.stream === 'coverage') void reload();
+        if (message.data.stream === 'coverage')
+          void reload().catch((e) => log(`resync failed: ${e.message}`));
       } else if (message.stream === 'coverage') {
         if (loading) queue.push(message);
         else apply(message);
@@ -172,13 +175,15 @@ async function followCoverage(incidentId) {
             .catch(() => false),
         60_000,
         1000,
-      ).then(() => reload());
+      )
+        .then(() => reload())
+        .catch((e) => log(`reconnect failed: ${e.message}`));
     });
   };
   await connect();
   await reload();
   return {
-    state: () => ({ items, lastSeq }),
+    state: () => ({ items, lastSeq, lastLiveUpdateAt }),
     stop: async () => {
       stopped = true;
       await connection?.stop();
@@ -196,6 +201,48 @@ async function assertC2MatchesSnapshot(c2, incidentId) {
   );
   assert.deepEqual(c2.state().items, byId(snapshot.items), 'the C2 coverage equals the snapshot');
   assert.ok(snapshot.items.length > 0, 'there is coverage to compare');
+}
+
+/** A new, empty coverage database replays the retained events; it must compute what the running service had computed. */
+async function assertEqualsRecomputation(incidentId, incremental) {
+  await stopService('coverage');
+  await sql('postgres', 'DROP DATABASE coverage WITH (FORCE)');
+  await sql('postgres', 'CREATE DATABASE coverage');
+  await startService('coverage');
+  await assertEveryReportReachedCoverage(incidentId);
+  const recomputed = await settled(incidentId);
+  const before = byId(incremental.items);
+  const after = byId(recomputed.items);
+  for (const id of new Set([...before.keys(), ...after.keys()])) {
+    const [a, b] = [before.get(id), after.get(id)];
+    if (JSON.stringify(a) !== JSON.stringify(b)) {
+      const fields = Object.keys({ ...a, ...b }).filter(
+        (k) => JSON.stringify(a?.[k]) !== JSON.stringify(b?.[k]),
+      );
+      log(`differs ${id} [${fields}] of participation ${(a ?? b).participationId}`);
+    }
+  }
+  assert.ok(incremental.items.length > 0, 'there is coverage to compare');
+  assert.deepEqual(after, before, 'the items equal the recomputation');
+  // The percentages are sums of floating-point areas in a different order, so they may differ in the last bits.
+  assert.deepEqual(
+    rounded(recomputed.stats),
+    rounded(incremental.stats),
+    'the statistics equal the recomputation',
+  );
+}
+
+/** Every searcher had reports accepted by telemetry that the server received after `since`: collection did not stop at the fault. */
+async function assertEverySearcherReportedAfter(incidentId, ids, since) {
+  const rows = await sql(
+    'telemetry',
+    `SELECT DISTINCT participation_id FROM reports WHERE incident_id = '${incidentId}' AND received_at > to_timestamp(${since / 1000})`,
+  );
+  assert.deepEqual(
+    rows.map(([id]) => id).sort(),
+    [...ids].sort(),
+    'every searcher reported after the recovery',
+  );
 }
 
 /** Stops the run, brings back anything the scenario stopped, and frees the simulator. */
@@ -216,7 +263,7 @@ describe('coverage resilience (S3-17)', { concurrency: false }, () => {
 
   test(
     `(a) ${OUTAGE_MS / 1000} s uplink outage of one searcher: the period is covered and equals a recomputation`,
-    { timeout: OUTAGE_MS + 600_000 },
+    { timeout: OUTAGE_MS + 1_800_000 },
     async () => {
       const { incidentId, runId, ids } = await begin('uplink outage');
       const lost = ids[0];
@@ -227,7 +274,15 @@ describe('coverage resilience (S3-17)', { concurrency: false }, () => {
         await pauseSearcher(runId, lost);
         from = Date.now();
         await sleep(OUTAGE_MS);
+        const held = (await getRun(runId)).searchers.find(
+          (s) => s.participationId === lost,
+        ).bufferedReports;
         to = Date.now();
+        // One report every 500 ms stays on the device during the outage.
+        assert.ok(
+          held >= (OUTAGE_MS / 500) * 0.8,
+          `the outage held the reports back (${held} buffered)`,
+        );
         await resumeSearcher(runId, lost);
         await waitFor(
           'the buffered reports to be uploaded',
@@ -243,6 +298,26 @@ describe('coverage resilience (S3-17)', { concurrency: false }, () => {
       }
       await assertEveryReportReachedCoverage(incidentId);
       const incremental = await settled(incidentId);
+      const [[late]] = await sql(
+        'telemetry',
+        `SELECT count(*) FROM reports WHERE participation_id = '${lost}' AND device_time BETWEEN to_timestamp(${from / 1000}) AND to_timestamp(${to / 1000}) AND received_at >= to_timestamp(${to / 1000})`,
+      );
+      assert.ok(
+        Number(late) >= (OUTAGE_MS / 500) * 0.8,
+        `the reports of the outage arrived after it (${late})`,
+      );
+
+      // The track itself has no hole across the outage: items alone would hide one that is shorter than a time bucket.
+      const times = await sql(
+        'coverage',
+        `SELECT extract(epoch FROM device_time) * 1000 FROM track_points WHERE participation_id = '${lost}' AND device_time BETWEEN to_timestamp(${from / 1000}) AND to_timestamp(${to / 1000}) ORDER BY device_time`,
+      );
+      const points = [from, ...times.map(([t]) => Number(t)), to];
+      const largestStep = Math.max(...points.slice(1).map((t, i) => t - points[i]));
+      assert.ok(
+        largestStep <= 5000,
+        `the track covers the outage (largest step ${largestStep} ms)`,
+      );
 
       const covered = incremental.items
         .filter((item) => item.participationId === lost)
@@ -264,63 +339,34 @@ describe('coverage resilience (S3-17)', { concurrency: false }, () => {
         `the outage period is covered (largest hole ${largestHole} ms)`,
       );
 
-      // A new, empty coverage database replays the retained events and computes everything again from the same tracks.
-      await stopService('coverage');
-      await sql('postgres', 'DROP DATABASE coverage WITH (FORCE)');
-      await sql('postgres', 'CREATE DATABASE coverage');
-      await startService('coverage');
-      await assertEveryReportReachedCoverage(incidentId);
-      const recomputed = await settled(incidentId);
-      const before = byId(incremental.items);
-      const after = byId(recomputed.items);
-      for (const id of new Set([...before.keys(), ...after.keys()])) {
-        const [a, b] = [before.get(id), after.get(id)];
-        if (JSON.stringify(a) !== JSON.stringify(b)) {
-          const fields = Object.keys({ ...a, ...b }).filter(
-            (k) => JSON.stringify(a?.[k]) !== JSON.stringify(b?.[k]),
-          );
-          log(
-            `differs ${id} [${fields}]${(a ?? b).participationId === lost ? ' (lost searcher)' : ''}`,
-          );
-          for (const k of fields.filter((k) => k !== 'geometry'))
-            log(`  ${k}: ${JSON.stringify(a?.[k])} -> ${JSON.stringify(b?.[k])}`);
-          if (fields.includes('geometry'))
-            log(
-              `  geometry: ${JSON.stringify(a?.geometry).length} -> ${JSON.stringify(b?.geometry).length} chars`,
-            );
-        }
-      }
-      assert.deepEqual(
-        byId(recomputed.items),
-        byId(incremental.items),
-        'the items equal the recomputation',
-      );
-      log(`stats: ${JSON.stringify(incremental.stats)} -> ${JSON.stringify(recomputed.stats)}`);
-      // The percentages are sums of floating-point areas in a different order, so they may differ in the last bits.
-      assert.deepEqual(
-        rounded(recomputed.stats),
-        rounded(incremental.stats),
-        'the statistics equal the recomputation',
-      );
+      await assertEqualsRecomputation(incidentId, incremental);
     },
   );
 
   test(
     '(b) coverage restarted mid-run: nothing is missing and the C2 matches the snapshot',
-    { timeout: 600_000 },
+    { timeout: 1_800_000 },
     async () => {
-      const { incidentId, runId } = await begin('coverage restart');
+      const { incidentId, runId, ids } = await begin('coverage restart');
+      let recovered;
       const c2 = await followCoverage(incidentId);
       try {
         try {
           await sleep(20_000);
-          await restart('coverage');
+          recovered = await restart('coverage');
           await sleep(20_000);
         } finally {
           await finish(runId);
         }
         await assertEveryReportReachedCoverage(incidentId);
+        await assertEverySearcherReportedAfter(incidentId, ids, recovered);
+        assert.ok(
+          c2.state().lastLiveUpdateAt > recovered,
+          'the C2 received live coverage after the recovery',
+        );
         await assertC2MatchesSnapshot(c2, incidentId);
+        await c2.stop();
+        await assertEqualsRecomputation(incidentId, await settled(incidentId));
       } finally {
         await c2.stop();
       }
@@ -329,22 +375,30 @@ describe('coverage resilience (S3-17)', { concurrency: false }, () => {
 
   test(
     `(c) NATS stopped for ${NATS_OUTAGE_MS / 1000} s: nothing is missing and the C2 matches the snapshot`,
-    { timeout: NATS_OUTAGE_MS + 600_000 },
+    { timeout: NATS_OUTAGE_MS + 1_800_000 },
     async () => {
-      const { incidentId, runId } = await begin('coverage NATS outage');
+      const { incidentId, runId, ids } = await begin('coverage NATS outage');
+      let recovered;
       const c2 = await followCoverage(incidentId);
       try {
         try {
           await sleep(20_000);
           await stopService('nats');
           await sleep(NATS_OUTAGE_MS);
-          await startService('nats');
+          recovered = await startService('nats');
           await sleep(20_000);
         } finally {
           await finish(runId);
         }
         await assertEveryReportReachedCoverage(incidentId);
+        await assertEverySearcherReportedAfter(incidentId, ids, recovered);
+        assert.ok(
+          c2.state().lastLiveUpdateAt > recovered,
+          'the C2 received live coverage after the recovery',
+        );
         await assertC2MatchesSnapshot(c2, incidentId);
+        await c2.stop();
+        await assertEqualsRecomputation(incidentId, await settled(incidentId));
       } finally {
         await c2.stop();
       }

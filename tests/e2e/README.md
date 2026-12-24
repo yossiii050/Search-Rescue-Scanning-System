@@ -95,6 +95,6 @@ A C2 result is waited for from the live feed first (which includes the snapshot 
 
 ## Coverage resilience (S3-17)
 
-`npm run e2e:coverage-resilience -w @sar/e2e` runs three scenarios on the same environment: a 3-minute uplink outage of one searcher (the outage period must be covered, and the items must equal a recomputation from the stored tracks), a restart of `coverage` mid-run, and NATS stopped for 60 s (every accepted report reaches coverage, and a client of the coverage stream ends equal to the snapshot). It runs nightly in `e2e-faults.yml` and takes about 10 minutes.
+`npm run e2e:coverage-resilience -w @sar/e2e` runs three scenarios on the same environment: a 3-minute uplink outage of one searcher (the outage period must be covered, and the items must equal a recomputation from the stored tracks), a restart of `coverage` mid-run, and NATS stopped for 60 s (every accepted report reaches coverage, and a client of the coverage stream ends equal to the snapshot). It runs nightly in `e2e-faults.yml` and takes about 12 minutes on a fresh environment (longer after many runs, because the replay grows).
 
-The first scenario **drops and recreates the `coverage` database** to make the recomputation. Run it only on a disposable environment. `E2E_UPLINK_OUTAGE_MS` and `E2E_NATS_OUTAGE_MS` shorten the outages for a local run.
+Each scenario ends by **dropping and recreating the `coverage` database**, which replays the retained events, and compares the result with what the service had computed. Run it only on a disposable environment. `E2E_UPLINK_OUTAGE_MS` and `E2E_NATS_OUTAGE_MS` shorten the outages for a local run.
