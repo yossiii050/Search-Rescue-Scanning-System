@@ -47,7 +47,7 @@ The fixture setup has no user administration (the administration screen says so)
 
 ## 3. Not automated
 
-- The look of the real map (camera, glow, buildings, tails, dimming): manual, on the reference workstation, with the screenshots of the Product Owner check (OQ-036 to OQ-041 and the S6U-06 and S6U-08 notes in the PRs).
+- The look of the real map (camera, glow, buildings, tails, dimming): manual, on the reference workstation, with the screenshots of the Product Owner check (the S6U-06 and S6U-08 notes in the PRs).
 - Steps 4, 6, 7, and 9 are checked by eye; they have unit tests for their logic, not for their pixels.
 - Step 2's role badge colors are checked against the contrast audit, not by a screenshot test.
 
@@ -55,7 +55,6 @@ The fixture setup has no user administration (the administration screen says so)
 
 - The full-stack browser flow (`tests/e2e/src/sprint6-c2.spec.mjs`, demo steps 3 to 11 of Sprint 6) needs the Compose stack and Keycloak. It was written for the column layout of Sprint 6 and has not yet been updated for the rail; run it on the stack before the demo, and open the rail view before each panel interaction.
 - OQ-052: the administration screen and the sign-in card are not visible in the demo; they need a real backend and a signed-out session for the Product Owner check.
-- OQ-051: the event log has the glass tokens only, without the shared list-row and empty-state primitives (S6U-11e interim).
 
 ## 5. Commands
 

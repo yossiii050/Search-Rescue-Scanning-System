@@ -46,6 +46,8 @@ node scripts/measure-fps.ts --headed --channel chrome --panel --glass off --out 
 
 ## 4. Contrast audit (NFR-904, AC 1)
 
+As of 2026-12-03. Pairs added later (S7-21) are checked by `lint:contrast` but are not listed here.
+
 Source: `apps/c2-web/src/shared/styles/contrast-pairs.json` and `tokens.css`; checked by `npm run lint:contrast -w @sar/c2-web` (passes: every pair at least 4.5:1). Ratios from the same formula (WCAG 2.x). Glass pairs are measured over the darkest and the lightest map color (`--map-hillshade-shadow`, `--map-label`).
 
 | Text | Background | Ratio |
@@ -89,7 +91,7 @@ Screenshots (2× scale, 1440×900): [`docs/design/screenshots/s6u-15/`](../desig
 | §2.2 Color | Tokens only; contrast audit | §4 | Pass (automated) |
 | §2.3 Glass | Blur on chrome only; switch; default by measurement | §2 and §3 | **Open** (default pending reference run) |
 | §2.4 Type / §2.5 Icons | Font and icon set in use | S6U-01 tests | Pass (merged work) |
-| §3.1 Icon rail | Eight views and bottom group, mirrored in he | e2e `c2-views`, `c2-layout` 12/12 | Pass (automated) |
+| §3.1 Icon rail | Eight views (as of 2026-12-03; later views are not covered) and bottom group, mirrored in he | e2e `c2-views`, `c2-layout` 12/12 | Pass (automated) |
 | §3.2 Side panel | One panel, collapse on active item and Escape | e2e `c2-views` | Pass (automated) |
 | §3.3 Top bar | Subject, elapsed, coverage, searchers, status, drone teaser | screenshots; S6U-04 tests | Screenshot taken; Product Owner check |
 | §3.4 Floating card | Next to the marker, never covers it, follows | S6U-08 unit tests (card placement); screenshot | Pass (automated); screenshot taken |
@@ -97,7 +99,7 @@ Screenshots (2× scale, 1440×900): [`docs/design/screenshots/s6u-15/`](../desig
 | §3.6 Map controls and legend | Glass controls | screenshots | Screenshot taken; Product Owner check |
 | §3.7 Other screens | Home and incident list on tokens; route fade | S6U-13 tests | Pass (automated, S6U-13 tests) |
 | §3.8 Drone view teaser | Opens and closes; labelled "Soon" | S6U-16 tests | Pass (automated) |
-| §4 Map | Tilted default, buildings, dimming, trail, tails | S6U-05, 06, 08, 09, 10 unit tests | Product Owner check of the look (OQ-036 to OQ-041) |
+| §4 Map | Tilted default, buildings, dimming, trail, tails | S6U-05, 06, 08, 09, 10 unit tests | Product Owner check of the look |
 | §5 Motion | Durations as tokens; reduced motion removes animation | `layout-css.test.ts`, `prefers-reduced-motion` rules | Pass (automated) |
 | §6 Accessibility and language | Keyboard, focus, RTL mirror, Hebrew and English texts | e2e `c2-views` (he switch); `renderWithLocale` tests | Pass (automated); screen-reader check not done |
 | §7 Out of scope | No new features | — | Pass |
