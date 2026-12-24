@@ -291,7 +291,7 @@ public sealed class CycleTests(InfrastructureFixture infra)
         Guid participation;
         await using var bus = NewBus();
         await bus.EnsureStreamsAsync([StreamDefinition.Operations, StreamDefinition.Telemetry, StreamDefinition.Coverage]);
-        await using (var first = CoverageFactory.Create(cs, infra.NatsUrl))
+        await using (var first = CoverageFactory.Create(cs, infra.NatsUrl, new() { ["Sar:Coverage:CycleIntervalSec"] = "3000" })) // the cycle runs only after the restart
         {
             (var seedBus, incident, participation) = await SeedAsync(first);
             await seedBus.DisposeAsync();
