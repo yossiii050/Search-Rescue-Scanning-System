@@ -14,6 +14,7 @@ import {
   ExerciseBanner,
   IconApps,
   IconBattery3,
+  IconClockHour4,
   IconCurrentLocation,
   IconDeviceMobile,
   IconGps,
@@ -35,6 +36,7 @@ const ITEM_ICON: Record<ReadinessCheck['id'], IconGlyph> = {
   accuracy: IconCurrentLocation,
   sound: IconVolume,
   battery: IconBattery3,
+  clock: IconClockHour4,
 };
 
 /**
@@ -115,6 +117,8 @@ export function ReadinessScreen() {
         return check.state === 'fail'
           ? t('field-ui:readiness.battery.low')
           : t('field-ui:readiness.battery.ok');
+      case 'clock':
+        return t('field-ui:readiness.clock.explain');
     }
   };
 
@@ -152,6 +156,12 @@ export function ReadinessScreen() {
     }
     if (check.id === 'battery' && readiness.batteryLevel !== null) {
       return `${Math.round(readiness.batteryLevel)}%`;
+    }
+    if (check.id === 'clock' && readiness.clockSkewSec !== null) {
+      const skew = readiness.clockSkewSec;
+      return skew > 0
+        ? t('field-ui:readiness.clock.ahead', { s: skew })
+        : t('field-ui:readiness.clock.behind', { s: -skew });
     }
     return undefined;
   };

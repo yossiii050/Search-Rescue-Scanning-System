@@ -187,6 +187,11 @@ export interface ReadinessSnapshot {
   readonly batteryLevel: number | null;
   /** The blocking "keep the app open" acknowledgement of OQ-064 (`acknowledgeKeepOpen()`). */
   readonly appKeepOpenAcknowledged: boolean;
+  /**
+   * Device clock minus server clock in whole seconds while it differs by more than 30 s (positive: the phone is
+   * ahead); null within 30 s or before a server answer (S9-07, OQ-158). Not null shows the clock warning.
+   */
+  readonly clockSkewSec: number | null;
 }
 
 // ---- link -------------------------------------------------------------------------------------------------------

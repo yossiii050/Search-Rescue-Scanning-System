@@ -1214,7 +1214,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "collection": "Collection",
           "gps": "GPS accuracy",
           "link": "Link",
-          "battery": "Battery"
+          "battery": "Battery",
+          "clock": "Clock"
         },
         "gps": {
           "settling": "Settling",
@@ -1360,6 +1361,12 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "notAvailable": "Not available on this phone",
           "low": "Battery is low. Charge the phone before heading out.",
           "ok": "Enough charge for the task."
+        },
+        "clock": {
+          "name": "Phone clock",
+          "explain": "The phone clock does not match the server clock, so your track may not reach command. Set the date and time to automatic in the phone settings.",
+          "ahead": "{{s}} s ahead",
+          "behind": "{{s}} s behind"
         },
         "blockedNote": "Complete the required items to continue.",
         "required": "Required",
@@ -3083,7 +3090,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "collection": "איסוף",
           "gps": "דיוק GPS",
           "link": "קישור",
-          "battery": "סוללה"
+          "battery": "סוללה",
+          "clock": "שעון"
         },
         "gps": {
           "settling": "מתייצב",
@@ -3229,6 +3237,12 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "notAvailable": "לא זמין בטלפון הזה",
           "low": "הסוללה חלשה. טענו את הטלפון לפני היציאה.",
           "ok": "יש מספיק סוללה למשימה."
+        },
+        "clock": {
+          "name": "שעון הטלפון",
+          "explain": "שעון הטלפון לא תואם לשעון השרת, ולכן ייתכן שהמסלול לא יגיע למפקדה. הגדירו תאריך ושעה אוטומטיים בהגדרות הטלפון.",
+          "ahead": "מקדים ב־{{s}} שנ׳",
+          "behind": "מאחר ב־{{s}} שנ׳"
         },
         "blockedNote": "יש להשלים את הפריטים הנדרשים כדי להמשיך.",
         "required": "נדרש",
