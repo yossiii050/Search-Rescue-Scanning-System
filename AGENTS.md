@@ -29,7 +29,7 @@ Read [docs/architecture.md](docs/architecture.md) before any task. Accepted deci
 - Services: `telemetry`, `operations`, `coverage`, `realtime-gateway`, `identity`, `subject-vault`, `simulator`, `edge-gateway` (architecture §6).
 - C2: React + TypeScript (Vite), MapLibre + deck.gl isolated in `map-rendering` (ADR-0008, 0009). Mobile: React Native + Expo (ADR-0010).
 - Contracts: REST/JSON + OpenAPI 3.1, AsyncAPI 3, JSON Schema (ADR-0004). Real-time: SignalR plus durable per-recipient downlink (ADR-0005).
-- Repo, CI, local dev: [ADR-0012](docs/adr/0012-repository-ci-and-local-development.md). Current work: [docs/backlog/sprint-08.md](docs/backlog/sprint-08.md) (Sprint 8, field web app on the iPhone; run rules: its §8.1 and file ownership §8; decisions: [ADR-0026](docs/adr/0026-interim-web-field-client.md); visual spec: [docs/design/field-web-direction.md](docs/design/field-web-direction.md)). Field web app: `apps/field-web` (React + TypeScript PWA, foreground only, ADR-0026). S6U-13 to S6U-15 of [sprint-06-ui.md](docs/backlog/sprint-06-ui.md) finish separately under its §7.
+- Repo, CI, local dev: [ADR-0012](docs/adr/0012-repository-ci-and-local-development.md). Current work: [docs/backlog/sprint-10.md](docs/backlog/sprint-10.md) (Sprint 10, green CI and e2e, iPhone Run 3, open ends; run rules and file ownership: its §5; the temporary Sprint 6-UI, 7, and 8 run rules below do not apply to it). Field web decisions: [ADR-0026](docs/adr/0026-interim-web-field-client.md); visual spec: [docs/design/field-web-direction.md](docs/design/field-web-direction.md). Field web app: `apps/field-web` (React + TypeScript PWA, foreground only, ADR-0026). S6U-14 and S6U-15 of [sprint-06-ui.md](docs/backlog/sprint-06-ui.md) reach `main` through S10-06.
 
 ## Rules
 
