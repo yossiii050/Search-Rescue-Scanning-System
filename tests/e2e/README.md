@@ -92,3 +92,9 @@ A C2 result is waited for from the live feed first (which includes the snapshot 
 | `E2E_HEADED`                                | unset                         | `1`: show both browsers                                               |
 | `E2E_SHOTS_DIR`                             | unset                         | Saves the last screen of both browsers there (`field.png`, `c2.png`)  |
 | `E2E_DEBUG`                                 | unset                         | `1`: logs the API requests, downlinks, and hub messages of both pages |
+
+## Coverage resilience (S3-17)
+
+`npm run e2e:coverage-resilience -w @sar/e2e` runs three scenarios on the same environment: a 3-minute uplink outage of one searcher (the outage period must be covered, and the items must equal a recomputation from the stored tracks), a restart of `coverage` mid-run, and NATS stopped for 60 s (every accepted report reaches coverage, and a client of the coverage stream ends equal to the snapshot). It runs nightly in `e2e-faults.yml` and takes about 10 minutes.
+
+The first scenario **drops and recreates the `coverage` database** to make the recomputation. Run it only on a disposable environment. `E2E_UPLINK_OUTAGE_MS` and `E2E_NATS_OUTAGE_MS` shorten the outages for a local run.
