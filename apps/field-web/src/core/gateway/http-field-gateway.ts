@@ -32,6 +32,7 @@ import {
   type LonLat,
   NetworkError,
   type Participation,
+  type UploadOptions,
 } from './field-gateway';
 
 /*
@@ -186,14 +187,15 @@ export class HttpFieldGateway implements FieldGateway {
 
   // ---- ICD-001 ------------------------------------------------------------------------------------------------
 
-  uploadBatch(batch: LocationBatch): Promise<FieldBatchResult> {
+  uploadBatch(batch: LocationBatch, options: UploadOptions = {}): Promise<FieldBatchResult> {
     // The downlink may carry types newer than the contract (OQ-061): `FieldBatchResult` reads them as such.
     const upload = () =>
       this.call(
         (signal) =>
           this.telemetry.uploadLocationBatch(batch, { signal }) as Promise<FieldBatchResult>,
       );
-    return this.clockSkew
+    // The `serverTime` of a replayed result is from the first upload, not from now (S10-04, OQ-200).
+    return this.clockSkew && !options.repeated
       ? this.clockSkew.observeRequest(upload, (result) => result.serverTime)
       : upload();
   }
