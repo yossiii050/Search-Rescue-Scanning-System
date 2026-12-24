@@ -89,6 +89,12 @@ describe('(a) every endpoint of every spec', () => {
     // Casual holds subjects.view.basic (the non-sensitive subject data, FR-1006).
     'GET /v1/incidents/{incidentId}/subjects',
     'GET /v1/subjects/{subjectId}/photo',
+    // Sprint 8 field flow (ICD-004 section 1.21): Casual holds incidents.join and scan.operate. With the empty body the POSTs answer 400,
+    // and a participation the caller does not own answers 404, so nothing is written or revealed (S9-01).
+    'GET /v1/field/incidents',
+    'POST /v1/incidents/{incidentId}/participations',
+    'GET /v1/field/participations/{participationId}',
+    'POST /v1/participations/{participationId}/state',
   ]);
   // Operations of later sprints that no service serves yet (priority events and the downlink): they answer 404 and never 2xx.
   const notYetServed = new Set([

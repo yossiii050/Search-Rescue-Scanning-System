@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
 /** Phone layout breakpoint; keep in step with the `@media (width <= 640px)` rules in the CSS. */
-export const PHONE_QUERY = '(max-width: 640px)';
+const PHONE_QUERY = '(max-width: 640px)';
 
 const subscribe = (onChange: () => void): (() => void) => {
   if (typeof globalThis.matchMedia !== 'function') return () => undefined;

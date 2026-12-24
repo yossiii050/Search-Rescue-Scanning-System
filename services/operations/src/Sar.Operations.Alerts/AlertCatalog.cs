@@ -13,9 +13,10 @@ public sealed class AlertsOptions
 
     /// <summary>
     /// The bundle a Team Leader participation holds, to decide whether a leader may receive a <c>subject-found</c> copy (ADR-0025 rule 13): a participation has
-    /// no user principal in Exercise incidents, so its capabilities come from this bundle (OQ-055).
+    /// no user principal in Exercise incidents, so its capabilities come from this bundle (OQ-055). The bundle name is configuration data
+    /// (<c>appsettings.json</c> of the API, ADR-0013 rule 2), never a literal in code; the host does not start without it.
     /// </summary>
-    public string TeamLeaderBundle { get; set; } = "team-leader";
+    public string TeamLeaderBundle { get; set; } = string.Empty;
 }
 
 /// <summary>One configured catalog entry.</summary>

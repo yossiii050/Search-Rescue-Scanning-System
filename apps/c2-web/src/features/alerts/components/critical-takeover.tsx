@@ -170,17 +170,16 @@ export function CriticalTakeover({
   }, [banner, currentAlert]);
 
   // Play Web Audio two-tone alarm for each new Critical alert and repeat every 10 s while queue is non-empty. The effect depends on the ids in the queue,
-  // not on its identity: an unrelated alert update must not restart the repeat timer.
+  // not on its identity: an unrelated alert update must not restart the repeat timer. The effect reads the ids from the joined string (alert ids are
+  // UUIDs, so they hold no comma), which keeps the queue out of a ref written during render (react-hooks/refs).
   const queueIds = queue.map((alert) => alert.alertId).join(',');
-  const queueRef = useRef(queue);
-  queueRef.current = queue;
   useEffect(() => {
-    const queue = queueRef.current;
-    if (queue.length === 0 || muted) return;
+    const alertIds = queueIds === '' ? [] : queueIds.split(',');
+    if (alertIds.length === 0 || muted) return;
     let hasNew = false;
-    for (const alert of queue) {
-      if (!playedAlertIdsRef.current.has(alert.alertId)) {
-        playedAlertIdsRef.current.add(alert.alertId);
+    for (const alertId of alertIds) {
+      if (!playedAlertIdsRef.current.has(alertId)) {
+        playedAlertIdsRef.current.add(alertId);
         hasNew = true;
       }
     }

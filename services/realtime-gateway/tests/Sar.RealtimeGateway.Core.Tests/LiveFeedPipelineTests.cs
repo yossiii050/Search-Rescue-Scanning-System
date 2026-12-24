@@ -33,6 +33,9 @@ public sealed class LiveFeedPipelineTests
 
     private static readonly TimeSpan Window = TimeSpan.FromMilliseconds(500);
 
+    /// <summary>The default reorder window (S9-01, OQ-161): a skipped sequence is a gap only when it is still missing after it.</summary>
+    private static readonly TimeSpan Reorder = new LiveFeedOptions().ReorderWindow;
+
     private static (LiveFeedPipeline Pipeline, RecordingSink Sink, FakeTimeProvider Clock) CreateWithClock(params Guid[] subscribed)
     {
         var sink = new RecordingSink();
@@ -382,6 +385,8 @@ public sealed class LiveFeedPipelineTests
         await pipeline.HandleAsync(Reports(1, P1, (1, 1, 1)), default);
 
         await pipeline.HandleAsync(Reports(3, P1, (2, 2, 2)), default);
+        clock.Advance(Reorder); // sequence 2 never arrives: the gap is declared when the reorder window ends
+        await SettleAsync(sink, 2);
         await FlushWindowAsync(clock, sink, 3);
 
         Assert.Equal(3, sink.Sent.Count);
@@ -549,10 +554,13 @@ public sealed class LiveFeedPipelineTests
     [Fact]
     public async Task A_skipped_coverage_sequence_sends_resync_required_for_the_coverage_stream_before_the_message()
     {
-        var (pipeline, sink) = Create();
+        var (pipeline, sink, clock) = CreateWithClock();
         await pipeline.HandleAsync(CoverageUpdated(1), default);
 
         await pipeline.HandleAsync(CoverageUpdated(4), default);
+        Assert.Single(sink.Sent); // held: sequences 2 and 3 may still arrive
+        clock.Advance(Reorder);
+        await SettleAsync(sink, 3);
 
         Assert.Equal(3, sink.Sent.Count);
         var resync = Assert.IsType<LiveMessageResyncRequired>(sink.Sent[1]);
@@ -606,5 +614,108 @@ public sealed class LiveFeedPipelineTests
         Assert.Equal(0, pipeline.CurrentSeq(Incident, LiveStreams.Coverage));
         await pipeline.HandleAsync(CoverageUpdated(1), default);
         Assert.Equal(1, pipeline.CurrentSeq(Incident, LiveStreams.Coverage));
+    }
+
+    [Fact]
+    public async Task An_event_that_arrives_before_a_lower_sequence_is_held_and_both_leave_in_order_without_resync()
+    {
+        // S9-01, OQ-152: operations publishes one stream through one outbox relay per module, so sequence 3 can reach the gateway before 2.
+        var (pipeline, sink) = Create();
+        await pipeline.HandleAsync(ParticipationUpserted(1, P1), default);
+
+        await pipeline.HandleAsync(ParticipationUpserted(3, P1), default);
+        Assert.Single(sink.Sent); // 3 waits for 2
+        await pipeline.HandleAsync(ParticipationUpserted(2, P1), default);
+
+        Assert.DoesNotContain(sink.Sent, m => m is LiveMessageResyncRequired);
+        Assert.Equal([1L, 2L, 3L], sink.Sent.Select(m => Assert.IsType<LiveMessageParticipantUpserted>(m).Seq));
+        Assert.Equal(3, pipeline.CurrentSeq(Incident, LiveStreams.Operations));
+    }
+
+    [Fact]
+    public async Task Several_out_of_order_events_are_released_in_sequence_order_when_the_hole_fills()
+    {
+        var (pipeline, sink) = Create();
+        await pipeline.HandleAsync(ParticipationUpserted(1, P1), default);
+
+        await pipeline.HandleAsync(ParticipationUpserted(5, P1), default);
+        await pipeline.HandleAsync(ParticipationUpserted(3, P1), default);
+        await pipeline.HandleAsync(ParticipationUpserted(4, P1), default);
+        await pipeline.HandleAsync(ParticipationUpserted(3, P1), default); // a redelivery of a held event is dropped
+        Assert.Single(sink.Sent);
+        await pipeline.HandleAsync(ParticipationUpserted(2, P1), default);
+
+        Assert.DoesNotContain(sink.Sent, m => m is LiveMessageResyncRequired);
+        Assert.Equal([1L, 2L, 3L, 4L, 5L], sink.Sent.Select(m => Assert.IsType<LiveMessageParticipantUpserted>(m).Seq));
+    }
+
+    [Fact]
+    public async Task A_late_event_inside_the_window_is_not_dropped_as_a_redelivery_and_the_window_timer_then_does_nothing()
+    {
+        var (pipeline, sink, clock) = CreateWithClock();
+        await pipeline.HandleAsync(ParticipationUpserted(1, P1), default);
+        await pipeline.HandleAsync(ParticipationUpserted(3, P1), default);
+
+        clock.Advance(Reorder / 2);
+        await pipeline.HandleAsync(ParticipationUpserted(2, P1), default);
+        clock.Advance(Reorder);
+        await Task.Delay(50);
+
+        Assert.Equal([1L, 2L, 3L], sink.Sent.Select(m => Assert.IsType<LiveMessageParticipantUpserted>(m).Seq));
+    }
+
+    [Fact]
+    public async Task A_sequence_still_missing_when_the_window_ends_is_a_gap_and_only_the_events_up_to_the_next_hole_leave()
+    {
+        var (pipeline, sink, clock) = CreateWithClock(Incident);
+        await pipeline.HandleAsync(ParticipationUpserted(1, P1), default);
+        await pipeline.HandleAsync(ParticipationUpserted(3, P1), default);
+        await pipeline.HandleAsync(ParticipationUpserted(4, P1), default);
+        clock.Advance(Reorder / 2);
+        await pipeline.HandleAsync(ParticipationUpserted(7, P1), default); // after a second hole, held since later
+
+        clock.Advance(Reorder / 2);
+        await SettleAsync(sink, 4);
+
+        Assert.Equal(4, sink.Sent.Count);
+        var resync = Assert.IsType<LiveMessageResyncRequired>(sink.Sent[1]);
+        Assert.Equal(("operations", "stream.gap-detected"), (resync.Data.Stream, resync.Data.ReasonCode));
+        Assert.Equal(3, Assert.IsType<LiveMessageParticipantUpserted>(sink.Sent[2]).Seq);
+        Assert.Equal(4, Assert.IsType<LiveMessageParticipantUpserted>(sink.Sent[3]).Seq);
+
+        // Sequence 7 got its own window: a late 5 and 6 still make it leave without another resync.
+        await pipeline.HandleAsync(ParticipationUpserted(5, P1), default);
+        await pipeline.HandleAsync(ParticipationUpserted(6, P1), default);
+        Assert.Equal([5L, 6L, 7L], sink.Sent.Skip(4).Select(m => Assert.IsType<LiveMessageParticipantUpserted>(m).Seq));
+        Assert.Single(sink.Sent, m => m is LiveMessageResyncRequired);
+    }
+
+    [Fact]
+    public async Task A_consumer_restart_drops_the_held_events()
+    {
+        var (pipeline, sink, clock) = CreateWithClock(Incident);
+        await pipeline.HandleAsync(ParticipationUpserted(1, P1), default);
+        await pipeline.HandleAsync(ParticipationUpserted(3, P1), default);
+
+        await pipeline.OnConsumerStartedAsync(LiveStreams.Operations, default);
+        clock.Advance(Reorder);
+        await Task.Delay(50);
+
+        Assert.Equal(2, sink.Sent.Count); // sequence 1, then the resync of the restart; the held 3 is stale (the clients reload)
+        Assert.IsType<LiveMessageResyncRequired>(sink.Sent[1]);
+    }
+
+    [Fact]
+    public async Task Without_a_reorder_window_a_skipped_sequence_is_a_gap_at_once()
+    {
+        var sink = new RecordingSink();
+        var pipeline = new LiveFeedPipeline(sink, new Subscribers(), new FakeTimeProvider(T0), new LiveFeedOptions { ReorderWindow = TimeSpan.Zero }, NullLogger<LiveFeedPipeline>.Instance);
+        await pipeline.HandleAsync(ParticipationUpserted(1, P1), default);
+
+        await pipeline.HandleAsync(ParticipationUpserted(3, P1), default);
+
+        Assert.Equal(3, sink.Sent.Count);
+        Assert.IsType<LiveMessageResyncRequired>(sink.Sent[1]);
+        Assert.Equal(3, Assert.IsType<LiveMessageParticipantUpserted>(sink.Sent[2]).Seq);
     }
 }

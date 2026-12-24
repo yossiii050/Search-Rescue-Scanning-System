@@ -36,7 +36,11 @@ builder.Services.AddSingleton<IdentityEventApplier>();
 builder.Services.AddSingleton<ISubscriptionRegistry>(sp => sp.GetRequiredService<SubscriptionRegistry>());
 builder.Services.AddSingleton<ILiveMessageSink, HubLiveMessageSink>();
 builder.Services.AddValidatedOptions<GatewayOptions>(GatewayOptions.Section);
-builder.Services.AddSingleton(sp => new LiveFeedOptions { PositionBatchWindow = TimeSpan.FromMilliseconds(sp.GetRequiredService<IOptions<GatewayOptions>>().Value.PositionBatchWindowMs) });
+builder.Services.AddSingleton(sp =>
+{
+    var gateway = sp.GetRequiredService<IOptions<GatewayOptions>>().Value;
+    return new LiveFeedOptions { PositionBatchWindow = TimeSpan.FromMilliseconds(gateway.PositionBatchWindowMs), ReorderWindow = TimeSpan.FromMilliseconds(gateway.ReorderWindowMs) };
+});
 builder.Services.AddSingleton<LiveFeedPipeline>();
 
 // Three consumers of one type: AddHostedService would register the type only once.

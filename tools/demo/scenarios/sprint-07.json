@@ -31,7 +31,12 @@
       { "searcher": 6, "afterSec": 120.3, "action": "sos" },
       { "searcher": 7, "afterSec": 120.6, "action": "sos" },
       { "searcher": 8, "afterSec": 180, "action": "subject-found", "text": "demo.subject-found" },
-      { "searcher": 9, "afterSec": 220, "action": "critical-finding", "text": "demo.critical-finding" },
+      {
+        "searcher": 9,
+        "afterSec": 220,
+        "action": "critical-finding",
+        "text": "demo.critical-finding"
+      },
       { "searcher": 10, "afterSec": 260, "action": "sos" },
       { "searcher": 10, "afterSec": 270, "action": "false-alarm-cancel", "cancelsStep": 7 },
       { "searcher": 11, "afterSec": 300, "action": "go-silent", "durationSec": 90 },

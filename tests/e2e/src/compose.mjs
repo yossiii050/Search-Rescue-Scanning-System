@@ -12,7 +12,8 @@ export async function compose(...args) {
   const { stdout } = await run(
     'docker',
     ['compose', '-f', composeFile, '--profile', profile, ...args],
-    { maxBuffer: 10_000_000 },
+    // `logs` of the whole stack and `pg_dump` of a service database exceed 10 MB after a long run (e2e-security, S9-01).
+    { maxBuffer: 512 * 1024 * 1024 },
   );
   return stdout.trim();
 }
