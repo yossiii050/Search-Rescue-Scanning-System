@@ -32,6 +32,11 @@ interface PendingBatch {
   batchId: string;
   readonly participationId: string;
   readonly reports: LocationReport[];
+  /**
+   * False until the first upload with this `batchId`; stored before that upload, so it holds after a reload. A batch
+   * stored by an earlier version has no mark and counts as sent.
+   */
+  sent?: boolean;
 }
 
 export interface UplinkDeps {
@@ -160,7 +165,7 @@ export class Uplink {
       .slice(0, MAX_REPORTS)
       .map((b) => b.report)
       .sort((a, b) => a.seq - b.seq);
-    this.pending = { batchId: this.deps.newId(), participationId, reports };
+    this.pending = { batchId: this.deps.newId(), participationId, reports, sent: false };
     await this.deps.storage.set(PENDING_BATCH_KEY, this.pending);
     return this.pending;
   }
@@ -178,9 +183,15 @@ export class Uplink {
       sentAt: toIso(clock.now()),
       reports: pending.reports as LocationBatch['reports'],
     };
+    // A repeated `batchId` can be answered with the stored result and its old `serverTime` (ICD-001 §2.3 rule 4).
+    const repeated = pending.sent !== false;
+    if (!repeated) {
+      pending.sent = true;
+      await this.deps.storage.set(PENDING_BATCH_KEY, pending);
+    }
     let result: FieldBatchResult;
     try {
-      result = await gateway.uploadBatch(batch);
+      result = await gateway.uploadBatch(batch, { repeated });
     } catch (error) {
       return this.failed(pending, error);
     }
@@ -202,6 +213,7 @@ export class Uplink {
     switch (error.status) {
       case 409: // batch.id-conflict: a new batchId for the same reports.
         pending.batchId = this.deps.newId();
+        pending.sent = false;
         await this.deps.storage.set(PENDING_BATCH_KEY, pending);
         return 'retry';
       case 404: {

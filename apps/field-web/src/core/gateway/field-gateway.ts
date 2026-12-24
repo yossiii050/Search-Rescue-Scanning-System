@@ -124,9 +124,14 @@ export interface ChangeStateRequest {
   readonly expectedVersion: number;
 }
 
+export interface UploadOptions {
+  /** True when this `batchId` was sent before: the answer can be the stored result of that upload. */
+  readonly repeated?: boolean;
+}
+
 export interface FieldGateway {
   /** `POST /v1/telemetry/batches` (ICD-001 §2). */
-  uploadBatch(batch: LocationBatch): Promise<FieldBatchResult>;
+  uploadBatch(batch: LocationBatch, options?: UploadOptions): Promise<FieldBatchResult>;
   /** `POST /v1/telemetry/priority-events` (ICD-001 §3): resolves on `202`. */
   sendPriorityEvent(event: PriorityEvent): Promise<PriorityEventResult>;
   /** `GET /v1/telemetry/downlink` (ICD-001 §4.3); without `afterSeq` the server uses the last acknowledged sequence. */

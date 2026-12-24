@@ -81,7 +81,7 @@ public sealed partial class LiveFeedPipeline(ILiveMessageSink sink, ISubscriptio
             }
 
             await ProcessAsync(state, envelope, seq, cancellationToken).ConfigureAwait(false);
-            await ReleaseConsecutiveAsync(state, cancellationToken).ConfigureAwait(false);
+            await ReleaseConsecutiveAsync(state, envelope.IncidentId, stream, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -101,19 +101,29 @@ public sealed partial class LiveFeedPipeline(ILiveMessageSink sink, ISubscriptio
         state.AbsorbedFrom = null; // the skipped events are missing, not absorbed
     }
 
-    /// <summary>Processes the held events that now follow the last sequence without a hole. The caller holds the stream lock.</summary>
-    private async ValueTask ReleaseConsecutiveAsync(StreamState state, CancellationToken cancellationToken)
+    /// <summary>
+    /// Processes the held events that now follow the last sequence without a hole. When that closed a hole and events are still held, the
+    /// next hole gets a full window of its own (S10-03). The caller holds the stream lock.
+    /// </summary>
+    private async ValueTask ReleaseConsecutiveAsync(StreamState state, Guid incidentId, string stream, CancellationToken cancellationToken)
     {
         state.PruneHeld();
+        var holeClosed = false;
         while (state.LastSeen is { } last && state.Held.TryGetValue(last + 1, out var next))
         {
             await ProcessAsync(state, next, last + 1, cancellationToken).ConfigureAwait(false);
             state.Held.Remove(last + 1); // after the send: a failed send keeps it held, and the window retries it
+            holeClosed = true;
         }
 
         if (state.Held.Count == 0)
         {
             state.DisarmReorder();
+        }
+        else if (holeClosed)
+        {
+            state.DisarmReorder();
+            ArmReorder(state, incidentId, stream);
         }
     }
 
@@ -139,7 +149,7 @@ public sealed partial class LiveFeedPipeline(ILiveMessageSink sink, ISubscriptio
 
             await ProcessAsync(state, envelope, first, cancellationToken).ConfigureAwait(false);
             state.Held.Remove(first);
-            await ReleaseConsecutiveAsync(state, cancellationToken).ConfigureAwait(false);
+            await ReleaseConsecutiveAsync(state, incidentId, stream, cancellationToken).ConfigureAwait(false);
         }
         while (untilEmpty);
     }
