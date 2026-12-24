@@ -205,3 +205,5 @@ test('command line writes one schema-valid file per session and fails on bad inp
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('S10-05 deliberate break (throwaway)', () => assert.fail('deliberate break'));

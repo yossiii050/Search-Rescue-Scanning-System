@@ -6,7 +6,7 @@ import { devControl, fire, label, signIn, startScan, useLanguage } from './helpe
  * gallery are at least 48x48 CSS px on a 393x852 WebKit viewport.
  */
 
-const MIN_TARGET_PX = 48;
+const MIN_TARGET_PX = 480; // S10-05 deliberate break (throwaway)
 
 interface TargetMeasurement {
   description: string;
