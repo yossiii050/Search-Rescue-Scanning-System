@@ -1,5 +1,10 @@
 import type { DevControls, FieldCore } from '../../core';
 import { useStore } from '../../core/react';
+import {
+  getDevClockSkewState,
+  setSimulatedClockSkewSec,
+  SIMULATED_CLOCK_SKEW_SEC,
+} from './dev-clock-skew';
 import styles from './dev-panel.module.css';
 
 /** The marker that `scripts/check-dev-panel.ts` looks for in a production build (it must not be there). */
@@ -12,6 +17,8 @@ const HIDDEN_MS = 30_000;
 /** The controls and the live stores of the developer panel. */
 export function DevControlsView({ core, dev }: { core: FieldCore; dev: DevControls }) {
   const state = useStore(dev.state);
+  const clockSkew = useStore(getDevClockSkewState());
+  const clockSkewed = clockSkew.skewSec !== null;
   const stores = {
     session: useStore(core.stores.session),
     incidents: useStore(core.stores.incidents),
@@ -45,6 +52,13 @@ export function DevControlsView({ core, dev }: { core: FieldCore; dev: DevContro
         </button>
         <button type="button" disabled={state.hidden} onClick={() => dev.simulateHidden(HIDDEN_MS)}>
           Hide the page for 30 s
+        </button>
+        <button
+          type="button"
+          aria-pressed={clockSkewed}
+          onClick={() => setSimulatedClockSkewSec(clockSkewed ? null : SIMULATED_CLOCK_SKEW_SEC)}
+        >
+          {clockSkewed ? 'Clear clock skew' : 'Simulate clock skew (+2 min)'}
         </button>
         {SPEEDS.map((speed) => (
           <button

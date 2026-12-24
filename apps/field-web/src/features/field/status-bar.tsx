@@ -100,7 +100,7 @@ export function FieldStatusBar() {
       ) : null}
       {readiness.clockSkewSec !== null ? (
         <StatusChip
-          className={styles.chip}
+          className={`${styles.chip} ${styles.clock}`}
           label={t('field-ui:field.chips.clock')}
           value={
             readiness.clockSkewSec > 0
