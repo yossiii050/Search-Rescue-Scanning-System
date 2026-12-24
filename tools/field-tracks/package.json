@@ -1,0 +1,10 @@
+{
+  "name": "@sar/field-tracks",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Converter of spike reports into replay tracks for the field web app (S8-15).",
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  }
+}
