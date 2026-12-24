@@ -10,6 +10,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { core as appCore } from './default-core';
+import { isTeamLeader } from './selectors';
 import type { ReadableStore } from './store';
 import type {
   CollectionSnapshot,
@@ -22,6 +23,7 @@ import type {
   ParticipationSnapshot,
   ReadinessSnapshot,
   SessionSnapshot,
+  TeamAlertsSnapshot,
 } from './types';
 
 const CoreContext = createContext<FieldCore>(appCore);
@@ -51,3 +53,7 @@ export const useOutbox = (): OutboxSnapshot => useStore(useCore().stores.outbox)
 export const useDownlink = (): DownlinkSnapshot => useStore(useCore().stores.downlink);
 export const useMapData = (): MapDataSnapshot => useStore(useCore().stores.mapData);
 export const useReadiness = (): ReadinessSnapshot => useStore(useCore().stores.readiness);
+/** Team Leader alert copies (S9-12): show them only when `useIsTeamLeader()` is true. */
+export const useTeamAlerts = (): TeamAlertsSnapshot => useStore(useCore().stores.teamAlerts);
+/** `isTeamLeader(useParticipation())`: gates the read-only Team Leader screens (OQ-178). */
+export const useIsTeamLeader = (): boolean => isTeamLeader(useParticipation());
