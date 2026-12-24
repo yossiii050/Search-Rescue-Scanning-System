@@ -6,7 +6,7 @@ import { createStore, type ReadableStore, readOnly } from './store';
  * Clock skew warning (S9-07, Sprint 9 D4, OQ-158, ICD-001 v0.5 §5). The server rejects a report more than 60 s in its
  * future (`report.future-time`) and the phone cannot tell which clock is wrong, so the app compares server times with
  * the device clock and warns above 30 s. Server times come from the contract fields `serverTime` of `BatchResult`
- * (ICD-001 §2.4) and of the `subscribeParticipation` result (§4.4), and from the HTTP `Date` header of any API answer
+ * (ICD-001 §2.4; not of a repeated batch, OQ-200) and of the `subscribeParticipation` result (§4.4), and from the HTTP `Date` header of any API answer
  * (`/v1/me` at sign-in, the downlink) when the browser can read it (same origin; the edge gateway does not expose
  * `Date` cross-origin). No contract field is added. Without any server time the skew is unknown, and unknown is not
  * a skew: no warning.

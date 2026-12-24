@@ -5,6 +5,8 @@ import type { LocationBatch } from '@sar/contracts';
 import { contractCheckedGateway } from '../../test/contracts';
 import type { FieldBatchResult, FieldGateway } from '../gateway/field-gateway';
 import { GatewayError, NetworkError } from '../gateway/field-gateway';
+import { createClockSkewMonitor } from '../clock-skew';
+import { HttpFieldGateway } from '../gateway/http-field-gateway';
 import { demoFixture } from '../fixture/demo-fixture';
 import { IndexedDbStorage } from '../platform/indexeddb-storage';
 import type { Clock } from '../platform/clock';
@@ -219,5 +221,135 @@ describe('durable telemetry buffer (S8-04)', () => {
     });
     expect(uplink.count).toBe(0);
     expect(await store.entries('telemetry.report.')).toHaveLength(0);
+  });
+});
+
+// S10-04: a repeated `batchId` returns the stored result with its old `serverTime` (ICD-001 §2.3 rule 4).
+describe('no false clock warning from a repeated batch', () => {
+  const MINUTES_2 = 120_000;
+
+  /** An edge that answers each batch with the result stored at `serverNow`; the first answers can be lost. */
+  function edge(serverNow: number, lost: number) {
+    const stored = new Map<string, FieldBatchResult>();
+    let toLose = lost;
+    return async (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = new Request(input, init);
+      const batch = (await request.json()) as LocationBatch;
+      if (!stored.has(batch.batchId))
+        stored.set(batch.batchId, {
+          ...result(batch),
+          serverTime: new Date(serverNow).toISOString(),
+        });
+      if (toLose-- > 0) throw new TypeError('answer lost');
+      return Response.json(stored.get(batch.batchId));
+    };
+  }
+
+  function setup(serverNow: number, lost: number) {
+    const store = storage();
+    const clock = clockAt(baseTime);
+    const monitor = createClockSkewMonitor(clock.clock);
+    const gateway = new HttpFieldGateway({
+      baseUrl: 'https://edge.test/',
+      getAccessToken: async () => 'field-token',
+      fetch: edge(serverNow, lost),
+      clockSkew: monitor,
+    });
+    const open = async () => {
+      const uplink = setupUplink(store, gateway, clock.clock);
+      await uplink.init();
+      return uplink;
+    };
+    return { clock, monitor, open };
+  }
+
+  test('a lost answer retried 2 minutes later shows no warning', async () => {
+    const { clock, monitor, open } = setup(baseTime, 1);
+    const uplink = await open();
+    await uplink.add(PARTICIPATION_ID, sample(baseTime));
+    expect(await uplink.flush()).toBe('retry');
+    clock.setNow(baseTime + MINUTES_2);
+    expect(await uplink.flush()).toBe('sent');
+    expect(monitor.state.getSnapshot().skewSec).toBeNull();
+  });
+
+  test('the same after an app reload', async () => {
+    const { clock, monitor, open } = setup(baseTime, 1);
+    const first = await open();
+    await first.add(PARTICIPATION_ID, sample(baseTime));
+    expect(await first.flush()).toBe('retry');
+    clock.setNow(baseTime + MINUTES_2);
+    const reloaded = await open();
+    expect(await reloaded.flush()).toBe('sent');
+    expect(monitor.state.getSnapshot().skewSec).toBeNull();
+  });
+
+  test('a first upload with a real skew still warns', async () => {
+    const { monitor, open } = setup(baseTime - 45_000, 0);
+    const uplink = await open();
+    await uplink.add(PARTICIPATION_ID, sample(baseTime));
+    expect(await uplink.flush()).toBe('sent');
+    expect(monitor.state.getSnapshot().skewSec).toBe(45);
+  });
+
+  test('a replayed answer does not clear a correct warning', async () => {
+    const { monitor, open } = setup(baseTime, 1);
+    const uplink = await open();
+    await uplink.add(PARTICIPATION_ID, sample(baseTime));
+    expect(await uplink.flush()).toBe('retry');
+    monitor.observe(baseTime - 90_000);
+    expect(await uplink.flush()).toBe('sent');
+    expect(monitor.state.getSnapshot().skewSec).toBe(90);
+  });
+
+  test('a pending batch stored without the mark counts as sent', async () => {
+    const store = storage();
+    const report = {
+      seq: 0,
+      deviceTime: new Date(baseTime).toISOString(),
+      lat: 32,
+      lon: 35,
+      horizontalAccuracyM: 5,
+      positionSource: 'gnss',
+    } as const;
+    await store.setMany([
+      { key: 'telemetry.report.0', value: { participationId: PARTICIPATION_ID, report } },
+      {
+        key: 'telemetry.pendingBatch',
+        value: {
+          batchId: '00000000-0000-4000-8000-0000000000ff',
+          participationId: PARTICIPATION_ID,
+          reports: [report],
+        },
+      },
+    ]);
+    const seen: (boolean | undefined)[] = [];
+    const gateway = {
+      uploadBatch: async (batch: LocationBatch, options?: { repeated?: boolean }) => {
+        seen.push(options?.repeated);
+        return result(batch);
+      },
+    } as unknown as FieldGateway;
+    const uplink = setupUplink(store, gateway, clockAt(baseTime).clock);
+    await uplink.init();
+    expect(await uplink.flush()).toBe('sent');
+    expect(seen).toEqual([true]);
+  });
+
+  test('the new batchId after batch.id-conflict counts as a first upload', async () => {
+    const seen: (boolean | undefined)[] = [];
+    const gateway = {
+      uploadBatch: async (batch: LocationBatch, options?: { repeated?: boolean }) => {
+        seen.push(options?.repeated);
+        if (seen.length === 1) throw new GatewayError(409, 'batch.id-conflict', {});
+        return result(batch);
+      },
+    } as unknown as FieldGateway;
+    const uplink = setupUplink(storage(), gateway, clockAt(baseTime).clock);
+    await uplink.init();
+    await uplink.add(PARTICIPATION_ID, sample(baseTime));
+    expect(await uplink.flush()).toBe('retry');
+    expect(await uplink.flush()).toBe('sent');
+    expect(seen).toEqual([false, false]);
   });
 });

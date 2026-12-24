@@ -83,9 +83,9 @@ export function contractCheckedGateway(inner: FieldGateway): {
     issues.push(...check(contract, data));
   };
   const gateway: FieldGateway = {
-    async uploadBatch(batch) {
+    async uploadBatch(batch, options) {
       out('LocationBatch', batch);
-      const result = await inner.uploadBatch(batch);
+      const result = await inner.uploadBatch(batch, options);
       inbound('BatchResult', { ...result, downlink: { ...result.downlink, messages: [] } });
       issues.push(...checkDownlink(result.downlink, log));
       return result;
