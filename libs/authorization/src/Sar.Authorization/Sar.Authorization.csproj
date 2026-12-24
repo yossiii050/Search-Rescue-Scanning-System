@@ -2,6 +2,7 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
+    <PackageReference Include="Microsoft.Bcl.Cryptography" />
     <PackageReference Include="Npgsql" />
     <ProjectReference Include="..\..\..\messaging\src\Sar.Messaging\Sar.Messaging.csproj" />
     <ProjectReference Include="..\..\..\hosting\src\Sar.Hosting\Sar.Hosting.csproj" />
