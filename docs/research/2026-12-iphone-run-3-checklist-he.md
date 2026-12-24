@@ -21,7 +21,7 @@
 2. **Tailscale** רץ במחשב ובאייפון, באותה רשת. `tailscale status` מראה את שניהם. `tailscale serve status` מראה את הפורטים 443, 8443, 8446, ובכל אחד "(tailnet only)". לא להשתמש ב-`tailscale funnel` אף פעם.
 3. **הרצת המערכת ונתוני הדגמה.** עוקבים אחרי [מדריך M2](../runbooks/field-web-demo.md), חלק "M2 live demo", שלבים 1 עד 3.
    - בתיקיית השורש: `npm run field-demo-setup`. הפקודה גם בודקת את השעון (עוצרת אם ההפרש גדול מ-30 שניות), יוצרת את החשבונות ואת אירוע ההדגמה.
-   - לפני כל ניסוי שצריך אירוע נקי: `npm run field-demo-reset`.
+   - לפני כל ניסוי שצריך אירוע נקי: `npm run field-demo-reset` (סוגר את האירוע הקיים) ואחריה `npm run field-demo-setup` (פותח אירוע חדש). משתמשים בכתובת ה-C2 החדשה שמודפסת, ומצטרפים שוב בטלפון.
 4. **שרת האפליקציה:** ב-Git Bash, בתיקיית השורש: `scripts/field-serve.sh --live`. הסקריפט מדפיס את הכתובת של האייפון `https://<host>:8446/`.
 5. **C2 במחשב:** פותחים בדפדפן `https://<host>/` ונכנסים עם המשתמש `field-demo-c2` (מפקד אירוע; הסיסמה בקובץ `%LOCALAPPDATA%\SAR\field-demo-c2-password.txt`). פותחים את האירוע "Sprint 8 live field demo" (הכתובת מודפסת בהכנה).
 6. **באייפון:**
