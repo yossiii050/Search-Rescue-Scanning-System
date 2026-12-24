@@ -32,6 +32,7 @@ Format: Context, Options, Decision, Consequences, Status. One file per decision:
 | [0024](0024-teams-and-tasking-model.md) | Teams and tasking model | Proposed (architect on PO delegation) | 2026-11-28 |
 | [0025](0025-alerts-and-priority-channel.md) | Alerts, priority channel, and field delivery (closes DD-4b) | Proposed (architect on PO delegation) | 2026-12-03 |
 | [0026](0026-interim-web-field-client.md) | Interim web field client (`apps/field-web`), foreground only | Accepted (amended 2026-12-07) | 2026-12-07 |
+| [0027](0027-coverage-warm-up-fix-filter.md) | Coverage warm-up fix filter (proposal for OQ-063; would amend ADR-0018 rules 2 and 8) | Proposed (pending Run 3 data and PO acceptance) | 2026-12-10 |
 
 ## Deferred Decisions
 
