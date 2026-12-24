@@ -5,6 +5,7 @@ import { CheckedOutScreen } from '../features/checkout';
 import { DisconnectedScreen } from '../features/messages';
 import { ReadinessScreen } from '../features/readiness';
 import { FieldScreen } from '../features/field';
+import { TeamAlertsScreen, TeamScreen } from '../features/team';
 import { AppFrame } from './app-frame';
 import { DevCoreProvider } from './dev/dev-core-provider';
 import { PlaceholderScreen } from './placeholder-screen';
@@ -51,6 +52,8 @@ export function AppRoutes() {
             element={SCREEN_ELEMENTS[screen.id] ?? <PlaceholderScreen id={screen.id} />}
           />
         ))}
+        <Route path="/team" element={<TeamScreen />} />
+        <Route path="/team/alerts" element={<TeamAlertsScreen />} />
         {DevPanel && (
           <Route
             path="/__dev"

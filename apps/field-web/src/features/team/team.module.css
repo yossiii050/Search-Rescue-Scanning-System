@@ -1,0 +1,278 @@
+/* Team Leader read-only screens (S9-12, docs/design/team-leader-field-actions.md §4). */
+
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding-block: var(--space-4);
+}
+
+.head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--font-size-title);
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.leaderChip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-block: var(--space-1);
+  padding-inline: var(--space-3);
+  border: 1px solid var(--line-2);
+  background: var(--color-surface-raised);
+  color: var(--color-accent);
+  font-size: var(--font-size-label);
+  font-weight: 600;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.sectionTitle {
+  margin: 0;
+}
+
+.alertList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.alertInner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-inline-start: var(--space-3);
+  border-inline-start: 3px solid var(--line-2);
+}
+
+.toneCritical {
+  border-inline-start-color: var(--status-critical);
+}
+
+.toneWarn {
+  border-inline-start-color: var(--status-warn);
+}
+
+.toneNeutral {
+  border-inline-start-color: var(--line-2);
+}
+
+.alertResolved {
+  border-inline-start-color: var(--line);
+}
+
+.alertTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.alertType {
+  margin: 0;
+  font-size: var(--font-size-body);
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.levelBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: none;
+  font-size: var(--font-size-small);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.levelCritical {
+  color: var(--status-critical);
+}
+
+.levelWarn {
+  color: var(--status-warn);
+}
+
+.levelNeutral {
+  color: var(--color-text-muted);
+}
+
+.metaRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  font-size: var(--font-size-label);
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.metaItem {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.statusRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  padding-block-start: var(--space-1);
+  border-block-start: 1px solid var(--line);
+  font-size: var(--font-size-small);
+}
+
+.stateTag {
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.stateOpen {
+  color: var(--color-text);
+}
+
+.ackBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--status-ok);
+  font-weight: 600;
+}
+
+.emptyText {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-label);
+}
+
+.unavailableNote {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.assignmentBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.assignmentHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.taskName {
+  margin: 0;
+  font-size: var(--font-size-body);
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.assignmentState {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: none;
+  font-size: var(--font-size-small);
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.assignmentStateOk {
+  color: var(--status-ok);
+}
+
+.assignmentStateWarn {
+  color: var(--status-warn);
+}
+
+.assignmentMeta {
+  margin: 0;
+  font-size: var(--font-size-label);
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.assignmentInstructions {
+  margin: 0;
+  font-size: var(--font-size-label);
+  color: var(--color-text);
+}
+
+.assignmentNote {
+  margin: 0;
+  padding-block-start: var(--space-2);
+  border-block-start: 1px solid var(--line);
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+}
+
+.offeredNotice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  padding-inline-start: var(--space-3);
+  border-inline-start: 3px solid var(--status-warn);
+  font-size: var(--font-size-label);
+  color: var(--status-warn);
+}
+
+.offeredIcon {
+  flex: none;
+  margin-block-start: 2px;
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-block-start: auto;
+  padding-block-end: var(--space-4);
+}
+
+/* Persistent red strip on the field screen while an open critical copy exists (ADR-0025 rule 13). */
+.strip {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  inline-size: 100%;
+  min-block-size: var(--touch-min);
+  margin: 0;
+  padding-block: var(--space-2);
+  padding-inline: var(--space-3);
+  border: none;
+  background: var(--color-sos);
+  color: var(--color-on-sos);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-label);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: start;
+  cursor: pointer;
+}
+
+.strip:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
