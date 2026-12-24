@@ -301,4 +301,55 @@ describe('no false clock warning from a repeated batch', () => {
     expect(await uplink.flush()).toBe('sent');
     expect(monitor.state.getSnapshot().skewSec).toBe(90);
   });
+
+  test('a pending batch stored without the mark counts as sent', async () => {
+    const store = storage();
+    const report = {
+      seq: 0,
+      deviceTime: new Date(baseTime).toISOString(),
+      lat: 32,
+      lon: 35,
+      horizontalAccuracyM: 5,
+      positionSource: 'gnss',
+    } as const;
+    await store.setMany([
+      { key: 'telemetry.report.0', value: { participationId: PARTICIPATION_ID, report } },
+      {
+        key: 'telemetry.pendingBatch',
+        value: {
+          batchId: '00000000-0000-4000-8000-0000000000ff',
+          participationId: PARTICIPATION_ID,
+          reports: [report],
+        },
+      },
+    ]);
+    const seen: (boolean | undefined)[] = [];
+    const gateway = {
+      uploadBatch: async (batch: LocationBatch, options?: { repeated?: boolean }) => {
+        seen.push(options?.repeated);
+        return result(batch);
+      },
+    } as unknown as FieldGateway;
+    const uplink = setupUplink(store, gateway, clockAt(baseTime).clock);
+    await uplink.init();
+    expect(await uplink.flush()).toBe('sent');
+    expect(seen).toEqual([true]);
+  });
+
+  test('the new batchId after batch.id-conflict counts as a first upload', async () => {
+    const seen: (boolean | undefined)[] = [];
+    const gateway = {
+      uploadBatch: async (batch: LocationBatch, options?: { repeated?: boolean }) => {
+        seen.push(options?.repeated);
+        if (seen.length === 1) throw new GatewayError(409, 'batch.id-conflict', {});
+        return result(batch);
+      },
+    } as unknown as FieldGateway;
+    const uplink = setupUplink(storage(), gateway, clockAt(baseTime).clock);
+    await uplink.init();
+    await uplink.add(PARTICIPATION_ID, sample(baseTime));
+    expect(await uplink.flush()).toBe('retry');
+    expect(await uplink.flush()).toBe('sent');
+    expect(seen).toEqual([false, false]);
+  });
 });
