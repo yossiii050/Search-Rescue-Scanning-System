@@ -1,0 +1,52 @@
+name: e2e-field-web
+
+# The field-web Playwright specs that assert behavior, on WebKit with the iPhone profile, against the Vite dev server and
+# the loopback fixture (S10-05). The screenshot specs stay manual.
+on:
+  pull_request:
+    paths:
+      - 'apps/field-web/**'
+      - 'packages/**'
+      - 'contracts/**'
+      - 'package-lock.json'
+      - '.nvmrc'
+      - '.github/workflows/e2e-field-web.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'apps/field-web/**'
+      - 'packages/**'
+      - 'contracts/**'
+      - 'package-lock.json'
+      - '.nvmrc'
+      - '.github/workflows/e2e-field-web.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  field-web:
+    name: Field web on WebKit
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build:contracts -w @sar/field-web
+      - name: Install WebKit
+        run: npx playwright install --with-deps webkit
+        working-directory: apps/field-web
+      - name: Field flow and touch targets
+        run: npx playwright test --config e2e/playwright.config.ts field-flow touch-targets
+        working-directory: apps/field-web
+      - name: Keep the traces of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: field-web-e2e-results
+          path: apps/field-web/e2e/.results
+          include-hidden-files: true

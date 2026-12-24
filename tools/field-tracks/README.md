@@ -18,6 +18,8 @@ One `<session-name>.json` file is written per `coverageLab` session that has `ra
 
 ## Tests
 
+The folder is the npm workspace `@sar/field-tracks`, so `npm test` at the root (and CI) runs them.
+
 ```bash
-cd tools/field-tracks && node --test
+npm test -w @sar/field-tracks
 ```
