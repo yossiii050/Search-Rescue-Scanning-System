@@ -10,6 +10,9 @@
     <PackageVersion Include="OpenTelemetry.Instrumentation.Http" Version="1.21.0" />
     <PackageVersion Include="OpenTelemetry.Instrumentation.Runtime" Version="1.21.0" />
     <PackageVersion Include="Microsoft.Extensions.Options" Version="10.0.15" />
+    <!-- Security pin (S10-01, GHSA-jhxf-6qff-p2jg): Microsoft.IdentityModel.Tokens, brought by JwtBearer, asks for the vulnerable 10.0.2.
+         Each project that references JwtBearer also references this package. Remove both when JwtBearer brings 10.0.16 or later. -->
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <!-- Messaging (ADR-0003) -->
     <PackageVersion Include="NATS.Net" Version="3.4.1" />
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.15" />
