@@ -540,6 +540,8 @@ describe('readiness (inputs of the readiness check)', () => {
       soundEnabled: false,
       batteryLevel: null,
       appKeepOpenAcknowledged: false,
+      // No server time seen yet: no clock warning (S9-07).
+      clockSkewSec: null,
     });
     expect(await core.enableLocation()).toEqual({ ok: true });
     await advance(2000);

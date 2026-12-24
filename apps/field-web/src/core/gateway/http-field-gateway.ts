@@ -17,6 +17,7 @@ import type {
   PriorityEvent,
   PriorityEventResult,
 } from '@sar/contracts';
+import type { ClockSkewMonitor } from '../clock-skew';
 import type { ParticipationState } from '../codes';
 import {
   type ChangeStateRequest,
@@ -49,6 +50,8 @@ export interface HttpFieldGatewayOptions {
   fetch?: FetchLike;
   /** A request without an answer after this long counts as a network failure and is retried (default 30 s). */
   requestTimeoutMs?: number;
+  /** Reads `BatchResult.serverTime` of every upload for the clock skew warning (S9-07, ICD-001 §2.4, §5). */
+  clockSkew?: Pick<ClockSkewMonitor, 'observeRequest'>;
 }
 
 const DEFAULT_TIMEOUT_MS = 30_000;
@@ -167,6 +170,7 @@ export class HttpFieldGateway implements FieldGateway {
   private readonly telemetry: TelemetryApiClient;
   private readonly operations: OperationsApiClient;
   private readonly timeoutMs: number;
+  private readonly clockSkew: HttpFieldGatewayOptions['clockSkew'];
 
   constructor(options: HttpFieldGatewayOptions) {
     const config: ApiClientConfig = {
@@ -177,16 +181,21 @@ export class HttpFieldGateway implements FieldGateway {
     this.telemetry = createTelemetryClient(config);
     this.operations = createOperationsClient(config);
     this.timeoutMs = options.requestTimeoutMs ?? DEFAULT_TIMEOUT_MS;
+    this.clockSkew = options.clockSkew;
   }
 
   // ---- ICD-001 ------------------------------------------------------------------------------------------------
 
   uploadBatch(batch: LocationBatch): Promise<FieldBatchResult> {
     // The downlink may carry types newer than the contract (OQ-061): `FieldBatchResult` reads them as such.
-    return this.call(
-      (signal) =>
-        this.telemetry.uploadLocationBatch(batch, { signal }) as Promise<FieldBatchResult>,
-    );
+    const upload = () =>
+      this.call(
+        (signal) =>
+          this.telemetry.uploadLocationBatch(batch, { signal }) as Promise<FieldBatchResult>,
+      );
+    return this.clockSkew
+      ? this.clockSkew.observeRequest(upload, (result) => result.serverTime)
+      : upload();
   }
 
   sendPriorityEvent(event: PriorityEvent): Promise<PriorityEventResult> {

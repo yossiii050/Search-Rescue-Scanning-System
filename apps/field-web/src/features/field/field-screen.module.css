@@ -100,6 +100,10 @@
   margin-block-start: var(--space-2);
 }
 
+.teamEntry {
+  margin-block-start: var(--space-2);
+}
+
 /* The SOS button floats above the collapsed dock (§4.4). */
 .sos {
   --sos-offset: calc(var(--sheet-size, 240px) - var(--safe-bottom) + var(--space-3));

@@ -42,15 +42,29 @@ export type {
   SessionSnapshot,
   SessionUser,
   TakeoverMessage,
+  TeamAlertCopy,
+  TeamAlertsSnapshot,
   ToastMessage,
 } from './types';
 
 // Derived values and product switches.
-export { liveScanningMs } from './selectors';
+export {
+  COMPASS_POINTS,
+  compassPoint,
+  isTeamLeader,
+  liveScanningMs,
+  teamAlertAgeMs,
+  teamAlertPlace,
+  type CompassPoint,
+  type TeamAlertPlace,
+} from './selectors';
 export { FIELD_FLAGS } from './flags';
 
 // Codes shown by the field (looked up in `field-codes`).
 export {
+  ALERT_LEVELS,
+  ALERT_STATES,
+  ALERT_TYPES,
   BROADCAST_TEMPLATE_CODES,
   COLLECTION_MODES,
   COLLECTION_STATES,
@@ -91,6 +105,13 @@ export {
 } from './gateway/field-gateway';
 export { LoopbackFieldGateway, type LoopbackState } from './gateway/loopback-gateway';
 
+// The clock skew warning (S9-07, OQ-158): the monitor a caller may pass to the factories.
+export {
+  createClockSkewMonitor,
+  type ClockSkewMonitor,
+  type ClockSkewSnapshot,
+} from './clock-skew';
+
 // The field fixture and the platform adapters a caller may pass to the factories.
 export {
   FixtureError,
@@ -98,7 +119,7 @@ export {
   type FieldFixture,
   type FixtureEvent,
 } from './fixture/field-fixture';
-export { demoFixture } from './fixture/demo-fixture';
+export { demoFixture, teamLeaderFixture } from './fixture/demo-fixture';
 export { createScaledClock, systemClock, type Clock, type ScaledClock } from './platform/clock';
 export { createSettableSignal, type BooleanSignal, type SettableSignal } from './platform/signals';
 export {

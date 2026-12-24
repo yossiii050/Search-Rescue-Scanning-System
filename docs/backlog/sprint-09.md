@@ -101,6 +101,25 @@ S6-11 (#234), S6-10 (#215), S5-00 (#172), S3-17 (#104): scope and AC as in their
 
 Run rules: as Sprint 8 §8.1, with one change (D2): CI must be green before the Product Owner merges. Merge order: S9-01 first (alone), then the rest.
 
+This run used GitHub Copilot instead of Codex for the Codex lane (orchestrator decision, 2026-12-09); Copilot takes the Codex rows of the ownership table.
+
+### 5.1 File ownership (Sprint 9)
+
+As Sprint 8 §8; two writers never touch the same file. Copilot takes the Codex rows.
+
+| Path | Writer |
+|---|---|
+| `apps/field-web/src/core/**`, `apps/field-web/fixtures/**` (except `fixtures/tracks/**`), `apps/field-web/` root config files (`package.json`, `vite.config.ts`, `tsconfig.json`, lint configs, `public/manifest.webmanifest`, `public/sw.js`) | Claude Code |
+| `apps/field-web/knip.json`, root `.prettierignore` (field-web entries only) | Antigravity |
+| `apps/field-web/src/app/**`, `src/ui/**`, `src/map/**`, `src/features/**`, `apps/field-web/e2e/**`, `public/icons/**` | Antigravity |
+| `apps/c2-web/src/features/live-feed/**` (including `hub-feed.ts`, changed in Sprint 8, OQ-156) | Claude Code |
+| `packages/i18n/locales/*/field-codes.json` | Claude Code |
+| `packages/i18n/locales/*/field-ui.json` | Antigravity |
+| `deploy/**`, `scripts/**`, `docs/runbooks/**`, `docs/conventions/field-web.md`, `docs/research/**` | Claude Code |
+| `services/**`, `edge-gateway/**`, `contracts/**`, `packages/contracts/**`, `packages/api-client/**`, `libs/**`, `tests/**`, `tools/demo/**` | Claude Code |
+| `tools/field-tracks/**`, `apps/field-web/fixtures/tracks/**` | Copilot |
+| `docs/open-questions.md` | All, append only: Claude Code OQ-160 to OQ-179, Antigravity OQ-180 to OQ-189, Copilot OQ-190 to OQ-199 |
+
 ## 6. Decisions Needed from the Product Owner
 
 1. OQ-095: keep or remove the EXERCISE strip (versus FR-217). 2. OQ-096: confirm the visual direction (baseline B). 3. OQ-157: confirm the 5-minute clock tolerance. 4. OQ-158: confirm the warning and runbook approach (D4). 5. OQ-063: confirm the `coverage`-only approach after Run 3. 6. Time for the iPhone Run 3 (S9-09).

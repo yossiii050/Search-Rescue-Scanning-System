@@ -5,7 +5,9 @@ import { CheckedOutScreen } from '../features/checkout';
 import { DisconnectedScreen } from '../features/messages';
 import { ReadinessScreen } from '../features/readiness';
 import { FieldScreen } from '../features/field';
+import { TeamAlertsScreen, TeamScreen } from '../features/team';
 import { AppFrame } from './app-frame';
+import { DevCoreProvider } from './dev/dev-core-provider';
 import { PlaceholderScreen } from './placeholder-screen';
 import { HOME_PATH, SCREENS, type ScreenId } from './screens';
 
@@ -39,7 +41,7 @@ const SCREEN_ELEMENTS: Partial<Record<ScreenId, ReactElement>> = {
 
 /** The routes of every screen of the field app (the router itself is created by the caller). */
 export function AppRoutes() {
-  return (
+  const routes = (
     <Routes>
       <Route element={<AppFrame />}>
         <Route index element={<Navigate to={HOME_PATH} replace />} />
@@ -50,6 +52,8 @@ export function AppRoutes() {
             element={SCREEN_ELEMENTS[screen.id] ?? <PlaceholderScreen id={screen.id} />}
           />
         ))}
+        <Route path="/team" element={<TeamScreen />} />
+        <Route path="/team/alerts" element={<TeamAlertsScreen />} />
         {DevPanel && (
           <Route
             path="/__dev"
@@ -86,4 +90,5 @@ export function AppRoutes() {
       </Route>
     </Routes>
   );
+  return import.meta.env.DEV ? <DevCoreProvider>{routes}</DevCoreProvider> : routes;
 }

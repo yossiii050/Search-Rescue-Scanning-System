@@ -34,7 +34,7 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
     }
 
     public const string EventType = "sar.operations.participation-upserted.v1";
-    private const string IncidentCommander = "incident-commander";
+    private const string CommanderAppointment = "incident-commander";
     private const string TrainedLevel = "trained";
     private const string CasualLevel = "casual";
     /// <summary>The data notice time is the device clock (ICD-004 §1.21); a phone a little ahead of the server must still be able to join (OQ-157).</summary>
@@ -208,15 +208,15 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
         var appointments = request.Appointments?.Distinct(StringComparer.Ordinal).ToList() ?? [];
         if (string.IsNullOrEmpty(name) || name.Length > 100 || !TrustLevels.Contains(trustLevel, StringComparer.Ordinal)
             || qualifications.Count > 20 || qualifications.Any(q => string.IsNullOrEmpty(q) || q.Length > 64)
-            || appointments.Any(a => !string.Equals(a, IncidentCommander, StringComparison.Ordinal))
+            || appointments.Any(a => !string.Equals(a, CommanderAppointment, StringComparison.Ordinal))
             || request.BatteryPctAtJoin is < 0 or > 100)
         {
             return ParticipationResult.Rejected(400, IncidentReasonCodes.SchemaInvalid);
         }
 
         // ADR-0025 rule 19: at most one live Incident Commander per incident.
-        if (appointments.Contains(IncidentCommander, StringComparer.Ordinal)
-            && await db.Participations.AsNoTracking().AnyAsync(p => p.IncidentId == incidentId && p.Appointments.Contains(IncidentCommander) && !TerminalStates.Contains(p.State), cancellationToken).ConfigureAwait(false))
+        if (appointments.Contains(CommanderAppointment, StringComparer.Ordinal)
+            && await db.Participations.AsNoTracking().AnyAsync(p => p.IncidentId == incidentId && p.Appointments.Contains(CommanderAppointment) && !TerminalStates.Contains(p.State), cancellationToken).ConfigureAwait(false))
         {
             return ParticipationResult.Rejected(409, ParticipationReasonCodes.AppointmentTaken);
         }
@@ -256,7 +256,7 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
                 return ParticipationResult.Ok(ToParticipation(winner));
             }
 
-            // No row with this request id: a concurrent request took the incident-commander appointment (ADR-0025 rule 19).
+            // No row with this request id: a concurrent request took the Incident Commander appointment (ADR-0025 rule 19).
             if (error.InnerException is PostgresException { ConstraintName: "ux_participations_incident_commander" })
             {
                 return ParticipationResult.Rejected(409, ParticipationReasonCodes.AppointmentTaken);

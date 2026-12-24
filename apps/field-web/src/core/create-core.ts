@@ -1,4 +1,5 @@
 import type { DownlinkConfig, PriorityEvent } from '@sar/contracts';
+import { type ClockSkewMonitor, createClockSkewMonitor } from './clock-skew';
 import type { CollectionMode, CollectionState, CriticalActionType, TaskOutcome } from './codes';
 import { CRITICAL_ACTION_TYPES } from './codes';
 import { DownlinkProcessor } from './engine/downlink';
@@ -75,6 +76,12 @@ export interface CreateCoreOptions {
   session?: SessionProvider;
   /** The field hub (ICD-001 §4.4): a push wakes a downlink pull for the current participation. */
   downlinkPush?: DownlinkPush;
+  /**
+   * The clock skew seen in the server answers (S9-07, OQ-158): the readiness check and the status bar show it. Fed by
+   * the HTTP gateway and the hub (`serverTime`) and by the `fetch` the composition root wraps (`Date`); default: one
+   * that is never fed (loopback, tests), so no warning.
+   */
+  clockSkew?: ClockSkewMonitor;
   appVersion?: string;
   newId?: () => string;
   random?: () => number;
@@ -187,6 +194,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
   const mapData = createStore<MapDataSnapshot>(emptyMap());
   let keepOpenAcknowledged = false;
   let soundEnabled = false;
+  const clockSkew = options.clockSkew ?? createClockSkewMonitor(systemClock);
   const readinessNow = (): ReadinessSnapshot => {
     const c = collection.getSnapshot();
     return {
@@ -203,6 +211,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
       soundEnabled,
       batteryLevel: device.battery.get(),
       appKeepOpenAcknowledged: keepOpenAcknowledged,
+      clockSkewSec: clockSkew.state.getSnapshot().skewSec,
     };
   };
   const readiness = createStore<ReadinessSnapshot>(readinessNow());
@@ -841,6 +850,8 @@ export function createCore(options: CreateCoreOptions): FieldCore {
   async function endParticipation(): Promise<void> {
     stopSync();
     stopLocation();
+    // FR-1012, S9-12 AC 5: no Team Leader alert copy stays, in memory or stored, on either check-out path.
+    await downlink.endTeamAlerts();
     await outbox.clearDelivered();
     lastReportAt = Number.NEGATIVE_INFINITY;
     startNewSegment = true;
@@ -1048,6 +1059,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
       link: readOnly(link),
       outbox: readOnly(outbox.store),
       downlink: readOnly(downlink.store),
+      teamAlerts: readOnly(downlink.teamAlertsStore),
       mapData: readOnly(mapData),
       readiness: readOnly(readiness),
     },
@@ -1354,6 +1366,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     device.wakeLock.subscribe(refreshReadiness),
     device.standalone.subscribe(refreshReadiness),
     device.battery.subscribe(refreshReadiness),
+    clockSkew.state.subscribe(refreshReadiness),
   ];
 
   const push = options.downlinkPush;
