@@ -118,7 +118,8 @@ async function adminToken() {
   return (await response.json()).access_token;
 }
 
-async function admin(method, path, body) {
+/** A call of the Keycloak admin API of realm `sar` (development admin account). */
+export async function admin(method, path, body) {
   const token = await adminToken();
   return fetch(`${keycloakUrl}/auth/admin/realms/sar${path}`, {
     method,
