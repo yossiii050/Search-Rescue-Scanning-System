@@ -44,12 +44,12 @@
 
 | # | Decision | Why |
 |---|---|---|
-| D1 (planner) | S10-01 is alone in front. No other PR that touches .NET merges before it. | Until restore works, CI proves nothing about .NET. |
+| D1 (planner) | S10-01 is alone in front. Other tasks may start at once, but nothing else merges before it: the `CI` workflow has no path filter, so its .NET job is red on every PR. | Until restore works, CI proves nothing about .NET. |
 | D2 (planner) | The two code findings of the PR #346 review are fixed right after S10-01, each with a test that fails without the fix. | They are defects on `main`, and one of them would spoil Run 3 (§10 of its checklist). |
 | D3 (planner) | Back to one branch and one PR per task, straight to `main`, with green CI (AGENTS.md workflow). No sprint integration branch and no stacked PRs. The temporary run rules of Sprints 6-UI, 7, and 8 do not apply. | In Sprint 9, CI first ran after 15 branches were merged. In Sprint 6-UI, stacked PRs lost S6U-14 and S6U-15. |
 | D4 (planner) | `NU1903` is fixed by a patched version, never by `NoWarn`, by turning off NuGet audit, or by lowering the audit level. | A suppressed high-severity advisory is a weakened check. |
 | D5 (planner) | Run 3 takes place after S10-01 to S10-04 are merged. | It must test the build we keep, with a clock warning that is right. |
-| D6 (planner) | OQ-095: the field app shows a small, permanent EXERCISE tag in the status area of every Exercise incident screen (S10-10). FR-217 stays as written. | The Product Owner disliked the strip, but FR-217 requires a prominent, persistent indication. A tag serves both; a real incident must never be mistaken for a drill, or the reverse. |
+| D6 (planner, to confirm: §6 row 1) | OQ-095: the Product Owner asked to remove the EXERCISE strip and marking from the field UI everywhere ("irrelevant"). FR-217 AC 1 requires a prominent, persistent indication, and FR-217 is unchanged. The plan follows FR-217 with a compact but prominent tag instead of the strip (S10-10), and S10-10 starts only after he confirms it. | A real incident must never be mistaken for a drill, or the reverse. The other choice is his amendment of FR-217. |
 | D7 (planner) | The new topic below the cut line is the native app spike (#14), not Team Leader commands. | Tracking with the screen locked is the largest unproven risk (AR-1, AR-2), and the web client cannot do it. Team Leader commands need an ICD-004 revision and FR-112 first (OQ-175 to OQ-178); they are the candidate for Sprint 11. |
 | D8 (planner) | The clock fix is made in the client only. ICD-001 stays unchanged; its unclear text is recorded as OQ-200. | ICD-001 §2.3 rule 4 requires a repeated `batchId` to return the original result, so the server is right. |
 
@@ -70,9 +70,10 @@ Resolve `Microsoft.Bcl.Cryptography` to a patched version everywhere. The first 
 - AC: 1. `dotnet restore` of every solution and every service Docker build passes with no `NU1903`. 2. `dotnet list package --vulnerable --include-transitive` lists no high or critical package. 3. No `NoWarn`, audit setting, or `TreatWarningsAsErrors` change (D4). 4. The PR lists every package whose resolved version changed.
 - Dependencies: none.
 
-**S10-02: Everything behind it green.** Owner: CI, `tests/e2e`, and the module of each failure.
+**S10-02: Everything behind it green.** Owner: CI, `tests/e2e`, and the module of each failure. Two parts: **(a)** green once, **(b)** stable and recorded.
 With restore working, read every job and run the three nightly workflows on the branch (`workflow_dispatch`). Fix the cause of each failure in its own PR. If a test seems wrong, stop and record an open question; never skip, disable, or weaken it.
-- AC: 1. Every CI job is green on `main`. 2. `e2e-incidents`, `e2e-security`, and `e2e-faults` each pass by dispatch, then in two scheduled nightly runs in a row. 3. A table in the issue lists each failure, its cause, and the PR that fixed it. 4. For S9-01 to S9-08, S9-11, and S9-12, the same issue names the evidence for each Sprint 9 AC, or says that it is not met.
+- AC of (a): 1. Every CI job is green on `main`. 2. `e2e-incidents`, `e2e-security`, and `e2e-faults` each pass by dispatch.
+- AC of (b): 3. The three pass in two scheduled nightly runs in a row. 4. A table in the issue lists each failure, its cause, and the PR that fixed it. 5. For S9-01 to S9-08, S9-11, and S9-12, the same issue names the evidence for each Sprint 9 AC, or says that it is not met.
 - Dependencies: S10-01.
 
 **S10-03: A later hole gets its own reorder window** (PR #346 review). Owner: `services/realtime-gateway`.
@@ -83,12 +84,13 @@ In `LiveFeedPipeline.cs`, the timer is armed for the first missing sequence. Whe
 **S10-04: No false clock warning from a repeated batch** (PR #346 review). Owner: `apps/field-web/src/core`.
 A retry with the same `batchId` returns the stored result, including its old `serverTime` (ICD-001 §2.3 rule 4). `ClockSkewMonitor` compares it with the clock now and warns about a skew that does not exist. Do not use `BatchResult.serverTime` when the batch was sent before; the `Date` header and the hub's `serverTime` stay valid sources (D8, OQ-200).
 - AC: 1. New test, failing before the fix: the first answer is lost, the same `batchId` is retried 2 minutes later, the stored result returns, and no warning shows. 2. The same holds when the retry happens after an app reload. 3. A first-time upload with a real skew above 30 s still warns. 4. A warning that is already correct is not cleared by a replayed answer. 5. No contract, ICD, or server change.
-- Dependencies: none (Node job); merged before S10-08.
+- Note: the pending batch has no "already sent" mark today. Store one before the first send, or AC 2 cannot hold.
+- Dependencies: none to start; merged before S10-08.
 
 **S10-05: Tests that never run in CI.** Owner: `tools/field-tracks`, `.github/workflows`, `apps/field-web/e2e`.
 (a) Make `tools/field-tracks` an npm workspace so that `convert.test.mjs` runs under `npm test` (OQ-190). (b) Run the field-web Playwright specs that assert behavior, `touch-targets.spec.ts` and `field-flow.spec.ts`, on WebKit in CI. The screenshot specs stay manual.
 - AC: 1. The CI log shows the converter tests and both Playwright specs. 2. Proof in the PR that each job can fail: a deliberate break on a throwaway commit turns it red, and the commit is then removed. 3. `npm ci` passes with the updated lock file. 4. OQ-190 is resolved.
-- Dependencies: none.
+- Dependencies: none to start.
 
 ### 4.2 Close the open ends
 
@@ -98,34 +100,36 @@ New branch from `main` with the content of `task/273-other-screens-transitions`.
 - Dependencies: S10-02.
 
 **S10-07: Housekeeping.** Owner: repo, `docs/`.
-Check #311 to #322 and #273 against `main`, AC by AC, and close those that are met. Give OQ-134, OQ-169, OQ-170, and OQ-180 a proper Status and Resolution column. Update the Run 3 checklist where it still says that S9-07 and S9-08 are not merged.
+Check #311 to #322 and #273 against `main`, AC by AC, and close those that are met. Give OQ-169, OQ-170, and OQ-180 their missing Status and Resolution cells.
 - AC: 1. Each closed issue has a comment with its evidence; an unmet AC stays open with a note. 2. Every open-question row has the seven columns filled correctly.
-- Dependencies: S10-02 for the evidence.
+- Dependencies: S10-02 (b) for the evidence.
 
 ### 4.3 Verified on the iPhone
 
 **S10-08: Device Run 3** (was S9-09). Owner: Product Owner, with Claude Code.
-Before the run, Claude Code walks through the setup of the runbook, so that no time is lost outside. The Product Owner follows the [checklist](../research/2026-12-iphone-run-3-checklist-he.md) (about 2 hours, outdoors). Claude Code writes the results into the findings document.
-- AC: 1. Every checklist line is passed, failed with a note, or not tested with a reason. 2. The ADR-0027 numbers table is filled. 3. OQ-130 to OQ-132 are updated with the results. 4. Each failure is an issue or an open question.
-- Dependencies: S10-01 to S10-04.
+Before the run, Claude Code updates the checklist where it still says that S9-07 and S9-08 are not merged, and walks through the setup of the runbook, so that no time is lost outside. The Product Owner follows the [checklist](../research/2026-12-iphone-run-3-checklist-he.md) (about 2 hours, outdoors). Claude Code writes the results into the findings document.
+- AC: 1. Every checklist line is passed, failed with a note, or not tested with a reason. 2. The checklist's table of numbers for OQ-063 is filled, or each empty value has a reason. 3. OQ-130 to OQ-132 are updated with the results. 4. Each failure is an issue or an open question.
+- Dependencies: S10-01, S10-02 (a), S10-03, S10-04.
 
 **S10-09: Warm-up rule** (OQ-063, ADR-0027, OQ-179). Owner: `docs/adr`, then `services/coverage`.
-(a) Put the Run 3 numbers into ADR-0027 and present the choice to the Product Owner. (b) Only if he accepts it: implement it as accepted, with the tests listed in the ADR. Option A also needs his amendment of FR-605.
+(a) Put the Run 3 numbers into ADR-0027 and present the choice to the Product Owner. (b) Only if he accepts it: implement it as accepted, with the tests listed in the ADR. Option A also needs his amendment of FR-605; its text, the ADR index row, and the cross-reference in ADR-0018 are committed as part of (b), after his decision.
 - AC: 1. ADR-0027 holds measured values, or says which are missing. 2. No code before its status is Accepted. 3. If implemented: the ADR's tests pass, including the shuffled-arrival property tests (FR-607).
 - Dependencies: S10-08; the Product Owner's decision.
 
 **S10-10: EXERCISE tag in the field app** (D6, FR-217, OQ-095). Owner: `apps/field-web` UI.
-Replace the full strip with a small tag that is always visible on every screen of an Exercise incident, and remove the flag that hides it.
-- AC: 1. Component tests: every Exercise incident screen shows the tag and it cannot be dismissed; sign-in and the incident list do not show it. 2. Text from `packages/i18n` in Hebrew and English; contrast and accessibility checks pass. 3. Screenshots in both languages for the Product Owner. 4. OQ-095 is resolved.
-- Dependencies: none.
+Replace the full strip with a compact tag that is always visible in the status area of every screen of an Exercise incident. Then remove the flag that hides it.
+- Two existing tests assert that no marking is shown (`src/ui/exercise-banner.test.tsx` and `src/features/onboarding/onboarding.test.tsx`). They change to the FR-217 behavior; this is an intended change, not a weakened test.
+- Claude Code follows with the parts it owns: the `FIELD_FLAGS` export in `src/core/index.ts`, the two READMEs, the title and comment in `e2e/field-flow.spec.ts`, and the "fixed amber strip" text in `docs/design/field-web-direction.md`.
+- AC: 1. Component tests: every Exercise incident screen shows the tag and it cannot be dismissed; sign-in and the incident list do not show it. 2. The tag uses the warning color with text and an icon, stays in view while scrolling, and is not covered by the bottom sheet. 3. Text from `packages/i18n` in Hebrew and English; contrast and accessibility checks pass. 4. Screenshots in both languages, approved by the Product Owner. 5. OQ-095 is resolved.
+- Dependencies: §6 row 1.
 
-### 4.4 Backend carry-overs (after S10-02)
+### 4.4 Backend carry-overs (after S10-02 (a))
 
 Scope and AC as in the issues; order as listed.
 
 | Task | Issue | Note |
 |---|---|---|
-| S10-11 | #172 (S5-00) | Coverage latency at 50 searchers (NFR-105). Measure first; change code only if p95 is above 5 s |
+| S10-11 | #172 (S5-00) | Coverage latency at 50 searchers (NFR-105). The code change is already on `main`; only the measurement is open. Change code only if p95 is above 5 s |
 | S10-12 | #215 (S6-10) | Records the same measurement; its S3-17 part is S10-13 |
 | S10-13 | #104 (S3-17) | Coverage resilience tests, nightly |
 | S10-14 | #234 (S6-11) | Sprint 6 demo scenario and API end-to-end tests |
@@ -149,7 +153,7 @@ The spike app and its runbook are on `main`; no device run was done. Run it on t
 | Antigravity (UI) | S10-10 |
 | Product Owner | Merges, the decisions of §6, S10-08, S10-15, the FPS run of #275 |
 
-Run rules (D3): branch `task/<issue>-<slug>` from an up-to-date `main`, one PR per task, reviewed by the `reviewer` subagent, merged by the Product Owner with green CI. The only exception is a PR of S10-01 or S10-02 that removes one failure while another one, already listed in the S10-02 table, remains.
+Run rules (D3): branch `task/<issue>-<slug>` from an up-to-date `main`, one PR per task, reviewed by the `reviewer` subagent, merged by the Product Owner with green CI. The only exception, until S10-02 (a) is done: after S10-01, a PR may merge while a job is red if that failure is already in the S10-02 table and `main` fails in the same way. The PR names it.
 
 ### 5.1 File ownership
 
@@ -161,21 +165,23 @@ Two writers never touch the same file.
 | `apps/field-web/src/core/**`, `apps/field-web/e2e/**`, `apps/field-web/` root config files, root `package.json` and `package-lock.json` | Claude Code |
 | `apps/field-web/src/app/**`, `src/ui/**`, `src/map/**`, `src/features/**`, `packages/i18n/locales/*/field-ui.json` | Antigravity |
 | `apps/field-web/src/core/flags.ts` | Antigravity, for S10-10 only |
+| `apps/field-web/README.md` | Claude Code |
 | `apps/c2-web/**` | Claude Code (S10-06) |
 | `docs/**` except the row below | Claude Code |
 | `docs/open-questions.md` | All: planning OQ-200 to OQ-204, Claude Code OQ-205 to OQ-229, Antigravity OQ-230 to OQ-239 |
 
-`contracts/**`, `docs/icd/**`, and `docs/srs.md` have no writer in this sprint. In `docs/adr/**`, only ADR-0027 changes (S10-09).
+`contracts/**` and `docs/icd/**` have no writer in this sprint. In `docs/adr/**`, only ADR-0027 changes. `docs/srs.md`, `docs/adr/README.md`, and ADR-0018 change only through S10-09 (b), after the Product Owner's decision.
 
 ## 6. Decisions Needed from the Product Owner
 
 | # | Question | Recommendation | Blocks |
 |---|---|---|---|
-| 1 | **OQ-160:** may the role-name test keep its closed list of allowed snippets (contract codes such as `team-leader-appointed`)? | Approve. The search pattern is unchanged, each entry has a reason, a stale entry fails, and a new entry needs approval | Closing S9-01 |
-| 2 | **OQ-162:** are the narrower scopes of `e2e-incidents` right, and is a short delay acceptable before the subject vault refuses writes to a closed incident? | Approve both. The delay follows from ADR-0022 rule 4 (eventual consistency); closing it would need a new ADR | Closing S10-02 |
-| 3 | **OQ-173:** which time reference does the demo setup use, and does a wrong clock stop it? | Keep the current behavior: the Google address, replaceable by a setting, and stop above 30 s. A demo with a wrong clock loses every report | Nothing; the interim works |
-| 4 | **Run 3 date** (S10-08) | The first dry day after S10-04 is merged | S10-08, S10-09 |
-| 5 | **ADR-0027 and FR-605** (OQ-179) | Decide after Run 3 | S10-09 (b) |
+| 1 | **OQ-095:** an EXERCISE tag in the field app, or an amendment of FR-217 so that the field app shows no marking? | The tag (D6) | S10-10 |
+| 2 | **OQ-160:** may the role-name test keep its closed list of allowed snippets (contract codes such as `team-leader-appointed`)? | Approve. The search pattern is unchanged, each entry has a reason, a stale entry fails, and a new entry needs approval | Closing S9-01 |
+| 3 | **OQ-162:** are the narrower scopes of `e2e-incidents` right, and is a short delay acceptable before the subject vault refuses writes to a closed incident? | Approve both. The delay follows from ADR-0022 rule 4 (eventual consistency); closing it would need a new ADR | Closing S10-02 (b) |
+| 4 | **OQ-173:** which time reference does the demo setup use, and does a wrong clock stop it? | Keep the current behavior: the Google address, replaceable by a setting, and stop above 30 s. A demo with a wrong clock loses every report | Nothing; the interim works |
+| 5 | **Run 3 date** (S10-08) | The first dry day after S10-02 (a), S10-03, and S10-04 are merged | S10-08, S10-09 |
+| 6 | **ADR-0027 and FR-605** (OQ-179) | Decide after Run 3 | S10-09 (b) |
 
 ## 7. Risks
 
