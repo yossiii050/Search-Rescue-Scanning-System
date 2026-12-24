@@ -99,7 +99,7 @@ Recorded at the end of the Sprint 6 overnight run (2026-11-29, branch `integrati
 | Backend tasks S6-04, S6-05, S6-06, S6-09, S6-11 | Merged into `integration/sprint-06`. |
 | Docker daemon and the `full` Compose stack | **Not available in the run.** The Docker CLI was installed but no daemon ran; starting one by hand allowed some image pulls but Docker Hub answered `429 Too Many Requests`, and building the .NET service images was not attempted. |
 | `tests/e2e/src/sprint6-c2.spec.mjs` (browser, steps 3–11) | **Not run.** Written against the C2 labels of S6-20 to S6-27; it loads, and it fails at its first call because no stack answers (expected). Selectors were not verified against a live C2 and may need adjustment on the first real run. |
-| `tests/e2e/src/sprint6.test.mjs` and `tools/demo/src/sprint6-demo.mjs` (API level, S6-11) | **Not run** by this task (same reason). |
+| `tests/e2e/src/sprint6.test.mjs` and `tools/demo/src/sprint6-demo.mjs` (API level, S6-11) | Not run by S6-11; run on 2026-12-24 (S10-14) on the Compose `services` profile: passed. |
 | Interactive walkthrough of §3 | **Not performed.** The step table is derived from the S6-20 to S6-27 component tests and the demo script; it awaits one live dry run. |
 
 Next step for the Product Owner: run §2, §3, and `npm run e2e:sprint6-c2 -w @sar/e2e` once on a machine with Docker, then replace the three "Not run" rows with the observed results.
