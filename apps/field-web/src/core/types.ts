@@ -401,6 +401,8 @@ export interface DevControls {
   setNetworkLost(lost: boolean): void;
   /** A Casual user asks to join the team of the signed-in leader. */
   addJoinRequest(displayName: string): void;
+  /** Rejects the own pending join request. */
+  rejectJoin(): void;
   /** Sets what the roster of the led team returns. */
   setRoster(members: readonly RosterMember[]): void;
   /** Runs the core clock faster (1 = real time). */

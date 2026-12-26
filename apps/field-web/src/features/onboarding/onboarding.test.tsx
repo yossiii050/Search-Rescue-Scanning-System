@@ -143,6 +143,17 @@ describe('waiting screen (FR-305, FR-306)', () => {
     expect(screen.getByText(/הבקשה נשלחה למפקדה/)).toBeTruthy();
   });
 
+  it('says that a rejected request was declined and returns to the list (FR-305 AC 5)', async () => {
+    const core = await signedInCore({ ...demoFixture(), joinAnswer: 'pending-approval' });
+    await requestJoin(core);
+    core.dev?.rejectJoin();
+    renderApp({ core, lang: 'en', route: '/waiting' });
+    expect(await screen.findByText(/declined the request/, {}, { timeout: 15_000 })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Cancel request' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to incidents' }));
+    await waitFor(() => expect(core.stores.participation.getSnapshot().phase).toBe('browsing'));
+  }, 20_000);
+
   it('cancels the request and returns to the incident list (FR-305 AC 6)', async () => {
     const core = await signedInCore({ ...demoFixture(), joinAnswer: 'awaiting-team' });
     core.dev?.setClockSpeed(20); // the confirm + pull cycle takes ~7 s of core time
