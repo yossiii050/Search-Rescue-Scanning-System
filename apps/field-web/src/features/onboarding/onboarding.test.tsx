@@ -106,6 +106,7 @@ describe('join screen (FR-303)', () => {
     renderApp({ core, route: `/incidents/${accepting.incidentId}/join` });
     expect(await screen.findByText('שליחת הבקשה נכשלה')).toBeTruthy();
     await waitFor(() => expect(core.stores.participation.getSnapshot().phase).toBe('browsing'));
+    await waitFor(() => expect(core.stores.collection.getSnapshot().location).toBe('off'));
   });
 
   it('offers no continue for an incident that is not accepting joins (FR-301 AC 2)', async () => {

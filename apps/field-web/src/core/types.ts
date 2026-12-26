@@ -466,6 +466,7 @@ export interface FieldCore {
   dismissToast(id: string): void;
   dismissHiddenTimeNotice(): void;
   checkOut(taskOutcome?: TaskOutcome): Promise<CommandResult>;
+  /** Leaves a finished participation: after a check-out, or a declined join request (FR-305 AC 5). */
   finishCheckOut(): void;
   /** Stops timers and listeners (tests, hot reload). */
   dispose(): void;

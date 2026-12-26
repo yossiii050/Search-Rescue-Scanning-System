@@ -1437,6 +1437,8 @@ export function createCore(options: CreateCoreOptions): FieldCore {
       const declined =
         snapshot.phase === 'participating' && snapshot.view.participation.state === 'rejected';
       if (snapshot.phase === 'checked-out' || declined) participation.set(browsing());
+      // Location started with the join request; without a participation nothing may keep collecting.
+      if (declined) void endParticipation();
     },
 
     dispose() {
