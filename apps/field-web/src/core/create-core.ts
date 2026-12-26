@@ -94,6 +94,8 @@ export interface CreateCoreOptions {
  * first answer). It only schedules the next pull; nothing is sampled or uploaded without a `config` (ICD-001 §5).
  */
 const PULL_BEFORE_CONFIG_MS = 5000;
+/** How old the view may grow while participating: a new leader or a team's offer sends members nothing. */
+const VIEW_REFRESH_MS = 30_000;
 /** How long `ready` waits for the session restore when cached device state has an owner (OQ-136). */
 const SESSION_WAIT_MS = 15_000;
 const OWNER_KEY = 'core.cache.owner';
@@ -903,6 +905,8 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     syncTimer = undefined;
   }
 
+  let viewReadAt = Number.NEGATIVE_INFINITY;
+
   async function sync(): Promise<void> {
     const p = current();
     if (!p || syncing) return;
@@ -920,8 +924,16 @@ export function createCore(options: CreateCoreOptions): FieldCore {
       const state = current()?.view.participation.state;
       // An answer by the Team Leader sends members no notification, so an open offer is re-read (FR-404).
       const offerOpen = current()?.view.assignment?.state === 'offered';
-      if (refreshView || offerOpen || state === 'pending-approval' || state === 'awaiting-team') {
+      const viewIsOld = clock.now() - viewReadAt >= VIEW_REFRESH_MS;
+      if (
+        refreshView ||
+        offerOpen ||
+        viewIsOld ||
+        state === 'pending-approval' ||
+        state === 'awaiting-team'
+      ) {
         refreshView = false;
+        viewReadAt = clock.now();
         const id = current()?.view.participation.participationId;
         if (id) setView(await gateway.getParticipation(id));
       }
