@@ -368,18 +368,20 @@ public sealed class SubjectTests(InfrastructureFixture infra)
     [Fact]
     public async Task Each_tier_sees_only_its_fields_and_only_c2_sees_the_resolution()
     {
-        await using var factory = await OperationsFactory.CreateAsync(infra);
+        await using var env = await FieldAssignmentTests.Env.StartAsync(infra);
+        var factory = env.Factory;
         using var client = factory.ClientFor("ic");
-        var incident = await OpenAsync(client);
+        var incident = env.Incident;
+        using var casual = await CasualMemberAsync(env);
         var subject = await AddOkAsync(client, incident,
             New("Dana", ""","firstName":"Dana","lastName":"Cohen","age":7,"description":"Small","clothing":"red jacket","equipment":"backpack","circumstances":"left school" """.TrimEnd()));
         (await ResolveAsync(client, subject.SubjectId, """{"outcome":"found-alive","expectedVersion":1}""")).EnsureSuccessStatusCode();
 
-        async Task<JsonElement> ViewAsync(string principal) =>
-            JsonDocument.Parse(await factory.ClientFor(principal).GetStringAsync(new Uri($"/v1/incidents/{incident}/subjects", UriKind.Relative))).RootElement.GetProperty("items")[0];
+        async Task<JsonElement> ViewAsync(HttpClient who) =>
+            JsonDocument.Parse(await who.GetStringAsync(new Uri($"/v1/incidents/{incident}/subjects", UriKind.Relative))).RootElement;
 
-        var basic = await ViewAsync("casual"); // subjects.view.basic only
-        var extended = await ViewAsync("viewer"); // c2-operator: extended tier and c2.view
+        var basic = (await ViewAsync(casual)).GetProperty("items")[0]; // subjects.view.basic only
+        var extended = (await ViewAsync(factory.ClientFor("viewer"))).GetProperty("items")[0]; // c2-operator: extended tier and c2.view
 
         Assert.Equal(["age", "description", "displayLabel", "firstName", "hasPhoto", "incidentId", "subjectId", "version"], basic.EnumerateObject().Select(p => p.Name).Order());
         Assert.False(basic.TryGetProperty("resolution", out _));
@@ -387,22 +389,95 @@ public sealed class SubjectTests(InfrastructureFixture infra)
         Assert.Equal("red jacket", extended.GetProperty("clothing").GetString());
         Assert.Equal("Cohen", extended.GetProperty("lastName").GetString());
         Assert.Equal("found-alive", extended.GetProperty("resolution").GetProperty("outcome").GetString());
-        Assert.False(JsonDocument.Parse(await factory.ClientFor("casual").GetStringAsync(new Uri($"/v1/incidents/{incident}/subjects", UriKind.Relative))).RootElement.TryGetProperty("allSubjectsResolved", out _));
+        Assert.False((await ViewAsync(casual)).TryGetProperty("allSubjectsResolved", out _));
     }
 
     // FR-1001 AC 2: the mapping is configuration.
     [Fact]
     public async Task Changing_the_tier_of_a_field_by_configuration_changes_who_sees_it()
     {
-        await using var factory = await OperationsFactory.CreateAsync(infra, extra: new() { ["Sar:Operations:Subject:FieldTiers:clothing"] = "basic", ["Sar:Operations:Subject:FieldTiers:age"] = "extended" });
-        using var client = factory.ClientFor("ic");
-        var incident = await OpenAsync(client);
+        await using var env = await FieldAssignmentTests.Env.StartAsync(infra, new() { ["Sar:Operations:Subject:FieldTiers:clothing"] = "basic", ["Sar:Operations:Subject:FieldTiers:age"] = "extended" });
+        using var client = env.Factory.ClientFor("ic");
+        var incident = env.Incident;
+        using var casual = await CasualMemberAsync(env);
         await AddOkAsync(client, incident, New("Dana", ""","age":7,"clothing":"red jacket" """.TrimEnd()));
 
-        var basic = JsonDocument.Parse(await factory.ClientFor("casual").GetStringAsync(new Uri($"/v1/incidents/{incident}/subjects", UriKind.Relative))).RootElement.GetProperty("items")[0];
+        var basic = JsonDocument.Parse(await casual.GetStringAsync(new Uri($"/v1/incidents/{incident}/subjects", UriKind.Relative))).RootElement.GetProperty("items")[0];
 
         Assert.Equal("red jacket", basic.GetProperty("clothing").GetString());
         Assert.False(basic.TryGetProperty("age", out _));
+    }
+
+    // FR-1002, FR-1001: a device receives subject data only while its participation permits it.
+    [Fact]
+    public async Task Field_users_get_subjects_and_photos_only_while_their_participation_permits_it()
+    {
+        await using var env = await FieldAssignmentTests.Env.StartAsync(infra);
+        using var ic = env.Factory.ClientFor("ic");
+        var subject = await AddOkAsync(ic, env.Incident, New("Dana", ""","age":7,"clothing":"red jacket" """.TrimEnd()));
+        (await PutPhotoAsync(ic, subject.SubjectId, Image(SKEncodedImageFormat.Jpeg, 40, 40), "image/jpeg")).EnsureSuccessStatusCode();
+        var list = new Uri($"/v1/incidents/{env.Incident}/subjects", UriKind.Relative);
+        var photo = new Uri($"/v1/subjects/{subject.SubjectId}/photo", UriKind.Relative);
+
+        async Task AssertSeesAsync(HttpClient who, string? tier, string what)
+        {
+            var items = JsonDocument.Parse(await who.GetStringAsync(list)).RootElement.GetProperty("items");
+            using var picture = await who.GetAsync(photo);
+            if (tier is null)
+            {
+                Assert.True(items.GetArrayLength() == 0, $"{what}: no subject data");
+                Assert.True(picture.StatusCode == HttpStatusCode.NotFound, $"{what}: no photo");
+                return;
+            }
+
+            Assert.True(items.GetArrayLength() == 1, $"{what}: the subject");
+            Assert.True(items[0].TryGetProperty("clothing", out _) == (tier == "extended"), $"{what}: the {tier} tier");
+            Assert.True(picture.StatusCode == HttpStatusCode.OK, $"{what}: the photo");
+        }
+
+        using var stranger = await env.UserAsync(["trained"]);
+        await AssertSeesAsync(stranger, null, "not a participant");
+
+        using var trained = await env.UserAsync(["trained"]);
+        var trainedParticipation = await env.JoinAsync(trained);
+        await AssertSeesAsync(trained, "extended", "joined");
+        await env.EndAsync(trainedParticipation, "release");
+        await AssertSeesAsync(trained, null, "checked out");
+        using (var ended = await trained.GetAsync(new Uri($"/v1/field/participations/{trainedParticipation:D}", UriKind.Relative)))
+        {
+            var context = JsonDocument.Parse(await ended.Content.ReadAsStringAsync()).RootElement.GetProperty("incident");
+            Assert.False(context.TryGetProperty("searchArea", out _)); // FR-1010
+        }
+
+        using var removed = await env.UserAsync(["trained"]);
+        await env.EndAsync(await env.JoinAsync(removed), "remove");
+        await AssertSeesAsync(removed, null, "removed");
+
+        using var casual = await env.UserAsync([]);
+        var casualParticipation = await env.JoinAsync(casual);
+        await AssertSeesAsync(casual, null, "pending approval");
+        using (var pending = await casual.GetAsync(new Uri($"/v1/field/participations/{casualParticipation:D}", UriKind.Relative)))
+        {
+            var context = JsonDocument.Parse(await pending.Content.ReadAsStringAsync()).RootElement.GetProperty("incident");
+            Assert.False(context.TryGetProperty("searchArea", out _)); // FR-1002: name and mode only
+            Assert.False(context.TryGetProperty("subStatus", out _));
+        }
+
+        await env.ApproveAsync(casualParticipation);
+        await AssertSeesAsync(casual, "basic", "awaiting team");
+
+        using var lead = await env.UserAsync(["tl-qualified"]);
+        await env.TeamAsync(await env.JoinAsync(lead), casualParticipation);
+        await AssertSeesAsync(casual, "basic", "casual in a team");
+        await AssertSeesAsync(lead, "extended", "team leader");
+    }
+
+    private static async Task<HttpClient> CasualMemberAsync(FieldAssignmentTests.Env env)
+    {
+        var casual = await env.UserAsync([]);
+        var participation = await env.JoinAsync(casual);
+        await env.ApproveAsync(participation);
+        return casual; // awaiting team: the Casual tier (FR-1002)
     }
 
     [Fact]

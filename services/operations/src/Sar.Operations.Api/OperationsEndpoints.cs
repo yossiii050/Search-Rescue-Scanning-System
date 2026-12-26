@@ -350,8 +350,37 @@ internal static partial class OperationsEndpoints
         return CapabilityGuard.Check(http, capability, IncidentScope.Of(incident.Mode)) is { } denied ? (null, denied) : (incident, null);
     }
 
+    /// <summary>
+    /// What subject data a caller receives (FR-1002, ICD-004 section 1.10): C2 by capability alone; anyone else only as a participant of the incident,
+    /// at their tier when Joined, Scanning, or Paused and at the Casual tier when Awaiting team. Null: no subject data.
+    /// </summary>
+    private static async Task<SubjectViewer?> SubjectViewerAsync(
+        HttpContext http, Sar.Operations.Incident.Contracts.IncidentInfo incident, IParticipationService participations, CancellationToken cancellationToken)
+    {
+        var viewer = ViewerOf(http, incident.Mode);
+        if (viewer is null or { C2: true })
+        {
+            return viewer;
+        }
+
+        if (!TryUserId(http, out var userId))
+        {
+            return null;
+        }
+
+        var own = await participations.ListOwnedActiveAsync(userId, [incident.IncidentId], cancellationToken).ConfigureAwait(false);
+        return own.TryGetValue(incident.IncidentId, out var participation)
+            ? participation.State switch
+            {
+                "joined" or "scanning" or "paused" => viewer,
+                "awaiting-team" => viewer with { Extended = false },
+                _ => null,
+            }
+            : null;
+    }
+
     private static async Task<IResult> ListSubjectsAsync(
-        Guid incidentId, HttpContext http, ISubjectService subjects, Sar.Operations.Incident.Contracts.IIncidentDirectory directory, CancellationToken cancellationToken)
+        Guid incidentId, HttpContext http, ISubjectService subjects, Sar.Operations.Incident.Contracts.IIncidentDirectory directory, IParticipationService participations, CancellationToken cancellationToken)
     {
         if (CapabilityGuard.CheckHeldInAnyScope(http, Capabilities.SubjectsViewBasic) is { } early)
         {
@@ -364,7 +393,12 @@ internal static partial class OperationsEndpoints
             return failure;
         }
 
-        var viewer = ViewerOf(http, incident!.Mode)!;
+        var viewer = await SubjectViewerAsync(http, incident!, participations, cancellationToken).ConfigureAwait(false);
+        if (viewer is null)
+        {
+            return Results.Json(new SubjectList { Items = [] }, ContractJson.Options);
+        }
+
         var (items, allResolved) = await subjects.ListAsync(incidentId, viewer, cancellationToken).ConfigureAwait(false);
         return Results.Json(new SubjectList { Items = items, AllSubjectsResolved = allResolved }, ContractJson.Options);
     }
@@ -478,17 +512,22 @@ internal static partial class OperationsEndpoints
     }
 
     private static async Task<IResult> GetPhotoAsync(
-        Guid subjectId, HttpContext http, ISubjectService subjects, Sar.Operations.Incident.Contracts.IIncidentDirectory directory, CancellationToken cancellationToken)
+        Guid subjectId, HttpContext http, ISubjectService subjects, Sar.Operations.Incident.Contracts.IIncidentDirectory directory, IParticipationService participations, CancellationToken cancellationToken)
     {
         if (CapabilityGuard.CheckHeldInAnyScope(http, Capabilities.SubjectsViewBasic) is { } early)
         {
             return early;
         }
 
-        var (_, failure) = await SubjectScopeAsync(await subjects.FindIncidentAsync(subjectId, cancellationToken).ConfigureAwait(false), http, directory, Capabilities.SubjectsViewBasic, "subject.not-found", cancellationToken).ConfigureAwait(false);
+        var (incident, failure) = await SubjectScopeAsync(await subjects.FindIncidentAsync(subjectId, cancellationToken).ConfigureAwait(false), http, directory, Capabilities.SubjectsViewBasic, "subject.not-found", cancellationToken).ConfigureAwait(false);
         if (failure is not null)
         {
             return failure;
+        }
+
+        if (await SubjectViewerAsync(http, incident!, participations, cancellationToken).ConfigureAwait(false) is null)
+        {
+            return Problem(404, "subject.not-found"); // FR-1002: existence is not revealed
         }
 
         var photo = await subjects.GetPhotoAsync(subjectId, cancellationToken).ConfigureAwait(false);
@@ -1030,14 +1069,16 @@ internal static partial class OperationsEndpoints
         var summary = incident.Incident;
         var user = await identity.GetAsync(userId, cancellationToken).ConfigureAwait(false);
         var available = participation.State is not ("removed" or "rejected") && user is { IsBlocked: false };
+        // FR-1002: pending sees name and mode only; FR-1010: the data leaves with a check-out.
+        var approved = available && participation.State is not ("pending-approval" or "checked-out");
         var context = new FieldIncidentContext
         {
             IncidentId = summary.IncidentId,
             Name = summary.Name,
             Mode = summary.Mode,
-            SubStatus = available ? summary.SubStatus : null,
-            SearchArea = available ? summary.SearchArea : null,
-            SearchAreaShape = available ? summary.SearchAreaShape : null
+            SubStatus = approved ? summary.SubStatus : null,
+            SearchArea = approved ? summary.SearchArea : null,
+            SearchAreaShape = approved ? summary.SearchAreaShape : null
         };
         FieldTeam? team = null;
         FieldAssignment? assignment = null;

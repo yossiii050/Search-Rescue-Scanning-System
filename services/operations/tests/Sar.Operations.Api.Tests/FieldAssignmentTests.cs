@@ -487,12 +487,21 @@ public sealed class FieldAssignmentTests(InfrastructureFixture infra)
         return JsonDocument.Parse(text).RootElement.Clone();
     }
 
-    private sealed class Env(TestTokenIssuer tokens, OperationsFactory factory, Guid incident) : IAsyncDisposable
+    internal sealed class Env(TestTokenIssuer tokens, OperationsFactory factory, Guid incident) : IAsyncDisposable
     {
-        public static async Task<Env> StartAsync(InfrastructureFixture infra)
+        public OperationsFactory Factory => factory;
+
+        public Guid Incident => incident;
+
+        public static async Task<Env> StartAsync(InfrastructureFixture infra, Dictionary<string, string?>? settings = null)
         {
             var tokens = new TestTokenIssuer();
             var extra = TestTokenIssuer.Settings;
+            foreach (var (key, value) in settings ?? [])
+            {
+                extra[key] = value;
+            }
+
             extra["Sar:Authorization:Development:Enabled"] = "true";
             extra["Sar:Authorization:IdentityConsumer:Durable"] = "assign-" + Guid.NewGuid().ToString("N")[..12];
             var factory = await OperationsFactory.CreateAsync(infra, extra: extra);
@@ -543,6 +552,14 @@ public sealed class FieldAssignmentTests(InfrastructureFixture infra)
                 Json($$"""{"participationId":"{{leader}}","replace":false,"expectedVersion":{{version}}}"""));
             await ReadAsync(appointed);
             return teamId;
+        }
+
+        public async Task ApproveAsync(Guid participation)
+        {
+            using var ic = factory.ClientFor("ic");
+            using var approved = await ic.PostAsync($"/v1/participations/{participation:D}/approve",
+                Json($$"""{"expectedVersion":{{await VersionAsync(participation)}}}"""));
+            await ReadAsync(approved);
         }
 
         public async Task EndAsync(Guid participation, string how)
