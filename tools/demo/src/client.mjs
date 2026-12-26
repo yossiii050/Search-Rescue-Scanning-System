@@ -212,8 +212,14 @@ export async function connectHub(incidentId, onMessage, { accessToken, transport
     .build();
   connection.on('onMessage', onMessage);
   await connection.start();
-  const subscribed = await connection.invoke('subscribeIncident', incidentId);
-  return { connection, subscribed };
+  try {
+    const subscribed = await connection.invoke('subscribeIncident', incidentId);
+    return { connection, subscribed };
+  } catch (error) {
+    // The caller never gets a refused connection, so it is closed here; an open one keeps the process alive.
+    await connection.stop().catch(() => undefined);
+    throw error;
+  }
 }
 
 export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
