@@ -1,6 +1,7 @@
 // @vitest-environment node
 // The core end to end on the loopback gateway and the field fixture (sprint-08.md §5 steps 4 to 13), with every
 // message the core produces or consumes validated against contracts/schemas (S8-02 AC 2).
+import type { LocationReport, PriorityEvent } from '@sar/contracts';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { contractCheckedGateway } from '../test/contracts';
 import { type ServerUnderTest, serverUnderTest } from '../test/server-under-test';
@@ -691,5 +692,70 @@ describe('session and mode', () => {
     await advance(6000);
     const after = s().participation;
     expect(after.phase === 'participating' && after.view.incident.mode).toBe('exercise');
+  });
+});
+
+describe('battery reporting (FR-510)', () => {
+  async function joinWithBattery(level: number | null, charging: boolean | null) {
+    core.dispose();
+    const device = createMemoryDevice({ battery: level, charging });
+    const sent: PriorityEvent[] = [];
+    const batches: LocationReport[] = [];
+    const inner = checked.gateway;
+    core = createCore({
+      gateway: {
+        ...inner,
+        uploadBatch: async (batch) => {
+          batches.push(...batch.reports);
+          return inner.uploadBatch(batch);
+        },
+        sendPriorityEvent: async (event) => {
+          sent.push(event);
+          return inner.sendPriorityEvent(event);
+        },
+      },
+      clock: systemClock,
+      location: new ReplayLocationProvider(replayTracks['lane-sweep']!, systemClock),
+      visibility: visible,
+      device,
+      user: USER,
+    });
+    await joinExercise();
+    await core.startScan();
+    await advance(60_000);
+    return { device, sent, batches };
+  }
+
+  const critical = (sent: PriorityEvent[]) => sent.filter((e) => e.type === 'battery-critical');
+
+  test('reports carry the level and the charging state the platform tells', async () => {
+    const { batches, sent } = await joinWithBattery(64, false);
+    expect(batches.length).toBeGreaterThan(0);
+    expect(batches.at(-1)).toMatchObject({ batteryPct: 64, isCharging: false });
+    expect(critical(sent)).toEqual([]);
+  });
+
+  test('crossing the critical threshold sends one event, and again only after it recovered', async () => {
+    const { device, sent } = await joinWithBattery(40, false);
+    const threshold = s().collection.config!.criticalBatteryPct;
+    device.battery.set(threshold);
+    await advance(30_000);
+    device.battery.set(threshold - 1);
+    await advance(30_000);
+    expect(critical(sent)).toHaveLength(1);
+    expect(critical(sent)[0]).toMatchObject({ batteryPct: threshold });
+
+    device.battery.set(threshold + 20);
+    device.battery.set(threshold - 2);
+    await advance(30_000);
+    expect(critical(sent)).toHaveLength(2);
+  });
+
+  test('a platform that tells no battery reports none', async () => {
+    const { batches, sent } = await joinWithBattery(null, null);
+    expect(batches.length).toBeGreaterThan(0);
+    expect(batches.at(-1)).not.toHaveProperty('batteryPct');
+    expect(batches.at(-1)).not.toHaveProperty('isCharging');
+    expect(critical(sent)).toEqual([]);
   });
 });

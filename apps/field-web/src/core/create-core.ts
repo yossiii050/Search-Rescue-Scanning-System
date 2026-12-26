@@ -99,6 +99,7 @@ const VIEW_REFRESH_MS = 30_000;
 /** How long `ready` waits for the session restore when cached device state has an owner (OQ-136). */
 const SESSION_WAIT_MS = 15_000;
 const OWNER_KEY = 'core.cache.owner';
+const BATTERY_ALERT_KEY = 'core.batteryAlert';
 
 const ok: CommandResult = { ok: true };
 const fail = (reasonCode: string): { ok: false; reasonCode: string } => ({ ok: false, reasonCode });
@@ -198,6 +199,8 @@ export function createCore(options: CreateCoreOptions): FieldCore {
   const mapData = createStore<MapDataSnapshot>(emptyMap());
   let keepOpenAcknowledged = false;
   let soundEnabled = false;
+  let batteryAlerted: string | null = null;
+  let batteryAlertLoaded = false;
   const clockSkew = options.clockSkew ?? createClockSkewMonitor(systemClock);
   const readinessNow = (): ReadinessSnapshot => {
     const c = collection.getSnapshot();
@@ -478,6 +481,8 @@ export function createCore(options: CreateCoreOptions): FieldCore {
         'core.cache.collectionPolicy',
       ),
     ]);
+    batteryAlerted = (await storage.get<string>(BATTERY_ALERT_KEY)) ?? null;
+    batteryAlertLoaded = true;
     cachedIncidents = savedIncidents ?? null;
     cachedParticipation = savedParticipation ?? null;
     if (savedPolicy)
@@ -735,7 +740,13 @@ export function createCore(options: CreateCoreOptions): FieldCore {
       const previousReportAt = lastReportAt;
       lastReportAt = sample.deviceTime;
       try {
-        await uplink.add(p.view.participation.participationId, sample);
+        // FR-510: the battery goes with the report where the platform tells it; never a guessed value.
+        const batteryPct = device.battery.get();
+        const isCharging = device.charging.get();
+        await uplink.add(p.view.participation.participationId, sample, {
+          ...(batteryPct === null ? {} : { batteryPct }),
+          ...(isCharging === null ? {} : { isCharging }),
+        });
       } catch {
         if (lastReportAt === sample.deviceTime) lastReportAt = previousReportAt;
         onReachability(false, 'storage.unavailable');
@@ -1124,6 +1135,34 @@ export function createCore(options: CreateCoreOptions): FieldCore {
           }
         : {}),
     };
+  }
+
+  /**
+   * FR-510 AC 2: one `battery-critical` event when the level reaches the participation's critical threshold,
+   * armed again once it is above it. The participation it was sent for is kept, so a reload does not repeat it.
+   */
+  function checkBattery(): void {
+    const p = current();
+    const threshold = collection.getSnapshot().config?.criticalBatteryPct;
+    const level = device.battery.get();
+    if (!batteryAlertLoaded || !p || threshold === undefined || level === null) return;
+    const id = p.view.participation.participationId;
+    if (level > threshold) {
+      if (batteryAlerted === null) return;
+      batteryAlerted = null;
+      void storage.set(BATTERY_ALERT_KEY, null).catch(() => undefined);
+      return;
+    }
+    if (
+      batteryAlerted === id ||
+      ['pending-approval', 'checked-out', 'rejected'].includes(p.view.participation.state) ||
+      !can('reports.critical.send')
+    )
+      return;
+    batteryAlerted = id;
+    void storage.set(BATTERY_ALERT_KEY, id).catch(() => undefined);
+    const event = { ...priorityBase('battery-critical'), batteryPct: level } as PriorityEvent;
+    void outbox.submit(event).catch(() => undefined);
   }
 
   /**
@@ -1517,6 +1556,8 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     device.wakeLock.subscribe(refreshReadiness),
     device.standalone.subscribe(refreshReadiness),
     device.battery.subscribe(refreshReadiness),
+    device.battery.subscribe(checkBattery),
+    collection.subscribe(checkBattery), // the threshold arrives with the downlink
     clockSkew.state.subscribe(refreshReadiness),
   ];
 
