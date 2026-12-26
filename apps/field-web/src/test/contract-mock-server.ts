@@ -310,5 +310,6 @@ export function examplesBackend(): FieldGateway {
     getParticipation: () =>
       Promise.resolve(contractExample('operations.FieldParticipationView.example.json')),
     changeState: () => Promise.resolve(contractExample('operations.Participation.example.json')),
+    respondToAssignment: () => Promise.resolve(),
   };
 }

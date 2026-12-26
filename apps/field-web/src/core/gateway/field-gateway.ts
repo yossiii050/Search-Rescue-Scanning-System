@@ -113,6 +113,10 @@ export interface FieldParticipationView {
     readonly sweepWidthM: number;
     readonly instructions?: string;
     readonly state: string;
+    /** Sent as `expectedVersion` with a response (ICD-004 section 1.22). */
+    readonly taskVersion?: number;
+    /** `participation` or `team`. */
+    readonly assigneeKind?: string;
   };
   /** False after an incident-wide disconnect, removal, or block. */
   readonly fieldDataAvailable: boolean;
@@ -121,6 +125,12 @@ export interface FieldParticipationView {
 // provisional: OQ-065 (ICD-004 §1.4 `ChangeParticipationStateRequest`, owned use per §1.21)
 export interface ChangeStateRequest {
   readonly targetState: 'joined' | 'scanning' | 'paused';
+  readonly expectedVersion: number;
+}
+
+export interface AssignmentResponse {
+  readonly accept: boolean;
+  readonly reason?: string;
   readonly expectedVersion: number;
 }
 
@@ -147,6 +157,8 @@ export interface FieldGateway {
   getParticipation(participationId: string): Promise<FieldParticipationView>;
   /** provisional: OQ-065. `POST /v1/participations/{participationId}/state` (§1.4 for an owned participation). */
   changeState(participationId: string, request: ChangeStateRequest): Promise<Participation>;
+  // FR-404 (ICD-004 §1.22): `POST /v1/assignments/{assignmentId}/response`.
+  respondToAssignment(assignmentId: string, request: AssignmentResponse): Promise<void>;
   // Cancelling a join request and checking out are the `check-out` priority event (§1.21 rule 5): no own operation.
 }
 

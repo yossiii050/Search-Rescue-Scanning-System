@@ -241,7 +241,6 @@
     "assignment": {
       "title": "משימת הצוות",
       "allMembers": "כל חברי הצוות עובדים על המשימה",
-      "offeredNoAnswer": "עדיין אי אפשר לאשר מהאפליקציה. פנו לחמ״ל.",
       "none": "עדיין אין משימה לצוות",
       "sweepWidth": "רוחב סריקה {{value}} מ׳"
     },
@@ -281,5 +280,14 @@
     "checkedOut": {
       "title": "יצאת מהאירוע"
     }
+  },
+  "assignment": {
+    "accept": "קבלת המשימה",
+    "reject": "דחייה",
+    "reasonLabel": "סיבה (לא חובה)",
+    "confirmReject": "דחיית המשימה",
+    "cancel": "חזרה",
+    "failed": "התשובה לא נשלחה. נסו שוב.",
+    "leaderAnswers": "ממתינים לתשובת ראש הצוות."
   }
 }

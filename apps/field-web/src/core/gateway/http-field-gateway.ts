@@ -26,6 +26,7 @@ import {
   type FieldGateway,
   type FieldIncident,
   type FieldParticipationView,
+  type AssignmentResponse,
   GatewayError,
   type GeoPolygon,
   type JoinRequest,
@@ -160,6 +161,12 @@ function toView(v: ContractFieldParticipationView): FieldParticipationView {
             geometry: taskArea,
             sweepWidthM: v.assignment.sweepWidthM,
             state: v.assignment.state,
+            ...(v.assignment.taskVersion !== undefined
+              ? { taskVersion: v.assignment.taskVersion }
+              : {}),
+            ...(v.assignment.assigneeKind !== undefined
+              ? { assigneeKind: v.assignment.assigneeKind }
+              : {}),
             ...(v.assignment.instructions !== undefined
               ? { instructions: v.assignment.instructions }
               : {}),
@@ -252,6 +259,17 @@ export class HttpFieldGateway implements FieldGateway {
       await this.call((signal) =>
         this.operations.changeParticipationState(participationId, body, { signal }),
       ),
+    );
+  }
+
+  async respondToAssignment(assignmentId: string, request: AssignmentResponse): Promise<void> {
+    const body = {
+      accept: request.accept,
+      expectedVersion: request.expectedVersion,
+      ...(request.reason !== undefined ? { reason: request.reason } : {}),
+    };
+    await this.call((signal) =>
+      this.operations.respondToAssignment(assignmentId, body, { signal }),
     );
   }
 

@@ -881,6 +881,10 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "search-ended-return": "Search ended. Return to the assembly point.",
         "stop-and-hold-position": "Stop and hold your position.",
         "return-to-assembly-point": "Return to the assembly point."
+      },
+      "assigneeKind": {
+        "participation": "Participant",
+        "team": "Team"
       }
     },
     "common": {
@@ -1426,7 +1430,6 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "assignment": {
           "title": "Team task",
           "allMembers": "All team members work on this task",
-          "offeredNoAnswer": "Accepting from the field app is not available yet. Contact C2.",
           "none": "No task for your team yet",
           "sweepWidth": "Sweep width {{value}} m"
         },
@@ -1466,6 +1469,15 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "checkedOut": {
           "title": "Checked out"
         }
+      },
+      "assignment": {
+        "accept": "Accept task",
+        "reject": "Reject",
+        "reasonLabel": "Reason (optional)",
+        "confirmReject": "Reject task",
+        "cancel": "Back",
+        "failed": "The answer was not sent. Try again.",
+        "leaderAnswers": "Waiting for the team leader to answer."
       }
     },
     "incidents": {
@@ -2817,6 +2829,10 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "search-ended-return": "החיפוש הסתיים. יש לחזור לנקודת הכינוס.",
         "stop-and-hold-position": "עצרו והישארו במקומכם.",
         "return-to-assembly-point": "חזרו לנקודת הכינוס."
+      },
+      "assigneeKind": {
+        "participation": "משתתף",
+        "team": "צוות"
       }
     },
     "common": {
@@ -3362,7 +3378,6 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "assignment": {
           "title": "משימת הצוות",
           "allMembers": "כל חברי הצוות עובדים על המשימה",
-          "offeredNoAnswer": "עדיין אי אפשר לאשר מהאפליקציה. פנו לחמ״ל.",
           "none": "עדיין אין משימה לצוות",
           "sweepWidth": "רוחב סריקה {{value}} מ׳"
         },
@@ -3402,6 +3417,15 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "checkedOut": {
           "title": "יצאת מהאירוע"
         }
+      },
+      "assignment": {
+        "accept": "קבלת המשימה",
+        "reject": "דחייה",
+        "reasonLabel": "סיבה (לא חובה)",
+        "confirmReject": "דחיית המשימה",
+        "cancel": "חזרה",
+        "failed": "התשובה לא נשלחה. נסו שוב.",
+        "leaderAnswers": "ממתינים לתשובת ראש הצוות."
       }
     },
     "incidents": {
