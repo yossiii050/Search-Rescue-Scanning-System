@@ -17,6 +17,8 @@ export function SignOut() {
   // The refusal is shown while the state that caused it lasts.
   const [refused, setRefused] = useState<{ reasonCode: string; phase: string }>();
 
+  if (refused && refused.phase !== phase) setRefused(undefined);
+
   // An expired session still keeps its tokens on the phone, so it can be ended too.
   if (session.status !== 'signed-in' && session.status !== 'expired') return null;
 
@@ -30,7 +32,7 @@ export function SignOut() {
       <Button variant="quiet" onClick={() => void signOut()}>
         {t('field-ui:signIn.signOut')}
       </Button>
-      {refused?.phase === phase ? (
+      {refused ? (
         <Toast tone="warn" icon={IconAlertTriangle} className={styles.notice}>
           {t(fieldCodeKey('reasonCode', refused.reasonCode))}
         </Toast>
