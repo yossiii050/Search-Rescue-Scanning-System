@@ -36,7 +36,9 @@
     "pendingBody": "The request was sent to command and is waiting for approval. Once approved you will be assigned to a team, and then you can head out.",
     "awaitingBody": "The request was approved. Waiting for a team assignment — the assignment will appear here.",
     "stay": "You can keep this screen open; the status updates on its own.",
-    "cancel": "Cancel request"
+    "cancel": "Cancel request",
+    "rejectedBody": "Command or the Team Leader declined the request. You can go back to the incident list.",
+    "back": "Back to incidents"
   },
   "map": {
     "region": "Search map",
