@@ -35,14 +35,14 @@ As Sprint 11 (§2 there). An ADR or a contract or ICD revision is committed as "
 
 ## 4. Tasks, in order
 
-**S12-01: Subject visibility by participation state** (FR-1002, FR-1001). `services/operations`.
-- AC: 1. Without `c2.view`, a caller gets subject data only as a participant of that incident: Joined, Scanning, or Paused at their tier; Awaiting team at the Casual tier. 2. Pending approval, rejected, checked out, removed, or not a participant: no subject data and no photo. 3. C2 reads are unchanged.
+**S12-01: Subject visibility by participation state** (FR-1002, FR-1001, FR-1010). `docs/icd` (ICD-004 §1.10 and §1.21), then `services/operations`.
+- AC: 1. Without `c2.view`, a caller gets subject data only as a participant of that incident: Joined, Scanning, or Paused at their tier; Awaiting team at the Casual tier. 2. Pending approval, rejected, checked out, removed, or not a participant: no subject data and no photo. 3. The field participation view sends no search area and no sub-status to a pending or checked-out participant. 4. C2 reads are unchanged.
 
 **S12-02: Who we are looking for** (FR-209, FR-1001, FR-1009, FR-1010). `apps/field-web`, `packages/i18n`.
-- AC: 1. A participant sees each subject's photo and the fields the server sends. 2. A change reaches the phone on the next refresh. 3. The data leaves the device on check-out, removal, block, and disconnect. 4. Hebrew and English, RTL.
+- AC: 1. A participant sees each subject's photo and the fields the server sends. 2. A change reaches the phone on the next refresh. 3. The data leaves the device on check-out, removal, block, disconnect, and incident closure. 4. The photo is fetched without the browser's HTTP cache, and none stays on the device after a purge (FR-1009 AC 1). 5. Hebrew and English, RTL.
 
-**S12-03: Report a task outcome from the phone** (FR-408). `apps/field-web`, contracts only if needed.
-- AC: the AC of FR-408 for an individual assignee and for a Team Leader.
+**S12-03: Report a task outcome from the phone** (FR-408). `contracts`, `services/operations`, `apps/field-web`.
+- AC: the AC of FR-408 for an individual assignee, for a Team Leader on the team's assignment, and for a Team Leader on a member's individual assignment (for a Casual member the only route, so the roster carries what is needed to report it).
 
 **S12-04: Answer a team invitation** (FR-310 AC 1 to 4). `contracts`, `services/operations`, `apps/field-web`.
 - AC: 1. The invited participant sees the invitation and accepts or declines it. 2. Accepting makes them a member; Awaiting team becomes Joined. 3. Declining notifies the inviter. 4. Nobody answers for another participant.
@@ -65,3 +65,5 @@ As Sprint 11 (§2 there). An ADR or a contract or ICD revision is committed as "
 ## 5. Out of Scope
 
 A native mobile app, Web Push, field chat (FR-816 to FR-819), and everything that needs the Product Owner's devices (sprint-11 §6).
+
+**Known gap, not closed here:** own coverage and the estimate marking on the device (FR-613, FR-406, FR-610). The field map draws the own track only, and coverage can be read only with `c2.view`.
