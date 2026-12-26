@@ -50,7 +50,9 @@
     "task-closed": "Task closed",
     "task-suspended": "Task on hold",
     "team-without-leader": "Your team has no leader right now",
-    "unknown": "New update from the command post"
+    "unknown": "New update from the command post",
+    "task-part-assigned": "You are on the team's task",
+    "task-part-removed": "You are no longer on the team's task"
   },
   "broadcastTemplate": {
     "search-ended-return": "Search ended. Return to the assembly point.",

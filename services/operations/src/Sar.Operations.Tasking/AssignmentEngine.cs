@@ -69,13 +69,17 @@ internal sealed class AssignmentEngine(TaskingDbContext db, IParticipationTaskin
     public Task<List<AssignmentRecord>> AssignmentsOfAsync(Guid taskId, CancellationToken cancellationToken) =>
         db.Assignments.Where(a => a.TaskId == taskId).OrderBy(a => a.AssignedAt).ThenBy(a => a.Id).ToListAsync(cancellationToken);
 
-    /// <summary>The participations that work on an assignment (ADR-0024 rule 12): the participation itself, or every non-terminal member of the team.</summary>
+    /// <summary>
+    /// The participations that work on an assignment: the participation itself, or every non-terminal member of the team that the Team Leader did not
+    /// leave off (ADR-0024 rule 12, ADR-0029).
+    /// </summary>
     public async Task<IReadOnlyList<Guid>> WorkingAsync(AssignmentRecord assignment, IReadOnlySet<Guid>? excluding, CancellationToken cancellationToken)
     {
         IReadOnlyList<Guid> ids;
         if (assignment.AssigneeKind == "team")
         {
-            ids = [.. (await participation.ListTeamMembersAsync(assignment.AssigneeId, cancellationToken).ConfigureAwait(false)).Select(m => m.ParticipationId)];
+            var left = await ExcludedAsync(assignment.Id, cancellationToken).ConfigureAwait(false);
+            ids = [.. (await participation.ListTeamMembersAsync(assignment.AssigneeId, cancellationToken).ConfigureAwait(false)).Select(m => m.ParticipationId).Where(id => !left.Contains(id))];
         }
         else
         {
@@ -84,6 +88,48 @@ internal sealed class AssignmentEngine(TaskingDbContext db, IParticipationTaskin
         }
 
         return excluding is null ? ids : [.. ids.Where(id => !excluding.Contains(id))];
+    }
+
+    public async Task<HashSet<Guid>> ExcludedAsync(Guid assignmentId, CancellationToken cancellationToken) =>
+        [.. await db.Database.SqlQuery<Guid>($"SELECT participation_id AS \"Value\" FROM tasking.assignment_exclusion WHERE assignment_id = {assignmentId}")
+            .ToListAsync(cancellationToken).ConfigureAwait(false)];
+
+    /// <summary>Replaces the members a Team Leader left off, and moves <c>taskId</c> and the notifications with the difference (FR-405, ADR-0029).</summary>
+    public async Task<bool> DistributeAsync(AssignmentRecord assignment, TaskRecord task, IReadOnlyList<Guid> members, IReadOnlySet<Guid> excluded, string actor, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var before = await ExcludedAsync(assignment.Id, cancellationToken).ConfigureAwait(false);
+        var added = members.Where(id => before.Contains(id) && !excluded.Contains(id)).ToList();
+        var removed = members.Where(id => !before.Contains(id) && excluded.Contains(id)).ToList();
+        if (added.Count == 0 && removed.Count == 0)
+        {
+            return false;
+        }
+
+        await db.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM tasking.assignment_exclusion WHERE assignment_id = {assignment.Id}", cancellationToken).ConfigureAwait(false);
+        foreach (var id in excluded)
+        {
+            await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO tasking.assignment_exclusion (assignment_id, participation_id) VALUES ({assignment.Id}, {id})", cancellationToken).ConfigureAwait(false);
+        }
+
+        await participation.SetTaskAsync(db, removed, null, actor, now, cancellationToken).ConfigureAwait(false);
+        await participation.SetTaskAsync(db, added, task.Id, actor, now, cancellationToken).ConfigureAwait(false);
+        foreach (var id in added)
+        {
+            _notifications.Add(new FieldNotification(task.IncidentId, id, FieldNotificationCodes.TaskPartAssigned, TaskId: task.Id, AssignmentId: assignment.Id));
+            if ((await participation.GetAsync(id, cancellationToken).ConfigureAwait(false))?.State == "scanning")
+            {
+                task.InProgress = true; // FR-407 AC 1
+            }
+        }
+
+        foreach (var id in removed)
+        {
+            _notifications.Add(new FieldNotification(task.IncidentId, id, FieldNotificationCodes.TaskPartRemoved, TaskId: task.Id, AssignmentId: assignment.Id));
+        }
+
+        Derive(task, await AssignmentsOfAsync(task.Id, cancellationToken).ConfigureAwait(false), now);
+        _changed.Add(task);
+        return true;
     }
 
     private static bool IsTerminal(string state) => state is "checked-out" or "removed" or "rejected";
@@ -292,6 +338,11 @@ internal sealed class AssignmentEngine(TaskingDbContext db, IParticipationTaskin
                 var teamTask = change.TeamId is { } teamId
                     ? await db.Assignments.Where(a => a.AssigneeKind == "team" && a.AssigneeId == teamId && a.State == AssignmentStates.Accepted).Select(a => (Guid?)a.TaskId).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false)
                     : null;
+                if (teamTask is { } && await LeftOffAsync(change, cancellationToken).ConfigureAwait(false))
+                {
+                    teamTask = null; // ADR-0029: a change to the participation does not put a member back on the task
+                }
+
                 if (teamTask is { } joined && change.TaskId != joined)
                 {
                     overrides[change.ParticipationId] = joined;
@@ -336,6 +387,19 @@ internal sealed class AssignmentEngine(TaskingDbContext db, IParticipationTaskin
                         continue;
                     }
 
+                    // ADR-0029 rule 4: when the last member on the task leaves, the whole team works on it again.
+                    if (assignment.AssigneeKind == "team" && (await ExcludedAsync(assignment.Id, cancellationToken).ConfigureAwait(false)).Count > 0)
+                    {
+                        await db.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM tasking.assignment_exclusion WHERE assignment_id = {assignment.Id}", cancellationToken).ConfigureAwait(false);
+                        working = await WorkingAsync(assignment, ended, cancellationToken).ConfigureAwait(false);
+                        if (working.Count > 0)
+                        {
+                            await participation.SetTaskAsync(db, working, task.Id, actor, now, cancellationToken).ConfigureAwait(false);
+                            _changed.Add(task);
+                            continue;
+                        }
+                    }
+
                     // FR-411: the last working participation ended without an outcome.
                     await EndAsync(assignment, task, "assignee-left", actor, now, ended, cancellationToken).ConfigureAwait(false);
                     _logs.Add(new LogEntryDraft(task.IncidentId, actor, LogEntryTypes.AssignmentAssigneeLeft, [TaskRef(task.Id), AssigneeRef(assignment)], Data(new { assignmentId = assignment.Id })));
@@ -351,6 +415,13 @@ internal sealed class AssignmentEngine(TaskingDbContext db, IParticipationTaskin
         }
 
         return overrides;
+    }
+
+    private async Task<bool> LeftOffAsync(ParticipationChange change, CancellationToken cancellationToken)
+    {
+        var assignmentId = await db.Assignments.Where(a => a.AssigneeKind == "team" && a.AssigneeId == change.TeamId && a.State == AssignmentStates.Accepted)
+            .Select(a => (Guid?)a.Id).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        return assignmentId is { } id && (await ExcludedAsync(id, cancellationToken).ConfigureAwait(false)).Contains(change.ParticipationId);
     }
 
     // ---- the end of the search (FR-211 AC 1, ADR-0024 rule 16) ----

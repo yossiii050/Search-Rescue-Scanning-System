@@ -274,6 +274,74 @@ public sealed class FieldAssignmentTests(InfrastructureFixture infra)
         Assert.True((await ReadAsync(after)).GetProperty("items")[0].GetProperty("inDistress").GetBoolean()); // FR-808
     }
 
+    [Fact]
+    public async Task The_leader_chooses_which_members_work_on_the_teams_task()
+    {
+        await using var env = await Env.StartAsync(infra);
+        using var leader = await env.UserAsync(["tl-qualified"]);
+        using var member = await env.UserAsync(["trained"]);
+        var leaderParticipation = await env.JoinAsync(leader);
+        var memberParticipation = await env.JoinAsync(member);
+        var team = await env.TeamAsync(leaderParticipation, memberParticipation);
+        await env.AssignAsync("team", team);
+        var offered = await Env.ViewAssignmentAsync(leader, leaderParticipation);
+        var assignmentId = offered.GetProperty("assignmentId").GetGuid();
+        var path = $"/v1/field/participations/{leaderParticipation:D}/task-distribution";
+
+        Task<HttpResponseMessage> Distribute(HttpClient who, long version, params Guid[] members) =>
+            who.PutAsync(path, Json($$"""{"assignmentId":"{{assignmentId}}","memberParticipationIds":[{{string.Join(",", members.Select(m => $"\"{m}\""))}}],"expectedVersion":{{version}}}"""));
+
+        using (var early = await Distribute(leader, offered.GetProperty("taskVersion").GetInt64()))
+        {
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, early.StatusCode); // not accepted yet
+        }
+
+        using (var accepted = await RespondAsync(leader, assignmentId, offered))
+        {
+            await ReadAsync(accepted);
+        }
+
+        var version = (await Env.ViewAssignmentAsync(leader, leaderParticipation)).GetProperty("taskVersion").GetInt64();
+        using (var byMember = await Distribute(member, version))
+        {
+            Assert.False(byMember.IsSuccessStatusCode);
+        }
+
+        using (var stranger = await Distribute(leader, version, Guid.NewGuid()))
+        {
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, stranger.StatusCode);
+        }
+
+        using (var off = await Distribute(leader, version))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, off.StatusCode);
+        }
+
+        async Task<JsonElement> ViewAsync()
+        {
+            using var response = await member.GetAsync($"/v1/field/participations/{memberParticipation:D}");
+            return await ReadAsync(response);
+        }
+
+        var without = await ViewAsync();
+        Assert.False(without.TryGetProperty("assignment", out var hidden) && hidden.ValueKind != JsonValueKind.Null);
+        Assert.False(without.GetProperty("participation").TryGetProperty("taskId", out var none) && none.ValueKind != JsonValueKind.Null);
+        Assert.True((await Env.ViewAssignmentAsync(leader, leaderParticipation)).GetProperty("state").GetString() == "accepted");
+
+        using (var stale = await Distribute(leader, version, memberParticipation))
+        {
+            Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
+        }
+
+        var next = (await Env.ViewAssignmentAsync(leader, leaderParticipation)).GetProperty("taskVersion").GetInt64();
+        using (var on = await Distribute(leader, next, memberParticipation))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, on.StatusCode);
+        }
+
+        Assert.Equal("accepted", (await ViewAsync()).GetProperty("assignment").GetProperty("state").GetString());
+    }
+
     private static Task<HttpResponseMessage> RespondAsync(HttpClient client, Guid assignmentId, JsonElement view) =>
         client.PostAsync($"/v1/assignments/{assignmentId:D}/response",
             Json($$"""{"accept":true,"expectedVersion":{{view.GetProperty("taskVersion").GetInt64()}}}"""));

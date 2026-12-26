@@ -62,6 +62,8 @@ const FIELD_NOTIFICATION_CODES = [
   'participation-released',
   'assignment-offered',
   'assignment-ended',
+  'task-part-assigned',
+  'task-part-removed',
   'task-closed',
   'task-suspended',
   'team-without-leader',

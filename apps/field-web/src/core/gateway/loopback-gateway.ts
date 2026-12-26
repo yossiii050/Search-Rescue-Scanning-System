@@ -22,6 +22,7 @@ import {
   type JoinDecision,
   type JoinRequestItem,
   type RosterMember,
+  type TaskDistribution,
   type AssignmentResponse,
   GatewayError,
   type JoinRequest,
@@ -399,6 +400,22 @@ export class LoopbackFieldGateway implements FieldGateway {
     await this.request();
     this.ledTeam(participationId);
     return { items: [...clone(this.roster)] };
+  }
+
+  async distributeTask(participationId: string, request: TaskDistribution): Promise<void> {
+    await this.request();
+    this.ledTeam(participationId);
+    const assignment = this.participation(participationId).assignment;
+    if (assignment?.assignmentId !== request.assignmentId || assignment.state !== 'accepted')
+      throw new GatewayError(422, 'assignment.not-accepted');
+    this.roster = this.roster.map((member) => {
+      const without = { ...member };
+      delete (without as { taskId?: string }).taskId;
+      return request.memberParticipationIds.includes(member.participationId)
+        ? { ...without, taskId: assignment.taskId }
+        : without;
+    });
+    this.changed();
   }
 
   async listJoinRequests(participationId: string): Promise<{ items: JoinRequestItem[] }> {

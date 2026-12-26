@@ -1054,6 +1054,32 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     }
   }
 
+  async function distributeTask(memberParticipationIds: readonly string[]): Promise<CommandResult> {
+    const id = ledParticipationId();
+    const assignment = current()?.view.assignment;
+    if (!id || assignment?.state !== 'accepted' || assignment.taskVersion === undefined)
+      return fail('command.not-allowed');
+    let result: CommandResult = ok;
+    try {
+      await gateway.distributeTask(id, {
+        assignmentId: assignment.assignmentId,
+        memberParticipationIds,
+        expectedVersion: assignment.taskVersion,
+      });
+      onReachability(true, null);
+    } catch (error) {
+      onReachability(error instanceof GatewayError, reasonCodeOf(error));
+      result = fail(reasonCodeOf(error));
+    }
+    // The task version moved, or was already newer: the next choice is made on what it is now.
+    try {
+      setView(await gateway.getParticipation(id));
+    } catch {
+      refreshView = true;
+    }
+    return result;
+  }
+
   function priorityBase(type: PriorityEvent['type']) {
     const p = current()!;
     const now = clock.now();
@@ -1338,6 +1364,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     respondToAssignment,
     listJoinRequests,
     getRoster,
+    distributeTask,
     decideJoinRequest,
     async startScan() {
       await ready;

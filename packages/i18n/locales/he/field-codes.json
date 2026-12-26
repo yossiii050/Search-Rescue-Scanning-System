@@ -50,7 +50,9 @@
     "task-closed": "המשימה נסגרה",
     "task-suspended": "המשימה הושהתה",
     "team-without-leader": "לצוות שלך אין כרגע ראש צוות",
-    "unknown": "עדכון חדש מהחמ״ל"
+    "unknown": "עדכון חדש מהחמ״ל",
+    "task-part-assigned": "שובצת למשימת הצוות",
+    "task-part-removed": "כבר אינך משובץ למשימת הצוות"
   },
   "broadcastTemplate": {
     "search-ended-return": "החיפוש הסתיים. חזור לנקודת הכינוס.",

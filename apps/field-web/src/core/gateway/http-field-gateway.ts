@@ -29,6 +29,7 @@ import {
   type JoinDecision,
   type JoinRequestItem,
   type RosterMember,
+  type TaskDistribution,
   type AssignmentResponse,
   GatewayError,
   type GeoPolygon,
@@ -328,8 +329,20 @@ export class HttpFieldGateway implements FieldGateway {
             }
           : {}),
         ...(m.positionTime !== undefined ? { positionTime: m.positionTime } : {}),
+        ...(m.taskId !== undefined ? { taskId: m.taskId } : {}),
       })),
     };
+  }
+
+  async distributeTask(participationId: string, request: TaskDistribution): Promise<void> {
+    const body = {
+      assignmentId: request.assignmentId,
+      memberParticipationIds: [...request.memberParticipationIds],
+      expectedVersion: request.expectedVersion,
+    };
+    await this.call((signal) =>
+      this.operations.distributeFieldTask(participationId, body, { signal }),
+    );
   }
 
   /** One request with the timeout; every failure leaves as `GatewayError` or `NetworkError`. */

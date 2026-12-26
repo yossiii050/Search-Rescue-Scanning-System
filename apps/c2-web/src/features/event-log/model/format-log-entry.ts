@@ -33,7 +33,7 @@ export const D7_LOG_ENTRY_TYPES = [
   'correction',
 ] as const;
 
-/** The 21 log entry types added by ICD-004 v0.5 §6 (Sprint 6: participation, team, task, assignment). */
+/** The log entry types of participation, team, task, and assignment: the 21 of ICD-004 v0.5 §6, and `assignment-distributed` (ADR-0029). */
 export const V5_LOG_ENTRY_TYPES = [
   'participation-approved',
   'participation-released',
@@ -54,6 +54,7 @@ export const V5_LOG_ENTRY_TYPES = [
   'assignment-answered',
   'assignment-outcome-reported',
   'assignment-assignee-left',
+  'assignment-distributed',
   'task-closed',
   'task-suspended',
 ] as const;

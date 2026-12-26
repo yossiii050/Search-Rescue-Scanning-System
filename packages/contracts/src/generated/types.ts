@@ -1926,6 +1926,7 @@ export interface FieldRosterMember {
   inDistress: boolean;
   position?: PriorityPosition;
   positionTime?: Time;
+  taskId?: Uuid;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -1933,6 +1934,25 @@ export interface FieldRosterMember {
  */
 export interface FieldRoster {
   items: FieldRosterMember[];
+}
+/**
+ * `PUT /v1/field/participations/{participationId}/task-distribution` (FR-405, ADR-0029, ICD-004 section 1.22).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "FieldTaskDistributionRequest".
+ */
+export interface FieldTaskDistributionRequest {
+  assignmentId: Uuid;
+  /**
+   * The members, other than the leader, who work on the team's task.
+   *
+   * @maxItems 500
+   */
+  memberParticipationIds: Uuid[];
+  /**
+   * The task version the leader saw.
+   */
+  expectedVersion: number;
 }
 /**
  * A pending Casual join request as a Team Leader sees it (ICD-004 section 1.22).

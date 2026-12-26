@@ -965,6 +965,18 @@ public sealed class OperationsClient(HttpClient http)
     }
 
     /// <summary>
+    /// Which members work on the team's accepted task, for the Team Leader (PUT /v1/field/participations/{participationId}/task-distribution).
+    /// </summary>
+    public async Task DistributeFieldTaskAsync(Guid participationId, FieldTaskDistributionRequest request, CancellationToken cancellationToken = default)
+    {
+        var uri = $"/v1/field/participations/{Uri.EscapeDataString(participationId.ToString()!)}/task-distribution";
+        using var message = new HttpRequestMessage(HttpMethod.Put, new Uri(uri, UriKind.Relative));
+        message.Content = JsonContent.Create(request, options: ContractJson.Options);
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
     /// Pending Casual join requests, for the Team Leader (GET /v1/field/participations/{participationId}/join-requests).
     /// </summary>
     public async Task<FieldJoinRequestList> ListFieldJoinRequestsAsync(Guid participationId, CancellationToken cancellationToken = default)

@@ -650,6 +650,8 @@ Errors of the two commands: `404 participation.not-found` (unknown or another in
 
 ---
 
+**Distribution of the team's task (FR-405, ADR-0029).** `PUT /v1/field/participations/{participationId}/task-distribution` with `assignmentId`, `memberParticipationIds` (the members other than the leader who work on it) and `expectedVersion` (the task version): 204. The path participation is the caller's own and leads the team (else 404 `participation.not-found`); the assignment is that team's (else 404 `assignment.not-found`) and accepted (else 422 `assignment.not-accepted`); every id is a current member (else 422 `assignment.assignee-invalid`); a changed task gives 409. A member whose state changes is sent `task-part-assigned` or `task-part-removed` (`field-notification`), and the change is logged as `assignment-distributed`. The roster items carry `taskId`, and the field view shows the accepted team task only to the leader and the members on it.
+
 ## 2. Bus Events
 
 ### 2.1 Envelope, Stream, and Delivery

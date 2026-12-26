@@ -2745,6 +2745,34 @@ namespace Sar.Contracts;
         [JsonConverter(typeof(ContractTimeConverter))]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public DateTimeOffset? PositionTime { get; init; }
+
+        /// <summary>
+        /// The task the member works on, when any (FR-405).
+        /// </summary>
+        [JsonPropertyName("taskId")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public Guid? TaskId { get; init; }
+    }
+
+    /// <summary>
+    /// `PUT /v1/field/participations/{participationId}/task-distribution` (FR-405, ADR-0029, ICD-004 section 1.22).
+    /// </summary>
+    public sealed partial record FieldTaskDistributionRequest
+    {
+        [JsonPropertyName("assignmentId")]
+        public required Guid AssignmentId { get; init; }
+
+        /// <summary>
+        /// The members, other than the leader, who work on the team's task.
+        /// </summary>
+        [JsonPropertyName("memberParticipationIds")]
+        public required IReadOnlyList<Guid> MemberParticipationIds { get; init; }
+
+        /// <summary>
+        /// The task version the leader saw.
+        /// </summary>
+        [JsonPropertyName("expectedVersion")]
+        public required long ExpectedVersion { get; init; }
     }
 
     public sealed partial record FieldTeam

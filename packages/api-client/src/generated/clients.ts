@@ -45,6 +45,7 @@ import type {
   FieldJoinRequestList,
   FieldParticipationView,
   FieldRoster,
+  FieldTaskDistributionRequest,
   HandleAlertRequest,
   IncidentListItem,
   IncidentListPage,
@@ -297,6 +298,8 @@ export interface OperationsApiClient {
   getFieldParticipation(participationId: string, options?: RequestOptions): Promise<FieldParticipationView>;
   /** The members of the led team, for the Team Leader (GET /v1/field/participations/{participationId}/roster). */
   getFieldRoster(participationId: string, options?: RequestOptions): Promise<FieldRoster>;
+  /** Which members work on the team's accepted task, for the Team Leader (PUT /v1/field/participations/{participationId}/task-distribution). */
+  distributeFieldTask(participationId: string, body: FieldTaskDistributionRequest, options?: RequestOptions): Promise<void>;
   /** Pending Casual join requests, for the Team Leader (GET /v1/field/participations/{participationId}/join-requests). */
   listFieldJoinRequests(participationId: string, options?: RequestOptions): Promise<FieldJoinRequestList>;
   /** Approve a request into the leader team (POST /v1/field/participations/{participationId}/join-requests/{requestParticipationId}/approve). */
@@ -477,6 +480,9 @@ export function createOperationsClient(config: ApiClientConfig): OperationsApiCl
     },
     getFieldRoster(participationId: string, options?: RequestOptions): Promise<FieldRoster> {
       return requestJson<FieldRoster>(config, 'GET', `/v1/field/participations/${encodeURIComponent(participationId)}/roster`, { ...(options?.signal ? { signal: options.signal } : {}) });
+    },
+    distributeFieldTask(participationId: string, body: FieldTaskDistributionRequest, options?: RequestOptions): Promise<void> {
+      return requestJson<void>(config, 'PUT', `/v1/field/participations/${encodeURIComponent(participationId)}/task-distribution`, { body, ...(options?.signal ? { signal: options.signal } : {}), expectNoContent: true });
     },
     listFieldJoinRequests(participationId: string, options?: RequestOptions): Promise<FieldJoinRequestList> {
       return requestJson<FieldJoinRequestList>(config, 'GET', `/v1/field/participations/${encodeURIComponent(participationId)}/join-requests`, { ...(options?.signal ? { signal: options.signal } : {}) });

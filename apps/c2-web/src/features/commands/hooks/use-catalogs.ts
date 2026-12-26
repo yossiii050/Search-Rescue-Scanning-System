@@ -56,6 +56,7 @@ const DEFAULT_CATALOGS: Catalogs = {
     'assignment-answered',
     'assignment-outcome-reported',
     'assignment-assignee-left',
+    'assignment-distributed',
     'task-closed',
     'task-suspended',
   ],

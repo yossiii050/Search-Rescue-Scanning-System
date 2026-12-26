@@ -314,6 +314,7 @@ export function examplesBackend(): FieldGateway {
     listJoinRequests: () =>
       Promise.resolve(contractExample('operations.FieldJoinRequestList.example.json')),
     decideJoinRequest: () => Promise.resolve(),
+    distributeTask: () => Promise.resolve(),
     getRoster: () => Promise.resolve(contractExample('operations.FieldRoster.example.json')),
   };
 }

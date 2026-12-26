@@ -453,6 +453,8 @@ export interface FieldCore {
   listJoinRequests(): Promise<readonly JoinRequestItem[] | undefined>;
   /** The members of the led team (FR-316); `undefined` when they cannot be read. */
   getRoster(): Promise<readonly RosterMember[] | undefined>;
+  /** Sets which members work on the team's accepted task (FR-405). */
+  distributeTask(memberParticipationIds: readonly string[]): Promise<CommandResult>;
   decideJoinRequest(request: JoinRequestItem, approve: boolean): Promise<CommandResult>;
   startScan(): Promise<CommandResult>;
   pause(): Promise<CommandResult>;

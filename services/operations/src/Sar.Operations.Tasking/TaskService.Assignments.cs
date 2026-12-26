@@ -295,6 +295,44 @@ internal sealed partial class TaskService
         return TaskResult.Ok(await ToTaskAsync(record, cancellationToken).ConfigureAwait(false));
     }
 
+    public async Task<TaskResult> DistributeAsync(Guid assignmentId, Guid teamId, Guid leaderParticipationId, IReadOnlyCollection<Guid> memberIds, long expectedVersion, string actor, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(memberIds);
+        var (assignment, record, rejection) = await LoadAssignmentAsync(assignmentId, expectedVersion, cancellationToken).ConfigureAwait(false);
+        if (assignment is null)
+        {
+            return rejection!;
+        }
+
+        if (assignment.AssigneeKind != "team" || assignment.AssigneeId != teamId)
+        {
+            return TaskResult.Rejected(404, TaskReasonCodes.AssignmentNotFound);
+        }
+
+        if (assignment.State != AssignmentStates.Accepted)
+        {
+            return TaskResult.Rejected(422, TaskReasonCodes.AssignmentNotAccepted);
+        }
+
+        var members = (await participation.ListTeamMembersAsync(teamId, cancellationToken).ConfigureAwait(false)).Select(m => m.ParticipationId).ToList();
+        if (memberIds.Any(id => !members.Contains(id)))
+        {
+            return TaskResult.Rejected(422, TaskReasonCodes.AssigneeInvalid);
+        }
+
+        // The leader always works on the task (ADR-0029 rule 2).
+        var excluded = members.Where(id => id != leaderParticipationId && !memberIds.Contains(id)).ToHashSet();
+        var now = time.GetUtcNow();
+        return await RunAsync(record!, actor, now, record!.Id, async engine =>
+        {
+            if (await engine.DistributeAsync(assignment, record, members, excluded, actor, now, cancellationToken).ConfigureAwait(false))
+            {
+                engine.AddLog(new LogEntryDraft(record.IncidentId, actor, LogEntryTypes.AssignmentDistributed, [AssignmentEngine.TaskRef(record.Id), AssignmentEngine.AssigneeRef(assignment)],
+                    AssignmentEngine.Data(new { assignmentId = assignment.Id, memberCount = members.Count - excluded.Count })));
+            }
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
     internal static Sar.Contracts.Assignment ToAssignment(AssignmentRecord a) => new()
     {
         AssignmentId = a.Id,

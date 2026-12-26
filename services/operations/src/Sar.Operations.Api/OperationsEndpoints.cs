@@ -113,10 +113,29 @@ internal static partial class OperationsEndpoints
                         InDistress = distressed.Contains(m.ParticipationId),
                         Position = m is { Lat: { } lat, Lon: { } lon, HorizontalAccuracyM: { } accuracy } ? new PriorityPosition { Lat = lat, Lon = lon, HorizontalAccuracyM = accuracy } : null,
                         PositionTime = m.PositionTime,
+                        TaskId = m.TaskId,
                     })],
                 },
                 ContractJson.Options);
         }).DeclareCapability(Capabilities.ParticipantsApprove);
+
+        endpoints.MapPut("/v1/field/participations/{participationId:guid}/task-distribution", async (Guid participationId, HttpContext http, IParticipationService s, ITeamService teams, ITaskService tasks, CancellationToken ct) =>
+        {
+            var (led, failure) = await LedTeamAsync(participationId, http, s, teams, ct).ConfigureAwait(false);
+            if (failure is not null)
+            {
+                return failure;
+            }
+
+            var request = await ReadAsync<FieldTaskDistributionRequest>(http, ct).ConfigureAwait(false);
+            if (request?.MemberParticipationIds is null)
+            {
+                return Problem(400, IncidentReasonCodes.SchemaInvalid);
+            }
+
+            var result = await tasks.DistributeAsync(request.AssignmentId, led!.TeamId, participationId, request.MemberParticipationIds, request.ExpectedVersion, ActorOf(http), ct).ConfigureAwait(false);
+            return result.Task is not null ? Results.NoContent() : ToResult(result, created: false);
+        }).DeclareCapability(Capabilities.TasksDistribute);
 
         const string joinRequests = "/v1/field/participations/{participationId:guid}/join-requests";
         endpoints.MapGet(joinRequests, async (Guid participationId, HttpContext http, IParticipationService s, ITeamService teams, CancellationToken ct) =>
@@ -1038,6 +1057,8 @@ internal static partial class OperationsEndpoints
                 .Where(item => item.Assignment.State is "offered" or "accepted"
                     && ((item.Assignment.Assignee.Kind == "participation" && item.Assignment.Assignee.Id == participationId)
                         || (participation.TeamId is { } assignedTeam && item.Assignment.Assignee.Kind == "team" && item.Assignment.Assignee.Id == assignedTeam)))
+                // A member the leader left off the accepted team task does not see it (FR-405 AC 1, ADR-0029).
+                .Where(item => item.Assignment.State == "offered" || item.Assignment.Assignee.Kind != "team" || team is { IsLeader: true } || participation.TaskId == item.Task.TaskId)
                 // An offer waits for an answer, so it is shown before the work that is already accepted (FR-404).
                 .OrderBy(item => item.Assignment.State == "offered" ? 0 : 1)
                 .FirstOrDefault();
