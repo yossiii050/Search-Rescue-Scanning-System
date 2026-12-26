@@ -3723,7 +3723,7 @@ export const schemas: object[] = [
             "items": {
               "$ref": "#/$defs/FieldRosterMember"
             },
-            "x-classification": "Personal"
+            "x-classification": "Sensitive"
           }
         }
       },

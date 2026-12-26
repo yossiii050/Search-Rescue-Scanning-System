@@ -219,7 +219,6 @@
     "needsAttention": "Needs attention",
     "noOpenAlerts": "No open alerts in your team",
     "member": "Team member",
-    "memberListUnavailable": "The member list is not available in this version.",
     "place": "{{distance}} m {{direction}}",
     "direction": {
       "n": "N",
@@ -260,6 +259,14 @@
       "confirmReject": "Reject request",
       "failed": "The decision was not sent. Check the list and try again.",
       "refused": "Someone else already decided this request."
+    },
+    "roster": {
+      "title": "Team members",
+      "none": "No other members yet",
+      "inDistress": "In distress",
+      "position": "Position ±{{accuracy}} m · {{ago}}",
+      "noPosition": "No position yet",
+      "unavailable": "The member list cannot be read now. It may be out of date."
     }
   },
   "screens": {

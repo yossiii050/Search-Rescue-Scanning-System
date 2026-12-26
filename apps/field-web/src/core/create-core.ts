@@ -1,4 +1,4 @@
-import type { JoinRequestItem } from './gateway/field-gateway';
+import type { JoinRequestItem, RosterMember } from './gateway/field-gateway';
 import { mayAnswerAssignment } from './assignment';
 import type { DownlinkConfig, PriorityEvent } from '@sar/contracts';
 import { type ClockSkewMonitor, createClockSkewMonitor } from './clock-skew';
@@ -1022,6 +1022,19 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     }
   }
 
+  async function getRoster() {
+    const id = ledParticipationId();
+    if (!id) return undefined;
+    try {
+      const roster = await gateway.getRoster(id);
+      onReachability(true, null);
+      return roster.items;
+    } catch (error) {
+      onReachability(error instanceof GatewayError, reasonCodeOf(error));
+      return undefined;
+    }
+  }
+
   async function decideJoinRequest(
     request: JoinRequestItem,
     approve: boolean,
@@ -1324,6 +1337,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
 
     respondToAssignment,
     listJoinRequests,
+    getRoster,
     decideJoinRequest,
     async startScan() {
       await ready;
@@ -1493,6 +1507,9 @@ export function createCore(options: CreateCoreOptions): FieldCore {
         const fired = loopback.trigger(eventId);
         if (fired) scheduleSync(0);
         return fired;
+      },
+      setRoster(members: readonly RosterMember[]) {
+        loopback.setRoster(members);
       },
       addJoinRequest(displayName) {
         loopback.addJoinRequest(displayName);

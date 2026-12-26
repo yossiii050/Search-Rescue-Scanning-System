@@ -327,12 +327,23 @@
       "type": "object",
       "required": ["participationId", "displayName", "state", "commStatus", "inDistress"],
       "properties": {
-        "participationId": { "$ref": "common.schema.json#/$defs/Uuid", "x-classification": "Internal" },
-        "displayName": { "type": "string", "minLength": 1, "maxLength": 100, "x-classification": "Personal" },
+        "participationId": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "x-classification": "Internal"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "x-classification": "Personal"
+        },
         "state": { "$ref": "common.schema.json#/$defs/Code", "x-classification": "Internal" },
         "commStatus": { "$ref": "common.schema.json#/$defs/Code", "x-classification": "Internal" },
         "inDistress": { "type": "boolean", "x-classification": "Sensitive" },
-        "position": { "$ref": "location.schema.json#/$defs/PriorityPosition", "x-classification": "Personal" },
+        "position": {
+          "$ref": "location.schema.json#/$defs/PriorityPosition",
+          "x-classification": "Personal"
+        },
         "positionTime": {
           "$ref": "common.schema.json#/$defs/Time",
           "x-classification": "Internal",
@@ -344,7 +355,11 @@
       "type": "object",
       "required": ["items"],
       "properties": {
-        "items": { "type": "array", "items": { "$ref": "#/$defs/FieldRosterMember" }, "x-classification": "Personal" }
+        "items": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/FieldRosterMember" },
+          "x-classification": "Sensitive"
+        }
       }
     },
     "FieldJoinRequest": {

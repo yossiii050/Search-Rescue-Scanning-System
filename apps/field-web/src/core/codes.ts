@@ -206,6 +206,15 @@ const REASON_CODES = [
 ] as const;
 
 /** Every group of `field-codes` and its codes, for the completeness test and for the UI's lookups. */
+/** FR-511 communication status of a team member on the roster. */
+const COMM_STATUSES = [
+  'ok',
+  'no-comms',
+  'lost-contact',
+  'probably-battery-depleted',
+  'unknown',
+] as const;
+
 export const FIELD_CODE_CATALOG = {
   participationState: PARTICIPATION_STATES,
   collectionState: COLLECTION_STATES,
@@ -227,6 +236,7 @@ export const FIELD_CODE_CATALOG = {
   alertType: ALERT_TYPES,
   alertLevel: ALERT_LEVELS,
   alertState: ALERT_STATES,
+  commStatus: COMM_STATUSES,
   reasonCode: REASON_CODES,
 } as const satisfies Record<string, readonly string[]>;
 

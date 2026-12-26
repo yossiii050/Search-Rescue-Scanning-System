@@ -13,6 +13,7 @@ import { SosStrip } from '../critical-actions';
 import { flowPath } from '../onboarding';
 import { needsAttentionCopies, useCoreNow } from './shared';
 import { JoinRequestsCard } from './join-requests-card';
+import { RosterCard } from './roster-card';
 import { TeamAlertRow } from './team-alert-row';
 import { TeamAssignmentCard } from './team-assignment-card';
 import styles from './team.module.css';
@@ -78,7 +79,6 @@ export function TeamScreen() {
             <p className={styles.emptyText}>{t('field-ui:team.noOpenAlerts')}</p>
           </Card>
         )}
-        <p className={styles.unavailableNote}>{t('field-ui:team.memberListUnavailable')}</p>
       </section>
 
       <Button
@@ -88,6 +88,8 @@ export function TeamScreen() {
       >
         {t('field-ui:team.alerts.title')}
       </Button>
+
+      <RosterCard />
 
       <JoinRequestsCard />
 

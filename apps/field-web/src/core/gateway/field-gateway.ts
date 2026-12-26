@@ -146,6 +146,20 @@ export interface JoinDecision {
   readonly expectedVersion: number;
 }
 
+export interface RosterMember {
+  readonly participationId: string;
+  readonly displayName: string;
+  readonly state: string;
+  readonly commStatus: string;
+  readonly inDistress: boolean;
+  readonly position?: {
+    readonly lat: number;
+    readonly lon: number;
+    readonly horizontalAccuracyM: number;
+  };
+  readonly positionTime?: string;
+}
+
 export interface UploadOptions {
   /** True when this `batchId` was sent before: the answer can be the stored result of that upload. */
   readonly repeated?: boolean;
@@ -178,6 +192,8 @@ export interface FieldGateway {
     requestParticipationId: string,
     decision: JoinDecision,
   ): Promise<void>;
+  // FR-316, ADR-0028 (ICD-004 §1.22): the members of the led team.
+  getRoster(participationId: string): Promise<{ items: RosterMember[] }>;
   // Cancelling a join request and checking out are the `check-out` priority event (§1.21 rule 5): no own operation.
 }
 
