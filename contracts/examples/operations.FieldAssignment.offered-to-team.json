@@ -1,0 +1,13 @@
+{
+  "assignmentId": "0192f0c4-7b1a-7c3e-9d42-5a8e1f2b3c4e",
+  "taskId": "0192f0c4-7b1a-7c3e-9d42-5a8e1f2b3c4f",
+  "taskName": "North grove",
+  "geometry": {
+    "type": "Point",
+    "coordinates": [35.21, 31.77]
+  },
+  "sweepWidthM": 20,
+  "state": "offered",
+  "taskVersion": 2,
+  "assigneeKind": "team"
+}

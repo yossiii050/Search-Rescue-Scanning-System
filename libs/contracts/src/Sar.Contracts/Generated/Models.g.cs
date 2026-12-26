@@ -2526,6 +2526,20 @@ namespace Sar.Contracts;
 
         [JsonPropertyName("state")]
         public required string State { get; init; }
+
+        /// <summary>
+        /// The task version to send as `expectedVersion` with a response or an outcome (ICD-004 section 1.22).
+        /// </summary>
+        [JsonPropertyName("taskVersion")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public long? TaskVersion { get; init; }
+
+        /// <summary>
+        /// `participation` or `team`: who the assignment was given to.
+        /// </summary>
+        [JsonPropertyName("assigneeKind")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? AssigneeKind { get; init; }
     }
 
     /// <summary>
@@ -2585,6 +2599,34 @@ namespace Sar.Contracts;
     {
         [JsonPropertyName("items")]
         public required IReadOnlyList<FieldIncident> Items { get; init; }
+    }
+
+    /// <summary>
+    /// A pending Casual join request as a Team Leader sees it (ICD-004 section 1.22).
+    /// </summary>
+    public sealed partial record FieldJoinRequest
+    {
+        [JsonPropertyName("participationId")]
+        public required Guid ParticipationId { get; init; }
+
+        [JsonPropertyName("displayName")]
+        public required string DisplayName { get; init; }
+
+        [JsonPropertyName("requestedAt")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset RequestedAt { get; init; }
+
+        [JsonPropertyName("version")]
+        public required long Version { get; init; }
+    }
+
+    /// <summary>
+    /// `GET /v1/field/participations/{participationId}/join-requests` (ICD-004 section 1.22).
+    /// </summary>
+    public sealed partial record FieldJoinRequestList
+    {
+        [JsonPropertyName("items")]
+        public required IReadOnlyList<FieldJoinRequest> Items { get; init; }
     }
 
     /// <summary>

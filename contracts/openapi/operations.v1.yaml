@@ -2631,6 +2631,137 @@ paths:
             application/problem+json:
               schema:
                 $ref: ../schemas/common.schema.json#/$defs/Problem
+  /v1/field/participations/{participationId}/join-requests:
+    get:
+      tags: [Participations]
+      operationId: listFieldJoinRequests
+      summary: Pending Casual join requests, for the Team Leader
+      description: The path participation must be the caller's own and lead a team (ICD-004 section 1.22).
+      parameters:
+        - name: participationId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+      responses:
+        '200':
+          description: Pending requests, oldest first.
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/operations.schema.json#/$defs/FieldJoinRequestList
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: "Not the caller's participation (`participation.not-found`)."
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+  /v1/field/participations/{participationId}/join-requests/{requestParticipationId}/approve:
+    post:
+      tags: [Participations]
+      operationId: approveFieldJoinRequest
+      summary: Approve a request into the leader team
+      parameters:
+        - name: participationId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+        - name: requestParticipationId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/operations.schema.json#/$defs/ApproveParticipationRequest
+      responses:
+        '200':
+          description: The participation after the decision.
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/operations.schema.json#/$defs/Participation
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: 'Not found (`participation.not-found`).'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '409':
+          description: 'Stale version (`concurrency.version-conflict`).'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '422':
+          description: 'No longer pending (`participation.not-pending`).'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+  /v1/field/participations/{participationId}/join-requests/{requestParticipationId}/reject:
+    post:
+      tags: [Participations]
+      operationId: rejectFieldJoinRequest
+      summary: Reject a pending request
+      parameters:
+        - name: participationId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+        - name: requestParticipationId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/operations.schema.json#/$defs/RejectParticipationRequest
+      responses:
+        '200':
+          description: The participation after the decision.
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/operations.schema.json#/$defs/Participation
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: 'Not found (`participation.not-found`).'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '409':
+          description: 'Stale version (`concurrency.version-conflict`).'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '422':
+          description: 'No longer pending (`participation.not-pending`).'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
 components:
   securitySchemes:
     bearerAuth:
