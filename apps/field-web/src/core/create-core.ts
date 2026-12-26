@@ -1233,8 +1233,12 @@ export function createCore(options: CreateCoreOptions): FieldCore {
 
     async signOut() {
       await ready;
-      // FR-103 AC 2: no sign-out while participating; the UI asks to check out first.
-      if (current()) return fail('session.check-out-first');
+      // FR-103 AC 2: no sign-out while participating, nor while a join is on its way; the UI asks to check out first.
+      if (current() || participation.getSnapshot().phase === 'requesting')
+        return fail('session.check-out-first');
+      // A shared phone: nothing keeps tracking for the user who left.
+      stopLocation();
+      mapData.set(emptyMap(mapData.getSnapshot()));
       session.set({ status: 'signed-out' });
       participation.set(browsing());
       incidents.set({ status: 'idle', items: [], reasonCode: null, loadedAt: null });

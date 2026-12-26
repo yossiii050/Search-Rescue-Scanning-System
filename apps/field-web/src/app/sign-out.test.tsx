@@ -1,6 +1,15 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createLoopbackCore, createMemoryDevice, demoFixture, type FieldCore } from '../core';
+import {
+  createCore,
+  createLoopbackCore,
+  createMemoryDevice,
+  demoFixture,
+  GatewayError,
+  LoopbackFieldGateway,
+  systemClock,
+  type FieldCore,
+} from '../core';
 import { renderApp } from '../test/render-app';
 
 // jsdom has no WebGL: a participant lands on the field screen around a stub map.
@@ -23,7 +32,8 @@ async function signedInCore() {
   return core;
 }
 
-async function joinedCore() {
+/** Signed in and ready to join the open incident. */
+async function readyToJoinCore() {
   const core = await signedInCore();
   const incidents = core.stores.incidents.getSnapshot();
   const open =
@@ -36,6 +46,11 @@ async function joinedCore() {
     timeout: 4000,
   });
   core.acknowledgeKeepOpen();
+  return core;
+}
+
+async function joinedCore() {
+  const core = await readyToJoinCore();
   expect((await core.join()).ok).toBe(true);
   return core;
 }
@@ -58,6 +73,32 @@ describe('sign out (FR-103)', () => {
     renderApp({ core });
     fireEvent.click(await screen.findByRole('button', button));
     expect(await screen.findByText('צא מהאירוע לפני שתתנתק.')).toBeTruthy();
+    expect(core.stores.session.getSnapshot().status).toBe('signed-in');
+  });
+
+  // A read that answers 401 expires the session; the tokens are still on the phone.
+  it('ends a session that already expired', async () => {
+    const fixture = demoFixture();
+    const loopback = new LoopbackFieldGateway({ fixture, clock: systemClock });
+    vi.spyOn(loopback, 'listIncidents').mockRejectedValue(
+      new GatewayError(401, 'auth.unauthenticated'),
+    );
+    const core = createCore({ gateway: loopback, clock: systemClock, user: fixture.user });
+    cores.push(core);
+    await core.signIn();
+    await core.refreshIncidents();
+    expect(core.stores.session.getSnapshot().status).toBe('expired');
+    renderApp({ core });
+    fireEvent.click(await screen.findByRole('button', button));
+    await waitFor(() => expect(core.stores.session.getSnapshot().status).toBe('signed-out'));
+  });
+
+  it('refuses while a join request is on its way', async () => {
+    const core = await readyToJoinCore();
+    const joining = core.join();
+    const out = core.signOut();
+    expect(await out).toEqual({ ok: false, reasonCode: 'session.check-out-first' });
+    await joining;
     expect(core.stores.session.getSnapshot().status).toBe('signed-in');
   });
 });
