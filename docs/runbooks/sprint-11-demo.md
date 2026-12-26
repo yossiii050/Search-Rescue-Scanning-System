@@ -11,6 +11,12 @@ docker compose -f deploy/compose/compose.yaml --profile full up -d --build --wai
 scripts/field-serve.sh --live            # add --replay for a desk demo without GPS
 ```
 
+Once the stack is up, create the demo incident and the C2 account (it prints the password):
+
+```bash
+npm run field-demo-setup
+```
+
 On a stack that already holds telemetry history, wait a few minutes after the upgrade: member positions appear in the roster only after `operations` has read that history.
 
 | Screen | Who | Where |
@@ -27,14 +33,14 @@ Register the three field users with **Create account** on the sign-in page. Then
 | # | Do | Expect |
 | --- | --- | --- |
 | 1 | C2: open the Exercise incident (the one `field-demo-setup` created). Leader and Member: choose it, accept the data notice, finish readiness, **Start scan**. | Both show in the C2 as Scanning, not simulated. |
-| 2 | C2, **Teams**: **New team** "Alpha"; **Move participant in** the Member; **Appoint leader** the Leader. | The Leader's phone says "You are the team leader". |
-| 3 | C2, **Tasks**: **New area task**, draw an area, create it, **Assign to** Alpha. | Both phones show the task. The Member reads "Waiting for the team leader to answer" and has no buttons. |
-| 4 | Leader: **Accept task**. | The C2 shows the assignment Accepted; the Member's phone updates. (To show a rejection, use a second task: **Reject**, type a reason, **Reject task**; C2 shows the reason and the task returns to the queue.) |
+| 2 | C2, **Teams**: **New team** "Alpha"; **Move participant in** the Member; **Appoint leader** the Leader. | Within half a minute the Leader's phone offers **My team**. |
+| 3 | C2, **Tasks**: **New area task**, draw an area, create it, **Assign to** Alpha. | Within half a minute both phones show the task. The Member reads "Waiting for the team leader to answer" and has no buttons. |
+| 4 | Leader: **Accept task**. | The C2 shows the assignment Accepted; the Member's phone updates. (To show a rejection, **Reject** instead of accepting, type a reason, **Reject task**: C2 shows the reason and the task returns to the queue. Then assign it to Alpha again. A second task cannot show this, because it waits while Alpha holds one.) |
 | 5 | Leader: open **My team**. | **Team members** lists the Member only, with state and "Position ±N m · time ago". It refreshes every 10 seconds. The Member has no My team screen. |
 | 6 | Member: hold **SOS**. Then C2: acknowledge and resolve it. | The Leader's list shows "In distress", then clears. |
 | 7 | Casual: choose the incident and send the join request. | The Casual phone waits for approval; within 10 seconds the request is under **Waiting to join** on the Leader's My team screen. |
 | 8 | Leader: **Approve**. | The Casual user is in Alpha, without a step in the C2, and appears in **Team members**. |
-| 9 | A second Casual user (or the same steps with a fourth account) asks to join. Leader: **Reject**, **Reject request**. | That phone's title reads "Request declined" (known defect: the text under it still says it is waiting). |
+| 9 | A second Casual user (or the same steps with a fourth account) asks to join. Leader: **Reject**, **Reject request**. | That phone reads "Request declined" and offers **Back to incidents**. |
 | 10 | C2: move the Leader out of Alpha. | The Leader's phone no longer offers the team screen (FR-112 AC 2). |
 
 ## Afterwards
