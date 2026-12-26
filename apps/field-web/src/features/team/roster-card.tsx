@@ -74,7 +74,14 @@ export function RosterCard() {
                   {member.commStatus !== 'ok'
                     ? ` · ${t(fieldCodeKey('commStatus', member.commStatus))}`
                     : ''}
+                  {member.lowAccuracy ? ` · ${t('field-ui:team.roster.lowAccuracy')}` : ''}
                 </p>
+                {member.batteryCritical ? (
+                  <p className={styles.distress}>
+                    <Icon icon={IconAlertTriangle} size={16} />
+                    {t('field-ui:team.roster.batteryCritical')}
+                  </p>
+                ) : null}
                 {member.inDistress ? (
                   <p className={styles.distress}>
                     <Icon icon={IconAlertTriangle} size={16} />

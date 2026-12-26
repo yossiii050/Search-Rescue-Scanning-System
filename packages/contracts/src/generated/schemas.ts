@@ -3701,6 +3701,16 @@ export const schemas: object[] = [
             "type": "boolean",
             "x-classification": "Sensitive"
           },
+          "batteryCritical": {
+            "type": "boolean",
+            "x-classification": "Internal",
+            "description": "Battery critical overlay (FR-307 AC 4): the newest reported battery level is at or below the incident's critical level and the device is not charging."
+          },
+          "lowAccuracy": {
+            "type": "boolean",
+            "x-classification": "Internal",
+            "description": "Low accuracy overlay (FR-307 AC 4, FR-512): the newest report is low accuracy."
+          },
           "position": {
             "$ref": "location.schema.json#/$defs/PriorityPosition",
             "x-classification": "Personal"

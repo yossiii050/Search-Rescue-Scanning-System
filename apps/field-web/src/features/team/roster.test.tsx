@@ -38,6 +38,8 @@ const MEMBERS: readonly RosterMember[] = [
     state: 'scanning',
     commStatus: 'ok',
     inDistress: true,
+    batteryCritical: true,
+    lowAccuracy: true,
     position: { lat: 31, lon: 35, horizontalAccuracyM: 8.4 },
     positionTime: new Date(START).toISOString(),
   },
@@ -81,6 +83,9 @@ describe('the roster on My team (FR-316)', () => {
     await leaderOnTeamScreen(MEMBERS);
     expect(screen.getByText('Noa')).toBeTruthy();
     expect(screen.getByText('In distress')).toBeTruthy();
+    // Only the first member carries the overlays (FR-307 AC 4).
+    expect(screen.getAllByText('Battery critical')).toHaveLength(1);
+    expect(screen.getByText(/· Low accuracy$/)).toBeTruthy();
     expect(screen.getByText(/Position ±9 m · .* ago/)).toBeTruthy();
     expect(screen.getByText('Joined · Lost contact')).toBeTruthy();
     expect(screen.getByText('No position yet')).toBeTruthy();
