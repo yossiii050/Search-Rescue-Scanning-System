@@ -2734,6 +2734,20 @@ namespace Sar.Contracts;
         [JsonPropertyName("inDistress")]
         public required bool InDistress { get; init; }
 
+        /// <summary>
+        /// Battery critical overlay (FR-307 AC 4): the newest reported battery level is at or below the incident's critical level and the device is not charging.
+        /// </summary>
+        [JsonPropertyName("batteryCritical")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public bool? BatteryCritical { get; init; }
+
+        /// <summary>
+        /// Low accuracy overlay (FR-307 AC 4, FR-512): the newest report is low accuracy.
+        /// </summary>
+        [JsonPropertyName("lowAccuracy")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public bool? LowAccuracy { get; init; }
+
         [JsonPropertyName("position")]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public PriorityPosition? Position { get; init; }

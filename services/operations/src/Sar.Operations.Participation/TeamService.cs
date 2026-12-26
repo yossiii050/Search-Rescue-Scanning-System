@@ -327,7 +327,8 @@ internal sealed class TeamService(ParticipationDbContext db, IIncidentDirectory 
         await db.Database.SqlQuery<RosterEntry>(
             $"""
             SELECT p.id AS "ParticipationId", p.display_name AS "DisplayName", p.state AS "State", COALESCE(h.comm_status, 'ok') AS "CommStatus",
-                   h.lat AS "Lat", h.lon AS "Lon", h.accuracy_m AS "HorizontalAccuracyM", h.device_time AS "PositionTime", p.task_id AS "TaskId"
+                   h.lat AS "Lat", h.lon AS "Lon", h.accuracy_m AS "HorizontalAccuracyM", h.device_time AS "PositionTime", p.task_id AS "TaskId",
+                   COALESCE(h.low_accuracy, false) AS "LowAccuracy", h.battery_pct AS "BatteryPct", h.is_charging AS "IsCharging"
             FROM participation.participations p
             LEFT JOIN participation.member_heard h ON h.participation_id = p.id
             WHERE p.team_id = {teamId} AND p.ended_at IS NULL

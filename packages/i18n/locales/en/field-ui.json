@@ -266,6 +266,8 @@
       "title": "Team members",
       "none": "No other members yet",
       "inDistress": "In distress",
+      "batteryCritical": "Battery critical",
+      "lowAccuracy": "Low accuracy",
       "position": "Position ±{{accuracy}} m · {{ago}}",
       "noPosition": "No position yet",
       "unavailable": "The member list cannot be read now. It may be out of date.",

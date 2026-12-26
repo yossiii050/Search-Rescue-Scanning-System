@@ -262,6 +262,18 @@ public sealed class FieldAssignmentTests(InfrastructureFixture infra)
         Assert.Equal("no-comms", item.GetProperty("commStatus").GetString());
         Assert.Equal(31.01, item.GetProperty("position").GetProperty("lat").GetDouble());
         Assert.False(item.GetProperty("inDistress").GetBoolean());
+        Assert.False(item.GetProperty("batteryCritical").GetBoolean()); // no level reported
+        Assert.False(item.GetProperty("lowAccuracy").GetBoolean());
+
+        // FR-316, FR-307 AC 4: the overlays follow the newest report; charging ends Battery critical (FR-511 AC 3).
+        foreach (var (seconds, lowAccuracy, battery, charging, critical) in new[] { (1, true, 5, false, true), (2, false, 5, true, false), (3, false, 80, false, false), (4, false, 10, false, true) })
+        {
+            await env.HeardAsync(memberParticipation, 31.01, now.AddSeconds(seconds), lowAccuracy, battery, charging);
+            using var read = await leader.GetAsync(path);
+            var overlays = (await ReadAsync(read)).GetProperty("items")[0];
+            Assert.Equal(lowAccuracy, overlays.GetProperty("lowAccuracy").GetBoolean());
+            Assert.Equal(critical, overlays.GetProperty("batteryCritical").GetBoolean());
+        }
 
         await env.StatusAsync(memberParticipation, "lost-contact", 9);
         await env.LostContactAsync(memberParticipation);
@@ -595,10 +607,10 @@ public sealed class FieldAssignmentTests(InfrastructureFixture infra)
             await ReadAsync(appointed);
         }
 
-        public Task HeardAsync(Guid participation, double lat, DateTimeOffset at) =>
+        public Task HeardAsync(Guid participation, double lat, DateTimeOffset at, bool lowAccuracy = false, int? batteryPct = null, bool charging = false) =>
             ConsumeAsync("sar.telemetry.reports-accepted.v1", null, $$"""
                 {"participationId":"{{participation}}","sourceId":"s","sourceType":"phone","precisionClass":"standard",
-                 "reports":[{"seq":1,"deviceTime":"{{at.UtcDateTime:O}}","receivedAt":"{{at.UtcDateTime:O}}","lat":{{lat.ToString(System.Globalization.CultureInfo.InvariantCulture)}},"lon":34.95,"horizontalAccuracyM":8,"lowAccuracy":false}]}
+                 "reports":[{"seq":1,"deviceTime":"{{at.UtcDateTime:O}}","receivedAt":"{{at.UtcDateTime:O}}","lat":{{lat.ToString(System.Globalization.CultureInfo.InvariantCulture)}},"lon":34.95,"horizontalAccuracyM":8,"lowAccuracy":{{(lowAccuracy ? "true" : "false")}},"isCharging":{{(charging ? "true" : "false")}}{{(batteryPct is { } battery ? $",\"batteryPct\":{battery}" : "")}}}]}
                 """);
 
         public Task StatusAsync(Guid participation, string status, long seq) =>
@@ -629,7 +641,12 @@ public sealed class FieldAssignmentTests(InfrastructureFixture infra)
             var handle = consumer.GetType().GetMethod("HandleAsync", BindingFlags.Instance | BindingFlags.NonPublic)!;
             var envelope = new EventEnvelope
             {
-                Id = Guid.NewGuid(), Type = type, Source = "telemetry", Time = DateTimeOffset.UtcNow, IncidentId = incident, StreamSeq = seq,
+                Id = Guid.NewGuid(),
+                Type = type,
+                Source = "telemetry",
+                Time = DateTimeOffset.UtcNow,
+                IncidentId = incident,
+                StreamSeq = seq,
                 Data = JsonDocument.Parse(data).RootElement.Clone(),
             };
             await (ValueTask)handle.Invoke(consumer, [envelope, CancellationToken.None])!;

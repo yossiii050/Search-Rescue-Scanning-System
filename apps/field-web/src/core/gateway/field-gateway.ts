@@ -152,6 +152,9 @@ export interface RosterMember {
   readonly state: string;
   readonly commStatus: string;
   readonly inDistress: boolean;
+  /** Overlay statuses (FR-307 AC 4). */
+  readonly batteryCritical?: boolean;
+  readonly lowAccuracy?: boolean;
   readonly position?: {
     readonly lat: number;
     readonly lon: number;

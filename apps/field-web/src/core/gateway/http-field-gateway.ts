@@ -319,6 +319,8 @@ export class HttpFieldGateway implements FieldGateway {
         state: m.state,
         commStatus: m.commStatus,
         inDistress: m.inDistress,
+        ...(m.batteryCritical !== undefined ? { batteryCritical: m.batteryCritical } : {}),
+        ...(m.lowAccuracy !== undefined ? { lowAccuracy: m.lowAccuracy } : {}),
         ...(m.position
           ? {
               position: {

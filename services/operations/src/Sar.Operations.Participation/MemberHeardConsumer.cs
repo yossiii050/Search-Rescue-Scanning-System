@@ -10,7 +10,7 @@ using EventEnvelope = Sar.Messaging.EventEnvelope;
 namespace Sar.Operations.Participation;
 
 /// <summary>
-/// Keeps the newest position and communication status of each participation from <c>telemetry</c> events (ADR-0028 rules 1 and 2).
+/// Keeps the newest position, battery, and communication status of each participation from <c>telemetry</c> events (ADR-0028 rules 1 and 2).
 /// Both statements only move forward, so a redelivered or older event changes nothing.
 /// </summary>
 internal sealed partial class MemberHeardConsumer(IServiceScopeFactory scopes, IEventBus bus, ILogger<MemberHeardConsumer> logger) : BackgroundService
@@ -61,9 +61,11 @@ internal sealed partial class MemberHeardConsumer(IServiceScopeFactory scopes, I
                 var newest = data.Reports.MaxBy(r => r.DeviceTime) ?? throw new JsonException("reports-accepted without reports");
                 await db.Database.ExecuteSqlAsync(
                     $"""
-                    INSERT INTO participation.member_heard AS h (participation_id, lat, lon, accuracy_m, device_time)
-                    VALUES ({data.ParticipationId}, {newest.Lat}, {newest.Lon}, {newest.HorizontalAccuracyM}, {newest.DeviceTime.ToUniversalTime()})
-                    ON CONFLICT (participation_id) DO UPDATE SET lat = EXCLUDED.lat, lon = EXCLUDED.lon, accuracy_m = EXCLUDED.accuracy_m, device_time = EXCLUDED.device_time
+                    INSERT INTO participation.member_heard AS h (participation_id, lat, lon, accuracy_m, device_time, low_accuracy, battery_pct, is_charging)
+                    VALUES ({data.ParticipationId}, {newest.Lat}, {newest.Lon}, {newest.HorizontalAccuracyM}, {newest.DeviceTime.ToUniversalTime()},
+                        {newest.LowAccuracy}, {newest.BatteryPct}, {newest.IsCharging})
+                    ON CONFLICT (participation_id) DO UPDATE SET lat = EXCLUDED.lat, lon = EXCLUDED.lon, accuracy_m = EXCLUDED.accuracy_m, device_time = EXCLUDED.device_time,
+                        low_accuracy = EXCLUDED.low_accuracy, battery_pct = COALESCE(EXCLUDED.battery_pct, h.battery_pct), is_charging = COALESCE(EXCLUDED.is_charging, h.is_charging)
                     WHERE h.device_time IS NULL OR h.device_time < EXCLUDED.device_time
                     """,
                     cancellationToken).ConfigureAwait(false);

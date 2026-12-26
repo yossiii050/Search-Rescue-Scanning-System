@@ -1924,6 +1924,14 @@ export interface FieldRosterMember {
   state: Code;
   commStatus: Code;
   inDistress: boolean;
+  /**
+   * Battery critical overlay (FR-307 AC 4): the newest reported battery level is at or below the incident's critical level and the device is not charging.
+   */
+  batteryCritical?: boolean;
+  /**
+   * Low accuracy overlay (FR-307 AC 4, FR-512): the newest report is low accuracy.
+   */
+  lowAccuracy?: boolean;
   position?: PriorityPosition;
   positionTime?: Time;
   taskId?: Uuid;
