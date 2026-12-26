@@ -422,11 +422,10 @@ export class LoopbackFieldGateway implements FieldGateway {
     if (assignment?.assignmentId !== request.assignmentId || assignment.state !== 'accepted')
       throw new GatewayError(422, 'assignment.not-accepted');
     this.roster = this.roster.map((member) => {
+      if (member.participationId !== request.participationId) return member;
       const without = { ...member };
       delete (without as { taskId?: string }).taskId;
-      return request.memberParticipationIds.includes(member.participationId)
-        ? { ...without, taskId: assignment.taskId }
-        : without;
+      return request.onTask ? { ...without, taskId: assignment.taskId } : without;
     });
     this.changed();
   }

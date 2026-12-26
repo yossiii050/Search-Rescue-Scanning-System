@@ -295,9 +295,8 @@ internal sealed partial class TaskService
         return TaskResult.Ok(await ToTaskAsync(record, cancellationToken).ConfigureAwait(false));
     }
 
-    public async Task<TaskResult> DistributeAsync(Guid assignmentId, Guid teamId, Guid leaderParticipationId, IReadOnlyCollection<Guid> memberIds, long expectedVersion, string actor, CancellationToken cancellationToken)
+    public async Task<TaskResult> DistributeAsync(Guid assignmentId, Guid teamId, Guid leaderParticipationId, Guid memberParticipationId, bool onTask, long expectedVersion, string actor, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(memberIds);
         var (assignment, record, rejection) = await LoadAssignmentAsync(assignmentId, expectedVersion, cancellationToken).ConfigureAwait(false);
         if (assignment is null)
         {
@@ -314,21 +313,20 @@ internal sealed partial class TaskService
             return TaskResult.Rejected(422, TaskReasonCodes.AssignmentNotAccepted);
         }
 
-        var members = (await participation.ListTeamMembersAsync(teamId, cancellationToken).ConfigureAwait(false)).Select(m => m.ParticipationId).ToList();
-        if (memberIds.Any(id => !members.Contains(id)))
+        // The leader always works on the task (ADR-0029 rule 2).
+        var members = await participation.ListTeamMembersAsync(teamId, cancellationToken).ConfigureAwait(false);
+        if (memberParticipationId == leaderParticipationId || members.All(m => m.ParticipationId != memberParticipationId))
         {
             return TaskResult.Rejected(422, TaskReasonCodes.AssigneeInvalid);
         }
 
-        // The leader always works on the task (ADR-0029 rule 2).
-        var excluded = members.Where(id => id != leaderParticipationId && !memberIds.Contains(id)).ToHashSet();
         var now = time.GetUtcNow();
         return await RunAsync(record!, actor, now, record!.Id, async engine =>
         {
-            if (await engine.DistributeAsync(assignment, record, members, excluded, actor, now, cancellationToken).ConfigureAwait(false))
+            if (await engine.DistributeAsync(assignment, record, memberParticipationId, onTask, actor, now, cancellationToken).ConfigureAwait(false))
             {
                 engine.AddLog(new LogEntryDraft(record.IncidentId, actor, LogEntryTypes.AssignmentDistributed, [AssignmentEngine.TaskRef(record.Id), AssignmentEngine.AssigneeRef(assignment)],
-                    AssignmentEngine.Data(new { assignmentId = assignment.Id, memberCount = members.Count - excluded.Count })));
+                    AssignmentEngine.Data(new { assignmentId = assignment.Id, participationId = memberParticipationId, onTask })));
             }
         }, cancellationToken).ConfigureAwait(false);
     }

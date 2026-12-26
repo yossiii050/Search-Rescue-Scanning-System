@@ -2763,10 +2763,16 @@ namespace Sar.Contracts;
         public required Guid AssignmentId { get; init; }
 
         /// <summary>
-        /// The members, other than the leader, who work on the team's task.
+        /// The member, other than the leader.
         /// </summary>
-        [JsonPropertyName("memberParticipationIds")]
-        public required IReadOnlyList<Guid> MemberParticipationIds { get; init; }
+        [JsonPropertyName("participationId")]
+        public required Guid ParticipationId { get; init; }
+
+        /// <summary>
+        /// Whether the member works on the team's task.
+        /// </summary>
+        [JsonPropertyName("onTask")]
+        public required bool OnTask { get; init; }
 
         /// <summary>
         /// The task version the leader saw.

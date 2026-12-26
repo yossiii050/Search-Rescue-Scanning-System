@@ -337,7 +337,8 @@ export class HttpFieldGateway implements FieldGateway {
   async distributeTask(participationId: string, request: TaskDistribution): Promise<void> {
     const body = {
       assignmentId: request.assignmentId,
-      memberParticipationIds: [...request.memberParticipationIds],
+      participationId: request.participationId,
+      onTask: request.onTask,
       expectedVersion: request.expectedVersion,
     };
     await this.call((signal) =>

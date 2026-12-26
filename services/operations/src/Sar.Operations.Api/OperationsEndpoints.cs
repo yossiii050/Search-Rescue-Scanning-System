@@ -128,12 +128,12 @@ internal static partial class OperationsEndpoints
             }
 
             var request = await ReadAsync<FieldTaskDistributionRequest>(http, ct).ConfigureAwait(false);
-            if (request?.MemberParticipationIds is null)
+            if (request is null)
             {
                 return Problem(400, IncidentReasonCodes.SchemaInvalid);
             }
 
-            var result = await tasks.DistributeAsync(request.AssignmentId, led!.TeamId, participationId, request.MemberParticipationIds, request.ExpectedVersion, ActorOf(http), ct).ConfigureAwait(false);
+            var result = await tasks.DistributeAsync(request.AssignmentId, led!.TeamId, participationId, request.ParticipationId, request.OnTask, request.ExpectedVersion, ActorOf(http), ct).ConfigureAwait(false);
             return result.Task is not null ? Results.NoContent() : ToResult(result, created: false);
         }).DeclareCapability(Capabilities.TasksDistribute);
 

@@ -965,7 +965,7 @@ public sealed class OperationsClient(HttpClient http)
     }
 
     /// <summary>
-    /// Which members work on the team's accepted task, for the Team Leader (PUT /v1/field/participations/{participationId}/task-distribution).
+    /// Put a member on the team's accepted task or leave them off, for the Team Leader (PUT /v1/field/participations/{participationId}/task-distribution).
     /// </summary>
     public async Task DistributeFieldTaskAsync(Guid participationId, FieldTaskDistributionRequest request, CancellationToken cancellationToken = default)
     {

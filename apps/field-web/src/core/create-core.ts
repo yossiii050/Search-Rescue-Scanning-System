@@ -594,6 +594,12 @@ export function createCore(options: CreateCoreOptions): FieldCore {
   function setView(view: ParticipationView): void {
     const p = current();
     if (!p) return;
+    const shown = current()?.view.participation;
+    if (
+      shown?.participationId === view.participation.participationId &&
+      view.participation.version < shown.version
+    )
+      return;
     const fieldDataAvailable =
       view.fieldDataAvailable && downlink.store.getSnapshot().fieldDataAvailable;
     const next: ParticipationView = fieldDataAvailable
@@ -1054,7 +1060,10 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     }
   }
 
-  async function distributeTask(memberParticipationIds: readonly string[]): Promise<CommandResult> {
+  async function distributeTask(
+    memberParticipationId: string,
+    onTask: boolean,
+  ): Promise<CommandResult> {
     const id = ledParticipationId();
     const assignment = current()?.view.assignment;
     if (!id || assignment?.state !== 'accepted' || assignment.taskVersion === undefined)
@@ -1063,7 +1072,8 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     try {
       await gateway.distributeTask(id, {
         assignmentId: assignment.assignmentId,
-        memberParticipationIds,
+        participationId: memberParticipationId,
+        onTask,
         expectedVersion: assignment.taskVersion,
       });
       onReachability(true, null);

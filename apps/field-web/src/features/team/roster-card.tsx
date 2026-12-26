@@ -45,14 +45,9 @@ export function RosterCard() {
   }, [load]);
 
   async function toggle(member: RosterMember) {
-    if (!members) return;
-    const onTask = new Set(
-      members.filter((m) => m.taskId === taskId).map((m) => m.participationId),
-    );
-    if (!onTask.delete(member.participationId)) onTask.add(member.participationId);
     setSaving(true);
     setRefused(false);
-    const result = await core.distributeTask([...onTask]);
+    const result = await core.distributeTask(member.participationId, member.taskId !== taskId);
     setRefused(!result.ok);
     await load();
     setSaving(false);

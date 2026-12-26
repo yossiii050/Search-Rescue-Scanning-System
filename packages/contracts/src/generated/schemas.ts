@@ -3737,7 +3737,8 @@ export const schemas: object[] = [
         "type": "object",
         "required": [
           "assignmentId",
-          "memberParticipationIds",
+          "participationId",
+          "onTask",
           "expectedVersion"
         ],
         "properties": {
@@ -3745,14 +3746,15 @@ export const schemas: object[] = [
             "$ref": "common.schema.json#/$defs/Uuid",
             "x-classification": "Internal"
           },
-          "memberParticipationIds": {
-            "description": "The members, other than the leader, who work on the team's task.",
-            "type": "array",
-            "items": {
-              "$ref": "common.schema.json#/$defs/Uuid"
-            },
-            "maxItems": 500,
-            "x-classification": "Internal"
+          "participationId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal",
+            "description": "The member, other than the leader."
+          },
+          "onTask": {
+            "type": "boolean",
+            "x-classification": "Internal",
+            "description": "Whether the member works on the team's task."
           },
           "expectedVersion": {
             "type": "integer",

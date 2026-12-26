@@ -298,7 +298,7 @@ export interface OperationsApiClient {
   getFieldParticipation(participationId: string, options?: RequestOptions): Promise<FieldParticipationView>;
   /** The members of the led team, for the Team Leader (GET /v1/field/participations/{participationId}/roster). */
   getFieldRoster(participationId: string, options?: RequestOptions): Promise<FieldRoster>;
-  /** Which members work on the team's accepted task, for the Team Leader (PUT /v1/field/participations/{participationId}/task-distribution). */
+  /** Put a member on the team's accepted task or leave them off, for the Team Leader (PUT /v1/field/participations/{participationId}/task-distribution). */
   distributeFieldTask(participationId: string, body: FieldTaskDistributionRequest, options?: RequestOptions): Promise<void>;
   /** Pending Casual join requests, for the Team Leader (GET /v1/field/participations/{participationId}/join-requests). */
   listFieldJoinRequests(participationId: string, options?: RequestOptions): Promise<FieldJoinRequestList>;

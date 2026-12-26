@@ -2664,7 +2664,7 @@ paths:
     put:
       tags: [Participations]
       operationId: distributeFieldTask
-      summary: Which members work on the team's accepted task, for the Team Leader
+      summary: Put a member on the team's accepted task or leave them off, for the Team Leader
       description: The path participation must be the caller's own and lead a team (FR-405, ADR-0029, ICD-004 section 1.22).
       parameters:
         - name: participationId

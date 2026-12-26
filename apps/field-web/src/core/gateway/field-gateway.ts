@@ -164,7 +164,8 @@ export interface RosterMember {
 
 export interface TaskDistribution {
   readonly assignmentId: string;
-  readonly memberParticipationIds: readonly string[];
+  readonly participationId: string;
+  readonly onTask: boolean;
   readonly expectedVersion: number;
 }
 

@@ -1943,12 +1943,11 @@ export interface FieldRoster {
  */
 export interface FieldTaskDistributionRequest {
   assignmentId: Uuid;
+  participationId: Uuid;
   /**
-   * The members, other than the leader, who work on the team's task.
-   *
-   * @maxItems 500
+   * Whether the member works on the team's task.
    */
-  memberParticipationIds: Uuid[];
+  onTask: boolean;
   /**
    * The task version the leader saw.
    */

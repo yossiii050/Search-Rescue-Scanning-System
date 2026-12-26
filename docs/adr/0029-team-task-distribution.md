@@ -11,10 +11,11 @@ ADR-0024 rule 12 puts every non-terminal member of a team on the team's accepted
 ## Decision
 
 1. The default does not change: when a team accepts a task, every non-terminal member works on it, including members who join later.
-2. The Team Leader may leave members off the accepted assignment and put them back. The leader always works on the task.
-3. `operations` (Tasking) stores the members left off, per assignment. A member on the task carries its `taskId` (and so their coverage is attributed to it, ADR-0024 rule 17); a member left off carries none, gets no notification about the task, and does not see it in the field view. The stored choice stays with the assignment when a member leaves the team and returns.
-4. When the last member on the task ends their participation, the stored choice is cleared and the remaining members work on it again. FR-411 returns the task to the queue only when nobody of the team remains.
-5. The change increments the task version, so it is rejected as stale when the task changed meanwhile.
+2. The Team Leader may leave a member off the accepted assignment and put them back, one member at a time, so that a member the leader has not seen yet is never affected. The leader always works on the task, including a leader appointed after being left off.
+3. `operations` (Tasking) stores the members left off, per assignment. A member on the task carries its `taskId` (and so their coverage is attributed to it, ADR-0024 rule 17); a member left off carries none, is not told about the task, and does not see it in the field view. The stored choice stays with the assignment when a member leaves the team and returns.
+4. When, after a change to the team, no current member is on the task (the last one ended or moved), the stored choice is cleared and the remaining members work on it again, and are told. FR-411 returns the task to the queue only when nobody of the team remains.
+5. A change by the leader increments the task version, so it is rejected as stale when the task changed meanwhile.
+6. When an individual assignment of a member ends, the member takes the team's accepted task again unless left off.
 
 ## Consequences
 

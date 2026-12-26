@@ -204,9 +204,9 @@ internal sealed class TeamService(ParticipationDbContext db, IIncidentDirectory 
         if (participation.TeamId is null)
         {
             await JoinAsync(participation, team.Id, actor, now, teams, cancellationToken).ConfigureAwait(false);
-            parts.Add(participation);
         }
 
+        parts.Add(participation); // a new leader is on the team's task again if left off (ADR-0029 rule 2)
         team.LeaderParticipationId = participation.Id;
         team.LeaderMissingSince = null;
         Touch(team, actor, now);

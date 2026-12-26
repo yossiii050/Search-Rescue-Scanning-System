@@ -226,7 +226,9 @@ internal sealed partial class TaskService(TaskingDbContext db, IIncidentDirector
         {
             if (string.Equals(assignment.AssigneeKind, "team", StringComparison.Ordinal))
             {
-                workers.UnionWith((await participation.ListTeamMembersAsync(assignment.AssigneeId, cancellationToken).ConfigureAwait(false)).Select(m => m.ParticipationId));
+                var left = (await db.Database.SqlQuery<Guid>($"SELECT participation_id AS \"Value\" FROM tasking.assignment_exclusion WHERE assignment_id = {assignment.Id}")
+                    .ToListAsync(cancellationToken).ConfigureAwait(false)).ToHashSet();
+                workers.UnionWith((await participation.ListTeamMembersAsync(assignment.AssigneeId, cancellationToken).ConfigureAwait(false)).Select(m => m.ParticipationId).Where(id => !left.Contains(id)));
             }
             else if (await participation.GetAsync(assignment.AssigneeId, cancellationToken).ConfigureAwait(false) is { } one && one.State is not ("checked-out" or "removed" or "rejected"))
             {
