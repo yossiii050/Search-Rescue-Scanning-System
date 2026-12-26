@@ -2660,6 +2660,55 @@ paths:
             application/problem+json:
               schema:
                 $ref: ../schemas/common.schema.json#/$defs/Problem
+  /v1/field/participations/{participationId}/task-distribution:
+    put:
+      tags: [Participations]
+      operationId: distributeFieldTask
+      summary: Put a member on the team's accepted task or leave them off, for the Team Leader
+      description: The path participation must be the caller's own and lead a team (FR-405, ADR-0029, ICD-004 section 1.22).
+      parameters:
+        - name: participationId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/operations.schema.json#/$defs/FieldTaskDistributionRequest
+      responses:
+        '204':
+          description: Saved.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '400':
+          description: '`request.schema-invalid`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '404':
+          description: "Not the caller's leading participation, or not the team's assignment."
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '409':
+          description: '`concurrency.version-conflict`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '422':
+          description: '`assignment.not-accepted` or `assignment.assignee-invalid`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
   /v1/field/participations/{participationId}/join-requests:
     get:
       tags: [Participations]

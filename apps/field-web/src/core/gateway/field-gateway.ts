@@ -158,6 +158,15 @@ export interface RosterMember {
     readonly horizontalAccuracyM: number;
   };
   readonly positionTime?: string;
+  /** The task the member works on, when any. */
+  readonly taskId?: string;
+}
+
+export interface TaskDistribution {
+  readonly assignmentId: string;
+  readonly participationId: string;
+  readonly onTask: boolean;
+  readonly expectedVersion: number;
 }
 
 export interface UploadOptions {
@@ -194,6 +203,8 @@ export interface FieldGateway {
   ): Promise<void>;
   // FR-316, ADR-0028 (ICD-004 §1.22): the members of the led team.
   getRoster(participationId: string): Promise<{ items: RosterMember[] }>;
+  // FR-405, ADR-0029: which members work on the team's accepted task.
+  distributeTask(participationId: string, request: TaskDistribution): Promise<void>;
   // Cancelling a join request and checking out are the `check-out` priority event (§1.21 rule 5): no own operation.
 }
 

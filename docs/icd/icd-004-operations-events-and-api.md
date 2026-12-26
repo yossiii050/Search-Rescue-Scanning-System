@@ -565,7 +565,7 @@ Every alert change appends its log entry (§6) and publishes `alert-upserted` (�
 | `priority-event-resolved` | The sender's own `sos`, `subject-found`, or `critical-finding` alert is resolved (cause in payload) | `false` |
 | `field-notification` | ADR-0024 rule 18 hooks, codes below | `false` |
 
-`field-notification` codes (open catalog): `team-invitation` (to the invitee, FR-310 AC 1), `team-invitation-declined` (to the inviting Team Leader, when the inviter was one, FR-310 AC 3), `team-changed` (to the moved participation and to the leaders of the old and new team, FR-313 AC 1), `participation-released` (FR-318 AC 1), `assignment-offered` (to the assignee, or the team's leader), `assignment-ended` (to the working participations, with `endReason`), `task-closed` and `task-suspended` (to the working participations, FR-412 AC 2), `team-without-leader` (to the members, FR-314). Payload: `{ code, refs: { teamId?, taskId?, assignmentId?, invitationId? }, data: {} }`, codes only.
+`field-notification` codes (open catalog): `team-invitation` (to the invitee, FR-310 AC 1), `team-invitation-declined` (to the inviting Team Leader, when the inviter was one, FR-310 AC 3), `team-changed` (to the moved participation and to the leaders of the old and new team, FR-313 AC 1), `participation-released` (FR-318 AC 1), `assignment-offered` (to the assignee, or the team's leader), `assignment-ended` (to the working participations, with `endReason`), `task-part-assigned` and `task-part-removed` (to a member put on or left off the team's task, ADR-0029), `task-closed` and `task-suspended` (to the working participations, FR-412 AC 2), `team-without-leader` (to the members, FR-314). Payload: `{ code, refs: { teamId?, taskId?, assignmentId?, invitationId? }, data: {} }`, codes only.
 
 Delivery status: `operations` consumes `sar.telemetry.downlink-acknowledged.v1` (§2.14) and sets `delivered` for every message up to `throughSeq`, and `acknowledged` for every id in `userAcknowledgedMessageIds`. A broadcast recipient status change publishes `broadcast-upserted`.
 
@@ -632,7 +632,7 @@ New reason codes: `participation.already-active` (409), `participation.rejoin-no
 
 ### 1.22 Team Leader Actions of Field Clients (v0.9, Sprint 11; accepted by delegation, 2026-12-26)
 
-Additive. It replaces rule 7 of §1.21 for FR-305 AC 4 and FR-404; distribution (FR-405) is still not part of the interface.
+Additive. It replaces rule 7 of §1.21 for FR-305 AC 4 and FR-404; distribution (FR-405) is described below (ADR-0029).
 
 **Answering an assignment (FR-404, FR-408).** `FieldAssignment` (§1.21) also carries `taskVersion` and `assigneeKind` (`participation` or `team`). A user answers with `POST /v1/assignments/{assignmentId}/response` and reports with `…/outcome` (§1.17), sending `taskVersion` as `expectedVersion`. The caller needs `tasks.respond` and must be the respondent: the owner of the assigned participation, or, for a team, the owner of the participation that leads it. An outcome may also come from the leader of the assigned participation's team (FR-408). A participation that is `checked-out`, `removed`, or `rejected` answers nothing. Anyone else gets `403 auth.capability-missing`. The returned task carries only the answered assignment for a user. The view shows an offered assignment before an accepted one. Simulated respondents are unchanged.
 
@@ -649,6 +649,8 @@ Additive. It replaces rule 7 of §1.21 for FR-305 AC 4 and FR-404; distribution 
 Errors of the two commands: `404 participation.not-found` (unknown or another incident), `409 concurrency.version-conflict`, `422 participation.not-pending`. The capability `participants.approve` is held here by the appointment, for the leader's own team only (FR-112, ADR-0013 rule 3): `operations` checks the leadership when the request arrives, so it ends with the appointment or the participation.
 
 ---
+
+**Distribution of the team's task (FR-405, ADR-0029).** `PUT /v1/field/participations/{participationId}/task-distribution` with `assignmentId`, `participationId` (a member other than the leader), `onTask` and `expectedVersion` (the task version): 204. The path participation is the caller's own and leads the team (else 404 `participation.not-found`); the assignment is that team's (else 404 `assignment.not-found`) and accepted (else 422 `assignment.not-accepted`); the member is a current one (else 422 `assignment.assignee-invalid`); a changed task gives 409. A member whose state changes, also when the team gets its task back under ADR-0029 rules 2 and 4, is sent `task-part-assigned` or `task-part-removed` (`field-notification`), and the change is logged as `assignment-distributed`. The roster items carry `taskId`, and the field view shows the accepted team task only to the leader and the members on it.
 
 ## 2. Bus Events
 
@@ -789,7 +791,7 @@ Subject: `sar.operations.downlink-enqueued.<incidentId>`. `telemetry` stores mes
 ---
 
 ## 4. Planned (later revisions, DD-4b)
-Telemetry settings changes; Team Leader distribution of a team's task (FR-405) and Team Leader approval into the team (FR-305 AC 4); wiring `tl-qualification-revoked` to identity events (ADR-0025 rule 11); user participation flows beyond v0.7 §1.21 (Team Leader approval and distribution, user-facing removal notices beyond the downlink); changing the primary reference point; exports.
+Telemetry settings changes; wiring `tl-qualification-revoked` to identity events (ADR-0025 rule 11); user participation flows beyond v0.7 §1.21 and the v0.9 §1.22 (user-facing removal notices beyond the downlink); changing the primary reference point; exports.
 
 ## 5. Open Points
 
@@ -845,6 +847,7 @@ v0.5 adds:
 | `assignment-answered` | task, team or participation | `{ assignmentId, accepted }` (`text` = reason) | FR-404 |
 | `assignment-outcome-reported` | task, team or participation | `{ assignmentId, outcome, coveredPct? }` (`text` = reason) | FR-408 |
 | `assignment-assignee-left` | task, team or participation | `{ assignmentId }` | FR-411 |
+| `assignment-distributed` | task, team | `{ assignmentId, participationId, onTask }`, or `{ assignmentId, restoredCount }` | FR-405, ADR-0029 |
 | `task-closed`, `task-suspended` | task | `{ cause }` (`c2`, `search-ended`) (`text` = suspend reason) | FR-412, FR-211 AC 1 |
 
 v0.6 adds (Sensitive text never enters `data`; for `subject-found` the log keeps only the alert id):

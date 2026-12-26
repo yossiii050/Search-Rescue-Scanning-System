@@ -1,4 +1,4 @@
-import { act, screen } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createLoopbackCore,
@@ -97,5 +97,18 @@ describe('the roster on My team (FR-316)', () => {
     await advance(10_500);
     expect(screen.getByText('Noa')).toBeTruthy();
     expect(screen.getByText(/may be out of date/)).toBeTruthy();
+  });
+
+  it('lets the leader take a member off the accepted team task and put them back (FR-405)', async () => {
+    const core = await leaderOnTeamScreen(MEMBERS);
+    const snapshot = core.stores.participation.getSnapshot();
+    const assignment = snapshot.phase === 'participating' ? snapshot.view.assignment : undefined;
+    expect(assignment?.state).toBe('accepted');
+    fireEvent.click(screen.getByRole('button', { name: 'Add Noa to the task' }));
+    await advance(1000);
+    expect(screen.getByText("On the team's task")).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Noa from the task' }));
+    await advance(1000);
+    expect(screen.queryByText("On the team's task")).toBeNull();
   });
 });

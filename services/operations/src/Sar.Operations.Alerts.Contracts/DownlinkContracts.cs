@@ -13,6 +13,8 @@ public static class FieldNotificationCodes
     public const string ParticipationReleased = "participation-released";
     public const string AssignmentOffered = "assignment-offered";
     public const string AssignmentEnded = "assignment-ended";
+    public const string TaskPartAssigned = "task-part-assigned";
+    public const string TaskPartRemoved = "task-part-removed";
     public const string TaskClosed = "task-closed";
     public const string TaskSuspended = "task-suspended";
     public const string TeamWithoutLeader = "team-without-leader";

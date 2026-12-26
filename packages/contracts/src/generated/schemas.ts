@@ -3709,6 +3709,11 @@ export const schemas: object[] = [
             "$ref": "common.schema.json#/$defs/Time",
             "x-classification": "Internal",
             "description": "Device time of the report behind `position`."
+          },
+          "taskId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal",
+            "description": "The task the member works on, when any (FR-405)."
           }
         }
       },
@@ -3724,6 +3729,38 @@ export const schemas: object[] = [
               "$ref": "#/$defs/FieldRosterMember"
             },
             "x-classification": "Sensitive"
+          }
+        }
+      },
+      "FieldTaskDistributionRequest": {
+        "description": "`PUT /v1/field/participations/{participationId}/task-distribution` (FR-405, ADR-0029, ICD-004 section 1.22).",
+        "type": "object",
+        "required": [
+          "assignmentId",
+          "participationId",
+          "onTask",
+          "expectedVersion"
+        ],
+        "properties": {
+          "assignmentId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal"
+          },
+          "participationId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal",
+            "description": "The member, other than the leader."
+          },
+          "onTask": {
+            "type": "boolean",
+            "x-classification": "Internal",
+            "description": "Whether the member works on the team's task."
+          },
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "x-classification": "Internal",
+            "description": "The task version the leader saw."
           }
         }
       },

@@ -124,6 +124,7 @@ public static class LogEntryTypes
     public const string AssignmentAnswered = "assignment-answered";
     public const string AssignmentOutcomeReported = "assignment-outcome-reported";
     public const string AssignmentAssigneeLeft = "assignment-assignee-left";
+    public const string AssignmentDistributed = "assignment-distributed";
     public const string TaskClosed = "task-closed";
     public const string TaskSuspended = "task-suspended";
     public const string AlertRaised = "alert-raised";
@@ -142,7 +143,7 @@ public static class LogEntryTypes
         SubjectSensitiveFieldsChanged, SubjectResolved, ParticipationCreated, ParticipationStateChanged, ManualEntry, Correction,
         ParticipationApproved, ParticipationRejected, ParticipationReleased, ParticipationRemoved, ParticipationAccountedFor, ParticipationTeamChanged,
         TeamCreated, TeamChanged, TeamLeaderAppointed, TeamLeaderMissing, TeamInvitationSent, TeamInvitationAnswered,
-        TaskCreated, TaskChanged, TaskAssigned, AssignmentCancelled, AssignmentAnswered, AssignmentOutcomeReported, AssignmentAssigneeLeft, TaskClosed, TaskSuspended,
+        TaskCreated, TaskChanged, TaskAssigned, AssignmentCancelled, AssignmentAnswered, AssignmentOutcomeReported, AssignmentAssigneeLeft, AssignmentDistributed, TaskClosed, TaskSuspended,
         AlertRaised, AlertAcknowledged, AlertResolved, BroadcastSent, PriorityEventReceived,
     ];
 }

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fieldCodeKey, type RosterMember } from '../../core';
-import { useCore } from '../../core/react';
-import { Card, Icon, IconAlertTriangle } from '../../ui';
+import { useCore, useParticipation } from '../../core/react';
+import { Button, Card, Icon, IconAlertTriangle } from '../../ui';
 import { formatAlertAgo, useCoreNow } from './shared';
 import styles from './team.module.css';
 
@@ -18,6 +18,16 @@ export function RosterCard() {
   const now = useCoreNow(core);
   const [members, setMembers] = useState<readonly RosterMember[]>();
   const [stale, setStale] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [refused, setRefused] = useState(false);
+  const participation = useParticipation();
+  const assignment =
+    participation.phase === 'participating' ? participation.view.assignment : undefined;
+  // Only an accepted task of the whole team is distributed (FR-405).
+  const taskId =
+    assignment?.state === 'accepted' && assignment.assigneeKind === 'team'
+      ? assignment.taskId
+      : undefined;
 
   const load = useCallback(async () => {
     const next = await core.getRoster();
@@ -33,6 +43,15 @@ export function RosterCard() {
       window.clearInterval(timer);
     };
   }, [load]);
+
+  async function toggle(member: RosterMember) {
+    setSaving(true);
+    setRefused(false);
+    const result = await core.distributeTask(member.participationId, member.taskId !== taskId);
+    setRefused(!result.ok);
+    await load();
+    setSaving(false);
+  }
 
   return (
     <Card>
@@ -70,9 +89,28 @@ export function RosterCard() {
                       })
                     : t('field-ui:team.roster.noPosition')}
                 </p>
+                {taskId ? (
+                  <>
+                    <p className={styles.assignmentMeta}>
+                      {member.taskId === taskId
+                        ? t('field-ui:team.roster.onTask')
+                        : t('field-ui:team.roster.offTask')}
+                    </p>
+                    <Button variant="quiet" disabled={saving} onClick={() => void toggle(member)}>
+                      {member.taskId === taskId
+                        ? t('field-ui:team.roster.remove', { name: member.displayName })
+                        : t('field-ui:team.roster.add', { name: member.displayName })}
+                    </Button>
+                  </>
+                ) : null}
               </li>
             ))}
           </ul>
+        ) : null}
+        {refused ? (
+          <p className={styles.unavailableNote} role="status">
+            {t('field-ui:team.roster.notSaved')}
+          </p>
         ) : null}
         {stale ? (
           <p className={styles.unavailableNote} role="status">

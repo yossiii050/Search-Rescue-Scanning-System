@@ -178,7 +178,7 @@ public sealed record LedTeam(Guid TeamId, Guid IncidentId);
 /// <summary>One member of a team with the newest position and communication status that <c>operations</c> heard of (ADR-0028).</summary>
 public sealed record RosterEntry(
     Guid ParticipationId, string DisplayName, string State, string CommStatus,
-    double? Lat, double? Lon, double? HorizontalAccuracyM, DateTimeOffset? PositionTime);
+    double? Lat, double? Lon, double? HorizontalAccuracyM, DateTimeOffset? PositionTime, Guid? TaskId = null);
 
 /// <summary>Read access to teams for other modules and the snapshot (public interface, ADR-0002 rule 3).</summary>
 public interface ITeamDirectory

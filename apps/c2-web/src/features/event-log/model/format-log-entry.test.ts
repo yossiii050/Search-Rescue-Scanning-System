@@ -106,7 +106,7 @@ describe('ICD-004 v0.5 log types (S6-27)', () => {
     'every v0.5 type has a label in %s, in logEntryTypes and type, and the catalog fallback is complete',
     async (lang) => {
       const t = await makeT(lang);
-      expect(V5_LOG_ENTRY_TYPES).toHaveLength(21);
+      expect(V5_LOG_ENTRY_TYPES).toHaveLength(22);
       for (const code of V5_LOG_ENTRY_TYPES) {
         expect(codeLabel(t, 'logEntryTypes', code), `${lang} logEntryTypes ${code}`).not.toBe(code);
         expect(codeLabel(t, 'type', code), `${lang} type ${code}`).not.toBe(code);

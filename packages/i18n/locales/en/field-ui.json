@@ -268,7 +268,12 @@
       "inDistress": "In distress",
       "position": "Position ±{{accuracy}} m · {{ago}}",
       "noPosition": "No position yet",
-      "unavailable": "The member list cannot be read now. It may be out of date."
+      "unavailable": "The member list cannot be read now. It may be out of date.",
+      "onTask": "On the team's task",
+      "offTask": "Not on the team's task",
+      "add": "Add {{name}} to the task",
+      "remove": "Remove {{name}} from the task",
+      "notSaved": "The change was not saved. Check the list and try again."
     }
   },
   "screens": {

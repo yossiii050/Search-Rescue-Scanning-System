@@ -58,6 +58,9 @@ public interface ITaskService
     /// <summary>Reports the outcome of an accepted assignment (FR-408).</summary>
     Task<TaskResult> ReportOutcomeAsync(Guid assignmentId, ReportOutcomeRequest request, string actor, CancellationToken cancellationToken);
 
+    /// <summary>Puts a member on the team's accepted task or leaves them off; the leader is always on it (FR-405, ADR-0029).</summary>
+    Task<TaskResult> DistributeAsync(Guid assignmentId, Guid teamId, Guid leaderParticipationId, Guid memberParticipationId, bool onTask, long expectedVersion, string actor, CancellationToken cancellationToken);
+
     /// <summary>
     /// Applies the <c>taskOutcome</c> of a <c>check-out</c> priority event (FR-317, FR-408) to the accepted assignment the participation holds itself;
     /// <see langword="null"/> when it has none (a team assignment is reported by the team, not by one member leaving).

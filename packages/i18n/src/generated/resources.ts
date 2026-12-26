@@ -442,6 +442,7 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "assignment-answered": "Assignment answered",
         "assignment-outcome-reported": "Assignment outcome reported",
         "assignment-assignee-left": "Assignee left without outcome",
+        "assignment-distributed": "Task distributed to team members",
         "task-closed": "Task closed",
         "task-suspended": "Task suspended",
         "alert-raised": "Alert raised",
@@ -793,6 +794,7 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "assignment-answered": "Assignment answered",
         "assignment-outcome-reported": "Assignment outcome reported",
         "assignment-assignee-left": "Assignee left without outcome",
+        "assignment-distributed": "Task distributed to team members",
         "task-closed": "Task closed",
         "task-suspended": "Task suspended",
         "lost-contact": "Lost contact",
@@ -1020,7 +1022,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "task-closed": "Task closed",
         "task-suspended": "Task on hold",
         "team-without-leader": "Your team has no leader right now",
-        "unknown": "New update from the command post"
+        "unknown": "New update from the command post",
+        "task-part-assigned": "You are on the team's task",
+        "task-part-removed": "You are no longer on the team's task"
       },
       "broadcastTemplate": {
         "search-ended-return": "Search ended. Return to the assembly point.",
@@ -1464,7 +1468,12 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "inDistress": "In distress",
           "position": "Position ±{{accuracy}} m · {{ago}}",
           "noPosition": "No position yet",
-          "unavailable": "The member list cannot be read now. It may be out of date."
+          "unavailable": "The member list cannot be read now. It may be out of date.",
+          "onTask": "On the team's task",
+          "offTask": "Not on the team's task",
+          "add": "Add {{name}} to the task",
+          "remove": "Remove {{name}} from the task",
+          "notSaved": "The change was not saved. Check the list and try again."
         }
       },
       "screens": {
@@ -2416,6 +2425,7 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "assignment-answered": "הקצאה נענתה",
         "assignment-outcome-reported": "תוצאת הקצאה דווחה",
         "assignment-assignee-left": "הנמען עזב ללא דיווח תוצאה",
+        "assignment-distributed": "המשימה חולקה בין חברי הצוות",
         "task-closed": "משימה נסגרה",
         "task-suspended": "משימה הושעתה",
         "alert-raised": "התראה הופעלה",
@@ -2767,6 +2777,7 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "assignment-answered": "הקצאה נענתה",
         "assignment-outcome-reported": "תוצאת הקצאה דווחה",
         "assignment-assignee-left": "הנמען עזב ללא דיווח תוצאה",
+        "assignment-distributed": "המשימה חולקה בין חברי הצוות",
         "task-closed": "משימה נסגרה",
         "task-suspended": "משימה הושעתה",
         "lost-contact": "אובדן קשר",
@@ -2994,7 +3005,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "task-closed": "המשימה נסגרה",
         "task-suspended": "המשימה הושהתה",
         "team-without-leader": "לצוות שלך אין כרגע ראש צוות",
-        "unknown": "עדכון חדש מהחמ״ל"
+        "unknown": "עדכון חדש מהחמ״ל",
+        "task-part-assigned": "שובצת למשימת הצוות",
+        "task-part-removed": "כבר אינך משובץ למשימת הצוות"
       },
       "broadcastTemplate": {
         "search-ended-return": "החיפוש הסתיים. חזור לנקודת הכינוס.",
@@ -3438,7 +3451,12 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "inDistress": "במצוקה",
           "position": "מיקום ±{{accuracy}} מ׳ · {{ago}}",
           "noPosition": "אין עדיין מיקום",
-          "unavailable": "לא ניתן לקרוא עכשיו את רשימת החברים. ייתכן שאינה עדכנית."
+          "unavailable": "לא ניתן לקרוא עכשיו את רשימת החברים. ייתכן שאינה עדכנית.",
+          "onTask": "משובץ למשימת הצוות",
+          "offTask": "לא משובץ למשימת הצוות",
+          "add": "שיבוץ {{name}} למשימה",
+          "remove": "הסרת {{name}} מהמשימה",
+          "notSaved": "השינוי לא נשמר. יש לבדוק את הרשימה ולנסות שוב."
         }
       },
       "screens": {
