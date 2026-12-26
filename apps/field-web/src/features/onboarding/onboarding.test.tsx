@@ -117,13 +117,13 @@ describe('join screen (FR-303)', () => {
     expect(screen.queryByRole('checkbox')).toBeNull();
   });
 
-  it('shows no exercise banner while the marking flag is off (FR-217, OQ-095)', async () => {
+  it('marks an Exercise incident (FR-217)', async () => {
     const core = await signedInCore();
     const { accepting } = incidentsOf(core);
     expect(accepting.mode).toBe('exercise');
     renderApp({ core, route: `/incidents/${accepting.incidentId}/join` });
     await screen.findByRole('heading', { name: accepting.name });
-    expect(screen.queryByText('אימון')).toBeNull();
+    expect(screen.getByText('אימון')).toBeTruthy();
   });
 });
 

@@ -11,6 +11,7 @@ import styles from './full-screen-message.module.css';
 export function FullScreenMessage({
   title,
   children,
+  tag,
   countLabel,
   metaLabel,
   ackLabel,
@@ -18,6 +19,8 @@ export function FullScreenMessage({
 }: {
   title: ReactNode;
   children: ReactNode;
+  /** Marking of the incident (FR-217): the takeover covers the screen's own tag. */
+  tag?: ReactNode;
   /** Queue position, e.g. "1 / 2" (localized by the caller). */
   countLabel?: ReactNode;
   /** Secondary line, e.g. the received time (localized by the caller). */
@@ -80,6 +83,7 @@ export function FullScreenMessage({
               </span>
             ) : null}
           </div>
+          {tag}
           <h1 id={titleId} className={styles.title}>
             {title}
           </h1>

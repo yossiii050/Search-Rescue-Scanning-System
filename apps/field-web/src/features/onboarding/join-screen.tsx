@@ -3,16 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Navigate, useNavigate, useParams } from 'react-router';
 import { fieldCodeKey } from '../../core';
 import { useCore, useIncidents, useParticipation, useSession } from '../../core/react';
-import {
-  Button,
-  Card,
-  Checkbox,
-  ExerciseBanner,
-  IconAlertTriangle,
-  IconX,
-  Spinner,
-  Toast,
-} from '../../ui';
+import { Button, Card, Checkbox, IconAlertTriangle, IconX, Spinner, Toast } from '../../ui';
 import { flowPath } from './flow';
 import styles from './join-screen.module.css';
 
@@ -89,9 +80,6 @@ export function JoinScreen() {
 
   return (
     <main data-screen="join" className={styles.screen}>
-      {incident.mode === 'exercise' ? (
-        <ExerciseBanner>{t('field-ui:exercise.banner')}</ExerciseBanner>
-      ) : null}
       <header className={styles.head}>
         <p className="kLabel">{t('field-ui:screens.join.title')}</p>
         <h1 className={styles.name}>{incident.name}</h1>

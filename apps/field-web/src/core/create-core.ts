@@ -833,6 +833,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
       phase: 'checked-out',
       summary: {
         incidentId: p.view.incident.incidentId,
+        incidentMode: p.view.incident.mode,
         participationId: p.view.participation.participationId,
         kind: wasRequest ? 'request-cancelled' : 'checked-out',
         taskOutcome: p.checkOut.taskOutcome,

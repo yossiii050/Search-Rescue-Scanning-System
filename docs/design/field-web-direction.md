@@ -52,7 +52,7 @@ Portrait only, one column, max content width 480 px (centered on larger screens)
 | Disconnected / removed | `incident-disconnect`, `participation-removed`, `user-blocked` | General message only, own state, check-out, critical actions (FR-1008 AC 3); incident data already purged |
 | Checked out | After confirmation | Summary (time, distance, "all data sent" or "N reports still sending"), back to Incidents |
 
-**EXERCISE** banner: a fixed amber strip under the status bar on every screen of an Exercise incident, not dismissible; absent on Sign-in and Incidents (FR-217).
+**EXERCISE** tag: a compact amber tag with an icon and text in the status area of every screen of an Exercise incident, critical takeovers included, not dismissible and in view while scrolling; absent on Sign-in and Incidents (FR-217, S10-10).
 
 ## 4. Field Screen
 

@@ -41,7 +41,7 @@ test.describe('field flow (demo steps 3-13)', () => {
     await expect(page.getByText('Exercise – Ben Shemen forest')).toBeVisible();
     await expect(page.getByText('Missing hiker – Nahal Kziv')).toBeVisible();
     await expect(page.getByText(label('he', 'incidents.notAccepting'))).toBeVisible();
-    // OQ-095: the exercise marking is off everywhere.
+    // FR-217: the incident list carries no tag of one incident.
     await expect(page.getByText(label('he', 'exercise.banner'))).toHaveCount(0);
   });
 
@@ -50,6 +50,8 @@ test.describe('field flow (demo steps 3-13)', () => {
 
     // Step 7: start the scan (through the scan readiness check); the status bar shows scanning and sent.
     await startScan(page, 'he');
+    // FR-217: the Exercise tag stays on the field screen.
+    await expect(page.getByRole('note')).toBeVisible();
     await expect(page.getByText(label('he', 'field-codes:collectionState.scanning'))).toBeVisible();
     await expect(page.getByText(label('he', 'field.link.sent'))).toBeVisible();
 

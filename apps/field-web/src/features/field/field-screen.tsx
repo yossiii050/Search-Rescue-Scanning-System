@@ -13,7 +13,6 @@ import { FieldMap } from '../../map';
 import {
   BottomSheet,
   Button,
-  ExerciseBanner,
   Figure,
   formatDistance,
   formatScanTime,
@@ -28,6 +27,7 @@ import { CheckOutControls } from '../checkout';
 import { CriticalActions, SosStrip } from '../critical-actions';
 import { ReadinessBanner } from '../readiness';
 import { TeamAlertStrip } from '../team';
+import { ExerciseMarking } from '../exercise';
 import styles from './field-screen.module.css';
 import { FieldStatusBar } from './status-bar';
 
@@ -118,9 +118,7 @@ export function FieldScreen() {
       <FieldMap className={styles.map} />
 
       <div className={styles.top}>
-        {view.incident.mode === 'exercise' ? (
-          <ExerciseBanner>{t('field-ui:exercise.banner')}</ExerciseBanner>
-        ) : null}
+        <ExerciseMarking />
         <FieldStatusBar />
         <div className={styles.notices}>
           <SosStrip />

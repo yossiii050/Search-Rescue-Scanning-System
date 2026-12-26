@@ -5,7 +5,7 @@ export { Button, type ButtonVariant } from './button';
 export { Card } from './card';
 export { Checkbox } from './checkbox';
 export { Checklist, type ChecklistItem, type ChecklistItemState } from './checklist';
-export { ExerciseBanner } from './exercise-banner';
+export { ExerciseTag } from './exercise-tag';
 export { Figure } from './figure';
 export { formatDistance, formatScanTime } from './format';
 export { FullScreenMessage } from './full-screen-message';
