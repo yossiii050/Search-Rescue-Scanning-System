@@ -1121,6 +1121,13 @@ namespace Sar.Contracts;
         [JsonPropertyName("lastDataReceivedAt")]
         [JsonConverter(typeof(ContractTimeConverter))]
         public required DateTimeOffset LastDataReceivedAt { get; init; }
+
+        /// <summary>
+        /// The newest accepted position, when there is one (FR-511 AC 2).
+        /// </summary>
+        [JsonPropertyName("lastKnownPosition")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public PriorityPosition? LastKnownPosition { get; init; }
     }
 
     public sealed partial record CommStatusChangedEvent

@@ -63,6 +63,7 @@ Consumers: `realtime-gateway`, `operations` (alerts, FR-805).
 | `participationId` | |
 | `commStatus`, `previousCommStatus` | `ok`, `no-comms`, `lost-contact`, `probably-battery-depleted` (FR-511). |
 | `lastDataReceivedAt` | |
+| `lastKnownPosition` | Optional: `lat`, `lon`, `horizontalAccuracyM` of the newest accepted report, when there is one; sent with a status raised by silence (FR-511 AC 2, OQ-054). Additive, 2026-12-26. |
  
 ### 3.3 `sar.telemetry.source-flagged.v1`
 Consumers: `realtime-gateway`, `operations`.

@@ -24,7 +24,7 @@ internal sealed class CommStatusEvaluator(TelemetryDbContext db, IOptions<Teleme
             from s in db.ParticipantStates.AsNoTracking()
             join p in db.Participations.AsNoTracking() on s.ParticipationId equals p.Id
             where s.LastDataReceivedAt != null && p.EndedAt == null
-            select new { s.ParticipationId, s.IncidentId, s.CommStatus, s.BatteryCriticalActive, LastData = s.LastDataReceivedAt!.Value })
+            select new { s.ParticipationId, s.IncidentId, s.CommStatus, s.BatteryCriticalActive, LastData = s.LastDataReceivedAt!.Value, s.PositionLat, s.PositionLon, s.PositionAccuracyM })
             .ToListAsync(cancellationToken).ConfigureAwait(false);
 
         var settingsByIncident = new Dictionary<Guid, IncidentTelemetrySettings>();
@@ -44,7 +44,8 @@ internal sealed class CommStatusEvaluator(TelemetryDbContext db, IOptions<Teleme
                 continue;
             }
 
-            if (await TryChangeAsync(candidate.ParticipationId, candidate.IncidentId, candidate.CommStatus, status, candidate.LastData, now, cancellationToken).ConfigureAwait(false))
+            if (await TryChangeAsync(candidate.ParticipationId, candidate.IncidentId, candidate.CommStatus, status, candidate.LastData, now,
+                    candidate is { PositionLat: { } lat, PositionLon: { } lon, PositionAccuracyM: { } accuracy } ? new PriorityPosition { Lat = lat, Lon = lon, HorizontalAccuracyM = accuracy } : null, cancellationToken).ConfigureAwait(false))
             {
                 changes++;
             }
@@ -53,7 +54,7 @@ internal sealed class CommStatusEvaluator(TelemetryDbContext db, IOptions<Teleme
         return changes;
     }
 
-    private async Task<bool> TryChangeAsync(Guid participation, Guid incident, string from, string to, DateTimeOffset lastData, DateTimeOffset now, CancellationToken cancellationToken)
+    private async Task<bool> TryChangeAsync(Guid participation, Guid incident, string from, string to, DateTimeOffset lastData, DateTimeOffset now, PriorityPosition? position, CancellationToken cancellationToken)
     {
         db.ChangeTracker.Clear();
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
@@ -69,7 +70,7 @@ internal sealed class CommStatusEvaluator(TelemetryDbContext db, IOptions<Teleme
         }
 
         var seq = await TelemetrySequence.NextAsync(db, incident, cancellationToken).ConfigureAwait(false);
-        db.AddToOutbox(TelemetryEvents.CommStatusChanged(incident, participation, to, from, lastData, seq, now), time);
+        db.AddToOutbox(TelemetryEvents.CommStatusChanged(incident, participation, to, from, lastData, seq, now, position), time);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         return true;

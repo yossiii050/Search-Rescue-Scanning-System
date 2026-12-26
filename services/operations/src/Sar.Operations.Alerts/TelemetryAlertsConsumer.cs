@@ -212,7 +212,8 @@ internal sealed class TelemetryAlertsProcessor(
             switch (data.CommStatus)
             {
                 case "lost-contact":
-                    await engine.RaiseAsync(new RaiseAlert(incidentId, AlertTypes.LostContact, Actor, now, ParticipationId: data.ParticipationId, TeamId: participation!.TeamId,
+                    var lastKnown = data.LastKnownPosition is { } p ? new AlertPosition { Lat = p.Lat, Lon = p.Lon, HorizontalAccuracyM = p.HorizontalAccuracyM } : null;
+                    await engine.RaiseAsync(new RaiseAlert(incidentId, AlertTypes.LostContact, Actor, now, ParticipationId: data.ParticipationId, TeamId: participation!.TeamId, Position: lastKnown,
                         Data: LogEntryDraft.DataOf(new { lastDataReceivedAt = data.LastDataReceivedAt, hasPhone = false })), cancellationToken).ConfigureAwait(false);
                     break;
                 case "probably-battery-depleted":

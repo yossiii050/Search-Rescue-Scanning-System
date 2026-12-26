@@ -108,6 +108,11 @@ public sealed class StatusAndSnapshotTests(InfrastructureFixture infra)
             var data = ContractSchemas.Validate("events", "CommStatusChangedData", e.GetProperty("data").GetRawText());
             Assert.True(data.IsValid, string.Join("; ", data.Errors));
         }
+
+        // FR-511 AC 2: the event that raises Lost contact carries where the participant was last heard.
+        var lost = events.Single(e => e.GetProperty("type").GetString()!.Contains("comm-status", StringComparison.Ordinal)
+            && e.GetProperty("data").GetProperty("commStatus").GetString() == "lost-contact");
+        Assert.True(lost.GetProperty("data").GetProperty("lastKnownPosition").GetProperty("horizontalAccuracyM").GetDouble() > 0);
     }
 
     [Fact]

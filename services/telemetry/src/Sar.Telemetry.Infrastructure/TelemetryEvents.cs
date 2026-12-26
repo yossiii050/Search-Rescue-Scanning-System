@@ -13,7 +13,7 @@ internal static class TelemetryEvents
     public const string PriorityEventReceivedType = "sar.telemetry.priority-event-received.v1";
     public const string DownlinkAcknowledgedType = "sar.telemetry.downlink-acknowledged.v1";
 
-    public static EventEnvelope CommStatusChanged(Guid incident, Guid participation, string status, string previous, DateTimeOffset lastDataReceivedAt, long seq, DateTimeOffset now) =>
+    public static EventEnvelope CommStatusChanged(Guid incident, Guid participation, string status, string previous, DateTimeOffset lastDataReceivedAt, long seq, DateTimeOffset now, PriorityPosition? lastKnownPosition = null) =>
         Envelope(
             CommStatusChangedType,
             incident,
@@ -25,6 +25,7 @@ internal static class TelemetryEvents
                 CommStatus = status,
                 PreviousCommStatus = previous,
                 LastDataReceivedAt = lastDataReceivedAt,
+                LastKnownPosition = lastKnownPosition,
             });
 
     public static EventEnvelope SourceFlagged(Guid incident, Guid participation, string sourceId, string flag, bool active, double? skewSeconds, long seq, DateTimeOffset now) =>

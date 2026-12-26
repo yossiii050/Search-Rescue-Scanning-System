@@ -3121,6 +3121,11 @@ export const schemas: object[] = [
           "lastDataReceivedAt": {
             "$ref": "common.schema.json#/$defs/Time",
             "x-classification": "Internal"
+          },
+          "lastKnownPosition": {
+            "$ref": "location.schema.json#/$defs/PriorityPosition",
+            "x-classification": "Personal",
+            "description": "The newest accepted position, when there is one (FR-511 AC 2)."
           }
         }
       },

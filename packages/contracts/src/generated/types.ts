@@ -1663,6 +1663,7 @@ export interface CommStatusChangedData {
   commStatus: Code;
   previousCommStatus: Code;
   lastDataReceivedAt: Time;
+  lastKnownPosition?: PriorityPosition;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema

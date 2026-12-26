@@ -116,9 +116,9 @@ public sealed class AlertTriggerTests(InfrastructureFixture infra)
         await scope.ServiceProvider.GetRequiredService<TelemetryAlertsProcessor>().PriorityEventAsync(replay ?? Envelope(env, TelemetryAlertsConsumer.PriorityEvent, data), default);
     }
 
-    private static async Task CommAsync(Env env, Guid participation, string status)
+    private static async Task CommAsync(Env env, Guid participation, string status, PriorityPosition? position = null)
     {
-        var data = new CommStatusChangedData { ParticipationId = participation, CommStatus = status, PreviousCommStatus = "ok", LastDataReceivedAt = DateTimeOffset.UtcNow.AddMinutes(-3) };
+        var data = new CommStatusChangedData { ParticipationId = participation, CommStatus = status, PreviousCommStatus = "ok", LastDataReceivedAt = DateTimeOffset.UtcNow.AddMinutes(-3), LastKnownPosition = position };
         await using var scope = env.Factory.Services.CreateAsyncScope();
         await scope.ServiceProvider.GetRequiredService<TelemetryAlertsProcessor>().CommStatusAsync(Envelope(env, TelemetryAlertsConsumer.CommStatus, data), default);
     }
@@ -185,6 +185,16 @@ public sealed class AlertTriggerTests(InfrastructureFixture infra)
         Assert.Equal("open", Assert.Single(await OfTypeAsync(env, "probably-battery-depleted")).State);
         await CommAsync(env, p.ParticipationId, "no-comms");
         Assert.Equal("auto-cleared", Assert.Single(await OfTypeAsync(env, "probably-battery-depleted")).Resolution!.Cause);
+    }
+
+    [Fact]
+    public async Task Lost_contact_shows_the_last_known_position()
+    {
+        await using var env = await StartAsync();
+        var p = await JoinAsync(env);
+        await CommAsync(env, p.ParticipationId, "lost-contact", new PriorityPosition { Lat = 31.01, Lon = 34.95, HorizontalAccuracyM = 12 });
+        var alert = Assert.Single(await OfTypeAsync(env, "lost-contact"));
+        Assert.Equal((31.01, 34.95), (alert.Position!.Lat, alert.Position.Lon)); // FR-511 AC 2
     }
 
     [Fact]
