@@ -6,6 +6,8 @@
 // geometry and `stats.searchArea.coveredPct`), and measures time to the next animation frame
 // (`requestAnimationFrame`) that renders the updated coverage layer and coverage % panel.
 // Method and results: docs/performance/coverage-latency.md.
+//
+// A live C2 signs in through Keycloak: pass `--username` and set SAR_C2_PASSWORD (development realm users only).
 import { readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { chromium } from 'playwright-core';
@@ -21,6 +23,7 @@ const { values: args } = parseArgs({
     channel: { type: 'string', default: 'chrome' },
     'chrome-path': { type: 'string' },
     'software-gl': { type: 'boolean', default: false },
+    username: { type: 'string' },
     out: { type: 'string' },
   },
 });
@@ -407,6 +410,13 @@ async function main(): Promise<void> {
     page.on('pageerror', (error) => pageErrors.push(error.message));
 
     await page.goto(`${args.url}/incidents/${incidentId}`, { waitUntil: 'load' });
+    if (args.username) {
+      const password = process.env.SAR_C2_PASSWORD;
+      if (!password) throw new Error('--username needs the password in SAR_C2_PASSWORD.');
+      await page.locator('#username').fill(args.username);
+      await page.locator('#password').fill(password);
+      await page.locator('#kc-login').click();
+    }
     await page.locator('canvas').first().waitFor({ timeout: 60_000 });
     await sleep(WARMUP_MS);
 
