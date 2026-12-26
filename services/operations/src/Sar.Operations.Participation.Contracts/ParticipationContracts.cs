@@ -150,7 +150,19 @@ public interface ITeamService
 
     /// <summary>Direct move by C2 (FR-313); <c>request.TeamId</c> is a guid string or JSON null.</summary>
     Task<TeamResult> MoveParticipationAsync(Guid participationId, ChangeParticipationTeamRequest request, string actor, CancellationToken cancellationToken);
+
+    /// <summary>The team that the participation leads now, or <see langword="null"/> (ICD-004 section 1.22, FR-112).</summary>
+    Task<LedTeam?> FindLedByAsync(Guid leaderParticipationId, CancellationToken cancellationToken);
+
+    /// <summary>The Casual join requests of the incident that wait for approval, oldest first (FR-316 AC 2).</summary>
+    Task<IReadOnlyList<FieldJoinRequest>> ListJoinRequestsAsync(Guid incidentId, CancellationToken cancellationToken);
+
+    /// <summary>Approves a pending request into the team in one transaction: it becomes Joined (FR-305 AC 4).</summary>
+    Task<TeamResult> ApproveIntoTeamAsync(Guid participationId, Guid teamId, long expectedVersion, string actor, CancellationToken cancellationToken);
 }
+
+/// <summary>A team as its leader's commands need it.</summary>
+public sealed record LedTeam(Guid TeamId, Guid IncidentId);
 
 /// <summary>Read access to teams for other modules and the snapshot (public interface, ADR-0002 rule 3).</summary>
 public interface ITeamDirectory

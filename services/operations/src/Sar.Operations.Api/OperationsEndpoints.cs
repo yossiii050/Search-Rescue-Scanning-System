@@ -87,6 +87,44 @@ internal static partial class OperationsEndpoints
             ManageTeamAsync<ChangeParticipationTeamRequest>(http, d, Capabilities.TeamsManage, async c => (await p.FindAsync(participationId, c).ConfigureAwait(false))?.IncidentId, (r, a) => s.MoveParticipationAsync(participationId, r, a, ct), ct, notFoundReason: ParticipationReasonCodes.NotFound)).DeclareCapability(Capabilities.TeamsManage);
 
         // ICD-004 section 1.14 (v0.5): participation management by C2.
+        const string joinRequests = "/v1/field/participations/{participationId:guid}/join-requests";
+        endpoints.MapGet(joinRequests, async (Guid participationId, HttpContext http, IParticipationService s, ITeamService teams, CancellationToken ct) =>
+        {
+            var (led, failure) = await LedTeamAsync(participationId, http, s, teams, ct).ConfigureAwait(false);
+            return failure ?? Results.Json(new FieldJoinRequestList { Items = [.. await teams.ListJoinRequestsAsync(led!.IncidentId, ct).ConfigureAwait(false)] }, ContractJson.Options);
+        }).DeclareCapability(Capabilities.ParticipantsApprove);
+        endpoints.MapPost(joinRequests + "/{requestParticipationId:guid}/approve", async (Guid participationId, Guid requestParticipationId, HttpContext http, IParticipationService s, ITeamService teams, CancellationToken ct) =>
+        {
+            var (led, failure) = await LedTeamAsync(participationId, http, s, teams, ct).ConfigureAwait(false);
+            if (failure is not null)
+            {
+                return failure;
+            }
+
+            var request = await ReadAsync<ApproveParticipationRequest>(http, ct).ConfigureAwait(false);
+            return request is null
+                ? Problem(400, IncidentReasonCodes.SchemaInvalid)
+                : ToResult(await teams.ApproveIntoTeamAsync(requestParticipationId, led!.TeamId, request.ExpectedVersion, ActorOf(http), ct).ConfigureAwait(false), created: false);
+        }).DeclareCapability(Capabilities.ParticipantsApprove);
+        endpoints.MapPost(joinRequests + "/{requestParticipationId:guid}/reject", async (Guid participationId, Guid requestParticipationId, HttpContext http, IParticipationService s, ITeamService teams, CancellationToken ct) =>
+        {
+            var (led, failure) = await LedTeamAsync(participationId, http, s, teams, ct).ConfigureAwait(false);
+            if (failure is not null)
+            {
+                return failure;
+            }
+
+            var request = await ReadAsync<RejectParticipationRequest>(http, ct).ConfigureAwait(false);
+            if (request is null)
+            {
+                return Problem(400, IncidentReasonCodes.SchemaInvalid);
+            }
+
+            var target = await s.FindAsync(requestParticipationId, ct).ConfigureAwait(false);
+            return target is null || target.IncidentId != led!.IncidentId
+                ? Problem(404, ParticipationReasonCodes.NotFound)
+                : ToResult(await s.RejectAsync(requestParticipationId, request, ActorOf(http), ct).ConfigureAwait(false));
+        }).DeclareCapability(Capabilities.ParticipantsApprove);
         endpoints.MapPost("/v1/participations/{participationId:guid}/approve", (Guid participationId, HttpContext http, IParticipationService s, Sar.Operations.Incident.Contracts.IIncidentDirectory d, CancellationToken ct) =>
             ManageParticipationAsync<ApproveParticipationRequest>(participationId, http, s, d, Capabilities.ParticipantsApprove, (r, a) => s.ApproveAsync(participationId, r, a, ct), ct)).DeclareCapability(Capabilities.ParticipantsApprove);
         endpoints.MapPost("/v1/participations/{participationId:guid}/reject", (Guid participationId, HttpContext http, IParticipationService s, Sar.Operations.Incident.Contracts.IIncidentDirectory d, CancellationToken ct) =>
@@ -1238,6 +1276,23 @@ internal static partial class OperationsEndpoints
     }
 
     /// <summary>Authorization and dispatch of a participation management command (ICD-004 section 1.14): 401/403, 400, 404, then the scoped capability.</summary>
+    /// <summary>
+    /// The team that the caller's own participation leads (ICD-004 section 1.22). The appointment grants <c>participants.approve</c>
+    /// for that team only (FR-112, ADR-0013 rule 3), so it is checked here and not taken from the token.
+    /// </summary>
+    private static async Task<(LedTeam? Team, IResult? Failure)> LedTeamAsync(
+        Guid participationId, HttpContext http, IParticipationService participations, ITeamService teams, CancellationToken cancellationToken)
+    {
+        if (!TryUserId(http, out var userId))
+        {
+            return (null, Problem(403, DenyReasons.CapabilityMissing));
+        }
+
+        var owned = await participations.GetOwnedAsync(participationId, userId, cancellationToken).ConfigureAwait(false);
+        var led = owned is null ? null : await teams.FindLedByAsync(participationId, cancellationToken).ConfigureAwait(false);
+        return led is null ? (null, Problem(404, ParticipationReasonCodes.NotFound)) : (led, null);
+    }
+
     private static async Task<IResult> ManageParticipationAsync<TRequest>(
         Guid participationId,
         HttpContext http,

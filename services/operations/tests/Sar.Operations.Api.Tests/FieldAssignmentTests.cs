@@ -70,6 +70,69 @@ public sealed class FieldAssignmentTests(InfrastructureFixture infra)
         Assert.Equal("accepted", (await Env.ViewAssignmentAsync(member, memberParticipation)).GetProperty("state").GetString());
     }
 
+    [Fact]
+    public async Task A_leader_sees_casual_requests_and_approves_them_into_their_team()
+    {
+        await using var env = await Env.StartAsync(infra);
+        using var leader = await env.UserAsync(["tl-qualified"]);
+        using var member = await env.UserAsync(["trained"]);
+        using var casual = await env.UserAsync([]);
+        using var second = await env.UserAsync([]);
+        var leaderParticipation = await env.JoinAsync(leader);
+        var memberParticipation = await env.JoinAsync(member);
+        var team = await env.TeamAsync(leaderParticipation, memberParticipation);
+        var request = await env.JoinAsync(casual);
+        var rejected = await env.JoinAsync(second);
+        var path = $"/v1/field/participations/{leaderParticipation:D}/join-requests";
+
+        // Only the leader's own participation opens the list.
+        using (var asMember = await member.GetAsync($"/v1/field/participations/{memberParticipation:D}/join-requests"))
+        {
+            Assert.Equal(HttpStatusCode.NotFound, asMember.StatusCode);
+        }
+
+        using (var foreign = await member.GetAsync(path))
+        {
+            Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
+        }
+
+        using var listed = await leader.GetAsync(path);
+        var items = (await ReadAsync(listed)).GetProperty("items").EnumerateArray().ToList();
+        Assert.Equal([request, rejected], items.Select(i => i.GetProperty("participationId").GetGuid()).ToList());
+        var version = items[0].GetProperty("version").GetInt64();
+
+        using (var approved = await leader.PostAsync($"{path}/{request:D}/approve", Json($$"""{"expectedVersion":{{version}}}""")))
+        {
+            var participation = await ReadAsync(approved);
+            Assert.Equal("joined", participation.GetProperty("state").GetString());
+            Assert.Equal(team, participation.GetProperty("teamId").GetGuid());
+        }
+
+        using (var again = await leader.PostAsync($"{path}/{request:D}/approve", Json($$"""{"expectedVersion":{{version}}}""")))
+        {
+            Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
+        }
+
+        using (var refused = await leader.PostAsync($"{path}/{rejected:D}/reject", Json($$"""{"reason":"Not now","expectedVersion":{{items[1].GetProperty("version").GetInt64()}}}""")))
+        {
+            Assert.Equal("rejected", (await ReadAsync(refused)).GetProperty("state").GetString());
+        }
+    }
+
+    [Fact]
+    public async Task A_leader_who_checked_out_can_no_longer_approve()
+    {
+        await using var env = await Env.StartAsync(infra);
+        using var leader = await env.UserAsync(["tl-qualified"]);
+        using var member = await env.UserAsync(["trained"]);
+        var leaderParticipation = await env.JoinAsync(leader);
+        await env.TeamAsync(leaderParticipation, await env.JoinAsync(member));
+        await env.ReleaseAsync(leaderParticipation);
+
+        using var listed = await leader.GetAsync($"/v1/field/participations/{leaderParticipation:D}/join-requests");
+        Assert.Equal(HttpStatusCode.NotFound, listed.StatusCode);
+    }
+
     private static Task<HttpResponseMessage> RespondAsync(HttpClient client, Guid assignmentId, JsonElement view) =>
         client.PostAsync($"/v1/assignments/{assignmentId:D}/response",
             Json($$"""{"accept":true,"expectedVersion":{{view.GetProperty("taskVersion").GetInt64()}}}"""));
@@ -139,6 +202,14 @@ public sealed class FieldAssignmentTests(InfrastructureFixture infra)
                 Json($$"""{"participationId":"{{leader}}","replace":false,"expectedVersion":{{version}}}"""));
             await ReadAsync(appointed);
             return teamId;
+        }
+
+        public async Task ReleaseAsync(Guid participation)
+        {
+            using var ic = factory.ClientFor("ic");
+            using var released = await ic.PostAsync($"/v1/participations/{participation:D}/release",
+                Json($$"""{"expectedVersion":{{await VersionAsync(participation)}}}"""));
+            await ReadAsync(released);
         }
 
         public async Task AssignAsync(string kind, Guid assignee)

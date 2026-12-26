@@ -316,6 +316,64 @@ internal sealed class TeamService(ParticipationDbContext db, IIncidentDirectory 
         return TeamResult.Ok(ToTeam(team, await InvitationsOfAsync(team.Id, cancellationToken).ConfigureAwait(false)));
     }
 
+    public async Task<LedTeam?> FindLedByAsync(Guid leaderParticipationId, CancellationToken cancellationToken) =>
+        await db.Teams.AsNoTracking()
+            .Where(t => t.LeaderParticipationId == leaderParticipationId
+                && db.Participations.Any(p => p.Id == leaderParticipationId && p.TeamId == t.Id && p.EndedAt == null))
+            .Select(t => new LedTeam(t.Id, t.IncidentId))
+            .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+
+    public async Task<IReadOnlyList<FieldJoinRequest>> ListJoinRequestsAsync(Guid incidentId, CancellationToken cancellationToken) =>
+        await db.Participations.AsNoTracking()
+            .Where(p => p.IncidentId == incidentId && p.State == ParticipationStates.PendingApproval && p.TrustLevel == CasualLevel)
+            .OrderBy(p => p.StateChangedAt).ThenBy(p => p.Id)
+            .Select(p => new FieldJoinRequest { ParticipationId = p.Id, DisplayName = p.DisplayName, RequestedAt = p.StateChangedAt, Version = p.Version })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+    public async Task<TeamResult> ApproveIntoTeamAsync(Guid participationId, Guid teamId, long expectedVersion, string actor, CancellationToken cancellationToken)
+    {
+        var participation = await db.Participations.SingleOrDefaultAsync(p => p.Id == participationId, cancellationToken).ConfigureAwait(false);
+        var team = await db.Teams.SingleOrDefaultAsync(t => t.Id == teamId, cancellationToken).ConfigureAwait(false);
+        if (participation is null || team is null || participation.IncidentId != team.IncidentId)
+        {
+            return TeamResult.Rejected(404, ParticipationReasonCodes.NotFound);
+        }
+
+        if (participation.Version != expectedVersion)
+        {
+            return new TeamResult(null, null, 409, ParticipationReasonCodes.VersionConflict, new VersionConflictData { CurrentVersion = participation.Version, ChangedAt = participation.StateChangedAt, ChangedBy = participation.ChangedBy }); // FR-709
+        }
+
+        if (await OpenIncidentRejectionAsync(participation.IncidentId, cancellationToken).ConfigureAwait(false) is { } closed)
+        {
+            return closed;
+        }
+
+        if (participation.State != ParticipationStates.PendingApproval)
+        {
+            return TeamResult.Rejected(422, ParticipationReasonCodes.NotPending);
+        }
+
+        var now = Truncate(time.GetUtcNow());
+        var teams = new List<TeamRecord>();
+        participation.State = ParticipationStates.AwaitingTeam; // FR-305 AC 3, and at once into the leader's team (AC 4)
+        await JoinAsync(participation, team.Id, actor, now, teams, cancellationToken).ConfigureAwait(false);
+        await QueueTeamChangedAsync(participation, null, team.Id, cancellationToken).ConfigureAwait(false);
+        var approved = Draft(participation.IncidentId, actor, LogEntryTypes.ParticipationApproved, [new LogRef { Kind = "participation", Id = participation.Id }], LogEntryDraft.EmptyData);
+        var moved = Draft(participation.IncidentId, actor, LogEntryTypes.ParticipationTeamChanged, [new LogRef { Kind = "participation", Id = participation.Id }, TeamRef(team.Id)], LogEntryDraft.ChangesData(("teamId", (Guid?)null, (Guid?)team.Id)));
+        try
+        {
+            await CommitAsync([participation], teams.Distinct().ToList(), [approved, moved], now, cancellationToken).ConfigureAwait(false);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            db.ChangeTracker.Clear();
+            return TeamResult.Rejected(409, ParticipationReasonCodes.VersionConflict);
+        }
+
+        return TeamResult.Ok(ToParticipation(participation));
+    }
+
     public async Task<TeamResult> MoveParticipationAsync(Guid participationId, ChangeParticipationTeamRequest request, string actor, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
