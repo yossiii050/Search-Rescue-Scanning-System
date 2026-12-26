@@ -15,7 +15,7 @@ export function JoinRequestsCard() {
   const [items, setItems] = useState<readonly JoinRequestItem[]>([]);
   const [rejecting, setRejecting] = useState<string>();
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState<'refused' | 'failed'>();
 
   const load = useCallback(async () => {
     const next = await core.listJoinRequests();
@@ -34,7 +34,14 @@ export function JoinRequestsCard() {
   const decide = async (request: JoinRequestItem, approve: boolean) => {
     setBusy(true);
     const result = await core.decideJoinRequest(request, approve);
-    setFailed(!result.ok);
+    // A conflict means the request was sent and somebody else had already decided.
+    setFailure(
+      result.ok
+        ? undefined
+        : ['participation.not-pending', 'concurrency.version-conflict'].includes(result.reasonCode)
+          ? 'refused'
+          : 'failed',
+    );
     setRejecting(undefined);
     await load();
     setBusy(false);
@@ -98,9 +105,11 @@ export function JoinRequestsCard() {
             ))}
           </ul>
         )}
-        {failed ? (
+        {failure ? (
           <p className={styles.unavailableNote} role="alert">
-            {t('field-ui:team.joins.failed')}
+            {failure === 'refused'
+              ? t('field-ui:team.joins.refused')
+              : t('field-ui:team.joins.failed')}
           </p>
         ) : null}
       </div>

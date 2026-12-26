@@ -1447,7 +1447,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "reject": "Reject",
           "keep": "Back",
           "confirmReject": "Reject request",
-          "failed": "The decision was not sent. Check the list and try again."
+          "failed": "The decision was not sent. Check the list and try again.",
+          "refused": "Someone else already decided this request."
         }
       },
       "screens": {
@@ -3404,7 +3405,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "reject": "דחייה",
           "keep": "חזרה",
           "confirmReject": "דחיית הבקשה",
-          "failed": "ההחלטה לא נשלחה. בדקו את הרשימה ונסו שוב."
+          "failed": "ההחלטה לא נשלחה. בדקו את הרשימה ונסו שוב.",
+          "refused": "הבקשה כבר הוכרעה על ידי מישהו אחר."
         }
       },
       "screens": {

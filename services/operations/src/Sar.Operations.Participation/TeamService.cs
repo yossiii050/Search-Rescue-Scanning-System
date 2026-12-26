@@ -330,7 +330,7 @@ internal sealed class TeamService(ParticipationDbContext db, IIncidentDirectory 
             .Select(p => new FieldJoinRequest { ParticipationId = p.Id, DisplayName = p.DisplayName, RequestedAt = p.StateChangedAt, Version = p.Version })
             .ToListAsync(cancellationToken).ConfigureAwait(false);
 
-    public async Task<TeamResult> ApproveIntoTeamAsync(Guid participationId, Guid teamId, long expectedVersion, string actor, CancellationToken cancellationToken)
+    public async Task<TeamResult> ApproveIntoTeamAsync(Guid participationId, Guid teamId, Guid leaderParticipationId, long expectedVersion, string actor, CancellationToken cancellationToken)
     {
         var participation = await db.Participations.SingleOrDefaultAsync(p => p.Id == participationId, cancellationToken).ConfigureAwait(false);
         var team = await db.Teams.SingleOrDefaultAsync(t => t.Id == teamId, cancellationToken).ConfigureAwait(false);
@@ -354,6 +354,14 @@ internal sealed class TeamService(ParticipationDbContext db, IIncidentDirectory 
             return TeamResult.Rejected(422, ParticipationReasonCodes.NotPending);
         }
 
+        if (team.LeaderParticipationId != leaderParticipationId)
+        {
+            return TeamResult.Rejected(404, ParticipationReasonCodes.NotFound);
+        }
+
+        // Written unchanged so that its concurrency token is checked: a leader replaced meanwhile fails the approval.
+        db.Entry(team).Property(t => t.Version).IsModified = true;
+
         var now = Truncate(time.GetUtcNow());
         var teams = new List<TeamRecord>();
         participation.State = ParticipationStates.AwaitingTeam; // FR-305 AC 3, and at once into the leader's team (AC 4)
@@ -368,7 +376,8 @@ internal sealed class TeamService(ParticipationDbContext db, IIncidentDirectory 
         catch (DbUpdateConcurrencyException)
         {
             db.ChangeTracker.Clear();
-            return TeamResult.Rejected(409, ParticipationReasonCodes.VersionConflict);
+            var current = await db.Participations.AsNoTracking().SingleAsync(p => p.Id == participationId, cancellationToken).ConfigureAwait(false);
+            return new TeamResult(null, null, 409, ParticipationReasonCodes.VersionConflict, new VersionConflictData { CurrentVersion = current.Version, ChangedAt = current.StateChangedAt, ChangedBy = current.ChangedBy }); // FR-709
         }
 
         return TeamResult.Ok(ToParticipation(participation));

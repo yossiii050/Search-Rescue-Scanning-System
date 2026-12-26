@@ -158,7 +158,7 @@ public interface ITeamService
     Task<IReadOnlyList<FieldJoinRequest>> ListJoinRequestsAsync(Guid incidentId, CancellationToken cancellationToken);
 
     /// <summary>Approves a pending request into the team in one transaction: it becomes Joined (FR-305 AC 4).</summary>
-    Task<TeamResult> ApproveIntoTeamAsync(Guid participationId, Guid teamId, long expectedVersion, string actor, CancellationToken cancellationToken);
+    Task<TeamResult> ApproveIntoTeamAsync(Guid participationId, Guid teamId, Guid leaderParticipationId, long expectedVersion, string actor, CancellationToken cancellationToken);
 }
 
 /// <summary>A team as its leader's commands need it.</summary>

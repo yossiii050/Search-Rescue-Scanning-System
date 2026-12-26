@@ -104,7 +104,7 @@ internal static partial class OperationsEndpoints
             var request = await ReadAsync<ApproveParticipationRequest>(http, ct).ConfigureAwait(false);
             return request is null
                 ? Problem(400, IncidentReasonCodes.SchemaInvalid)
-                : ToResult(await teams.ApproveIntoTeamAsync(requestParticipationId, led!.TeamId, request.ExpectedVersion, ActorOf(http), ct).ConfigureAwait(false), created: false);
+                : ToResult(await teams.ApproveIntoTeamAsync(requestParticipationId, led!.TeamId, participationId, request.ExpectedVersion, ActorOf(http), ct).ConfigureAwait(false), created: false);
         }).DeclareCapability(Capabilities.ParticipantsApprove);
         endpoints.MapPost(joinRequests + "/{requestParticipationId:guid}/reject", async (Guid participationId, Guid requestParticipationId, HttpContext http, IParticipationService s, ITeamService teams, CancellationToken ct) =>
         {
@@ -1315,7 +1315,6 @@ internal static partial class OperationsEndpoints
             : Problem(result.Status, result.ReasonCode!, ("data", result.Conflict));
     }
 
-    /// <summary>Authorization and dispatch of a participation management command (ICD-004 section 1.14): 401/403, 400, 404, then the scoped capability.</summary>
     /// <summary>
     /// The team that the caller's own participation leads (ICD-004 section 1.22). The appointment grants <c>participants.approve</c>
     /// for that team only (FR-112, ADR-0013 rule 3), so it is checked here and not taken from the token.
@@ -1339,6 +1338,7 @@ internal static partial class OperationsEndpoints
         return led is null ? (null, Problem(404, ParticipationReasonCodes.NotFound)) : (led, null);
     }
 
+    /// <summary>Authorization and dispatch of a participation management command (ICD-004 section 1.14): 401/403, 400, 404, then the scoped capability.</summary>
     private static async Task<IResult> ManageParticipationAsync<TRequest>(
         Guid participationId,
         HttpContext http,

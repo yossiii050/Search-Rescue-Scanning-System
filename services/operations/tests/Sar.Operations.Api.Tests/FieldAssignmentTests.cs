@@ -174,18 +174,27 @@ public sealed class FieldAssignmentTests(InfrastructureFixture infra)
         }
     }
 
-    [Fact]
-    public async Task A_leader_who_checked_out_can_no_longer_approve()
+    [Theory]
+    [InlineData("release")]
+    [InlineData("remove")]
+    public async Task A_leader_who_was_released_or_removed_can_no_longer_act(string how)
     {
         await using var env = await Env.StartAsync(infra);
         using var leader = await env.UserAsync(["tl-qualified"]);
         using var member = await env.UserAsync(["trained"]);
+        using var casual = await env.UserAsync([]);
         var leaderParticipation = await env.JoinAsync(leader);
         await env.TeamAsync(leaderParticipation, await env.JoinAsync(member));
-        await env.ReleaseAsync(leaderParticipation);
+        var request = await env.JoinAsync(casual);
+        await env.EndAsync(leaderParticipation, how);
+        var path = $"/v1/field/participations/{leaderParticipation:D}/join-requests";
 
-        using var listed = await leader.GetAsync($"/v1/field/participations/{leaderParticipation:D}/join-requests");
+        using var listed = await leader.GetAsync(path);
         Assert.Equal(HttpStatusCode.NotFound, listed.StatusCode);
+        using var approved = await leader.PostAsync($"{path}/{request:D}/approve", Json("""{"expectedVersion":1}"""));
+        Assert.Equal(HttpStatusCode.NotFound, approved.StatusCode);
+        using var rejected = await leader.PostAsync($"{path}/{request:D}/reject", Json("""{"expectedVersion":1}"""));
+        Assert.Equal(HttpStatusCode.NotFound, rejected.StatusCode);
     }
 
     [Fact]
@@ -204,6 +213,11 @@ public sealed class FieldAssignmentTests(InfrastructureFixture infra)
         await using var elsewhere = await Env.StartAsync(infra);
         var foreignRequest = await elsewhere.JoinAsync(await elsewhere.UserAsync([]));
         using (var foreign = await leader.PostAsync($"{path}/{foreignRequest:D}/approve", Json("""{"expectedVersion":1}""")))
+        {
+            Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
+        }
+
+        using (var foreign = await leader.PostAsync($"{path}/{foreignRequest:D}/reject", Json("""{"expectedVersion":1}""")))
         {
             Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
         }
@@ -283,6 +297,15 @@ public sealed class FieldAssignmentTests(InfrastructureFixture infra)
                 Json($$"""{"participationId":"{{leader}}","replace":false,"expectedVersion":{{version}}}"""));
             await ReadAsync(appointed);
             return teamId;
+        }
+
+        public async Task EndAsync(Guid participation, string how)
+        {
+            using var ic = factory.ClientFor("ic");
+            var reason = how == "remove" ? ",\"reason\":\"Left the area\"" : string.Empty;
+            using var ended = await ic.PostAsync($"/v1/participations/{participation:D}/{how}",
+                Json($$"""{"expectedVersion":{{await VersionAsync(participation)}}{{reason}}}"""));
+            await ReadAsync(ended);
         }
 
         public async Task ReleaseAsync(Guid participation)
