@@ -99,3 +99,9 @@ Run 3 (S9-09) has **not** happened yet. Every parameter above is a proposal from
 | Behaviour under tree cover or among buildings (cap hit rate) | Cap at 30 s | Not in Run 3 (findings follow-up 6, "walk among buildings") | None; a later run |
 
 When the Run 3 results are recorded in the findings, the defaults above are replaced by the measured values, or confirmed, before the Product Owner decides. The proposal stays **Proposed** until then.
+
+### Status of the data (S10-09, 2026-12-26)
+
+Run 3 (S10-08, #355) has not taken place, so **no Run 3 value is available**. Every parameter of the table above is **missing** its measurement: `settledAccuracyM`, the trust in the reported accuracy, `settlingMaxSec`, the choice between exclusion and demotion, the warm-up accuracy sequence, the coverage created while standing still, `settlingResumeSec`, and the cap hit rate under cover. The defaults remain estimates from Run 2.
+
+The Product Owner delegated the running of Sprint 10 on 2026-12-26. That delegation is not used to accept this ADR: acceptance needs the measurements, and Option A also needs FR-605 narrowed (OQ-179). The status stays **Proposed** and no code is written.
