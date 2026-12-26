@@ -4,7 +4,7 @@
 | --- | --- |
 | Task | S3-18 (#105) |
 | Requirements | NFR-105 (reflect a received report in displayed coverage and coverage % within 5 s, p95, at MVP capacity of 50 searchers); NFR-203 (24-hour incident duration); ADR-0018 DD-3b revisit trigger (`> 5 MB` compressed snapshot or `> 20,000` items) |
-| Status | **Measured — two open questions recorded.** (1) **NFR-105 FAILS** at 50 searchers on the 2-vCPU Compose host (`p95 = 46,288 ms > 5,000 ms`, dominated by `coverage` cycle time of ~18 s; recorded as **OQ-028**). (2) **2-hour growth is below the ADR-0018 trigger** (`1,200` items, `0.48 MB` gzip at default `bucketSeconds = 300`), **but the 24-hour extrapolation exceeds the 5 MB compressed trigger** (`14,400` items, `5.75 MB` gzip; recorded as **OQ-029** for DD-3b). |
+| Status | **2026-12-26: NFR-105 passes on a container baseline (§1.6); the reference host run is still open.** Original S3-18 status: **Measured — two open questions recorded.** (1) **NFR-105 FAILS** at 50 searchers on the 2-vCPU Compose host (`p95 = 46,288 ms > 5,000 ms`, dominated by `coverage` cycle time of ~18 s; recorded as **OQ-028**). (2) **2-hour growth is below the ADR-0018 trigger** (`1,200` items, `0.48 MB` gzip at default `bucketSeconds = 300`), **but the 24-hour extrapolation exceeds the 5 MB compressed trigger** (`14,400` items, `5.75 MB` gzip; recorded as **OQ-029** for DD-3b). |
 
 ## 1. NFR-105: Coverage Update Latency
 
@@ -81,6 +81,29 @@ Engine-level measurement (`CycleCostBenchmark`, 50 searchers, one 60 s bucket of
 The geometry equals the union of the per-segment capsules within 0.1 % of the item area (`RunBufferingTests`), and parallel and sequential builds are identical (`EqualsExact`).
 
 **Status of NFR-105 AC 1:** the full-stack p95 (report receipt to `coverage.updated.v1` and coverage % at 50 searchers on the reference Compose host) has **not been re-measured yet**. The Docker daemon is unavailable in the session that implemented S5-00. The measurement in section 3 must be re-run on the reference host and its table replaced before issue #172 is closed. The expected result follows from the engine cost above (the previous 18 s cycle was dominated by the capsule union).
+
+### 1.6 S10-11 (#172), S10-12 (#215): full-stack re-measurement, 2026-12-26
+
+Measured on `main` at `5635d79` with `measure-coverage-latency.ts` (the script now signs in through Keycloak with `--username`). Raw report: [coverage-latency-2026-12-26.json](coverage-latency-2026-12-26.json).
+
+| Item | Value |
+| --- | --- |
+| Host | Cloud agent container: 4 vCPU (Intel Xeon 2.10 GHz), 15 GiB RAM, Docker 29.10.2. All Compose services (`--profile full`) and the headless browser share it. **Not the reference Compose host** |
+| Browser | Headless Chromium 159, 1920x1080, SwiftShader (software WebGL). The base map and terrain hosts were blocked, so only the incident layers rendered |
+| Coverage config | Compose default |
+| Load | 50 simulated searchers, `lane-sweep`, lane spacing 20 m, radius 600 m, seed 1 |
+| Warmup and duration | 25 s, then 180 s |
+
+1,714 matched reports of 50 participants, 151 `coverage.updated.v1` messages, 0 resyncs, 0 page errors.
+
+| Stage | p50 (ms) | p95 (ms) | p99 (ms) | Max (ms) |
+| --- | --- | --- | --- | --- |
+| **Total (`receivedAt` → C2 animation frame)** | **2,287** | **3,803** | **4,354** | **4,854** |
+| 1. Receive → coverage event | 1,457 | 2,466 | 2,887 | 3,112 |
+| 2. Coverage event → WebSocket | 371 | 835 | 1,332 | 1,332 |
+| 3. WebSocket → animation frame | 360 | 1,138 | 1,300 | 1,300 |
+
+**Result:** p95 is within the 5 s of NFR-105 on this host (it was 46,288 ms before S5-00, on a 2 vCPU host, so the two runs differ in hardware as well as in code). S5-00 AC 1 names the reference Compose host, so #172 and #215 stay open until the same run passes there.
 
 ## 2. Two-Hour Growth Check and 24-Hour Extrapolation (ADR-0018 DD-3b)
 
