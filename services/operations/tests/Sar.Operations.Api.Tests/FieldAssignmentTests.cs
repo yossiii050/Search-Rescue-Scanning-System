@@ -125,6 +125,109 @@ public sealed class FieldAssignmentTests(InfrastructureFixture infra)
         Assert.True(reported.IsSuccessStatusCode, await reported.Content.ReadAsStringAsync());
     }
 
+    [Fact]
+    public async Task A_leader_sees_casual_requests_and_approves_them_into_their_team()
+    {
+        await using var env = await Env.StartAsync(infra);
+        using var leader = await env.UserAsync(["tl-qualified"]);
+        using var member = await env.UserAsync(["trained"]);
+        using var casual = await env.UserAsync([]);
+        using var second = await env.UserAsync([]);
+        var leaderParticipation = await env.JoinAsync(leader);
+        var memberParticipation = await env.JoinAsync(member);
+        var team = await env.TeamAsync(leaderParticipation, memberParticipation);
+        var request = await env.JoinAsync(casual);
+        var rejected = await env.JoinAsync(second);
+        var path = $"/v1/field/participations/{leaderParticipation:D}/join-requests";
+
+        // Only the leader's own participation opens the list.
+        using (var asMember = await member.GetAsync($"/v1/field/participations/{memberParticipation:D}/join-requests"))
+        {
+            Assert.Equal(HttpStatusCode.NotFound, asMember.StatusCode);
+        }
+
+        using (var foreign = await member.GetAsync(path))
+        {
+            Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
+        }
+
+        using var listed = await leader.GetAsync(path);
+        var items = (await ReadAsync(listed)).GetProperty("items").EnumerateArray().ToList();
+        Assert.Equal([request, rejected], items.Select(i => i.GetProperty("participationId").GetGuid()).ToList());
+        var version = items[0].GetProperty("version").GetInt64();
+
+        using (var approved = await leader.PostAsync($"{path}/{request:D}/approve", Json($$"""{"expectedVersion":{{version}}}""")))
+        {
+            var participation = await ReadAsync(approved);
+            Assert.Equal("joined", participation.GetProperty("state").GetString());
+            Assert.Equal(team, participation.GetProperty("teamId").GetGuid());
+        }
+
+        using (var again = await leader.PostAsync($"{path}/{request:D}/approve", Json($$"""{"expectedVersion":{{version}}}""")))
+        {
+            Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
+        }
+
+        using (var refused = await leader.PostAsync($"{path}/{rejected:D}/reject", Json($$"""{"reason":"Not now","expectedVersion":{{items[1].GetProperty("version").GetInt64()}}}""")))
+        {
+            Assert.Equal("rejected", (await ReadAsync(refused)).GetProperty("state").GetString());
+        }
+    }
+
+    [Theory]
+    [InlineData("release")]
+    [InlineData("remove")]
+    public async Task A_leader_who_was_released_or_removed_can_no_longer_act(string how)
+    {
+        await using var env = await Env.StartAsync(infra);
+        using var leader = await env.UserAsync(["tl-qualified"]);
+        using var member = await env.UserAsync(["trained"]);
+        using var casual = await env.UserAsync([]);
+        var leaderParticipation = await env.JoinAsync(leader);
+        await env.TeamAsync(leaderParticipation, await env.JoinAsync(member));
+        var request = await env.JoinAsync(casual);
+        await env.EndAsync(leaderParticipation, how);
+        var path = $"/v1/field/participations/{leaderParticipation:D}/join-requests";
+
+        using var listed = await leader.GetAsync(path);
+        Assert.Equal(HttpStatusCode.NotFound, listed.StatusCode);
+        using var approved = await leader.PostAsync($"{path}/{request:D}/approve", Json("""{"expectedVersion":1}"""));
+        Assert.Equal(HttpStatusCode.NotFound, approved.StatusCode);
+        using var rejected = await leader.PostAsync($"{path}/{request:D}/reject", Json("""{"expectedVersion":1}"""));
+        Assert.Equal(HttpStatusCode.NotFound, rejected.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_leader_acts_in_their_own_incident_only_and_not_after_being_replaced()
+    {
+        await using var env = await Env.StartAsync(infra);
+        using var leader = await env.UserAsync(["tl-qualified"]);
+        using var successor = await env.UserAsync(["tl-qualified"]);
+        using var casual = await env.UserAsync([]);
+        var leaderParticipation = await env.JoinAsync(leader);
+        var successorParticipation = await env.JoinAsync(successor);
+        var team = await env.TeamAsync(leaderParticipation, successorParticipation);
+        var path = $"/v1/field/participations/{leaderParticipation:D}/join-requests";
+
+        // A request of another incident is not found, even by its own id (FR-112).
+        await using var elsewhere = await Env.StartAsync(infra);
+        var foreignRequest = await elsewhere.JoinAsync(await elsewhere.UserAsync([]));
+        using (var foreign = await leader.PostAsync($"{path}/{foreignRequest:D}/approve", Json("""{"expectedVersion":1}""")))
+        {
+            Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
+        }
+
+        using (var foreign = await leader.PostAsync($"{path}/{foreignRequest:D}/reject", Json("""{"expectedVersion":1}""")))
+        {
+            Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
+        }
+
+        await env.ReplaceLeaderAsync(team, successorParticipation);
+        var request = await env.JoinAsync(casual);
+        using var replaced = await leader.PostAsync($"{path}/{request:D}/approve", Json("""{"expectedVersion":1}"""));
+        Assert.Equal(HttpStatusCode.NotFound, replaced.StatusCode);
+    }
+
     private static Task<HttpResponseMessage> RespondAsync(HttpClient client, Guid assignmentId, JsonElement view) =>
         client.PostAsync($"/v1/assignments/{assignmentId:D}/response",
             Json($$"""{"accept":true,"expectedVersion":{{view.GetProperty("taskVersion").GetInt64()}}}"""));
@@ -196,12 +299,32 @@ public sealed class FieldAssignmentTests(InfrastructureFixture infra)
             return teamId;
         }
 
+        public async Task EndAsync(Guid participation, string how)
+        {
+            using var ic = factory.ClientFor("ic");
+            var reason = how == "remove" ? ",\"reason\":\"Left the area\"" : string.Empty;
+            using var ended = await ic.PostAsync($"/v1/participations/{participation:D}/{how}",
+                Json($$"""{"expectedVersion":{{await VersionAsync(participation)}}{{reason}}}"""));
+            await ReadAsync(ended);
+        }
+
         public async Task ReleaseAsync(Guid participation)
         {
             using var ic = factory.ClientFor("ic");
             using var released = await ic.PostAsync($"/v1/participations/{participation:D}/release",
                 Json($$"""{"expectedVersion":{{await VersionAsync(participation)}}}"""));
             await ReadAsync(released);
+        }
+
+        public async Task ReplaceLeaderAsync(Guid team, Guid successor)
+        {
+            using var ic = factory.ClientFor("ic");
+            using var snapshot = await ic.GetAsync($"/v1/c2/incidents/{incident:D}/operations-snapshot");
+            var version = (await ReadAsync(snapshot)).GetProperty("teams").EnumerateArray()
+                .Single(t => t.GetProperty("teamId").GetGuid() == team).GetProperty("version").GetInt64();
+            using var appointed = await ic.PutAsync($"/v1/teams/{team:D}/leader",
+                Json($$"""{"participationId":"{{successor}}","replace":true,"expectedVersion":{{version}}}"""));
+            await ReadAsync(appointed);
         }
 
         public async Task AssignAsync(string kind, Guid assignee)

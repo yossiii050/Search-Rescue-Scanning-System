@@ -21,6 +21,7 @@ const validators = {
   Participation: validatorFor('operations', 'Participation'),
   FieldParticipationView: validatorFor('operations', 'FieldParticipationView'),
   ChangeParticipationStateRequest: validatorFor('operations', 'ChangeParticipationStateRequest'),
+  FieldJoinRequestList: validatorFor('operations', 'FieldJoinRequestList'),
   RespondToAssignmentRequest: validatorFor('operations', 'RespondToAssignmentRequest'),
 } as const satisfies Record<string, (data: unknown) => ValidationResult<unknown>>;
 
@@ -132,6 +133,13 @@ export function contractCheckedGateway(inner: FieldGateway): {
       out('RespondToAssignmentRequest', request);
       await inner.respondToAssignment(assignmentId, request);
     },
+    async listJoinRequests(participationId) {
+      const list = await inner.listJoinRequests(participationId);
+      inbound('FieldJoinRequestList', list);
+      return list;
+    },
+    decideJoinRequest: (participationId, requestParticipationId, decision) =>
+      inner.decideJoinRequest(participationId, requestParticipationId, decision),
   };
   return { gateway, log, issues };
 }

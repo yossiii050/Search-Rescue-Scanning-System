@@ -134,6 +134,18 @@ export interface AssignmentResponse {
   readonly expectedVersion: number;
 }
 
+export interface JoinRequestItem {
+  readonly participationId: string;
+  readonly displayName: string;
+  readonly requestedAt: string;
+  readonly version: number;
+}
+
+export interface JoinDecision {
+  readonly approve: boolean;
+  readonly expectedVersion: number;
+}
+
 export interface UploadOptions {
   /** True when this `batchId` was sent before: the answer can be the stored result of that upload. */
   readonly repeated?: boolean;
@@ -159,6 +171,13 @@ export interface FieldGateway {
   changeState(participationId: string, request: ChangeStateRequest): Promise<Participation>;
   // FR-404 (ICD-004 §1.22): `POST /v1/assignments/{assignmentId}/response`.
   respondToAssignment(assignmentId: string, request: AssignmentResponse): Promise<void>;
+  // FR-305 AC 4, FR-316 AC 2 (ICD-004 §1.22): the Team Leader's join requests.
+  listJoinRequests(participationId: string): Promise<{ items: JoinRequestItem[] }>;
+  decideJoinRequest(
+    participationId: string,
+    requestParticipationId: string,
+    decision: JoinDecision,
+  ): Promise<void>;
   // Cancelling a join request and checking out are the `check-out` priority event (§1.21 rule 5): no own operation.
 }
 

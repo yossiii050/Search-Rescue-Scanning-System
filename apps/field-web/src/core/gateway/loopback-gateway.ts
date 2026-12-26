@@ -19,6 +19,8 @@ import {
   type FieldGateway,
   type FieldIncident,
   type FieldParticipationView,
+  type JoinDecision,
+  type JoinRequestItem,
   type AssignmentResponse,
   GatewayError,
   type JoinRequest,
@@ -90,6 +92,7 @@ export class LoopbackFieldGateway implements FieldGateway {
   private readonly incidents: Map<string, FieldFixture['incidents'][number]>;
   private readonly participations = new Map<string, LoopParticipation>();
   private readonly joinRequests = new Map<string, Participation>();
+  private pendingJoins: JoinRequestItem[] = [];
   private readonly removedFrom = new Set<string>();
   private readonly batches = new Map<
     string,
@@ -371,6 +374,45 @@ export class LoopbackFieldGateway implements FieldGateway {
       ? { ...assignment, state: 'accepted', taskVersion: version + 1 }
       : undefined;
     this.changed();
+  }
+
+  /** A Casual user asks to join (developer control and tests). */
+  addJoinRequest(displayName: string): void {
+    this.pendingJoins.push({
+      participationId: this.newId(),
+      displayName,
+      requestedAt: toIso(this.clock.now()),
+      version: 1,
+    });
+    this.changed();
+  }
+
+  async listJoinRequests(participationId: string): Promise<{ items: JoinRequestItem[] }> {
+    await this.request();
+    this.ledTeam(participationId);
+    return { items: clone(this.pendingJoins) };
+  }
+
+  async decideJoinRequest(
+    participationId: string,
+    requestParticipationId: string,
+    decision: JoinDecision,
+  ): Promise<void> {
+    await this.request();
+    this.ledTeam(participationId);
+    const pending = this.pendingJoins.find((r) => r.participationId === requestParticipationId);
+    if (!pending) throw new GatewayError(422, 'participation.not-pending');
+    if (decision.expectedVersion !== pending.version)
+      throw new GatewayError(409, 'concurrency.version-conflict', {
+        currentVersion: pending.version,
+      });
+    this.pendingJoins = this.pendingJoins.filter((r) => r !== pending);
+    this.changed();
+  }
+
+  private ledTeam(participationId: string): void {
+    if (this.participation(participationId).team?.isLeader !== true)
+      throw new GatewayError(404, 'participation.not-found');
   }
 
   async changeState(participationId: string, request: ChangeStateRequest): Promise<Participation> {

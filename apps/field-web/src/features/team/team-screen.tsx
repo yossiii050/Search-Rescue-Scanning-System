@@ -12,6 +12,7 @@ import { Button, Card, Icon, IconAlertTriangle, IconUsers } from '../../ui';
 import { SosStrip } from '../critical-actions';
 import { flowPath } from '../onboarding';
 import { needsAttentionCopies, useCoreNow } from './shared';
+import { JoinRequestsCard } from './join-requests-card';
 import { TeamAlertRow } from './team-alert-row';
 import { TeamAssignmentCard } from './team-assignment-card';
 import styles from './team.module.css';
@@ -87,6 +88,8 @@ export function TeamScreen() {
       >
         {t('field-ui:team.alerts.title')}
       </Button>
+
+      <JoinRequestsCard />
 
       <TeamAssignmentCard assignment={view.assignment} />
 

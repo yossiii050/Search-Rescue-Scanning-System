@@ -26,6 +26,8 @@ import {
   type FieldGateway,
   type FieldIncident,
   type FieldParticipationView,
+  type JoinDecision,
+  type JoinRequestItem,
   type AssignmentResponse,
   GatewayError,
   type GeoPolygon,
@@ -270,6 +272,37 @@ export class HttpFieldGateway implements FieldGateway {
     };
     await this.call((signal) =>
       this.operations.respondToAssignment(assignmentId, body, { signal }),
+    );
+  }
+
+  async listJoinRequests(participationId: string): Promise<{ items: JoinRequestItem[] }> {
+    const list = await this.call((signal) =>
+      this.operations.listFieldJoinRequests(participationId, { signal }),
+    );
+    return {
+      items: list.items.map((item) => ({
+        participationId: item.participationId,
+        displayName: item.displayName,
+        requestedAt: item.requestedAt,
+        version: item.version,
+      })),
+    };
+  }
+
+  async decideJoinRequest(
+    participationId: string,
+    requestParticipationId: string,
+    decision: JoinDecision,
+  ): Promise<void> {
+    const body = { expectedVersion: decision.expectedVersion };
+    await this.call((signal) =>
+      decision.approve
+        ? this.operations.approveFieldJoinRequest(participationId, requestParticipationId, body, {
+            signal,
+          })
+        : this.operations.rejectFieldJoinRequest(participationId, requestParticipationId, body, {
+            signal,
+          }),
     );
   }
 
