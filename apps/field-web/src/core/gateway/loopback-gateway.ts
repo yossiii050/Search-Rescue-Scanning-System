@@ -379,6 +379,19 @@ export class LoopbackFieldGateway implements FieldGateway {
     this.changed();
   }
 
+  /** Rejects a pending join request of this user (developer control and tests). */
+  rejectJoin(): void {
+    for (const p of this.participations.values()) {
+      if (p.participation.state !== 'pending-approval') continue;
+      p.participation = {
+        ...p.participation,
+        state: 'rejected',
+        version: p.participation.version + 1,
+      };
+    }
+    this.changed();
+  }
+
   /** A Casual user asks to join (developer control and tests). */
   addJoinRequest(displayName: string): void {
     this.pendingJoins.push({

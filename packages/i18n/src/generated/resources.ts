@@ -1236,7 +1236,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "pendingBody": "The request was sent to command and is waiting for approval. Once approved you will be assigned to a team, and then you can head out.",
         "awaitingBody": "The request was approved. Waiting for a team assignment — the assignment will appear here.",
         "stay": "You can keep this screen open; the status updates on its own.",
-        "cancel": "Cancel request"
+        "cancel": "Cancel request",
+        "rejectedBody": "Command or the Team Leader declined the request. You can go back to the incident list.",
+        "back": "Back to incidents"
       },
       "map": {
         "region": "Search map",
@@ -3217,7 +3219,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "pendingBody": "הבקשה נשלחה למפקדה וממתינה לאישור. אחרי האישור יגיע שיבוץ לצוות, ואז אפשר לצאת לשטח.",
         "awaitingBody": "הבקשה אושרה. ממתינים לשיבוץ לצוות — ההודעה על השיבוץ תופיע כאן.",
         "stay": "אפשר להשאיר את המסך פתוח; המצב מתעדכן לבד.",
-        "cancel": "ביטול הבקשה"
+        "cancel": "ביטול הבקשה",
+        "rejectedBody": "הבקשה נדחתה על ידי החמ״ל או ראש הצוות. אפשר לחזור לרשימת האירועים.",
+        "back": "חזרה לאירועים"
       },
       "map": {
         "region": "מפת החיפוש",

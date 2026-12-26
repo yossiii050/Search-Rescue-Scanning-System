@@ -1459,7 +1459,13 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     checkOut: (taskOutcome) => requestCheckOut(taskOutcome),
 
     finishCheckOut() {
-      if (participation.getSnapshot().phase === 'checked-out') participation.set(browsing());
+      const snapshot = participation.getSnapshot();
+      // A declined request has nothing to check out of: it is only dismissed (FR-305 AC 5).
+      const declined =
+        snapshot.phase === 'participating' && snapshot.view.participation.state === 'rejected';
+      if (snapshot.phase === 'checked-out' || declined) participation.set(browsing());
+      // Location started with the join request; without a participation nothing may keep collecting.
+      if (declined) void endParticipation();
     },
 
     dispose() {
@@ -1537,6 +1543,9 @@ export function createCore(options: CreateCoreOptions): FieldCore {
       },
       setRoster(members: readonly RosterMember[]) {
         loopback.setRoster(members);
+      },
+      rejectJoin() {
+        loopback.rejectJoin();
       },
       addJoinRequest(displayName) {
         loopback.addJoinRequest(displayName);

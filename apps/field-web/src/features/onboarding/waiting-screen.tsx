@@ -45,6 +45,7 @@ export function WaitingScreen() {
   const { view } = participation;
   const state = view.participation.state;
   const awaitingTeam = state === 'awaiting-team';
+  const rejected = state === 'rejected';
 
   return (
     <main data-screen="waiting" className={styles.screen}>
@@ -59,15 +60,25 @@ export function WaitingScreen() {
       <Card>
         <div className={styles.body}>
           <p className={styles.explain}>
-            {awaitingTeam ? t('field-ui:waiting.awaitingBody') : t('field-ui:waiting.pendingBody')}
+            {rejected
+              ? t('field-ui:waiting.rejectedBody')
+              : awaitingTeam
+                ? t('field-ui:waiting.awaitingBody')
+                : t('field-ui:waiting.pendingBody')}
           </p>
-          <p className={styles.stay}>{t('field-ui:waiting.stay')}</p>
+          {rejected ? null : <p className={styles.stay}>{t('field-ui:waiting.stay')}</p>}
         </div>
       </Card>
-      <Button variant="danger-ghost" onClick={() => void core.cancelJoin()}>
-        {t('field-ui:waiting.cancel')}
-      </Button>
-      <CriticalActions />
+      {rejected ? (
+        <Button onClick={() => core.finishCheckOut()}>{t('field-ui:waiting.back')}</Button>
+      ) : (
+        <>
+          <Button variant="danger-ghost" onClick={() => void core.cancelJoin()}>
+            {t('field-ui:waiting.cancel')}
+          </Button>
+          <CriticalActions />
+        </>
+      )}
     </main>
   );
 }

@@ -106,6 +106,7 @@ describe('join screen (FR-303)', () => {
     renderApp({ core, route: `/incidents/${accepting.incidentId}/join` });
     expect(await screen.findByText('שליחת הבקשה נכשלה')).toBeTruthy();
     await waitFor(() => expect(core.stores.participation.getSnapshot().phase).toBe('browsing'));
+    await waitFor(() => expect(core.stores.collection.getSnapshot().location).toBe('off'));
   });
 
   it('offers no continue for an incident that is not accepting joins (FR-301 AC 2)', async () => {
@@ -142,6 +143,17 @@ describe('waiting screen (FR-305, FR-306)', () => {
     expect(await screen.findByRole('heading', { name: /ממתין לאישור/ })).toBeTruthy();
     expect(screen.getByText(/הבקשה נשלחה למפקדה/)).toBeTruthy();
   });
+
+  it('says that a rejected request was declined and returns to the list (FR-305 AC 5)', async () => {
+    const core = await signedInCore({ ...demoFixture(), joinAnswer: 'pending-approval' });
+    await requestJoin(core);
+    core.dev?.rejectJoin();
+    renderApp({ core, lang: 'en', route: '/waiting' });
+    expect(await screen.findByText(/declined the request/, {}, { timeout: 15_000 })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Cancel request' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to incidents' }));
+    await waitFor(() => expect(core.stores.participation.getSnapshot().phase).toBe('browsing'));
+  }, 20_000);
 
   it('cancels the request and returns to the incident list (FR-305 AC 6)', async () => {
     const core = await signedInCore({ ...demoFixture(), joinAnswer: 'awaiting-team' });
