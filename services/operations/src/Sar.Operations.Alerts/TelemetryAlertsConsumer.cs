@@ -84,7 +84,7 @@ internal sealed partial class TelemetryAlertsConsumer(IServiceScopeFactory scope
 /// <summary>The effects of one consumed telemetry event, in one Alerts transaction (apart from the Participation and Tasking commands it calls first).</summary>
 internal sealed class TelemetryAlertsProcessor(
     AlertsDbContext db, AlertEngineFactory engines, IEventLog log, IParticipationTasking participations, IParticipationService participationService,
-    ITaskService tasks, ITeamDirectory teams, TimeProvider time)
+    ITaskService tasks, ITeamDirectory teams, ILastHeard lastHeard, TimeProvider time)
 {
     private const string Actor = "system";
 
@@ -212,7 +212,9 @@ internal sealed class TelemetryAlertsProcessor(
             switch (data.CommStatus)
             {
                 case "lost-contact":
+                    var heard = await lastHeard.GetPositionAsync(data.ParticipationId, cancellationToken).ConfigureAwait(false); // FR-511 AC 2
                     await engine.RaiseAsync(new RaiseAlert(incidentId, AlertTypes.LostContact, Actor, now, ParticipationId: data.ParticipationId, TeamId: participation!.TeamId,
+                        Position: heard is null ? null : new AlertPosition { Lat = heard.Lat, Lon = heard.Lon, HorizontalAccuracyM = heard.HorizontalAccuracyM },
                         Data: LogEntryDraft.DataOf(new { lastDataReceivedAt = data.LastDataReceivedAt, hasPhone = false })), cancellationToken).ConfigureAwait(false);
                     break;
                 case "probably-battery-depleted":

@@ -154,6 +154,9 @@ public interface ITeamService
     /// <summary>The team that the participation leads now, or <see langword="null"/> (ICD-004 section 1.22, FR-112).</summary>
     Task<LedTeam?> FindLedByAsync(Guid leaderParticipationId, CancellationToken cancellationToken);
 
+    /// <summary>The non-terminal members of the team with what the roster shows of them (FR-316, ADR-0028).</summary>
+    Task<IReadOnlyList<RosterEntry>> ListRosterAsync(Guid teamId, CancellationToken cancellationToken);
+
     /// <summary>The Casual join requests of the incident that wait for approval, oldest first (FR-316 AC 2).</summary>
     Task<IReadOnlyList<FieldJoinRequest>> ListJoinRequestsAsync(Guid incidentId, CancellationToken cancellationToken);
 
@@ -161,8 +164,21 @@ public interface ITeamService
     Task<TeamResult> ApproveIntoTeamAsync(Guid participationId, Guid teamId, Guid leaderParticipationId, long expectedVersion, string actor, CancellationToken cancellationToken);
 }
 
+/// <summary>The newest position that <c>operations</c> heard of a participation (ADR-0028 rule 5).</summary>
+public interface ILastHeard
+{
+    Task<HeardPosition?> GetPositionAsync(Guid participationId, CancellationToken cancellationToken);
+}
+
+public sealed record HeardPosition(double Lat, double Lon, double HorizontalAccuracyM);
+
 /// <summary>A team as its leader's commands need it.</summary>
 public sealed record LedTeam(Guid TeamId, Guid IncidentId);
+
+/// <summary>One member of a team with the newest position and communication status that <c>operations</c> heard of (ADR-0028).</summary>
+public sealed record RosterEntry(
+    Guid ParticipationId, string DisplayName, string State, string CommStatus,
+    double? Lat, double? Lon, double? HorizontalAccuracyM, DateTimeOffset? PositionTime);
 
 /// <summary>Read access to teams for other modules and the snapshot (public interface, ADR-0002 rule 3).</summary>
 public interface ITeamDirectory

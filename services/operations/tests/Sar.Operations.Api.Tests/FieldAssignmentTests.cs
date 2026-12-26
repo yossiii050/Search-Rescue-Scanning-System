@@ -1,8 +1,12 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Reflection;
 using System.Text;
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Npgsql;
+using Sar.Messaging;
 using Sar.Testing;
 
 namespace Sar.Operations.Api.Tests;
@@ -228,6 +232,48 @@ public sealed class FieldAssignmentTests(InfrastructureFixture infra)
         Assert.Equal(HttpStatusCode.NotFound, replaced.StatusCode);
     }
 
+    [Fact]
+    public async Task The_roster_shows_the_leaders_members_with_their_newest_position_and_status()
+    {
+        await using var env = await Env.StartAsync(infra);
+        using var leader = await env.UserAsync(["tl-qualified"]);
+        using var member = await env.UserAsync(["trained"]);
+        using var outsider = await env.UserAsync(["trained"]);
+        var leaderParticipation = await env.JoinAsync(leader);
+        var memberParticipation = await env.JoinAsync(member);
+        await env.JoinAsync(outsider);
+        await env.TeamAsync(leaderParticipation, memberParticipation);
+        var path = $"/v1/field/participations/{leaderParticipation:D}/roster";
+
+        using (var asMember = await member.GetAsync($"/v1/field/participations/{memberParticipation:D}/roster"))
+        {
+            Assert.Equal(HttpStatusCode.NotFound, asMember.StatusCode);
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        await env.HeardAsync(memberParticipation, 31.01, now);
+        await env.HeardAsync(memberParticipation, 31.99, now.AddMinutes(-5)); // older: it replaces nothing
+        await env.StatusAsync(memberParticipation, "no-comms", 7);
+        await env.StatusAsync(memberParticipation, "ok", 3); // an older status event changes nothing
+
+        using var listed = await leader.GetAsync(path);
+        var item = Assert.Single((await ReadAsync(listed)).GetProperty("items").EnumerateArray().ToList());
+        Assert.Equal(memberParticipation, item.GetProperty("participationId").GetGuid());
+        Assert.Equal("no-comms", item.GetProperty("commStatus").GetString());
+        Assert.Equal(31.01, item.GetProperty("position").GetProperty("lat").GetDouble());
+        Assert.False(item.GetProperty("inDistress").GetBoolean());
+
+        await env.StatusAsync(memberParticipation, "lost-contact", 9);
+        await env.LostContactAsync(memberParticipation);
+        using var c2 = await env.SnapshotAsync();
+        var lost = (await ReadAsync(c2)).GetProperty("alerts").EnumerateArray().Single(a => a.GetProperty("type").GetString() == "lost-contact");
+        Assert.Equal(31.01, lost.GetProperty("position").GetProperty("lat").GetDouble()); // FR-511 AC 2
+
+        await env.SosAsync(memberParticipation);
+        using var after = await leader.GetAsync(path);
+        Assert.True((await ReadAsync(after)).GetProperty("items")[0].GetProperty("inDistress").GetBoolean()); // FR-808
+    }
+
     private static Task<HttpResponseMessage> RespondAsync(HttpClient client, Guid assignmentId, JsonElement view) =>
         client.PostAsync($"/v1/assignments/{assignmentId:D}/response",
             Json($$"""{"accept":true,"expectedVersion":{{view.GetProperty("taskVersion").GetInt64()}}}"""));
@@ -325,6 +371,46 @@ public sealed class FieldAssignmentTests(InfrastructureFixture infra)
             using var appointed = await ic.PutAsync($"/v1/teams/{team:D}/leader",
                 Json($$"""{"participationId":"{{successor}}","replace":true,"expectedVersion":{{version}}}"""));
             await ReadAsync(appointed);
+        }
+
+        public Task HeardAsync(Guid participation, double lat, DateTimeOffset at) =>
+            ConsumeAsync("sar.telemetry.reports-accepted.v1", null, $$"""
+                {"participationId":"{{participation}}","sourceId":"s","sourceType":"phone","precisionClass":"standard",
+                 "reports":[{"seq":1,"deviceTime":"{{at.UtcDateTime:O}}","receivedAt":"{{at.UtcDateTime:O}}","lat":{{lat.ToString(System.Globalization.CultureInfo.InvariantCulture)}},"lon":34.95,"horizontalAccuracyM":8,"lowAccuracy":false}]}
+                """);
+
+        public Task StatusAsync(Guid participation, string status, long seq) =>
+            ConsumeAsync("sar.telemetry.comm-status-changed.v1", seq, $$"""
+                {"participationId":"{{participation}}","commStatus":"{{status}}","previousCommStatus":"ok","lastDataReceivedAt":"2026-12-26T10:00:00Z"}
+                """);
+
+        public Task LostContactAsync(Guid participation) =>
+            ConsumeAsync("sar.telemetry.comm-status-changed.v1", 9, $$"""
+                {"participationId":"{{participation}}","commStatus":"lost-contact","previousCommStatus":"no-comms","lastDataReceivedAt":"2026-12-26T10:00:00Z"}
+                """, "TelemetryAlertsConsumer");
+
+        public async Task<HttpResponseMessage> SnapshotAsync()
+        {
+            using var ic = factory.ClientFor("ic");
+            return await ic.GetAsync($"/v1/c2/incidents/{incident:D}/operations-snapshot");
+        }
+
+        public Task SosAsync(Guid participation) =>
+            ConsumeAsync("sar.telemetry.priority-event-received.v1", null, $$"""
+                {"eventId":"{{Guid.NewGuid()}}","participationId":"{{participation}}","sourceId":"s","sourceType":"phone","type":"sos",
+                 "deviceTime":"{{DateTimeOffset.UtcNow.UtcDateTime:O}}","receivedAt":"{{DateTimeOffset.UtcNow.UtcDateTime:O}}"}
+                """, "TelemetryAlertsConsumer");
+
+        private async Task ConsumeAsync(string type, long? seq, string data, string consumerName = "MemberHeardConsumer")
+        {
+            var consumer = factory.Services.GetServices<IHostedService>().Single(s => s.GetType().Name == consumerName);
+            var handle = consumer.GetType().GetMethod("HandleAsync", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            var envelope = new EventEnvelope
+            {
+                Id = Guid.NewGuid(), Type = type, Source = "telemetry", Time = DateTimeOffset.UtcNow, IncidentId = incident, StreamSeq = seq,
+                Data = JsonDocument.Parse(data).RootElement.Clone(),
+            };
+            await (ValueTask)handle.Invoke(consumer, [envelope, CancellationToken.None])!;
         }
 
         public async Task AssignAsync(string kind, Guid assignee)

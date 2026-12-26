@@ -1913,6 +1913,28 @@ export interface FieldAssignment {
   assigneeKind?: Code;
 }
 /**
+ * A member of the caller's own team (FR-316, ICD-004 section 1.22, ADR-0028).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "FieldRosterMember".
+ */
+export interface FieldRosterMember {
+  participationId: Uuid;
+  displayName: string;
+  state: Code;
+  commStatus: Code;
+  inDistress: boolean;
+  position?: PriorityPosition;
+  positionTime?: Time;
+}
+/**
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "FieldRoster".
+ */
+export interface FieldRoster {
+  items: FieldRosterMember[];
+}
+/**
  * A pending Casual join request as a Team Leader sees it (ICD-004 section 1.22).
  *
  * This interface was referenced by `Contracts`'s JSON-Schema
