@@ -13,12 +13,13 @@ export function ExerciseMarking() {
   const participation = useParticipation();
   const incidents = useIncidents();
 
-  if (session.status !== 'signed-in') return null;
+  // An expired or restoring session still shows the incident (and its takeovers), so only a
+  // signed-out phone carries no marking.
+  if (session.status === 'signed-out') return null;
 
+  // The list keeps its last items while it reloads or after a failed reload.
   const listed = (incidentId: string | null) =>
-    incidents.status === 'ready'
-      ? incidents.items.find((item) => item.incidentId === incidentId)?.mode
-      : undefined;
+    incidents.items.find((item) => item.incidentId === incidentId)?.mode;
 
   let mode: string | undefined;
   switch (participation.phase) {

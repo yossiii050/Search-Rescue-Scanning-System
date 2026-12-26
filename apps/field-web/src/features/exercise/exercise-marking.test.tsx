@@ -86,6 +86,28 @@ describe('Exercise marking (FR-217, S10-10)', () => {
     expect(await markedOn(core, `/incidents/${EXERCISE_ID}/join`)).toBe(1);
   });
 
+  it.each(['loading', 'error'] as const)(
+    'keeps the tag while the incident list is in %s state',
+    async (status) => {
+      const core = await signedIn();
+      core.selectIncident(EXERCISE_ID);
+      const snapshot = { ...core.stores.incidents.getSnapshot(), status };
+      const stores = {
+        ...core.stores,
+        incidents: { getSnapshot: () => snapshot, subscribe: () => () => {} },
+      };
+      const route = `/incidents/${EXERCISE_ID}/join`;
+      expect(await markedOn({ ...core, stores }, route)).toBe(1);
+    },
+  );
+
+  it('marks the waiting screen', async () => {
+    const core = await signedIn();
+    core.dev?.setJoinAnswer('pending-approval');
+    await join(core);
+    expect(await markedOn(core, '/waiting')).toBe(1);
+  });
+
   it('marks every screen of the joined incident, with no way to dismiss it', async () => {
     const core = await signedIn();
     await join(core);
@@ -127,10 +149,33 @@ describe('Exercise marking (FR-217, S10-10)', () => {
     expect(await markedOn(core, '/disconnected')).toBeGreaterThan(0);
   });
 
+  it('marks a takeover that shows after the session expired', async () => {
+    const core = await signedIn();
+    await join(core);
+    expect(core.dev?.trigger('critical-broadcast')).toBe(true);
+    for (let i = 0; i < 10; i++) await advance(500);
+    const session = core.stores.session.getSnapshot();
+    if (session.status !== 'signed-in') throw new Error('not signed in');
+    const expired = {
+      status: 'expired',
+      reasonCode: 'auth.unauthenticated',
+      user: session.user,
+    } as const;
+    const stores = {
+      ...core.stores,
+      session: { getSnapshot: () => expired, subscribe: () => () => {} },
+    };
+    const view = renderApp({ core: { ...core, stores }, route: '/field' });
+    await advance(100);
+    expect(within(screen.getByRole('alertdialog')).getByRole('note')).toHaveTextContent('אימון');
+    view.unmount();
+  });
+
   it('marks nothing for an operational incident', async () => {
     const core = await signedIn('operational');
     await join(core);
-    for (const route of ['/field', '/team', '/readiness']) {
+    const routes = ['/field', '/team', '/team/alerts', '/readiness'];
+    for (const route of routes) {
       expect(await markedOn(core, route), route).toBe(0);
     }
   });

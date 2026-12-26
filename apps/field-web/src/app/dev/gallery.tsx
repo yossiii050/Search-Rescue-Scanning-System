@@ -165,7 +165,7 @@ export function GalleryScreen() {
         />
       </GallerySection>
 
-      <GallerySection title="Exercise banner (flag off: renders nothing)">
+      <GallerySection title="Exercise tag">
         <ExerciseTag>Exercise</ExerciseTag>
       </GallerySection>
 

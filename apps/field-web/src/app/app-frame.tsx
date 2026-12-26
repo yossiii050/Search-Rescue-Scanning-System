@@ -16,7 +16,7 @@ export function AppFrame() {
       <header className={styles.header}>
         <LanguageSwitch />
       </header>
-      {UNMARKED_PATHS.has(pathname) ? null : <ExerciseMarking />}
+      {UNMARKED_PATHS.has(pathname.replace(/\/+$/, '')) ? null : <ExerciseMarking />}
       <Outlet />
       {/* Mounted once: a takeover covers every screen; toasts show on every screen (S8-26). */}
       <ToastHost />
