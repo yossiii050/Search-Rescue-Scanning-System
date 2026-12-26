@@ -1,7 +1,8 @@
 name: e2e-incidents
 
 # End-to-end tests of Sprint 5 (S5-20) on the compose `services` profile built from source: the event log per type (FR-902), the separation of
-# sensitive subject data (FR-1006), isolation of two incidents (FR-215), and the effects of a closure (FR-214). They take several minutes, so they
+# sensitive subject data (FR-1006), isolation of two incidents (FR-215), and the effects of a closure (FR-214), and of Sprint 11 (S11-06): the Team Leader's answer, roster,
+# and join approval from the field (FR-404, FR-316, FR-305 AC 4). They take several minutes, so they
 # run nightly and on demand, not on every pull request.
 on:
   workflow_dispatch:
@@ -29,6 +30,9 @@ jobs:
       - name: Sprint 7 alerts and priority channel
         if: success() || failure()
         run: npm run e2e:sprint7 -w @sar/e2e
+      - name: Team Leader tests (Sprint 11)
+        if: success() || failure()
+        run: npm run e2e:sprint11 -w @sar/e2e
       - name: Logs of the services on failure
         if: failure()
         run: docker compose -f deploy/compose/compose.yaml --profile services logs --no-color --tail 300
