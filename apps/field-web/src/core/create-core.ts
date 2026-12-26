@@ -911,7 +911,9 @@ export function createCore(options: CreateCoreOptions): FieldCore {
       restoreCachedIncidentData();
       await downlink.sendAck();
       const state = current()?.view.participation.state;
-      if (refreshView || state === 'pending-approval' || state === 'awaiting-team') {
+      // An answer by the Team Leader sends members no notification, so an open offer is re-read (FR-404).
+      const offerOpen = current()?.view.assignment?.state === 'offered';
+      if (refreshView || offerOpen || state === 'pending-approval' || state === 'awaiting-team') {
         refreshView = false;
         const id = current()?.view.participation.participationId;
         if (id) setView(await gateway.getParticipation(id));
@@ -977,9 +979,6 @@ export function createCore(options: CreateCoreOptions): FieldCore {
         ...(reason?.trim() ? { reason: reason.trim() } : {}),
       });
       onReachability(true, null);
-      setView(await gateway.getParticipation(id));
-      await persistCache();
-      return ok;
     } catch (error) {
       onReachability(error instanceof GatewayError, reasonCodeOf(error));
       // A conflict means the task changed: show what it is now, so that the answer is given to that.
@@ -992,6 +991,16 @@ export function createCore(options: CreateCoreOptions): FieldCore {
       }
       return fail(reasonCodeOf(error));
     }
+
+    // The answer is in: a failed re-read does not turn it into a failure, the next sync brings the view.
+    try {
+      setView(await gateway.getParticipation(id));
+      await persistCache();
+    } catch (error) {
+      refreshView = true;
+      onReachability(error instanceof GatewayError, reasonCodeOf(error));
+    }
+    return ok;
   }
 
   function priorityBase(type: PriorityEvent['type']) {
