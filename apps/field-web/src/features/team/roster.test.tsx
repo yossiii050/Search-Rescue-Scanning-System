@@ -81,7 +81,7 @@ describe('the roster on My team (FR-316)', () => {
     await leaderOnTeamScreen(MEMBERS);
     expect(screen.getByText('Noa')).toBeTruthy();
     expect(screen.getByText('In distress')).toBeTruthy();
-    expect(screen.getByText(/Position ±8 m · .* ago/)).toBeTruthy();
+    expect(screen.getByText(/Position ±9 m · .* ago/)).toBeTruthy();
     expect(screen.getByText('Joined · Lost contact')).toBeTruthy();
     expect(screen.getByText('No position yet')).toBeTruthy();
   });

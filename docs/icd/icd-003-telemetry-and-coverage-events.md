@@ -46,7 +46,7 @@ Subject pattern: `sar.<domain>.<event-name>.<incidentId>`.
 ## 3. Events
  
 ### 3.1 `sar.telemetry.reports-accepted.v1`
-Published after a batch is persisted (NFR-802). Consumers: `coverage`, `realtime-gateway`.
+Published after a batch is persisted (NFR-802). Consumers: `coverage`, `realtime-gateway`, `operations` (roster read model, ADR-0028).
  
 | Field | Description |
 |---|---|

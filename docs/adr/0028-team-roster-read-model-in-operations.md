@@ -23,7 +23,7 @@ FR-316 asks for the Team Leader's view of their own members: state, overlay stat
 
 **Option A.**
 
-1. `operations` consumes `sar.telemetry.reports-accepted.v1` and keeps, per participation, only the newest report's position, accuracy, device time, and the time `telemetry` accepted it. An older report never replaces a newer one. No history is kept.
+1. `operations` consumes `sar.telemetry.reports-accepted.v1` and keeps, per participation, only the newest report's position, accuracy, and device time. An older report never replaces a newer one. No history is kept.
 2. It keeps the communication status from `sar.telemetry.comm-status-changed.v1`, which it already consumes.
 3. It serves one leader-scoped read, `GET /v1/field/participations/{participationId}/roster`, for the caller's own leading participation (ICD-004 §1.22). Members of other teams never appear.
 4. Every position is returned with its accuracy and its time (NFR-401). The client shows the age and marks a member whose status is not `ok` as not current.

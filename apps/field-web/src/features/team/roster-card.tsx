@@ -65,7 +65,7 @@ export function RosterCard() {
                 <p className={styles.assignmentMeta}>
                   {member.position && member.positionTime
                     ? t('field-ui:team.roster.position', {
-                        accuracy: Math.round(member.position.horizontalAccuracyM),
+                        accuracy: Math.ceil(member.position.horizontalAccuracyM),
                         ago: formatAlertAgo(now - Date.parse(member.positionTime), t),
                       })
                     : t('field-ui:team.roster.noPosition')}
