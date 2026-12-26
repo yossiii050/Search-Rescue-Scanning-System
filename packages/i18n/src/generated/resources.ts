@@ -881,6 +881,10 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "search-ended-return": "Search ended. Return to the assembly point.",
         "stop-and-hold-position": "Stop and hold your position.",
         "return-to-assembly-point": "Return to the assembly point."
+      },
+      "assigneeKind": {
+        "participation": "Participant",
+        "team": "Team"
       }
     },
     "common": {
@@ -2817,6 +2821,10 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "search-ended-return": "החיפוש הסתיים. יש לחזור לנקודת הכינוס.",
         "stop-and-hold-position": "עצרו והישארו במקומכם.",
         "return-to-assembly-point": "חזרו לנקודת הכינוס."
+      },
+      "assigneeKind": {
+        "participation": "משתתף",
+        "team": "צוות"
       }
     },
     "common": {

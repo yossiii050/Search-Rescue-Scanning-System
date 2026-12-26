@@ -1906,6 +1906,32 @@ export interface FieldAssignment {
   sweepWidthM: number;
   instructions?: string;
   state: Code;
+  /**
+   * The task version to send as `expectedVersion` with a response or an outcome (ICD-004 section 1.22).
+   */
+  taskVersion?: number;
+  assigneeKind?: Code;
+}
+/**
+ * A pending Casual join request as a Team Leader sees it (ICD-004 section 1.22).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "FieldJoinRequest".
+ */
+export interface FieldJoinRequest {
+  participationId: Uuid;
+  displayName: string;
+  requestedAt: Time;
+  version: number;
+}
+/**
+ * `GET /v1/field/participations/{participationId}/join-requests` (ICD-004 section 1.22).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "FieldJoinRequestList".
+ */
+export interface FieldJoinRequestList {
+  items: FieldJoinRequest[];
 }
 /**
  * `data` member of the Problem Details of a `409 concurrency.version-conflict` (ICD-004 section 1.4, ADR-0015 rule 3).

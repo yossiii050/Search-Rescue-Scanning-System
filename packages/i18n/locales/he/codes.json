@@ -591,5 +591,9 @@
     "search-ended-return": "החיפוש הסתיים. יש לחזור לנקודת הכינוס.",
     "stop-and-hold-position": "עצרו והישארו במקומכם.",
     "return-to-assembly-point": "חזרו לנקודת הכינוס."
+  },
+  "assigneeKind": {
+    "participation": "משתתף",
+    "team": "צוות"
   }
 }

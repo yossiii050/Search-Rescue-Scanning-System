@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Version | Draft v0.8 (Sprint 9 subset) |
-| Date | 2026-12-09 |
+| Version | Draft v0.9 (Sprint 11: §1.22, accepted by delegation) |
+| Date | 2026-12-26 |
 | Provider | `operations` |
 | Consumers | Bus events: `telemetry`, `coverage`, `realtime-gateway`, `subject-vault` (v0.4). API: C2 web (v0.4), `realtime-gateway` (incident lookup, v0.4), `simulator`, demo tooling, later the mobile app (through the edge gateway) |
 | Spec | `contracts/openapi/operations.v1.yaml` (API, extends the existing snapshot spec); `contracts/asyncapi/bus-operations.v1.yaml` (events, new); shared schemas in `contracts/schemas/` |
@@ -627,6 +627,24 @@ Processing:
 13. **`check-out-confirmed` payload (OQ-125).** The v1 schema keeps `check-out-confirmed.payload` a permissive object (adding a property to the existing variant counts as breaking under ADR-0004 rule 3). `operations` still always sends `payload.eventId` (rule 6) and a client reads it when present. A typed payload needs a versioning decision.
 
 New reason codes: `participation.already-active` (409), `participation.rejoin-not-allowed` (403). Both are added to the i18n code catalog.
+
+---
+
+### 1.22 Team Leader Actions of Field Clients (v0.9, Sprint 11; accepted by delegation, 2026-12-26)
+
+Additive. It replaces rule 7 of §1.21 for FR-305 AC 4 and FR-404; the roster (FR-316) and distribution (FR-405) are still not part of the interface.
+
+**Answering an assignment (FR-404, FR-408).** `FieldAssignment` (§1.21) also carries `taskVersion` and `assigneeKind` (`participation` or `team`). A user answers with `POST /v1/assignments/{assignmentId}/response` and reports with `…/outcome` (§1.17), sending `taskVersion` as `expectedVersion`. The caller needs `tasks.respond` and must be the respondent: the owner of the assigned participation, or, for a team, the owner of the participation that leads it. Anyone else gets `403 auth.capability-missing`. Simulated respondents are unchanged.
+
+**Join requests (FR-305 AC 4, FR-316 AC 2).** `{participationId}` in these paths is the caller's own participation, and it must lead a team; otherwise `404 participation.not-found`.
+
+| Method and path (under `/v1/field/participations/{participationId}`) | Result |
+|---|---|
+| `GET /join-requests` | `200 { items: [{ participationId, displayName, requestedAt, version }] }`: the Casual requests of the same incident in `pending-approval`, oldest first. |
+| `POST /join-requests/{requestParticipationId}/approve` `{ expectedVersion }` | `200 Participation`: state `joined`, member of the leader's team, in one transaction. |
+| `POST /join-requests/{requestParticipationId}/reject` `{ reason?, expectedVersion }` | `200 Participation`: state `rejected` (FR-305 AC 5). |
+
+Errors of the two commands: `404 participation.not-found` (unknown or another incident), `409 concurrency.version-conflict`, `422 participation.not-pending`. The capability `participants.approve` is held here by the appointment, for the leader's own team only (FR-112, ADR-0013 rule 3): `operations` checks the leadership when the request arrives, so it ends with the appointment or the participation.
 
 ---
 

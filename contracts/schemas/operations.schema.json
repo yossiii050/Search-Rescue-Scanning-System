@@ -308,7 +308,44 @@
         },
         "sweepWidthM": { "type": "number", "x-classification": "Internal", "exclusiveMinimum": 0 },
         "instructions": { "type": "string", "x-classification": "Personal" },
-        "state": { "$ref": "common.schema.json#/$defs/Code", "x-classification": "Internal" }
+        "state": { "$ref": "common.schema.json#/$defs/Code", "x-classification": "Internal" },
+        "taskVersion": {
+          "type": "integer",
+          "x-classification": "Internal",
+          "minimum": 1,
+          "description": "The task version to send as `expectedVersion` with a response or an outcome (ICD-004 section 1.22)."
+        },
+        "assigneeKind": {
+          "$ref": "common.schema.json#/$defs/Code",
+          "x-classification": "Internal",
+          "description": "`participation` or `team`: who the assignment was given to."
+        }
+      }
+    },
+    "FieldJoinRequest": {
+      "description": "A pending Casual join request as a Team Leader sees it (ICD-004 section 1.22).",
+      "type": "object",
+      "required": ["participationId", "displayName", "requestedAt", "version"],
+      "properties": {
+        "participationId": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "x-classification": "Internal"
+        },
+        "displayName": { "type": "string", "x-classification": "Personal", "minLength": 1 },
+        "requestedAt": { "$ref": "common.schema.json#/$defs/Time", "x-classification": "Internal" },
+        "version": { "type": "integer", "x-classification": "Internal", "minimum": 1 }
+      }
+    },
+    "FieldJoinRequestList": {
+      "description": "`GET /v1/field/participations/{participationId}/join-requests` (ICD-004 section 1.22).",
+      "type": "object",
+      "required": ["items"],
+      "properties": {
+        "items": {
+          "type": "array",
+          "x-classification": "Personal",
+          "items": { "$ref": "#/$defs/FieldJoinRequest", "x-classification": "Personal" }
+        }
       }
     },
     "VersionConflictData": {

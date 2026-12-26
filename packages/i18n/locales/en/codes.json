@@ -591,5 +591,9 @@
     "search-ended-return": "Search ended. Return to the assembly point.",
     "stop-and-hold-position": "Stop and hold your position.",
     "return-to-assembly-point": "Return to the assembly point."
+  },
+  "assigneeKind": {
+    "participation": "Participant",
+    "team": "Team"
   }
 }
