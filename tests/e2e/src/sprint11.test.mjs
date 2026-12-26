@@ -274,8 +274,11 @@ describe('Sprint 11: the Team Leader from the field', () => {
     assert.deepEqual([memberView.team.teamId, memberView.team.isLeader], [alphaId, false]);
   });
 
+  let alphaTaskId; // the task Alpha accepts; its members carry it until it ends (ADR-0029 rule 3)
+
   it('FR-404: a team task is offered and only its leader can accept it', async () => {
     const task = await offerTask('Alpha ridge', { kind: 'team', id: alphaId });
+    alphaTaskId = task.taskId;
     const { assignmentId } = task.assignments[0];
     const offered = (await viewOf(leader)).assignment;
     assert.deepEqual(
@@ -396,6 +399,8 @@ describe('Sprint 11: the Team Leader from the field', () => {
       inDistress: false,
       position: first,
       positionTime: firstTime,
+      // Back on the team's task after the individual one was reported (ADR-0029).
+      taskId: alphaTaskId,
     });
     const roster = await rosterAs(leader);
     assert.deepEqual(

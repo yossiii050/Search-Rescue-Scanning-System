@@ -300,8 +300,14 @@ describe('(a) FR-902: every event type of D7 produces its log entry', () => {
 describe('(b) FR-1006: no sensitive subject field outside subject-vault', () => {
   const sensitiveNames = ['sensitiveBackground', 'contacts'];
   // Sensitive data that is not subject data (FR-1006 is about the subject fields): the free text of an alert report, which the contract
-  // classifies Sensitive and serves on its own audited endpoint (ICD-004 section 1.18, ADR-0025). Exact paths, one by one (S9-01, OQ-162).
-  const NOT_SUBJECT_DATA = ['operations/$defs/AlertReportText/properties/text'];
+  // classifies Sensitive and serves on its own audited endpoint (ICD-004 section 1.18, ADR-0025); and whether a team member has an open SOS,
+  // served to that member's Team Leader only (ICD-004 section 1.22, OQ-209); the array holding it is Sensitive by the high-water rule.
+  // Exact paths, one by one (S9-01, OQ-162).
+  const NOT_SUBJECT_DATA = [
+    'operations/$defs/AlertReportText/properties/text',
+    'operations/$defs/FieldRoster/properties/items',
+    'operations/$defs/FieldRosterMember/properties/inDistress',
+  ];
 
   it('the schemas of every spec but the vault have no sensitive property (all message types included)', () => {
     const walk = (node, path, failures) => {

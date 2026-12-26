@@ -96,6 +96,15 @@ describe('(a) every endpoint of every spec', () => {
     'GET /v1/field/participations/{participationId}',
     'POST /v1/participations/{participationId}/state',
   ]);
+  // The Team Leader's operations (ICD-004 section 1.22, Sprint 11): held by appointment, not by a bundle. For a participation the caller does not
+  // own, the case tried here, they answer exactly 404 participation.not-found, so that existence is not revealed.
+  const leaderOnly = new Set([
+    'GET /v1/field/participations/{participationId}/roster',
+    'GET /v1/field/participations/{participationId}/join-requests',
+    'POST /v1/field/participations/{participationId}/join-requests/{requestParticipationId}/approve',
+    'POST /v1/field/participations/{participationId}/join-requests/{requestParticipationId}/reject',
+    'PUT /v1/field/participations/{participationId}/task-distribution',
+  ]);
   // Operations of later sprints that no service serves yet (priority events and the downlink): they answer 404 and never 2xx.
   const notYetServed = new Set([
     'POST /v1/telemetry/priority-events',
@@ -137,7 +146,10 @@ describe('(a) every endpoint of every spec', () => {
       if (none.status !== 401) failures.push(`${key} without a token: ${none.status}`);
       if (malformed.status !== 401)
         failures.push(`${key} with a malformed token: ${malformed.status}`);
-      if (allowedForCasual.has(key)) {
+      if (leaderOnly.has(key)) {
+        if (under.status !== 404 || under.reasonCode !== 'participation.not-found')
+          failures.push(`${key} with a Casual token: ${under.status} ${under.reasonCode ?? ''}`);
+      } else if (allowedForCasual.has(key)) {
         if (under.status === 401 || under.status === 403)
           failures.push(`${key} with a Casual token: ${under.status}`);
       } else if (under.status !== 403 || under.reasonCode !== 'auth.capability-missing') {
