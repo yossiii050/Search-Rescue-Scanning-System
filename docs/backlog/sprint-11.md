@@ -65,3 +65,24 @@ A native mobile app, Web Push, team invitations from the field (FR-310), and the
 ## 6. Open from Sprint 10 (need the Product Owner's devices)
 
 S10-08 (iPhone Run 3), and therefore S10-09 (b); S10-15 (native spike); the FPS run of #275; the latency run on the reference Compose host (#172, #215).
+
+## 7. Result (2026-12-26)
+
+All seven tasks (#374 to #380) are merged into `main`, including S11-07 below the cut line. The goals of §1 are met in the backend and the field web app, checked by automated tests; none of it was tried by hand on a phone.
+
+**Evidence.** On `main`: [nightly incidents run](https://github.com/yossiii050/Search-Rescue-Scanning-System/actions/runs/51997081178) (Sprint 5, Sprint 7, and Sprint 11 scenarios) and [security run](https://github.com/yossiii050/Search-Rescue-Scanning-System/actions/runs/51997083301) at `804d23a`; [fault run](https://github.com/yossiii050/Search-Rescue-Scanning-System/actions/runs/51984922076) at `065f52a` (PR #397 after it changed only tests, the demo tool, and docs). The S11-07 distribution is covered by the `operations` and field-web tests, not by the end-to-end scenario.
+
+The first nightly run with the Sprint 7 and Sprint 11 steps failed; PR #397 fixed it (test code and the demo tool only).
+
+**For the Product Owner:**
+
+- Review ADR-0028 (team roster read model) and ADR-0029 (team task distribution), and the ICD-004 revision, all accepted by delegation.
+- Confirm OQ-209: the roster's `inDistress` is `Sensitive` and is an exception in the FR-1006 schema scan.
+- Open questions from this sprint: OQ-206, OQ-208, OQ-209.
+
+**Still open:**
+
+- #385: a Lost contact alert carries the last position (ADR-0028), but `hasPhone` stays false: no phone data exists.
+- [sprint-11-demo](../runbooks/sprint-11-demo.md) was written from the code and not walked through on phones.
+- The Sprint 10 items of §6.
+
