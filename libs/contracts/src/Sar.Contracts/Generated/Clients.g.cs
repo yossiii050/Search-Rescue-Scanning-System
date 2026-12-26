@@ -951,44 +951,6 @@ public sealed class OperationsClient(HttpClient http)
         await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
         return (await response.Content.ReadFromJsonAsync<FieldParticipationView>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
     }
-
-    /// <summary>
-    /// Pending Casual join requests, for the Team Leader (GET /v1/field/participations/{participationId}/join-requests).
-    /// </summary>
-    public async Task<FieldJoinRequestList> ListFieldJoinRequestsAsync(Guid participationId, CancellationToken cancellationToken = default)
-    {
-        var uri = $"/v1/field/participations/{Uri.EscapeDataString(participationId.ToString()!)}/join-requests";
-        using var message = new HttpRequestMessage(HttpMethod.Get, new Uri(uri, UriKind.Relative));
-        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
-        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
-        return (await response.Content.ReadFromJsonAsync<FieldJoinRequestList>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
-    }
-
-    /// <summary>
-    /// Approve a request into the leader team (POST /v1/field/participations/{participationId}/join-requests/{requestParticipationId}/approve).
-    /// </summary>
-    public async Task<Participation> ApproveFieldJoinRequestAsync(Guid participationId, Guid requestParticipationId, ApproveParticipationRequest request, CancellationToken cancellationToken = default)
-    {
-        var uri = $"/v1/field/participations/{Uri.EscapeDataString(participationId.ToString()!)}/join-requests/{Uri.EscapeDataString(requestParticipationId.ToString()!)}/approve";
-        using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(uri, UriKind.Relative));
-        message.Content = JsonContent.Create(request, options: ContractJson.Options);
-        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
-        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
-        return (await response.Content.ReadFromJsonAsync<Participation>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
-    }
-
-    /// <summary>
-    /// Reject a pending request (POST /v1/field/participations/{participationId}/join-requests/{requestParticipationId}/reject).
-    /// </summary>
-    public async Task<Participation> RejectFieldJoinRequestAsync(Guid participationId, Guid requestParticipationId, RejectParticipationRequest request, CancellationToken cancellationToken = default)
-    {
-        var uri = $"/v1/field/participations/{Uri.EscapeDataString(participationId.ToString()!)}/join-requests/{Uri.EscapeDataString(requestParticipationId.ToString()!)}/reject";
-        using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(uri, UriKind.Relative));
-        message.Content = JsonContent.Create(request, options: ContractJson.Options);
-        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
-        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
-        return (await response.Content.ReadFromJsonAsync<Participation>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
-    }
 }
 
 /// <summary>
