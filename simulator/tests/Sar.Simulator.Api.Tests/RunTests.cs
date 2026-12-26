@@ -80,6 +80,27 @@ public sealed class RunTests : IClassFixture<SimulatorFactory>
     }
 
     [Fact]
+    public async Task Running_the_same_persona_again_uses_a_new_source_so_that_no_report_counts_as_a_duplicate()
+    {
+        var sources = new List<string>();
+        for (var i = 0; i < 2; i++)
+        {
+            var incident = NewIncident(_factory);
+            var request = Request(incident, count: 1) with { Personas = [new PersonaRequest { Name = "Dana", Count = 1 }] };
+            var run = await StartAsync(request);
+            var participation = run.Searchers[0].ParticipationId;
+            await WaitAsync(() => _factory.Backend.Seqs(participation).Count >= 1, "a first upload");
+            await PostAsync($"/v1/simulator/runs/{run.RunId:D}/stop");
+            sources.Add(_factory.Backend.RawBatches()
+                .Select(body => JsonSerializer.Deserialize<LocationBatch>(body, ContractJson.Options)!)
+                .First(batch => batch.ParticipationId == participation).SourceId);
+        }
+
+        Assert.All(sources, s => Assert.StartsWith("Dana-001-", s, StringComparison.Ordinal));
+        Assert.NotEqual(sources[0], sources[1]);
+    }
+
+    [Fact]
     public async Task Starting_a_run_on_a_real_incident_is_rejected_and_creates_nothing()
     {
         var real = NewIncident(_factory, mode: "real");
