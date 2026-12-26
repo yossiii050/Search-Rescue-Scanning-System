@@ -1,3 +1,4 @@
+import type { JoinRequestItem } from './gateway/field-gateway';
 import { mayAnswerAssignment } from './assignment';
 import type { DownlinkConfig, PriorityEvent } from '@sar/contracts';
 import { type ClockSkewMonitor, createClockSkewMonitor } from './clock-skew';
@@ -1003,6 +1004,43 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     return ok;
   }
 
+  function ledParticipationId(): string | undefined {
+    const view = current()?.view;
+    return view?.team?.isLeader ? view.participation.participationId : undefined;
+  }
+
+  async function listJoinRequests() {
+    const id = ledParticipationId();
+    if (!id) return undefined;
+    try {
+      const list = await gateway.listJoinRequests(id);
+      onReachability(true, null);
+      return list.items;
+    } catch (error) {
+      onReachability(error instanceof GatewayError, reasonCodeOf(error));
+      return undefined;
+    }
+  }
+
+  async function decideJoinRequest(
+    request: JoinRequestItem,
+    approve: boolean,
+  ): Promise<CommandResult> {
+    const id = ledParticipationId();
+    if (!id) return fail('command.not-allowed');
+    try {
+      await gateway.decideJoinRequest(id, request.participationId, {
+        approve,
+        expectedVersion: request.version,
+      });
+      onReachability(true, null);
+      return ok;
+    } catch (error) {
+      onReachability(error instanceof GatewayError, reasonCodeOf(error));
+      return fail(reasonCodeOf(error));
+    }
+  }
+
   function priorityBase(type: PriorityEvent['type']) {
     const p = current()!;
     const now = clock.now();
@@ -1285,6 +1323,8 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     },
 
     respondToAssignment,
+    listJoinRequests,
+    decideJoinRequest,
     async startScan() {
       await ready;
       const p = current();
@@ -1453,6 +1493,9 @@ export function createCore(options: CreateCoreOptions): FieldCore {
         const fired = loopback.trigger(eventId);
         if (fired) scheduleSync(0);
         return fired;
+      },
+      addJoinRequest(displayName) {
+        loopback.addJoinRequest(displayName);
       },
       setNetworkLost(lost) {
         loopback.setNetworkAvailable(!lost);

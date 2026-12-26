@@ -260,3 +260,25 @@
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
+
+.joinList {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.joinRow {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.joinButtons {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.joinButtons > * {
+  flex: 1;
+}

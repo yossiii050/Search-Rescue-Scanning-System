@@ -1439,6 +1439,15 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "empty": "No team alerts",
           "strip": "{{type}} · Team member · {{ago}}",
           "toast": "Team alert: {{type}}"
+        },
+        "joins": {
+          "title": "Waiting to join",
+          "none": "No one is waiting to join",
+          "approve": "Approve",
+          "reject": "Reject",
+          "keep": "Back",
+          "confirmReject": "Reject request",
+          "failed": "The decision was not sent. Check the list and try again."
         }
       },
       "screens": {
@@ -3387,6 +3396,15 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "empty": "אין התראות צוות",
           "strip": "{{type}} · חבר צוות · {{ago}}",
           "toast": "התראת צוות: {{type}}"
+        },
+        "joins": {
+          "title": "ממתינים להצטרף",
+          "none": "אין בקשות הצטרפות",
+          "approve": "אישור",
+          "reject": "דחייה",
+          "keep": "חזרה",
+          "confirmReject": "דחיית הבקשה",
+          "failed": "ההחלטה לא נשלחה. בדקו את הרשימה ונסו שוב."
         }
       },
       "screens": {

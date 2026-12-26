@@ -1,3 +1,4 @@
+import type { JoinRequestItem } from './gateway/field-gateway';
 import type {
   CollectionMode,
   CollectionState,
@@ -398,6 +399,8 @@ export interface DevControls {
   trigger(eventId: string): boolean;
   /** Simulates network loss (demo step 8). */
   setNetworkLost(lost: boolean): void;
+  /** A Casual user asks to join the team of the signed-in leader. */
+  addJoinRequest(displayName: string): void;
   /** Runs the core clock faster (1 = real time). */
   setClockSpeed(speed: number): void;
   /** Simulates the page being hidden for `ms` (demo step 9). */
@@ -444,6 +447,9 @@ export interface FieldCore {
   enableSound(): Promise<CommandResult>;
   /** Accepts or rejects the offered assignment (FR-404); only while `mayAnswerAssignment` holds. */
   respondToAssignment(accept: boolean, reason?: string): Promise<CommandResult>;
+  /** The pending Casual join requests of the led team (FR-316 AC 2); `undefined` when they cannot be read. */
+  listJoinRequests(): Promise<readonly JoinRequestItem[] | undefined>;
+  decideJoinRequest(request: JoinRequestItem, approve: boolean): Promise<CommandResult>;
   startScan(): Promise<CommandResult>;
   pause(): Promise<CommandResult>;
   resume(): Promise<CommandResult>;

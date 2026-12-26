@@ -42,6 +42,7 @@ import type {
   EditTeamRequest,
   EndSearchRequest,
   FieldIncidentPage,
+  FieldJoinRequestList,
   FieldParticipationView,
   HandleAlertRequest,
   IncidentListItem,
@@ -293,6 +294,12 @@ export interface OperationsApiClient {
   joinIncident(incidentId: string, body: JoinRequest, options?: RequestOptions): Promise<Participation>;
   /** Read an owned participation and field context (GET /v1/field/participations/{participationId}). */
   getFieldParticipation(participationId: string, options?: RequestOptions): Promise<FieldParticipationView>;
+  /** Pending Casual join requests, for the Team Leader (GET /v1/field/participations/{participationId}/join-requests). */
+  listFieldJoinRequests(participationId: string, options?: RequestOptions): Promise<FieldJoinRequestList>;
+  /** Approve a request into the leader team (POST /v1/field/participations/{participationId}/join-requests/{requestParticipationId}/approve). */
+  approveFieldJoinRequest(participationId: string, requestParticipationId: string, body: ApproveParticipationRequest, options?: RequestOptions): Promise<Participation>;
+  /** Reject a pending request (POST /v1/field/participations/{participationId}/join-requests/{requestParticipationId}/reject). */
+  rejectFieldJoinRequest(participationId: string, requestParticipationId: string, body: RejectParticipationRequest, options?: RequestOptions): Promise<Participation>;
 }
 
 export function createOperationsClient(config: ApiClientConfig): OperationsApiClient {
@@ -464,6 +471,15 @@ export function createOperationsClient(config: ApiClientConfig): OperationsApiCl
     },
     getFieldParticipation(participationId: string, options?: RequestOptions): Promise<FieldParticipationView> {
       return requestJson<FieldParticipationView>(config, 'GET', `/v1/field/participations/${encodeURIComponent(participationId)}`, { ...(options?.signal ? { signal: options.signal } : {}) });
+    },
+    listFieldJoinRequests(participationId: string, options?: RequestOptions): Promise<FieldJoinRequestList> {
+      return requestJson<FieldJoinRequestList>(config, 'GET', `/v1/field/participations/${encodeURIComponent(participationId)}/join-requests`, { ...(options?.signal ? { signal: options.signal } : {}) });
+    },
+    approveFieldJoinRequest(participationId: string, requestParticipationId: string, body: ApproveParticipationRequest, options?: RequestOptions): Promise<Participation> {
+      return requestJson<Participation>(config, 'POST', `/v1/field/participations/${encodeURIComponent(participationId)}/join-requests/${encodeURIComponent(requestParticipationId)}/approve`, { body, ...(options?.signal ? { signal: options.signal } : {}) });
+    },
+    rejectFieldJoinRequest(participationId: string, requestParticipationId: string, body: RejectParticipationRequest, options?: RequestOptions): Promise<Participation> {
+      return requestJson<Participation>(config, 'POST', `/v1/field/participations/${encodeURIComponent(participationId)}/join-requests/${encodeURIComponent(requestParticipationId)}/reject`, { body, ...(options?.signal ? { signal: options.signal } : {}) });
     },
   };
 }
