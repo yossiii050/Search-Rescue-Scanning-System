@@ -97,7 +97,7 @@ describe('(a) every endpoint of every spec', () => {
     'POST /v1/participations/{participationId}/state',
   ]);
   // The Team Leader's operations (ICD-004 section 1.22, Sprint 11): held by appointment, not by a bundle. For a participation the caller does not
-  // own or does not lead with, they answer exactly 404 participation.not-found, so that existence is not revealed.
+  // own, the case tried here, they answer exactly 404 participation.not-found, so that existence is not revealed.
   const leaderOnly = new Set([
     'GET /v1/field/participations/{participationId}/roster',
     'GET /v1/field/participations/{participationId}/join-requests',
