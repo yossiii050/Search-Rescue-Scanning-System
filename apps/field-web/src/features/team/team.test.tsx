@@ -260,18 +260,16 @@ describe('S9-12 AC 2: Team assignment card and strict read-only behavior', () =>
       stateText: 'התקבלה',
       sweepText: 'רוחב סריקה 20 מ׳',
       allMembers: 'כל חברי הצוות עובדים על המשימה',
-      offeredNote: 'עדיין אי אפשר לאשר מהאפליקציה. פנו לחמ״ל.',
     },
     {
       lang: 'en' as const,
       stateText: 'Accepted',
       sweepText: 'Sweep width 20 m',
       allMembers: 'All team members work on this task',
-      offeredNote: 'Accepting from the field app is not available yet. Contact C2.',
     },
   ])(
     'shows task name, state, sweep width, instructions, and all-members note ($lang)',
-    async ({ lang, stateText, sweepText, allMembers, offeredNote }) => {
+    async ({ lang, stateText, sweepText, allMembers }) => {
       const { core } = await createJoinedCore({ advanceAfterJoinMs: 6000 });
       renderApp({ lang, route: '/team', core });
 
@@ -282,11 +280,11 @@ describe('S9-12 AC 2: Team assignment card and strict read-only behavior', () =>
         screen.getByText('Walk east-west lanes 20 m apart. Check under the pines.'),
       ).toBeTruthy();
       expect(screen.getByText(allMembers)).toBeTruthy();
-      expect(screen.queryByText(offeredNote)).toBeNull();
+      expect(screen.queryByRole('button', { name: /קבלת המשימה|Accept task/ })).toBeNull();
     },
   );
 
-  it('shows the offered not-available-yet note when assignment state is offered', async () => {
+  it('lets the leader answer an offered assignment', async () => {
     const { core: base } = await createJoinedCore({ advanceAfterJoinMs: 6000 });
     const core = withParticipationTransform(base, (snap) =>
       snap.phase === 'participating' && snap.view.assignment
@@ -302,14 +300,13 @@ describe('S9-12 AC 2: Team assignment card and strict read-only behavior', () =>
 
     const view = renderApp({ lang: 'en', route: '/team', core });
     expect(screen.getByText('Offered')).toBeTruthy();
-    expect(
-      screen.getByText('Accepting from the field app is not available yet. Contact C2.'),
-    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Accept task' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Reject' })).toBeTruthy();
     view.unmount();
 
     renderApp({ lang: 'he', route: '/team', core });
     expect(screen.getByText('הוצעה')).toBeTruthy();
-    expect(screen.getByText('עדיין אי אפשר לאשר מהאפליקציה. פנו לחמ״ל.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'קבלת המשימה' })).toBeTruthy();
   });
 
   it('shows the empty assignment state when the team has no task', async () => {

@@ -71,6 +71,61 @@ public sealed class FieldAssignmentTests(InfrastructureFixture infra)
     }
 
     [Fact]
+    public async Task A_released_participant_can_no_longer_answer_and_a_rejection_returns_the_task()
+    {
+        await using var env = await Env.StartAsync(infra);
+        using var owner = await env.UserAsync(["trained"]);
+        using var other = await env.UserAsync(["trained"]);
+        var participation = await env.JoinAsync(owner);
+        var second = await env.JoinAsync(other);
+        await env.AssignAsync("participation", participation);
+        await env.AssignAsync("participation", second);
+        var offered = await Env.ViewAssignmentAsync(owner, participation);
+        var theirs = await Env.ViewAssignmentAsync(other, second);
+
+        using (var rejected = await other.PostAsync($"/v1/assignments/{theirs.GetProperty("assignmentId").GetGuid():D}/response",
+            Json($$"""{"accept":false,"reason":"Too far","expectedVersion":{{theirs.GetProperty("taskVersion").GetInt64()}}}""")))
+        {
+            var task = await ReadAsync(rejected);
+            Assert.Equal("rejected", Assert.Single(task.GetProperty("assignments").EnumerateArray().ToList()).GetProperty("state").GetString());
+        }
+
+        await env.ReleaseAsync(participation);
+        using var late = await RespondAsync(owner, offered.GetProperty("assignmentId").GetGuid(), offered);
+        Assert.Equal(HttpStatusCode.Forbidden, late.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_team_leader_reports_the_outcome_of_a_members_assignment()
+    {
+        await using var env = await Env.StartAsync(infra);
+        using var leader = await env.UserAsync(["tl-qualified"]);
+        using var member = await env.UserAsync(["trained"]);
+        using var other = await env.UserAsync(["trained"]);
+        var leaderParticipation = await env.JoinAsync(leader);
+        var memberParticipation = await env.JoinAsync(member);
+        await env.JoinAsync(other);
+        await env.TeamAsync(leaderParticipation, memberParticipation);
+        await env.AssignAsync("participation", memberParticipation);
+        var offered = await Env.ViewAssignmentAsync(member, memberParticipation);
+        var assignmentId = offered.GetProperty("assignmentId").GetGuid();
+        using (var accepted = await RespondAsync(member, assignmentId, offered))
+        {
+            Assert.True(accepted.IsSuccessStatusCode, await accepted.Content.ReadAsStringAsync());
+        }
+
+        var current = await Env.ViewAssignmentAsync(member, memberParticipation);
+        var body = $$"""{"outcome":"completed","expectedVersion":{{current.GetProperty("taskVersion").GetInt64()}}}""";
+        using (var stranger = await other.PostAsync($"/v1/assignments/{assignmentId:D}/outcome", Json(body)))
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, stranger.StatusCode);
+        }
+
+        using var reported = await leader.PostAsync($"/v1/assignments/{assignmentId:D}/outcome", Json(body));
+        Assert.True(reported.IsSuccessStatusCode, await reported.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
     public async Task A_leader_sees_casual_requests_and_approves_them_into_their_team()
     {
         await using var env = await Env.StartAsync(infra);

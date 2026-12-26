@@ -1,15 +1,14 @@
 import { useTranslation } from 'react-i18next';
 import { fieldCodeKey, type ParticipationView } from '../../core';
 import { Card, Icon, IconAlertTriangle, IconCheck } from '../../ui';
+import { AssignmentAnswer } from '../assignment';
 import styles from './team.module.css';
 
 type TeamAssignment = NonNullable<ParticipationView['assignment']>;
 
 /**
- * Read-only team assignment card on My team (S9-12, spec §4.3, AC 2).
- * Shows task name, assignment state, sweep width, instructions, and the ADR-0024 rule 12 note.
- * In state `offered`, explains that accepting from the field app is not available yet (OQ-177).
- * Offers no action buttons.
+ * Team assignment card on My team (S9-12, spec §4.3, AC 2): task name, assignment state, sweep
+ * width, instructions, and the ADR-0024 rule 12 note. The leader answers an offered assignment here.
  */
 export function TeamAssignmentCard({ assignment }: { assignment: TeamAssignment | undefined }) {
   const { t } = useTranslation();
@@ -64,12 +63,7 @@ export function TeamAssignmentCard({ assignment }: { assignment: TeamAssignment 
           </p>
         ) : null}
 
-        {isOffered ? (
-          <p className={styles.offeredNotice}>
-            <Icon icon={IconAlertTriangle} size={18} className={styles.offeredIcon} />
-            <span>{t('field-ui:team.assignment.offeredNoAnswer')}</span>
-          </p>
-        ) : null}
+        <AssignmentAnswer />
 
         <p className={styles.assignmentNote}>{t('field-ui:team.assignment.allMembers')}</p>
       </div>

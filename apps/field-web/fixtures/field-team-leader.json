@@ -152,6 +152,8 @@
           "sweepWidthM": 20,
           "instructions": "Walk east-west lanes 20 m apart. Check under the pines.",
           "state": "accepted",
+          "taskVersion": 1,
+          "assigneeKind": "team",
           "geometry": {
             "type": "Polygon",
             "coordinates": [
