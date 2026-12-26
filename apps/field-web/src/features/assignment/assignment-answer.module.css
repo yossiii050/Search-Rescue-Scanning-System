@@ -1,0 +1,43 @@
+.answer {
+  display: grid;
+  gap: var(--space-2);
+  inline-size: 100%;
+}
+
+.buttons {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.buttons > * {
+  flex: 1;
+}
+
+.label {
+  display: grid;
+  gap: var(--space-1);
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+}
+
+.reason {
+  min-block-size: 48px;
+  padding-inline: var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-body);
+}
+
+.note,
+.error {
+  margin: 0;
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+}
+
+.error {
+  color: var(--status-critical);
+}

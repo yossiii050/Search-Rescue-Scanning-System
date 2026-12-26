@@ -1,3 +1,4 @@
+import { mayAnswerAssignment } from './assignment';
 import type { DownlinkConfig, PriorityEvent } from '@sar/contracts';
 import { type ClockSkewMonitor, createClockSkewMonitor } from './clock-skew';
 import type { CollectionMode, CollectionState, CriticalActionType, TaskOutcome } from './codes';
@@ -910,7 +911,9 @@ export function createCore(options: CreateCoreOptions): FieldCore {
       restoreCachedIncidentData();
       await downlink.sendAck();
       const state = current()?.view.participation.state;
-      if (refreshView || state === 'pending-approval' || state === 'awaiting-team') {
+      // An answer by the Team Leader sends members no notification, so an open offer is re-read (FR-404).
+      const offerOpen = current()?.view.assignment?.state === 'offered';
+      if (refreshView || offerOpen || state === 'pending-approval' || state === 'awaiting-team') {
         refreshView = false;
         const id = current()?.view.participation.participationId;
         if (id) setView(await gateway.getParticipation(id));
@@ -961,6 +964,43 @@ export function createCore(options: CreateCoreOptions): FieldCore {
       }
     }
     return fail('concurrency.version-conflict');
+  }
+
+  async function respondToAssignment(accept: boolean, reason?: string): Promise<CommandResult> {
+    const p = current();
+    const assignment = p?.view.assignment;
+    if (!p || !assignment || !mayAnswerAssignment(p.view) || assignment.taskVersion === undefined)
+      return fail('command.not-allowed');
+    const id = p.view.participation.participationId;
+    try {
+      await gateway.respondToAssignment(assignment.assignmentId, {
+        accept,
+        expectedVersion: assignment.taskVersion,
+        ...(reason?.trim() ? { reason: reason.trim() } : {}),
+      });
+      onReachability(true, null);
+    } catch (error) {
+      onReachability(error instanceof GatewayError, reasonCodeOf(error));
+      // A conflict means the task changed: show what it is now, so that the answer is given to that.
+      if (error instanceof GatewayError && (error.status === 409 || error.status === 422)) {
+        try {
+          setView(await gateway.getParticipation(id));
+        } catch {
+          // The next view read brings it.
+        }
+      }
+      return fail(reasonCodeOf(error));
+    }
+
+    // The answer is in: a failed re-read does not turn it into a failure, the next sync brings the view.
+    try {
+      setView(await gateway.getParticipation(id));
+      await persistCache();
+    } catch (error) {
+      refreshView = true;
+      onReachability(error instanceof GatewayError, reasonCodeOf(error));
+    }
+    return ok;
   }
 
   function priorityBase(type: PriorityEvent['type']) {
@@ -1244,6 +1284,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
       return played ? ok : fail('sound.unavailable');
     },
 
+    respondToAssignment,
     async startScan() {
       await ready;
       const p = current();

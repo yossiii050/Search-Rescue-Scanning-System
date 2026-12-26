@@ -27,6 +27,7 @@ import { CheckOutControls } from '../checkout';
 import { CriticalActions, SosStrip } from '../critical-actions';
 import { ReadinessBanner } from '../readiness';
 import { TeamAlertStrip } from '../team';
+import { AssignmentAnswer } from '../assignment';
 import { ExerciseMarking } from '../exercise';
 import styles from './field-screen.module.css';
 import { FieldStatusBar } from './status-bar';
@@ -159,6 +160,7 @@ export function FieldScreen() {
                   {view.assignment.instructions ? (
                     <p className={styles.detailText}>{view.assignment.instructions}</p>
                   ) : null}
+                  <AssignmentAnswer />
                 </>
               ) : (
                 <p className={styles.detailMuted}>{t('field-ui:field.noTask')}</p>

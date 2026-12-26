@@ -21,6 +21,7 @@ const validators = {
   Participation: validatorFor('operations', 'Participation'),
   FieldParticipationView: validatorFor('operations', 'FieldParticipationView'),
   ChangeParticipationStateRequest: validatorFor('operations', 'ChangeParticipationStateRequest'),
+  RespondToAssignmentRequest: validatorFor('operations', 'RespondToAssignmentRequest'),
 } as const satisfies Record<string, (data: unknown) => ValidationResult<unknown>>;
 
 export type ContractName = keyof typeof validators;
@@ -126,6 +127,10 @@ export function contractCheckedGateway(inner: FieldGateway): {
       const participation = await inner.changeState(participationId, request);
       inbound('Participation', participation);
       return participation;
+    },
+    async respondToAssignment(assignmentId, request) {
+      out('RespondToAssignmentRequest', request);
+      await inner.respondToAssignment(assignmentId, request);
     },
   };
   return { gateway, log, issues };

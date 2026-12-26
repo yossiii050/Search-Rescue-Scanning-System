@@ -442,6 +442,8 @@ export interface FieldCore {
   acknowledgeKeepOpen(): CommandResult;
   /** Plays the two-tone test sound from a tap (unlocks audio on iOS); `readiness.soundEnabled` on success. */
   enableSound(): Promise<CommandResult>;
+  /** Accepts or rejects the offered assignment (FR-404); only while `mayAnswerAssignment` holds. */
+  respondToAssignment(accept: boolean, reason?: string): Promise<CommandResult>;
   startScan(): Promise<CommandResult>;
   pause(): Promise<CommandResult>;
   resume(): Promise<CommandResult>;

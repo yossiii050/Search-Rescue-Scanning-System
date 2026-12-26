@@ -19,6 +19,7 @@ import {
   type FieldGateway,
   type FieldIncident,
   type FieldParticipationView,
+  type AssignmentResponse,
   GatewayError,
   type JoinRequest,
   NetworkError,
@@ -353,6 +354,23 @@ export class LoopbackFieldGateway implements FieldGateway {
   async getParticipation(participationId: string): Promise<FieldParticipationView> {
     await this.request();
     return this.viewOf(this.participation(participationId));
+  }
+
+  async respondToAssignment(assignmentId: string, request: AssignmentResponse): Promise<void> {
+    await this.request();
+    const p = [...this.participations.values()].find(
+      (item) => item.assignment?.assignmentId === assignmentId,
+    );
+    const assignment = p?.assignment;
+    if (!p || !assignment) throw new GatewayError(404, 'assignment.not-found');
+    const version = assignment.taskVersion ?? 1;
+    if (request.expectedVersion !== version)
+      throw new GatewayError(409, 'concurrency.version-conflict', { currentVersion: version });
+    if (assignment.state !== 'offered') throw new GatewayError(422, 'assignment.not-offered');
+    p.assignment = request.accept
+      ? { ...assignment, state: 'accepted', taskVersion: version + 1 }
+      : undefined;
+    this.changed();
   }
 
   async changeState(participationId: string, request: ChangeStateRequest): Promise<Participation> {
