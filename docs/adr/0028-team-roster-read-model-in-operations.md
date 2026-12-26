@@ -2,7 +2,7 @@
 
 | Field   | Value                                                                                  |
 | ------- | -------------------------------------------------------------------------------------- |
-| Status  | **Accepted by delegation (2026-12-26)**                                                |
+| Status  | **Accepted by delegation (2026-12-26), amended the same day (rule 1)**                                                |
 | Date    | 2026-12-26                                                                             |
 | Decider | Claude Code, by the Product Owner's delegation of 2026-12-26 (sprint-11 §2)            |
 | Related | FR-112, FR-316, FR-511, NFR-401; ADR-0002, ADR-0003, ADR-0006; OQ-175; sprint-11 S11-04 |
@@ -23,7 +23,7 @@ FR-316 asks for the Team Leader's view of their own members: state, overlay stat
 
 **Option A.**
 
-1. `operations` consumes `sar.telemetry.reports-accepted.v1` and keeps, per participation, only the newest report's position, accuracy, and device time. An older report never replaces a newer one. No history is kept.
+1. `operations` consumes `sar.telemetry.reports-accepted.v1` and keeps, per participation, only the newest report's position, accuracy, and device time, its low-accuracy flag, and the last reported battery level and charging state (for the overlay statuses of FR-316; amendment). An older report never replaces a newer one. No history is kept.
 2. It keeps the communication status from `sar.telemetry.comm-status-changed.v1`, which it already consumes.
 3. It serves one leader-scoped read, `GET /v1/field/participations/{participationId}/roster`, for the caller's own leading participation (ICD-004 §1.22). Members of other teams never appear.
 4. Every position is returned with its accuracy and its time (NFR-401). The client shows the age and marks a member whose status is not `ok` as not current.
