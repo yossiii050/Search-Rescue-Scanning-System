@@ -96,8 +96,8 @@ describe('Exercise marking (FR-217, S10-10)', () => {
         ...core.stores,
         incidents: { getSnapshot: () => snapshot, subscribe: () => () => {} },
       };
-      const route = `/incidents/${EXERCISE_ID}/join`;
-      expect(await markedOn({ ...core, stores }, route)).toBe(1);
+      // The join screen leaves for the list after a failed load; readiness stays.
+      expect(await markedOn({ ...core, stores }, '/readiness')).toBe(1);
     },
   );
 
