@@ -19,11 +19,15 @@ internal sealed partial class TaskService
             return null;
         }
 
-        // The respondent is the participation itself, or a team's leader (ADR-0024 rule 15); here: every working participation is simulated.
-        IReadOnlyList<WorkingParticipation> people = assignment.AssigneeKind == "team"
-            ? await participation.ListTeamMembersAsync(assignment.AssigneeId, cancellationToken).ConfigureAwait(false)
-            : (await participation.GetAsync(assignment.AssigneeId, cancellationToken).ConfigureAwait(false)) is { } one ? [one] : [];
-        return new AssignmentInfo(assignment.Id, assignment.TaskId, assignment.IncidentId, people.Count > 0 && people.All(p => p.IsSimulated));
+        // The respondent is the participation itself, or a team's leader (ADR-0024 rule 15). A team without a leader has
+        // no user who may answer; it is answered by a simulation only when every member is simulated.
+        Guid? respondentId = assignment.AssigneeKind == "team"
+            ? (await teams.GetAsync(assignment.AssigneeId, cancellationToken).ConfigureAwait(false))?.LeaderParticipationId
+            : assignment.AssigneeId;
+        IReadOnlyList<WorkingParticipation> people = respondentId is { } id
+            ? (await participation.GetAsync(id, cancellationToken).ConfigureAwait(false)) is { } one ? [one] : []
+            : await participation.ListTeamMembersAsync(assignment.AssigneeId, cancellationToken).ConfigureAwait(false);
+        return new AssignmentInfo(assignment.Id, assignment.TaskId, assignment.IncidentId, people.Count > 0 && people.All(p => p.IsSimulated), respondentId);
     }
 
     public async Task<TaskResult> AssignAsync(Guid taskId, AssignTaskRequest request, string actor, CancellationToken cancellationToken)

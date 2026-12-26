@@ -67,10 +67,10 @@ internal static partial class OperationsEndpoints
             ManageTaskAsync<AssignTaskRequest>(http, d, Capabilities.TasksManage, async c => (await s.FindAsync(taskId, c).ConfigureAwait(false))?.IncidentId, (r, a) => s.AssignAsync(taskId, r, a, ct), ct)).DeclareCapability(Capabilities.TasksManage);
         endpoints.MapPost("/v1/assignments/{assignmentId:guid}/cancel", (Guid assignmentId, HttpContext http, ITaskService s, Sar.Operations.Incident.Contracts.IIncidentDirectory d, CancellationToken ct) =>
             ManageTaskAsync<CancelAssignmentRequest>(http, d, Capabilities.TasksManage, async c => (await s.FindAssignmentAsync(assignmentId, c).ConfigureAwait(false))?.IncidentId, (r, a) => s.CancelAssignmentAsync(assignmentId, r, a, ct), ct, notFoundReason: TaskReasonCodes.AssignmentNotFound)).DeclareCapability(Capabilities.TasksManage);
-        endpoints.MapPost("/v1/assignments/{assignmentId:guid}/response", (Guid assignmentId, HttpContext http, ITaskService s, Sar.Operations.Incident.Contracts.IIncidentDirectory d, CancellationToken ct) =>
-            RespondAsAsync<RespondToAssignmentRequest>(assignmentId, http, s, d, (r, a) => s.RespondAsync(assignmentId, r, a, ct), ct)).DeclareCapability(Capabilities.SimulationManage);
-        endpoints.MapPost("/v1/assignments/{assignmentId:guid}/outcome", (Guid assignmentId, HttpContext http, ITaskService s, Sar.Operations.Incident.Contracts.IIncidentDirectory d, CancellationToken ct) =>
-            RespondAsAsync<ReportOutcomeRequest>(assignmentId, http, s, d, (r, a) => s.ReportOutcomeAsync(assignmentId, r, a, ct), ct)).DeclareCapability(Capabilities.SimulationManage);
+        endpoints.MapPost("/v1/assignments/{assignmentId:guid}/response", (Guid assignmentId, HttpContext http, ITaskService s, Sar.Operations.Incident.Contracts.IIncidentDirectory d, IParticipationService p, ITeamDirectory teams, IParticipationTasking working, CancellationToken ct) =>
+            RespondAsAsync<RespondToAssignmentRequest>(assignmentId, http, s, d, p, teams, working, outcome: false, (r, a) => s.RespondAsync(assignmentId, r, a, ct), ct)).DeclareCapability(Capabilities.TasksRespond);
+        endpoints.MapPost("/v1/assignments/{assignmentId:guid}/outcome", (Guid assignmentId, HttpContext http, ITaskService s, Sar.Operations.Incident.Contracts.IIncidentDirectory d, IParticipationService p, ITeamDirectory teams, IParticipationTasking working, CancellationToken ct) =>
+            RespondAsAsync<ReportOutcomeRequest>(assignmentId, http, s, d, p, teams, working, outcome: true, (r, a) => s.ReportOutcomeAsync(assignmentId, r, a, ct), ct)).DeclareCapability(Capabilities.TasksRespond);
 
         // ICD-004 section 1.15 (v0.5): teams.
         endpoints.MapPost("/v1/incidents/{incidentId:guid}/teams", (Guid incidentId, HttpContext http, ITeamService s, Sar.Operations.Incident.Contracts.IIncidentDirectory d, CancellationToken ct) =>
@@ -956,7 +956,8 @@ internal static partial class OperationsEndpoints
             }
         }
 
-        if (available && (participation.TeamId is not null || participation.TaskId is not null))
+        // An offered assignment sets no task on the participation yet, so the tasks are always searched (FR-404).
+        if (available)
         {
             var tasks = new List<IncidentTask>();
             foreach (var source in taskSources)
@@ -965,9 +966,12 @@ internal static partial class OperationsEndpoints
             }
 
             var currentAssignment = tasks.SelectMany(task => task.Assignments.Select(item => (Task: task, Assignment: item)))
-                .FirstOrDefault(item => item.Assignment.State is "offered" or "accepted"
+                .Where(item => item.Assignment.State is "offered" or "accepted"
                     && ((item.Assignment.Assignee.Kind == "participation" && item.Assignment.Assignee.Id == participationId)
-                        || (participation.TeamId is { } assignedTeam && item.Assignment.Assignee.Kind == "team" && item.Assignment.Assignee.Id == assignedTeam)));
+                        || (participation.TeamId is { } assignedTeam && item.Assignment.Assignee.Kind == "team" && item.Assignment.Assignee.Id == assignedTeam)))
+                // An offer waits for an answer, so it is shown before the work that is already accepted (FR-404).
+                .OrderBy(item => item.Assignment.State == "offered" ? 0 : 1)
+                .FirstOrDefault();
             if (currentAssignment.Assignment is { } current)
             {
                 var task = currentAssignment.Task;
@@ -981,7 +985,9 @@ internal static partial class OperationsEndpoints
                         Geometry = geometry,
                         SweepWidthM = task.SweepWidthM,
                         Instructions = task.Instructions,
-                        State = current.State
+                        State = current.State,
+                        TaskVersion = task.Version,
+                        AssigneeKind = current.Assignee.Kind
                     };
                 }
             }
@@ -1083,12 +1089,48 @@ internal static partial class OperationsEndpoints
         }
     }
 
-    /// <summary>The respondent of an assignment: a simulated respondent needs <c>simulation.manage</c> in an Exercise incident (ICD-004 section 1.17); users answer in the mobile sprint.</summary>
+    /// <summary>
+    /// The respondent is the assigned participation or the leader of the assigned team; an outcome may also come from the
+    /// assignee's Team Leader (FR-408). A participation that has ended answers nothing.
+    /// </summary>
+    private static async Task<bool> MayAnswerAsync(
+        Guid? respondentId, Guid userId, bool outcome, IParticipationService participations, ITeamDirectory teams,
+        IParticipationTasking working, CancellationToken cancellationToken)
+    {
+        if (respondentId is not { } id)
+        {
+            return false;
+        }
+
+        if (await participations.GetOwnedAsync(id, userId, cancellationToken).ConfigureAwait(false) is { } own)
+        {
+            return !HasEnded(own.State);
+        }
+
+        if (!outcome
+            || (await working.GetAsync(id, cancellationToken).ConfigureAwait(false))?.TeamId is not { } teamId
+            || (await teams.GetAsync(teamId, cancellationToken).ConfigureAwait(false))?.LeaderParticipationId is not { } leaderId)
+        {
+            return false;
+        }
+
+        return await participations.GetOwnedAsync(leaderId, userId, cancellationToken).ConfigureAwait(false) is { } leader && !HasEnded(leader.State);
+    }
+
+    private static bool HasEnded(string state) => state is "checked-out" or "removed" or "rejected";
+
+    /// <summary>
+    /// The respondent of an assignment (ICD-004 sections 1.17, 1.22): a simulated respondent needs <c>simulation.manage</c> in an
+    /// Exercise incident; a user needs <c>tasks.respond</c> and must own the participation that answers (the assignee, or the
+    /// leader of the assigned team).
+    /// </summary>
     private static async Task<IResult> RespondAsAsync<TRequest>(
-        Guid assignmentId, HttpContext http, ITaskService tasks, Sar.Operations.Incident.Contracts.IIncidentDirectory incidents, Func<TRequest, string, Task<TaskResult>> command, CancellationToken cancellationToken)
+        Guid assignmentId, HttpContext http, ITaskService tasks, Sar.Operations.Incident.Contracts.IIncidentDirectory incidents,
+        IParticipationService participations, ITeamDirectory teams, IParticipationTasking working, bool outcome, Func<TRequest, string, Task<TaskResult>> command, CancellationToken cancellationToken)
         where TRequest : class
     {
-        if (CapabilityGuard.CheckHeldInAnyScope(http, Capabilities.SimulationManage) is { } early)
+        if (CapabilityGuard.CheckHeldInAnyScope(http, Capabilities.TasksRespond) is { } early
+            && CapabilityGuard.CheckHeldInAnyScope(http, Capabilities.SimulationManage) is not null)
         {
             return early;
         }
@@ -1106,19 +1148,43 @@ internal static partial class OperationsEndpoints
         }
 
         var incident = await incidents.FindAsync(info.IncidentId, cancellationToken).ConfigureAwait(false);
-        if (!info.SimulatedRespondent || incident is null)
+        if (incident is null)
         {
-            return Problem(403, DenyReasons.CapabilityMissing); // users answer through tasks.respond (mobile sprint)
+            return Problem(403, DenyReasons.CapabilityMissing);
         }
 
-        if (CapabilityGuard.Check(http, Capabilities.SimulationManage, IncidentScope.Of(incident.Mode)) is { } denied)
+        if (info.SimulatedRespondent)
         {
-            return denied;
+            if (CapabilityGuard.Check(http, Capabilities.SimulationManage, IncidentScope.Of(incident.Mode)) is { } notSimulation)
+            {
+                return notSimulation;
+            }
+        }
+        else
+        {
+            if (CapabilityGuard.Check(http, Capabilities.TasksRespond, IncidentScope.Of(incident.Mode)) is { } denied)
+            {
+                return denied;
+            }
+
+            if (!TryUserId(http, out var userId)
+                || !await MayAnswerAsync(info.RespondentParticipationId, userId, outcome, participations, teams, working, cancellationToken).ConfigureAwait(false))
+            {
+                return Problem(403, DenyReasons.CapabilityMissing);
+            }
         }
 
         try
         {
-            return ToResult(await command(request, ActorOf(http)).ConfigureAwait(false), false);
+            var result = await command(request, ActorOf(http)).ConfigureAwait(false);
+
+            // A field user reads only the assignment that they answered, not the other assignments of the task.
+            if (!info.SimulatedRespondent && result.Task is { } task)
+            {
+                result = result with { Task = task with { Assignments = [.. task.Assignments.Where(a => a.AssignmentId == assignmentId)] } };
+            }
+
+            return ToResult(result, false);
         }
         catch (Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException)
         {
