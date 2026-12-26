@@ -21,6 +21,7 @@ import {
   type FieldParticipationView,
   type JoinDecision,
   type JoinRequestItem,
+  type RosterMember,
   type AssignmentResponse,
   GatewayError,
   type JoinRequest,
@@ -93,6 +94,7 @@ export class LoopbackFieldGateway implements FieldGateway {
   private readonly participations = new Map<string, LoopParticipation>();
   private readonly joinRequests = new Map<string, Participation>();
   private pendingJoins: JoinRequestItem[] = [];
+  private roster: readonly RosterMember[] = [];
   private readonly removedFrom = new Set<string>();
   private readonly batches = new Map<
     string,
@@ -385,6 +387,18 @@ export class LoopbackFieldGateway implements FieldGateway {
       version: 1,
     });
     this.changed();
+  }
+
+  /** The members that the roster returns (developer control and tests). */
+  setRoster(members: readonly RosterMember[]): void {
+    this.roster = members;
+    this.changed();
+  }
+
+  async getRoster(participationId: string): Promise<{ items: RosterMember[] }> {
+    await this.request();
+    this.ledTeam(participationId);
+    return { items: [...clone(this.roster)] };
   }
 
   async listJoinRequests(participationId: string): Promise<{ items: JoinRequestItem[] }> {

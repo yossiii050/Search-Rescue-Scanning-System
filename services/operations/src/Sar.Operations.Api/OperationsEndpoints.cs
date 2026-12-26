@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Sar.Authorization;
 using Sar.Authorization.Identity;
 using Sar.Contracts;
+using Sar.Operations.Alerts.Contracts;
 using Sar.Operations.EventLog.Contracts;
 using Sar.Operations.Incident.Contracts;
 using Sar.Operations.Kernel;
@@ -87,6 +88,36 @@ internal static partial class OperationsEndpoints
             ManageTeamAsync<ChangeParticipationTeamRequest>(http, d, Capabilities.TeamsManage, async c => (await p.FindAsync(participationId, c).ConfigureAwait(false))?.IncidentId, (r, a) => s.MoveParticipationAsync(participationId, r, a, ct), ct, notFoundReason: ParticipationReasonCodes.NotFound)).DeclareCapability(Capabilities.TeamsManage);
 
         // ICD-004 section 1.14 (v0.5): participation management by C2.
+        endpoints.MapGet("/v1/field/participations/{participationId:guid}/roster", async (Guid participationId, HttpContext http, IParticipationService s, ITeamService teams, IAlertSnapshotSource alerts, CancellationToken ct) =>
+        {
+            var (led, failure) = await LedTeamAsync(participationId, http, s, teams, ct).ConfigureAwait(false);
+            if (failure is not null)
+            {
+                return failure;
+            }
+
+            var members = await teams.ListRosterAsync(led!.TeamId, ct).ConfigureAwait(false);
+            var distressed = (await alerts.GetAlertsAsync(led.IncidentId, new AlertViewer(false), ct).ConfigureAwait(false))
+                .Where(a => a.Type == "sos" && a.State != "resolved" && a.ParticipationId is not null)
+                .Select(a => a.ParticipationId!.Value)
+                .ToHashSet();
+            return Results.Json(
+                new FieldRoster
+                {
+                    Items = [.. members.Where(m => m.ParticipationId != participationId).Select(m => new FieldRosterMember
+                    {
+                        ParticipationId = m.ParticipationId,
+                        DisplayName = m.DisplayName,
+                        State = m.State,
+                        CommStatus = m.CommStatus,
+                        InDistress = distressed.Contains(m.ParticipationId),
+                        Position = m is { Lat: { } lat, Lon: { } lon, HorizontalAccuracyM: { } accuracy } ? new PriorityPosition { Lat = lat, Lon = lon, HorizontalAccuracyM = accuracy } : null,
+                        PositionTime = m.PositionTime,
+                    })],
+                },
+                ContractJson.Options);
+        }).DeclareCapability(Capabilities.ParticipantsApprove);
+
         const string joinRequests = "/v1/field/participations/{participationId:guid}/join-requests";
         endpoints.MapGet(joinRequests, async (Guid participationId, HttpContext http, IParticipationService s, ITeamService teams, CancellationToken ct) =>
         {

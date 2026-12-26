@@ -215,5 +215,12 @@
     "open": "Open",
     "resolved": "Resolved",
     "unknown": "Unknown"
+  },
+  "commStatus": {
+    "ok": "Connected",
+    "no-comms": "No comms",
+    "lost-contact": "Lost contact",
+    "probably-battery-depleted": "Probably battery depleted",
+    "unknown": "Status unknown"
   }
 }

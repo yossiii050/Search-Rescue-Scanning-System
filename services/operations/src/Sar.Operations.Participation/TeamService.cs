@@ -17,7 +17,7 @@ namespace Sar.Operations.Participation;
 /// Teams (FR-309 to FR-315, ADR-0024 rules 2 to 6). Every command commits the changed teams and participations, their stream sequences,
 /// their <c>team-upserted</c> and <c>participation-upserted</c> events, and the log entries in one transaction (ADR-0003 rule 2, FR-902).
 /// </summary>
-internal sealed class TeamService(ParticipationDbContext db, IIncidentDirectory incidents, IEventLog log, IAlerts alerts, IDownlink downlink, IEnumerable<IParticipationObserver> observers, TimeProvider time) : ITeamService, ITeamDirectory, ITeamSnapshotSource
+internal sealed class TeamService(ParticipationDbContext db, IIncidentDirectory incidents, IEventLog log, IAlerts alerts, IDownlink downlink, IEnumerable<IParticipationObserver> observers, TimeProvider time) : ITeamService, ITeamDirectory, ITeamSnapshotSource, ILastHeard
 {
     public const string EventType = "sar.operations.team-upserted.v1";
     private const string TlQualified = "tl-qualified";
@@ -322,6 +322,25 @@ internal sealed class TeamService(ParticipationDbContext db, IIncidentDirectory 
                 && db.Participations.Any(p => p.Id == leaderParticipationId && p.TeamId == t.Id && p.EndedAt == null))
             .Select(t => new LedTeam(t.Id, t.IncidentId))
             .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+
+    public async Task<IReadOnlyList<RosterEntry>> ListRosterAsync(Guid teamId, CancellationToken cancellationToken) =>
+        await db.Database.SqlQuery<RosterEntry>(
+            $"""
+            SELECT p.id AS "ParticipationId", p.display_name AS "DisplayName", p.state AS "State", COALESCE(h.comm_status, 'ok') AS "CommStatus",
+                   h.lat AS "Lat", h.lon AS "Lon", h.accuracy_m AS "HorizontalAccuracyM", h.device_time AS "PositionTime"
+            FROM participation.participations p
+            LEFT JOIN participation.member_heard h ON h.participation_id = p.id
+            WHERE p.team_id = {teamId} AND p.ended_at IS NULL
+            ORDER BY p.display_name, p.id
+            """).ToListAsync(cancellationToken).ConfigureAwait(false);
+
+    public async Task<HeardPosition?> GetPositionAsync(Guid participationId, CancellationToken cancellationToken) =>
+        (await db.Database.SqlQuery<HeardPosition>(
+            $"""
+            SELECT lat AS "Lat", lon AS "Lon", accuracy_m AS "HorizontalAccuracyM"
+            FROM participation.member_heard
+            WHERE participation_id = {participationId} AND lat IS NOT NULL
+            """).ToListAsync(cancellationToken).ConfigureAwait(false)).SingleOrDefault();
 
     public async Task<IReadOnlyList<FieldJoinRequest>> ListJoinRequestsAsync(Guid incidentId, CancellationToken cancellationToken) =>
         await db.Participations.AsNoTracking()

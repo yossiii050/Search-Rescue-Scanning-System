@@ -1185,6 +1185,13 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "open": "Open",
         "resolved": "Resolved",
         "unknown": "Unknown"
+      },
+      "commStatus": {
+        "ok": "Connected",
+        "no-comms": "No comms",
+        "lost-contact": "Lost contact",
+        "probably-battery-depleted": "Probably battery depleted",
+        "unknown": "Status unknown"
       }
     },
     "field-ui": {
@@ -1408,7 +1415,6 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "needsAttention": "Needs attention",
         "noOpenAlerts": "No open alerts in your team",
         "member": "Team member",
-        "memberListUnavailable": "The member list is not available in this version.",
         "place": "{{distance}} m {{direction}}",
         "direction": {
           "n": "N",
@@ -1449,6 +1455,14 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "confirmReject": "Reject request",
           "failed": "The decision was not sent. Check the list and try again.",
           "refused": "Someone else already decided this request."
+        },
+        "roster": {
+          "title": "Team members",
+          "none": "No other members yet",
+          "inDistress": "In distress",
+          "position": "Position ±{{accuracy}} m · {{ago}}",
+          "noPosition": "No position yet",
+          "unavailable": "The member list cannot be read now. It may be out of date."
         }
       },
       "screens": {
@@ -3143,6 +3157,13 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "open": "פתוחה",
         "resolved": "טופלה",
         "unknown": "לא ידוע"
+      },
+      "commStatus": {
+        "ok": "מחובר",
+        "no-comms": "אין תקשורת",
+        "lost-contact": "אבד קשר",
+        "probably-battery-depleted": "כנראה נגמרה הסוללה",
+        "unknown": "מצב לא ידוע"
       }
     },
     "field-ui": {
@@ -3366,7 +3387,6 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "needsAttention": "דורש תשומת לב",
         "noOpenAlerts": "אין התראות פתוחות בצוות",
         "member": "חבר צוות",
-        "memberListUnavailable": "רשימת חברי הצוות עדיין לא זמינה בגרסה הזו.",
         "place": "{{distance}} מ׳ {{direction}}",
         "direction": {
           "n": "צפון",
@@ -3407,6 +3427,14 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "confirmReject": "דחיית הבקשה",
           "failed": "ההחלטה לא נשלחה. בדקו את הרשימה ונסו שוב.",
           "refused": "הבקשה כבר הוכרעה על ידי מישהו אחר."
+        },
+        "roster": {
+          "title": "חברי הצוות",
+          "none": "אין עדיין חברים נוספים",
+          "inDistress": "במצוקה",
+          "position": "מיקום ±{{accuracy}} מ׳ · {{ago}}",
+          "noPosition": "אין עדיין מיקום",
+          "unavailable": "לא ניתן לקרוא עכשיו את רשימת החברים. ייתכן שאינה עדכנית."
         }
       },
       "screens": {

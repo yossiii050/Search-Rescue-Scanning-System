@@ -156,18 +156,18 @@ describe('S9-12 AC 1: Team Leader gating and My team entry', () => {
       sheetToggle: 'פרטי המשימה והצוות',
       entry: 'הצוות שלי',
       leaderChip: 'הצוות בהובלתך',
-      unavailable: 'רשימת חברי הצוות עדיין לא זמינה בגרסה הזו.',
+      rosterTitle: 'חברי הצוות',
     },
     {
       lang: 'en' as const,
       sheetToggle: 'Task and team details',
       entry: 'My team',
       leaderChip: 'You lead this team',
-      unavailable: 'The member list is not available in this version.',
+      rosterTitle: 'Team members',
     },
   ])(
     'shows My team entry, team name, and leader chip when team.isLeader is true ($lang)',
-    async ({ lang, sheetToggle, entry, leaderChip, unavailable }) => {
+    async ({ lang, sheetToggle, entry, leaderChip, rosterTitle }) => {
       const { core } = await createJoinedCore({ advanceAfterJoinMs: 6000 });
       renderApp({ lang, route: '/field', core });
 
@@ -178,7 +178,7 @@ describe('S9-12 AC 1: Team Leader gating and My team entry', () => {
       expect(screen.getByRole('main')).toHaveAttribute('data-screen', 'team');
       expect(screen.getByRole('heading', { level: 1, name: 'Team 3' })).toBeTruthy();
       expect(screen.getByText(leaderChip)).toBeTruthy();
-      expect(screen.getByText(unavailable)).toBeTruthy();
+      expect(screen.getByText(rosterTitle)).toBeTruthy();
     },
   );
 

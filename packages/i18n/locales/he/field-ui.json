@@ -219,7 +219,6 @@
     "needsAttention": "דורש תשומת לב",
     "noOpenAlerts": "אין התראות פתוחות בצוות",
     "member": "חבר צוות",
-    "memberListUnavailable": "רשימת חברי הצוות עדיין לא זמינה בגרסה הזו.",
     "place": "{{distance}} מ׳ {{direction}}",
     "direction": {
       "n": "צפון",
@@ -260,6 +259,14 @@
       "confirmReject": "דחיית הבקשה",
       "failed": "ההחלטה לא נשלחה. בדקו את הרשימה ונסו שוב.",
       "refused": "הבקשה כבר הוכרעה על ידי מישהו אחר."
+    },
+    "roster": {
+      "title": "חברי הצוות",
+      "none": "אין עדיין חברים נוספים",
+      "inDistress": "במצוקה",
+      "position": "מיקום ±{{accuracy}} מ׳ · {{ago}}",
+      "noPosition": "אין עדיין מיקום",
+      "unavailable": "לא ניתן לקרוא עכשיו את רשימת החברים. ייתכן שאינה עדכנית."
     }
   },
   "screens": {

@@ -215,5 +215,12 @@
     "open": "פתוחה",
     "resolved": "טופלה",
     "unknown": "לא ידוע"
+  },
+  "commStatus": {
+    "ok": "מחובר",
+    "no-comms": "אין תקשורת",
+    "lost-contact": "אבד קשר",
+    "probably-battery-depleted": "כנראה נגמרה הסוללה",
+    "unknown": "מצב לא ידוע"
   }
 }

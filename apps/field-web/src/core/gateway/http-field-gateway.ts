@@ -28,6 +28,7 @@ import {
   type FieldParticipationView,
   type JoinDecision,
   type JoinRequestItem,
+  type RosterMember,
   type AssignmentResponse,
   GatewayError,
   type GeoPolygon,
@@ -304,6 +305,31 @@ export class HttpFieldGateway implements FieldGateway {
             signal,
           }),
     );
+  }
+
+  async getRoster(participationId: string): Promise<{ items: RosterMember[] }> {
+    const roster = await this.call((signal) =>
+      this.operations.getFieldRoster(participationId, { signal }),
+    );
+    return {
+      items: roster.items.map((m) => ({
+        participationId: m.participationId,
+        displayName: m.displayName,
+        state: m.state,
+        commStatus: m.commStatus,
+        inDistress: m.inDistress,
+        ...(m.position
+          ? {
+              position: {
+                lat: m.position.lat,
+                lon: m.position.lon,
+                horizontalAccuracyM: m.position.horizontalAccuracyM,
+              },
+            }
+          : {}),
+        ...(m.positionTime !== undefined ? { positionTime: m.positionTime } : {}),
+      })),
+    };
   }
 
   /** One request with the timeout; every failure leaves as `GatewayError` or `NetworkError`. */

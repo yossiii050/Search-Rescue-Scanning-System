@@ -2708,6 +2708,45 @@ namespace Sar.Contracts;
         public required bool FieldDataAvailable { get; init; }
     }
 
+    public sealed partial record FieldRoster
+    {
+        [JsonPropertyName("items")]
+        public required IReadOnlyList<FieldRosterMember> Items { get; init; }
+    }
+
+    /// <summary>
+    /// A member of the caller's own team (FR-316, ICD-004 section 1.22, ADR-0028).
+    /// </summary>
+    public sealed partial record FieldRosterMember
+    {
+        [JsonPropertyName("participationId")]
+        public required Guid ParticipationId { get; init; }
+
+        [JsonPropertyName("displayName")]
+        public required string DisplayName { get; init; }
+
+        [JsonPropertyName("state")]
+        public required string State { get; init; }
+
+        [JsonPropertyName("commStatus")]
+        public required string CommStatus { get; init; }
+
+        [JsonPropertyName("inDistress")]
+        public required bool InDistress { get; init; }
+
+        [JsonPropertyName("position")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public PriorityPosition? Position { get; init; }
+
+        /// <summary>
+        /// Device time of the report behind `position`.
+        /// </summary>
+        [JsonPropertyName("positionTime")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public DateTimeOffset? PositionTime { get; init; }
+    }
+
     public sealed partial record FieldTeam
     {
         [JsonPropertyName("teamId")]

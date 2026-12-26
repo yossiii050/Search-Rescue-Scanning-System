@@ -1,0 +1,101 @@
+import { act, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  createLoopbackCore,
+  createMemoryDevice,
+  createMemoryStorage,
+  systemClock,
+  teamLeaderFixture,
+  type FieldCore,
+  type RosterMember,
+} from '../../core';
+import { renderApp } from '../../test/render-app';
+
+vi.mock('../../map', () => ({ FieldMap: () => <div role="presentation" /> }));
+
+const cores: FieldCore[] = [];
+const START = Date.parse('2026-12-09T09:00:00.000Z');
+
+beforeEach(() => {
+  vi.useFakeTimers({ now: START });
+});
+
+afterEach(() => {
+  for (const core of cores.splice(0)) core.dispose();
+  vi.useRealTimers();
+});
+
+async function advance(ms: number): Promise<void> {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(ms);
+  });
+}
+
+const MEMBERS: readonly RosterMember[] = [
+  {
+    participationId: 'a',
+    displayName: 'Noa',
+    state: 'scanning',
+    commStatus: 'ok',
+    inDistress: true,
+    position: { lat: 31, lon: 35, horizontalAccuracyM: 8.4 },
+    positionTime: new Date(START).toISOString(),
+  },
+  {
+    participationId: 'b',
+    displayName: 'Avi',
+    state: 'joined',
+    commStatus: 'lost-contact',
+    inDistress: false,
+  },
+];
+
+async function leaderOnTeamScreen(members: readonly RosterMember[]): Promise<FieldCore> {
+  const fixture = teamLeaderFixture();
+  const core = createLoopbackCore({
+    fixture,
+    clock: systemClock,
+    storage: createMemoryStorage(),
+    device: createMemoryDevice(),
+    fixIntervalMs: 100,
+  });
+  cores.push(core);
+  await core.ready;
+  await core.signIn();
+  await core.refreshIncidents();
+  core.selectIncident(fixture.incidents[0]!.incident.incidentId);
+  core.acceptDataNotice();
+  await core.enableLocation();
+  await advance(250);
+  core.acknowledgeKeepOpen();
+  await core.join();
+  await advance(6000);
+  core.dev?.setRoster(members);
+  renderApp({ core, lang: 'en', route: '/team' });
+  await advance(500);
+  return core;
+}
+
+describe('the roster on My team (FR-316)', () => {
+  it('shows each member with state, status, distress, accuracy and age', async () => {
+    await leaderOnTeamScreen(MEMBERS);
+    expect(screen.getByText('Noa')).toBeTruthy();
+    expect(screen.getByText('In distress')).toBeTruthy();
+    expect(screen.getByText(/Position ±9 m · .* ago/)).toBeTruthy();
+    expect(screen.getByText('Joined · Lost contact')).toBeTruthy();
+    expect(screen.getByText('No position yet')).toBeTruthy();
+  });
+
+  it('says so when there are no other members', async () => {
+    await leaderOnTeamScreen([]);
+    expect(screen.getByText('No other members yet')).toBeTruthy();
+  });
+
+  it('keeps the last list and marks it when it cannot be read (NFR-401)', async () => {
+    const core = await leaderOnTeamScreen(MEMBERS);
+    core.dev?.setNetworkLost(true);
+    await advance(10_500);
+    expect(screen.getByText('Noa')).toBeTruthy();
+    expect(screen.getByText(/may be out of date/)).toBeTruthy();
+  });
+});

@@ -3668,6 +3668,65 @@ export const schemas: object[] = [
           }
         }
       },
+      "FieldRosterMember": {
+        "description": "A member of the caller's own team (FR-316, ICD-004 section 1.22, ADR-0028).",
+        "type": "object",
+        "required": [
+          "participationId",
+          "displayName",
+          "state",
+          "commStatus",
+          "inDistress"
+        ],
+        "properties": {
+          "participationId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal"
+          },
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "x-classification": "Personal"
+          },
+          "state": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Internal"
+          },
+          "commStatus": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Internal"
+          },
+          "inDistress": {
+            "type": "boolean",
+            "x-classification": "Sensitive"
+          },
+          "position": {
+            "$ref": "location.schema.json#/$defs/PriorityPosition",
+            "x-classification": "Personal"
+          },
+          "positionTime": {
+            "$ref": "common.schema.json#/$defs/Time",
+            "x-classification": "Internal",
+            "description": "Device time of the report behind `position`."
+          }
+        }
+      },
+      "FieldRoster": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/FieldRosterMember"
+            },
+            "x-classification": "Sensitive"
+          }
+        }
+      },
       "FieldJoinRequest": {
         "description": "A pending Casual join request as a Team Leader sees it (ICD-004 section 1.22).",
         "type": "object",

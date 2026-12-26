@@ -632,9 +632,11 @@ New reason codes: `participation.already-active` (409), `participation.rejoin-no
 
 ### 1.22 Team Leader Actions of Field Clients (v0.9, Sprint 11; accepted by delegation, 2026-12-26)
 
-Additive. It replaces rule 7 of §1.21 for FR-305 AC 4 and FR-404; the roster (FR-316) and distribution (FR-405) are still not part of the interface.
+Additive. It replaces rule 7 of §1.21 for FR-305 AC 4 and FR-404; distribution (FR-405) is still not part of the interface.
 
 **Answering an assignment (FR-404, FR-408).** `FieldAssignment` (§1.21) also carries `taskVersion` and `assigneeKind` (`participation` or `team`). A user answers with `POST /v1/assignments/{assignmentId}/response` and reports with `…/outcome` (§1.17), sending `taskVersion` as `expectedVersion`. The caller needs `tasks.respond` and must be the respondent: the owner of the assigned participation, or, for a team, the owner of the participation that leads it. An outcome may also come from the leader of the assigned participation's team (FR-408). A participation that is `checked-out`, `removed`, or `rejected` answers nothing. Anyone else gets `403 auth.capability-missing`. The returned task carries only the answered assignment for a user. The view shows an offered assignment before an accepted one. Simulated respondents are unchanged.
+
+**Roster (FR-316, ADR-0028).** `GET /v1/field/participations/{participationId}/roster` answers `200 { items: [{ participationId, displayName, state, commStatus, inDistress, position?, positionTime? }] }` with the other members of the caller's led team; anyone else gets `404 participation.not-found`. `position` carries its accuracy, `positionTime` the device time of that report; `commStatus` other than `ok` means the position is not current. `inDistress` is true while an SOS of the member is not resolved.
 
 **Join requests (FR-305 AC 4, FR-316 AC 2).** `{participationId}` in these paths is the caller's own participation, and it must lead a team; otherwise `404 participation.not-found`.
 

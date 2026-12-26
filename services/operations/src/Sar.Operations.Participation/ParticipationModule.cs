@@ -19,12 +19,14 @@ public static class ParticipationModule
         services.AddScoped<IParticipationTasking, ParticipationTaskingService>();
         services.AddScoped<TeamService>();
         services.AddScoped<ITeamService>(sp => sp.GetRequiredService<TeamService>());
+        services.AddScoped<ILastHeard>(sp => sp.GetRequiredService<TeamService>());
         services.AddScoped<ITeamDirectory>(sp => sp.GetRequiredService<TeamService>());
         services.AddScoped<ITeamSnapshotSource>(sp => sp.GetRequiredService<TeamService>());
         services.AddScoped<IParticipationAccountability, ParticipationAccountability>();
         services.AddScoped<IParticipationCounts>(sp => sp.GetRequiredService<ParticipationService>());
         services.AddSingleton<IDatabaseMigration, ParticipationMigration>();
         services.AddOutboxRelay<ParticipationDbContext>();
+        services.AddHostedService<MemberHeardConsumer>();
         return services;
     }
 

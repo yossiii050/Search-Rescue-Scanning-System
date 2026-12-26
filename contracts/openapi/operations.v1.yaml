@@ -2631,6 +2631,35 @@ paths:
             application/problem+json:
               schema:
                 $ref: ../schemas/common.schema.json#/$defs/Problem
+  /v1/field/participations/{participationId}/roster:
+    get:
+      tags: [Participations]
+      operationId: getFieldRoster
+      summary: The members of the led team, for the Team Leader
+      description: The path participation must be the caller's own and lead a team (ICD-004 section 1.22).
+      parameters:
+        - name: participationId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+      responses:
+        '200':
+          description: The other members of the team, by display name.
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/operations.schema.json#/$defs/FieldRoster
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: "Not the caller's leading participation (`participation.not-found`)."
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
   /v1/field/participations/{participationId}/join-requests:
     get:
       tags: [Participations]

@@ -1,4 +1,4 @@
-import type { JoinRequestItem } from './gateway/field-gateway';
+import type { JoinRequestItem, RosterMember } from './gateway/field-gateway';
 import type {
   CollectionMode,
   CollectionState,
@@ -401,6 +401,8 @@ export interface DevControls {
   setNetworkLost(lost: boolean): void;
   /** A Casual user asks to join the team of the signed-in leader. */
   addJoinRequest(displayName: string): void;
+  /** Sets what the roster of the led team returns. */
+  setRoster(members: readonly RosterMember[]): void;
   /** Runs the core clock faster (1 = real time). */
   setClockSpeed(speed: number): void;
   /** Simulates the page being hidden for `ms` (demo step 9). */
@@ -449,6 +451,8 @@ export interface FieldCore {
   respondToAssignment(accept: boolean, reason?: string): Promise<CommandResult>;
   /** The pending Casual join requests of the led team (FR-316 AC 2); `undefined` when they cannot be read. */
   listJoinRequests(): Promise<readonly JoinRequestItem[] | undefined>;
+  /** The members of the led team (FR-316); `undefined` when they cannot be read. */
+  getRoster(): Promise<readonly RosterMember[] | undefined>;
   decideJoinRequest(request: JoinRequestItem, approve: boolean): Promise<CommandResult>;
   startScan(): Promise<CommandResult>;
   pause(): Promise<CommandResult>;
