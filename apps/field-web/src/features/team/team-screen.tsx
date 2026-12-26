@@ -8,7 +8,7 @@ import {
   useSession,
   useTeamAlerts,
 } from '../../core/react';
-import { Button, Card, ExerciseBanner, Icon, IconAlertTriangle, IconUsers } from '../../ui';
+import { Button, Card, Icon, IconAlertTriangle, IconUsers } from '../../ui';
 import { SosStrip } from '../critical-actions';
 import { flowPath } from '../onboarding';
 import { needsAttentionCopies, useCoreNow } from './shared';
@@ -44,9 +44,6 @@ export function TeamScreen() {
 
   return (
     <main data-screen="team" className={styles.screen}>
-      {view.incident.mode === 'exercise' ? (
-        <ExerciseBanner>{t('field-ui:exercise.banner')}</ExerciseBanner>
-      ) : null}
       <SosStrip />
 
       <header className={styles.head}>

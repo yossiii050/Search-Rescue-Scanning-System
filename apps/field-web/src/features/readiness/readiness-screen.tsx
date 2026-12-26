@@ -11,7 +11,6 @@ import {
 import {
   Button,
   Checklist,
-  ExerciseBanner,
   IconApps,
   IconBattery3,
   IconClockHour4,
@@ -208,7 +207,6 @@ export function ReadinessScreen() {
 
   return (
     <main data-screen="readiness" className={styles.screen}>
-      <ExerciseBanner>{t('field-ui:exercise.banner')}</ExerciseBanner>
       <SosStrip />
       <header className={styles.head}>
         <h1 className={styles.title}>{t('field-ui:screens.readiness.title')}</h1>

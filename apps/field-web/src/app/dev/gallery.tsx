@@ -7,7 +7,7 @@ import {
   Card,
   Checkbox,
   Checklist,
-  ExerciseBanner,
+  ExerciseTag,
   Figure,
   FullScreenMessage,
   HoldToConfirm,
@@ -166,7 +166,7 @@ export function GalleryScreen() {
       </GallerySection>
 
       <GallerySection title="Exercise banner (flag off: renders nothing)">
-        <ExerciseBanner>Exercise</ExerciseBanner>
+        <ExerciseTag>Exercise</ExerciseTag>
       </GallerySection>
 
       <GallerySection title="Checkbox and spinner">

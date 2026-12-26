@@ -37,8 +37,8 @@ function StartScanButton() {
   purge-type message: show no incident data) and `disconnect` (`incident-disconnect`, `participation-removed`,
   `user-blocked`: the disconnected or removed screen). `downlink.purge` and `downlink.fieldDataAvailable` are
   diagnostics for the developer panel, not for screens.
-- **Exercise marking (OQ-095):** `FIELD_FLAGS.showExerciseMarking` is false: the field UI draws no EXERCISE strip.
-  `mode` stays in `incidents` and in `participation.view.incident`; setting the flag brings the marking back.
+- **Exercise marking (FR-217, OQ-095):** screens take `mode` from `participation.view.incident`, the check-out
+  summary (`incidentMode`), or `incidents`; an unknown mode is never guessed.
 - **Provisional (OQ-065):** the incident list, the join, the participation view, and the state change follow
   ICD-004 v0.7 §1.21 field by field with app-local types (`FieldIncident`, `Participation`,
   `FieldParticipationView`). S8-09 generates them and S8-12 maps the HTTP gateway to them; the store shapes stay.

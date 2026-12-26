@@ -58,7 +58,6 @@ export {
   type CompassPoint,
   type TeamAlertPlace,
 } from './selectors';
-export { FIELD_FLAGS } from './flags';
 
 // Codes shown by the field (looked up in `field-codes`).
 export {

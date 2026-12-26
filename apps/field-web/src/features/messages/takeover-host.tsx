@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { BROADCAST_TEMPLATE_CODES, fieldCodeKey, type TakeoverMessage } from '../../core';
 import { useCore, useDownlink, useReadiness } from '../../core/react';
 import { FullScreenMessage } from '../../ui';
+import { ExerciseMarking } from '../exercise';
 import { formatClock } from './shared';
 
 /** The message body: the known template's text, the raw text, or the generic unknown text (OQ-061). */
@@ -49,6 +50,7 @@ export function TakeoverHost() {
   return (
     <FullScreenMessage
       title={title}
+      tag={<ExerciseMarking />}
       countLabel={
         downlink.takeover.length > 1
           ? t('field-ui:messages.queue', { index: 1, total: downlink.takeover.length })

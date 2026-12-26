@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Navigate } from 'react-router';
 import { fieldCodeKey } from '../../core';
 import { useCore, useParticipation, useSession } from '../../core/react';
-import { Button, Card, ExerciseBanner, Icon, IconClockHour4, IconUsers, Spinner } from '../../ui';
+import { Button, Card, Icon, IconClockHour4, IconUsers, Spinner } from '../../ui';
 import { CriticalActions, SosStrip } from '../critical-actions';
 import { flowPath } from './flow';
 import styles from './waiting-screen.module.css';
@@ -48,9 +48,6 @@ export function WaitingScreen() {
 
   return (
     <main data-screen="waiting" className={styles.screen}>
-      {view.incident.mode === 'exercise' ? (
-        <ExerciseBanner>{t('field-ui:exercise.banner')}</ExerciseBanner>
-      ) : null}
       <SosStrip />
       <header className={styles.head}>
         {view.incident.name ? <p className="kLabel">{view.incident.name}</p> : null}
