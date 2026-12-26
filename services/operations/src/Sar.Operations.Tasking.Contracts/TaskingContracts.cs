@@ -10,7 +10,7 @@ public sealed record TaskInfo(Guid TaskId, Guid IncidentId);
 /// <param name="TaskId">Its task.</param>
 /// <param name="IncidentId">Incident of the task.</param>
 /// <param name="SimulatedRespondent">The respondent (the participation, or the team's leader or members) is simulated: <c>simulation.manage</c> answers for it (ADR-0024 rule 15).</param>
-public sealed record AssignmentInfo(Guid AssignmentId, Guid TaskId, Guid IncidentId, bool SimulatedRespondent);
+public sealed record AssignmentInfo(Guid AssignmentId, Guid TaskId, Guid IncidentId, bool SimulatedRespondent, Guid? RespondentParticipationId);
 
 /// <summary>Outcome of a task command: the task, or a rejection with status and reason code (ICD-004 sections 1.16, 1.17).</summary>
 public sealed record TaskResult(

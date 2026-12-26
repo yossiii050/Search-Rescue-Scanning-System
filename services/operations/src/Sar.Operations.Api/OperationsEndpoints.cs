@@ -67,10 +67,10 @@ internal static partial class OperationsEndpoints
             ManageTaskAsync<AssignTaskRequest>(http, d, Capabilities.TasksManage, async c => (await s.FindAsync(taskId, c).ConfigureAwait(false))?.IncidentId, (r, a) => s.AssignAsync(taskId, r, a, ct), ct)).DeclareCapability(Capabilities.TasksManage);
         endpoints.MapPost("/v1/assignments/{assignmentId:guid}/cancel", (Guid assignmentId, HttpContext http, ITaskService s, Sar.Operations.Incident.Contracts.IIncidentDirectory d, CancellationToken ct) =>
             ManageTaskAsync<CancelAssignmentRequest>(http, d, Capabilities.TasksManage, async c => (await s.FindAssignmentAsync(assignmentId, c).ConfigureAwait(false))?.IncidentId, (r, a) => s.CancelAssignmentAsync(assignmentId, r, a, ct), ct, notFoundReason: TaskReasonCodes.AssignmentNotFound)).DeclareCapability(Capabilities.TasksManage);
-        endpoints.MapPost("/v1/assignments/{assignmentId:guid}/response", (Guid assignmentId, HttpContext http, ITaskService s, Sar.Operations.Incident.Contracts.IIncidentDirectory d, CancellationToken ct) =>
-            RespondAsAsync<RespondToAssignmentRequest>(assignmentId, http, s, d, (r, a) => s.RespondAsync(assignmentId, r, a, ct), ct)).DeclareCapability(Capabilities.SimulationManage);
-        endpoints.MapPost("/v1/assignments/{assignmentId:guid}/outcome", (Guid assignmentId, HttpContext http, ITaskService s, Sar.Operations.Incident.Contracts.IIncidentDirectory d, CancellationToken ct) =>
-            RespondAsAsync<ReportOutcomeRequest>(assignmentId, http, s, d, (r, a) => s.ReportOutcomeAsync(assignmentId, r, a, ct), ct)).DeclareCapability(Capabilities.SimulationManage);
+        endpoints.MapPost("/v1/assignments/{assignmentId:guid}/response", (Guid assignmentId, HttpContext http, ITaskService s, Sar.Operations.Incident.Contracts.IIncidentDirectory d, IParticipationService p, CancellationToken ct) =>
+            RespondAsAsync<RespondToAssignmentRequest>(assignmentId, http, s, d, p, (r, a) => s.RespondAsync(assignmentId, r, a, ct), ct)).DeclareCapability(Capabilities.TasksRespond);
+        endpoints.MapPost("/v1/assignments/{assignmentId:guid}/outcome", (Guid assignmentId, HttpContext http, ITaskService s, Sar.Operations.Incident.Contracts.IIncidentDirectory d, IParticipationService p, CancellationToken ct) =>
+            RespondAsAsync<ReportOutcomeRequest>(assignmentId, http, s, d, p, (r, a) => s.ReportOutcomeAsync(assignmentId, r, a, ct), ct)).DeclareCapability(Capabilities.TasksRespond);
 
         // ICD-004 section 1.15 (v0.5): teams.
         endpoints.MapPost("/v1/incidents/{incidentId:guid}/teams", (Guid incidentId, HttpContext http, ITeamService s, Sar.Operations.Incident.Contracts.IIncidentDirectory d, CancellationToken ct) =>
@@ -956,7 +956,8 @@ internal static partial class OperationsEndpoints
             }
         }
 
-        if (available && (participation.TeamId is not null || participation.TaskId is not null))
+        // An offered assignment sets no task on the participation yet, so the tasks are always searched (FR-404).
+        if (available)
         {
             var tasks = new List<IncidentTask>();
             foreach (var source in taskSources)
@@ -981,7 +982,9 @@ internal static partial class OperationsEndpoints
                         Geometry = geometry,
                         SweepWidthM = task.SweepWidthM,
                         Instructions = task.Instructions,
-                        State = current.State
+                        State = current.State,
+                        TaskVersion = task.Version,
+                        AssigneeKind = current.Assignee.Kind
                     };
                 }
             }
@@ -1083,12 +1086,18 @@ internal static partial class OperationsEndpoints
         }
     }
 
-    /// <summary>The respondent of an assignment: a simulated respondent needs <c>simulation.manage</c> in an Exercise incident (ICD-004 section 1.17); users answer in the mobile sprint.</summary>
+    /// <summary>
+    /// The respondent of an assignment (ICD-004 sections 1.17, 1.22): a simulated respondent needs <c>simulation.manage</c> in an
+    /// Exercise incident; a user needs <c>tasks.respond</c> and must own the participation that answers (the assignee, or the
+    /// leader of the assigned team).
+    /// </summary>
     private static async Task<IResult> RespondAsAsync<TRequest>(
-        Guid assignmentId, HttpContext http, ITaskService tasks, Sar.Operations.Incident.Contracts.IIncidentDirectory incidents, Func<TRequest, string, Task<TaskResult>> command, CancellationToken cancellationToken)
+        Guid assignmentId, HttpContext http, ITaskService tasks, Sar.Operations.Incident.Contracts.IIncidentDirectory incidents,
+        IParticipationService participations, Func<TRequest, string, Task<TaskResult>> command, CancellationToken cancellationToken)
         where TRequest : class
     {
-        if (CapabilityGuard.CheckHeldInAnyScope(http, Capabilities.SimulationManage) is { } early)
+        if (CapabilityGuard.CheckHeldInAnyScope(http, Capabilities.TasksRespond) is { } early
+            && CapabilityGuard.CheckHeldInAnyScope(http, Capabilities.SimulationManage) is not null)
         {
             return early;
         }
@@ -1106,14 +1115,31 @@ internal static partial class OperationsEndpoints
         }
 
         var incident = await incidents.FindAsync(info.IncidentId, cancellationToken).ConfigureAwait(false);
-        if (!info.SimulatedRespondent || incident is null)
+        if (incident is null)
         {
-            return Problem(403, DenyReasons.CapabilityMissing); // users answer through tasks.respond (mobile sprint)
+            return Problem(403, DenyReasons.CapabilityMissing);
         }
 
-        if (CapabilityGuard.Check(http, Capabilities.SimulationManage, IncidentScope.Of(incident.Mode)) is { } denied)
+        if (info.SimulatedRespondent)
         {
-            return denied;
+            if (CapabilityGuard.Check(http, Capabilities.SimulationManage, IncidentScope.Of(incident.Mode)) is { } notSimulation)
+            {
+                return notSimulation;
+            }
+        }
+        else
+        {
+            if (CapabilityGuard.Check(http, Capabilities.TasksRespond, IncidentScope.Of(incident.Mode)) is { } denied)
+            {
+                return denied;
+            }
+
+            if (!TryUserId(http, out var userId)
+                || info.RespondentParticipationId is not { } respondentId
+                || await participations.GetOwnedAsync(respondentId, userId, cancellationToken).ConfigureAwait(false) is null)
+            {
+                return Problem(403, DenyReasons.CapabilityMissing);
+            }
         }
 
         try

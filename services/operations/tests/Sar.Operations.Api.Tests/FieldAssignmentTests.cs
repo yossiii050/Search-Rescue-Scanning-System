@@ -1,0 +1,175 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Text;
+using System.Text.Json;
+using Npgsql;
+using Sar.Testing;
+
+namespace Sar.Operations.Api.Tests;
+
+/// <summary>S11-03 (FR-404, ICD-004 section 1.22): a user answers and reports the assignment of their participation or team.</summary>
+[Collection("infrastructure")]
+public sealed class FieldAssignmentTests(InfrastructureFixture infra)
+{
+    private const string Area = """{"type":"Polygon","coordinates":[[[34.949,31.009],[34.951,31.009],[34.951,31.011],[34.949,31.011],[34.949,31.009]]]}""";
+
+    [Fact]
+    public async Task A_user_accepts_and_reports_their_own_assignment_and_nobody_else_can()
+    {
+        await using var env = await Env.StartAsync(infra);
+        using var owner = await env.UserAsync(["trained"]);
+        using var other = await env.UserAsync(["trained"]);
+        var participation = await env.JoinAsync(owner);
+        await env.JoinAsync(other);
+        await env.AssignAsync("participation", participation);
+
+        var offered = await Env.ViewAssignmentAsync(owner, participation);
+        Assert.Equal("offered", offered.GetProperty("state").GetString());
+        Assert.Equal("participation", offered.GetProperty("assigneeKind").GetString());
+        var assignmentId = offered.GetProperty("assignmentId").GetGuid();
+
+        using (var refused = await RespondAsync(other, assignmentId, offered))
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+        }
+
+        using (var accepted = await RespondAsync(owner, assignmentId, offered))
+        {
+            Assert.True(accepted.IsSuccessStatusCode, await accepted.Content.ReadAsStringAsync());
+        }
+
+        var current = await Env.ViewAssignmentAsync(owner, participation);
+        Assert.Equal("accepted", current.GetProperty("state").GetString());
+        using var outcome = await owner.PostAsync($"/v1/assignments/{assignmentId:D}/outcome",
+            Json($$"""{"outcome":"completed","expectedVersion":{{current.GetProperty("taskVersion").GetInt64()}}}"""));
+        Assert.True(outcome.IsSuccessStatusCode, await outcome.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task Only_the_leader_answers_the_team_assignment()
+    {
+        await using var env = await Env.StartAsync(infra);
+        using var leader = await env.UserAsync(["tl-qualified"]);
+        using var member = await env.UserAsync(["trained"]);
+        var leaderParticipation = await env.JoinAsync(leader);
+        var memberParticipation = await env.JoinAsync(member);
+        var team = await env.TeamAsync(leaderParticipation, memberParticipation);
+        await env.AssignAsync("team", team);
+
+        var offered = await Env.ViewAssignmentAsync(member, memberParticipation);
+        Assert.Equal("team", offered.GetProperty("assigneeKind").GetString());
+        var assignmentId = offered.GetProperty("assignmentId").GetGuid();
+
+        using (var refused = await RespondAsync(member, assignmentId, offered))
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+        }
+
+        using var accepted = await RespondAsync(leader, assignmentId, offered);
+        Assert.True(accepted.IsSuccessStatusCode, await accepted.Content.ReadAsStringAsync());
+        Assert.Equal("accepted", (await Env.ViewAssignmentAsync(member, memberParticipation)).GetProperty("state").GetString());
+    }
+
+    private static Task<HttpResponseMessage> RespondAsync(HttpClient client, Guid assignmentId, JsonElement view) =>
+        client.PostAsync($"/v1/assignments/{assignmentId:D}/response",
+            Json($$"""{"accept":true,"expectedVersion":{{view.GetProperty("taskVersion").GetInt64()}}}"""));
+
+    private static StringContent Json(string body) => new(body, Encoding.UTF8, "application/json");
+
+    private static async Task<JsonElement> ReadAsync(HttpResponseMessage response)
+    {
+        var text = await response.Content.ReadAsStringAsync();
+        Assert.True(response.IsSuccessStatusCode, text);
+        return JsonDocument.Parse(text).RootElement.Clone();
+    }
+
+    private sealed class Env(TestTokenIssuer tokens, OperationsFactory factory, Guid incident) : IAsyncDisposable
+    {
+        public static async Task<Env> StartAsync(InfrastructureFixture infra)
+        {
+            var tokens = new TestTokenIssuer();
+            var extra = TestTokenIssuer.Settings;
+            extra["Sar:Authorization:Development:Enabled"] = "true";
+            extra["Sar:Authorization:IdentityConsumer:Durable"] = "assign-" + Guid.NewGuid().ToString("N")[..12];
+            var factory = await OperationsFactory.CreateAsync(infra, extra: extra);
+            factory.Tokens = tokens;
+            using var ic = factory.ClientFor("ic");
+            using var response = await ic.PostAsync("/v1/incidents", Json("""{"name":"Field","primaryReferencePoint":{"lat":31.01,"lon":34.95},"mode":"exercise"}"""));
+            return new Env(tokens, factory, (await ReadAsync(response)).GetProperty("incidentId").GetGuid());
+        }
+
+        public async Task<HttpClient> UserAsync(string[] qualifications)
+        {
+            var userId = Guid.NewGuid();
+            await using var connection = new NpgsqlConnection(factory.ConnectionString);
+            await connection.OpenAsync();
+            await using var command = new NpgsqlCommand("INSERT INTO identity_users (user_id, version, status, global_roles, qualification_codes, display_name) VALUES (@id, 1, 'active', ARRAY[]::text[], @qualifications, 'Field user')", connection);
+            command.Parameters.AddWithValue("id", userId);
+            command.Parameters.AddWithValue("qualifications", qualifications);
+            await command.ExecuteNonQueryAsync();
+            var client = factory.CreateClient();
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokens.User(userId));
+            return client;
+        }
+
+        public async Task<Guid> JoinAsync(HttpClient user)
+        {
+            using var response = await user.PostAsync($"/v1/incidents/{incident:D}/participations",
+                Json($$"""{"requestId":"{{Guid.NewGuid()}}","dataNoticeAcceptedAt":"2026-12-07T12:00:00Z"}"""));
+            return (await ReadAsync(response)).GetProperty("participationId").GetGuid();
+        }
+
+        /// <summary>A team led by the first participation, with both as members.</summary>
+        public async Task<Guid> TeamAsync(Guid leader, Guid member)
+        {
+            using var ic = factory.ClientFor("ic");
+            using var created = await ic.PostAsync($"/v1/incidents/{incident:D}/teams", Json($$"""{"name":"Alpha","requestId":"{{Guid.NewGuid()}}"}"""));
+            var teamId = (await ReadAsync(created)).GetProperty("teamId").GetGuid();
+            foreach (var participation in new[] { leader, member })
+            {
+                using var moved = await ic.PutAsync($"/v1/participations/{participation:D}/team",
+                    Json($$"""{"teamId":"{{teamId}}","expectedVersion":{{await VersionAsync(participation)}}}"""));
+                await ReadAsync(moved);
+            }
+
+            using var snapshot = await ic.GetAsync($"/v1/c2/incidents/{incident:D}/operations-snapshot");
+            var version = (await ReadAsync(snapshot)).GetProperty("teams").EnumerateArray()
+                .Single(t => t.GetProperty("teamId").GetGuid() == teamId).GetProperty("version").GetInt64();
+            using var appointed = await ic.PutAsync($"/v1/teams/{teamId:D}/leader",
+                Json($$"""{"participationId":"{{leader}}","replace":false,"expectedVersion":{{version}}}"""));
+            await ReadAsync(appointed);
+            return teamId;
+        }
+
+        public async Task AssignAsync(string kind, Guid assignee)
+        {
+            using var ic = factory.ClientFor("ic");
+            using var created = await ic.PostAsync($"/v1/incidents/{incident:D}/tasks",
+                Json($$"""{"name":"North grove","type":"area-scan","geometry":{{Area}},"requestId":"{{Guid.NewGuid()}}"}"""));
+            var task = await ReadAsync(created);
+            using var assigned = await ic.PostAsync($"/v1/tasks/{task.GetProperty("taskId").GetGuid():D}/assignments",
+                Json($$"""{"assignee":{"kind":"{{kind}}","id":"{{assignee}}"},"expectedVersion":{{task.GetProperty("version").GetInt64()}}}"""));
+            await ReadAsync(assigned);
+        }
+
+        public static async Task<JsonElement> ViewAssignmentAsync(HttpClient user, Guid participation)
+        {
+            using var response = await user.GetAsync($"/v1/field/participations/{participation:D}");
+            return (await ReadAsync(response)).GetProperty("assignment");
+        }
+
+        private async Task<long> VersionAsync(Guid participation)
+        {
+            using var ic = factory.ClientFor("ic");
+            using var snapshot = await ic.GetAsync($"/v1/c2/incidents/{incident:D}/operations-snapshot");
+            return (await ReadAsync(snapshot)).GetProperty("participants").EnumerateArray()
+                .Single(p => p.GetProperty("participationId").GetGuid() == participation).GetProperty("version").GetInt64();
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            tokens.Dispose();
+            await factory.DisposeAsync();
+        }
+    }
+}
