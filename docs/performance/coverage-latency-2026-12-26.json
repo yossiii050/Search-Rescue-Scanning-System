@@ -1,0 +1,73 @@
+{
+  "measuredAt": "2026-12-26T12:58:09.528Z",
+  "url": "http://localhost:5173",
+  "incidentId": "7780d1c2-147c-424d-9592-c948c1b7a679",
+  "warmupSeconds": 25,
+  "measurementSeconds": 180,
+  "viewport": "1920x1080",
+  "environment": {
+    "browser": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+    "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "devicePixelRatio": 1,
+    "canvases": 2
+  },
+  "serverClockOffset": {
+    "initialOffsetMs": 6,
+    "finalOffsetMs": 6
+  },
+  "sampleCount": 1714,
+  "positionMessagesReceived": 220,
+  "coverageMessagesReceived": 151,
+  "gapsMessagesReceived": 32,
+  "uniqueParticipantsObserved": 50,
+  "coveragePctRange": {
+    "first": 3.0425957121276554,
+    "last": 26.96686223383008,
+    "lastLowAccuracySharePct": 0
+  },
+  "domCoverageSummary": [
+    "0:03:32",
+    "27.1%",
+    "50"
+  ],
+  "resyncCount": 0,
+  "pageErrors": [],
+  "requiredP95Ms": 5000,
+  "passNfr105": true,
+  "latency": {
+    "totalReceiveToDisplay": {
+      "p50Ms": 2287,
+      "p95Ms": 3803,
+      "p99Ms": 4354,
+      "maxMs": 4854,
+      "minMs": 755,
+      "meanMs": 2386.7
+    },
+    "breakdown": {
+      "receiveToCoverageEvent": {
+        "p50Ms": 1457,
+        "p95Ms": 2466,
+        "p99Ms": 2887,
+        "maxMs": 3112,
+        "minMs": 410,
+        "meanMs": 1502
+      },
+      "coverageEventToWebSocket": {
+        "p50Ms": 371,
+        "p95Ms": 835,
+        "p99Ms": 1332,
+        "maxMs": 1332,
+        "minMs": 17,
+        "meanMs": 419.4
+      },
+      "webSocketToAnimationFrame": {
+        "p50Ms": 360,
+        "p95Ms": 1138,
+        "p99Ms": 1300,
+        "maxMs": 1300,
+        "minMs": 7,
+        "meanMs": 465.3
+      }
+    }
+  }
+}
