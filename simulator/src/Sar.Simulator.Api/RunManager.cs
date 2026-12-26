@@ -262,6 +262,16 @@ public sealed partial class RunManager(
         return [.. personas.SelectMany(p => Enumerable.Range(0, p.Count).Select(_ => new SearcherSpec(++index, p.TrustLevel, p.Qualifications ?? [], p.Name, p.BatteryPctAtJoin, p.Appointments)))];
     }
 
+    /// <summary>
+    /// The source of a searcher in one run. Telemetry stores a report once per <c>(sourceId, seq)</c>, so a persona that runs again must
+    /// not reuse its source id. <c>sourceId</c> is at most 64 characters (ICD-001).
+    /// </summary>
+    private static string SourceIdOf(string name, Guid runId)
+    {
+        var suffix = $"-{runId.ToString("N")[..8]}";
+        return name.Length + suffix.Length <= 64 ? name + suffix : name[..(64 - suffix.Length)] + suffix;
+    }
+
     private sealed record SearcherSpec(int Index, string TrustLevel, IReadOnlyList<string> Qualifications, string? Name, double? BatteryPctAtJoin, IReadOnlyList<string>? Appointments);
 
     private async Task<SearcherWorker> CreateSearcherAsync(SimulationRun run, SearcherSpec spec, CircularSearchArea area, ConcurrentDictionary<Guid, long> registered, CancellationToken cancellationToken)
@@ -306,7 +316,7 @@ public sealed partial class RunManager(
             new SimulatedSourceOptions
             {
                 ParticipationId = participation.ParticipationId,
-                SourceId = name,
+                SourceId = SourceIdOf(name, run.RunId),
                 SamplingInterval = TimeSpan.FromSeconds(run.Request.SamplingIntervalSec),
                 UploadInterval = TimeSpan.FromSeconds(run.Request.UploadIntervalSec),
                 FollowDownlinkIntervals = false,
