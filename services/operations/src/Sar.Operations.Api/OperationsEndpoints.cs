@@ -97,10 +97,11 @@ internal static partial class OperationsEndpoints
             }
 
             var members = await teams.ListRosterAsync(led!.TeamId, ct).ConfigureAwait(false);
-            var distressed = (await alerts.GetAlertsAsync(led.IncidentId, new AlertViewer(false), ct).ConfigureAwait(false))
-                .Where(a => a.Type == "sos" && a.State != "resolved" && a.ParticipationId is not null)
-                .Select(a => a.ParticipationId!.Value)
-                .ToHashSet();
+            var open = (await alerts.GetAlertsAsync(led.IncidentId, new AlertViewer(false), ct).ConfigureAwait(false))
+                .Where(a => a.State != "resolved" && a.ParticipationId is not null)
+                .ToLookup(a => a.Type, a => a.ParticipationId!.Value);
+            var distressed = open["sos"].ToHashSet();
+            var batteryAlerted = open["battery-critical"].ToHashSet();
             var criticalBatteryPct = (await incidents.FindAsync(led.IncidentId, ct).ConfigureAwait(false))?.Settings.CriticalBatteryPct;
             return Results.Json(
                 new FieldRoster
@@ -113,7 +114,8 @@ internal static partial class OperationsEndpoints
                         CommStatus = m.CommStatus,
                         InDistress = distressed.Contains(m.ParticipationId),
                         // The same rule that ends the Battery critical state in telemetry: charging, or a level above the critical one (FR-511 AC 3).
-                        BatteryCritical = m.BatteryPct <= criticalBatteryPct && m.IsCharging != true,
+                        // A device that reports no level is judged by its open Battery critical alert.
+                        BatteryCritical = m.IsCharging != true && (m.BatteryPct is { } level ? level <= criticalBatteryPct : batteryAlerted.Contains(m.ParticipationId)),
                         LowAccuracy = m.LowAccuracy,
                         Position = m is { Lat: { } lat, Lon: { } lon, HorizontalAccuracyM: { } accuracy } ? new PriorityPosition { Lat = lat, Lon = lon, HorizontalAccuracyM = accuracy } : null,
                         PositionTime = m.PositionTime,

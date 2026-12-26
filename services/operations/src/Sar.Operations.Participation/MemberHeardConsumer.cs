@@ -59,13 +59,16 @@ internal sealed partial class MemberHeardConsumer(IServiceScopeFactory scopes, I
             {
                 var data = JsonSerializer.Deserialize<ReportsAcceptedData>(envelope.Data.GetRawText(), ContractJson.Options) ?? throw new JsonException("reports-accepted without data");
                 var newest = data.Reports.MaxBy(r => r.DeviceTime) ?? throw new JsonException("reports-accepted without reports");
+                // The newest report that carries a level: its charging state belongs to it, so an older one never suppresses the warning.
+                var battery = data.Reports.Where(r => r.BatteryPct is not null).MaxBy(r => r.DeviceTime);
                 await db.Database.ExecuteSqlAsync(
                     $"""
                     INSERT INTO participation.member_heard AS h (participation_id, lat, lon, accuracy_m, device_time, low_accuracy, battery_pct, is_charging)
                     VALUES ({data.ParticipationId}, {newest.Lat}, {newest.Lon}, {newest.HorizontalAccuracyM}, {newest.DeviceTime.ToUniversalTime()},
-                        {newest.LowAccuracy}, {newest.BatteryPct}, {newest.IsCharging})
+                        {newest.LowAccuracy}, {battery?.BatteryPct}, {battery?.IsCharging ?? (battery is null ? newest.IsCharging : null)})
                     ON CONFLICT (participation_id) DO UPDATE SET lat = EXCLUDED.lat, lon = EXCLUDED.lon, accuracy_m = EXCLUDED.accuracy_m, device_time = EXCLUDED.device_time,
-                        low_accuracy = EXCLUDED.low_accuracy, battery_pct = COALESCE(EXCLUDED.battery_pct, h.battery_pct), is_charging = COALESCE(EXCLUDED.is_charging, h.is_charging)
+                        low_accuracy = EXCLUDED.low_accuracy, battery_pct = COALESCE(EXCLUDED.battery_pct, h.battery_pct),
+                        is_charging = CASE WHEN EXCLUDED.battery_pct IS NULL THEN COALESCE(EXCLUDED.is_charging, h.is_charging) ELSE EXCLUDED.is_charging END
                     WHERE h.device_time IS NULL OR h.device_time < EXCLUDED.device_time
                     """,
                     cancellationToken).ConfigureAwait(false);
