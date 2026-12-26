@@ -294,7 +294,7 @@ internal sealed class AssignmentEngine(TaskingDbContext db, IParticipationTaskin
             }
 
             var team = await db.Assignments.FirstOrDefaultAsync(a => a.AssigneeKind == "team" && a.AssigneeId == teamId && a.State == AssignmentStates.Accepted && a.Id != endedId, cancellationToken).ConfigureAwait(false);
-            if (team is not null && !(await ExcludedAsync(team.Id, cancellationToken).ConfigureAwait(false)).Contains(id))
+            if (team is { State: AssignmentStates.Accepted } && !(await ExcludedAsync(team.Id, cancellationToken).ConfigureAwait(false)).Contains(id))
             {
                 await participation.SetTaskAsync(db, [id], team.TaskId, actor, now, cancellationToken).ConfigureAwait(false);
             }
@@ -424,7 +424,7 @@ internal sealed class AssignmentEngine(TaskingDbContext db, IParticipationTaskin
                     teamTask = null; // ADR-0029: a change to the participation does not put a member back on the task
                 }
 
-                if (teamTask is { } joined && change.TaskId != joined)
+                if (teamTask is { } joined && change.TaskId != joined && !await HoldsOwnAsync(change, cancellationToken).ConfigureAwait(false))
                 {
                     overrides[change.ParticipationId] = joined;
                 }
@@ -484,6 +484,11 @@ internal sealed class AssignmentEngine(TaskingDbContext db, IParticipationTaskin
 
         return overrides;
     }
+
+    /// <summary>Whether the participation carries the task of its own accepted assignment, which a change in its team does not replace (ADR-0029 rule 6).</summary>
+    private async Task<bool> HoldsOwnAsync(ParticipationChange change, CancellationToken cancellationToken) =>
+        change.TaskId is { } own && await db.Assignments.AnyAsync(
+            a => a.TaskId == own && a.State == AssignmentStates.Accepted && a.AssigneeKind == "participation" && a.AssigneeId == change.ParticipationId, cancellationToken).ConfigureAwait(false);
 
     private async Task<bool> LeftOffAsync(ParticipationChange change, CancellationToken cancellationToken)
     {

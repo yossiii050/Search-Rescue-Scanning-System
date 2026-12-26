@@ -406,6 +406,56 @@ public sealed class FieldAssignmentTests(InfrastructureFixture infra)
         Assert.Null(await env.TaskOfAsync(deputyParticipation));
     }
 
+    [Fact]
+    public async Task Individual_work_survives_an_appointment_and_a_suspended_task_is_not_resumed()
+    {
+        await using var env = await Env.StartAsync(infra);
+        using var leader = await env.UserAsync(["tl-qualified"]);
+        using var member = await env.UserAsync(["tl-qualified"]);
+        var leaderParticipation = await env.JoinAsync(leader);
+        var memberParticipation = await env.JoinAsync(member);
+        var team = await env.TeamAsync(leaderParticipation, memberParticipation);
+        await env.AssignAsync("team", team);
+        var offered = await Env.ViewAssignmentAsync(leader, leaderParticipation);
+        var teamTask = offered.GetProperty("taskId").GetGuid();
+        using (var accepted = await RespondAsync(leader, offered.GetProperty("assignmentId").GetGuid(), offered))
+        {
+            await ReadAsync(accepted);
+        }
+
+        // The same task, also given to the member on their own.
+        await env.AssignExistingAsync(teamTask, "participation", memberParticipation);
+        var own = await Env.ViewAssignmentAsync(member, memberParticipation);
+        Assert.Equal("participation", own.GetProperty("assigneeKind").GetString());
+        using (var acceptedOwn = await RespondAsync(member, own.GetProperty("assignmentId").GetGuid(), own))
+        {
+            await ReadAsync(acceptedOwn);
+        }
+
+        // Ending both at once leaves nobody on the suspended task.
+        await env.SuspendAsync(teamTask);
+        Assert.Null(await env.TaskOfAsync(memberParticipation));
+        Assert.Null(await env.TaskOfAsync(leaderParticipation));
+
+        // A member on their own task stays on it when appointed leader of a team that works on another.
+        await env.AssignAsync("team", team);
+        var next = await Env.ViewAssignmentAsync(leader, leaderParticipation);
+        using (var accepted = await RespondAsync(leader, next.GetProperty("assignmentId").GetGuid(), next))
+        {
+            await ReadAsync(accepted);
+        }
+
+        await env.AssignAsync("participation", memberParticipation);
+        var solo = await Env.ViewAssignmentAsync(member, memberParticipation);
+        using (var acceptedSolo = await RespondAsync(member, solo.GetProperty("assignmentId").GetGuid(), solo))
+        {
+            await ReadAsync(acceptedSolo);
+        }
+
+        await env.ReplaceLeaderAsync(team, memberParticipation);
+        Assert.Equal(solo.GetProperty("taskId").GetGuid(), await env.TaskOfAsync(memberParticipation));
+    }
+
     private static Task<HttpResponseMessage> RespondAsync(HttpClient client, Guid assignmentId, JsonElement view) =>
         client.PostAsync($"/v1/assignments/{assignmentId:D}/response",
             Json($$"""{"accept":true,"expectedVersion":{{view.GetProperty("taskVersion").GetInt64()}}}"""));
@@ -501,6 +551,29 @@ public sealed class FieldAssignmentTests(InfrastructureFixture infra)
             var record = (await ReadAsync(response)).GetProperty("participants").EnumerateArray()
                 .Single(p => p.GetProperty("participationId").GetGuid() == participation);
             return record.TryGetProperty("taskId", out var task) && task.ValueKind != JsonValueKind.Null ? task.GetGuid() : null;
+        }
+
+        public async Task AssignExistingAsync(Guid taskId, string kind, Guid assignee)
+        {
+            using var ic = factory.ClientFor("ic");
+            using var assigned = await ic.PostAsync($"/v1/tasks/{taskId:D}/assignments",
+                Json($$"""{"assignee":{"kind":"{{kind}}","id":"{{assignee}}"},"expectedVersion":{{await TaskVersionAsync(taskId)}}}"""));
+            await ReadAsync(assigned);
+        }
+
+        public async Task SuspendAsync(Guid taskId)
+        {
+            using var ic = factory.ClientFor("ic");
+            using var suspended = await ic.PostAsync($"/v1/tasks/{taskId:D}/suspend",
+                Json($$"""{"reason":"Weather","expectedVersion":{{await TaskVersionAsync(taskId)}}}"""));
+            await ReadAsync(suspended);
+        }
+
+        private async Task<long> TaskVersionAsync(Guid taskId)
+        {
+            using var response = await SnapshotAsync();
+            return (await ReadAsync(response)).GetProperty("tasks").EnumerateArray()
+                .Single(t => t.GetProperty("taskId").GetGuid() == taskId).GetProperty("version").GetInt64();
         }
 
         public async Task ReleaseAsync(Guid participation)
