@@ -1069,7 +1069,7 @@ internal static partial class OperationsEndpoints
         var summary = incident.Incident;
         var user = await identity.GetAsync(userId, cancellationToken).ConfigureAwait(false);
         var available = participation.State is not ("removed" or "rejected") && user is { IsBlocked: false };
-        // FR-1002: pending sees name and mode only; FR-1010: the data leaves with a check-out.
+        // FR-1002: pending sees name and mode only; FR-1010, FR-214 AC 2: the data (team and assignment too) leaves with a check-out.
         var approved = available && participation.State is not ("pending-approval" or "checked-out");
         var context = new FieldIncidentContext
         {
@@ -1082,7 +1082,7 @@ internal static partial class OperationsEndpoints
         };
         FieldTeam? team = null;
         FieldAssignment? assignment = null;
-        if (available && participation.TeamId is { } teamId)
+        if (approved && participation.TeamId is { } teamId)
         {
             var teamRecord = await teams.GetAsync(teamId, cancellationToken).ConfigureAwait(false);
             if (teamRecord is not null)
@@ -1092,7 +1092,7 @@ internal static partial class OperationsEndpoints
         }
 
         // An offered assignment sets no task on the participation yet, so the tasks are always searched (FR-404).
-        if (available)
+        if (approved)
         {
             var tasks = new List<IncidentTask>();
             foreach (var source in taskSources)

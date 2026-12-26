@@ -441,6 +441,14 @@ public sealed class SubjectTests(InfrastructureFixture infra)
         using var trained = await env.UserAsync(["trained"]);
         var trainedParticipation = await env.JoinAsync(trained);
         await AssertSeesAsync(trained, "extended", "joined");
+        foreach (var state in new[] { "scanning", "paused" })
+        {
+            using var moved = await trained.PostAsync(new Uri($"/v1/participations/{trainedParticipation:D}/state", UriKind.Relative),
+                Body($$"""{"targetState":"{{state}}","expectedVersion":{{await env.VersionAsync(trainedParticipation)}}}"""));
+            moved.EnsureSuccessStatusCode();
+            await AssertSeesAsync(trained, "extended", state);
+        }
+
         await env.EndAsync(trainedParticipation, "release");
         await AssertSeesAsync(trained, null, "checked out");
         using (var ended = await trained.GetAsync(new Uri($"/v1/field/participations/{trainedParticipation:D}", UriKind.Relative)))
@@ -448,6 +456,16 @@ public sealed class SubjectTests(InfrastructureFixture infra)
             var context = JsonDocument.Parse(await ended.Content.ReadAsStringAsync()).RootElement.GetProperty("incident");
             Assert.False(context.TryGetProperty("searchArea", out _)); // FR-1010
         }
+
+        using var rejected = await env.UserAsync([]);
+        var rejectedParticipation = await env.JoinAsync(rejected);
+        using (var refused = await ic.PostAsync(new Uri($"/v1/participations/{rejectedParticipation:D}/reject", UriKind.Relative),
+            Body($$"""{"reason":"Not now","expectedVersion":{{await env.VersionAsync(rejectedParticipation)}}}""")))
+        {
+            refused.EnsureSuccessStatusCode();
+        }
+
+        await AssertSeesAsync(rejected, null, "rejected");
 
         using var removed = await env.UserAsync(["trained"]);
         await env.EndAsync(await env.JoinAsync(removed), "remove");

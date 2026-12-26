@@ -74,6 +74,43 @@ public sealed class FieldAssignmentTests(InfrastructureFixture infra)
         Assert.Equal("accepted", (await Env.ViewAssignmentAsync(member, memberParticipation)).GetProperty("state").GetString());
     }
 
+    // FR-1010, FR-214 AC 2: task geometry and instructions leave with the participation, by self check-out and at closure.
+    [Theory]
+    [InlineData("check-out")]
+    [InlineData("close")]
+    public async Task A_checked_out_participant_gets_no_team_assignment_or_search_area(string how)
+    {
+        await using var env = await Env.StartAsync(infra);
+        using var leader = await env.UserAsync(["tl-qualified"]);
+        using var member = await env.UserAsync(["trained"]);
+        var leaderParticipation = await env.JoinAsync(leader);
+        var memberParticipation = await env.JoinAsync(member);
+        var team = await env.TeamAsync(leaderParticipation, memberParticipation);
+        await env.AssignAsync("team", team);
+        Assert.Equal("offered", (await Env.ViewAssignmentAsync(member, memberParticipation)).GetProperty("state").GetString());
+
+        if (how == "check-out")
+        {
+            using var left = await member.PostAsync($"/v1/participations/{memberParticipation:D}/state",
+                Json($$"""{"targetState":"checked-out","expectedVersion":{{await env.VersionAsync(memberParticipation)}}}"""));
+            await ReadAsync(left);
+        }
+        else
+        {
+            using var ic = env.Factory.ClientFor("ic");
+            using var closed = await ic.PostAsync($"/v1/incidents/{env.Incident:D}/close",
+                Json("""{"outcome":"exercise","expectedVersion":1,"override":{"reason":"test"}}"""));
+            await ReadAsync(closed);
+        }
+
+        using var response = await member.GetAsync($"/v1/field/participations/{memberParticipation:D}");
+        var view = await ReadAsync(response);
+        Assert.False(view.TryGetProperty("assignment", out _));
+        Assert.False(view.TryGetProperty("team", out _));
+        Assert.False(view.GetProperty("incident").TryGetProperty("searchArea", out _));
+        Assert.False(view.GetProperty("incident").TryGetProperty("subStatus", out _));
+    }
+
     [Fact]
     public async Task A_released_participant_can_no_longer_answer_and_a_rejection_returns_the_task()
     {
@@ -698,7 +735,7 @@ public sealed class FieldAssignmentTests(InfrastructureFixture infra)
             return (await ReadAsync(response)).GetProperty("assignment");
         }
 
-        private async Task<long> VersionAsync(Guid participation)
+        public async Task<long> VersionAsync(Guid participation)
         {
             using var ic = factory.ClientFor("ic");
             using var snapshot = await ic.GetAsync($"/v1/c2/incidents/{incident:D}/operations-snapshot");

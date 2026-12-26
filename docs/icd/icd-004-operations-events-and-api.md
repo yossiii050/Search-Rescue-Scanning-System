@@ -609,7 +609,7 @@ Processing:
 | Field | Type | Req. | Class | Description |
 |---|---|---|---|---|
 | `participation` | `Participation` | Yes | — | §1.5. |
-| `incident` | `{ incidentId, name, mode, subStatus?, searchArea, searchAreaShape }` | Yes | Pers (name, searchArea), rest Int | As `IncidentSummary` fields. `subStatus`, `searchArea`, and `searchAreaShape` are left out for a `pending-approval` or `checked-out` participation (FR-1002, FR-1010; v0.10). |
+| `incident` | `{ incidentId, name, mode, subStatus?, searchArea, searchAreaShape }` | Yes | Pers (name, searchArea), rest Int | As `IncidentSummary` fields. `subStatus`, `searchArea`, `searchAreaShape`, and also `team` and `assignment`, are left out for a `pending-approval` or `checked-out` participation (FR-1002, FR-1010; v0.10). |
 | `team` | `{ teamId, name, isLeader }` | Optional | Int (name Pers) | The participation's team; `isLeader` when it is the Team Leader. |
 | `assignment` | `{ assignmentId, taskId, taskName, geometry, sweepWidthM, instructions?, state }` | Optional | geometry and instructions Pers, rest Int | The current assignment of the participation or of its team (ADR-0024), for the field map (FR-406 subset). |
 | `fieldDataAvailable` | boolean | Yes | Int | False after an incident-wide disconnect, removal, or block: `incident`, `team`, and `assignment` then hold only what FR-1008 AC 3 allows (`incident.incidentId` and `mode`; no search area, team, or assignment; see rule 10). |
