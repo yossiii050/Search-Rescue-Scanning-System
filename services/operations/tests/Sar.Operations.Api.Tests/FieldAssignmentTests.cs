@@ -188,6 +188,32 @@ public sealed class FieldAssignmentTests(InfrastructureFixture infra)
         Assert.Equal(HttpStatusCode.NotFound, listed.StatusCode);
     }
 
+    [Fact]
+    public async Task A_leader_acts_in_their_own_incident_only_and_not_after_being_replaced()
+    {
+        await using var env = await Env.StartAsync(infra);
+        using var leader = await env.UserAsync(["tl-qualified"]);
+        using var successor = await env.UserAsync(["tl-qualified"]);
+        using var casual = await env.UserAsync([]);
+        var leaderParticipation = await env.JoinAsync(leader);
+        var successorParticipation = await env.JoinAsync(successor);
+        var team = await env.TeamAsync(leaderParticipation, successorParticipation);
+        var path = $"/v1/field/participations/{leaderParticipation:D}/join-requests";
+
+        // A request of another incident is not found, even by its own id (FR-112).
+        await using var elsewhere = await Env.StartAsync(infra);
+        var foreignRequest = await elsewhere.JoinAsync(await elsewhere.UserAsync([]));
+        using (var foreign = await leader.PostAsync($"{path}/{foreignRequest:D}/approve", Json("""{"expectedVersion":1}""")))
+        {
+            Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
+        }
+
+        await env.ReplaceLeaderAsync(team, successorParticipation);
+        var request = await env.JoinAsync(casual);
+        using var replaced = await leader.PostAsync($"{path}/{request:D}/approve", Json("""{"expectedVersion":1}"""));
+        Assert.Equal(HttpStatusCode.NotFound, replaced.StatusCode);
+    }
+
     private static Task<HttpResponseMessage> RespondAsync(HttpClient client, Guid assignmentId, JsonElement view) =>
         client.PostAsync($"/v1/assignments/{assignmentId:D}/response",
             Json($$"""{"accept":true,"expectedVersion":{{view.GetProperty("taskVersion").GetInt64()}}}"""));
@@ -265,6 +291,17 @@ public sealed class FieldAssignmentTests(InfrastructureFixture infra)
             using var released = await ic.PostAsync($"/v1/participations/{participation:D}/release",
                 Json($$"""{"expectedVersion":{{await VersionAsync(participation)}}}"""));
             await ReadAsync(released);
+        }
+
+        public async Task ReplaceLeaderAsync(Guid team, Guid successor)
+        {
+            using var ic = factory.ClientFor("ic");
+            using var snapshot = await ic.GetAsync($"/v1/c2/incidents/{incident:D}/operations-snapshot");
+            var version = (await ReadAsync(snapshot)).GetProperty("teams").EnumerateArray()
+                .Single(t => t.GetProperty("teamId").GetGuid() == team).GetProperty("version").GetInt64();
+            using var appointed = await ic.PutAsync($"/v1/teams/{team:D}/leader",
+                Json($$"""{"participationId":"{{successor}}","replace":true,"expectedVersion":{{version}}}"""));
+            await ReadAsync(appointed);
         }
 
         public async Task AssignAsync(string kind, Guid assignee)
