@@ -32,4 +32,4 @@ Every simulated searcher acknowledges delivery of its downlink after 2 s and the
 
 ## Not measured here
 
-The p95 latencies of NFR-102 and NFR-103 are in `docs/performance/alerts-latency.md`, which holds the method and no numbers until the Compose run exists.
+The p95 latencies of NFR-102 and NFR-103 are in `docs/performance/alerts-latency.md`. The API side of steps 3 to 16 is `npm run e2e:sprint7 -w @sar/e2e`. With the default T2 of 600 s, the Lost contact, Probably battery depleted, and Team without a leader Warnings of steps 10 to 12 appear about 10 minutes after the silence starts, not within the timeline above (OQ-207).

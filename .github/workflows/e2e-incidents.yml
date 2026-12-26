@@ -14,7 +14,7 @@ permissions:
 jobs:
   incidents:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -25,6 +25,10 @@ jobs:
         run: docker compose -f deploy/compose/compose.yaml --profile services up -d --build --wait --wait-timeout 300
       - name: Incident, privacy, and log tests
         run: npm run e2e:incidents -w @sar/e2e
+      # Sprint 7 demo steps 3 to 16 (S7-11). About 12 minutes: steps 10 to 12 wait for T2 (600 s, FR-511).
+      - name: Sprint 7 alerts and priority channel
+        if: success() || failure()
+        run: npm run e2e:sprint7 -w @sar/e2e
       - name: Logs of the services on failure
         if: failure()
         run: docker compose -f deploy/compose/compose.yaml --profile services logs --no-color --tail 300

@@ -1,0 +1,105 @@
+{
+  "startedAt": "2026-12-26T13:18:51.302Z",
+  "finishedAt": "2026-12-26T13:23:39.881Z",
+  "runSeconds": 289,
+  "incidentId": "ab5e84ee-893f-4e0e-9260-87da68551532",
+  "load": {
+    "searchers": 50,
+    "SAMPLING_MS": 2000,
+    "UPLOAD_MS": 5000,
+    "PULL_MS": 5000,
+    "uploads": 2795,
+    "failures": {
+      "upload": 0,
+      "pull": 0,
+      "ack": 0
+    }
+  },
+  "clock": {
+    "offsetMs": 0,
+    "bestRttMs": 1
+  },
+  "nfr102": {
+    "seconds": 119,
+    "sent": 300,
+    "errors": [],
+    "fromReceivedAt": {
+      "count": 300,
+      "p50Ms": 324,
+      "p95Ms": 517,
+      "maxMs": 690
+    },
+    "fromRequestSend": {
+      "count": 300,
+      "p50Ms": 338,
+      "p95Ms": 550,
+      "maxMs": 827
+    }
+  },
+  "nfr103": {
+    "seconds": 140,
+    "broadcasts": 12,
+    "push": {
+      "expected": 600,
+      "missing": 0,
+      "fromCreatedAt": {
+        "count": 600,
+        "p50Ms": 302,
+        "p95Ms": 1205,
+        "maxMs": 1268
+      },
+      "fromC2Request": {
+        "count": 600,
+        "p50Ms": 313,
+        "p95Ms": 1262,
+        "maxMs": 1325
+      }
+    },
+    "batchResponse": {
+      "expected": 600,
+      "missing": 0,
+      "fromCreatedAt": {
+        "count": 600,
+        "p50Ms": 2843,
+        "p95Ms": 5226,
+        "maxMs": 6722
+      },
+      "fromC2Request": {
+        "count": 600,
+        "p50Ms": 2866,
+        "p95Ms": 5271,
+        "maxMs": 6779
+      }
+    },
+    "pull": {
+      "expected": 600,
+      "missing": 0,
+      "fromCreatedAt": {
+        "count": 600,
+        "p50Ms": 3100,
+        "p95Ms": 5268,
+        "maxMs": 6626
+      },
+      "fromC2Request": {
+        "count": 600,
+        "p50Ms": 3132,
+        "p95Ms": 5291,
+        "maxMs": 6684
+      }
+    },
+    "firstOfAnyChannel": {
+      "fromCreatedAt": {
+        "count": 600,
+        "p50Ms": 302,
+        "p95Ms": 1205,
+        "maxMs": 1268
+      },
+      "fromC2Request": {
+        "count": 600,
+        "p50Ms": 313,
+        "p95Ms": 1262,
+        "maxMs": 1325
+      }
+    }
+  }
+}
