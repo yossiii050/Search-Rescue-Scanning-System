@@ -26,6 +26,7 @@ import {
   type FieldGateway,
   type FieldIncident,
   type FieldParticipationView,
+  type InvitableList,
   type JoinDecision,
   type JoinRequestItem,
   type OutcomeReport,
@@ -306,6 +307,31 @@ export class HttpFieldGateway implements FieldGateway {
     await this.call((signal) =>
       this.operations.respondToTeamInvitation(invitationId, body, { signal }),
     );
+  }
+
+  async listInvitable(participationId: string): Promise<InvitableList> {
+    const list = await this.call((signal) =>
+      this.operations.listFieldInvitableParticipants(participationId, { signal }),
+    );
+    return {
+      items: list.items.map((item) => ({
+        participationId: item.participationId,
+        displayName: item.displayName,
+        state: item.state,
+      })),
+      teamVersion: list.teamVersion,
+    };
+  }
+
+  async inviteToTeam(
+    participationId: string,
+    invitation: { readonly participationId: string; readonly expectedVersion: number },
+  ): Promise<void> {
+    const body = {
+      participationId: invitation.participationId,
+      expectedVersion: invitation.expectedVersion,
+    };
+    await this.call((signal) => this.operations.inviteFromField(participationId, body, { signal }));
   }
 
   async listJoinRequests(participationId: string): Promise<{ items: JoinRequestItem[] }> {

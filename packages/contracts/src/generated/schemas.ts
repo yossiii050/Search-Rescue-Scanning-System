@@ -3794,6 +3794,53 @@ export const schemas: object[] = [
           }
         }
       },
+      "FieldInvitableParticipant": {
+        "description": "An approved participant of the incident without a team, whom the Team Leader may invite (FR-310, ICD-004 section 1.22).",
+        "type": "object",
+        "required": [
+          "participationId",
+          "displayName",
+          "state"
+        ],
+        "properties": {
+          "participationId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal"
+          },
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "x-classification": "Personal"
+          },
+          "state": {
+            "$ref": "common.schema.json#/$defs/Code",
+            "x-classification": "Internal"
+          }
+        }
+      },
+      "FieldInvitableList": {
+        "type": "object",
+        "required": [
+          "items",
+          "teamVersion"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/FieldInvitableParticipant"
+            },
+            "x-classification": "Personal"
+          },
+          "teamVersion": {
+            "type": "integer",
+            "x-classification": "Internal",
+            "minimum": 0,
+            "description": "The `expectedVersion` of an invitation (ADR-0015)."
+          }
+        }
+      },
       "FieldRoster": {
         "type": "object",
         "required": [

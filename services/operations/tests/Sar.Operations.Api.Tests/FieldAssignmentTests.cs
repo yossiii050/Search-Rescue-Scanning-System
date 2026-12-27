@@ -3,10 +3,12 @@ using System.Net.Http.Headers;
 using System.Reflection;
 using System.Text;
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Npgsql;
 using Sar.Messaging;
+using Sar.Operations.Alerts;
 using Sar.Testing;
 
 namespace Sar.Operations.Api.Tests;
@@ -295,6 +297,83 @@ public sealed class FieldAssignmentTests(InfrastructureFixture infra)
         var request = await env.JoinAsync(casual);
         using var replaced = await leader.PostAsync($"{path}/{request:D}/approve", Json("""{"expectedVersion":1}"""));
         Assert.Equal(HttpStatusCode.NotFound, replaced.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_leader_invites_a_participant_without_a_team_and_only_the_leader_hears_a_decline()
+    {
+        await using var env = await Env.StartAsync(infra);
+        using var leader = await env.UserAsync(["tl-qualified"]);
+        using var member = await env.UserAsync(["trained"]);
+        using var free = await env.UserAsync(["trained"]);
+        using var casual = await env.UserAsync([]);
+        var leaderParticipation = await env.JoinAsync(leader);
+        var memberParticipation = await env.JoinAsync(member);
+        await env.TeamAsync(leaderParticipation, memberParticipation);
+        var freeParticipation = await env.JoinAsync(free);
+        await env.JoinAsync(casual); // waits for approval, so it cannot be invited
+        var listPath = $"/v1/field/participations/{leaderParticipation:D}/invitable-participants";
+        var invitePath = $"/v1/field/participations/{leaderParticipation:D}/invitations";
+
+        // Only the leader's own participation opens the list.
+        using (var asMember = await member.GetAsync($"/v1/field/participations/{memberParticipation:D}/invitable-participants"))
+        {
+            Assert.Equal(HttpStatusCode.NotFound, asMember.StatusCode);
+        }
+
+        using (var foreign = await member.PostAsync(invitePath, Json($$"""{"participationId":"{{freeParticipation}}","expectedVersion":1}""")))
+        {
+            Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
+        }
+
+        using var listed = await leader.GetAsync(listPath);
+        var list = await ReadAsync(listed);
+        Assert.Equal([freeParticipation], list.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("participationId").GetGuid()).ToList());
+        var version = list.GetProperty("teamVersion").GetInt64();
+
+        using (var invited = await leader.PostAsync(invitePath, Json($$"""{"participationId":"{{freeParticipation}}","expectedVersion":{{version}}}""")))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, invited.StatusCode);
+        }
+
+        using (var stale = await leader.PostAsync(invitePath, Json($$"""{"participationId":"{{freeParticipation}}","expectedVersion":{{version}}}""")))
+        {
+            Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
+        }
+
+        using var after = await leader.GetAsync(listPath);
+        Assert.Empty((await ReadAsync(after)).GetProperty("items").EnumerateArray());
+
+        using var seen = await free.GetAsync($"/v1/field/participations/{freeParticipation:D}");
+        var invitation = (await ReadAsync(seen)).GetProperty("invitations")[0];
+        using (var declined = await free.PostAsync($"/v1/team-invitations/{invitation.GetProperty("invitationId").GetGuid():D}/response",
+            Json($$"""{"accept":false,"expectedVersion":{{invitation.GetProperty("teamVersion").GetInt64()}}}""")))
+        {
+            Assert.True(declined.IsSuccessStatusCode, await declined.Content.ReadAsStringAsync());
+        }
+
+        Assert.Equal(1, await env.NotificationCountAsync(leaderParticipation, "team-invitation-declined"));
+    }
+
+    [Fact]
+    public async Task A_decline_of_an_invitation_from_C2_is_not_told_to_the_leader()
+    {
+        await using var env = await Env.StartAsync(infra);
+        using var leader = await env.UserAsync(["tl-qualified"]);
+        using var member = await env.UserAsync(["trained"]);
+        using var free = await env.UserAsync(["trained"]);
+        var leaderParticipation = await env.JoinAsync(leader);
+        var team = await env.TeamAsync(leaderParticipation, await env.JoinAsync(member));
+        var freeParticipation = await env.JoinAsync(free);
+        await env.InviteByC2Async(team, freeParticipation);
+
+        using var seen = await free.GetAsync($"/v1/field/participations/{freeParticipation:D}");
+        var invitation = (await ReadAsync(seen)).GetProperty("invitations")[0];
+        using var declined = await free.PostAsync($"/v1/team-invitations/{invitation.GetProperty("invitationId").GetGuid():D}/response",
+            Json($$"""{"accept":false,"expectedVersion":{{invitation.GetProperty("teamVersion").GetInt64()}}}"""));
+        Assert.True(declined.IsSuccessStatusCode, await declined.Content.ReadAsStringAsync());
+
+        Assert.Equal(0, await env.NotificationCountAsync(leaderParticipation, "team-invitation-declined"));
     }
 
     [Fact]
@@ -761,6 +840,28 @@ public sealed class FieldAssignmentTests(InfrastructureFixture infra)
         {
             using var response = await user.GetAsync($"/v1/field/participations/{participation:D}");
             return (await ReadAsync(response)).GetProperty("assignment");
+        }
+
+        public async Task InviteByC2Async(Guid team, Guid participation)
+        {
+            using var ic = factory.ClientFor("ic");
+            using var snapshot = await ic.GetAsync($"/v1/c2/incidents/{incident:D}/operations-snapshot");
+            var version = (await ReadAsync(snapshot)).GetProperty("teams").EnumerateArray()
+                .Single(t => t.GetProperty("teamId").GetGuid() == team).GetProperty("version").GetInt64();
+            using var invited = await ic.PostAsync($"/v1/teams/{team:D}/invitations",
+                Json($$"""{"participationId":"{{participation}}","expectedVersion":{{version}}}"""));
+            await ReadAsync(invited);
+        }
+
+        /// <summary>The field notifications of one code queued for a participation.</summary>
+        public async Task<int> NotificationCountAsync(Guid participation, string code)
+        {
+            await using var scope = factory.Services.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<AlertsDbContext>();
+            var messages = await db.DownlinkMessages.AsNoTracking()
+                .Where(m => m.ParticipationId == participation && m.Type == "field-notification")
+                .Select(m => m.MessageJson).ToListAsync();
+            return messages.Count(json => json.Contains($"\"code\":\"{code}\"", StringComparison.Ordinal) || json.Contains($"\"code\": \"{code}\"", StringComparison.Ordinal));
         }
 
         public async Task<long> VersionAsync(Guid participation)

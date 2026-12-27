@@ -47,6 +47,9 @@ internal sealed class TeamInvitationRecord
 
     public string InvitedBy { get; set; } = string.Empty;
 
+    /// <summary>The inviting participation when a Team Leader invited; only that one is told of a decline (ICD-004 section 1.20).</summary>
+    public Guid? InvitedByParticipationId { get; set; }
+
     public DateTimeOffset InvitedAt { get; set; }
 }
 

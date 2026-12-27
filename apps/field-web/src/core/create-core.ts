@@ -1,4 +1,4 @@
-import type { JoinRequestItem, RosterMember } from './gateway/field-gateway';
+import type { InvitableParticipant, JoinRequestItem, RosterMember } from './gateway/field-gateway';
 import { mayAnswerAssignment } from './assignment';
 import type { DownlinkConfig, PriorityEvent } from '@sar/contracts';
 import { type ClockSkewMonitor, createClockSkewMonitor } from './clock-skew';
@@ -1115,6 +1115,32 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     }
   }
 
+  async function listInvitable() {
+    const id = ledParticipationId();
+    if (!id) return undefined;
+    try {
+      const list = await gateway.listInvitable(id);
+      onReachability(true, null);
+      return list;
+    } catch (error) {
+      onReachability(error instanceof GatewayError, reasonCodeOf(error));
+      return undefined;
+    }
+  }
+
+  async function inviteToTeam(invitee: string, teamVersion: number): Promise<CommandResult> {
+    const id = ledParticipationId();
+    if (!id) return fail('command.not-allowed');
+    try {
+      await gateway.inviteToTeam(id, { participationId: invitee, expectedVersion: teamVersion });
+      onReachability(true, null);
+      return ok;
+    } catch (error) {
+      onReachability(error instanceof GatewayError, reasonCodeOf(error));
+      return fail(reasonCodeOf(error));
+    }
+  }
+
   async function getRoster() {
     const id = ledParticipationId();
     if (!id) return undefined;
@@ -1494,6 +1520,8 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     reportOutcome,
     respondToInvitation,
     listJoinRequests,
+    listInvitable,
+    inviteToTeam,
     getRoster,
     distributeTask,
     decideJoinRequest,
@@ -1674,6 +1702,9 @@ export function createCore(options: CreateCoreOptions): FieldCore {
         const fired = loopback.trigger(eventId);
         if (fired) scheduleSync(0);
         return fired;
+      },
+      setInvitable(participants: readonly InvitableParticipant[]) {
+        loopback.setInvitable(participants);
       },
       setRoster(members: readonly RosterMember[]) {
         loopback.setRoster(members);

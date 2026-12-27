@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Version | Draft v0.12 (Sprint 12: §1.10, §1.21, §1.22, accepted by delegation) |
-| Date | 2026-12-26 |
+| Version | Draft v0.13 (Sprint 12: §1.10, §1.15, §1.20, §1.21, §1.22, accepted by delegation) |
+| Date | 2026-12-27 |
 | Provider | `operations` |
 | Consumers | Bus events: `telemetry`, `coverage`, `realtime-gateway`, `subject-vault` (v0.4). API: C2 web (v0.4), `realtime-gateway` (incident lookup, v0.4), `simulator`, demo tooling, later the mobile app (through the edge gateway) |
 | Spec | `contracts/openapi/operations.v1.yaml` (API, extends the existing snapshot spec); `contracts/asyncapi/bus-operations.v1.yaml` (events, new); shared schemas in `contracts/schemas/` |
@@ -656,6 +656,15 @@ Additive. It replaces rule 7 of §1.21 for FR-305 AC 4 and FR-404; distribution 
 Errors of the two commands: `404 participation.not-found` (unknown or another incident), `409 concurrency.version-conflict`, `422 participation.not-pending`. The capability `participants.approve` is held here by the appointment, for the leader's own team only (FR-112, ADR-0013 rule 3): `operations` checks the leadership when the request arrives, so it ends with the appointment or the participation.
 
 ---
+
+**Invitations by the Team Leader (FR-310; v0.13, accepted by delegation, 2026-12-27).** The path participation is the caller's own and leads a team, else `404 participation.not-found`; `teams.invite` is held by the appointment, for that team only.
+
+| Method and path (under `/v1/field/participations/{participationId}`) | Result |
+|---|---|
+| `GET /invitable-participants` | `200 { items: [{ participationId, displayName, state }], teamVersion }`: the approved participants of the incident who are in no team and have no pending invitation from this team, by name. `teamVersion` is the `expectedVersion` of an invitation. |
+| `POST /invitations` `{ participationId, expectedVersion }` | `204`: the invitation of §1.15, recording the leader as the inviter. |
+
+Errors of the invitation are those of §1.15 (`409 concurrency.version-conflict`, `409 team.invitation-pending`, `422 team.member-of-other-team`, `422 participation.terminal`, `422 participation.not-approved`). Participants of other teams are not listed (ADR-0028); the list carries names and states only, no position.
 
 **Distribution of the team's task (FR-405, ADR-0029).** `PUT /v1/field/participations/{participationId}/task-distribution` with `assignmentId`, `participationId` (a member other than the leader), `onTask` and `expectedVersion` (the task version): 204. The path participation is the caller's own and leads the team (else 404 `participation.not-found`); the assignment is that team's (else 404 `assignment.not-found`) and accepted (else 422 `assignment.not-accepted`); the member is a current one (else 422 `assignment.assignee-invalid`); a changed task gives 409. A member whose state changes, also when the team gets its task back under ADR-0029 rules 2 and 4, is sent `task-part-assigned` or `task-part-removed` (`field-notification`), and the change is logged as `assignment-distributed`. The roster items carry `taskId`, and the field view shows the accepted team task only to the leader and the members on it.
 

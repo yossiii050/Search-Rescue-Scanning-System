@@ -2709,6 +2709,84 @@ paths:
             application/problem+json:
               schema:
                 $ref: ../schemas/common.schema.json#/$defs/Problem
+  /v1/field/participations/{participationId}/invitable-participants:
+    get:
+      tags: [Participations]
+      operationId: listFieldInvitableParticipants
+      summary: Participants without a team, for the Team Leader
+      description: The path participation must be the caller's own and lead a team (ICD-004 section 1.22).
+      parameters:
+        - name: participationId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+      responses:
+        '200':
+          description: Approved participants without a team or a pending invitation of this team, by name.
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/operations.schema.json#/$defs/FieldInvitableList
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: participation.not-found
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+  /v1/field/participations/{participationId}/invitations:
+    post:
+      tags: [Participations]
+      operationId: inviteFromField
+      summary: Invite a participant to the leader team
+      description: The path participation must be the caller's own and lead a team (ICD-004 section 1.22).
+      parameters:
+        - name: participationId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/operations.schema.json#/$defs/InviteToTeamRequest
+      responses:
+        '204':
+          description: Invited.
+        '400':
+          description: schema.invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: participation.not-found
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '409':
+          description: concurrency.version-conflict or team.invitation-pending
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '422':
+          description: The participant cannot be invited.
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
   /v1/field/participations/{participationId}/join-requests:
     get:
       tags: [Participations]

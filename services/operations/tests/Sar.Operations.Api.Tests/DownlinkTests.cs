@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Sar.Contracts;
 using Sar.Operations.Alerts;
 using Sar.Operations.Alerts.Contracts;
+using Sar.Operations.Participation.Contracts;
 using Sar.Testing;
 using EventEnvelope = Sar.Messaging.EventEnvelope;
 using ParticipationModel = Sar.Contracts.Participation;
@@ -221,8 +222,14 @@ public sealed class DownlinkTests(InfrastructureFixture infra)
         var team = await AppointAsync(env, await NewTeamAsync(env, "Alpha"), leader);
         var other = await NewTeamAsync(env, "Bravo");
 
-        // FR-310 AC 1 and AC 3.
-        team = await ReadAsync<Team>(await env.Ic.PostAsync(Url($"/v1/teams/{team.TeamId}/invitations"), Body($$"""{"participationId":"{{invitee.ParticipationId}}","expectedVersion":{{team.Version}}}""")));
+        // FR-310 AC 1 and AC 3: the Team Leader is the inviter, so the decline is told to them (ICD-004 section 1.20).
+        await using (var scope = env.Factory.Services.CreateAsyncScope())
+        {
+            var teams = scope.ServiceProvider.GetRequiredService<ITeamService>();
+            var sent = await teams.InviteAsync(team.TeamId, new InviteToTeamRequest { ParticipationId = invitee.ParticipationId, ExpectedVersion = team.Version }, "leader", CancellationToken.None, leader.ParticipationId);
+            team = sent.Team!;
+        }
+
         var invitation = team.Invitations.Single();
         var invited = Assert.Single(await NotificationsAsync(env, invitee.ParticipationId, FieldNotificationCodes.TeamInvitation));
         Assert.Equal((team.TeamId, invitation.InvitationId), (invited.Payload.GetProperty("refs").GetProperty("teamId").GetGuid(), invited.Payload.GetProperty("refs").GetProperty("invitationId").GetGuid()));

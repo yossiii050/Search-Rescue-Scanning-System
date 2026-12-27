@@ -230,6 +230,10 @@ namespace Sar.Operations.Participation.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("invited_by");
 
+                    b.Property<Guid?>("InvitedByParticipationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("invited_by_participation_id");
+
                     b.Property<Guid>("ParticipationId")
                         .HasColumnType("uuid")
                         .HasColumnName("participation_id");

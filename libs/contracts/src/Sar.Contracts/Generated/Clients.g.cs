@@ -977,6 +977,30 @@ public sealed class OperationsClient(HttpClient http)
     }
 
     /// <summary>
+    /// Participants without a team, for the Team Leader (GET /v1/field/participations/{participationId}/invitable-participants).
+    /// </summary>
+    public async Task<FieldInvitableList> ListFieldInvitableParticipantsAsync(Guid participationId, CancellationToken cancellationToken = default)
+    {
+        var uri = $"/v1/field/participations/{Uri.EscapeDataString(participationId.ToString()!)}/invitable-participants";
+        using var message = new HttpRequestMessage(HttpMethod.Get, new Uri(uri, UriKind.Relative));
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+        return (await response.Content.ReadFromJsonAsync<FieldInvitableList>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    /// <summary>
+    /// Invite a participant to the leader team (POST /v1/field/participations/{participationId}/invitations).
+    /// </summary>
+    public async Task InviteFromFieldAsync(Guid participationId, InviteToTeamRequest request, CancellationToken cancellationToken = default)
+    {
+        var uri = $"/v1/field/participations/{Uri.EscapeDataString(participationId.ToString()!)}/invitations";
+        using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(uri, UriKind.Relative));
+        message.Content = JsonContent.Create(request, options: ContractJson.Options);
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
     /// Pending Casual join requests, for the Team Leader (GET /v1/field/participations/{participationId}/join-requests).
     /// </summary>
     public async Task<FieldJoinRequestList> ListFieldJoinRequestsAsync(Guid participationId, CancellationToken cancellationToken = default)

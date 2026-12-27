@@ -1,4 +1,9 @@
-import type { JoinRequestItem, RosterMember } from './gateway/field-gateway';
+import type {
+  InvitableList,
+  InvitableParticipant,
+  JoinRequestItem,
+  RosterMember,
+} from './gateway/field-gateway';
 import type {
   CollectionMode,
   CollectionState,
@@ -405,6 +410,8 @@ export interface DevControls {
   rejectJoin(): void;
   /** A team invites the own participation. */
   invite(teamName: string): void;
+  /** Sets who the leader of the led team may invite. */
+  setInvitable(participants: readonly InvitableParticipant[]): void;
   /** Sets what the roster of the led team returns. */
   setRoster(members: readonly RosterMember[]): void;
   /** Runs the core clock faster (1 = real time). */
@@ -461,6 +468,9 @@ export interface FieldCore {
   ): Promise<CommandResult>;
   /** The pending Casual join requests of the led team (FR-316 AC 2); `undefined` when they cannot be read. */
   listJoinRequests(): Promise<readonly JoinRequestItem[] | undefined>;
+  /** Participants without a team whom the leader may invite (FR-310); `undefined` when they cannot be read. */
+  listInvitable(): Promise<InvitableList | undefined>;
+  inviteToTeam(participationId: string, teamVersion: number): Promise<CommandResult>;
   /** The members of the led team (FR-316); `undefined` when they cannot be read. */
   getRoster(): Promise<readonly RosterMember[] | undefined>;
   /** Puts a member on the team's accepted task or leaves them off (FR-405). */

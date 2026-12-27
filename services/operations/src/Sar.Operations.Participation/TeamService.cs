@@ -230,7 +230,7 @@ internal sealed class TeamService(ParticipationDbContext db, IIncidentDirectory 
         return TeamResult.Ok(ToTeam(team, await InvitationsOfAsync(team.Id, cancellationToken).ConfigureAwait(false)));
     }
 
-    public async Task<TeamResult> InviteAsync(Guid teamId, InviteToTeamRequest request, string actor, CancellationToken cancellationToken)
+    public async Task<TeamResult> InviteAsync(Guid teamId, InviteToTeamRequest request, string actor, CancellationToken cancellationToken, Guid? inviterParticipationId = null)
     {
         ArgumentNullException.ThrowIfNull(request);
         var (team, rejection) = await LoadTeamAsync(teamId, request.ExpectedVersion, cancellationToken).ConfigureAwait(false);
@@ -266,7 +266,7 @@ internal sealed class TeamService(ParticipationDbContext db, IIncidentDirectory 
         }
 
         var now = Truncate(time.GetUtcNow());
-        var invitation = new TeamInvitationRecord { Id = Guid.NewGuid(), TeamId = team.Id, IncidentId = team.IncidentId, ParticipationId = participation.Id, InvitedBy = actor, InvitedAt = now };
+        var invitation = new TeamInvitationRecord { Id = Guid.NewGuid(), TeamId = team.Id, IncidentId = team.IncidentId, ParticipationId = participation.Id, InvitedBy = actor, InvitedByParticipationId = inviterParticipationId, InvitedAt = now };
         db.TeamInvitations.Add(invitation);
         Touch(team, actor, now);
         db.PendingNotifications.Add(new FieldNotification(team.IncidentId, participation.Id, FieldNotificationCodes.TeamInvitation, TeamId: team.Id, InvitationId: invitation.Id)); // FR-310 AC 1
@@ -311,9 +311,9 @@ internal sealed class TeamService(ParticipationDbContext db, IIncidentDirectory 
 
         db.TeamInvitations.Remove(invitation);
         Touch(team, actor, now);
-        if (!request.Accept && team.LeaderParticipationId is { } inviter && inviter != participation.Id)
+        if (!request.Accept && invitation.InvitedByParticipationId is { } inviter && inviter != participation.Id)
         {
-            // FR-310 AC 3. The inviting participation is not recorded (InvitedBy is an actor id), so the team's leader is told (OQ-056).
+            // FR-310 AC 3, ICD-004 section 1.20: the inviting Team Leader, when the inviter was one; C2 has its alert.
             db.PendingNotifications.Add(new FieldNotification(team.IncidentId, inviter, FieldNotificationCodes.TeamInvitationDeclined, TeamId: team.Id, InvitationId: invitationId));
         }
 
@@ -352,6 +352,24 @@ internal sealed class TeamService(ParticipationDbContext db, IIncidentDirectory 
             FROM participation.member_heard
             WHERE participation_id = {participationId} AND lat IS NOT NULL
             """).ToListAsync(cancellationToken).ConfigureAwait(false)).SingleOrDefault();
+
+    public async Task<FieldInvitableList?> ListInvitableAsync(Guid teamId, CancellationToken cancellationToken)
+    {
+        var team = await db.Teams.AsNoTracking().SingleOrDefaultAsync(t => t.Id == teamId, cancellationToken).ConfigureAwait(false);
+        if (team is null)
+        {
+            return null;
+        }
+
+        string[] invitable = [ParticipationStates.AwaitingTeam, ParticipationStates.Joined, ParticipationStates.Scanning, ParticipationStates.Paused];
+        var invited = db.TeamInvitations.Where(i => i.TeamId == teamId).Select(i => i.ParticipationId);
+        var items = await db.Participations.AsNoTracking()
+            .Where(p => p.IncidentId == team.IncidentId && p.TeamId == null && invitable.Contains(p.State) && !invited.Contains(p.Id))
+            .OrderBy(p => p.DisplayName).ThenBy(p => p.Id)
+            .Select(p => new FieldInvitableParticipant { ParticipationId = p.Id, DisplayName = p.DisplayName, State = p.State })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        return new FieldInvitableList { Items = items, TeamVersion = team.Version };
+    }
 
     public async Task<IReadOnlyList<FieldJoinRequest>> ListJoinRequestsAsync(Guid incidentId, CancellationToken cancellationToken) =>
         await db.Participations.AsNoTracking()
