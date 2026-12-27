@@ -76,6 +76,17 @@ describe('sign out (FR-103)', () => {
     expect(core.stores.session.getSnapshot().status).toBe('signed-in');
   });
 
+  // The field screen covers the header (#421): its sheet holds the one Sign out and the language switch.
+  it('is offered in the sheet of the field screen, once', async () => {
+    const core = await joinedCore();
+    renderApp({ route: '/field', core });
+    await screen.findByRole('button', button);
+    // One of each: the covered header is not rendered, and the sheet holds both.
+    expect(screen.getAllByRole('button', button)).toHaveLength(1);
+    expect(screen.getAllByRole('combobox')).toHaveLength(1);
+    expect(screen.queryByRole('banner')).toBeNull();
+  });
+
   // A read that answers 401 expires the session; the tokens are still on the phone.
   it('ends a session that already expired', async () => {
     const fixture = demoFixture();

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fieldCodeKey } from '../core';
 import { useCore, useParticipation, useSession } from '../core/react';
@@ -16,6 +16,13 @@ export function SignOut() {
   const { phase } = useParticipation();
   // The refusal is shown while the state that caused it lasts.
   const [refused, setRefused] = useState<{ reasonCode: string; phase: string }>();
+  const notice = useRef<HTMLDivElement>(null);
+
+  // In the sheet of the field screen the button is the last row: bring the refusal into view.
+  useEffect(() => {
+    // jsdom has no layout, hence the optional call.
+    if (refused) notice.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [refused]);
 
   if (refused && refused.phase !== phase) setRefused(undefined);
 
@@ -33,9 +40,11 @@ export function SignOut() {
         {t('field-ui:signIn.signOut')}
       </Button>
       {refused ? (
-        <Toast tone="warn" icon={IconAlertTriangle} className={styles.notice}>
-          {t(fieldCodeKey('reasonCode', refused.reasonCode))}
-        </Toast>
+        <div ref={notice} className={styles.notice}>
+          <Toast tone="warn" icon={IconAlertTriangle}>
+            {t(fieldCodeKey('reasonCode', refused.reasonCode))}
+          </Toast>
+        </div>
       ) : null}
     </>
   );
