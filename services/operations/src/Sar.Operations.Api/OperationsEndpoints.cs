@@ -115,9 +115,9 @@ internal static partial class OperationsEndpoints
                 .ToList();
             var open = alertsOpen.ToLookup(a => a.Type, a => a.ParticipationId!.Value);
             var distressed = open["sos"].ToHashSet();
-            var batteryRaisedAt = alertsOpen.Where(a => a.Type == "battery-critical")
+            var batteryCrossedAt = alertsOpen.Where(a => a.Type == "battery-critical")
                 .GroupBy(a => a.ParticipationId!.Value)
-                .ToDictionary(g => g.Key, g => g.Max(a => a.RaisedAt));
+                .ToDictionary(g => g.Key, g => g.Max(CrossedAt));
             var criticalBatteryPct = (await incidents.FindAsync(led.IncidentId, ct).ConfigureAwait(false))?.Settings.CriticalBatteryPct;
             return Results.Json(
                 new FieldRoster
@@ -132,7 +132,7 @@ internal static partial class OperationsEndpoints
                         // The same rule that ends the Battery critical state in telemetry: charging, or a level above the critical one, in a report
                         // newer than the event (FR-511 AC 3). Without such a report, and for a device that reports no level, the open alert decides:
                         // no report flows while paused.
-                        BatteryCritical = IsBatteryCritical(m, batteryRaisedAt.TryGetValue(m.ParticipationId, out var raisedAt) ? raisedAt : null, (int?)criticalBatteryPct),
+                        BatteryCritical = IsBatteryCritical(m, batteryCrossedAt.TryGetValue(m.ParticipationId, out var crossedAt) ? crossedAt : null, (int?)criticalBatteryPct),
                         LowAccuracy = m.LowAccuracy,
                         Position = m is { Lat: { } lat, Lon: { } lon, HorizontalAccuracyM: { } accuracy } ? new PriorityPosition { Lat = lat, Lon = lon, HorizontalAccuracyM = accuracy } : null,
                         PositionTime = m.PositionTime,
@@ -260,15 +260,19 @@ internal static partial class OperationsEndpoints
         return endpoints;
     }
 
-    /// <summary>The Battery critical overlay of the roster (FR-316, OQ-212). <paramref name="raisedAt"/> is that of the member's open alert.</summary>
-    private static bool IsBatteryCritical(RosterEntry member, DateTimeOffset? raisedAt, int? criticalBatteryPct)
+    /// <summary>When the battery crossed the level, on the device's clock; an alert raised before that time was kept has only the server's.</summary>
+    private static DateTimeOffset CrossedAt(Alert alert) =>
+        alert.Data.ValueKind == JsonValueKind.Object && alert.Data.TryGetProperty("deviceTime", out var value) && value.TryGetDateTimeOffset(out var at) ? at : alert.RaisedAt;
+
+    /// <summary>The Battery critical overlay of the roster (FR-316, OQ-212). <paramref name="crossedAt"/> is that of the member's open alert.</summary>
+    private static bool IsBatteryCritical(RosterEntry member, DateTimeOffset? crossedAt, int? criticalBatteryPct)
     {
-        if (raisedAt is { } raised && (member.PositionTime is not { } reported || reported <= raised))
+        if (crossedAt is { } crossed && (member.PositionTime is not { } reported || reported <= crossed))
         {
             return true;
         }
 
-        return member.IsCharging != true && (member.BatteryPct is { } level ? level <= criticalBatteryPct : raisedAt is not null);
+        return member.IsCharging != true && (member.BatteryPct is { } level ? level <= criticalBatteryPct : crossedAt is not null);
     }
 
     private static async Task<IResult> GetLogAsync(Guid incidentId, HttpContext http, IEventLogService log, CancellationToken cancellationToken)

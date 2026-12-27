@@ -278,7 +278,9 @@ internal sealed class TelemetryAlertsProcessor(
                 await engine.RaiseAsync(Raise(AlertTypes.SubjectFound, reportText: TextOf(payload)), cancellationToken).ConfigureAwait(false);
                 break;
             case "battery-critical":
-                await engine.RaiseAsync(Raise(AlertTypes.BatteryCritical, alertData: data.BatteryPct is { } level ? new { batteryPct = level } : null), cancellationToken).ConfigureAwait(false);
+                // The device time of the event: reports are compared with it, on the same clock (FR-316).
+                object crossing = data.BatteryPct is { } level ? new { batteryPct = level, deviceTime = data.DeviceTime } : new { deviceTime = data.DeviceTime };
+                await engine.RaiseAsync(Raise(AlertTypes.BatteryCritical, alertData: crossing), cancellationToken).ConfigureAwait(false);
                 break;
             case "false-alarm-cancel" when payload is { } cancel && cancel.TryGetProperty("cancelsEventId", out var id) && id.TryGetGuid(out var cancelsEventId):
                 // FR-807 AC 2: only the sender's own alert resolves; the sender's In distress clears with it (FR-808 AC 1).
