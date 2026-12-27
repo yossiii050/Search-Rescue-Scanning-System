@@ -510,10 +510,13 @@ public sealed class FieldAssignmentTests(InfrastructureFixture infra)
         var teamTask = await LeaveOffAsync(env, team, leader, leaderParticipation, leftOffParticipation);
         var (ownUser, ownParticipation) = who == "leader-on-own-work" ? (leader, leaderParticipation) : (busy, busyParticipation);
         var ownTask = await OwnWorkAsync(env, ownUser, ownParticipation);
+        await env.StartScanAsync(leftOff, leftOffParticipation);
+        Assert.Equal("accepted", await env.TaskStateAsync(teamTask));
 
         await env.MoveAsync(leaderParticipation, null);
 
         Assert.Equal(teamTask, await env.TaskOfAsync(leftOffParticipation)); // ADR-0029 rule 4
+        Assert.Equal("in-progress", await env.TaskStateAsync(teamTask)); // FR-407 AC 1
         Assert.Equal(ownTask, await env.TaskOfAsync(ownParticipation)); // rule 6: own work is not replaced
     }
 
@@ -735,6 +738,20 @@ public sealed class FieldAssignmentTests(InfrastructureFixture infra)
             var record = (await ReadAsync(response)).GetProperty("participants").EnumerateArray()
                 .Single(p => p.GetProperty("participationId").GetGuid() == participation);
             return record.TryGetProperty("taskId", out var task) && task.ValueKind != JsonValueKind.Null ? task.GetGuid() : null;
+        }
+
+        public async Task StartScanAsync(HttpClient user, Guid participation)
+        {
+            using var started = await user.PostAsync($"/v1/participations/{participation:D}/state",
+                Json($$"""{"targetState":"scanning","expectedVersion":{{await VersionAsync(participation)}}}"""));
+            await ReadAsync(started);
+        }
+
+        public async Task<string?> TaskStateAsync(Guid taskId)
+        {
+            using var response = await SnapshotAsync();
+            return (await ReadAsync(response)).GetProperty("tasks").EnumerateArray()
+                .Single(t => t.GetProperty("taskId").GetGuid() == taskId).GetProperty("state").GetString();
         }
 
         public async Task AssignExistingAsync(Guid taskId, string kind, Guid assignee)
