@@ -83,8 +83,12 @@ export interface CheckOutSummary {
   /** The incident's mode at check-out, so the summary stays marked (FR-217). */
   readonly incidentMode: string | undefined;
   readonly participationId: string;
-  /** `request-cancelled` when the participation was still waiting for approval or a team (FR-317 AC 1). */
-  readonly kind: 'checked-out' | 'request-cancelled';
+  /**
+   * `request-cancelled` when the participation was still waiting for approval or a team (FR-317 AC 1);
+   * `ended-by-command` for a release or an incident closure (FR-318 AC 1, FR-214 AC 2), and `request-closed` when
+   * that happened to a request that was still waiting.
+   */
+  readonly kind: 'checked-out' | 'request-cancelled' | 'ended-by-command' | 'request-closed';
   readonly taskOutcome: TaskOutcome | null;
   readonly requestedAt: string;
   readonly confirmedAt: string;
