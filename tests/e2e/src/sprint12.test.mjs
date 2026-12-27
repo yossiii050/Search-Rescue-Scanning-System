@@ -38,7 +38,6 @@ async function createUser(role, label) {
   const token = await waitingOutSignInLimit(() => user.token());
   return {
     ...user,
-    displayName: `${label} ${user.username.slice(label.length + 1)}`,
     token,
     call: (method, path, body) => apiAs(token, method, path, body),
   };
@@ -201,6 +200,26 @@ async function assertSees(user, tier, what) {
   assert.equal(await photoStatusAs(user), 200, `${what}: photo`);
 }
 
+async function taskState(taskId) {
+  return (await snapshot()).tasks.find((task) => task.taskId === taskId).state;
+}
+
+/** C2 has an alert of this type about this participant or team (ICD-004 section 1.18). Info alerts are stored resolved. */
+async function alertRaised(type, about) {
+  await waitFor(
+    `the ${type} alert`,
+    async () => {
+      const page = await c2.call('GET', `/v1/incidents/${incidentId}/alerts?state=all&limit=200`);
+      ok(page, 200, 'alerts');
+      return page.data.items.some(
+        (a) => a.type === type && Object.entries(about).every(([key, value]) => a[key] === value),
+      );
+    },
+    30_000,
+    500,
+  );
+}
+
 before(async () => {
   c2 = await createUser('incident-commander', 'e2e12-c2');
   leader = await createUser(null, 'e2e12-leader');
@@ -227,6 +246,14 @@ before(async () => {
   });
   ok(opened, 201, 'open incident');
   incidentId = opened.data.incidentId;
+  ok(
+    await c2.call('PUT', `/v1/incidents/${incidentId}/search-area`, {
+      shape: { type: 'circle', radiusM: 500 },
+      expectedVersion: opened.data.version,
+    }),
+    200,
+    'set the search area',
+  );
 
   const subject = await c2.call('POST', `/v1/incidents/${incidentId}/subjects`, {
     requestId: randomUUID(),
@@ -263,6 +290,7 @@ describe('Sprint 12: the searcher from the field', () => {
     for (const user of [leader, member, casual]) await join(user);
     await assertSees(leader, 'extended', 'team-leader qualified, joined');
     await assertSees(member, 'extended', 'trained, joined');
+    assert.equal('searchArea' in (await viewOf(member)).incident, true, 'joined: the search area');
     await assertSees(casual, null, 'pending approval');
     assert.equal('searchArea' in (await viewOf(casual)).incident, false, 'pending: no search area');
 
@@ -282,27 +310,48 @@ describe('Sprint 12: the searcher from the field', () => {
     await moveToTeam(member, alphaId);
     await appointLeader(alphaId, leader);
 
-    const team = (await snapshot()).teams.find((t) => t.teamId === alphaId);
+    const invite = async () => {
+      const team = (await snapshot()).teams.find((t) => t.teamId === alphaId);
+      ok(
+        await c2.call('POST', `/v1/teams/${alphaId}/invitations`, {
+          participationId: casual.participationId,
+          expectedVersion: team.version,
+        }),
+        200,
+        'invite',
+      );
+      const [invitation] = (await viewOf(casual)).invitations;
+      assert.equal(invitation.teamName, 'Alpha');
+      return {
+        path: `/v1/team-invitations/${invitation.invitationId}/response`,
+        expectedVersion: invitation.teamVersion,
+      };
+    };
+
+    const first = await invite();
     ok(
-      await c2.call('POST', `/v1/teams/${alphaId}/invitations`, {
-        participationId: casual.participationId,
-        expectedVersion: team.version,
+      await casual.call('POST', first.path, {
+        accept: false,
+        expectedVersion: first.expectedVersion,
       }),
       200,
-      'invite',
+      'decline',
     );
-    const [invitation] = (await viewOf(casual)).invitations;
-    assert.equal(invitation.teamName, 'Alpha');
-    const answer = { accept: true, expectedVersion: invitation.teamVersion };
-    const path = `/v1/team-invitations/${invitation.invitationId}/response`;
+    assert.equal((await viewOf(casual)).invitations, undefined);
+    await alertRaised('team-invitation-declined', {
+      participationId: casual.participationId,
+      teamId: alphaId,
+    }); // FR-310 AC 3
 
+    const second = await invite();
+    const answer = { accept: true, expectedVersion: second.expectedVersion };
     refused(
-      await member.call('POST', path, answer),
+      await member.call('POST', second.path, answer),
       403,
       'auth.capability-missing',
       'another user',
     );
-    ok(await casual.call('POST', path, answer), 200, 'accept');
+    ok(await casual.call('POST', second.path, answer), 200, 'accept');
 
     const view = await viewOf(casual);
     assert.deepEqual(
@@ -332,9 +381,14 @@ describe('Sprint 12: the searcher from the field', () => {
       'team task report',
     );
     assert.equal((await viewOf(leader)).assignment, undefined);
+    assert.equal(await taskState(teamTask.taskId), 'reported'); // FR-407 AC 2
+    await alertRaised('task-outcome-reported', { taskId: teamTask.taskId, teamId: alphaId }); // FR-408 AC 3
 
     // The team task over, the member gets one of their own.
-    await offerTask('Alpha gully', { kind: 'participation', id: member.participationId });
+    const gully = await offerTask('Alpha gully', {
+      kind: 'participation',
+      id: member.participationId,
+    });
     const own = await waitFor(
       'the offer of the member',
       async () => (await viewOf(member)).assignment,
@@ -349,15 +403,50 @@ describe('Sprint 12: the searcher from the field', () => {
     const roster = await leader.call('GET', `${fieldPath(leader)}/roster`);
     ok(roster, 200, 'roster');
     const entry = roster.data.items.find((m) => m.participationId === member.participationId);
+    const forMember = `/v1/assignments/${entry.assignment.assignmentId}/outcome`;
+    const partial = {
+      outcome: 'partially-completed',
+      expectedVersion: entry.assignment.taskVersion,
+    };
+    refused(
+      await leader.call('POST', forMember, partial),
+      422,
+      'assignment.outcome-reason-required',
+      'no reason', // FR-408 AC 1
+    );
     ok(
-      await leader.call('POST', `/v1/assignments/${entry.assignment.assignmentId}/outcome`, {
-        outcome: 'partially-completed',
-        reason: 'The gully is flooded',
-        expectedVersion: entry.assignment.taskVersion,
-      }),
+      await leader.call('POST', forMember, { ...partial, reason: 'The gully is flooded' }),
       200,
       'report for the member',
     );
+    assert.equal(await taskState(gully.taskId), 'reported');
+
+    // An individual assignee reports their own task (FR-408).
+    await offerTask('Alpha spur', { kind: 'participation', id: member.participationId });
+    const next = await waitFor(
+      'the next offer of the member',
+      async () => (await viewOf(member)).assignment,
+      30_000,
+      500,
+    );
+    ok(
+      await answerAs(member, next.assignmentId, {
+        accept: true,
+        expectedVersion: next.taskVersion,
+      }),
+      200,
+      'the member accepts again',
+    );
+    const own2 = (await viewOf(member)).assignment;
+    ok(
+      await member.call('POST', `/v1/assignments/${own2.assignmentId}/outcome`, {
+        outcome: 'completed',
+        expectedVersion: own2.taskVersion,
+      }),
+      200,
+      'the member reports their own task',
+    );
+    assert.equal((await viewOf(member)).assignment, undefined);
   });
 
   it('FR-1010: check-out ends the access to subject data', async () => {
