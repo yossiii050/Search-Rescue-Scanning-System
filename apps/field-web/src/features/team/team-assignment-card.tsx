@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { fieldCodeKey, type ParticipationView } from '../../core';
 import { Card, Icon, IconAlertTriangle, IconCheck } from '../../ui';
-import { AssignmentAnswer } from '../assignment';
+import { AssignmentAnswer, OwnOutcomeReport } from '../assignment';
 import styles from './team.module.css';
 
 type TeamAssignment = NonNullable<ParticipationView['assignment']>;
@@ -64,6 +64,8 @@ export function TeamAssignmentCard({ assignment }: { assignment: TeamAssignment 
         ) : null}
 
         <AssignmentAnswer />
+
+        <OwnOutcomeReport />
 
         <p className={styles.assignmentNote}>{t('field-ui:team.assignment.allMembers')}</p>
       </div>

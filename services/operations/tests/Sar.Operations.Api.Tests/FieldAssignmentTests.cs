@@ -111,6 +111,34 @@ public sealed class FieldAssignmentTests(InfrastructureFixture infra)
         Assert.False(view.GetProperty("incident").TryGetProperty("subStatus", out _));
     }
 
+    // FR-408: the leader reports for a member with what the roster carries.
+    [Fact]
+    public async Task The_leader_reports_the_outcome_of_a_members_own_assignment_from_the_roster()
+    {
+        await using var env = await Env.StartAsync(infra);
+        using var leader = await env.UserAsync(["tl-qualified"]);
+        using var member = await env.UserAsync(["trained"]);
+        var leaderParticipation = await env.JoinAsync(leader);
+        var memberParticipation = await env.JoinAsync(member);
+        await env.TeamAsync(leaderParticipation, memberParticipation);
+        await env.AssignAsync("participation", memberParticipation);
+        var offered = await Env.ViewAssignmentAsync(member, memberParticipation);
+        using (var accepted = await RespondAsync(member, offered.GetProperty("assignmentId").GetGuid(), offered))
+        {
+            Assert.True(accepted.IsSuccessStatusCode, await accepted.Content.ReadAsStringAsync());
+        }
+
+        var path = $"/v1/field/participations/{leaderParticipation:D}/roster";
+        using var listed = await leader.GetAsync(path);
+        var own = (await ReadAsync(listed)).GetProperty("items")[0].GetProperty("assignment");
+        using var reported = await leader.PostAsync($"/v1/assignments/{own.GetProperty("assignmentId").GetGuid():D}/outcome",
+            Json($$"""{"outcome":"partially-completed","reason":"Flooded","expectedVersion":{{own.GetProperty("taskVersion").GetInt64()}}}"""));
+
+        Assert.True(reported.IsSuccessStatusCode, await reported.Content.ReadAsStringAsync());
+        using var after = await leader.GetAsync(path);
+        Assert.False((await ReadAsync(after)).GetProperty("items")[0].TryGetProperty("assignment", out _));
+    }
+
     [Fact]
     public async Task A_released_participant_can_no_longer_answer_and_a_rejection_returns_the_task()
     {

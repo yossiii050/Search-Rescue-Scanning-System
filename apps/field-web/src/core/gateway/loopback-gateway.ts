@@ -21,6 +21,7 @@ import {
   type FieldParticipationView,
   type JoinDecision,
   type JoinRequestItem,
+  type OutcomeReport,
   type RosterMember,
   type TaskDistribution,
   type AssignmentResponse,
@@ -377,6 +378,28 @@ export class LoopbackFieldGateway implements FieldGateway {
     p.assignment = request.accept
       ? { ...assignment, state: 'accepted', taskVersion: version + 1 }
       : undefined;
+    this.changed();
+  }
+
+  async reportOutcome(assignmentId: string, report: OutcomeReport): Promise<void> {
+    await this.request();
+    const mine = [...this.participations.values()].find(
+      (item) => item.assignment?.assignmentId === assignmentId,
+    );
+    const member = this.roster.find((m) => m.assignment?.assignmentId === assignmentId);
+    const version = mine?.assignment?.taskVersion ?? member?.assignment?.taskVersion;
+    if (!mine && !member) throw new GatewayError(404, 'assignment.not-found');
+    if (version !== undefined && report.expectedVersion !== version)
+      throw new GatewayError(409, 'concurrency.version-conflict', { currentVersion: version });
+    if (mine && mine.assignment?.state !== 'accepted')
+      throw new GatewayError(422, 'assignment.not-accepted');
+    if (report.outcome !== 'completed' && !report.reason)
+      throw new GatewayError(422, 'assignment.outcome-reason-required');
+    if (mine) mine.assignment = undefined;
+    this.roster = this.roster.map((m) => {
+      if (m !== member) return m;
+      return { ...m, assignment: undefined };
+    });
     this.changed();
   }
 

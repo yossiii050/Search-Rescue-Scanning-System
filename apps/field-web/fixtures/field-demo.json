@@ -6,7 +6,7 @@
     "displayName": "Noa Levi",
     "trustLevel": "trained",
     "qualifications": ["trained"],
-    "capabilities": ["incidents.join", "scan.operate", "reports.critical.send"]
+    "capabilities": ["incidents.join", "scan.operate", "reports.critical.send", "tasks.respond"]
   },
   "joinAnswer": "joined",
   "config": {
