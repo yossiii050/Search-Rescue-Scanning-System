@@ -135,6 +135,11 @@ internal sealed class AssignmentEngine(TaskingDbContext db, IParticipationTaskin
         db.Database.ExecuteSqlInterpolatedAsync(
             $"DELETE FROM tasking.assignment_exclusion WHERE assignment_id = {assignmentId} AND participation_id = {participationId}", cancellationToken);
 
+    private async Task<List<Guid>> TeamsWithMembersLeftOffAsync(Guid incidentId, CancellationToken cancellationToken) =>
+        await db.Database.SqlQuery<Guid>(
+                $"SELECT DISTINCT a.assignee_id AS \"Value\" FROM tasking.assignments a JOIN tasking.assignment_exclusion x ON x.assignment_id = a.id WHERE a.incident_id = {incidentId} AND a.assignee_kind = 'team' AND a.state = 'accepted'")
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
     /// <summary>
     /// After a change to a team: its leader is never left off, and when no current member is on the accepted task the whole team works on it again
     /// (ADR-0029 rules 2 and 4). Members put back get the task and are told; those in <paramref name="changes"/> take it through <paramref name="overrides"/>.
@@ -401,6 +406,15 @@ internal sealed class AssignmentEngine(TaskingDbContext db, IParticipationTaskin
                 .Select(a => a.AssigneeId).ToListAsync(cancellationToken).ConfigureAwait(false));
         }
 
+        // A change can also leave the team it came from with nobody on its task (the mover was on their own work), so every team of
+        // the incident that has left a member off is looked at too (ADR-0029 rule 4).
+        foreach (var incidentId in changes.Select(c => c.IncidentId).Distinct())
+        {
+            touched.UnionWith(await TeamsWithMembersLeftOffAsync(incidentId, cancellationToken).ConfigureAwait(false));
+        }
+
+        await EndUnansweredAsync(ended, actor, now, cancellationToken).ConfigureAwait(false);
+
         foreach (var teamId in touched.Order())
         {
             await RestoreAsync(teamId, changes, overrides, actor, now, cancellationToken).ConfigureAwait(false);
@@ -483,6 +497,47 @@ internal sealed class AssignmentEngine(TaskingDbContext db, IParticipationTaskin
         }
 
         return overrides;
+    }
+
+    /// <summary>
+    /// The offered and waiting assignments of a participant who left end as <c>assignee-left</c> (FR-411). This happens before an accepted one
+    /// ends and is saved at once, so nothing is offered to the person who is gone.
+    /// </summary>
+    private async Task EndUnansweredAsync(HashSet<Guid> ended, string actor, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        if (ended.Count == 0)
+        {
+            return;
+        }
+
+        var open = await db.Assignments
+            .Where(a => a.AssigneeKind == "participation" && ended.Contains(a.AssigneeId)
+                && (a.State == AssignmentStates.Offered || a.State == AssignmentStates.Waiting))
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        if (open.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var assignment in open)
+        {
+            assignment.State = AssignmentStates.Ended;
+            assignment.EndedAt = now;
+            assignment.EndReason = "assignee-left";
+        }
+
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        foreach (var taskId in open.Select(a => a.TaskId).Distinct())
+        {
+            var task = await db.Tasks.SingleAsync(t => t.Id == taskId, cancellationToken).ConfigureAwait(false);
+            foreach (var assignment in open.Where(a => a.TaskId == taskId))
+            {
+                _logs.Add(new LogEntryDraft(task.IncidentId, actor, LogEntryTypes.AssignmentAssigneeLeft, [TaskRef(task.Id), AssigneeRef(assignment)], Data(new { assignmentId = assignment.Id })));
+            }
+
+            Derive(task, await AssignmentsOfAsync(taskId, cancellationToken).ConfigureAwait(false), now);
+            _changed.Add(task);
+        }
     }
 
     /// <summary>Whether the participation carries the task of its own accepted assignment, which a change in its team does not replace (ADR-0029 rule 6).</summary>

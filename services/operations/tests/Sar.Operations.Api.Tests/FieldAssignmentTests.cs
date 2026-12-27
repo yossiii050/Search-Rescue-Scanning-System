@@ -490,6 +490,49 @@ public sealed class FieldAssignmentTests(InfrastructureFixture infra)
     }
 
     [Fact]
+    public async Task A_team_left_with_nobody_on_its_task_gets_it_back_when_a_member_on_own_work_moves_away()
+    {
+        await using var env = await Env.StartAsync(infra);
+        using var leader = await env.UserAsync(["tl-qualified"]);
+        using var leftOff = await env.UserAsync(["trained"]);
+        using var busy = await env.UserAsync(["trained"]);
+        var leaderParticipation = await env.JoinAsync(leader);
+        var leftOffParticipation = await env.JoinAsync(leftOff);
+        var busyParticipation = await env.JoinAsync(busy);
+        var team = await env.TeamAsync(leaderParticipation, leftOffParticipation);
+        await env.MoveAsync(busyParticipation, team);
+        await env.AssignAsync("team", team);
+        var offered = await Env.ViewAssignmentAsync(leader, leaderParticipation);
+        var assignmentId = offered.GetProperty("assignmentId").GetGuid();
+        var teamTask = offered.GetProperty("taskId").GetGuid();
+        using (var accepted = await RespondAsync(leader, assignmentId, offered))
+        {
+            await ReadAsync(accepted);
+        }
+
+        var version = (await Env.ViewAssignmentAsync(leader, leaderParticipation)).GetProperty("taskVersion").GetInt64();
+        using (var distributed = await leader.PutAsync($"/v1/field/participations/{leaderParticipation:D}/task-distribution",
+            Json($$"""{"assignmentId":"{{assignmentId}}","participationId":"{{leftOffParticipation}}","onTask":false,"expectedVersion":{{version}}}""")))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, distributed.StatusCode);
+        }
+
+        await env.AssignAsync("participation", busyParticipation);
+        var own = await Env.ViewAssignmentAsync(busy, busyParticipation);
+        using (var accepted = await RespondAsync(busy, own.GetProperty("assignmentId").GetGuid(), own))
+        {
+            await ReadAsync(accepted);
+        }
+
+        // The leader goes, so nobody is exempt; then the only member not left off moves away on their own work.
+        await env.MoveAsync(leaderParticipation, null);
+        Assert.Null(await env.TaskOfAsync(leftOffParticipation));
+        await env.MoveAsync(busyParticipation, null);
+
+        Assert.Equal(teamTask, await env.TaskOfAsync(leftOffParticipation));
+    }
+
+    [Fact]
     public async Task Individual_work_survives_an_appointment_and_a_suspended_task_is_not_resumed()
     {
         await using var env = await Env.StartAsync(infra);

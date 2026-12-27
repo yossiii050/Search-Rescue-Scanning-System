@@ -383,6 +383,38 @@ public sealed class TaskAssignmentTests(InfrastructureFixture infra)
         Assert.Contains((await LogAsync(env)).Items, e => e.Type == "assignment-assignee-left");
     }
 
+    [Theory]
+    [InlineData("release")]
+    [InlineData("check-out")]
+    public async Task An_unanswered_assignment_of_an_assignee_who_left_ends_and_nothing_more_is_offered_to_them(string how)
+    {
+        await using var env = await StartAsync();
+        var searcher = await JoinAsync(env);
+        var offered = await AssignAsync(env, await NewTaskAsync(env, "First"), "participation", searcher.ParticipationId);
+        var waiting = await AssignAsync(env, await NewTaskAsync(env, "Second"), "participation", searcher.ParticipationId);
+        Assert.Equal("waiting", waiting.Assignments.Single().State);
+
+        if (how == "release")
+        {
+            var current = await PersonAsync(env, searcher.ParticipationId);
+            using var released = await env.Ic.PostAsync(Url($"/v1/participations/{searcher.ParticipationId}/release"), Body($$"""{"expectedVersion":{{current.Version}}}"""));
+            Assert.Equal(HttpStatusCode.OK, released.StatusCode);
+        }
+        else
+        {
+            await SetStateAsync(env, searcher.ParticipationId, "checked-out");
+        }
+
+        foreach (var taskId in new[] { offered.TaskId, waiting.TaskId })
+        {
+            var task = await CurrentAsync(env, taskId);
+            Assert.Equal(("created", "assignee-left"), (task.State, task.Queue!.Reason)); // FR-411 AC 1
+            Assert.Equal(("ended", "assignee-left"), (task.Assignments.Single().State, task.Assignments.Single().EndReason));
+        }
+
+        Assert.Equal(2, (await LogAsync(env)).Items.Count(e => e.Type == "assignment-assignee-left"));
+    }
+
     [Fact]
     public async Task The_outcome_needs_a_reason_unless_completed_and_carries_the_coverage_from_the_read_model()
     {
