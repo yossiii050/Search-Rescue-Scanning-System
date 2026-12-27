@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useNavigate } from 'react-router';
 import { fieldCodeKey, liveScanningMs, mayHoldSubjects, type FieldCore } from '../../core';
@@ -47,9 +47,10 @@ function useCoreNow(core: FieldCore): number {
  * The field screen (S8-24, baseline B hero): full-screen map, the §4.2 status bar, and the
  * bottom dock with the one primary action — Start scan from `joined` through the readiness
  * check (FR-503 AC 1), Pause while scanning, Resume while paused — plus task, team, live
- * figures, and the check-out entry in the expanded sheet.
+ * figures, and the check-out entry in the expanded sheet. The screen covers the app header, so the
+ * caller passes what the header holds as `account`, shown at the end of the sheet (FR-103).
  */
-export function FieldScreen() {
+export function FieldScreen({ account }: { account?: ReactNode } = {}) {
   const { t } = useTranslation();
   const core = useCore();
   const session = useSession();
@@ -204,6 +205,7 @@ export function FieldScreen() {
                 <p className={styles.detailMuted}>{t('field-ui:field.noTeam')}</p>
               )}
             </section>
+            {account ? <section className={styles.account}>{account}</section> : null}
           </div>
         }
       >

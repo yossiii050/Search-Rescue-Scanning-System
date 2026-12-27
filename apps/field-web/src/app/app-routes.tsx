@@ -9,7 +9,9 @@ import { TeamAlertsScreen, TeamScreen } from '../features/team';
 import { SubjectsScreen } from '../features/subjects';
 import { AppFrame } from './app-frame';
 import { DevCoreProvider } from './dev/dev-core-provider';
+import { LanguageSwitch } from './language-switch';
 import { PlaceholderScreen } from './placeholder-screen';
+import { SignOut } from './sign-out';
 import { HOME_PATH, SCREENS, type ScreenId } from './screens';
 
 // The developer panel exists in dev builds only: in a production build `import.meta.env.DEV` is false, the
@@ -35,7 +37,17 @@ const SCREEN_ELEMENTS: Partial<Record<ScreenId, ReactElement>> = {
   join: <JoinScreen />,
   waiting: <WaitingScreen />,
   readiness: <ReadinessScreen />,
-  field: <FieldScreen />,
+  // The field screen covers the header, so it shows the same controls in its sheet.
+  field: (
+    <FieldScreen
+      account={
+        <>
+          <LanguageSwitch />
+          <SignOut />
+        </>
+      }
+    />
+  ),
   disconnected: <DisconnectedScreen />,
   checkedOut: <CheckedOutScreen />,
 };
