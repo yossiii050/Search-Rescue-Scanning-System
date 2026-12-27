@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fieldCodeKey } from '../../core';
 import { useCore, useParticipation } from '../../core/react';
 import { Button, Card, IconAlertTriangle, IconUsers, Icon, Toast } from '../../ui';
 import styles from './invitations.module.css';
+
+const NOTICE_MS = 8_000;
 
 /** The team invitations of this participant, each with accept and decline (FR-310 AC 1). */
 export function InvitationsCard() {
@@ -12,6 +14,13 @@ export function InvitationsCard() {
   const participation = useParticipation();
   const [busy, setBusy] = useState<string>();
   const [failed, setFailed] = useState<string>();
+
+  // A refused answer often takes its invitation away with it, so the notice goes on its own.
+  useEffect(() => {
+    if (!failed) return;
+    const timer = window.setTimeout(() => setFailed(undefined), NOTICE_MS);
+    return () => window.clearTimeout(timer);
+  }, [failed]);
 
   const invitations =
     participation.phase === 'participating' ? (participation.view.invitations ?? []) : [];

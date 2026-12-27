@@ -63,4 +63,16 @@ describe('team invitations (FR-310)', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: 'דחייה' })).toBeNull());
     expect(view(core).team).toBeUndefined();
   });
+
+  it('says why an answer to a withdrawn invitation was refused', async () => {
+    const core = await invitedCore('joined');
+    vi.spyOn(core, 'respondToInvitation').mockResolvedValue({
+      ok: false,
+      reasonCode: 'team-invitation.not-found',
+    });
+    renderApp({ core, route: '/field' });
+    act(() => core.dev?.invite('Charlie'));
+    fireEvent.click(await screen.findByRole('button', { name: 'דחייה' }, { timeout: 4000 }));
+    expect(await screen.findByText('ההזמנה הזו כבר לא פתוחה.')).toBeTruthy();
+  });
 });

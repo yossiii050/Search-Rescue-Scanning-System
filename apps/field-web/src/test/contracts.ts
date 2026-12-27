@@ -25,6 +25,7 @@ const validators = {
   FieldTaskDistributionRequest: validatorFor('operations', 'FieldTaskDistributionRequest'),
   FieldJoinRequestList: validatorFor('operations', 'FieldJoinRequestList'),
   RespondToAssignmentRequest: validatorFor('operations', 'RespondToAssignmentRequest'),
+  RespondToInvitationRequest: validatorFor('operations', 'RespondToInvitationRequest'),
 } as const satisfies Record<string, (data: unknown) => ValidationResult<unknown>>;
 
 export type ContractName = keyof typeof validators;
@@ -149,7 +150,10 @@ export function contractCheckedGateway(inner: FieldGateway): {
       inbound('FieldJoinRequestList', list);
       return list;
     },
-    respondToInvitation: (invitationId, answer) => inner.respondToInvitation(invitationId, answer),
+    async respondToInvitation(invitationId, answer) {
+      out('RespondToInvitationRequest', answer);
+      await inner.respondToInvitation(invitationId, answer);
+    },
     decideJoinRequest: (participationId, requestParticipationId, decision) =>
       inner.decideJoinRequest(participationId, requestParticipationId, decision),
   };

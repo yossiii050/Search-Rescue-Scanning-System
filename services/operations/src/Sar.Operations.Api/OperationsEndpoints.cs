@@ -1370,11 +1370,13 @@ internal static partial class OperationsEndpoints
     private static async Task<IResult> RespondToInvitationAsync(
         Guid invitationId, HttpContext http, ITeamService teams, Sar.Operations.Incident.Contracts.IIncidentDirectory incidents, CancellationToken cancellationToken)
     {
-        var simulation = CapabilityGuard.CheckHeldInAnyScope(http, Capabilities.SimulationManage);
-        var field = CapabilityGuard.CheckHeldInAnyScope(http, Capabilities.IncidentsJoin);
-        if (simulation is not null && field is not null)
+        // Either capability lets the request be read; probed without the guard, which would log a denial for the other one.
+        var evaluator = http.RequestServices.GetRequiredService<ICapabilityEvaluator>();
+        var simulator = evaluator.Evaluate(http.User, Capabilities.SimulationManage, IncidentScope.None).Granted
+            || evaluator.Evaluate(http.User, Capabilities.SimulationManage, IncidentScope.Of("exercise")).Granted;
+        if (!simulator && CapabilityGuard.CheckHeldInAnyScope(http, Capabilities.IncidentsJoin) is { } early)
         {
-            return field;
+            return early;
         }
 
         var request = await ReadAsync<RespondToInvitationRequest>(http, cancellationToken).ConfigureAwait(false);

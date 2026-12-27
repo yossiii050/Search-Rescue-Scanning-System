@@ -1125,7 +1125,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "already-active": "You're already taking part in another incident. Check out there first.",
           "rejoin-not-allowed": "You were removed from this incident and can't join again.",
           "transition-not-allowed": "This isn't possible in your current state.",
-          "team-required": "Wait for a team before you start scanning."
+          "team-required": "Wait for a team before you start scanning.",
+          "terminal": "Your participation has ended."
         },
         "user": {
           "blocked": "Your account is blocked."
@@ -1169,7 +1170,13 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "not-allowed": "This action isn't available right now.",
           "capability-missing": "You don't have permission for this action."
         },
-        "unknown": "Something went wrong. Try again."
+        "unknown": "Something went wrong. Try again.",
+        "team-invitation": {
+          "not-found": "This invitation is no longer open."
+        },
+        "team": {
+          "member-of-other-team": "You are already in another team."
+        }
       },
       "alertType": {
         "sos": "SOS",
@@ -3116,7 +3123,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "already-active": "אתה כבר משתתף באירוע אחר. צא ממנו קודם.",
           "rejoin-not-allowed": "הוסרת מהאירוע הזה ואי אפשר להצטרף אליו שוב.",
           "transition-not-allowed": "הפעולה לא אפשרית במצב הנוכחי.",
-          "team-required": "המתן לשיבוץ בצוות לפני שתתחיל לסרוק."
+          "team-required": "המתן לשיבוץ בצוות לפני שתתחיל לסרוק.",
+          "terminal": "ההשתתפות שלכם הסתיימה."
         },
         "user": {
           "blocked": "החשבון שלך חסום."
@@ -3160,7 +3168,13 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "not-allowed": "הפעולה לא זמינה כרגע.",
           "capability-missing": "אין לך הרשאה לפעולה הזו."
         },
-        "unknown": "משהו השתבש. נסה שוב."
+        "unknown": "משהו השתבש. נסה שוב.",
+        "team-invitation": {
+          "not-found": "ההזמנה הזו כבר לא פתוחה."
+        },
+        "team": {
+          "member-of-other-team": "אתם כבר בצוות אחר."
+        }
       },
       "alertType": {
         "sos": "SOS",
