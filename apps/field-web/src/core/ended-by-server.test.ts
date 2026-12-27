@@ -105,7 +105,7 @@ describe('ended by the server', () => {
     expect(collecting()).toBe('not-collecting');
   });
 
-  test('a request that the view shows as closed is a cancelled request, not a check-out', async () => {
+  test('a request that command closed is told to the searcher', async () => {
     core.dispose();
     loopback.dispose();
     loopback = new LoopbackFieldGateway({ fixture, clock: systemClock });
@@ -121,6 +121,24 @@ describe('ended by the server', () => {
       'pending-approval',
     );
     viewSays('checked-out');
+    await vi.advanceTimersByTimeAsync(LONG_ENOUGH_FOR_A_VIEW_READ);
+    const snapshot = phase();
+    expect(snapshot.phase === 'checked-out' && snapshot.summary.kind).toBe('request-closed');
+  });
+
+  test('cancelling one’s own request, confirmed by the view, stays a cancelled request', async () => {
+    core.dispose();
+    loopback.dispose();
+    loopback = new LoopbackFieldGateway({ fixture, clock: systemClock });
+    loopback.setJoinAnswer('pending-approval');
+    core = createTestCore(loopback);
+    await core.signIn();
+    await core.refreshIncidents();
+    core.selectIncident(fixture.incidents[0]!.incident.incidentId);
+    core.acceptDataNotice();
+    await core.join();
+    viewSays('checked-out');
+    await core.cancelJoin();
     await vi.advanceTimersByTimeAsync(LONG_ENOUGH_FOR_A_VIEW_READ);
     const snapshot = phase();
     expect(snapshot.phase === 'checked-out' && snapshot.summary.kind).toBe('request-cancelled');

@@ -365,8 +365,9 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     storage,
     newId,
     appVersion: options.appVersion ?? 'dev',
-    onResult: async (result) => {
-      if (!current()) return;
+    onResult: async (result, participationId) => {
+      // A late upload of an ended participation is answered with that participation's downlink, not this one's.
+      if (current()?.view.participation.participationId !== participationId) return;
       await downlink.process(result.downlink);
       restoreCachedIncidentData();
     },
@@ -896,7 +897,13 @@ export function createCore(options: CreateCoreOptions): FieldCore {
         incidentMode: p.view.incident.mode,
         participationId: p.view.participation.participationId,
         // Without a check-out of one's own it was a release or a closure: the summary says so (FR-318 AC 1).
-        kind: wasRequest ? 'request-cancelled' : asked ? 'checked-out' : 'ended-by-command',
+        kind: asked
+          ? wasRequest
+            ? 'request-cancelled'
+            : 'checked-out'
+          : wasRequest
+            ? 'request-closed'
+            : 'ended-by-command',
         taskOutcome: p.checkOut.status === 'pending' ? p.checkOut.taskOutcome : null,
         requestedAt: p.checkOut.status === 'pending' ? p.checkOut.requestedAt : at,
         confirmedAt: at,

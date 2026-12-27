@@ -29,7 +29,8 @@ export function CheckedOutScreen() {
   if (target !== '/checked-out') return <Navigate to={target} replace />;
   if (participation.phase !== 'checked-out') return null;
   const { summary } = participation;
-  const cancelled = summary.kind === 'request-cancelled';
+  const closed = summary.kind === 'request-closed';
+  const cancelled = closed || summary.kind === 'request-cancelled';
   const distance = formatDistance(summary.distanceM);
   const confirmedAt = new Date(summary.confirmedAt).toLocaleTimeString(i18n.language, {
     hour: '2-digit',
@@ -49,7 +50,11 @@ export function CheckedOutScreen() {
       </header>
 
       {cancelled ? (
-        <p className={styles.body}>{t('field-ui:checkedOut.cancelledBody')}</p>
+        <p className={styles.body} role="status">
+          {closed
+            ? t('field-ui:checkedOut.endedByCommand')
+            : t('field-ui:checkedOut.cancelledBody')}
+        </p>
       ) : (
         <>
           {summary.kind === 'ended-by-command' ? (
