@@ -67,3 +67,39 @@ As Sprint 11 (§2 there). An ADR or a contract or ICD revision is committed as "
 A native mobile app, Web Push, field chat (FR-816 to FR-819), and everything that needs the Product Owner's devices (sprint-11 §6).
 
 **Known gap, not closed here:** own coverage and the estimate marking on the device (FR-613, FR-406, FR-610). The field map draws the own track only, and coverage can be read only with `c2.view`.
+
+## 6. Result (2026-12-27)
+
+All nine tasks are merged into `main`, including S12-08 and S12-09 below the cut line. The six goals of §1 are met in the backend and the field web app, checked by automated tests; none of it was tried by hand on a phone or against a deployed Keycloak.
+
+| Task | PR |
+|---|---|
+| S12-01 Subject visibility by participation state | #409 |
+| S12-02 Who we are looking for | #413 |
+| S12-03 Report a task outcome | #412 |
+| S12-04 Answer a team invitation | #411 |
+| S12-05 Sign out | #408, #422 |
+| S12-06 Battery reporting | #410 |
+| S12-07 End-to-end scenario and runbook | #417 |
+| S12-08 Team Leader invites from the phone | #418 |
+| S12-09 Sprint 11 edge cases | #420 |
+
+**Evidence.** On `main` at `530f2ca`, the [fault run](https://github.com/yossiii050/Search-Rescue-Scanning-System/actions/runs/52069743590) passed. The first [incidents](https://github.com/yossiii050/Search-Rescue-Scanning-System/actions/runs/52069740012) and [security](https://github.com/yossiii050/Search-Rescue-Scanning-System/actions/runs/52069741809) runs failed because the tests lagged behind the product (#423); with the test-only fix of PR #424 both passed on its branch: [incidents](https://github.com/yossiii050/Search-Rescue-Scanning-System/actions/runs/52071692368) (Sprint 5, Sprint 7, Sprint 11, and Sprint 12 scenarios) and [security](https://github.com/yossiii050/Search-Rescue-Scanning-System/actions/runs/52071270369).
+
+**Found and fixed during the sprint:**
+
+- #415 (PR #416): the field app did not end the participation when C2 released or removed the searcher or closed the incident.
+- #421 (PR #422): the field screen hid the app header, so a participating user had no **Sign out** or language switch there.
+
+**For the Product Owner:**
+
+- Review the ICD-004 revisions of this sprint, accepted by delegation.
+- OQ-214: the server sends no purge downlink; the field app acts on the participation view. Decide whether the downlink is still wanted.
+- OQ-215: a Team Leader sees the names of the participants who have no team, in order to invite them. Confirm that this is intended.
+- Signing in to the field app now always asks for the password, so that sign-out holds on a shared phone (FR-103 AC 1).
+
+**Still open:**
+
+- Own coverage and the estimate marking on the device (§5, known gap).
+- [sprint-12-demo](../runbooks/sprint-12-demo.md) was written from the code and not walked through on phones.
+- #385, and the Sprint 10 items that need the Product Owner's devices.
