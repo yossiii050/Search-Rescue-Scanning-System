@@ -489,6 +489,25 @@ public sealed class FieldAssignmentTests(InfrastructureFixture infra)
         Assert.True((await ReadAsync(after)).GetProperty("items")[0].GetProperty("inDistress").GetBoolean()); // FR-808
     }
 
+    // A device clock far ahead at the crossing, then corrected: the recovery still shows on the roster.
+    [Fact]
+    public async Task A_battery_alert_from_a_clock_far_ahead_gives_way_to_a_later_recovery()
+    {
+        await using var env = await Env.StartAsync(infra);
+        using var leader = await env.UserAsync(["tl-qualified"]);
+        using var member = await env.UserAsync(["trained"]);
+        var leaderParticipation = await env.JoinAsync(leader);
+        var memberParticipation = await env.JoinAsync(member);
+        await env.TeamAsync(leaderParticipation, memberParticipation);
+
+        var now = DateTimeOffset.UtcNow;
+        await env.BatteryCriticalEventAsync(memberParticipation, now.AddHours(1));
+        await env.HeardAsync(memberParticipation, 31.01, now.AddMinutes(5), batteryPct: 80, charging: false);
+
+        using var read = await leader.GetAsync($"/v1/field/participations/{leaderParticipation:D}/roster");
+        Assert.False((await ReadAsync(read)).GetProperty("items")[0].GetProperty("batteryCritical").GetBoolean());
+    }
+
     // OQ-212: the last report was above the level, then the member paused and the battery dropped: no report flows, the alert counts.
     [Fact]
     public async Task A_paused_members_open_battery_alert_counts_on_the_leaders_roster()

@@ -260,9 +260,22 @@ internal static partial class OperationsEndpoints
         return endpoints;
     }
 
-    /// <summary>When the battery crossed the level, on the device's clock; an alert raised before that time was kept has only the server's.</summary>
-    private static DateTimeOffset CrossedAt(Alert alert) =>
-        alert.Data.ValueKind == JsonValueKind.Object && alert.Data.TryGetProperty("deviceTime", out var value) && value.TryGetDateTimeOffset(out var at) ? at : alert.RaisedAt;
+    private static readonly TimeSpan ClockSkewTolerance = TimeSpan.FromSeconds(60);
+
+    /// <summary>
+    /// When the battery crossed the level, on the device's clock; an alert raised before that time was kept has only the server's. A clock far
+    /// ahead counts no later than the skew tolerance after the alert (FR-507 default), as in <c>telemetry</c>.
+    /// </summary>
+    private static DateTimeOffset CrossedAt(Alert alert)
+    {
+        if (alert.Data.ValueKind != JsonValueKind.Object || !alert.Data.TryGetProperty("deviceTime", out var value) || !value.TryGetDateTimeOffset(out var at))
+        {
+            return alert.RaisedAt;
+        }
+
+        var latest = alert.RaisedAt + ClockSkewTolerance;
+        return at > latest ? latest : at;
+    }
 
     /// <summary>The Battery critical overlay of the roster (FR-316, OQ-212). <paramref name="crossedAt"/> is that of the member's open alert.</summary>
     private static bool IsBatteryCritical(RosterEntry member, DateTimeOffset? crossedAt, int? criticalBatteryPct)
