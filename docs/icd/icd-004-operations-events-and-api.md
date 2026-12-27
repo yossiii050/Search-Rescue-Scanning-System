@@ -27,6 +27,7 @@ This ICD resolves **DD-4a**: the `sar.operations.*` events that `telemetry` and 
 | 0.10 | 2026-12-26 | Sprint 12 (accepted by delegation): subject data by participation state (§1.10, §1.21; FR-1002). No schema change. |
 | 0.11 | 2026-12-26 | Sprint 12 (accepted by delegation): `FieldParticipationView.invitations` (§1.21; FR-310). Additive. |
 | 0.12 | 2026-12-26 | Sprint 12 (accepted by delegation): `FieldRosterMember.assignment` (§1.22; FR-408). Additive. |
+| 0.13 | 2026-12-27 | Sprint 12 (accepted by delegation): the Team Leader's invitable participants and invitations (§1.22; FR-310); an invitation records the inviting leader, who alone is told of a decline (§1.20). Additive. |
 
 Common conventions (time, coordinates, catalogs, errors, classification) follow the ICD README. Req. column rule: a field that is not marked optional is required.
 

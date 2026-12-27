@@ -356,6 +356,53 @@ public sealed class FieldAssignmentTests(InfrastructureFixture infra)
     }
 
     [Fact]
+    public async Task A_leader_cannot_invite_outside_the_free_participants_of_the_incident()
+    {
+        await using var env = await Env.StartAsync(infra);
+        using var leader = await env.UserAsync(["tl-qualified"]);
+        using var member = await env.UserAsync(["trained"]);
+        using var otherLeader = await env.UserAsync(["tl-qualified"]);
+        using var otherMember = await env.UserAsync(["trained"]);
+        var leaderParticipation = await env.JoinAsync(leader);
+        await env.TeamAsync(leaderParticipation, await env.JoinAsync(member));
+        var otherMemberParticipation = await env.JoinAsync(otherMember);
+        await env.TeamAsync(await env.JoinAsync(otherLeader), otherMemberParticipation, "Bravo");
+        var listPath = $"/v1/field/participations/{leaderParticipation:D}/invitable-participants";
+        var invitePath = $"/v1/field/participations/{leaderParticipation:D}/invitations";
+
+        // ADR-0028: members of another team are neither listed nor invitable.
+        using var listed = await leader.GetAsync(listPath);
+        var list = await ReadAsync(listed);
+        Assert.Empty(list.GetProperty("items").EnumerateArray());
+        var version = list.GetProperty("teamVersion").GetInt64();
+        using (var taken = await leader.PostAsync(invitePath, Json($$"""{"participationId":"{{otherMemberParticipation}}","expectedVersion":{{version}}}""")))
+        {
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, taken.StatusCode);
+            Assert.Contains("team.member-of-other-team", await taken.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        }
+
+        await using var elsewhere = await Env.StartAsync(infra);
+        using var stranger = await elsewhere.UserAsync(["trained"]);
+        var strangerParticipation = await elsewhere.JoinAsync(stranger);
+        using (var foreign = await leader.PostAsync(invitePath, Json($$"""{"participationId":"{{strangerParticipation}}","expectedVersion":{{version}}}""")))
+        {
+            Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
+        }
+
+        // A leader whose participation ended can do neither.
+        await env.EndAsync(leaderParticipation, "release");
+        using (var gone = await leader.GetAsync(listPath))
+        {
+            Assert.Equal(HttpStatusCode.NotFound, gone.StatusCode);
+        }
+
+        using (var gone = await leader.PostAsync(invitePath, Json($$"""{"participationId":"{{otherMemberParticipation}}","expectedVersion":{{version}}}""")))
+        {
+            Assert.Equal(HttpStatusCode.NotFound, gone.StatusCode);
+        }
+    }
+
+    [Fact]
     public async Task A_decline_of_an_invitation_from_C2_is_not_told_to_the_leader()
     {
         await using var env = await Env.StartAsync(infra);
@@ -677,10 +724,10 @@ public sealed class FieldAssignmentTests(InfrastructureFixture infra)
         }
 
         /// <summary>A team led by the first participation, with both as members.</summary>
-        public async Task<Guid> TeamAsync(Guid leader, Guid member)
+        public async Task<Guid> TeamAsync(Guid leader, Guid member, string name = "Alpha")
         {
             using var ic = factory.ClientFor("ic");
-            using var created = await ic.PostAsync($"/v1/incidents/{incident:D}/teams", Json($$"""{"name":"Alpha","requestId":"{{Guid.NewGuid()}}"}"""));
+            using var created = await ic.PostAsync($"/v1/incidents/{incident:D}/teams", Json($$"""{"name":"{{name}}","requestId":"{{Guid.NewGuid()}}"}"""));
             var teamId = (await ReadAsync(created)).GetProperty("teamId").GetGuid();
             foreach (var participation in new[] { leader, member })
             {

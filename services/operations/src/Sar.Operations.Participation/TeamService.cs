@@ -270,7 +270,16 @@ internal sealed class TeamService(ParticipationDbContext db, IIncidentDirectory 
         db.TeamInvitations.Add(invitation);
         Touch(team, actor, now);
         db.PendingNotifications.Add(new FieldNotification(team.IncidentId, participation.Id, FieldNotificationCodes.TeamInvitation, TeamId: team.Id, InvitationId: invitation.Id)); // FR-310 AC 1
-        await CommitAsync([], [team], [Draft(team.IncidentId, actor, LogEntryTypes.TeamInvitationSent, [TeamRef(team.Id), new LogRef { Kind = "participation", Id = participation.Id }], LogEntryDraft.DataOf(new { invitationId = invitation.Id }))], now, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await CommitAsync([], [team], [Draft(team.IncidentId, actor, LogEntryTypes.TeamInvitationSent, [TeamRef(team.Id), new LogRef { Kind = "participation", Id = participation.Id }], LogEntryDraft.DataOf(new { invitationId = invitation.Id }))], now, cancellationToken).ConfigureAwait(false);
+        }
+        catch (DbUpdateException error) when (error.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            db.ChangeTracker.Clear();
+            return TeamResult.Rejected(409, ParticipationReasonCodes.InvitationPending); // C2 and the leader invited the same person at once
+        }
+
         return TeamResult.Ok(ToTeam(team, await InvitationsOfAsync(team.Id, cancellationToken).ConfigureAwait(false)));
     }
 

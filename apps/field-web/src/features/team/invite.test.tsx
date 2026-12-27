@@ -79,6 +79,16 @@ describe('invitations on My team (FR-310)', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('The list changed meanwhile.');
   });
 
+  it('does not claim that nobody is free when the list cannot be read', async () => {
+    const core = await leaderOnTeamScreen();
+    core.dev?.setNetworkLost(true);
+    await advance(11_000);
+    expect(
+      screen.getByText('The list of people without a team cannot be read now.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Nobody without a team.')).not.toBeInTheDocument();
+  });
+
   it('says when the invitation could not be sent', async () => {
     const core = await leaderOnTeamScreen();
     core.dev?.setNetworkLost(true);

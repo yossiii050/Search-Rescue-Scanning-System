@@ -14,10 +14,12 @@ export function InviteCard() {
   const core = useCore();
   const [list, setList] = useState<InvitableList>();
   const [busy, setBusy] = useState(false);
+  const [unreadable, setUnreadable] = useState(false);
   const [notice, setNotice] = useState<'sent' | 'changed' | 'failed'>();
 
   const load = useCallback(async () => {
     const next = await core.listInvitable();
+    setUnreadable(!next);
     if (next) setList(next);
   }, [core]);
 
@@ -56,7 +58,16 @@ export function InviteCard() {
         <h2 className={['kLabel', styles.sectionTitle].join(' ')}>
           {t('field-ui:team.invite.title')}
         </h2>
-        {!list || list.items.length === 0 ? (
+        {unreadable ? (
+          <p className={styles.unavailableNote} role="status">
+            {t('field-ui:team.invite.unavailable')}
+          </p>
+        ) : null}
+        {!list ? (
+          unreadable ? null : (
+            <p className={styles.emptyText}>{t('field-ui:team.invite.loading')}</p>
+          )
+        ) : list.items.length === 0 ? (
           <p className={styles.emptyText}>{t('field-ui:team.invite.none')}</p>
         ) : (
           <ul className={styles.joinList}>

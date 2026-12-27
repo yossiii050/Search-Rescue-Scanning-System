@@ -1502,7 +1502,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "sendTo": "Invite {{name}}",
           "sent": "The invitation was sent.",
           "changed": "The list changed meanwhile. Check it and invite again.",
-          "failed": "The invitation was not sent."
+          "failed": "The invitation was not sent.",
+          "loading": "Loading…",
+          "unavailable": "The list of people without a team cannot be read now."
         }
       },
       "screens": {
@@ -3540,7 +3542,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "sendTo": "הזמנה של {{name}}",
           "sent": "ההזמנה נשלחה.",
           "changed": "הרשימה השתנתה בינתיים. כדאי לבדוק ולהזמין שוב.",
-          "failed": "ההזמנה לא נשלחה."
+          "failed": "ההזמנה לא נשלחה.",
+          "loading": "טוען…",
+          "unavailable": "לא ניתן לקרוא כעת את רשימת המשתתפים ללא צוות."
         }
       },
       "screens": {
