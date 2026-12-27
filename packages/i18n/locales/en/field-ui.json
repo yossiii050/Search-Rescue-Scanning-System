@@ -113,6 +113,7 @@
     "title": "Checked out",
     "titleCancelled": "Request cancelled",
     "thanks": "Thank you for taking part in the search.",
+    "endedByCommand": "The incident command ended your participation.",
     "cancelledBody": "Your join request was cancelled before assignment. No scan data was collected.",
     "confirmedAt": "Confirmed at {{time}}",
     "scanTime": "Scan time",

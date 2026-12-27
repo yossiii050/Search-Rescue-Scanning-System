@@ -46,7 +46,7 @@ export interface UplinkDeps {
   newId: () => string;
   appVersion: string;
   /** Every `200` carries a downlink: process it before anything else (ICD-001 §2.4). */
-  onResult(result: FieldBatchResult): void | Promise<void>;
+  onResult(result: FieldBatchResult, participationId: string): void | Promise<void>;
   /** `403` (ICD-001 §2.6): stop collection for the participation and pull the downlink. */
   onForbidden(participationId: string, reasonCode: string): void;
   /** Called after every attempt: true when the server was reached. */
@@ -205,7 +205,7 @@ export class Uplink {
     await this.deps.storage.delete(NOT_FOUND_SINCE_KEY);
     this.lastUploadAt = toIso(clock.now());
     this.deps.onReachability(true, null);
-    await this.deps.onResult(result);
+    await this.deps.onResult(result, pending.participationId);
     return 'sent';
   }
 

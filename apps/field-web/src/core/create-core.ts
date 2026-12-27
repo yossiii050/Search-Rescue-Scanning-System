@@ -370,7 +370,9 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     storage,
     newId,
     appVersion: options.appVersion ?? 'dev',
-    onResult: async (result) => {
+    onResult: async (result, participationId) => {
+      // A late upload of an ended participation is answered with that participation's downlink, not this one's.
+      if (current()?.view.participation.participationId !== participationId) return;
       await downlink.process(result.downlink);
       restoreCachedIncidentData();
     },
@@ -541,8 +543,9 @@ export function createCore(options: CreateCoreOptions): FieldCore {
         onReachability(error instanceof GatewayError, reasonCodeOf(error));
       }
       installCachePersistence();
-      if (current()) {
-        startLocation();
+      const restored = current();
+      if (restored) {
+        if (restored.view.participation.state !== 'removed') startLocation();
         scheduleSync(syncIntervalMs());
       }
     } else {
@@ -553,6 +556,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
       await persistCache();
     }
     await outbox.run();
+    drainReports();
     updateLink();
   })();
 
@@ -628,6 +632,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     // The server sends no purge message for a removal, a release, or a closure: the view is how the phone learns of it.
     if (!mayHoldSubjects(next)) forgetSubjects();
     participation.set({ ...p, view: next });
+    const stateBefore = p.view.participation.state;
     const map = mapData.getSnapshot();
     mapData.set({
       ...map,
@@ -644,6 +649,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
         : null,
     });
     updateCollection();
+    endedByServer(next.participation.state, stateBefore);
   }
 
   /**
@@ -854,23 +860,57 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     await persistCache();
   }
 
+  /**
+   * A release or a closure ends the participation as `checked-out` (FR-318 AC 1, FR-214 AC 2) and a removal as
+   * `removed` (FR-319 AC 1). The server sends no message about either (OQ-214): the view is the signal.
+   */
+  function endedByServer(state: string, stateBefore: string): void {
+    const p = current();
+    if (!p) return;
+    if (state === 'checked-out') {
+      void finishParticipation(p, nowIso(), stateBefore);
+    } else if (state === 'removed' && !p.disconnect) {
+      stopLocation();
+      // A check-out that was waiting will never be confirmed for a removed participant: the notice shows, and
+      // checking out from it ends locally.
+      participation.set({ ...p, checkOut: { status: 'none' } });
+      void purgeIncidentData('participation-removed', nowIso()).then(updateCollection);
+    }
+  }
+
   async function checkOutConfirmed(eventId: string | null, at: string): Promise<void> {
     const p = current();
     if (!p || p.checkOut.status !== 'pending') return;
     if (eventId !== null && eventId !== p.checkOut.eventId) return;
+    await finishParticipation(p, at, p.view.participation.state);
+  }
+
+  async function finishParticipation(
+    p: Extract<ParticipationSnapshot, { phase: 'participating' }>,
+    at: string,
+    stateBefore: string,
+  ): Promise<void> {
     const c = collection.getSnapshot();
     const scanningMs =
       c.scanningMs + (c.scanningSince ? clock.now() - Date.parse(c.scanningSince) : 0);
-    const wasRequest = ['pending-approval', 'awaiting-team'].includes(p.view.participation.state);
+    const wasRequest = ['pending-approval', 'awaiting-team'].includes(stateBefore);
+    const asked = p.checkOut.status === 'pending';
     participation.set({
       phase: 'checked-out',
       summary: {
         incidentId: p.view.incident.incidentId,
         incidentMode: p.view.incident.mode,
         participationId: p.view.participation.participationId,
-        kind: wasRequest ? 'request-cancelled' : 'checked-out',
-        taskOutcome: p.checkOut.taskOutcome,
-        requestedAt: p.checkOut.requestedAt,
+        // Without a check-out of one's own it was a release or a closure: the summary says so (FR-318 AC 1).
+        kind: asked
+          ? wasRequest
+            ? 'request-cancelled'
+            : 'checked-out'
+          : wasRequest
+            ? 'request-closed'
+            : 'ended-by-command',
+        taskOutcome: p.checkOut.status === 'pending' ? p.checkOut.taskOutcome : null,
+        requestedAt: p.checkOut.status === 'pending' ? p.checkOut.requestedAt : at,
         confirmedAt: at,
         scanningMs,
         distanceM: c.distanceM,
@@ -905,6 +945,33 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     incidents.set({ status: 'idle', items: [], reasonCode: null, loadedAt: null });
     mapData.set(emptyMap(mapData.getSnapshot()));
     await persistCache();
+    drainReports();
+  }
+
+  /**
+   * Reports still buffered when the participation ended are owed to the server: it accepts those from before the
+   * end (FR-214 AC 3, FR-516). While participating the sync loop uploads them.
+   */
+  function drainReports(): void {
+    if (disposed || current() || drainTimer !== undefined || uplink.count === 0) return;
+    void uplink
+      .flush()
+      .catch(() => 'retry' as const)
+      .then((outcome) => {
+        if (outcome !== 'retry') {
+          drainAttempt = 0;
+          return;
+        }
+        drainAttempt += 1;
+        if (disposed || drainTimer !== undefined) return;
+        drainTimer = clock.setTimeout(
+          () => {
+            drainTimer = undefined;
+            drainReports();
+          },
+          backoffMs(drainAttempt, SYNC_RETRY_BASE_MS, random),
+        );
+      });
   }
 
   // ---- sync loop: upload or pull every uploadIntervalSec ------------------------------------------------------
@@ -930,6 +997,8 @@ export function createCore(options: CreateCoreOptions): FieldCore {
   }
 
   let viewReadAt = Number.NEGATIVE_INFINITY;
+  let drainTimer: unknown;
+  let drainAttempt = 0;
 
   async function sync(): Promise<void> {
     const p = current();
@@ -1384,6 +1453,9 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     await persistCache();
     updateCollection(); // stops collection at once (FR-317)
     await outbox.submit(event, { flushFirst: true });
+    const removed = current();
+    if (removed?.view.participation.state === 'removed')
+      await finishParticipation(removed, nowIso(), 'removed');
     return ok;
   }
 
@@ -1699,6 +1771,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     dispose() {
       disposed = true;
       stopSync();
+      if (drainTimer !== undefined) clock.clearTimeout(drainTimer);
       stopLocation();
       outbox.dispose();
       downlink.dispose();
@@ -1710,10 +1783,11 @@ export function createCore(options: CreateCoreOptions): FieldCore {
   const unsubscribers = [
     online.subscribe(() => {
       updateLink();
-      if (online.get() && current()) {
+      if (!online.get()) return;
+      if (current()) {
         scheduleSync(0);
         void outbox.run();
-      }
+      } else drainReports();
     }),
     visibility.subscribe(onVisibility),
     devHidden.subscribe(onVisibility),
@@ -1793,10 +1867,11 @@ export function createCore(options: CreateCoreOptions): FieldCore {
       },
       setNetworkLost(lost) {
         loopback.setNetworkAvailable(!lost);
-        if (!lost && current()) {
+        if (lost) return;
+        if (current()) {
           scheduleSync(0);
           void outbox.run();
-        }
+        } else drainReports();
       },
       setClockSpeed(speed) {
         scaled?.setSpeed(speed);
