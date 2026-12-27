@@ -623,6 +623,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     // The server sends no purge message for a removal, a release, or a closure: the view is how the phone learns of it.
     if (!mayHoldSubjects(next)) forgetSubjects();
     participation.set({ ...p, view: next });
+    endedByServer(next.participation.state);
     const map = mapData.getSnapshot();
     mapData.set({
       ...map,
@@ -849,10 +850,32 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     await persistCache();
   }
 
+  /**
+   * A release or a closure ends the participation as `checked-out` (FR-318 AC 1, FR-214 AC 2) and a removal as
+   * `removed` (FR-319 AC 1). The server sends no message about either (OQ-214): the view is the signal.
+   */
+  function endedByServer(state: string): void {
+    const p = current();
+    if (!p) return;
+    if (state === 'checked-out') {
+      void finishParticipation(p, nowIso());
+    } else if (state === 'removed' && !p.disconnect) {
+      stopLocation();
+      void purgeIncidentData('participation-removed', nowIso());
+    }
+  }
+
   async function checkOutConfirmed(eventId: string | null, at: string): Promise<void> {
     const p = current();
     if (!p || p.checkOut.status !== 'pending') return;
     if (eventId !== null && eventId !== p.checkOut.eventId) return;
+    await finishParticipation(p, at);
+  }
+
+  async function finishParticipation(
+    p: Extract<ParticipationSnapshot, { phase: 'participating' }>,
+    at: string,
+  ): Promise<void> {
     const c = collection.getSnapshot();
     const scanningMs =
       c.scanningMs + (c.scanningSince ? clock.now() - Date.parse(c.scanningSince) : 0);
@@ -864,8 +887,8 @@ export function createCore(options: CreateCoreOptions): FieldCore {
         incidentMode: p.view.incident.mode,
         participationId: p.view.participation.participationId,
         kind: wasRequest ? 'request-cancelled' : 'checked-out',
-        taskOutcome: p.checkOut.taskOutcome,
-        requestedAt: p.checkOut.requestedAt,
+        taskOutcome: p.checkOut.status === 'pending' ? p.checkOut.taskOutcome : null,
+        requestedAt: p.checkOut.status === 'pending' ? p.checkOut.requestedAt : at,
         confirmedAt: at,
         scanningMs,
         distanceM: c.distanceM,
