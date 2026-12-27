@@ -99,6 +99,7 @@ internal sealed class ParticipationDbContext(DbContextOptions<ParticipationDbCon
             e.Property(x => x.IncidentId).HasColumnName("incident_id");
             e.Property(x => x.ParticipationId).HasColumnName("participation_id");
             e.Property(x => x.InvitedBy).HasColumnName("invited_by").HasMaxLength(200);
+            e.Property(x => x.InvitedByParticipationId).HasColumnName("invited_by_participation_id");
             e.Property(x => x.InvitedAt).HasColumnName("invited_at");
             e.HasIndex(x => new { x.TeamId, x.ParticipationId }).IsUnique();
             e.HasIndex(x => x.ParticipationId);

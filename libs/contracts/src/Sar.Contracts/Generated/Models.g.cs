@@ -2601,6 +2601,33 @@ namespace Sar.Contracts;
         public required IReadOnlyList<FieldIncident> Items { get; init; }
     }
 
+    public sealed partial record FieldInvitableList
+    {
+        [JsonPropertyName("items")]
+        public required IReadOnlyList<FieldInvitableParticipant> Items { get; init; }
+
+        /// <summary>
+        /// The `expectedVersion` of an invitation (ADR-0015).
+        /// </summary>
+        [JsonPropertyName("teamVersion")]
+        public required long TeamVersion { get; init; }
+    }
+
+    /// <summary>
+    /// An approved participant of the incident without a team, whom the Team Leader may invite (FR-310, ICD-004 section 1.22).
+    /// </summary>
+    public sealed partial record FieldInvitableParticipant
+    {
+        [JsonPropertyName("participationId")]
+        public required Guid ParticipationId { get; init; }
+
+        [JsonPropertyName("displayName")]
+        public required string DisplayName { get; init; }
+
+        [JsonPropertyName("state")]
+        public required string State { get; init; }
+    }
+
     /// <summary>
     /// A pending Casual join request as a Team Leader sees it (ICD-004 section 1.22).
     /// </summary>

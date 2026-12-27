@@ -145,7 +145,11 @@ public interface ITeamService
 
     Task<TeamResult> AppointLeaderAsync(Guid teamId, AppointLeaderRequest request, string actor, CancellationToken cancellationToken);
 
-    Task<TeamResult> InviteAsync(Guid teamId, InviteToTeamRequest request, string actor, CancellationToken cancellationToken);
+    /// <summary>Invites a participant; <paramref name="inviterParticipationId"/> is the Team Leader who invited, absent for C2.</summary>
+    Task<TeamResult> InviteAsync(Guid teamId, InviteToTeamRequest request, string actor, CancellationToken cancellationToken, Guid? inviterParticipationId = null);
+
+    /// <summary>The approved participants without a team or a pending invitation of this team (FR-310); null for an unknown team.</summary>
+    Task<FieldInvitableList?> ListInvitableAsync(Guid teamId, CancellationToken cancellationToken);
 
     Task<TeamResult> RespondAsync(Guid invitationId, RespondToInvitationRequest request, string actor, CancellationToken cancellationToken);
 

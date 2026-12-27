@@ -42,6 +42,7 @@ import type {
   EditTeamRequest,
   EndSearchRequest,
   FieldIncidentPage,
+  FieldInvitableList,
   FieldJoinRequestList,
   FieldParticipationView,
   FieldRoster,
@@ -300,6 +301,10 @@ export interface OperationsApiClient {
   getFieldRoster(participationId: string, options?: RequestOptions): Promise<FieldRoster>;
   /** Put a member on the team's accepted task or leave them off, for the Team Leader (PUT /v1/field/participations/{participationId}/task-distribution). */
   distributeFieldTask(participationId: string, body: FieldTaskDistributionRequest, options?: RequestOptions): Promise<void>;
+  /** Participants without a team, for the Team Leader (GET /v1/field/participations/{participationId}/invitable-participants). */
+  listFieldInvitableParticipants(participationId: string, options?: RequestOptions): Promise<FieldInvitableList>;
+  /** Invite a participant to the leader team (POST /v1/field/participations/{participationId}/invitations). */
+  inviteFromField(participationId: string, body: InviteToTeamRequest, options?: RequestOptions): Promise<void>;
   /** Pending Casual join requests, for the Team Leader (GET /v1/field/participations/{participationId}/join-requests). */
   listFieldJoinRequests(participationId: string, options?: RequestOptions): Promise<FieldJoinRequestList>;
   /** Approve a request into the leader team (POST /v1/field/participations/{participationId}/join-requests/{requestParticipationId}/approve). */
@@ -483,6 +488,12 @@ export function createOperationsClient(config: ApiClientConfig): OperationsApiCl
     },
     distributeFieldTask(participationId: string, body: FieldTaskDistributionRequest, options?: RequestOptions): Promise<void> {
       return requestJson<void>(config, 'PUT', `/v1/field/participations/${encodeURIComponent(participationId)}/task-distribution`, { body, ...(options?.signal ? { signal: options.signal } : {}), expectNoContent: true });
+    },
+    listFieldInvitableParticipants(participationId: string, options?: RequestOptions): Promise<FieldInvitableList> {
+      return requestJson<FieldInvitableList>(config, 'GET', `/v1/field/participations/${encodeURIComponent(participationId)}/invitable-participants`, { ...(options?.signal ? { signal: options.signal } : {}) });
+    },
+    inviteFromField(participationId: string, body: InviteToTeamRequest, options?: RequestOptions): Promise<void> {
+      return requestJson<void>(config, 'POST', `/v1/field/participations/${encodeURIComponent(participationId)}/invitations`, { body, ...(options?.signal ? { signal: options.signal } : {}), expectNoContent: true });
     },
     listFieldJoinRequests(participationId: string, options?: RequestOptions): Promise<FieldJoinRequestList> {
       return requestJson<FieldJoinRequestList>(config, 'GET', `/v1/field/participations/${encodeURIComponent(participationId)}/join-requests`, { ...(options?.signal ? { signal: options.signal } : {}) });

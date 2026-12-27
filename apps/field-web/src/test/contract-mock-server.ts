@@ -315,6 +315,9 @@ export function examplesBackend(): FieldGateway {
     getSubjectPhoto: () => Promise.resolve(new Blob()),
     reportOutcome: () => Promise.resolve(),
     respondToInvitation: () => Promise.resolve(),
+    listInvitable: () =>
+      Promise.resolve(contractExample('operations.FieldInvitableList.example.json')),
+    inviteToTeam: () => Promise.resolve(),
     listJoinRequests: () =>
       Promise.resolve(contractExample('operations.FieldJoinRequestList.example.json')),
     decideJoinRequest: () => Promise.resolve(),

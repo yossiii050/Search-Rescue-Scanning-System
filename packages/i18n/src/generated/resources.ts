@@ -1495,6 +1495,17 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "text": "You are invited to join the team {{team}}.",
           "accept": "Join the team",
           "decline": "Decline"
+        },
+        "invite": {
+          "title": "Invite to the team",
+          "none": "Nobody without a team.",
+          "send": "Invite",
+          "sendTo": "Invite {{name}}",
+          "sent": "The invitation was sent.",
+          "changed": "The list changed meanwhile. Check it and invite again.",
+          "failed": "The invitation was not sent.",
+          "loading": "Loading…",
+          "unavailable": "The list of people without a team cannot be read now."
         }
       },
       "screens": {
@@ -3525,6 +3536,17 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "text": "הוזמנת להצטרף לצוות {{team}}.",
           "accept": "הצטרפות לצוות",
           "decline": "דחייה"
+        },
+        "invite": {
+          "title": "הזמנה לצוות",
+          "none": "אין משתתפים ללא צוות.",
+          "send": "הזמנה",
+          "sendTo": "הזמנה של {{name}}",
+          "sent": "ההזמנה נשלחה.",
+          "changed": "הרשימה השתנתה בינתיים. כדאי לבדוק ולהזמין שוב.",
+          "failed": "ההזמנה לא נשלחה.",
+          "loading": "טוען…",
+          "unavailable": "לא ניתן לקרוא כעת את רשימת המשתתפים ללא צוות."
         }
       },
       "screens": {
