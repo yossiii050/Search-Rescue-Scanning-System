@@ -383,6 +383,62 @@ public sealed class TaskAssignmentTests(InfrastructureFixture infra)
         Assert.Contains((await LogAsync(env)).Items, e => e.Type == "assignment-assignee-left");
     }
 
+    [Theory]
+    [InlineData("release")]
+    [InlineData("check-out")]
+    [InlineData("remove")]
+    public async Task An_unanswered_assignment_of_an_assignee_who_left_ends_and_nothing_more_is_offered_to_them(string how)
+    {
+        await using var env = await StartAsync();
+        var searcher = await JoinAsync(env);
+        var offered = await AssignAsync(env, await NewTaskAsync(env, "First"), "participation", searcher.ParticipationId);
+        var waiting = await AssignAsync(env, await NewTaskAsync(env, "Second"), "participation", searcher.ParticipationId);
+        Assert.Equal("waiting", waiting.Assignments.Single().State);
+
+        await LeaveAsync(env, searcher.ParticipationId, how);
+
+        foreach (var taskId in new[] { offered.TaskId, waiting.TaskId })
+        {
+            var task = await CurrentAsync(env, taskId);
+            Assert.Equal(("created", "assignee-left"), (task.State, task.Queue!.Reason)); // FR-411 AC 1
+            Assert.Equal(("ended", "assignee-left"), (task.Assignments.Single().State, task.Assignments.Single().EndReason));
+        }
+
+        Assert.Equal(2, (await LogAsync(env)).Items.Count(e => e.Type == "assignment-assignee-left"));
+    }
+
+    [Fact]
+    public async Task The_waiting_assignment_of_an_assignee_who_left_in_the_middle_of_another_is_not_offered()
+    {
+        await using var env = await StartAsync();
+        var searcher = await JoinAsync(env);
+        var current = await AnswerAsync(env, await AssignAsync(env, await NewTaskAsync(env, "First"), "participation", searcher.ParticipationId), accept: true);
+        var waiting = await AssignAsync(env, await NewTaskAsync(env, "Second"), "participation", searcher.ParticipationId);
+
+        await LeaveAsync(env, searcher.ParticipationId, "release");
+
+        foreach (var taskId in new[] { current.TaskId, waiting.TaskId })
+        {
+            var task = await CurrentAsync(env, taskId);
+            Assert.Equal(("created", "assignee-left"), (task.State, task.Queue!.Reason));
+            Assert.Equal(("ended", "assignee-left"), (task.Assignments.Single().State, task.Assignments.Single().EndReason));
+        }
+    }
+
+    private static async Task LeaveAsync(Env env, Guid participation, string how)
+    {
+        if (how == "check-out")
+        {
+            await SetStateAsync(env, participation, "checked-out");
+            return;
+        }
+
+        var current = await PersonAsync(env, participation);
+        var reason = how == "remove" ? ",\"reason\":\"Left the area\"" : string.Empty;
+        using var left = await env.Ic.PostAsync(Url($"/v1/participations/{participation}/{how}"), Body($$"""{"expectedVersion":{{current.Version}}{{reason}}}"""));
+        Assert.Equal(HttpStatusCode.OK, left.StatusCode);
+    }
+
     [Fact]
     public async Task The_outcome_needs_a_reason_unless_completed_and_carries_the_coverage_from_the_read_model()
     {

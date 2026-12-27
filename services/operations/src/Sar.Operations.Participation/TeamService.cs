@@ -668,9 +668,10 @@ internal sealed class TeamService(ParticipationDbContext db, IIncidentDirectory 
         {
             await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
             var triggers = ParticipationAlerts.Capture(db, participations, teams);
+            var teamsBefore = participations.ToDictionary(p => p.Id, p => db.Entry(p).Property(x => x.TeamId).OriginalValue);
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false); // entity changes first, so the invitations below are the new ones
             var actor = logs.Count > 0 ? logs[0].Actor : "system";
-            await ApplyObserversAsync(db, observers, participations, actor, now, cancellationToken).ConfigureAwait(false);
+            await ApplyObserversAsync(db, observers, participations, teamsBefore, actor, now, cancellationToken).ConfigureAwait(false);
             foreach (var participation in participations)
             {
                 var seq = await OperationsSequence.NextAsync(db, participation.IncidentId, cancellationToken).ConfigureAwait(false);
@@ -710,14 +711,14 @@ internal sealed class TeamService(ParticipationDbContext db, IIncidentDirectory 
     /// Lets the observers (the Tasking module) react in this transaction: scanning started, the participation ended, a team joined (ADR-0024 rule 12).
     /// They return the <c>taskId</c> the changed participations must carry; it is applied before the events are written.
     /// </summary>
-    private static async Task ApplyObserversAsync(ParticipationDbContext db, IEnumerable<IParticipationObserver> observers, IReadOnlyList<ParticipationRecord> participations, string actor, DateTimeOffset now, CancellationToken cancellationToken)
+    private static async Task ApplyObserversAsync(ParticipationDbContext db, IEnumerable<IParticipationObserver> observers, IReadOnlyList<ParticipationRecord> participations, Dictionary<Guid, Guid?> teamsBefore, string actor, DateTimeOffset now, CancellationToken cancellationToken)
     {
         if (participations.Count == 0)
         {
             return;
         }
 
-        var changes = participations.Select(p => new ParticipationChange(p.Id, p.IncidentId, p.State, ParticipationStates.IsTerminal(p.State), p.TeamId, p.TaskId)).ToList();
+        var changes = participations.Select(p => new ParticipationChange(p.Id, p.IncidentId, p.State, ParticipationStates.IsTerminal(p.State), p.TeamId, p.TaskId, teamsBefore[p.Id])).ToList();
         foreach (var observer in observers)
         {
             var overrides = await observer.OnChangedAsync(db, changes, actor, now, cancellationToken).ConfigureAwait(false);

@@ -614,6 +614,93 @@ public sealed class FieldAssignmentTests(InfrastructureFixture infra)
         Assert.Null(await env.TaskOfAsync(deputyParticipation));
     }
 
+    [Theory]
+    [InlineData("leader-on-own-work")]
+    [InlineData("member-on-own-work")]
+    public async Task A_team_left_with_nobody_on_its_task_gets_it_back_when_the_leader_moves_away(string who)
+    {
+        await using var env = await Env.StartAsync(infra);
+        using var leader = await env.UserAsync(["tl-qualified"]);
+        using var leftOff = await env.UserAsync(["trained"]);
+        using var busy = await env.UserAsync(["trained"]);
+        var leaderParticipation = await env.JoinAsync(leader);
+        var leftOffParticipation = await env.JoinAsync(leftOff);
+        var busyParticipation = await env.JoinAsync(busy);
+        var team = await env.TeamAsync(leaderParticipation, leftOffParticipation);
+        if (who == "member-on-own-work")
+        {
+            await env.MoveAsync(busyParticipation, team);
+        }
+
+        var teamTask = await LeaveOffAsync(env, team, leader, leaderParticipation, leftOffParticipation);
+        var (ownUser, ownParticipation) = who == "leader-on-own-work" ? (leader, leaderParticipation) : (busy, busyParticipation);
+        var ownTask = await OwnWorkAsync(env, ownUser, ownParticipation);
+        await env.StartScanAsync(leftOff, leftOffParticipation);
+        Assert.Equal("accepted", await env.TaskStateAsync(teamTask));
+
+        await env.MoveAsync(leaderParticipation, null);
+
+        Assert.Equal(teamTask, await env.TaskOfAsync(leftOffParticipation)); // ADR-0029 rule 4
+        Assert.Equal("in-progress", await env.TaskStateAsync(teamTask)); // FR-407 AC 1
+        Assert.Equal(ownTask, await env.TaskOfAsync(ownParticipation)); // rule 6: own work is not replaced
+    }
+
+    [Fact]
+    public async Task A_member_put_back_while_on_own_work_keeps_it_and_takes_the_teams_task_after()
+    {
+        await using var env = await Env.StartAsync(infra);
+        using var leader = await env.UserAsync(["tl-qualified"]);
+        using var leftOff = await env.UserAsync(["trained"]);
+        var leaderParticipation = await env.JoinAsync(leader);
+        var leftOffParticipation = await env.JoinAsync(leftOff);
+        var team = await env.TeamAsync(leaderParticipation, leftOffParticipation);
+        var teamTask = await LeaveOffAsync(env, team, leader, leaderParticipation, leftOffParticipation);
+        var ownTask = await OwnWorkAsync(env, leftOff, leftOffParticipation);
+
+        await env.MoveAsync(leaderParticipation, null);
+        Assert.Equal(ownTask, await env.TaskOfAsync(leftOffParticipation));
+
+        var own = await Env.ViewAssignmentAsync(leftOff, leftOffParticipation);
+        using (var reported = await leftOff.PostAsync($"/v1/assignments/{own.GetProperty("assignmentId").GetGuid():D}/outcome",
+            Json($$"""{"outcome":"completed","expectedVersion":{{own.GetProperty("taskVersion").GetInt64()}}}""")))
+        {
+            await ReadAsync(reported);
+        }
+
+        Assert.Equal(teamTask, await env.TaskOfAsync(leftOffParticipation));
+    }
+
+    /// <summary>Gives the team a task, the leader accepts it and leaves one member off.</summary>
+    private static async Task<Guid> LeaveOffAsync(Env env, Guid team, HttpClient leader, Guid leaderParticipation, Guid member)
+    {
+        await env.AssignAsync("team", team);
+        var offered = await Env.ViewAssignmentAsync(leader, leaderParticipation);
+        var assignmentId = offered.GetProperty("assignmentId").GetGuid();
+        using (var accepted = await RespondAsync(leader, assignmentId, offered))
+        {
+            await ReadAsync(accepted);
+        }
+
+        var version = (await Env.ViewAssignmentAsync(leader, leaderParticipation)).GetProperty("taskVersion").GetInt64();
+        using var distributed = await leader.PutAsync($"/v1/field/participations/{leaderParticipation:D}/task-distribution",
+            Json($$"""{"assignmentId":"{{assignmentId}}","participationId":"{{member}}","onTask":false,"expectedVersion":{{version}}}"""));
+        Assert.Equal(HttpStatusCode.NoContent, distributed.StatusCode);
+        return offered.GetProperty("taskId").GetGuid();
+    }
+
+    private static async Task<Guid?> OwnWorkAsync(Env env, HttpClient user, Guid participation)
+    {
+        await env.AssignAsync("participation", participation);
+        using var view = await user.GetAsync($"/v1/field/participations/{participation:D}");
+        var offered = (await ReadAsync(view)).GetProperty("assignment");
+        using (var accepted = await RespondAsync(user, offered.GetProperty("assignmentId").GetGuid(), offered))
+        {
+            await ReadAsync(accepted);
+        }
+
+        return await env.TaskOfAsync(participation);
+    }
+
     [Fact]
     public async Task Individual_work_survives_an_appointment_and_a_suspended_task_is_not_resumed()
     {
@@ -776,6 +863,20 @@ public sealed class FieldAssignmentTests(InfrastructureFixture infra)
             var record = (await ReadAsync(response)).GetProperty("participants").EnumerateArray()
                 .Single(p => p.GetProperty("participationId").GetGuid() == participation);
             return record.TryGetProperty("taskId", out var task) && task.ValueKind != JsonValueKind.Null ? task.GetGuid() : null;
+        }
+
+        public async Task StartScanAsync(HttpClient user, Guid participation)
+        {
+            using var started = await user.PostAsync($"/v1/participations/{participation:D}/state",
+                Json($$"""{"targetState":"scanning","expectedVersion":{{await VersionAsync(participation)}}}"""));
+            await ReadAsync(started);
+        }
+
+        public async Task<string?> TaskStateAsync(Guid taskId)
+        {
+            using var response = await SnapshotAsync();
+            return (await ReadAsync(response)).GetProperty("tasks").EnumerateArray()
+                .Single(t => t.GetProperty("taskId").GetGuid() == taskId).GetProperty("state").GetString();
         }
 
         public async Task AssignExistingAsync(Guid taskId, string kind, Guid assignee)
