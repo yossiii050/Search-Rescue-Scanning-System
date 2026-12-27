@@ -10,7 +10,8 @@
     "tagline": "Search and rescue scanning system",
     "action": "Sign in",
     "register": "Create account",
-    "expired": "The session expired, please sign in again"
+    "expired": "The session expired, please sign in again",
+    "signOut": "Sign out"
   },
   "incidents": {
     "refresh": "Refresh",

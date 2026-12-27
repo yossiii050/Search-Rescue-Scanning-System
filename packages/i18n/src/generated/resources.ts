@@ -1210,7 +1210,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "tagline": "Search and rescue scanning system",
         "action": "Sign in",
         "register": "Create account",
-        "expired": "The session expired, please sign in again"
+        "expired": "The session expired, please sign in again",
+        "signOut": "Sign out"
       },
       "incidents": {
         "refresh": "Refresh",
@@ -3200,7 +3201,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "tagline": "מערכת סריקה לחיפוש ולהצלה",
         "action": "כניסה למערכת",
         "register": "יצירת חשבון",
-        "expired": "החיבור פג, יש להיכנס מחדש"
+        "expired": "החיבור פג, יש להיכנס מחדש",
+        "signOut": "התנתקות"
       },
       "incidents": {
         "refresh": "רענון",
