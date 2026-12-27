@@ -86,15 +86,19 @@ All nine tasks are merged into `main`, including S12-08 and S12-09 below the cut
 
 **Evidence.** On `main` at `530f2ca`, the [fault run](https://github.com/yossiii050/Search-Rescue-Scanning-System/actions/runs/52069743590) passed. The first [incidents](https://github.com/yossiii050/Search-Rescue-Scanning-System/actions/runs/52069740012) and [security](https://github.com/yossiii050/Search-Rescue-Scanning-System/actions/runs/52069741809) runs failed because the tests lagged behind the product (#423); with the test-only fix of PR #424 both passed on its branch: [incidents](https://github.com/yossiii050/Search-Rescue-Scanning-System/actions/runs/52071692368) (Sprint 5, Sprint 7, Sprint 11, and Sprint 12 scenarios) and [security](https://github.com/yossiii050/Search-Rescue-Scanning-System/actions/runs/52071270369).
 
+After PR #427, all three workflows passed on `main` at `c55bb6c`: [incidents](https://github.com/yossiii050/Search-Rescue-Scanning-System/actions/runs/52079125053), [security](https://github.com/yossiii050/Search-Rescue-Scanning-System/actions/runs/52079127175), and [faults](https://github.com/yossiii050/Search-Rescue-Scanning-System/actions/runs/52079129104).
+
 **Found and fixed during the sprint:**
 
 - #415 (PR #416): the field app did not end the participation when C2 released or removed the searcher or closed the incident.
+- OQ-211 and OQ-212 (#426, PR #427): older reports could clear Battery critical, and the roster missed it for a paused member.
 - #421 (PR #422): the field screen hid the app header, so a participating user had no **Sign out** or language switch there.
 
 **For the Product Owner:**
 
 - Review the ICD-004 revisions of this sprint, accepted by delegation.
 - Review the reading of FR-411 for unanswered assignments (OQ-206, PR #420), accepted by delegation.
+- ICD-004 v0.14 (PR #427) is part of the same review: the roster also follows an open Battery critical alert.
 - OQ-214: the server sends no purge downlink; the field app acts on the participation view. Decide whether the downlink is still wanted.
 - OQ-215: a Team Leader sees the names of the participants who have no team, in order to invite them. Confirm that this is intended.
 - Signing in to the field app now always asks for the password, so that sign-out holds on a shared phone (FR-103 AC 1).
@@ -102,7 +106,6 @@ All nine tasks are merged into `main`, including S12-08 and S12-09 below the cut
 **Still open:**
 
 - Own coverage and the estimate marking on the device (§5, known gap).
-- OQ-211 and OQ-212: Battery critical can be cleared by older reports, and the roster can miss it for a paused member (FR-510, FR-511 AC 3, FR-316).
 - The incident-wide disconnect (FR-1008) is not built on the server (OQ-128), so the disconnect case of S12-02 AC 3 works only against the loopback gateway.
 - [sprint-12-demo](../runbooks/sprint-12-demo.md) was written from the code and not walked through on phones.
 - #385, and the Sprint 10 items that need the Product Owner's devices.
