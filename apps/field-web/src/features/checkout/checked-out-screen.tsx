@@ -52,6 +52,11 @@ export function CheckedOutScreen() {
         <p className={styles.body}>{t('field-ui:checkedOut.cancelledBody')}</p>
       ) : (
         <>
+          {summary.kind === 'ended-by-command' ? (
+            <p className={styles.body} role="status">
+              {t('field-ui:checkedOut.endedByCommand')}
+            </p>
+          ) : null}
           <p className={styles.body}>{t('field-ui:checkedOut.thanks')}</p>
           <div className={styles.figures}>
             <Figure
