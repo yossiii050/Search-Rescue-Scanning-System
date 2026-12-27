@@ -12,6 +12,7 @@ import { LoopbackFieldGateway } from './gateway/loopback-gateway';
 import { ReplayLocationProvider } from './location/replay-location-provider';
 import { createMemoryDevice } from './platform/device';
 import { systemClock } from './platform/clock';
+import { createMemoryStorage } from './platform/storage';
 import { liveScanningMs } from './selectors';
 import { createSettableSignal } from './platform/signals';
 import type { FieldCore } from './types';
@@ -696,13 +697,14 @@ describe('session and mode', () => {
 });
 
 describe('battery reporting (FR-510)', () => {
-  async function joinWithBattery(level: number | null, charging: boolean | null) {
-    core.dispose();
-    const device = createMemoryDevice({ battery: level, charging });
+  function buildCore(
+    device: ReturnType<typeof createMemoryDevice>,
+    storage = createMemoryStorage(),
+  ) {
     const sent: PriorityEvent[] = [];
     const batches: LocationReport[] = [];
     const inner = checked.gateway;
-    core = createCore({
+    const built = createCore({
       gateway: {
         ...inner,
         uploadBatch: async (batch) => {
@@ -718,12 +720,25 @@ describe('battery reporting (FR-510)', () => {
       location: new ReplayLocationProvider(replayTracks['lane-sweep']!, systemClock),
       visibility: visible,
       device,
+      storage,
       user: USER,
     });
+    return { core: built, sent, batches };
+  }
+
+  async function joinWithBattery(
+    level: number | null,
+    charging: boolean | null,
+    storage = createMemoryStorage(),
+  ) {
+    core.dispose();
+    const device = createMemoryDevice({ battery: level, charging });
+    const built = buildCore(device, storage);
+    core = built.core;
     await joinExercise();
     await core.startScan();
     await advance(60_000);
-    return { device, sent, batches };
+    return { device, sent: built.sent, batches: built.batches };
   }
 
   const critical = (sent: PriorityEvent[]) => sent.filter((e) => e.type === 'battery-critical');
@@ -749,6 +764,38 @@ describe('battery reporting (FR-510)', () => {
     device.battery.set(threshold - 2);
     await advance(30_000);
     expect(critical(sent)).toHaveLength(2);
+  });
+
+  test('charging clears the state, so unplugging at a critical level sends the event again', async () => {
+    const { device, sent } = await joinWithBattery(40, false);
+    const threshold = s().collection.config!.criticalBatteryPct;
+    device.battery.set(threshold);
+    await advance(30_000);
+    device.charging.set(true);
+    await advance(30_000);
+    expect(critical(sent)).toHaveLength(1);
+    device.charging.set(false);
+    await advance(30_000);
+    expect(critical(sent)).toHaveLength(2);
+  });
+
+  test('a reload with the level still critical sends nothing again', async () => {
+    const storage = createMemoryStorage();
+    const first = await joinWithBattery(40, false, storage);
+    first.device.battery.set(s().collection.config!.criticalBatteryPct);
+    await advance(30_000);
+    expect(critical(first.sent)).toHaveLength(1);
+
+    core.dispose();
+    const { core: reloaded, sent } = buildCore(
+      createMemoryDevice({ battery: 3, charging: false }),
+      storage,
+    );
+    core = reloaded;
+    await core.ready;
+    await advance(60_000);
+    expect(s().participation.phase).toBe('participating');
+    expect(critical(sent)).toEqual([]);
   });
 
   test('a platform that tells no battery reports none', async () => {

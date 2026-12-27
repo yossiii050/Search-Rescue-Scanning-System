@@ -1139,7 +1139,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
 
   /**
    * FR-510 AC 2: one `battery-critical` event when the level reaches the participation's critical threshold,
-   * armed again once it is above it. The participation it was sent for is kept, so a reload does not repeat it.
+   * armed again once it is above it or the phone charges (the rule by which `telemetry` clears it, FR-511 AC 3). The participation it was sent for is kept, so a reload does not repeat it.
    */
   function checkBattery(): void {
     const p = current();
@@ -1147,7 +1147,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     const level = device.battery.get();
     if (!batteryAlertLoaded || !p || threshold === undefined || level === null) return;
     const id = p.view.participation.participationId;
-    if (level > threshold) {
+    if (level > threshold || device.charging.get() === true) {
       if (batteryAlerted === null) return;
       batteryAlerted = null;
       void storage.set(BATTERY_ALERT_KEY, null).catch(() => undefined);
@@ -1557,6 +1557,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     device.standalone.subscribe(refreshReadiness),
     device.battery.subscribe(refreshReadiness),
     device.battery.subscribe(checkBattery),
+    device.charging.subscribe(checkBattery),
     collection.subscribe(checkBattery), // the threshold arrives with the downlink
     clockSkew.state.subscribe(refreshReadiness),
   ];
