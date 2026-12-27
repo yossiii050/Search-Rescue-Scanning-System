@@ -1944,7 +1944,7 @@ export interface FieldRosterMember {
   commStatus: Code;
   inDistress: boolean;
   /**
-   * Battery critical overlay (FR-307 AC 4): the newest reported battery level is at or below the incident's critical level and the device is not charging.
+   * Battery critical overlay (FR-307 AC 4): the newest reported battery level is at or below the incident's critical level and the device is not charging, or an open Battery critical alert is not contradicted by a newer report (ICD-004 section 1.22).
    */
   batteryCritical?: boolean;
   /**

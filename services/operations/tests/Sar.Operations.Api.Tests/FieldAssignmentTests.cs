@@ -440,7 +440,7 @@ public sealed class FieldAssignmentTests(InfrastructureFixture infra)
             Assert.Equal(HttpStatusCode.NotFound, asMember.StatusCode);
         }
 
-        var now = DateTimeOffset.UtcNow;
+        var now = DateTimeOffset.UtcNow.AddMinutes(-10); // the device clock runs behind the server's
         await env.HeardAsync(memberParticipation, 31.01, now);
         await env.HeardAsync(memberParticipation, 31.99, now.AddMinutes(-5)); // older: it replaces nothing
         await env.StatusAsync(memberParticipation, "no-comms", 7);
@@ -455,16 +455,23 @@ public sealed class FieldAssignmentTests(InfrastructureFixture infra)
         Assert.False(item.GetProperty("batteryCritical").GetBoolean()); // no level reported
         Assert.False(item.GetProperty("lowAccuracy").GetBoolean());
 
-        await env.BatteryCriticalEventAsync(memberParticipation); // no level in any report yet: the open alert decides
-        using (var alerted = await leader.GetAsync(path))
+        async Task<bool> CriticalOnRosterAsync()
         {
-            Assert.True((await ReadAsync(alerted)).GetProperty("items")[0].GetProperty("batteryCritical").GetBoolean());
+            using var read = await leader.GetAsync(path);
+            return (await ReadAsync(read)).GetProperty("items")[0].GetProperty("batteryCritical").GetBoolean();
         }
+
+        await env.BatteryCriticalEventAsync(memberParticipation, now.AddSeconds(1));
+        Assert.True(await CriticalOnRosterAsync()); // no report since the event: the open alert decides
+        await env.HeardAsync(memberParticipation, 31.01, now.AddSeconds(2));
+        Assert.True(await CriticalOnRosterAsync()); // a newer report, but no level was ever reported
+        await env.HeardAsync(memberParticipation, 31.01, now.AddSeconds(3), batteryPct: 50, charging: false);
+        Assert.False(await CriticalOnRosterAsync()); // recovered: newer than the event on the device's clock, though older than the alert
 
         // FR-316, FR-307 AC 4: the overlays follow the newest report; charging ends Battery critical (FR-511 AC 3).
         foreach (var (seconds, lowAccuracy, battery, charging, critical) in new (int, bool, int, bool?, bool)[] { (1, true, 5, false, true), (2, false, 5, true, false), (3, false, 5, null, true), (4, false, 80, false, false), (5, false, 10, false, true) })
         {
-            await env.HeardAsync(memberParticipation, 31.01, now.AddSeconds(seconds), lowAccuracy, battery, charging);
+            await env.HeardAsync(memberParticipation, 31.01, now.AddSeconds(3 + seconds), lowAccuracy, battery, charging);
             using var read = await leader.GetAsync(path);
             var overlays = (await ReadAsync(read)).GetProperty("items")[0];
             Assert.Equal(lowAccuracy, overlays.GetProperty("lowAccuracy").GetBoolean());
@@ -480,6 +487,44 @@ public sealed class FieldAssignmentTests(InfrastructureFixture infra)
         await env.SosAsync(memberParticipation);
         using var after = await leader.GetAsync(path);
         Assert.True((await ReadAsync(after)).GetProperty("items")[0].GetProperty("inDistress").GetBoolean()); // FR-808
+    }
+
+    // A device clock far ahead at the crossing, then corrected: the recovery still shows on the roster.
+    [Fact]
+    public async Task A_battery_alert_from_a_clock_far_ahead_gives_way_to_a_later_recovery()
+    {
+        await using var env = await Env.StartAsync(infra);
+        using var leader = await env.UserAsync(["tl-qualified"]);
+        using var member = await env.UserAsync(["trained"]);
+        var leaderParticipation = await env.JoinAsync(leader);
+        var memberParticipation = await env.JoinAsync(member);
+        await env.TeamAsync(leaderParticipation, memberParticipation);
+
+        var now = DateTimeOffset.UtcNow;
+        await env.BatteryCriticalEventAsync(memberParticipation, now.AddHours(1));
+        await env.HeardAsync(memberParticipation, 31.01, now.AddMinutes(5), batteryPct: 80, charging: false);
+
+        using var read = await leader.GetAsync($"/v1/field/participations/{leaderParticipation:D}/roster");
+        Assert.False((await ReadAsync(read)).GetProperty("items")[0].GetProperty("batteryCritical").GetBoolean());
+    }
+
+    // OQ-212: the last report was above the level, then the member paused and the battery dropped: no report flows, the alert counts.
+    [Fact]
+    public async Task A_paused_members_open_battery_alert_counts_on_the_leaders_roster()
+    {
+        await using var env = await Env.StartAsync(infra);
+        using var leader = await env.UserAsync(["tl-qualified"]);
+        using var member = await env.UserAsync(["trained"]);
+        var leaderParticipation = await env.JoinAsync(leader);
+        var memberParticipation = await env.JoinAsync(member);
+        await env.TeamAsync(leaderParticipation, memberParticipation);
+
+        var now = DateTimeOffset.UtcNow;
+        await env.HeardAsync(memberParticipation, 31.01, now, batteryPct: 50, charging: false);
+        await env.BatteryCriticalEventAsync(memberParticipation, now.AddSeconds(1));
+
+        using var read = await leader.GetAsync($"/v1/field/participations/{leaderParticipation:D}/roster");
+        Assert.True((await ReadAsync(read)).GetProperty("items")[0].GetProperty("batteryCritical").GetBoolean());
     }
 
     [Fact]
@@ -943,10 +988,10 @@ public sealed class FieldAssignmentTests(InfrastructureFixture infra)
             return await ic.GetAsync($"/v1/c2/incidents/{incident:D}/operations-snapshot");
         }
 
-        public Task BatteryCriticalEventAsync(Guid participation) =>
+        public Task BatteryCriticalEventAsync(Guid participation, DateTimeOffset deviceTime) =>
             ConsumeAsync("sar.telemetry.priority-event-received.v1", null, $$"""
                 {"eventId":"{{Guid.NewGuid()}}","participationId":"{{participation}}","sourceId":"s","sourceType":"phone","type":"battery-critical",
-                 "deviceTime":"{{DateTimeOffset.UtcNow.UtcDateTime:O}}","receivedAt":"{{DateTimeOffset.UtcNow.UtcDateTime:O}}"}
+                 "deviceTime":"{{deviceTime.UtcDateTime:O}}","receivedAt":"{{DateTimeOffset.UtcNow.UtcDateTime:O}}"}
                 """, "TelemetryAlertsConsumer");
 
         public Task SosAsync(Guid participation) =>

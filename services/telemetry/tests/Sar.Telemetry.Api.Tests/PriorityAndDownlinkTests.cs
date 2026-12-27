@@ -224,6 +224,67 @@ public sealed class PriorityAndDownlinkTests(InfrastructureFixture infra)
         _ = incident;
     }
 
+    // OQ-211: reports buffered before the event are uploaded after it; they must not end the Battery critical state.
+    [Fact]
+    public async Task A_report_from_before_the_battery_critical_event_does_not_end_the_state()
+    {
+        var fake = new FakeTimeProvider(TestEvents.Now());
+        await using var factory = await TelemetryFactory.CreateAsync(infra, extra: NoBackgroundTimer, time: fake);
+        var (_, participation) = await TestEvents.SeedScanningAsync(factory);
+        var raised = fake.GetUtcNow();
+        Assert.Equal(HttpStatusCode.Accepted, (await PostEventAsync(factory, PriorityEvent(Guid.NewGuid(), participation, "battery-critical", deviceTime: raised, battery: 9))).Status);
+
+        var batch = JsonSerializer.Serialize(new
+        {
+            batchId = Guid.NewGuid(),
+            participationId = participation,
+            sourceId = "sim-0001",
+            sourceType = "simulator",
+            precisionClass = "simulated",
+            sentAt = Iso(raised),
+            reports = new[] { new { seq = 0, deviceTime = Iso(raised.AddMinutes(-2)), lat = 31.01, lon = 34.95, horizontalAccuracyM = 5.0, batteryPct = 80.0 } },
+        });
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(factory, HttpMethod.Post, "/v1/telemetry/batches", batch)).Status);
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var evaluator = scope.ServiceProvider.GetRequiredService<CommStatusEvaluator>();
+        fake.Advance(TimeSpan.FromSeconds(601));
+        Assert.Equal(1, await evaluator.RunOnceAsync(CancellationToken.None));
+        var changes = (await OutboxAsync(factory, "sar.telemetry.comm-status-changed.v1")).Select(e => e.Data.GetProperty("commStatus").GetString()).ToList();
+        Assert.Equal("probably-battery-depleted", changes[^1]);
+    }
+
+    // A device clock far ahead at the crossing, then corrected: the recovery must still end the state.
+    [Fact]
+    public async Task A_battery_critical_event_from_a_clock_far_ahead_does_not_keep_the_state_armed()
+    {
+        var fake = new FakeTimeProvider(TestEvents.Now());
+        await using var factory = await TelemetryFactory.CreateAsync(infra, extra: NoBackgroundTimer, time: fake);
+        var (_, participation) = await TestEvents.SeedScanningAsync(factory);
+        var ahead = fake.GetUtcNow().AddHours(1);
+        Assert.Equal(HttpStatusCode.Accepted, (await PostEventAsync(factory, PriorityEvent(Guid.NewGuid(), participation, "battery-critical", deviceTime: ahead, battery: 9))).Status);
+
+        fake.Advance(TimeSpan.FromMinutes(5));
+        var now = fake.GetUtcNow();
+        var batch = JsonSerializer.Serialize(new
+        {
+            batchId = Guid.NewGuid(),
+            participationId = participation,
+            sourceId = "sim-0001",
+            sourceType = "simulator",
+            precisionClass = "simulated",
+            sentAt = Iso(now),
+            reports = new[] { new { seq = 0, deviceTime = Iso(now), lat = 31.01, lon = 34.95, horizontalAccuracyM = 5.0, batteryPct = 80.0 } },
+        });
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(factory, HttpMethod.Post, "/v1/telemetry/batches", batch)).Status);
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        fake.Advance(TimeSpan.FromSeconds(601));
+        Assert.Equal(1, await scope.ServiceProvider.GetRequiredService<CommStatusEvaluator>().RunOnceAsync(CancellationToken.None));
+        var changes = (await OutboxAsync(factory, "sar.telemetry.comm-status-changed.v1")).Select(e => e.Data.GetProperty("commStatus").GetString()).ToList();
+        Assert.Equal("lost-contact", changes[^1]);
+    }
+
     // AC 3 and 4 (ADR-0005 rule 5, ICD-004 section 2.13): the pull serves the contiguous prefix after the last acknowledged sequence; batch responses carry it too.
     [Fact]
     public async Task Pull_serves_only_the_contiguous_prefix_after_the_last_acknowledged_sequence_and_a_replicated_message_is_stored_once()

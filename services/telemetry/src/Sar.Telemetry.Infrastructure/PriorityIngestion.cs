@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Npgsql;
 using Sar.Contracts;
 using Sar.Messaging.Outbox;
@@ -12,7 +13,7 @@ namespace Sar.Telemetry.Infrastructure;
 /// committed in one transaction before the caller answers <c>202</c> (NFR-802); a restart between persisting and publishing loses nothing
 /// because the relay publishes from the outbox. A repeated event id returns the original response (NFR-303).
 /// </summary>
-internal sealed class PriorityIngestion(TelemetryDbContext db, TimeProvider time) : IPriorityIngestion
+internal sealed class PriorityIngestion(TelemetryDbContext db, IOptions<IngestionOptions> options, TimeProvider time) : IPriorityIngestion
 {
     public const string BatteryCritical = "battery-critical";
     public const string Received = "received";
@@ -112,6 +113,13 @@ internal sealed class PriorityIngestion(TelemetryDbContext db, TimeProvider time
         if (string.Equals(input.Type, BatteryCritical, StringComparison.Ordinal))
         {
             state.BatteryCriticalActive = true;
+            // A device clock far ahead must not keep the state armed after it is corrected: nothing later than the skew tolerance is kept.
+            var latestAllowed = receivedAt + options.Value.ClockSkewThreshold;
+            var raisedOnDevice = Truncate(input.DeviceTime > latestAllowed ? latestAllowed : input.DeviceTime);
+            if (state.BatteryCriticalDeviceTime is not { } known || raisedOnDevice > known)
+            {
+                state.BatteryCriticalDeviceTime = raisedOnDevice;
+            }
         }
 
         if (!string.Equals(state.CommStatus, CommStatus.Ok, StringComparison.Ordinal))

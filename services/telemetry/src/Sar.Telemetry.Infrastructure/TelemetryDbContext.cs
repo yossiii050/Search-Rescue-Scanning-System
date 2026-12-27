@@ -180,6 +180,7 @@ internal sealed class TelemetryDbContext(DbContextOptions<TelemetryDbContext> op
             e.Property(x => x.LastDataReceivedAt).HasColumnName("last_data_received_at");
             e.Property(x => x.CommStatus).HasColumnName("comm_status").HasMaxLength(64);
             e.Property(x => x.BatteryCriticalActive).HasColumnName("battery_critical_active");
+            e.Property(x => x.BatteryCriticalDeviceTime).HasColumnName("battery_critical_device_time");
             e.Property(x => x.ClockSkewActive).HasColumnName("clock_skew_active");
             e.Property(x => x.ClockSkewSeconds).HasColumnName("clock_skew_seconds");
             e.Property(x => x.ClockSkewSourceId).HasColumnName("clock_skew_source_id").HasMaxLength(64);
