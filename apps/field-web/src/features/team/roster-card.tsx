@@ -102,7 +102,7 @@ export function RosterCard() {
                     key={member.assignment.assignmentId}
                     target={member.assignment}
                     label={t('field-ui:assignment.report.openFor', { name: member.displayName })}
-                    onReported={() => void load()}
+                    onAnswered={() => void load()}
                   />
                 ) : null}
                 {taskId ? (

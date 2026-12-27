@@ -111,7 +111,7 @@ public sealed class FieldAssignmentTests(InfrastructureFixture infra)
         Assert.False(view.GetProperty("incident").TryGetProperty("subStatus", out _));
     }
 
-    // FR-408: a Casual member holds no tasks.respond, so the leader reports with what the roster carries.
+    // FR-408: the leader reports for a member with what the roster carries.
     [Fact]
     public async Task The_leader_reports_the_outcome_of_a_members_own_assignment_from_the_roster()
     {

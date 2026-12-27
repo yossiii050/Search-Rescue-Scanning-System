@@ -323,7 +323,9 @@
       "reason": "Reason",
       "send": "Send report",
       "cancel": "Back",
-      "failed": "The report was not sent. Try again."
+      "failed": "The report was not sent.",
+      "notSent": "The report was not sent and is not saved. Try again when there is a connection.",
+      "taskChanged": "The task changed meanwhile. Check it and report again."
     }
   }
 }

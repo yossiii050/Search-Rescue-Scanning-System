@@ -99,6 +99,48 @@ describe('task outcome report (FR-408)', () => {
     expect(screen.queryByRole('button', { name: 'Report outcome for Dana' })).toBeNull();
   });
 
+  it('says that a report which found no network was not sent, and keeps the form', async () => {
+    const core = await joinedLeader();
+    renderApp({ core, lang: 'en', route: '/team' });
+    fireEvent.click(screen.getByRole('button', { name: 'Report task outcome' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Completed' }));
+    core.dev?.setNetworkLost(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Send report' }));
+    await advance(20_000);
+    expect(screen.getByRole('alert').textContent).toBe(
+      'The report was not sent and is not saved. Try again when there is a connection.',
+    );
+    expect(assignmentOf(core)?.state).toBe('accepted');
+  });
+
+  it('names the reason of a refusal in the user’s words', async () => {
+    const core = await joinedLeader();
+    vi.spyOn(core, 'reportOutcome').mockResolvedValue({
+      ok: false,
+      reasonCode: 'assignment.not-accepted',
+    });
+    renderApp({ core, lang: 'he', route: '/team' });
+    fireEvent.click(screen.getByRole('button', { name: 'דיווח תוצאת משימה' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'הושלמה' }));
+    fireEvent.click(screen.getByRole('button', { name: 'שליחת הדיווח' }));
+    await advance(100);
+    expect(screen.getByRole('alert').textContent).toBe(
+      'הדיווח לא נשלח. המשימה לא אושרה, ולכן אי אפשר לדווח תוצאה',
+    );
+  });
+
+  it('is not offered without tasks.respond, which a Casual participant does not hold', async () => {
+    const core = await joinedLeader();
+    const session = core.stores.session.getSnapshot();
+    if (session.status !== 'signed-in') throw new Error('signed in');
+    vi.spyOn(core.stores.session, 'getSnapshot').mockReturnValue({
+      ...session,
+      user: { ...session.user, capabilities: ['incidents.join', 'scan.operate'] },
+    });
+    renderApp({ core, lang: 'en', route: '/team' });
+    expect(screen.queryByRole('button', { name: 'Report task outcome' })).toBeNull();
+  });
+
   it('is offered only for an accepted assignment of the caller or of the team they lead', () => {
     const base = {
       assignment: { state: 'accepted', assigneeKind: 'team', taskVersion: 1 },

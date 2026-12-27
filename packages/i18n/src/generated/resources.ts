@@ -1528,7 +1528,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "reason": "Reason",
           "send": "Send report",
           "cancel": "Back",
-          "failed": "The report was not sent. Try again."
+          "failed": "The report was not sent.",
+          "notSent": "The report was not sent and is not saved. Try again when there is a connection.",
+          "taskChanged": "The task changed meanwhile. Check it and report again."
         }
       }
     },
@@ -3528,7 +3530,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "reason": "סיבה",
           "send": "שליחת הדיווח",
           "cancel": "חזרה",
-          "failed": "הדיווח לא נשלח. נסו שוב."
+          "failed": "הדיווח לא נשלח.",
+          "notSent": "הדיווח לא נשלח ולא נשמר. נסו שוב כשיש חיבור.",
+          "taskChanged": "המשימה השתנתה בינתיים. בדקו אותה ודווחו שוב."
         }
       }
     },

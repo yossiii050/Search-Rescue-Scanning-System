@@ -3751,7 +3751,7 @@ export const schemas: object[] = [
           "taskVersion": {
             "type": "integer",
             "x-classification": "Internal",
-            "minimum": 0,
+            "minimum": 1,
             "description": "The `expectedVersion` of the outcome report (ADR-0015)."
           }
         }

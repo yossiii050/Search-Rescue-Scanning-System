@@ -9,11 +9,20 @@ interface OutcomeReportProps {
   readonly target: { readonly assignmentId: string; readonly taskVersion: number };
   /** The button that opens the form. */
   readonly label: string;
-  readonly onReported?: () => void;
+  /** Called after every attempt, so that a list the target came from is read again. */
+  readonly onAnswered?: () => void;
 }
 
+/** Failures whose general text speaks of location data or of another state, so the report has its own. */
+const OWN_FAILURES: Readonly<Record<string, 'notSent' | 'taskChanged'>> = {
+  'network.unavailable': 'notSent',
+  'server.unavailable': 'notSent',
+  'rate.limited': 'notSent',
+  'concurrency.version-conflict': 'taskChanged',
+};
+
 /** Report how an accepted task ended (FR-408); shown only to a caller with `tasks.respond`. */
-export function OutcomeReport({ target, label, onReported }: OutcomeReportProps) {
+export function OutcomeReport({ target, label, onAnswered }: OutcomeReportProps) {
   const { t } = useTranslation();
   const core = useCore();
   const session = useSession();
@@ -39,12 +48,11 @@ export function OutcomeReport({ target, label, onReported }: OutcomeReportProps)
     if (!outcome) return;
     setBusy(true);
     setFailed(undefined);
-    const result = await core.reportOutcome(target, outcome, reason);
+    const result = await core.reportOutcome(target, outcome, needsReason ? reason : undefined);
     setBusy(false);
-    if (result.ok) {
-      setOpen(false);
-      onReported?.();
-    } else setFailed(result.reasonCode);
+    if (result.ok) setOpen(false);
+    else setFailed(result.reasonCode);
+    onAnswered?.();
   };
 
   return (
@@ -87,7 +95,9 @@ export function OutcomeReport({ target, label, onReported }: OutcomeReportProps)
       </div>
       {failed ? (
         <p className={styles.error} role="alert">
-          {t('field-ui:assignment.report.failed')} {t(fieldCodeKey('reasonCode', failed))}
+          {OWN_FAILURES[failed]
+            ? t(`field-ui:assignment.report.${OWN_FAILURES[failed]}`)
+            : `${t('field-ui:assignment.report.failed')} ${t(fieldCodeKey('reasonCode', failed))}`}
         </p>
       ) : null}
     </fieldset>

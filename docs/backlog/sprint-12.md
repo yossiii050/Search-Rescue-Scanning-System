@@ -42,7 +42,7 @@ As Sprint 11 (§2 there). An ADR or a contract or ICD revision is committed as "
 - AC: 1. A participant sees each subject's photo and the fields the server sends. 2. A change reaches the phone on the next refresh. 3. The data leaves the device on check-out, removal, block, disconnect, and incident closure. 4. The photo is fetched without the browser's HTTP cache, and none stays on the device after a purge (FR-1009 AC 1). 5. Hebrew and English, RTL.
 
 **S12-03: Report a task outcome from the phone** (FR-408). `contracts`, `services/operations`, `apps/field-web`.
-- AC: the AC of FR-408 for an individual assignee, for a Team Leader on the team's assignment, and for a Team Leader on a member's individual assignment (for a Casual member the only route, so the roster carries what is needed to report it).
+- AC: the AC of FR-408 for an individual assignee, for a Team Leader on the team's assignment, and for a Team Leader on a member's individual assignment (the roster carries what is needed to report it).
 
 **S12-04: Answer a team invitation** (FR-310 AC 1 to 4). `contracts`, `services/operations`, `apps/field-web`.
 - AC: 1. The invited participant sees the invitation and accepts or declines it. 2. Accepting makes them a member; Awaiting team becomes Joined. 3. Declining notifies the inviter. 4. Nobody answers for another participant.
