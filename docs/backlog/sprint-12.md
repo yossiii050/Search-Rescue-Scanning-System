@@ -94,6 +94,7 @@ All nine tasks are merged into `main`, including S12-08 and S12-09 below the cut
 **For the Product Owner:**
 
 - Review the ICD-004 revisions of this sprint, accepted by delegation.
+- Review the reading of FR-411 for unanswered assignments (OQ-206, PR #420), accepted by delegation.
 - OQ-214: the server sends no purge downlink; the field app acts on the participation view. Decide whether the downlink is still wanted.
 - OQ-215: a Team Leader sees the names of the participants who have no team, in order to invite them. Confirm that this is intended.
 - Signing in to the field app now always asks for the password, so that sign-out holds on a shared phone (FR-103 AC 1).
@@ -101,5 +102,7 @@ All nine tasks are merged into `main`, including S12-08 and S12-09 below the cut
 **Still open:**
 
 - Own coverage and the estimate marking on the device (§5, known gap).
+- OQ-211 and OQ-212: Battery critical can be cleared by older reports, and the roster can miss it for a paused member (FR-510, FR-511 AC 3, FR-316).
+- The incident-wide disconnect (FR-1008) is not built on the server (OQ-128), so the disconnect case of S12-02 AC 3 works only against the loopback gateway.
 - [sprint-12-demo](../runbooks/sprint-12-demo.md) was written from the code and not walked through on phones.
 - #385, and the Sprint 10 items that need the Product Owner's devices.
