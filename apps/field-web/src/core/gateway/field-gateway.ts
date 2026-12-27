@@ -93,6 +93,21 @@ export interface Participation {
 }
 
 // provisional: OQ-065 (ICD-004 v0.7 §1.21 `FieldParticipationView`)
+/** A subject as the server sends it to this caller's tier (ICD-004 §1.10, FR-1001): absent fields are not theirs to see. */
+export interface FieldSubject {
+  readonly subjectId: string;
+  readonly displayLabel: string;
+  readonly firstName?: string;
+  readonly lastName?: string;
+  readonly age?: number;
+  readonly description?: string;
+  readonly clothing?: string;
+  readonly equipment?: string;
+  readonly circumstances?: string;
+  readonly hasPhoto: boolean;
+  readonly photoVersion?: number;
+}
+
 export interface FieldParticipationView {
   readonly participation: Participation;
   /** With `fieldDataAvailable = false` only `incidentId` and `mode` are present (FR-1008 AC 3). */
@@ -197,6 +212,9 @@ export interface FieldGateway {
   changeState(participationId: string, request: ChangeStateRequest): Promise<Participation>;
   // FR-404 (ICD-004 §1.22): `POST /v1/assignments/{assignmentId}/response`.
   respondToAssignment(assignmentId: string, request: AssignmentResponse): Promise<void>;
+  // FR-209, FR-1001 (ICD-004 §1.10): who the search is for.
+  listSubjects(incidentId: string): Promise<{ items: FieldSubject[] }>;
+  getSubjectPhoto(subjectId: string): Promise<Blob>;
   // FR-305 AC 4, FR-316 AC 2 (ICD-004 §1.22): the Team Leader's join requests.
   listJoinRequests(participationId: string): Promise<{ items: JoinRequestItem[] }>;
   decideJoinRequest(

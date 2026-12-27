@@ -1,4 +1,4 @@
-import type { JoinRequestItem, RosterMember } from './gateway/field-gateway';
+import type { FieldSubject, JoinRequestItem, RosterMember } from './gateway/field-gateway';
 import { mayAnswerAssignment } from './assignment';
 import type { DownlinkConfig, PriorityEvent } from '@sar/contracts';
 import { type ClockSkewMonitor, createClockSkewMonitor } from './clock-skew';
@@ -54,6 +54,8 @@ import type {
   SendPriorityResult,
   SessionSnapshot,
   SessionUser,
+  SubjectCard,
+  SubjectsView,
 } from './types';
 
 /*
@@ -814,6 +816,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
    * incident list; own unsent reports stay in the buffer.
    */
   async function purgeIncidentData(type: string, at: string): Promise<void> {
+    forgetSubjects();
     const p = current();
     if (p) {
       const incidentId = p.view.incident.incidentId;
@@ -870,6 +873,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
 
   /** After the confirmed check-out: no collection (FR-317 AC 5) and no cached incident data (FR-1009). */
   async function endParticipation(): Promise<void> {
+    forgetSubjects();
     stopSync();
     stopLocation();
     // FR-1012, S9-12 AC 5: no Team Leader alert copy stays, in memory or stored, on either check-out path.
@@ -1036,6 +1040,59 @@ export function createCore(options: CreateCoreOptions): FieldCore {
   function ledParticipationId(): string | undefined {
     const view = current()?.view;
     return view?.team?.isLeader ? view.participation.participationId : undefined;
+  }
+
+  // FR-209, FR-1009: subject data is held in memory only, and goes with the incident data.
+  let subjects: { participationId: string; items: readonly SubjectCard[] } | undefined;
+  let subjectsEpoch = 0;
+  function forgetSubjects(): void {
+    subjects = undefined;
+    subjectsEpoch += 1;
+  }
+
+  async function subjectCard(
+    subject: FieldSubject,
+    held: SubjectCard | undefined,
+  ): Promise<SubjectCard> {
+    if (!subject.hasPhoto) return subject;
+    if (held?.photo && held.photoVersion === subject.photoVersion)
+      return { ...subject, photo: held.photo };
+    try {
+      return { ...subject, photo: await gateway.getSubjectPhoto(subject.subjectId) };
+    } catch {
+      return subject; // The details are worth showing without the photo; it is asked for again next time.
+    }
+  }
+
+  async function getSubjects(): Promise<SubjectsView | undefined> {
+    const p = current();
+    if (!p || !p.view.fieldDataAvailable) return undefined;
+    const id = p.view.participation.participationId;
+    const epoch = subjectsEpoch;
+    const held = subjects?.participationId === id ? subjects.items : undefined;
+    try {
+      const { items } = await gateway.listSubjects(p.view.incident.incidentId);
+      const cards = await Promise.all(
+        items.map((item) =>
+          subjectCard(
+            item,
+            held?.find((card) => card.subjectId === item.subjectId),
+          ),
+        ),
+      );
+      if (epoch !== subjectsEpoch) return undefined; // A purge or check-out while reading wins.
+      subjects = { participationId: id, items: cards };
+      onReachability(true, null);
+      return { items: cards, stale: false };
+    } catch (error) {
+      onReachability(error instanceof GatewayError, reasonCodeOf(error));
+      // A refusal means the data is no longer this person's to see; a lost network does not.
+      if (error instanceof GatewayError && [401, 403, 404].includes(error.status)) {
+        forgetSubjects();
+        return undefined;
+      }
+      return epoch === subjectsEpoch && held ? { items: held, stale: true } : undefined;
+    }
   }
 
   async function listJoinRequests() {
@@ -1427,6 +1484,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     },
 
     respondToAssignment,
+    getSubjects,
     listJoinRequests,
     getRoster,
     distributeTask,
@@ -1608,6 +1666,9 @@ export function createCore(options: CreateCoreOptions): FieldCore {
         const fired = loopback.trigger(eventId);
         if (fired) scheduleSync(0);
         return fired;
+      },
+      setSubjects(list: readonly FieldSubject[]) {
+        loopback.setSubjects(list);
       },
       setRoster(members: readonly RosterMember[]) {
         loopback.setRoster(members);

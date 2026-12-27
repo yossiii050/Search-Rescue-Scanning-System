@@ -149,6 +149,18 @@ export function FieldScreen() {
             <section className={styles.detailBlock}>
               <CheckOutControls />
             </section>
+            {view.fieldDataAvailable ? (
+              <section className={styles.detailBlock}>
+                <Button
+                  variant="secondary"
+                  icon={IconUsers}
+                  className={styles.teamEntry}
+                  onClick={() => void navigate('/subjects')}
+                >
+                  {t('field-ui:subjects.title')}
+                </Button>
+              </section>
+            ) : null}
             <section className={styles.detailBlock}>
               <h2 className="kLabel">{t('field-ui:field.taskLabel')}</h2>
               {view.assignment ? (

@@ -1516,6 +1516,21 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "cancel": "Back",
         "failed": "The answer was not sent. Try again.",
         "leaderAnswers": "Waiting for the team leader to answer."
+      },
+      "subjects": {
+        "title": "Who we are looking for",
+        "loading": "Loading…",
+        "unavailable": "The details cannot be read now.",
+        "stale": "No connection: these details may be out of date.",
+        "none": "No details yet.",
+        "back": "Back",
+        "name": "Name",
+        "age": "Age",
+        "description": "Description",
+        "clothing": "Clothing",
+        "equipment": "Equipment",
+        "circumstances": "Circumstances",
+        "photoOf": "Photo of {{name}}"
       }
     },
     "incidents": {
@@ -3502,6 +3517,21 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "cancel": "חזרה",
         "failed": "התשובה לא נשלחה. נסו שוב.",
         "leaderAnswers": "ממתינים לתשובת ראש הצוות."
+      },
+      "subjects": {
+        "title": "את מי מחפשים",
+        "loading": "טוען…",
+        "unavailable": "אי אפשר לקרוא את הפרטים כרגע.",
+        "stale": "אין חיבור: ייתכן שהפרטים אינם מעודכנים.",
+        "none": "אין עדיין פרטים.",
+        "back": "חזרה",
+        "name": "שם",
+        "age": "גיל",
+        "description": "תיאור",
+        "clothing": "לבוש",
+        "equipment": "ציוד",
+        "circumstances": "נסיבות",
+        "photoOf": "תמונה של {{name}}"
       }
     },
     "incidents": {
