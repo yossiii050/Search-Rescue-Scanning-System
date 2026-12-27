@@ -38,7 +38,17 @@ internal sealed class TeamService(ParticipationDbContext db, IIncidentDirectory 
         }
 
         var simulated = await db.Participations.AsNoTracking().Where(p => p.Id == invitation.ParticipationId).Select(p => p.IsSimulated).SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
-        return new TeamInfo(invitation.TeamId, invitation.IncidentId, simulated);
+        return new TeamInfo(invitation.TeamId, invitation.IncidentId, simulated, invitation.ParticipationId);
+    }
+
+    public async Task<IReadOnlyList<FieldTeamInvitation>> ListInvitationsForAsync(Guid participationId, CancellationToken cancellationToken)
+    {
+        var rows = await db.TeamInvitations.AsNoTracking()
+            .Where(i => i.ParticipationId == participationId)
+            .Join(db.Teams, i => i.TeamId, t => t.Id, (i, t) => new { i.Id, i.InvitedAt, TeamId = t.Id, t.Name, t.Version })
+            .OrderBy(r => r.InvitedAt)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        return rows.Select(r => new FieldTeamInvitation { InvitationId = r.Id, TeamId = r.TeamId, TeamName = r.Name, TeamVersion = checked((int)r.Version) }).ToList();
     }
 
     public async Task<Team?> GetAsync(Guid teamId, CancellationToken cancellationToken)
