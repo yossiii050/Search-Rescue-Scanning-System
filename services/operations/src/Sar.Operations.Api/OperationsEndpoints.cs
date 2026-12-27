@@ -1131,7 +1131,7 @@ internal static partial class OperationsEndpoints
         }
 
         // FR-310 AC 1: what the participant can answer; nothing once they may not join a team.
-        var invitations = available && participation.State is not ("pending-approval" or "checked-out") ? await teams.ListInvitationsForAsync(participationId, cancellationToken).ConfigureAwait(false) : [];
+        var invitations = approved ? await teams.ListInvitationsForAsync(participationId, cancellationToken).ConfigureAwait(false) : [];
         return Results.Json(new FieldParticipationView
         {
             Participation = participation,
