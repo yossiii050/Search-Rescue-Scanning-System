@@ -3762,6 +3762,35 @@ export const schemas: object[] = [
             "$ref": "common.schema.json#/$defs/Uuid",
             "x-classification": "Internal",
             "description": "The task the member works on, when any (FR-405)."
+          },
+          "assignment": {
+            "$ref": "#/$defs/FieldMemberAssignment",
+            "x-classification": "Personal",
+            "description": "The member's own accepted assignment, whose outcome the leader may report (FR-408); not for a team assignment."
+          }
+        }
+      },
+      "FieldMemberAssignment": {
+        "type": "object",
+        "required": [
+          "assignmentId",
+          "taskName",
+          "taskVersion"
+        ],
+        "properties": {
+          "assignmentId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal"
+          },
+          "taskName": {
+            "type": "string",
+            "x-classification": "Personal"
+          },
+          "taskVersion": {
+            "type": "integer",
+            "x-classification": "Internal",
+            "minimum": 1,
+            "description": "The `expectedVersion` of the outcome report (ADR-0015)."
           }
         }
       },

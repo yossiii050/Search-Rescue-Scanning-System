@@ -199,6 +199,11 @@
       "capability-missing": "אין לך הרשאה לפעולה הזו."
     },
     "unknown": "משהו השתבש. נסה שוב.",
+    "assignment": {
+      "not-found": "ההקצאה כבר לא קיימת",
+      "not-accepted": "המשימה לא אושרה, ולכן אי אפשר לדווח תוצאה",
+      "outcome-reason-required": "יש לציין סיבה לתוצאה הזו"
+    },
     "team-invitation": {
       "not-found": "ההזמנה הזו כבר לא פתוחה."
     },

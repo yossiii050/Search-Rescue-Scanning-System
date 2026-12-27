@@ -12,7 +12,7 @@
 export type { FieldSubject, JoinRequestItem, RosterMember } from './gateway/field-gateway';
 export type { SubjectCard, SubjectsView } from './types';
 export { mayHoldSubjects } from './subjects';
-export { mayAnswerAssignment } from './assignment';
+export { mayAnswerAssignment, mayReportOutcome } from './assignment';
 export { core } from './default-core';
 export { createCore, type CreateCoreOptions } from './create-core';
 export { createLoopbackCore, type LoopbackCoreOptions } from './loopback-core';

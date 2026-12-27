@@ -152,6 +152,7 @@ export function contractCheckedGateway(inner: FieldGateway): {
     },
     listSubjects: (incidentId) => inner.listSubjects(incidentId),
     getSubjectPhoto: (subjectId) => inner.getSubjectPhoto(subjectId),
+    reportOutcome: (assignmentId, report) => inner.reportOutcome(assignmentId, report),
     async respondToInvitation(invitationId, answer) {
       out('RespondToInvitationRequest', answer);
       await inner.respondToInvitation(invitationId, answer);

@@ -88,7 +88,7 @@ internal static partial class OperationsEndpoints
             ManageTeamAsync<ChangeParticipationTeamRequest>(http, d, Capabilities.TeamsManage, async c => (await p.FindAsync(participationId, c).ConfigureAwait(false))?.IncidentId, (r, a) => s.MoveParticipationAsync(participationId, r, a, ct), ct, notFoundReason: ParticipationReasonCodes.NotFound)).DeclareCapability(Capabilities.TeamsManage);
 
         // ICD-004 section 1.14 (v0.5): participation management by C2.
-        endpoints.MapGet("/v1/field/participations/{participationId:guid}/roster", async (Guid participationId, HttpContext http, IParticipationService s, ITeamService teams, IAlertSnapshotSource alerts, Sar.Operations.Incident.Contracts.IIncidentDirectory incidents, CancellationToken ct) =>
+        endpoints.MapGet("/v1/field/participations/{participationId:guid}/roster", async (Guid participationId, HttpContext http, IParticipationService s, ITeamService teams, IAlertSnapshotSource alerts, Sar.Operations.Incident.Contracts.IIncidentDirectory incidents, IEnumerable<ITaskSnapshotSource> taskSources, CancellationToken ct) =>
         {
             var (led, failure) = await LedTeamAsync(participationId, http, s, teams, ct).ConfigureAwait(false);
             if (failure is not null)
@@ -97,6 +97,19 @@ internal static partial class OperationsEndpoints
             }
 
             var members = await teams.ListRosterAsync(led!.TeamId, ct).ConfigureAwait(false);
+            // FR-408: a leader reports for a member, so the member's own accepted assignment goes with the roster.
+            var own = new Dictionary<Guid, FieldMemberAssignment>();
+            foreach (var source in taskSources)
+            {
+                foreach (var task in await source.GetTasksAsync(led.IncidentId, ct).ConfigureAwait(false))
+                {
+                    foreach (var item in task.Assignments.Where(a => a.State == "accepted" && a.Assignee.Kind == "participation"))
+                    {
+                        own[item.Assignee.Id] = new FieldMemberAssignment { AssignmentId = item.AssignmentId, TaskName = task.Name, TaskVersion = task.Version };
+                    }
+                }
+            }
+
             var open = (await alerts.GetAlertsAsync(led.IncidentId, new AlertViewer(false), ct).ConfigureAwait(false))
                 .Where(a => a.State != "resolved" && a.ParticipationId is not null)
                 .ToLookup(a => a.Type, a => a.ParticipationId!.Value);
@@ -120,6 +133,7 @@ internal static partial class OperationsEndpoints
                         Position = m is { Lat: { } lat, Lon: { } lon, HorizontalAccuracyM: { } accuracy } ? new PriorityPosition { Lat = lat, Lon = lon, HorizontalAccuracyM = accuracy } : null,
                         PositionTime = m.PositionTime,
                         TaskId = m.TaskId,
+                        Assignment = own.GetValueOrDefault(m.ParticipationId),
                     })],
                 },
                 ContractJson.Options);

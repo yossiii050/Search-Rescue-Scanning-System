@@ -11,3 +11,12 @@ export function mayAnswerAssignment(view: ParticipationView): boolean {
   if (assignment.assigneeKind === 'participation') return true;
   return assignment.assigneeKind === 'team' && view.team?.isLeader === true;
 }
+
+/** FR-408: an accepted assignment of the participation itself, or of the team for its leader, can be reported. */
+export function mayReportOutcome(view: ParticipationView): boolean {
+  const assignment = view.assignment;
+  if (!assignment || assignment.state !== 'accepted' || assignment.taskVersion === undefined)
+    return false;
+  if (assignment.assigneeKind === 'participation') return true;
+  return assignment.assigneeKind === 'team' && view.team?.isLeader === true;
+}

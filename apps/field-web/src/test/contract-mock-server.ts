@@ -313,6 +313,7 @@ export function examplesBackend(): FieldGateway {
     respondToAssignment: () => Promise.resolve(),
     listSubjects: () => Promise.resolve({ items: [] }),
     getSubjectPhoto: () => Promise.resolve(new Blob()),
+    reportOutcome: () => Promise.resolve(),
     respondToInvitation: () => Promise.resolve(),
     listJoinRequests: () =>
       Promise.resolve(contractExample('operations.FieldJoinRequestList.example.json')),
