@@ -7,9 +7,16 @@ import styles from './subjects.module.css';
 /** The text fields of a subject, in reading order; the server leaves out those above the caller's tier (FR-1001). */
 const DETAILS = ['description', 'clothing', 'equipment', 'circumstances'] as const;
 
+type RowKey = 'name' | 'age' | (typeof DETAILS)[number];
+
 export function SubjectDetails({ subject }: { readonly subject: SubjectCard }) {
   const { t } = useTranslation();
   const name = [subject.firstName, subject.lastName].filter(Boolean).join(' ');
+  const rows = [
+    ['name', name],
+    ['age', subject.age],
+    ...DETAILS.map((field) => [field, subject[field]] as const),
+  ].filter((row) => row[1] !== undefined && row[1] !== '') as [RowKey, string | number][];
   return (
     <Card>
       <article className={styles.subject} aria-label={subject.displayLabel}>
@@ -23,26 +30,12 @@ export function SubjectDetails({ subject }: { readonly subject: SubjectCard }) {
           />
         ) : null}
         <dl className={styles.details}>
-          {name ? (
-            <>
-              <dt>{t('field-ui:subjects.name')}</dt>
-              <dd dir="auto">{name}</dd>
-            </>
-          ) : null}
-          {subject.age !== undefined ? (
-            <>
-              <dt>{t('field-ui:subjects.age')}</dt>
-              <dd>{subject.age}</dd>
-            </>
-          ) : null}
-          {DETAILS.map((field) =>
-            subject[field] ? (
-              <div key={field} className={styles.detail}>
-                <dt>{t(`field-ui:subjects.${field}`)}</dt>
-                <dd dir="auto">{subject[field]}</dd>
-              </div>
-            ) : null,
-          )}
+          {rows.map(([field, value]) => (
+            <div key={field}>
+              <dt>{t(`field-ui:subjects.${field}`)}</dt>
+              <dd dir="auto">{value}</dd>
+            </div>
+          ))}
         </dl>
       </article>
     </Card>

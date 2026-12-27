@@ -11,6 +11,7 @@
 // The app's core instance and the factories (tests, desk demos, S8-12 gateway switch).
 export type { FieldSubject, JoinRequestItem, RosterMember } from './gateway/field-gateway';
 export type { SubjectCard, SubjectsView } from './types';
+export { mayHoldSubjects } from './subjects';
 export { mayAnswerAssignment } from './assignment';
 export { core } from './default-core';
 export { createCore, type CreateCoreOptions } from './create-core';

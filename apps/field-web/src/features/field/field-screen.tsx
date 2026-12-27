@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useNavigate } from 'react-router';
-import { fieldCodeKey, liveScanningMs, type FieldCore } from '../../core';
+import { fieldCodeKey, liveScanningMs, mayHoldSubjects, type FieldCore } from '../../core';
 import {
   useCollection,
   useCore,
@@ -151,7 +151,7 @@ export function FieldScreen() {
             <section className={styles.detailBlock}>
               <CheckOutControls />
             </section>
-            {view.fieldDataAvailable ? (
+            {mayHoldSubjects(view) ? (
               <section className={styles.detailBlock}>
                 <Button
                   variant="secondary"

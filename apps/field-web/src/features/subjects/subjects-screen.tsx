@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useNavigate } from 'react-router';
-import type { SubjectsView } from '../../core';
+import { mayHoldSubjects, type SubjectsView } from '../../core';
 import { useCore, useParticipation, useSession } from '../../core/react';
 import { Button } from '../../ui';
 import { SosStrip } from '../critical-actions';
@@ -21,11 +21,10 @@ export function SubjectsScreen() {
   const [loaded, setLoaded] = useState<{ view: SubjectsView | undefined }>();
 
   const target = flowPath(session, participation);
-  // A pending or rejected request sees nothing of the subjects (FR-1002).
   const allowed =
     participation.phase === 'participating' &&
-    participation.view.fieldDataAvailable &&
-    (target === '/field' || participation.view.participation.state === 'awaiting-team');
+    mayHoldSubjects(participation.view) &&
+    (target === '/field' || target === '/waiting');
 
   useEffect(() => {
     if (!allowed) return;

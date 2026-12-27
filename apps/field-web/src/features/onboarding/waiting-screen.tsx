@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useNavigate } from 'react-router';
-import { fieldCodeKey } from '../../core';
+import { fieldCodeKey, mayHoldSubjects } from '../../core';
 import { useCore, useParticipation, useSession } from '../../core/react';
 import { Button, Card, Icon, IconClockHour4, IconUsers, Spinner } from '../../ui';
 import { CriticalActions, SosStrip } from '../critical-actions';
@@ -71,7 +71,7 @@ export function WaitingScreen() {
           {rejected ? null : <p className={styles.stay}>{t('field-ui:waiting.stay')}</p>}
         </div>
       </Card>
-      {awaitingTeam && view.fieldDataAvailable ? (
+      {mayHoldSubjects(view) ? (
         <Button variant="secondary" onClick={() => void navigate('/subjects')}>
           {t('field-ui:subjects.title')}
         </Button>

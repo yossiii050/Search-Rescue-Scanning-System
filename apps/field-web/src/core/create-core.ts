@@ -18,6 +18,7 @@ import {
 import type { DownlinkPush } from './gateway/field-hub';
 import { LoopbackFieldGateway } from './gateway/loopback-gateway';
 import { distanceM } from './geo';
+import { mayHoldSubjects } from './subjects';
 import { newUuid } from './ids';
 import type { LocationSample } from './location/location-feed';
 import type { LocationProvider } from './location/location-provider';
@@ -375,6 +376,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
         stopLocation();
         collection.set({ ...collection.getSnapshot(), mode: 'stop' });
         updateCollection();
+        forgetSubjects();
       }
       refreshView = true;
       void downlink.pull().catch(() => undefined);
@@ -618,6 +620,8 @@ export function createCore(options: CreateCoreOptions): FieldCore {
           incident: { incidentId: view.incident.incidentId, mode: view.incident.mode },
           fieldDataAvailable: false,
         };
+    // The server sends no purge message for a removal, a release, or a closure: the view is how the phone learns of it.
+    if (!mayHoldSubjects(next)) forgetSubjects();
     participation.set({ ...p, view: next });
     const map = mapData.getSnapshot();
     mapData.set({
@@ -954,6 +958,8 @@ export function createCore(options: CreateCoreOptions): FieldCore {
       }
     } catch (error) {
       success = false;
+      // A refused read (blocked or access revoked) takes the subject data with it (FR-1009).
+      if (error instanceof GatewayError && error.status === 403) forgetSubjects();
       onReachability(error instanceof GatewayError, reasonCodeOf(error));
     } finally {
       syncing = false;
@@ -1066,7 +1072,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
 
   async function getSubjects(): Promise<SubjectsView | undefined> {
     const p = current();
-    if (!p || !p.view.fieldDataAvailable) return undefined;
+    if (!p || !mayHoldSubjects(p.view)) return undefined;
     const id = p.view.participation.participationId;
     const epoch = subjectsEpoch;
     const held = subjects?.participationId === id ? subjects.items : undefined;
