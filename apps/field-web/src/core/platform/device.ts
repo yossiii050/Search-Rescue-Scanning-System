@@ -23,6 +23,8 @@ export interface DeviceAdapters {
   readonly standalone: ValueSignal<boolean>;
   /** Battery percent (0–100), or null when the platform does not tell (iOS Safari). Never a guessed value. */
   readonly battery: ValueSignal<number | null>;
+  /** Whether the battery is charging, or null when the platform does not tell. */
+  readonly charging: ValueSignal<boolean | null>;
   /**
    * Plays the two-tone alert sound once. Called from a user gesture, so iOS unlocks audio for later alerts.
    * Resolves true when the sound played.
@@ -57,6 +59,7 @@ export interface MemoryDevice extends DeviceAdapters {
   readonly wakeLock: SettableValue<WakeLockState>;
   readonly standalone: SettableValue<boolean>;
   readonly battery: SettableValue<number | null>;
+  readonly charging: SettableValue<boolean | null>;
   /** What the next `playTestTone()` resolves to (default true). */
   toneResult: boolean;
   /** How often the test tone was played. */
@@ -69,6 +72,7 @@ export function createMemoryDevice(
     wakeLock?: WakeLockState;
     standalone?: boolean;
     battery?: number | null;
+    charging?: boolean | null;
   } = {},
 ): MemoryDevice {
   let tonesPlayed = 0;
@@ -77,6 +81,7 @@ export function createMemoryDevice(
     wakeLock: createSettableValue(initial.wakeLock ?? 'unsupported'),
     standalone: createSettableValue(initial.standalone ?? false),
     battery: createSettableValue(initial.battery ?? null),
+    charging: createSettableValue(initial.charging ?? null),
     toneResult: true,
     get tonesPlayed() {
       return tonesPlayed;
