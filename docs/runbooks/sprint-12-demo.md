@@ -16,6 +16,6 @@ As in [sprint-11-demo.md](sprint-11-demo.md): stack, field app, `npm run field-d
 | 4 | C2: invite the volunteer to Alpha. Volunteer: **Join the team**. | The volunteer is Joined and in Alpha. |
 | 5 | C2: assign the queued task to Alpha. Leader: **Accept task**, then **Report task outcome**, Completed. | The C2 shows the report as an Info alert and the task awaits closure. |
 | 6 | C2: create a second task with **New area task** and assign it to the Member; Member accepts. Leader, **My team**: **Report outcome for** the Member, Partially completed, with a reason. | The C2 shows the outcome and the reason. |
-| 7 | Member: open **Who we are looking for** and tap **Sign out**. Then go back, check out, and tap **Sign out** again. | First: "Check out of the incident before you sign out." Then the sign-in screen. Signing in again asks for the password. |
+| 7 | Member: open the bottom sheet, tap **Sign out** at its end. Then check out and tap **Sign out** again. | First: "Check out of the incident before you sign out." Then the sign-in screen. Signing in again asks for the password. |
 
-Not covered: the main field screen covers the top bar, so **Sign out** and the language switch are reached from another screen; a lost network during a report, and iPhone behaviour (not tested on a phone). Where the browser exposes no battery level (iOS Safari), the roster shows no Battery critical for that member (OQ-210).
+Not covered: a lost network during a report, and iPhone behaviour (not tested on a phone). Where the browser exposes no battery level (iOS Safari), the roster shows no Battery critical for that member (OQ-210).
