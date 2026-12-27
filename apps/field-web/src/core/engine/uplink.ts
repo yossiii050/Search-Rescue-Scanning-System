@@ -104,7 +104,11 @@ export class Uplink {
   }
 
   /** Buffers one sampled fix. The report and incremented seq are committed in one storage transaction. */
-  async add(participationId: string, sample: LocationSample): Promise<void> {
+  async add(
+    participationId: string,
+    sample: LocationSample,
+    power: { readonly batteryPct?: number; readonly isCharging?: boolean } = {},
+  ): Promise<void> {
     const report: LocationReport = {
       seq: this.nextSeq,
       deviceTime: toIso(sample.deviceTime),
@@ -119,6 +123,7 @@ export class Uplink {
         ? {}
         : { altitudeM: sample.altitudeM, altitudeReference: 'unknown' }),
       positionSource: 'gnss',
+      ...power,
     };
     this.nextSeq += 1;
     const entry = { participationId, report } satisfies BufferedReport;
