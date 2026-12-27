@@ -288,6 +288,48 @@ public sealed class TeamTests(InfrastructureFixture infra)
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode); // the Incident Commander does not answer for a searcher
     }
 
+    // FR-310 AC 1-3: the invited user sees the invitation and answers it; nobody else can.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task The_invited_user_sees_the_invitation_and_answers_it(bool accept)
+    {
+        await using var env = await FieldAssignmentTests.Env.StartAsync(infra);
+        using var leader = await env.UserAsync(["tl-qualified"]);
+        using var invitee = await env.UserAsync(["trained"]);
+        using var other = await env.UserAsync(["trained"]);
+        var leaderParticipation = await env.JoinAsync(leader);
+        var participation = await env.JoinAsync(invitee);
+        await env.JoinAsync(other);
+        var team = await env.TeamAsync(leaderParticipation, leaderParticipation);
+        using var ic = env.Factory.ClientFor("ic");
+        using var snapshot = await ic.GetAsync(Url($"/v1/c2/incidents/{env.Incident}/operations-snapshot"));
+        var version = JsonDocument.Parse(await snapshot.Content.ReadAsStringAsync()).RootElement.GetProperty("teams")[0].GetProperty("version").GetInt64();
+        (await ic.PostAsync(Url($"/v1/teams/{team}/invitations"), Body($$"""{"participationId":"{{participation}}","expectedVersion":{{version}}}"""))).EnsureSuccessStatusCode();
+
+        async Task<JsonElement> ViewAsync() =>
+            JsonDocument.Parse(await invitee.GetStringAsync(Url($"/v1/field/participations/{participation:D}"))).RootElement;
+
+        var invitation = (await ViewAsync()).GetProperty("invitations")[0];
+        Assert.Equal("Alpha", invitation.GetProperty("teamName").GetString());
+        var answer = $$"""{"accept":{{(accept ? "true" : "false")}},"expectedVersion":{{invitation.GetProperty("teamVersion").GetInt64()}}}""";
+        var path = Url($"/v1/team-invitations/{invitation.GetProperty("invitationId").GetGuid()}/response");
+
+        using (var foreign = await other.PostAsync(path, Body(answer)))
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, foreign.StatusCode);
+        }
+
+        using (var response = await invitee.PostAsync(path, Body(answer)))
+        {
+            Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
+        }
+
+        var after = await ViewAsync();
+        Assert.False(after.TryGetProperty("invitations", out _));
+        Assert.Equal(accept, after.TryGetProperty("team", out _));
+    }
+
     [Fact]
     public async Task Moving_a_participant_is_direct_withdraws_invitations_and_keeps_awaiting_team_rules()
     {

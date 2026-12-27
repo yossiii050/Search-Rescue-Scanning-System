@@ -1095,6 +1095,36 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     }
   }
 
+  /** FR-310: accept or decline a team invitation; the view is read again, so the team (or its absence) shows. */
+  async function respondToInvitation(
+    invitationId: string,
+    accept: boolean,
+  ): Promise<CommandResult> {
+    const p = current();
+    const invitation = p?.view.invitations?.find((i) => i.invitationId === invitationId);
+    if (!p || !invitation) return fail('command.not-allowed');
+    const id = p.view.participation.participationId;
+    let result: CommandResult = ok;
+    try {
+      await gateway.respondToInvitation(invitationId, {
+        accept,
+        expectedVersion: invitation.teamVersion,
+      });
+      onReachability(true, null);
+    } catch (error) {
+      onReachability(error instanceof GatewayError, reasonCodeOf(error));
+      result = fail(reasonCodeOf(error));
+    }
+    // Also after a conflict: the next answer is given to the team as it is now.
+    try {
+      setView(await gateway.getParticipation(id));
+      await persistCache();
+    } catch {
+      refreshView = true;
+    }
+    return result;
+  }
+
   async function listJoinRequests() {
     const id = ledParticipationId();
     if (!id) return undefined;
@@ -1485,6 +1515,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
 
     respondToAssignment,
     getSubjects,
+    respondToInvitation,
     listJoinRequests,
     getRoster,
     distributeTask,
@@ -1678,6 +1709,10 @@ export function createCore(options: CreateCoreOptions): FieldCore {
       },
       addJoinRequest(displayName) {
         loopback.addJoinRequest(displayName);
+      },
+      invite(teamName) {
+        loopback.invite(teamName);
+        scheduleSync(0);
       },
       setNetworkLost(lost) {
         loopback.setNetworkAvailable(!lost);

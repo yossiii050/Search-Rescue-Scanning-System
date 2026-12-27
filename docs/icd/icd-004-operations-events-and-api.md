@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Version | Draft v0.10 (Sprint 12: §1.10, §1.21, accepted by delegation) |
+| Version | Draft v0.11 (Sprint 12: §1.10, §1.21, accepted by delegation) |
 | Date | 2026-12-26 |
 | Provider | `operations` |
 | Consumers | Bus events: `telemetry`, `coverage`, `realtime-gateway`, `subject-vault` (v0.4). API: C2 web (v0.4), `realtime-gateway` (incident lookup, v0.4), `simulator`, demo tooling, later the mobile app (through the edge gateway) |
@@ -25,6 +25,7 @@ This ICD resolves **DD-4a**: the `sar.operations.*` events that `telemetry` and 
 | 0.8 | 2026-12-09 | Sprint 9 S9-04 (clarifications from the Sprint 8 implementation, no wire change, no schema change; resolves OQ-092, OQ-093, OQ-126, OQ-127, OQ-157; adds the ICD pointer for OQ-125): §1.21 rules 8–13: 5-minute tolerance for a `dataNoticeAcceptedAt` ahead of the server clock; only `trained` and `tl-qualified` as qualification codes of a user participation until identity provides sensitivity; `incident.name` stays present when field data is unavailable; no own endpoint or gateway operation for cancelling a join; `alert` copies on a client without Team Leader screens; `check-out-confirmed` payload stays permissive in v1. |
 | 0.9 | 2026-12-26 | Sprint 11 (all changes additive, accepted by delegation): Team Leader actions of field clients (§1.22): own-team capabilities, answering an assignment, team roster (ADR-0028), join requests into the team, task distribution (ADR-0029). |
 | 0.10 | 2026-12-26 | Sprint 12 (accepted by delegation): subject data by participation state (§1.10, §1.21; FR-1002). No schema change. |
+| 0.11 | 2026-12-26 | Sprint 12 (accepted by delegation): `FieldParticipationView.invitations` (§1.21; FR-310). Additive. |
 
 Common conventions (time, coordinates, catalogs, errors, classification) follow the ICD README. Req. column rule: a field that is not marked optional is required.
 
@@ -70,7 +71,7 @@ Common conventions (time, coordinates, catalogs, errors, classification) follow 
 | `PATCH` | `/v1/teams/{teamId}` | `teams.manage` | Rename; set supervision mode (FR-314 AC 3). v0.5. |
 | `PUT` | `/v1/teams/{teamId}/leader` | `teams.manage` | Appoint or replace the Team Leader (FR-309, FR-314). v0.5. |
 | `POST` | `/v1/teams/{teamId}/invitations` | `teams.invite` | Invite a participation (FR-310). v0.5. |
-| `POST` | `/v1/team-invitations/{invitationId}/response` | `incidents.join` on an owned participation (mobile sprint); `simulation.manage` (scope `E`) for a simulated invitee | Accept or decline (FR-310 AC 1–3). v0.5. |
+| `POST` | `/v1/team-invitations/{invitationId}/response` | `incidents.join` on an owned participation; `simulation.manage` (scope `E`) for a simulated invitee | Accept or decline (FR-310 AC 1–3). v0.5. |
 | `POST` | `/v1/incidents/{incidentId}/tasks` | `tasks.manage` | Create a task (FR-401, FR-402). v0.5, §1.16. |
 | `PATCH` | `/v1/tasks/{taskId}` | `tasks.manage` | Re-task: name, geometry, sweep width, instructions (FR-410). v0.5. |
 | `POST` | `/v1/tasks/{taskId}/close` | `tasks.manage` | Close a reported task (FR-412). v0.5. |
@@ -420,7 +421,7 @@ Members are not listed in `Team`: they are the participations whose `teamId` is 
 - `PATCH /v1/teams/{teamId}`: `{ name?, supervisionMode?, expectedVersion }` → `200 Team`. Setting `c2` clears `leaderMissingSince`.
 - `PUT /v1/teams/{teamId}/leader`: `{ participationId, replace?, expectedVersion }` (team version) → `200 Team`. Errors: `422 team.leader-not-qualified` (not `tl-qualified`, FR-309 AC 1); `409 team.leader-already-appointed` (a leader exists and `replace` is not `true`, FR-309 AC 2); `422 team.member-of-other-team`; `422 participation.terminal`. A non-member appointee becomes a member (its `participation-upserted` is published in the same transaction).
 - `POST /v1/teams/{teamId}/invitations`: `{ participationId, expectedVersion }` (team version) → `200 Team`. Errors: `422 team.member-of-other-team` (the invitee is in a team, FR-310 AC 4; this includes this team); `409 team.invitation-pending`; `422 participation.terminal`; `422 participation.not-approved` (the invitee is `pending-approval`).
-- `POST /v1/team-invitations/{invitationId}/response`: `{ accept, expectedVersion }` (team version) → `200 Team`. Accept: the invitation is removed, the participation gets `teamId`, and an `awaiting-team` participation becomes `joined` (FR-310 AC 2). Decline: the invitation is removed (FR-310 AC 3, notification Sprint 7). An unknown or answered invitation: `404 team-invitation.not-found`. For a simulated invitee the caller needs `simulation.manage` in an Exercise incident; for a user participation, `incidents.join` and ownership (mobile sprint), otherwise `403 auth.capability-missing`.
+- `POST /v1/team-invitations/{invitationId}/response`: `{ accept, expectedVersion }` (team version) → `200 Team`. Accept: the invitation is removed, the participation gets `teamId`, and an `awaiting-team` participation becomes `joined` (FR-310 AC 2). Decline: the invitation is removed (FR-310 AC 3; notification: §1.20). An unknown or answered invitation: `404 team-invitation.not-found`. For a simulated invitee the caller needs `simulation.manage` in an Exercise incident; for a user participation, `incidents.join` and ownership (mobile sprint), otherwise `403 auth.capability-missing`.
 - `PUT /v1/participations/{participationId}/team`: `{ teamId | null, expectedVersion }` (participation version) → `200 Participation`. Direct move by C2 (FR-313). Pending invitations of the participation are withdrawn. `null` removes it from its team: rejected for a `casual` participation in `scanning` or `paused` (`422 participation.casual-must-stay-in-team`, FR-311 AC 3). Moving the leader out applies ADR-0024 rule 4. An `awaiting-team` participation moved into a team becomes `joined`. A `pending-approval` participation: `422 participation.not-approved`.
 
 ### 1.16 Tasks (v0.5, ADR-0024 rules 9, 11, 13)
@@ -613,6 +614,7 @@ Processing:
 | `team` | `{ teamId, name, isLeader }` | Optional | Int (name Pers) | The participation's team; `isLeader` when it is the Team Leader. |
 | `assignment` | `{ assignmentId, taskId, taskName, geometry, sweepWidthM, instructions?, state }` | Optional | geometry and instructions Pers, rest Int | The current assignment of the participation or of its team (ADR-0024), for the field map (FR-406 subset). |
 | `fieldDataAvailable` | boolean | Yes | Int | False after an incident-wide disconnect, removal, or block: `incident`, `team`, and `assignment` then hold only what FR-1008 AC 3 allows (`incident.incidentId` and `mode`; no search area, team, or assignment; see rule 10). |
+| `invitations` | `[{ invitationId, teamId, teamName, teamVersion }]` | Optional | Int (teamName Pers) | Pending team invitations of the participation, oldest first (FR-310 AC 1; v0.11, accepted by delegation, 2026-12-26). `teamVersion` is the `expectedVersion` of the answer (§1.15). Left out for a `pending-approval` or `checked-out` participation. |
 
 **Owned state change.** `POST /v1/participations/{participationId}/state` (§1.4) accepts an owned participation with `scan.operate`; the allowed transitions are those of §1.4. `joined` → `scanning` is rejected for a participation without a team when its trust level is `casual` (existing v0.5 rule).
 

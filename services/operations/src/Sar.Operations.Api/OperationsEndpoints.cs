@@ -83,7 +83,7 @@ internal static partial class OperationsEndpoints
         endpoints.MapPost("/v1/teams/{teamId:guid}/invitations", (Guid teamId, HttpContext http, ITeamService s, Sar.Operations.Incident.Contracts.IIncidentDirectory d, CancellationToken ct) =>
             ManageTeamAsync<InviteToTeamRequest>(http, d, Capabilities.TeamsInvite, async c => (await s.FindAsync(teamId, c).ConfigureAwait(false))?.IncidentId, (r, a) => s.InviteAsync(teamId, r, a, ct), ct)).DeclareCapability(Capabilities.TeamsInvite);
         endpoints.MapPost("/v1/team-invitations/{invitationId:guid}/response", (Guid invitationId, HttpContext http, ITeamService s, Sar.Operations.Incident.Contracts.IIncidentDirectory d, CancellationToken ct) =>
-            RespondToInvitationAsync(invitationId, http, s, d, ct)).DeclareCapability(Capabilities.SimulationManage);
+            RespondToInvitationAsync(invitationId, http, s, d, ct)).DeclareCapability(Capabilities.IncidentsJoin);
         endpoints.MapPut("/v1/participations/{participationId:guid}/team", (Guid participationId, HttpContext http, ITeamService s, IParticipationService p, Sar.Operations.Incident.Contracts.IIncidentDirectory d, CancellationToken ct) =>
             ManageTeamAsync<ChangeParticipationTeamRequest>(http, d, Capabilities.TeamsManage, async c => (await p.FindAsync(participationId, c).ConfigureAwait(false))?.IncidentId, (r, a) => s.MoveParticipationAsync(participationId, r, a, ct), ct, notFoundReason: ParticipationReasonCodes.NotFound)).DeclareCapability(Capabilities.TeamsManage);
 
@@ -1130,7 +1130,17 @@ internal static partial class OperationsEndpoints
             }
         }
 
-        return Results.Json(new FieldParticipationView { Participation = participation, Incident = context, Team = team, Assignment = assignment, FieldDataAvailable = available }, ContractJson.Options);
+        // FR-310 AC 1: what the participant can answer; nothing once they may not join a team.
+        var invitations = approved ? await teams.ListInvitationsForAsync(participationId, cancellationToken).ConfigureAwait(false) : [];
+        return Results.Json(new FieldParticipationView
+        {
+            Participation = participation,
+            Incident = context,
+            Team = team,
+            Assignment = assignment,
+            FieldDataAvailable = available,
+            Invitations = invitations.Count > 0 ? invitations : null
+        }, ContractJson.Options);
     }
 
     private static bool TryUserId(HttpContext http, out Guid userId) =>
@@ -1353,11 +1363,18 @@ internal static partial class OperationsEndpoints
             : Problem(result.Status, result.ReasonCode!);
     }
 
-    /// <summary>The respondent of an invitation: a simulated invitee needs <c>simulation.manage</c> in an Exercise incident (ICD-004 section 1.15); users answer in the mobile sprint.</summary>
+    /// <summary>
+    /// The respondent of an invitation (ICD-004 section 1.15): the invited user with <c>incidents.join</c> on their own participation, or, for a simulated
+    /// invitee, <c>simulation.manage</c> in an Exercise incident. Nobody answers for another participant.
+    /// </summary>
     private static async Task<IResult> RespondToInvitationAsync(
         Guid invitationId, HttpContext http, ITeamService teams, Sar.Operations.Incident.Contracts.IIncidentDirectory incidents, CancellationToken cancellationToken)
     {
-        if (CapabilityGuard.CheckHeldInAnyScope(http, Capabilities.SimulationManage) is { } early)
+        // Either capability lets the request be read; probed without the guard, which would log a denial for the other one.
+        var evaluator = http.RequestServices.GetRequiredService<ICapabilityEvaluator>();
+        var simulator = evaluator.Evaluate(http.User, Capabilities.SimulationManage, IncidentScope.None).Granted
+            || evaluator.Evaluate(http.User, Capabilities.SimulationManage, IncidentScope.Of("exercise")).Granted;
+        if (!simulator && CapabilityGuard.CheckHeldInAnyScope(http, Capabilities.IncidentsJoin) is { } early)
         {
             return early;
         }
@@ -1375,12 +1392,23 @@ internal static partial class OperationsEndpoints
         }
 
         var incident = await incidents.FindAsync(info.IncidentId, cancellationToken).ConfigureAwait(false);
-        if (!info.InviteeIsSimulated || incident is null)
+        if (incident is null)
         {
-            return Problem(403, DenyReasons.CapabilityMissing); // users answer through incidents.join (mobile sprint)
+            return Problem(403, DenyReasons.CapabilityMissing);
         }
 
-        if (CapabilityGuard.Check(http, Capabilities.SimulationManage, IncidentScope.Of(incident.Mode)) is { } denied)
+        var capability = info.InviteeIsSimulated ? Capabilities.SimulationManage : Capabilities.IncidentsJoin;
+        if (!info.InviteeIsSimulated)
+        {
+            var participations = http.RequestServices.GetRequiredService<IParticipationService>();
+            if (!TryUserId(http, out var userId)
+                || await participations.FindOwnedAsync(info.InviteeParticipationId, userId, cancellationToken).ConfigureAwait(false) is null)
+            {
+                return Problem(403, DenyReasons.CapabilityMissing);
+            }
+        }
+
+        if (CapabilityGuard.Check(http, capability, IncidentScope.Of(incident.Mode)) is { } denied)
         {
             return denied;
         }

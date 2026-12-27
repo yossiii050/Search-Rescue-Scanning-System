@@ -153,7 +153,8 @@
       "already-active": "You're already taking part in another incident. Check out there first.",
       "rejoin-not-allowed": "You were removed from this incident and can't join again.",
       "transition-not-allowed": "This isn't possible in your current state.",
-      "team-required": "Wait for a team before you start scanning."
+      "team-required": "Wait for a team before you start scanning.",
+      "terminal": "Your participation has ended."
     },
     "user": {
       "blocked": "Your account is blocked."
@@ -197,7 +198,13 @@
       "not-allowed": "This action isn't available right now.",
       "capability-missing": "You don't have permission for this action."
     },
-    "unknown": "Something went wrong. Try again."
+    "unknown": "Something went wrong. Try again.",
+    "team-invitation": {
+      "not-found": "This invitation is no longer open."
+    },
+    "team": {
+      "member-of-other-team": "You are already in another team."
+    }
   },
   "alertType": {
     "sos": "SOS",

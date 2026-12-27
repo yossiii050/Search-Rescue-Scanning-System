@@ -3555,6 +3555,44 @@ export const schemas: object[] = [
           "fieldDataAvailable": {
             "type": "boolean",
             "x-classification": "Internal"
+          },
+          "invitations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/FieldTeamInvitation"
+            },
+            "x-classification": "Personal",
+            "description": "Pending invitations of this participation (FR-310 AC 1); left out when there are none."
+          }
+        }
+      },
+      "FieldTeamInvitation": {
+        "description": "An invitation the participant can answer (ICD-004 section 1.21).",
+        "type": "object",
+        "required": [
+          "invitationId",
+          "teamId",
+          "teamName",
+          "teamVersion"
+        ],
+        "properties": {
+          "invitationId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal"
+          },
+          "teamId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal"
+          },
+          "teamName": {
+            "type": "string",
+            "x-classification": "Personal"
+          },
+          "teamVersion": {
+            "type": "integer",
+            "x-classification": "Internal",
+            "minimum": 0,
+            "description": "The `expectedVersion` of the answer (ADR-0015)."
           }
         }
       },

@@ -50,6 +50,7 @@ interface CriticalEventRecord {
 interface LoopParticipation {
   participation: Participation;
   team: FieldParticipationView['team'];
+  invitations?: NonNullable<FieldParticipationView['invitations']>;
   assignment: FieldParticipationView['assignment'];
   fieldDataAvailable: boolean;
   safety: boolean;
@@ -417,6 +418,47 @@ export class LoopbackFieldGateway implements FieldGateway {
     this.changed();
   }
 
+  /** A team invites the active participation (developer control and tests). */
+  invite(teamName: string): void {
+    const p = this.activeParticipation();
+    if (!p) return;
+    const invitationId = this.newId();
+    p.invitations = [...(p.invitations ?? []), { invitationId, teamName, teamVersion: 1 }];
+    this.enqueue(p, {
+      type: 'field-notification',
+      requiresAck: false,
+      payload: { code: 'team-invitation', refs: { invitationId }, data: {} },
+    });
+    this.changed();
+  }
+
+  async respondToInvitation(
+    invitationId: string,
+    answer: { readonly accept: boolean; readonly expectedVersion: number },
+  ): Promise<void> {
+    await this.request();
+    const p = [...this.participations.values()].find((item) =>
+      item.invitations?.some((i) => i.invitationId === invitationId),
+    );
+    const invitation = p?.invitations?.find((i) => i.invitationId === invitationId);
+    if (!p || !invitation) throw new GatewayError(404, 'team-invitation.not-found');
+    if (answer.expectedVersion !== invitation.teamVersion)
+      throw new GatewayError(409, 'concurrency.version-conflict', {
+        currentVersion: invitation.teamVersion,
+      });
+    p.invitations = p.invitations!.filter((i) => i !== invitation);
+    if (answer.accept) {
+      p.team = { teamId: this.newId(), name: invitation.teamName, isLeader: false };
+      if (p.participation.state === 'awaiting-team')
+        p.participation = {
+          ...p.participation,
+          state: 'joined',
+          version: p.participation.version + 1,
+        };
+    }
+    this.changed();
+  }
+
   /** A Casual user asks to join (developer control and tests). */
   addJoinRequest(displayName: string): void {
     this.pendingJoins.push({
@@ -587,6 +629,7 @@ export class LoopbackFieldGateway implements FieldGateway {
         ...(entry.searchAreaShape ? { searchAreaShape: entry.searchAreaShape } : {}),
       },
       ...(p.team ? { team: p.team } : {}),
+      ...(p.invitations?.length ? { invitations: p.invitations } : {}),
       ...(p.assignment ? { assignment: p.assignment } : {}),
       fieldDataAvailable: true,
     });

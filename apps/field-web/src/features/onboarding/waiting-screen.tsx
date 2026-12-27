@@ -6,6 +6,7 @@ import { useCore, useParticipation, useSession } from '../../core/react';
 import { Button, Card, Icon, IconClockHour4, IconUsers, Spinner } from '../../ui';
 import { CriticalActions, SosStrip } from '../critical-actions';
 import { flowPath } from './flow';
+import { InvitationsCard } from '../invitations';
 import styles from './waiting-screen.module.css';
 
 /** Waiting for approval or for a team (FR-305, FR-306): clear status, what happens next, cancel request. */
@@ -75,6 +76,7 @@ export function WaitingScreen() {
           {t('field-ui:subjects.title')}
         </Button>
       ) : null}
+      {awaitingTeam ? <InvitationsCard /> : null}
       {rejected ? (
         <Button onClick={() => core.finishCheckOut()}>{t('field-ui:waiting.back')}</Button>
       ) : (

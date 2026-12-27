@@ -403,6 +403,8 @@ export interface DevControls {
   addJoinRequest(displayName: string): void;
   /** Rejects the own pending join request. */
   rejectJoin(): void;
+  /** A team invites the own participation. */
+  invite(teamName: string): void;
   /** Sets what the roster of the led team returns. */
   setRoster(members: readonly RosterMember[]): void;
   /** Who the loopback search is for (developer control and tests). */
@@ -473,6 +475,8 @@ export interface FieldCore {
   /** Puts a member on the team's accepted task or leaves them off (FR-405). */
   distributeTask(memberParticipationId: string, onTask: boolean): Promise<CommandResult>;
   decideJoinRequest(request: JoinRequestItem, approve: boolean): Promise<CommandResult>;
+  /** Accepts or declines a pending team invitation (FR-310). */
+  respondToInvitation(invitationId: string, accept: boolean): Promise<CommandResult>;
   startScan(): Promise<CommandResult>;
   pause(): Promise<CommandResult>;
   resume(): Promise<CommandResult>;

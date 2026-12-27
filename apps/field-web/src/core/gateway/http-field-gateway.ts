@@ -156,6 +156,15 @@ function toView(v: ContractFieldParticipationView): FieldParticipationView {
       ...(v.incident.searchAreaShape ? { searchAreaShape: v.incident.searchAreaShape } : {}),
     },
     ...(v.team ? { team: v.team } : {}),
+    ...(v.invitations
+      ? {
+          invitations: v.invitations.map((i) => ({
+            invitationId: i.invitationId,
+            teamName: i.teamName,
+            teamVersion: i.teamVersion,
+          })),
+        }
+      : {}),
     // OQ-146: an assignment without an area cannot be drawn or swept; it is left out until the types allow it.
     ...(v.assignment && taskArea
       ? {
@@ -288,6 +297,16 @@ export class HttpFieldGateway implements FieldGateway {
 
   getSubjectPhoto(subjectId: string): Promise<Blob> {
     return this.call((signal) => this.operations.getSubjectPhoto(subjectId, { signal }));
+  }
+
+  async respondToInvitation(
+    invitationId: string,
+    answer: { readonly accept: boolean; readonly expectedVersion: number },
+  ): Promise<void> {
+    const body = { accept: answer.accept, expectedVersion: answer.expectedVersion };
+    await this.call((signal) =>
+      this.operations.respondToTeamInvitation(invitationId, body, { signal }),
+    );
   }
 
   async listJoinRequests(participationId: string): Promise<{ items: JoinRequestItem[] }> {
