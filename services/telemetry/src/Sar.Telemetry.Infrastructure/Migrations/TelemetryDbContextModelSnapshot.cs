@@ -214,6 +214,10 @@ namespace Sar.Telemetry.Infrastructure.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("battery_critical_active");
 
+                    b.Property<DateTimeOffset?>("BatteryCriticalDeviceTime")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("battery_critical_device_time");
+
                     b.Property<bool>("ClockSkewActive")
                         .HasColumnType("boolean")
                         .HasColumnName("clock_skew_active");

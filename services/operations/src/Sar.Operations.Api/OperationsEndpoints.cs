@@ -110,11 +110,14 @@ internal static partial class OperationsEndpoints
                 }
             }
 
-            var open = (await alerts.GetAlertsAsync(led.IncidentId, new AlertViewer(false), ct).ConfigureAwait(false))
+            var alertsOpen = (await alerts.GetAlertsAsync(led.IncidentId, new AlertViewer(false), ct).ConfigureAwait(false))
                 .Where(a => a.State != "resolved" && a.ParticipationId is not null)
-                .ToLookup(a => a.Type, a => a.ParticipationId!.Value);
+                .ToList();
+            var open = alertsOpen.ToLookup(a => a.Type, a => a.ParticipationId!.Value);
             var distressed = open["sos"].ToHashSet();
-            var batteryAlerted = open["battery-critical"].ToHashSet();
+            var batteryRaisedAt = alertsOpen.Where(a => a.Type == "battery-critical")
+                .GroupBy(a => a.ParticipationId!.Value)
+                .ToDictionary(g => g.Key, g => g.Max(a => a.RaisedAt));
             var criticalBatteryPct = (await incidents.FindAsync(led.IncidentId, ct).ConfigureAwait(false))?.Settings.CriticalBatteryPct;
             return Results.Json(
                 new FieldRoster
@@ -126,9 +129,10 @@ internal static partial class OperationsEndpoints
                         State = m.State,
                         CommStatus = m.CommStatus,
                         InDistress = distressed.Contains(m.ParticipationId),
-                        // The same rule that ends the Battery critical state in telemetry: charging, or a level above the critical one (FR-511 AC 3).
-                        // A device that reports no level is judged by its open Battery critical alert.
-                        BatteryCritical = m.IsCharging != true && (m.BatteryPct is { } level ? level <= criticalBatteryPct : batteryAlerted.Contains(m.ParticipationId)),
+                        // The same rule that ends the Battery critical state in telemetry: charging, or a level above the critical one, in a report
+                        // newer than the event (FR-511 AC 3). Without such a report, and for a device that reports no level, the open alert decides:
+                        // no report flows while paused.
+                        BatteryCritical = IsBatteryCritical(m, batteryRaisedAt.TryGetValue(m.ParticipationId, out var raisedAt) ? raisedAt : null, (int?)criticalBatteryPct),
                         LowAccuracy = m.LowAccuracy,
                         Position = m is { Lat: { } lat, Lon: { } lon, HorizontalAccuracyM: { } accuracy } ? new PriorityPosition { Lat = lat, Lon = lon, HorizontalAccuracyM = accuracy } : null,
                         PositionTime = m.PositionTime,
@@ -254,6 +258,17 @@ internal static partial class OperationsEndpoints
         endpoints.MapPost("/v1/incidents/{incidentId:guid}/log", AddLogEntryAsync).RequireCapability(Capabilities.LogWrite);
         endpoints.MapPost("/v1/incidents/{incidentId:guid}/log/{entryId:guid}/corrections", CorrectLogEntryAsync).RequireCapability(Capabilities.LogWrite);
         return endpoints;
+    }
+
+    /// <summary>The Battery critical overlay of the roster (FR-316, OQ-212). <paramref name="raisedAt"/> is that of the member's open alert.</summary>
+    private static bool IsBatteryCritical(RosterEntry member, DateTimeOffset? raisedAt, int? criticalBatteryPct)
+    {
+        if (raisedAt is { } raised && (member.PositionTime is not { } reported || reported <= raised))
+        {
+            return true;
+        }
+
+        return member.IsCharging != true && (member.BatteryPct is { } level ? level <= criticalBatteryPct : raisedAt is not null);
     }
 
     private static async Task<IResult> GetLogAsync(Guid incidentId, HttpContext http, IEventLogService log, CancellationToken cancellationToken)

@@ -455,13 +455,16 @@ public sealed class FieldAssignmentTests(InfrastructureFixture infra)
         Assert.False(item.GetProperty("batteryCritical").GetBoolean()); // no level reported
         Assert.False(item.GetProperty("lowAccuracy").GetBoolean());
 
-        await env.BatteryCriticalEventAsync(memberParticipation); // no level in any report yet: the open alert decides
+        // OQ-212: the last report was above the threshold, then the member paused and the event arrived: the open alert counts.
+        await env.HeardAsync(memberParticipation, 31.01, now.AddMilliseconds(1), batteryPct: 50, charging: false);
+        await env.BatteryCriticalEventAsync(memberParticipation);
         using (var alerted = await leader.GetAsync(path))
         {
             Assert.True((await ReadAsync(alerted)).GetProperty("items")[0].GetProperty("batteryCritical").GetBoolean());
         }
 
         // FR-316, FR-307 AC 4: the overlays follow the newest report; charging ends Battery critical (FR-511 AC 3).
+        now = DateTimeOffset.UtcNow.AddMinutes(1); // the reports below are newer than the alert
         foreach (var (seconds, lowAccuracy, battery, charging, critical) in new (int, bool, int, bool?, bool)[] { (1, true, 5, false, true), (2, false, 5, true, false), (3, false, 5, null, true), (4, false, 80, false, false), (5, false, 10, false, true) })
         {
             await env.HeardAsync(memberParticipation, 31.01, now.AddSeconds(seconds), lowAccuracy, battery, charging);

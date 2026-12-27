@@ -112,6 +112,10 @@ internal sealed class PriorityIngestion(TelemetryDbContext db, TimeProvider time
         if (string.Equals(input.Type, BatteryCritical, StringComparison.Ordinal))
         {
             state.BatteryCriticalActive = true;
+            if (state.BatteryCriticalDeviceTime is not { } known || input.DeviceTime > known)
+            {
+                state.BatteryCriticalDeviceTime = Truncate(input.DeviceTime);
+            }
         }
 
         if (!string.Equals(state.CommStatus, CommStatus.Ok, StringComparison.Ordinal))

@@ -18,6 +18,9 @@ internal sealed class ParticipantStateRow
     /// <summary>A Battery critical event was received and no later report shows a recovered battery: silence is then probably a depleted battery (FR-511 AC 3).</summary>
     public bool BatteryCriticalActive { get; set; }
 
+    /// <summary>The device time of the newest Battery critical event: only a report after it can show a recovery (reports buffered before it are uploaded later).</summary>
+    public DateTimeOffset? BatteryCriticalDeviceTime { get; set; }
+
     public bool ClockSkewActive { get; set; }
 
     public double? ClockSkewSeconds { get; set; }

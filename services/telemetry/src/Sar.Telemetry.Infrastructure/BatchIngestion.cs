@@ -203,7 +203,9 @@ internal sealed class BatchIngestion(TelemetryDbContext db, IOptions<IngestionOp
     private static void ClearBatteryCritical(ParticipantStateRow state, List<ReportRow> rows, IncidentTelemetrySettings settings)
     {
         var latest = rows.MaxBy(r => r.DeviceTime)!;
-        if (state.BatteryCriticalActive && (latest.IsCharging == true || latest.BatteryPct > settings.CriticalBatteryPct))
+        // The event is sent ahead of buffered reports: a report from before it says nothing about a recovery.
+        var newer = state.BatteryCriticalDeviceTime is not { } raised || latest.DeviceTime > raised;
+        if (state.BatteryCriticalActive && newer && (latest.IsCharging == true || latest.BatteryPct > settings.CriticalBatteryPct))
         {
             state.BatteryCriticalActive = false;
         }
