@@ -2721,6 +2721,13 @@ namespace Sar.Contracts;
 
         [JsonPropertyName("fieldDataAvailable")]
         public required bool FieldDataAvailable { get; init; }
+
+        /// <summary>
+        /// Pending invitations of this participation (FR-310 AC 1); left out when there are none.
+        /// </summary>
+        [JsonPropertyName("invitations")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public IReadOnlyList<FieldTeamInvitation>? Invitations { get; init; }
     }
 
     public sealed partial record FieldRoster
@@ -2827,6 +2834,27 @@ namespace Sar.Contracts;
 
         [JsonPropertyName("isLeader")]
         public required bool IsLeader { get; init; }
+    }
+
+    /// <summary>
+    /// An invitation the participant can answer (ICD-004 section 1.21).
+    /// </summary>
+    public sealed partial record FieldTeamInvitation
+    {
+        [JsonPropertyName("invitationId")]
+        public required Guid InvitationId { get; init; }
+
+        [JsonPropertyName("teamId")]
+        public required Guid TeamId { get; init; }
+
+        [JsonPropertyName("teamName")]
+        public required string TeamName { get; init; }
+
+        /// <summary>
+        /// The `expectedVersion` of the answer (ADR-0015).
+        /// </summary>
+        [JsonPropertyName("teamVersion")]
+        public required long TeamVersion { get; init; }
     }
 
     public sealed partial record FixtureMessage

@@ -1125,7 +1125,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "already-active": "You're already taking part in another incident. Check out there first.",
           "rejoin-not-allowed": "You were removed from this incident and can't join again.",
           "transition-not-allowed": "This isn't possible in your current state.",
-          "team-required": "Wait for a team before you start scanning."
+          "team-required": "Wait for a team before you start scanning.",
+          "terminal": "Your participation has ended."
         },
         "user": {
           "blocked": "Your account is blocked."
@@ -1174,6 +1175,12 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "not-found": "This assignment no longer exists",
           "not-accepted": "This task is not accepted, so no outcome can be reported",
           "outcome-reason-required": "Give a reason for this outcome"
+        },
+        "team-invitation": {
+          "not-found": "This invitation is no longer open."
+        },
+        "team": {
+          "member-of-other-team": "You are already in another team."
         }
       },
       "alertType": {
@@ -1482,6 +1489,11 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "add": "Add {{name}} to the task",
           "remove": "Remove {{name}} from the task",
           "notSaved": "The change was not saved. Check the list and try again."
+        },
+        "invitation": {
+          "text": "You are invited to join the team {{team}}.",
+          "accept": "Join the team",
+          "decline": "Decline"
         }
       },
       "screens": {
@@ -3127,7 +3139,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "already-active": "אתה כבר משתתף באירוע אחר. צא ממנו קודם.",
           "rejoin-not-allowed": "הוסרת מהאירוע הזה ואי אפשר להצטרף אליו שוב.",
           "transition-not-allowed": "הפעולה לא אפשרית במצב הנוכחי.",
-          "team-required": "המתן לשיבוץ בצוות לפני שתתחיל לסרוק."
+          "team-required": "המתן לשיבוץ בצוות לפני שתתחיל לסרוק.",
+          "terminal": "ההשתתפות שלכם הסתיימה."
         },
         "user": {
           "blocked": "החשבון שלך חסום."
@@ -3176,6 +3189,12 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "not-found": "ההקצאה כבר לא קיימת",
           "not-accepted": "המשימה לא אושרה, ולכן אי אפשר לדווח תוצאה",
           "outcome-reason-required": "יש לציין סיבה לתוצאה הזו"
+        },
+        "team-invitation": {
+          "not-found": "ההזמנה הזו כבר לא פתוחה."
+        },
+        "team": {
+          "member-of-other-team": "אתם כבר בצוות אחר."
         }
       },
       "alertType": {
@@ -3484,6 +3503,11 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "add": "שיבוץ {{name}} למשימה",
           "remove": "הסרת {{name}} מהמשימה",
           "notSaved": "השינוי לא נשמר. יש לבדוק את הרשימה ולנסות שוב."
+        },
+        "invitation": {
+          "text": "הוזמנת להצטרף לצוות {{team}}.",
+          "accept": "הצטרפות לצוות",
+          "decline": "דחייה"
         }
       },
       "screens": {

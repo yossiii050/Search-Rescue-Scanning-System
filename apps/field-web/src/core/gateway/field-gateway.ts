@@ -100,6 +100,13 @@ export interface OutcomeReport {
   readonly expectedVersion: number;
 }
 
+interface TeamInvitation {
+  readonly invitationId: string;
+  readonly teamName: string;
+  /** The `expectedVersion` of the answer. */
+  readonly teamVersion: number;
+}
+
 export interface FieldParticipationView {
   readonly participation: Participation;
   /** With `fieldDataAvailable = false` only `incidentId` and `mode` are present (FR-1008 AC 3). */
@@ -112,6 +119,8 @@ export interface FieldParticipationView {
     readonly searchAreaShape?: SearchAreaShape;
   };
   readonly team?: { readonly teamId: string; readonly name: string; readonly isLeader: boolean };
+  /** Pending team invitations of the participation (FR-310 AC 1). */
+  readonly invitations?: readonly TeamInvitation[];
   readonly assignment?: {
     readonly assignmentId: string;
     readonly taskId: string;
@@ -212,6 +221,11 @@ export interface FieldGateway {
   respondToAssignment(assignmentId: string, request: AssignmentResponse): Promise<void>;
   // FR-408 (ICD-004 §1.17): `POST /v1/assignments/{assignmentId}/outcome`.
   reportOutcome(assignmentId: string, report: OutcomeReport): Promise<void>;
+  // FR-310 (ICD-004 §1.15): `POST /v1/team-invitations/{invitationId}/response`.
+  respondToInvitation(
+    invitationId: string,
+    answer: { readonly accept: boolean; readonly expectedVersion: number },
+  ): Promise<void>;
   // FR-305 AC 4, FR-316 AC 2 (ICD-004 §1.22): the Team Leader's join requests.
   listJoinRequests(participationId: string): Promise<{ items: JoinRequestItem[] }>;
   decideJoinRequest(
