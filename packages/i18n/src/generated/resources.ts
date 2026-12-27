@@ -1553,6 +1553,21 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "notSent": "The report was not sent and is not saved. Try again when there is a connection.",
           "taskChanged": "The task changed meanwhile. Check it and report again."
         }
+      },
+      "subjects": {
+        "title": "Who we are looking for",
+        "loading": "Loading…",
+        "unavailable": "The details cannot be read now.",
+        "stale": "No connection: these details may be out of date.",
+        "none": "No details yet.",
+        "back": "Back",
+        "name": "Name",
+        "age": "Age",
+        "description": "Description",
+        "clothing": "Clothing",
+        "equipment": "Equipment",
+        "circumstances": "Circumstances",
+        "photoOf": "Photo of {{name}}"
       }
     },
     "incidents": {
@@ -3576,6 +3591,21 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "notSent": "הדיווח לא נשלח ולא נשמר. נסו שוב כשיש חיבור.",
           "taskChanged": "המשימה השתנתה בינתיים. בדקו אותה ודווחו שוב."
         }
+      },
+      "subjects": {
+        "title": "את מי מחפשים",
+        "loading": "טוען…",
+        "unavailable": "אי אפשר לקרוא את הפרטים כרגע.",
+        "stale": "אין חיבור: ייתכן שהפרטים אינם מעודכנים.",
+        "none": "אין עדיין פרטים.",
+        "back": "חזרה",
+        "name": "שם",
+        "age": "גיל",
+        "description": "תיאור",
+        "clothing": "לבוש",
+        "equipment": "ציוד",
+        "circumstances": "נסיבות",
+        "photoOf": "תמונה של {{name}}"
       }
     },
     "incidents": {

@@ -1,4 +1,5 @@
 import type {
+  FieldSubject,
   InvitableList,
   InvitableParticipant,
   JoinRequestItem,
@@ -414,6 +415,8 @@ export interface DevControls {
   setInvitable(participants: readonly InvitableParticipant[]): void;
   /** Sets what the roster of the led team returns. */
   setRoster(members: readonly RosterMember[]): void;
+  /** Who the loopback search is for (developer control and tests). */
+  setSubjects(subjects: readonly FieldSubject[]): void;
   /** Runs the core clock faster (1 = real time). */
   setClockSpeed(speed: number): void;
   /** Simulates the page being hidden for `ms` (demo step 9). */
@@ -429,6 +432,14 @@ export interface DevSnapshot {
   readonly fired: Readonly<Record<string, number>>;
   readonly serverAcceptedReports: number;
   readonly serverQueuedMessages: number;
+}
+
+export type SubjectCard = FieldSubject & { readonly photo?: Blob };
+
+export interface SubjectsView {
+  readonly items: readonly SubjectCard[];
+  /** The list could not be read again and may be out of date. */
+  readonly stale: boolean;
 }
 
 export interface FieldCore {
@@ -460,6 +471,11 @@ export interface FieldCore {
   enableSound(): Promise<CommandResult>;
   /** Accepts or rejects the offered assignment (FR-404); only while `mayAnswerAssignment` holds. */
   respondToAssignment(accept: boolean, reason?: string): Promise<CommandResult>;
+  /**
+   * Who the search is for, as far as this participant may see (FR-209, FR-1001): the newest answer, or what was
+   * read before when the server cannot be reached. Held in memory only and gone with the incident data (FR-1009).
+   */
+  getSubjects(): Promise<SubjectsView | undefined>;
   /** Reports the outcome of an accepted assignment (FR-408): own, the led team's, or a member's. */
   reportOutcome(
     target: { readonly assignmentId: string; readonly taskVersion: number },

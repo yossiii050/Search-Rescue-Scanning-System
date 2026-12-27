@@ -23,6 +23,7 @@ import {
   type ChangeStateRequest,
   type FieldBatchResult,
   type FieldDownlink,
+  type FieldSubject,
   type FieldGateway,
   type FieldIncident,
   type FieldParticipationView,
@@ -202,7 +203,10 @@ export class HttpFieldGateway implements FieldGateway {
     const config: ApiClientConfig = {
       baseUrl: options.baseUrl,
       getAccessToken: async () => (await options.getAccessToken()) ?? undefined,
-      ...(options.fetch ? { fetch: options.fetch } : {}),
+      // Server data is live, and subject data must not stay on the phone in the browser's HTTP cache (FR-1009 AC 1),
+      // which the server otherwise allows for the photo (`Cache-Control: private`).
+      fetch: (input, init) =>
+        (options.fetch ?? globalThis.fetch.bind(globalThis))(input, { ...init, cache: 'no-store' }),
     };
     this.telemetry = createTelemetryClient(config);
     this.operations = createOperationsClient(config);
@@ -286,6 +290,15 @@ export class HttpFieldGateway implements FieldGateway {
     await this.call((signal) =>
       this.operations.respondToAssignment(assignmentId, body, { signal }),
     );
+  }
+
+  // The extra contract fields (version, resolution) are unused here; the server omits what the tier may not see.
+  listSubjects(incidentId: string): Promise<{ items: FieldSubject[] }> {
+    return this.call((signal) => this.operations.listSubjects(incidentId, { signal }));
+  }
+
+  getSubjectPhoto(subjectId: string): Promise<Blob> {
+    return this.call((signal) => this.operations.getSubjectPhoto(subjectId, { signal }));
   }
 
   async reportOutcome(assignmentId: string, report: OutcomeReport): Promise<void> {

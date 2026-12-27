@@ -6,6 +6,7 @@ import { DisconnectedScreen } from '../features/messages';
 import { ReadinessScreen } from '../features/readiness';
 import { FieldScreen } from '../features/field';
 import { TeamAlertsScreen, TeamScreen } from '../features/team';
+import { SubjectsScreen } from '../features/subjects';
 import { AppFrame } from './app-frame';
 import { DevCoreProvider } from './dev/dev-core-provider';
 import { PlaceholderScreen } from './placeholder-screen';
@@ -54,6 +55,7 @@ export function AppRoutes() {
         ))}
         <Route path="/team" element={<TeamScreen />} />
         <Route path="/team/alerts" element={<TeamAlertsScreen />} />
+        <Route path="/subjects" element={<SubjectsScreen />} />
         {DevPanel && (
           <Route
             path="/__dev"

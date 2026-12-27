@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Navigate } from 'react-router';
-import { fieldCodeKey } from '../../core';
+import { Navigate, useNavigate } from 'react-router';
+import { fieldCodeKey, mayHoldSubjects } from '../../core';
 import { useCore, useParticipation, useSession } from '../../core/react';
 import { Button, Card, Icon, IconClockHour4, IconUsers, Spinner } from '../../ui';
 import { CriticalActions, SosStrip } from '../critical-actions';
@@ -15,6 +15,7 @@ export function WaitingScreen() {
   const core = useCore();
   const session = useSession();
   const participation = useParticipation();
+  const navigate = useNavigate();
 
   // A cancelled request has no scan data to sum up: skip the check-out summary and go back to the list.
   const cancelled =
@@ -70,6 +71,11 @@ export function WaitingScreen() {
           {rejected ? null : <p className={styles.stay}>{t('field-ui:waiting.stay')}</p>}
         </div>
       </Card>
+      {mayHoldSubjects(view) ? (
+        <Button variant="secondary" onClick={() => void navigate('/subjects')}>
+          {t('field-ui:subjects.title')}
+        </Button>
+      ) : null}
       {awaitingTeam ? <InvitationsCard /> : null}
       {rejected ? (
         <Button onClick={() => core.finishCheckOut()}>{t('field-ui:waiting.back')}</Button>
