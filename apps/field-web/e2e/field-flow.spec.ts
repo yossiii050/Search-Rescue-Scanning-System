@@ -64,6 +64,16 @@ test.describe('field flow (demo steps 3-13)', () => {
     await expect(page.getByText(/^0:00:(0[1-9]|[1-5]\d)$/)).toBeVisible({ timeout: 20_000 });
   });
 
+  // FR-103 AC 2, on the screen where a participant is (#421): the refusal is in view, not below the sheet.
+  test('sign out from the field sheet asks to check out first', async ({ page }) => {
+    await toField(page, 'he');
+    await page.getByRole('button', { name: label('he', 'field.sheetToggle') }).click();
+    await page.getByRole('button', { name: label('he', 'signIn.signOut') }).click();
+    await expect(
+      page.getByText(label('he', 'field-codes:reasonCode.session.check-out-first')),
+    ).toBeInViewport({ ratio: 1 });
+  });
+
   test('step 8: network loss shows the local-save counter, recovery drains it', async ({
     page,
   }) => {
