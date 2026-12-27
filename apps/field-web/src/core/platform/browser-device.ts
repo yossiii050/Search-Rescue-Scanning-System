@@ -64,10 +64,15 @@ function standalone(): ValueSignal<boolean> {
 
 interface BatteryManagerLike extends EventTarget {
   readonly level: number;
+  readonly charging: boolean;
 }
 
-function battery(): ValueSignal<number | null> {
+function battery(): {
+  level: ValueSignal<number | null>;
+  charging: ValueSignal<boolean | null>;
+} {
   const value = signal<number | null>(null);
+  const charging = signal<boolean | null>(null);
   const getBattery = hasNavigator()
     ? (navigator as Navigator & { getBattery?: () => Promise<BatteryManagerLike> }).getBattery
     : undefined;
@@ -77,12 +82,15 @@ function battery(): ValueSignal<number | null> {
       .then((manager) => {
         const read = () =>
           value.set(Number.isFinite(manager.level) ? Math.round(manager.level * 100) : null);
+        const readCharging = () => charging.set(manager.charging === true);
+        readCharging();
         read();
         manager.addEventListener('levelchange', read);
+        manager.addEventListener('chargingchange', readCharging);
       })
       .catch(() => undefined);
   }
-  return value;
+  return { level: value, charging };
 }
 
 type AudioContextClass = typeof AudioContext;
@@ -125,11 +133,13 @@ export function createBrowserDevice(): BrowserDevice {
   const wakeLockApi = hasNavigator()
     ? (navigator as Navigator & { wakeLock?: WakeLockApi }).wakeLock
     : undefined;
+  const power = battery();
   return {
     locationPermission: locationPermission(),
     wakeLock: createWakeLock(wakeLockApi),
     standalone: standalone(),
-    battery: battery(),
+    battery: power.level,
+    charging: power.charging,
     playTestTone: testTone(),
   };
 }
