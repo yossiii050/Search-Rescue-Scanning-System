@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useNavigate } from 'react-router';
-import { fieldCodeKey, liveScanningMs, type FieldCore } from '../../core';
+import { fieldCodeKey, liveScanningMs, mayHoldSubjects, type FieldCore } from '../../core';
 import {
   useCollection,
   useCore,
@@ -151,6 +151,18 @@ export function FieldScreen() {
             <section className={styles.detailBlock}>
               <CheckOutControls />
             </section>
+            {mayHoldSubjects(view) ? (
+              <section className={styles.detailBlock}>
+                <Button
+                  variant="secondary"
+                  icon={IconUsers}
+                  className={styles.teamEntry}
+                  onClick={() => void navigate('/subjects')}
+                >
+                  {t('field-ui:subjects.title')}
+                </Button>
+              </section>
+            ) : null}
             <section className={styles.detailBlock}>
               <h2 className="kLabel">{t('field-ui:field.taskLabel')}</h2>
               {view.assignment ? (

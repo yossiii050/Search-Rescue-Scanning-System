@@ -1,0 +1,44 @@
+.screen {
+  display: grid;
+  gap: var(--space-3);
+  align-content: start;
+  padding: var(--space-3);
+}
+
+.head {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.title,
+.name {
+  margin: 0;
+}
+
+.subject {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.photo {
+  max-inline-size: 100%;
+  max-block-size: 50vb;
+  justify-self: center;
+  border-radius: var(--radius-sm);
+}
+
+.details {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+.details dt {
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+}
+
+.details dd {
+  margin: 0;
+  white-space: pre-wrap;
+}

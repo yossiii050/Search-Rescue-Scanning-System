@@ -19,6 +19,7 @@ import {
   type FieldGateway,
   type FieldIncident,
   type FieldParticipationView,
+  type FieldSubject,
   type JoinDecision,
   type JoinRequestItem,
   type OutcomeReport,
@@ -98,6 +99,7 @@ export class LoopbackFieldGateway implements FieldGateway {
   private readonly joinRequests = new Map<string, Participation>();
   private pendingJoins: JoinRequestItem[] = [];
   private roster: readonly RosterMember[] = [];
+  private subjects: FieldSubject[] = [];
   private readonly removedFrom = new Set<string>();
   private readonly batches = new Map<
     string,
@@ -379,6 +381,29 @@ export class LoopbackFieldGateway implements FieldGateway {
       ? { ...assignment, state: 'accepted', taskVersion: version + 1 }
       : undefined;
     this.changed();
+  }
+
+  /** Subject data follows the participation: nothing for a pending request (FR-1002). */
+  async listSubjects(incidentId: string): Promise<{ items: FieldSubject[] }> {
+    await this.request();
+    const approved = [...this.participations.values()].some(
+      ({ participation }) =>
+        participation.incidentId === incidentId &&
+        !['pending-approval', 'rejected', 'checked-out', 'removed'].includes(participation.state),
+    );
+    return { items: approved ? [...this.subjects] : [] };
+  }
+
+  async getSubjectPhoto(subjectId: string): Promise<Blob> {
+    await this.request();
+    const found = this.subjects.find((s) => s.subjectId === subjectId && s.hasPhoto);
+    if (!found) throw new GatewayError(404, 'subject.not-found');
+    return new Blob([subjectId], { type: 'image/jpeg' });
+  }
+
+  /** Who the search is for (developer control and tests). */
+  setSubjects(subjects: readonly FieldSubject[]): void {
+    this.subjects = [...subjects];
   }
 
   async reportOutcome(assignmentId: string, report: OutcomeReport): Promise<void> {
