@@ -1171,6 +1171,11 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "capability-missing": "You don't have permission for this action."
         },
         "unknown": "Something went wrong. Try again.",
+        "assignment": {
+          "not-found": "This assignment no longer exists",
+          "not-accepted": "This task is not accepted, so no outcome can be reported",
+          "outcome-reason-required": "Give a reason for this outcome"
+        },
         "team-invitation": {
           "not-found": "This invitation is no longer open."
         },
@@ -1527,7 +1532,18 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "confirmReject": "Reject task",
         "cancel": "Back",
         "failed": "The answer was not sent. Try again.",
-        "leaderAnswers": "Waiting for the team leader to answer."
+        "leaderAnswers": "Waiting for the team leader to answer.",
+        "report": {
+          "open": "Report task outcome",
+          "openFor": "Report outcome for {{name}}",
+          "legend": "How did the task end?",
+          "reason": "Reason",
+          "send": "Send report",
+          "cancel": "Back",
+          "failed": "The report was not sent.",
+          "notSent": "The report was not sent and is not saved. Try again when there is a connection.",
+          "taskChanged": "The task changed meanwhile. Check it and report again."
+        }
       },
       "subjects": {
         "title": "Who we are looking for",
@@ -3184,6 +3200,11 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "capability-missing": "אין לך הרשאה לפעולה הזו."
         },
         "unknown": "משהו השתבש. נסה שוב.",
+        "assignment": {
+          "not-found": "ההקצאה כבר לא קיימת",
+          "not-accepted": "המשימה לא אושרה, ולכן אי אפשר לדווח תוצאה",
+          "outcome-reason-required": "יש לציין סיבה לתוצאה הזו"
+        },
         "team-invitation": {
           "not-found": "ההזמנה הזו כבר לא פתוחה."
         },
@@ -3540,7 +3561,18 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "confirmReject": "דחיית המשימה",
         "cancel": "חזרה",
         "failed": "התשובה לא נשלחה. נסו שוב.",
-        "leaderAnswers": "ממתינים לתשובת ראש הצוות."
+        "leaderAnswers": "ממתינים לתשובת ראש הצוות.",
+        "report": {
+          "open": "דיווח תוצאת משימה",
+          "openFor": "דיווח תוצאה עבור {{name}}",
+          "legend": "איך הסתיימה המשימה?",
+          "reason": "סיבה",
+          "send": "שליחת הדיווח",
+          "cancel": "חזרה",
+          "failed": "הדיווח לא נשלח.",
+          "notSent": "הדיווח לא נשלח ולא נשמר. נסו שוב כשיש חיבור.",
+          "taskChanged": "המשימה השתנתה בינתיים. בדקו אותה ודווחו שוב."
+        }
       },
       "subjects": {
         "title": "את מי מחפשים",

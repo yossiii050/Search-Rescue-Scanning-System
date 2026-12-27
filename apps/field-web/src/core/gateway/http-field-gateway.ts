@@ -29,6 +29,7 @@ import {
   type FieldParticipationView,
   type JoinDecision,
   type JoinRequestItem,
+  type OutcomeReport,
   type RosterMember,
   type TaskDistribution,
   type AssignmentResponse,
@@ -299,6 +300,17 @@ export class HttpFieldGateway implements FieldGateway {
     return this.call((signal) => this.operations.getSubjectPhoto(subjectId, { signal }));
   }
 
+  async reportOutcome(assignmentId: string, report: OutcomeReport): Promise<void> {
+    const body = {
+      outcome: report.outcome,
+      expectedVersion: report.expectedVersion,
+      ...(report.reason !== undefined ? { reason: report.reason } : {}),
+    };
+    await this.call((signal) =>
+      this.operations.reportAssignmentOutcome(assignmentId, body, { signal }),
+    );
+  }
+
   async respondToInvitation(
     invitationId: string,
     answer: { readonly accept: boolean; readonly expectedVersion: number },
@@ -364,6 +376,7 @@ export class HttpFieldGateway implements FieldGateway {
           : {}),
         ...(m.positionTime !== undefined ? { positionTime: m.positionTime } : {}),
         ...(m.taskId !== undefined ? { taskId: m.taskId } : {}),
+        ...(m.assignment !== undefined ? { assignment: m.assignment } : {}),
       })),
     };
   }

@@ -1954,6 +1954,19 @@ export interface FieldRosterMember {
   position?: PriorityPosition;
   positionTime?: Time;
   taskId?: Uuid;
+  assignment?: FieldMemberAssignment;
+}
+/**
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "FieldMemberAssignment".
+ */
+export interface FieldMemberAssignment {
+  assignmentId: Uuid;
+  taskName: string;
+  /**
+   * The `expectedVersion` of the outcome report (ADR-0015).
+   */
+  taskVersion: number;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema

@@ -199,6 +199,11 @@
       "capability-missing": "You don't have permission for this action."
     },
     "unknown": "Something went wrong. Try again.",
+    "assignment": {
+      "not-found": "This assignment no longer exists",
+      "not-accepted": "This task is not accepted, so no outcome can be reported",
+      "outcome-reason-required": "Give a reason for this outcome"
+    },
     "team-invitation": {
       "not-found": "This invitation is no longer open."
     },

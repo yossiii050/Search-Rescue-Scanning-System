@@ -320,7 +320,18 @@
     "confirmReject": "Reject task",
     "cancel": "Back",
     "failed": "The answer was not sent. Try again.",
-    "leaderAnswers": "Waiting for the team leader to answer."
+    "leaderAnswers": "Waiting for the team leader to answer.",
+    "report": {
+      "open": "Report task outcome",
+      "openFor": "Report outcome for {{name}}",
+      "legend": "How did the task end?",
+      "reason": "Reason",
+      "send": "Send report",
+      "cancel": "Back",
+      "failed": "The report was not sent.",
+      "notSent": "The report was not sent and is not saved. Try again when there is a connection.",
+      "taskChanged": "The task changed meanwhile. Check it and report again."
+    }
   },
   "subjects": {
     "title": "Who we are looking for",
