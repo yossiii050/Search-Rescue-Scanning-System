@@ -397,6 +397,8 @@ describe('Sprint 11: the Team Leader from the field', () => {
       state: 'scanning',
       commStatus: 'ok',
       inDistress: false,
+      batteryCritical: false,
+      lowAccuracy: false,
       position: first,
       positionTime: firstTime,
       // Back on the team's task after the individual one was reported (ADR-0029).

@@ -95,6 +95,8 @@ describe('(a) every endpoint of every spec', () => {
     'POST /v1/incidents/{incidentId}/participations',
     'GET /v1/field/participations/{participationId}',
     'POST /v1/participations/{participationId}/state',
+    // Sprint 12 (FR-310): the invited participant answers; the empty body answers 400 before anything is read.
+    'POST /v1/team-invitations/{invitationId}/response',
   ]);
   // The Team Leader's operations (ICD-004 section 1.22, Sprint 11): held by appointment, not by a bundle. For a participation the caller does not
   // own, the case tried here, they answer exactly 404 participation.not-found, so that existence is not revealed.
@@ -104,6 +106,8 @@ describe('(a) every endpoint of every spec', () => {
     'POST /v1/field/participations/{participationId}/join-requests/{requestParticipationId}/approve',
     'POST /v1/field/participations/{participationId}/join-requests/{requestParticipationId}/reject',
     'PUT /v1/field/participations/{participationId}/task-distribution',
+    'GET /v1/field/participations/{participationId}/invitable-participants',
+    'POST /v1/field/participations/{participationId}/invitations',
   ]);
   // Operations of later sprints that no service serves yet (priority events and the downlink): they answer 404 and never 2xx.
   const notYetServed = new Set([
