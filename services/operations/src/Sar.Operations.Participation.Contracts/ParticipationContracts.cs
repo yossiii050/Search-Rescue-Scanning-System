@@ -212,7 +212,7 @@ public interface IParticipationTasking
 }
 
 /// <summary>A change to a participation, as observers see it.</summary>
-public sealed record ParticipationChange(Guid ParticipationId, Guid IncidentId, string State, bool Ended, Guid? TeamId, Guid? TaskId);
+public sealed record ParticipationChange(Guid ParticipationId, Guid IncidentId, string State, bool Ended, Guid? TeamId, Guid? TaskId, Guid? PreviousTeamId = null);
 
 /// <summary>
 /// Implemented by modules that react to participation changes in the same transaction (the Tasking module: scanning starts, assignee left, joining a

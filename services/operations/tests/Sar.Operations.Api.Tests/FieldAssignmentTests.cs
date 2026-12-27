@@ -489,8 +489,10 @@ public sealed class FieldAssignmentTests(InfrastructureFixture infra)
         Assert.Null(await env.TaskOfAsync(deputyParticipation));
     }
 
-    [Fact]
-    public async Task A_team_left_with_nobody_on_its_task_gets_it_back_when_a_member_on_own_work_moves_away()
+    [Theory]
+    [InlineData("leader-on-own-work")]
+    [InlineData("member-on-own-work")]
+    public async Task A_team_left_with_nobody_on_its_task_gets_it_back_when_the_leader_moves_away(string who)
     {
         await using var env = await Env.StartAsync(infra);
         using var leader = await env.UserAsync(["tl-qualified"]);
@@ -500,36 +502,75 @@ public sealed class FieldAssignmentTests(InfrastructureFixture infra)
         var leftOffParticipation = await env.JoinAsync(leftOff);
         var busyParticipation = await env.JoinAsync(busy);
         var team = await env.TeamAsync(leaderParticipation, leftOffParticipation);
-        await env.MoveAsync(busyParticipation, team);
+        if (who == "member-on-own-work")
+        {
+            await env.MoveAsync(busyParticipation, team);
+        }
+
+        var teamTask = await LeaveOffAsync(env, team, leader, leaderParticipation, leftOffParticipation);
+        var (ownUser, ownParticipation) = who == "leader-on-own-work" ? (leader, leaderParticipation) : (busy, busyParticipation);
+        var ownTask = await OwnWorkAsync(env, ownUser, ownParticipation);
+
+        await env.MoveAsync(leaderParticipation, null);
+
+        Assert.Equal(teamTask, await env.TaskOfAsync(leftOffParticipation)); // ADR-0029 rule 4
+        Assert.Equal(ownTask, await env.TaskOfAsync(ownParticipation)); // rule 6: own work is not replaced
+    }
+
+    [Fact]
+    public async Task A_member_put_back_while_on_own_work_keeps_it_and_takes_the_teams_task_after()
+    {
+        await using var env = await Env.StartAsync(infra);
+        using var leader = await env.UserAsync(["tl-qualified"]);
+        using var leftOff = await env.UserAsync(["trained"]);
+        var leaderParticipation = await env.JoinAsync(leader);
+        var leftOffParticipation = await env.JoinAsync(leftOff);
+        var team = await env.TeamAsync(leaderParticipation, leftOffParticipation);
+        var teamTask = await LeaveOffAsync(env, team, leader, leaderParticipation, leftOffParticipation);
+        var ownTask = await OwnWorkAsync(env, leftOff, leftOffParticipation);
+
+        await env.MoveAsync(leaderParticipation, null);
+        Assert.Equal(ownTask, await env.TaskOfAsync(leftOffParticipation));
+
+        var own = await Env.ViewAssignmentAsync(leftOff, leftOffParticipation);
+        using (var reported = await leftOff.PostAsync($"/v1/assignments/{own.GetProperty("assignmentId").GetGuid():D}/outcome",
+            Json($$"""{"outcome":"completed","expectedVersion":{{own.GetProperty("taskVersion").GetInt64()}}}""")))
+        {
+            await ReadAsync(reported);
+        }
+
+        Assert.Equal(teamTask, await env.TaskOfAsync(leftOffParticipation));
+    }
+
+    /// <summary>Gives the team a task, the leader accepts it and leaves one member off.</summary>
+    private static async Task<Guid> LeaveOffAsync(Env env, Guid team, HttpClient leader, Guid leaderParticipation, Guid member)
+    {
         await env.AssignAsync("team", team);
         var offered = await Env.ViewAssignmentAsync(leader, leaderParticipation);
         var assignmentId = offered.GetProperty("assignmentId").GetGuid();
-        var teamTask = offered.GetProperty("taskId").GetGuid();
         using (var accepted = await RespondAsync(leader, assignmentId, offered))
         {
             await ReadAsync(accepted);
         }
 
         var version = (await Env.ViewAssignmentAsync(leader, leaderParticipation)).GetProperty("taskVersion").GetInt64();
-        using (var distributed = await leader.PutAsync($"/v1/field/participations/{leaderParticipation:D}/task-distribution",
-            Json($$"""{"assignmentId":"{{assignmentId}}","participationId":"{{leftOffParticipation}}","onTask":false,"expectedVersion":{{version}}}""")))
-        {
-            Assert.Equal(HttpStatusCode.NoContent, distributed.StatusCode);
-        }
+        using var distributed = await leader.PutAsync($"/v1/field/participations/{leaderParticipation:D}/task-distribution",
+            Json($$"""{"assignmentId":"{{assignmentId}}","participationId":"{{member}}","onTask":false,"expectedVersion":{{version}}}"""));
+        Assert.Equal(HttpStatusCode.NoContent, distributed.StatusCode);
+        return offered.GetProperty("taskId").GetGuid();
+    }
 
-        await env.AssignAsync("participation", busyParticipation);
-        var own = await Env.ViewAssignmentAsync(busy, busyParticipation);
-        using (var accepted = await RespondAsync(busy, own.GetProperty("assignmentId").GetGuid(), own))
+    private static async Task<Guid?> OwnWorkAsync(Env env, HttpClient user, Guid participation)
+    {
+        await env.AssignAsync("participation", participation);
+        using var view = await user.GetAsync($"/v1/field/participations/{participation:D}");
+        var offered = (await ReadAsync(view)).GetProperty("assignment");
+        using (var accepted = await RespondAsync(user, offered.GetProperty("assignmentId").GetGuid(), offered))
         {
             await ReadAsync(accepted);
         }
 
-        // The leader goes, so nobody is exempt; then the only member not left off moves away on their own work.
-        await env.MoveAsync(leaderParticipation, null);
-        Assert.Null(await env.TaskOfAsync(leftOffParticipation));
-        await env.MoveAsync(busyParticipation, null);
-
-        Assert.Equal(teamTask, await env.TaskOfAsync(leftOffParticipation));
+        return await env.TaskOfAsync(participation);
     }
 
     [Fact]
