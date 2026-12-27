@@ -129,7 +129,8 @@ public sealed record TeamResult(Team? Team, ParticipationModel? Participation, i
 /// <param name="TeamId">Team id.</param>
 /// <param name="IncidentId">Incident of the team.</param>
 /// <param name="InviteeIsSimulated">For an invitation: whether the invited participation is simulated (the respondent rule, ICD-004 section 1.15).</param>
-public sealed record TeamInfo(Guid TeamId, Guid IncidentId, bool InviteeIsSimulated = false);
+/// <param name="InviteeParticipationId">For an invitation: the invited participation.</param>
+public sealed record TeamInfo(Guid TeamId, Guid IncidentId, bool InviteeIsSimulated = false, Guid InviteeParticipationId = default);
 
 /// <summary>Teams and their membership (FR-309 to FR-315, ADR-0024 rules 2 to 6). Teams live in the Participation module.</summary>
 public interface ITeamService
@@ -187,6 +188,9 @@ public interface ITeamDirectory
     Task<Team?> GetAsync(Guid teamId, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<Team>> ListAsync(Guid incidentId, CancellationToken cancellationToken);
+
+    /// <summary>The pending invitations of a participation, oldest first, as the invitee sees them (FR-310 AC 1).</summary>
+    Task<IReadOnlyList<Sar.Contracts.FieldTeamInvitation>> ListInvitationsForAsync(Guid participationId, CancellationToken cancellationToken);
 }
 
 /// <summary>A participation as the Tasking module needs to see it (ADR-0024 rules 10, 12): who works on an assignment.</summary>

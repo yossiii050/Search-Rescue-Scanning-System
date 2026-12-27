@@ -276,6 +276,11 @@
       "add": "Add {{name}} to the task",
       "remove": "Remove {{name}} from the task",
       "notSaved": "The change was not saved. Check the list and try again."
+    },
+    "invitation": {
+      "text": "You are invited to join the team {{team}}.",
+      "accept": "Join the team",
+      "decline": "Decline"
     }
   },
   "screens": {

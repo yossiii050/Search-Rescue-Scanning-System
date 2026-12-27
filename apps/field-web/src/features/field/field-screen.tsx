@@ -27,6 +27,7 @@ import { CheckOutControls } from '../checkout';
 import { CriticalActions, SosStrip } from '../critical-actions';
 import { ReadinessBanner } from '../readiness';
 import { TeamAlertStrip } from '../team';
+import { InvitationsCard } from '../invitations';
 import { AssignmentAnswer } from '../assignment';
 import { ExerciseMarking } from '../exercise';
 import styles from './field-screen.module.css';
@@ -124,6 +125,7 @@ export function FieldScreen() {
         <div className={styles.notices}>
           <SosStrip />
           <TeamAlertStrip />
+          <InvitationsCard />
           <ReadinessBanner />
           {hiddenMinutes !== null ? (
             <Toast

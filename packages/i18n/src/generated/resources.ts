@@ -1476,6 +1476,11 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "add": "Add {{name}} to the task",
           "remove": "Remove {{name}} from the task",
           "notSaved": "The change was not saved. Check the list and try again."
+        },
+        "invitation": {
+          "text": "You are invited to join the team {{team}}.",
+          "accept": "Join the team",
+          "decline": "Decline"
         }
       },
       "screens": {
@@ -3461,6 +3466,11 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "add": "שיבוץ {{name}} למשימה",
           "remove": "הסרת {{name}} מהמשימה",
           "notSaved": "השינוי לא נשמר. יש לבדוק את הרשימה ולנסות שוב."
+        },
+        "invitation": {
+          "text": "הוזמנת להצטרף לצוות {{team}}.",
+          "accept": "הצטרפות לצוות",
+          "decline": "דחייה"
         }
       },
       "screens": {

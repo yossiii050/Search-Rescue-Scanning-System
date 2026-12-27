@@ -1872,6 +1872,10 @@ export interface FieldParticipationView {
   team?: FieldTeam;
   assignment?: FieldAssignment;
   fieldDataAvailable: boolean;
+  /**
+   * Pending invitations of this participation (FR-310 AC 1); left out when there are none.
+   */
+  invitations?: FieldTeamInvitation[];
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -1911,6 +1915,21 @@ export interface FieldAssignment {
    */
   taskVersion?: number;
   assigneeKind?: Code;
+}
+/**
+ * An invitation the participant can answer (ICD-004 section 1.21).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "FieldTeamInvitation".
+ */
+export interface FieldTeamInvitation {
+  invitationId: Uuid;
+  teamId: Uuid;
+  teamName: string;
+  /**
+   * The `expectedVersion` of the answer (ADR-0015).
+   */
+  teamVersion: number;
 }
 /**
  * A member of the caller's own team (FR-316, ICD-004 section 1.22, ADR-0028).
