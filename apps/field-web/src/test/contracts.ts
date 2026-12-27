@@ -23,6 +23,8 @@ const validators = {
   ChangeParticipationStateRequest: validatorFor('operations', 'ChangeParticipationStateRequest'),
   FieldRoster: validatorFor('operations', 'FieldRoster'),
   FieldTaskDistributionRequest: validatorFor('operations', 'FieldTaskDistributionRequest'),
+  FieldInvitableList: validatorFor('operations', 'FieldInvitableList'),
+  InviteToTeamRequest: validatorFor('operations', 'InviteToTeamRequest'),
   FieldJoinRequestList: validatorFor('operations', 'FieldJoinRequestList'),
   RespondToAssignmentRequest: validatorFor('operations', 'RespondToAssignmentRequest'),
   RespondToInvitationRequest: validatorFor('operations', 'RespondToInvitationRequest'),
@@ -144,6 +146,15 @@ export function contractCheckedGateway(inner: FieldGateway): {
     async distributeTask(participationId, request) {
       inbound('FieldTaskDistributionRequest', request);
       await inner.distributeTask(participationId, request);
+    },
+    async listInvitable(participationId) {
+      const list = await inner.listInvitable(participationId);
+      inbound('FieldInvitableList', list);
+      return list;
+    },
+    async inviteToTeam(participationId, invitation) {
+      out('InviteToTeamRequest', invitation);
+      await inner.inviteToTeam(participationId, invitation);
     },
     async listJoinRequests(participationId) {
       const list = await inner.listJoinRequests(participationId);

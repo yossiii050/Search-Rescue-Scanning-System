@@ -157,6 +157,43 @@ internal static partial class OperationsEndpoints
             return result.Task is not null ? Results.NoContent() : ToResult(result, created: false);
         }).DeclareCapability(Capabilities.TasksDistribute);
 
+        // FR-310, ICD-004 section 1.22: the Team Leader invites by the appointment, into the own team only.
+        endpoints.MapGet("/v1/field/participations/{participationId:guid}/invitable-participants", async (Guid participationId, HttpContext http, IParticipationService s, ITeamService teams, CancellationToken ct) =>
+        {
+            var (led, failure) = await LedTeamAsync(participationId, http, s, teams, ct).ConfigureAwait(false);
+            if (failure is not null)
+            {
+                return failure;
+            }
+
+            var list = await teams.ListInvitableAsync(led!.TeamId, ct).ConfigureAwait(false);
+            return list is null ? Problem(404, ParticipationReasonCodes.NotFound) : Results.Json(list, ContractJson.Options);
+        }).DeclareCapability(Capabilities.TeamsInvite);
+        endpoints.MapPost("/v1/field/participations/{participationId:guid}/invitations", async (Guid participationId, HttpContext http, IParticipationService s, ITeamService teams, CancellationToken ct) =>
+        {
+            var (led, failure) = await LedTeamAsync(participationId, http, s, teams, ct).ConfigureAwait(false);
+            if (failure is not null)
+            {
+                return failure;
+            }
+
+            var request = await ReadAsync<InviteToTeamRequest>(http, ct).ConfigureAwait(false);
+            if (request is null)
+            {
+                return Problem(400, IncidentReasonCodes.SchemaInvalid);
+            }
+
+            try
+            {
+                var result = await teams.InviteAsync(led!.TeamId, request, ActorOf(http), ct, participationId).ConfigureAwait(false);
+                return result.ReasonCode is null ? Results.NoContent() : ToResult(result, created: false);
+            }
+            catch (Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException)
+            {
+                return Problem(409, ParticipationReasonCodes.VersionConflict);
+            }
+        }).DeclareCapability(Capabilities.TeamsInvite);
+
         const string joinRequests = "/v1/field/participations/{participationId:guid}/join-requests";
         endpoints.MapGet(joinRequests, async (Guid participationId, HttpContext http, IParticipationService s, ITeamService teams, CancellationToken ct) =>
         {

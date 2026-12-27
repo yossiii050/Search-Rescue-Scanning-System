@@ -172,6 +172,19 @@ export interface JoinRequestItem {
   readonly version: number;
 }
 
+/** A participant without a team, as the Team Leader may see them: a name and a state (ICD-004 §1.22). */
+export interface InvitableParticipant {
+  readonly participationId: string;
+  readonly displayName: string;
+  readonly state: string;
+}
+
+export interface InvitableList {
+  readonly items: readonly InvitableParticipant[];
+  /** The `expectedVersion` of an invitation. */
+  readonly teamVersion: number;
+}
+
 export interface JoinDecision {
   readonly approve: boolean;
   readonly expectedVersion: number;
@@ -250,6 +263,12 @@ export interface FieldGateway {
     participationId: string,
     requestParticipationId: string,
     decision: JoinDecision,
+  ): Promise<void>;
+  // FR-310 (ICD-004 §1.22): the Team Leader invites a participant without a team.
+  listInvitable(participationId: string): Promise<InvitableList>;
+  inviteToTeam(
+    participationId: string,
+    invitation: { readonly participationId: string; readonly expectedVersion: number },
   ): Promise<void>;
   // FR-316, ADR-0028 (ICD-004 §1.22): the members of the led team.
   getRoster(participationId: string): Promise<{ items: RosterMember[] }>;

@@ -1969,6 +1969,28 @@ export interface FieldMemberAssignment {
   taskVersion: number;
 }
 /**
+ * An approved participant of the incident without a team, whom the Team Leader may invite (FR-310, ICD-004 section 1.22).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "FieldInvitableParticipant".
+ */
+export interface FieldInvitableParticipant {
+  participationId: Uuid;
+  displayName: string;
+  state: Code;
+}
+/**
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "FieldInvitableList".
+ */
+export interface FieldInvitableList {
+  items: FieldInvitableParticipant[];
+  /**
+   * The `expectedVersion` of an invitation (ADR-0015).
+   */
+  teamVersion: number;
+}
+/**
  * This interface was referenced by `Contracts`'s JSON-Schema
  * via the `definition` "FieldRoster".
  */

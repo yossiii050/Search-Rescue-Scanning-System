@@ -20,6 +20,8 @@ import {
   type FieldIncident,
   type FieldParticipationView,
   type FieldSubject,
+  type InvitableList,
+  type InvitableParticipant,
   type JoinDecision,
   type JoinRequestItem,
   type OutcomeReport,
@@ -98,6 +100,8 @@ export class LoopbackFieldGateway implements FieldGateway {
   private readonly participations = new Map<string, LoopParticipation>();
   private readonly joinRequests = new Map<string, Participation>();
   private pendingJoins: JoinRequestItem[] = [];
+  private invitable: InvitableParticipant[] = [];
+  private teamVersion = 1;
   private roster: readonly RosterMember[] = [];
   private subjects: FieldSubject[] = [];
   private readonly removedFrom = new Set<string>();
@@ -518,6 +522,34 @@ export class LoopbackFieldGateway implements FieldGateway {
       return request.onTask ? { ...without, taskId: assignment.taskId } : without;
     });
     this.changed();
+  }
+
+  async listInvitable(participationId: string): Promise<InvitableList> {
+    await this.request();
+    this.ledTeam(participationId);
+    return { items: clone(this.invitable), teamVersion: this.teamVersion };
+  }
+
+  async inviteToTeam(
+    participationId: string,
+    invitation: { readonly participationId: string; readonly expectedVersion: number },
+  ): Promise<void> {
+    await this.request();
+    this.ledTeam(participationId);
+    if (!this.invitable.some((p) => p.participationId === invitation.participationId))
+      throw new GatewayError(409, 'team.invitation-pending');
+    if (invitation.expectedVersion !== this.teamVersion)
+      throw new GatewayError(409, 'concurrency.version-conflict', {
+        currentVersion: this.teamVersion,
+      });
+    this.invitable = this.invitable.filter((p) => p.participationId !== invitation.participationId);
+    this.teamVersion += 1;
+    this.changed();
+  }
+
+  /** Who the leader may invite (developer control and tests). */
+  setInvitable(participants: readonly InvitableParticipant[]): void {
+    this.invitable = [...participants];
   }
 
   async listJoinRequests(participationId: string): Promise<{ items: JoinRequestItem[] }> {
