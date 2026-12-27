@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Version | Draft v0.9 (Sprint 11: §1.22, accepted by delegation) |
+| Version | Draft v0.10 (Sprint 12: §1.10, §1.21, accepted by delegation) |
 | Date | 2026-12-26 |
 | Provider | `operations` |
 | Consumers | Bus events: `telemetry`, `coverage`, `realtime-gateway`, `subject-vault` (v0.4). API: C2 web (v0.4), `realtime-gateway` (incident lookup, v0.4), `simulator`, demo tooling, later the mobile app (through the edge gateway) |
@@ -24,6 +24,7 @@ This ICD resolves **DD-4a**: the `sar.operations.*` events that `telemetry` and 
 | 0.7 | 2026-12-07 | Sprint 8 planning (all changes additive, ADR-0026; resolves OQ-065): user participation for field clients (§1.21): field incident list, join request with data notice, owned participation read with field context, owned state change (`scan.operate`, planned since v0.1); `check-out-confirmed` downlink on a check-out priority event (§1.21 rule 6); new reason codes. |
 | 0.8 | 2026-12-09 | Sprint 9 S9-04 (clarifications from the Sprint 8 implementation, no wire change, no schema change; resolves OQ-092, OQ-093, OQ-126, OQ-127, OQ-157; adds the ICD pointer for OQ-125): §1.21 rules 8–13: 5-minute tolerance for a `dataNoticeAcceptedAt` ahead of the server clock; only `trained` and `tl-qualified` as qualification codes of a user participation until identity provides sensitivity; `incident.name` stays present when field data is unavailable; no own endpoint or gateway operation for cancelling a join; `alert` copies on a client without Team Leader screens; `check-out-confirmed` payload stays permissive in v1. |
 | 0.9 | 2026-12-26 | Sprint 11 (all changes additive, accepted by delegation): Team Leader actions of field clients (§1.22): own-team capabilities, answering an assignment, team roster (ADR-0028), join requests into the team, task distribution (ADR-0029). |
+| 0.10 | 2026-12-26 | Sprint 12 (accepted by delegation): subject data by participation state (§1.10, §1.21; FR-1002). No schema change. |
 
 Common conventions (time, coordinates, catalogs, errors, classification) follow the ICD README. Req. column rule: a field that is not marked optional is required.
 
@@ -297,6 +298,8 @@ Changing which point is primary is not part of v0.4.
 | `version` | int | Yes | Int | basic | ADR-0015. |
 
 Tier rule (ADR-0022 rule 10): fields above the caller's tier are omitted, not masked (FR-1001 AC 1). The field-to-tier mapping is configuration (FR-1001 AC 2). Holders of `subjects.view.extended` get the extended tier; holders of only `subjects.view.basic` get the basic tier.
+
+**Participation state (FR-1002, v0.10; accepted by delegation, 2026-12-26).** A caller with `c2.view` in the incident reads by capability alone. Any other caller receives subject data only as a participant of that incident: `joined`, `scanning`, or `paused` at their tier; `awaiting-team` at the Casual (basic) tier. In every other case (no participation, `pending-approval`, `rejected`, `checked-out`, `removed`) the list is empty and the photo answers `404 subject.not-found`.
 
 `GET /v1/incidents/{incidentId}/subjects` response: `{ items: [Subject], allSubjectsResolved? }` (`allSubjectsResolved` only for callers holding `c2.view`, like `resolution`). `allSubjectsResolved` is true when the incident has at least one subject and every subject is resolved (FR-210 AC 3: the C2 prompts to end the search; nothing ends automatically).
 
@@ -606,7 +609,7 @@ Processing:
 | Field | Type | Req. | Class | Description |
 |---|---|---|---|---|
 | `participation` | `Participation` | Yes | — | §1.5. |
-| `incident` | `{ incidentId, name, mode, subStatus?, searchArea, searchAreaShape }` | Yes | Pers (name, searchArea), rest Int | As `IncidentSummary` fields. |
+| `incident` | `{ incidentId, name, mode, subStatus?, searchArea, searchAreaShape }` | Yes | Pers (name, searchArea), rest Int | As `IncidentSummary` fields. `subStatus`, `searchArea`, `searchAreaShape`, and also `team` and `assignment`, are left out for a `pending-approval` or `checked-out` participation (FR-1002, FR-1010; v0.10). |
 | `team` | `{ teamId, name, isLeader }` | Optional | Int (name Pers) | The participation's team; `isLeader` when it is the Team Leader. |
 | `assignment` | `{ assignmentId, taskId, taskName, geometry, sweepWidthM, instructions?, state }` | Optional | geometry and instructions Pers, rest Int | The current assignment of the participation or of its team (ADR-0024), for the field map (FR-406 subset). |
 | `fieldDataAvailable` | boolean | Yes | Int | False after an incident-wide disconnect, removal, or block: `incident`, `team`, and `assignment` then hold only what FR-1008 AC 3 allows (`incident.incidentId` and `mode`; no search area, team, or assignment; see rule 10). |

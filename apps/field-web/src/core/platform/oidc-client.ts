@@ -74,8 +74,9 @@ export function createOidcSessionClient(options: OidcClientOptions): OidcSession
       return tokens;
     },
     async signinRedirect({ register }) {
-      // Keycloak 26.1+ opens the registration page for `prompt=create`.
-      await manager.signinRedirect(register ? { prompt: 'create' } : undefined);
+      // Keycloak 26.1+ opens the registration page for `prompt=create`. `prompt=login` asks for the password
+      // even when the identity provider's cookie survived a sign-out made without a network (FR-103 AC 1).
+      await manager.signinRedirect({ prompt: register ? 'create' : 'login' });
     },
     async signinSilent() {
       return toTokens(await manager.signinSilent());
