@@ -93,6 +93,13 @@ export interface Participation {
 }
 
 // provisional: OQ-065 (ICD-004 v0.7 §1.21 `FieldParticipationView`)
+export interface OutcomeReport {
+  readonly outcome: string;
+  /** Mandatory for a partial or missing completion (FR-408 AC 1). */
+  readonly reason?: string;
+  readonly expectedVersion: number;
+}
+
 export interface FieldParticipationView {
   readonly participation: Participation;
   /** With `fieldDataAvailable = false` only `incidentId` and `mode` are present (FR-1008 AC 3). */
@@ -163,6 +170,12 @@ export interface RosterMember {
   readonly positionTime?: string;
   /** The task the member works on, when any. */
   readonly taskId?: string;
+  /** The member's own accepted assignment, whose outcome the leader may report (FR-408). */
+  readonly assignment?: {
+    readonly assignmentId: string;
+    readonly taskName: string;
+    readonly taskVersion: number;
+  };
 }
 
 export interface TaskDistribution {
@@ -197,6 +210,8 @@ export interface FieldGateway {
   changeState(participationId: string, request: ChangeStateRequest): Promise<Participation>;
   // FR-404 (ICD-004 §1.22): `POST /v1/assignments/{assignmentId}/response`.
   respondToAssignment(assignmentId: string, request: AssignmentResponse): Promise<void>;
+  // FR-408 (ICD-004 §1.17): `POST /v1/assignments/{assignmentId}/outcome`.
+  reportOutcome(assignmentId: string, report: OutcomeReport): Promise<void>;
   // FR-305 AC 4, FR-316 AC 2 (ICD-004 §1.22): the Team Leader's join requests.
   listJoinRequests(participationId: string): Promise<{ items: JoinRequestItem[] }>;
   decideJoinRequest(

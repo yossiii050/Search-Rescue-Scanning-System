@@ -28,6 +28,7 @@ import {
   type FieldParticipationView,
   type JoinDecision,
   type JoinRequestItem,
+  type OutcomeReport,
   type RosterMember,
   type TaskDistribution,
   type AssignmentResponse,
@@ -277,6 +278,17 @@ export class HttpFieldGateway implements FieldGateway {
     );
   }
 
+  async reportOutcome(assignmentId: string, report: OutcomeReport): Promise<void> {
+    const body = {
+      outcome: report.outcome,
+      expectedVersion: report.expectedVersion,
+      ...(report.reason !== undefined ? { reason: report.reason } : {}),
+    };
+    await this.call((signal) =>
+      this.operations.reportAssignmentOutcome(assignmentId, body, { signal }),
+    );
+  }
+
   async listJoinRequests(participationId: string): Promise<{ items: JoinRequestItem[] }> {
     const list = await this.call((signal) =>
       this.operations.listFieldJoinRequests(participationId, { signal }),
@@ -332,6 +344,7 @@ export class HttpFieldGateway implements FieldGateway {
           : {}),
         ...(m.positionTime !== undefined ? { positionTime: m.positionTime } : {}),
         ...(m.taskId !== undefined ? { taskId: m.taskId } : {}),
+        ...(m.assignment !== undefined ? { assignment: m.assignment } : {}),
       })),
     };
   }

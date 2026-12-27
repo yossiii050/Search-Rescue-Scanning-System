@@ -2629,6 +2629,21 @@ namespace Sar.Contracts;
         public required IReadOnlyList<FieldJoinRequest> Items { get; init; }
     }
 
+    public sealed partial record FieldMemberAssignment
+    {
+        [JsonPropertyName("assignmentId")]
+        public required Guid AssignmentId { get; init; }
+
+        [JsonPropertyName("taskName")]
+        public required string TaskName { get; init; }
+
+        /// <summary>
+        /// The `expectedVersion` of the outcome report (ADR-0015).
+        /// </summary>
+        [JsonPropertyName("taskVersion")]
+        public required long TaskVersion { get; init; }
+    }
+
     /// <summary>
     /// Payload of the downlink message `field-notification` (ICD-001 section 4.2, ADR-0024 rule 18). Codes only.
     /// </summary>
@@ -2766,6 +2781,13 @@ namespace Sar.Contracts;
         [JsonPropertyName("taskId")]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public Guid? TaskId { get; init; }
+
+        /// <summary>
+        /// The member's own accepted assignment, whose outcome the leader may report (FR-408); not for a team assignment.
+        /// </summary>
+        [JsonPropertyName("assignment")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public FieldMemberAssignment? Assignment { get; init; }
     }
 
     /// <summary>

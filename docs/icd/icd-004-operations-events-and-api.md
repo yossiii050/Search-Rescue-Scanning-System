@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Version | Draft v0.10 (Sprint 12: §1.10, §1.21, accepted by delegation) |
+| Version | Draft v0.12 (Sprint 12: §1.10, §1.21, §1.22, accepted by delegation) |
 | Date | 2026-12-26 |
 | Provider | `operations` |
 | Consumers | Bus events: `telemetry`, `coverage`, `realtime-gateway`, `subject-vault` (v0.4). API: C2 web (v0.4), `realtime-gateway` (incident lookup, v0.4), `simulator`, demo tooling, later the mobile app (through the edge gateway) |
@@ -25,6 +25,7 @@ This ICD resolves **DD-4a**: the `sar.operations.*` events that `telemetry` and 
 | 0.8 | 2026-12-09 | Sprint 9 S9-04 (clarifications from the Sprint 8 implementation, no wire change, no schema change; resolves OQ-092, OQ-093, OQ-126, OQ-127, OQ-157; adds the ICD pointer for OQ-125): §1.21 rules 8–13: 5-minute tolerance for a `dataNoticeAcceptedAt` ahead of the server clock; only `trained` and `tl-qualified` as qualification codes of a user participation until identity provides sensitivity; `incident.name` stays present when field data is unavailable; no own endpoint or gateway operation for cancelling a join; `alert` copies on a client without Team Leader screens; `check-out-confirmed` payload stays permissive in v1. |
 | 0.9 | 2026-12-26 | Sprint 11 (all changes additive, accepted by delegation): Team Leader actions of field clients (§1.22): own-team capabilities, answering an assignment, team roster (ADR-0028), join requests into the team, task distribution (ADR-0029). |
 | 0.10 | 2026-12-26 | Sprint 12 (accepted by delegation): subject data by participation state (§1.10, §1.21; FR-1002). No schema change. |
+| 0.12 | 2026-12-26 | Sprint 12 (accepted by delegation): `FieldRosterMember.assignment` (§1.22; FR-408). Additive. |
 
 Common conventions (time, coordinates, catalogs, errors, classification) follow the ICD README. Req. column rule: a field that is not marked optional is required.
 
@@ -640,7 +641,7 @@ Additive. It replaces rule 7 of §1.21 for FR-305 AC 4 and FR-404; distribution 
 
 **Answering an assignment (FR-404, FR-408).** `FieldAssignment` (§1.21) also carries `taskVersion` and `assigneeKind` (`participation` or `team`). A user answers with `POST /v1/assignments/{assignmentId}/response` and reports with `…/outcome` (§1.17), sending `taskVersion` as `expectedVersion`. The caller needs `tasks.respond` and must be the respondent: the owner of the assigned participation, or, for a team, the owner of the participation that leads it. An outcome may also come from the leader of the assigned participation's team (FR-408). A participation that is `checked-out`, `removed`, or `rejected` answers nothing. Anyone else gets `403 auth.capability-missing`. The returned task carries only the answered assignment for a user. The view shows an offered assignment before an accepted one. Simulated respondents are unchanged.
 
-**Roster (FR-316, ADR-0028).** `GET /v1/field/participations/{participationId}/roster` answers `200 { items: [{ participationId, displayName, state, commStatus, inDistress, batteryCritical?, lowAccuracy?, position?, positionTime?, taskId? }] }` with the other members of the caller's led team; anyone else gets `404 participation.not-found`. `position` carries its accuracy, `positionTime` the device time of that report; `commStatus` other than `ok` means the position is not current. `inDistress` is true while an SOS of the member is not resolved. `batteryCritical` is true while the newest reported level is at or below the incident's critical level and the device is not charging (a device whose reports carry no level is judged by its open `battery-critical` alert); `lowAccuracy` is that of the newest report. Together with `commStatus` they are the overlay statuses of FR-307 AC 4.
+**Roster (FR-316, ADR-0028).** `GET /v1/field/participations/{participationId}/roster` answers `200 { items: [{ participationId, displayName, state, commStatus, inDistress, batteryCritical?, lowAccuracy?, position?, positionTime?, taskId?, assignment? }] }` with the other members of the caller's led team; anyone else gets `404 participation.not-found`. `assignment` (`{ assignmentId, taskName, taskVersion }`, v0.12, accepted by delegation, 2026-12-26) is the member's own accepted assignment, so that the leader can report its outcome (§1.17, FR-408); `taskVersion` is its `expectedVersion`. `position` carries its accuracy, `positionTime` the device time of that report; `commStatus` other than `ok` means the position is not current. `inDistress` is true while an SOS of the member is not resolved. `batteryCritical` is true while the newest reported level is at or below the incident's critical level and the device is not charging (a device whose reports carry no level is judged by its open `battery-critical` alert); `lowAccuracy` is that of the newest report. Together with `commStatus` they are the overlay statuses of FR-307 AC 4.
 
 **Join requests (FR-305 AC 4, FR-316 AC 2).** `{participationId}` in these paths is the caller's own participation, and it must lead a team; otherwise `404 participation.not-found`.
 

@@ -451,6 +451,12 @@ export interface FieldCore {
   enableSound(): Promise<CommandResult>;
   /** Accepts or rejects the offered assignment (FR-404); only while `mayAnswerAssignment` holds. */
   respondToAssignment(accept: boolean, reason?: string): Promise<CommandResult>;
+  /** Reports the outcome of an accepted assignment (FR-408): own, the led team's, or a member's. */
+  reportOutcome(
+    target: { readonly assignmentId: string; readonly taskVersion: number },
+    outcome: TaskOutcome,
+    reason?: string,
+  ): Promise<CommandResult>;
   /** The pending Casual join requests of the led team (FR-316 AC 2); `undefined` when they cannot be read. */
   listJoinRequests(): Promise<readonly JoinRequestItem[] | undefined>;
   /** The members of the led team (FR-316); `undefined` when they cannot be read. */

@@ -197,7 +197,12 @@
       "not-allowed": "הפעולה לא זמינה כרגע.",
       "capability-missing": "אין לך הרשאה לפעולה הזו."
     },
-    "unknown": "משהו השתבש. נסה שוב."
+    "unknown": "משהו השתבש. נסה שוב.",
+    "assignment": {
+      "not-found": "ההקצאה כבר לא קיימת",
+      "not-accepted": "המשימה לא אושרה, ולכן אי אפשר לדווח תוצאה",
+      "outcome-reason-required": "יש לציין סיבה לתוצאה הזו"
+    }
   },
   "alertType": {
     "sos": "SOS",

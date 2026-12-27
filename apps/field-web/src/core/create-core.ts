@@ -1027,6 +1027,40 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     return view?.team?.isLeader ? view.participation.participationId : undefined;
   }
 
+  /** FR-408: the assignee, or the Team Leader for the team or a member, reports how an accepted task ended. */
+  async function reportOutcome(
+    target: { readonly assignmentId: string; readonly taskVersion: number },
+    outcome: TaskOutcome,
+    reason?: string,
+  ): Promise<CommandResult> {
+    const p = current();
+    if (!p) return fail('command.not-allowed');
+    if (!can('tasks.respond')) return fail('command.capability-missing');
+    const trimmed = reason?.trim();
+    if (outcome !== 'completed' && !trimmed) return fail('assignment.outcome-reason-required');
+    const id = p.view.participation.participationId;
+    let result: CommandResult = ok;
+    try {
+      await gateway.reportOutcome(target.assignmentId, {
+        outcome,
+        expectedVersion: target.taskVersion,
+        ...(trimmed ? { reason: trimmed } : {}),
+      });
+      onReachability(true, null);
+    } catch (error) {
+      onReachability(error instanceof GatewayError, reasonCodeOf(error));
+      result = fail(reasonCodeOf(error));
+    }
+    // Also after a conflict: the next report is made on the task as it is now.
+    try {
+      setView(await gateway.getParticipation(id));
+      await persistCache();
+    } catch {
+      refreshView = true;
+    }
+    return result;
+  }
+
   async function listJoinRequests() {
     const id = ledParticipationId();
     if (!id) return undefined;
@@ -1388,6 +1422,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     },
 
     respondToAssignment,
+    reportOutcome,
     listJoinRequests,
     getRoster,
     distributeTask,

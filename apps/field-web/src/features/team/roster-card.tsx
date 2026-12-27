@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fieldCodeKey, type RosterMember } from '../../core';
 import { useCore, useParticipation } from '../../core/react';
+import { OutcomeReport } from '../assignment';
 import { Button, Card, Icon, IconAlertTriangle } from '../../ui';
 import { formatAlertAgo, useCoreNow } from './shared';
 import styles from './team.module.css';
@@ -96,6 +97,14 @@ export function RosterCard() {
                       })
                     : t('field-ui:team.roster.noPosition')}
                 </p>
+                {member.assignment ? (
+                  <OutcomeReport
+                    key={member.assignment.assignmentId}
+                    target={member.assignment}
+                    label={t('field-ui:assignment.report.openFor', { name: member.displayName })}
+                    onReported={() => void load()}
+                  />
+                ) : null}
                 {taskId ? (
                   <>
                     <p className={styles.assignmentMeta}>

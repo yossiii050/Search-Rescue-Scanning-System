@@ -149,6 +149,7 @@ export function contractCheckedGateway(inner: FieldGateway): {
       inbound('FieldJoinRequestList', list);
       return list;
     },
+    reportOutcome: (assignmentId, report) => inner.reportOutcome(assignmentId, report),
     decideJoinRequest: (participationId, requestParticipationId, decision) =>
       inner.decideJoinRequest(participationId, requestParticipationId, decision),
   };

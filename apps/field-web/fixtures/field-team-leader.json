@@ -6,7 +6,7 @@
     "displayName": "Dana Mizrahi",
     "trustLevel": "tl-qualified",
     "qualifications": ["tl-qualified"],
-    "capabilities": ["incidents.join", "scan.operate", "reports.critical.send"]
+    "capabilities": ["incidents.join", "scan.operate", "reports.critical.send", "tasks.respond"]
   },
   "joinAnswer": "joined",
   "config": {
