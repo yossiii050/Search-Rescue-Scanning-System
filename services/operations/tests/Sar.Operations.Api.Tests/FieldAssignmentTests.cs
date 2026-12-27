@@ -367,6 +367,8 @@ public sealed class FieldAssignmentTests(InfrastructureFixture infra)
         await env.TeamAsync(leaderParticipation, await env.JoinAsync(member));
         var otherMemberParticipation = await env.JoinAsync(otherMember);
         await env.TeamAsync(await env.JoinAsync(otherLeader), otherMemberParticipation, "Bravo");
+        using var stranger = await env.UserAsync(["trained"]);
+        var strangerParticipation = await env.JoinSecondIncidentAsync(stranger);
         var listPath = $"/v1/field/participations/{leaderParticipation:D}/invitable-participants";
         var invitePath = $"/v1/field/participations/{leaderParticipation:D}/invitations";
 
@@ -381,9 +383,6 @@ public sealed class FieldAssignmentTests(InfrastructureFixture infra)
             Assert.Contains("team.member-of-other-team", await taken.Content.ReadAsStringAsync(), StringComparison.Ordinal);
         }
 
-        await using var elsewhere = await Env.StartAsync(infra);
-        using var stranger = await elsewhere.UserAsync(["trained"]);
-        var strangerParticipation = await elsewhere.JoinAsync(stranger);
         using (var foreign = await leader.PostAsync(invitePath, Json($$"""{"participationId":"{{strangerParticipation}}","expectedVersion":{{version}}}""")))
         {
             Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
@@ -887,6 +886,16 @@ public sealed class FieldAssignmentTests(InfrastructureFixture infra)
         {
             using var response = await user.GetAsync($"/v1/field/participations/{participation:D}");
             return (await ReadAsync(response)).GetProperty("assignment");
+        }
+
+        public async Task<Guid> JoinSecondIncidentAsync(HttpClient user)
+        {
+            using var ic = factory.ClientFor("ic");
+            using var opened = await ic.PostAsync("/v1/incidents", Json("""{"name":"Second","primaryReferencePoint":{"lat":31.2,"lon":34.8},"mode":"exercise"}"""));
+            var second = (await ReadAsync(opened)).GetProperty("incidentId").GetGuid();
+            using var joined = await user.PostAsync($"/v1/incidents/{second:D}/participations",
+                Json($$"""{"requestId":"{{Guid.NewGuid()}}","dataNoticeAcceptedAt":"2026-12-07T12:00:00Z"}"""));
+            return (await ReadAsync(joined)).GetProperty("participationId").GetGuid();
         }
 
         public async Task InviteByC2Async(Guid team, Guid participation)
