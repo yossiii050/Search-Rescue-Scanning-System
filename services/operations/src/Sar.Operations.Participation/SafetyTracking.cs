@@ -18,7 +18,7 @@ internal static class SafetyTracking
 
     public static bool Applies(IncidentInfo? incident) => incident is not null && (incident.SearchEnded || incident.Disconnected);
 
-    /// <summary>Admitted and not ended. A join request that waits for approval is not a participant yet (OQ-217).</summary>
+    /// <summary>Admitted and not ended. A join request that waits for approval is not a participant yet (OQ-219).</summary>
     public static bool Covers(string state) =>
         state is ParticipationStates.AwaitingTeam or ParticipationStates.Joined or ParticipationStates.Scanning or ParticipationStates.Paused;
 

@@ -60,6 +60,30 @@ public sealed class SafetyTrackingTests(InfrastructureFixture infra)
         Assert.Equal(["scanning closed", "safety open"], await WindowsAsync(env.Factory, participation)); // FR-1008 AC 4
     }
 
+    [Theory]
+    [InlineData("remove")]
+    [InlineData("release")]
+    [InlineData("close")]
+    public async Task A_safety_window_stays_a_safety_window_however_the_participation_ends(string how)
+    {
+        await using var env = await FieldAssignmentTests.Env.StartAsync(infra);
+        using var ic = env.Factory.ClientFor("ic");
+        using var searcher = await env.UserAsync(["trained"]);
+        var participation = await env.JoinAsync(searcher);
+        await PostAsync(ic, $"/v1/incidents/{env.Incident:D}/end-search", $$"""{"expectedVersion":{{await IncidentVersionAsync(ic, env.Incident)}}}""");
+
+        if (how == "close")
+        {
+            await PostAsync(ic, $"/v1/incidents/{env.Incident:D}/close", $$"""{"outcome":"exercise","override":{"reason":"Test"},"expectedVersion":{{await IncidentVersionAsync(ic, env.Incident)}}}""");
+        }
+        else
+        {
+            await env.EndAsync(participation, how);
+        }
+
+        Assert.Equal(["safety closed"], await WindowsAsync(env.Factory, participation)); // a scanning window would be counted as coverage
+    }
+
     private static async Task PostAsync(HttpClient client, string path, string body)
     {
         using var response = await client.PostAsync(path, new StringContent(body, Encoding.UTF8, "application/json"));

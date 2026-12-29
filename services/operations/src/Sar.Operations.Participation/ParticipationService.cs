@@ -488,8 +488,7 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
             return ParticipationResult.VersionConflict(Conflict(record)); // FR-709
         }
 
-        var incident = await incidents.FindAsync(record.IncidentId, cancellationToken).ConfigureAwait(false);
-        if (incident is not { State: "open" })
+        if (await incidents.FindAsync(record.IncidentId, cancellationToken).ConfigureAwait(false) is not { State: "open" })
         {
             return ParticipationResult.Rejected(422, IncidentReasonCodes.NotOpen);
         }
@@ -505,11 +504,6 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
         {
             db.ChangeTracker.Clear();
             return ParticipationResult.Rejected(422, rejection);
-        }
-
-        if (SafetyTracking.Applies(incident) && SafetyTracking.Covers(record.State))
-        {
-            SafetyTracking.Open(record, now); // admitted during safety tracking
         }
 
         record.StateChangedAt = now;
@@ -536,7 +530,7 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
         if (r.CollectionWindows.Count > 0 && r.CollectionWindows[^1].To is null)
         {
             var windows = r.CollectionWindows.ToList();
-            windows[^1] = new CollectionWindow { From = windows[^1].From, To = now };
+            windows[^1] = windows[^1] with { To = now }; // the kind stays: a safety window never becomes a scanning window
             r.CollectionWindows = windows;
         }
 
@@ -579,7 +573,7 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
 
         var logs = new List<LogEntryDraft> { new(record.IncidentId, actor, logType, [new LogRef { Kind = "participation", Id = record.Id }], logData, logText) };
         logs.AddRange(extraLogs ?? []);
-        await TeamService.CommitAsync(db, log, alerts, downlink, observers, time, [record], teams ?? [], logs, [], now, cancellationToken).ConfigureAwait(false);
+        await TeamService.CommitAsync(db, incidents, log, alerts, downlink, observers, time, [record], teams ?? [], logs, [], now, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>The effects of a participation that ended on its team: invitations withdrawn, a led team becomes leaderless (FR-314 AC 2).</summary>

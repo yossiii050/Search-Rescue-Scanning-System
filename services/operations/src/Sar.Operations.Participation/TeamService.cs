@@ -423,11 +423,6 @@ internal sealed class TeamService(ParticipationDbContext db, IIncidentDirectory 
         var teams = new List<TeamRecord>();
         participation.State = ParticipationStates.AwaitingTeam; // FR-305 AC 3, and at once into the leader's team (AC 4)
         await JoinAsync(participation, team.Id, actor, now, teams, cancellationToken).ConfigureAwait(false);
-        if (SafetyTracking.Applies(await incidents.FindAsync(participation.IncidentId, cancellationToken).ConfigureAwait(false)))
-        {
-            SafetyTracking.Open(participation, now); // admitted during safety tracking
-        }
-
         await QueueTeamChangedAsync(participation, null, team.Id, cancellationToken).ConfigureAwait(false);
         var approved = Draft(participation.IncidentId, actor, LogEntryTypes.ParticipationApproved, [new LogRef { Kind = "participation", Id = participation.Id }], LogEntryDraft.EmptyData);
         var moved = Draft(participation.IncidentId, actor, LogEntryTypes.ParticipationTeamChanged, [new LogRef { Kind = "participation", Id = participation.Id }, TeamRef(team.Id)], LogEntryDraft.ChangesData(("teamId", (Guid?)null, (Guid?)team.Id)));
@@ -663,11 +658,11 @@ internal sealed class TeamService(ParticipationDbContext db, IIncidentDirectory 
 
     internal async Task CommitAsync(IReadOnlyList<ParticipationRecord> participations, IReadOnlyList<TeamRecord> teams, IReadOnlyList<LogEntryDraft> logs, IReadOnlyList<RaiseAlert> extraAlerts, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        await CommitAsync(db, log, alerts, downlink, observers, time, participations, teams, logs, extraAlerts, now, cancellationToken).ConfigureAwait(false);
+        await CommitAsync(db, incidents, log, alerts, downlink, observers, time, participations, teams, logs, extraAlerts, now, cancellationToken).ConfigureAwait(false);
     }
 
     internal static async Task CommitAsync(
-        ParticipationDbContext db, IEventLog log, IAlerts alerts, IDownlink downlink, IEnumerable<IParticipationObserver> observers, TimeProvider time, IReadOnlyList<ParticipationRecord> participations, IReadOnlyList<TeamRecord> teams, IReadOnlyList<LogEntryDraft> logs, IReadOnlyList<RaiseAlert> extraAlerts, DateTimeOffset now, CancellationToken cancellationToken)
+        ParticipationDbContext db, IIncidentDirectory incidents, IEventLog log, IAlerts alerts, IDownlink downlink, IEnumerable<IParticipationObserver> observers, TimeProvider time, IReadOnlyList<ParticipationRecord> participations, IReadOnlyList<TeamRecord> teams, IReadOnlyList<LogEntryDraft> logs, IReadOnlyList<RaiseAlert> extraAlerts, DateTimeOffset now, CancellationToken cancellationToken)
     {
         try
         {
@@ -680,6 +675,12 @@ internal sealed class TeamService(ParticipationDbContext db, IIncidentDirectory 
             foreach (var participation in participations)
             {
                 var seq = await OperationsSequence.NextAsync(db, participation.IncidentId, cancellationToken).ConfigureAwait(false);
+                // FR-515: the incident's sequence lock is held, so an end of search or a disconnect that committed meanwhile is visible now.
+                if (SafetyTracking.Covers(participation.State) && SafetyTracking.Applies(await incidents.FindAsync(participation.IncidentId, cancellationToken).ConfigureAwait(false)))
+                {
+                    SafetyTracking.Open(participation, now);
+                }
+
                 db.AddToOutbox(ParticipationService.UpdatedEvent(participation, seq, now), time);
             }
 
