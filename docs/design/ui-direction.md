@@ -148,7 +148,7 @@ Content (compact, from the live state only): name, role badges (§4.3), state an
 
 ### 3.5 Chat dock (reserved)
 
-A glass window docked at the top of the inline-end side, under the top bar, 320 × 360 px, collapsible to a single 40 px header. Until team chat exists (FR-817, Early) it shows only an empty state ("Messaging will appear here"). The slot is part of the layout so that adding chat later changes no other component.
+A glass window docked at the top of the inline-end side, under the top bar, 320 × 360 px, collapsible to a single 40 px header (collapsed until the user opens it; v1.2, Sprint 14, accepted by delegation). Until team chat exists (FR-817, Early) it shows only an empty state ("Messaging will appear here"). The slot is part of the layout so that adding chat later changes no other component.
 
 ### 3.6 Map controls and legend
 

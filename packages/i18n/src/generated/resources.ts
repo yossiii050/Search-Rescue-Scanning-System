@@ -1952,7 +1952,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "noUnresolved": "No unresolved subjects.",
         "taskCoverage": "Coverage by task",
         "noTasks": "No tasks yet.",
-        "noCoverage": "No coverage yet"
+        "noCoverage": "No coverage yet",
+        "noContact": "Out of contact",
+        "show": "{{label}}: {{count}}. Show"
       }
     },
     "tasks": {
@@ -4021,7 +4023,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "noUnresolved": "אין נעדרים פתוחים.",
         "taskCoverage": "כיסוי לפי משימה",
         "noTasks": "אין עדיין משימות.",
-        "noCoverage": "אין עדיין כיסוי"
+        "noCoverage": "אין עדיין כיסוי",
+        "noContact": "ללא קשר",
+        "show": "{{label}}: {{count}}. הצג"
       }
     },
     "tasks": {

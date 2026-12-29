@@ -33,14 +33,18 @@ export interface PanelViewProps {
 export function PanelView(props: PanelViewProps) {
   switch (props.view) {
     case 'overview': {
+      const lifecycle = (
+        <IncidentLifecyclePanel
+          key="lifecycle"
+          endSearchRequested={props.endSearchRequested}
+          onDismissEndSearchRequest={props.onDismissEndSearchRequest}
+        />
+      );
+      // The commander's figures come first (FR-706); the incident controls move up when an end of search is asked for.
+      const figures = [<CommanderSummary key="commander" />, <CoverageSummary key="coverage" />];
       return (
         <>
-          <IncidentLifecyclePanel
-            endSearchRequested={props.endSearchRequested}
-            onDismissEndSearchRequest={props.onDismissEndSearchRequest}
-          />
-          <CoverageSummary />
-          <CommanderSummary />
+          {props.endSearchRequested ? [lifecycle, ...figures] : [...figures, lifecycle]}
           <IncidentDetailsPanel />
         </>
       );

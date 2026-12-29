@@ -1,0 +1,70 @@
+.tile {
+  position: relative;
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-2);
+  background: var(--color-surface-raised);
+  transition:
+    border-color var(--duration-base) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
+}
+
+.tile:has(.open):hover {
+  transform: translateY(-1px);
+  border-color: var(--color-accent);
+}
+
+.critical {
+  border-color: var(--alert-critical);
+  box-shadow: inset 0 3px 0 var(--alert-critical);
+}
+
+.warning {
+  border-color: var(--alert-warning);
+  box-shadow: inset 0 3px 0 var(--alert-warning);
+}
+
+.label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-1);
+}
+
+.critical .label {
+  color: var(--color-text);
+}
+
+.warning .label {
+  color: var(--color-text);
+}
+
+.value {
+  margin: 0;
+  font-size: var(--font-size-4);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.open {
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+/* The whole tile opens the view. */
+.open::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-2);
+}

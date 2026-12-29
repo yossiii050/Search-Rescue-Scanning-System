@@ -1,4 +1,5 @@
 import { act, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, test } from 'vitest';
 import type { Alert, IncidentTask, Subject } from '@sar/contracts';
 import { createStore } from 'zustand/vanilla';
@@ -11,6 +12,7 @@ import {
   IncidentStoreProvider,
   type IncidentState,
 } from '../../incident-state';
+import { createUiStore, UiStateProvider } from '../../../shared/ui-state/ui-state';
 import { countByState } from '../model/commander-summary';
 import { CommanderSummary } from './commander-summary';
 
@@ -85,7 +87,7 @@ describe('CommanderSummary (FR-706)', () => {
   const MISSING = 'b1000000-0000-4000-8000-000000000002';
   const TASK = 't1000000-0000-4000-8000-000000000001';
 
-  function mountSummary(coverageStatus: 'live' | 'failed') {
+  function mountSummary(coverageStatus: 'live' | 'failed', uiStore = createUiStore()) {
     const base = createStaticIncidentStore('exercise', INCIDENT_ID);
     const state = {
       ...base.store.getState(),
@@ -112,11 +114,13 @@ describe('CommanderSummary (FR-706)', () => {
       },
     };
     renderWithLocale(
-      <IncidentStoreProvider
-        incidentStore={{ ...base, store: createStore<IncidentState>(() => state) }}
-      >
-        <CommanderSummary />
-      </IncidentStoreProvider>,
+      <UiStateProvider uiStore={uiStore}>
+        <IncidentStoreProvider
+          incidentStore={{ ...base, store: createStore<IncidentState>(() => state) }}
+        >
+          <CommanderSummary />
+        </IncidentStoreProvider>
+      </UiStateProvider>,
       { lang: 'en' },
     );
     return screen.getByRole('region', { name: 'Commander summary' });
@@ -141,5 +145,16 @@ describe('CommanderSummary (FR-706)', () => {
 
     expect(within(region).getByText('Coverage could not be loaded.')).toBeInTheDocument();
     expect(region.textContent).not.toMatch(/%|No coverage yet/);
+  });
+
+  test('marks a figure that needs attention and opens its view from the tile (S14-02)', async () => {
+    const user = userEvent.setup();
+    const uiStore = createUiStore();
+    mountSummary('live', uiStore);
+
+    await user.click(screen.getByRole('button', { name: 'Warnings: 1. Show' }));
+
+    expect(uiStore.store.getState()).toMatchObject({ activeView: 'alerts', panelOpen: true });
+    expect(screen.queryByRole('button', { name: /^Critical/ })).not.toBeInTheDocument();
   });
 });

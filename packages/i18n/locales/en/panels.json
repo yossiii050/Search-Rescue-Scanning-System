@@ -184,6 +184,8 @@
     "noUnresolved": "No unresolved subjects.",
     "taskCoverage": "Coverage by task",
     "noTasks": "No tasks yet.",
-    "noCoverage": "No coverage yet"
+    "noCoverage": "No coverage yet",
+    "noContact": "Out of contact",
+    "show": "{{label}}: {{count}}. Show"
   }
 }
