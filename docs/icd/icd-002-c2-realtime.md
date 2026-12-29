@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Version | Draft v0.9 |
-| Date | 2026-12-03 |
+| Date | 2026-12-29 |
 | Provider | `realtime-gateway` (live messages); `telemetry`, `coverage`, `operations` (snapshots), through the edge gateway |
 | Consumer | C2 web app |
 | Spec | `contracts/asyncapi/c2-realtime.v1.yaml` (live messages); snapshot endpoints in the provider specs `contracts/openapi/telemetry.v1.yaml`, `contracts/openapi/coverage.v1.yaml`, `contracts/openapi/operations.v1.yaml`; shared schemas in `contracts/schemas/c2.schema.json` |

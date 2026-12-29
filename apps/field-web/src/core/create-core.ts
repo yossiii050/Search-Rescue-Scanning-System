@@ -387,6 +387,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
         collection.set({ ...collection.getSnapshot(), mode: 'stop' });
         updateCollection();
         forgetSubjects();
+        forgetOwnCoverage();
       }
       refreshView = true;
       void downlink.pull().catch(() => undefined);
@@ -771,6 +772,12 @@ export function createCore(options: CreateCoreOptions): FieldCore {
       } catch {
         if (lastReportAt === sample.deviceTime) lastReportAt = previousReportAt;
         onReachability(false, 'storage.unavailable');
+        mapData.set({ ...mapData.getSnapshot(), ownPosition: map.ownPosition });
+        return;
+      }
+      // The map may have changed while the report was being stored: only the position and the track are this sample's.
+      map = { ...mapData.getSnapshot(), ownPosition: map.ownPosition };
+      if (current()?.view.participation.participationId !== p.view.participation.participationId) {
         mapData.set(map);
         return;
       }
@@ -1014,6 +1021,14 @@ export function createCore(options: CreateCoreOptions): FieldCore {
 
   let coverageReadAt = Number.NEGATIVE_INFINITY;
   let coverageReading = false;
+  let coverageEpoch = 0;
+
+  /** Takes the coverage off the device; an answer already on its way is dropped. */
+  function forgetOwnCoverage(): void {
+    coverageEpoch += 1;
+    const map = mapData.getSnapshot();
+    if (map.ownCoverage.length > 0) mapData.set({ ...map, ownCoverage: [] });
+  }
 
   /**
    * FR-613: the searcher's own coverage, read while connected, beside the sync so that a slow answer never delays an
@@ -1027,6 +1042,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     const id = p.view.participation.participationId;
     coverageReadAt = clock.now();
     coverageReading = true;
+    const epoch = coverageEpoch;
     let items: MapDataSnapshot['ownCoverage'];
     try {
       items = (await gateway.getOwnCoverage(id)).items;
@@ -1037,6 +1053,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     } finally {
       coverageReading = false;
     }
+    if (epoch !== coverageEpoch) return;
     const after = current();
     // The participation may have ended or lost its field data while the answer was on its way (FR-1009).
     if (!after?.view.fieldDataAvailable || after.view.participation.participationId !== id) return;
@@ -1077,8 +1094,11 @@ export function createCore(options: CreateCoreOptions): FieldCore {
       }
     } catch (error) {
       success = false;
-      // A refused read (blocked or access revoked) takes the subject data with it (FR-1009).
-      if (error instanceof GatewayError && error.status === 403) forgetSubjects();
+      // A refused read (blocked or access revoked) takes the subject data and the coverage with it (FR-1009).
+      if (error instanceof GatewayError && error.status === 403) {
+        forgetSubjects();
+        forgetOwnCoverage();
+      }
       onReachability(error instanceof GatewayError, reasonCodeOf(error));
     } finally {
       syncing = false;

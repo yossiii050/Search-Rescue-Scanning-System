@@ -62,11 +62,16 @@
   color: var(--color-text-muted);
 }
 
-.coverageSwatch {
+.coverageSwatch,
+.coverageSwatchLow {
   inline-size: var(--space-3);
   block-size: var(--space-3);
   background: var(--map-coverage);
   border-radius: var(--space-1);
+}
+
+.coverageSwatchLow {
+  background: var(--map-coverage-low-accuracy);
 }
 
 .taskName {

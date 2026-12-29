@@ -80,7 +80,9 @@ export function FieldScreen({ account }: { account?: ReactNode } = {}) {
   const participation = useParticipation();
   const isLeader = useIsTeamLeader();
   const collection = useCollection();
-  const hasCoverage = useMapData().ownCoverage.length > 0;
+  const coverage = useMapData().ownCoverage;
+  const hasCoverage = coverage.length > 0;
+  const hasLowAccuracy = coverage.some((area) => area.quality !== 'normal');
   const navigate = useNavigate();
   const hud = useHudSize();
   const now = useCoreNow(core);
@@ -248,6 +250,12 @@ export function FieldScreen({ account }: { account?: ReactNode } = {}) {
               <p className={styles.coverageLegend}>
                 <span className={styles.coverageSwatch} aria-hidden="true" />
                 {t('field-ui:field.coverageLegend')}
+                {hasLowAccuracy ? (
+                  <>
+                    <span className={styles.coverageSwatchLow} aria-hidden="true" />
+                    {t('field-ui:field.coverageLowAccuracy')}
+                  </>
+                ) : null}
               </p>
             ) : null}
           </div>

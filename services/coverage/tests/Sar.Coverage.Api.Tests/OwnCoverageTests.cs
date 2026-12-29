@@ -116,6 +116,7 @@ public sealed class OwnCoverageTests(InfrastructureFixture infra)
     [Theory]
     [InlineData("checked-out")]
     [InlineData("removed")]
+    [InlineData("rejected")]
     public async Task An_ended_participation_gets_no_coverage(string state)
     {
         await using var scene = await SeedAsync();

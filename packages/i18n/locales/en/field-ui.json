@@ -89,7 +89,8 @@
     "checkOutFailed": "The check-out was not sent. Try again.",
     "outcomeLabel": "How did the task end? (optional)",
     "outcomeNone": "No report",
-    "coverageLegend": "My coverage (estimate)"
+    "coverageLegend": "My coverage (estimate)",
+    "coverageLowAccuracy": "Low GPS accuracy"
   },
   "messages": {
     "ack": "Acknowledge",

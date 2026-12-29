@@ -26,7 +26,7 @@ public sealed class BearerTests(InfrastructureFixture infra)
         using var stranger = new TestTokenIssuer();
         using var client = factory.CreateClient();
 
-        var violations = await BearerMatrix.RunAsync(client, factory.Services, tokens, stranger, factory.ConnectionString, "coverage", writtenByEndpoints: []); // both endpoints only read; the consumers fill the tables in the background
+        var violations = await BearerMatrix.RunAsync(client, factory.Services, tokens, stranger, factory.ConnectionString, "coverage", writtenByEndpoints: []); // every endpoint only reads; the consumers fill the tables in the background
 
         Assert.Empty(violations);
     }

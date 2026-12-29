@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { contractCheckedGateway } from '../test/contracts';
 import { createCore } from './create-core';
 import { teamLeaderFixture } from './fixture/demo-fixture';
+import type { FieldFixture } from './fixture/field-fixture';
 import {
   type FieldGateway,
   GatewayError,
@@ -12,12 +13,22 @@ import {
   type OwnCoverageArea,
 } from './gateway/field-gateway';
 import { LoopbackFieldGateway } from './gateway/loopback-gateway';
+import type { LocationListener } from './location/location-provider';
 import { systemClock } from './platform/clock';
 import { createSettableSignal } from './platform/signals';
 import { createMemoryStorage } from './platform/storage';
 import type { FieldCore } from './types';
 
-const fixture = teamLeaderFixture();
+const base = teamLeaderFixture();
+// The two ways command ends the field data (FR-319, FR-1008), fired by the tests.
+const fixture: FieldFixture = {
+  ...base,
+  events: [
+    ...base.events,
+    { id: 'test-remove', trigger: { on: 'manual' }, action: { kind: 'remove-participation' } },
+    { id: 'test-disconnect', trigger: { on: 'manual' }, action: { kind: 'disconnect-incident' } },
+  ],
+};
 const EXERCISE = fixture.incidents[0]!.incident.incidentId;
 
 const AREA: OwnCoverageArea = {
@@ -39,23 +50,70 @@ let loopback: LoopbackFieldGateway;
 let answer: () => Promise<{ items: OwnCoverageArea[] }>;
 let reads: number;
 let core: FieldCore;
+/** While set, every server call answers 403, as for a blocked user. */
+let blocked: boolean;
+/** While set, the next write of a location report waits for `releaseWrite`. */
+let holdWrite: boolean;
+let releaseWrite: () => void;
+let location: LocationListener | undefined;
+/** While set, the next read of the participation view waits, and then answers that the participation ended. */
+let holdView: boolean;
+let answerCheckedOut: (() => void) | undefined;
 
 beforeEach(() => {
   vi.useFakeTimers({ now: Date.parse('2026-12-29T09:00:00.000Z') });
   loopback = new LoopbackFieldGateway({ fixture, clock: systemClock });
   reads = 0;
   answer = () => Promise.resolve({ items: [AREA] });
+  blocked = false;
+  holdWrite = false;
+  releaseWrite = () => {};
+  location = undefined;
+  holdView = false;
+  answerCheckedOut = undefined;
+  const inner = contractCheckedGateway(loopback).gateway;
+  const refuse = () => Promise.reject(new GatewayError(403, 'auth.forbidden'));
   const gateway: FieldGateway = {
-    ...contractCheckedGateway(loopback).gateway,
+    ...inner,
+    uploadBatch: (batch, options) => (blocked ? refuse() : inner.uploadBatch(batch, options)),
+    pullDownlink: (id, after) => (blocked ? refuse() : inner.pullDownlink(id, after)),
+    getParticipation: async (id) => {
+      if (blocked) return refuse();
+      if (!holdView) return inner.getParticipation(id);
+      holdView = false;
+      const view = await inner.getParticipation(id);
+      await new Promise<void>((resolve) => (answerCheckedOut = resolve));
+      const participation = { ...view.participation, state: 'checked-out' as const };
+      return {
+        ...view,
+        fieldDataAvailable: false,
+        participation: { ...participation, version: participation.version + 1 },
+      };
+    },
     getOwnCoverage: () => {
       reads += 1;
-      return answer();
+      return blocked ? refuse() : answer();
     },
   };
+  const memory = createMemoryStorage();
   core = createCore({
     gateway,
     clock: systemClock,
-    storage: createMemoryStorage(),
+    storage: {
+      ...memory,
+      setMany: async (values) => {
+        if (holdWrite && values.some((v) => v.key.startsWith('telemetry.report.'))) {
+          holdWrite = false;
+          await new Promise<void>((resolve) => (releaseWrite = resolve));
+        }
+        return memory.setMany(values);
+      },
+    },
+    location: {
+      start: (listener) => (location = listener),
+      stop: () => {},
+      setCollecting: () => {},
+    },
     visibility: createSettableSignal(true),
     user: {
       userId: fixture.user.userId,
@@ -126,5 +184,58 @@ describe('own coverage (FR-613)', () => {
     release({ items: [AREA] });
     await advance(1000);
     expect(coverage()).toEqual([]);
+  });
+
+  test('a block takes the coverage away, also an answer already on its way (FR-1009)', async () => {
+    await join();
+    expect(coverage()).toEqual([AREA]);
+    let release: (value: { items: OwnCoverageArea[] }) => void = () => {};
+    answer = () => new Promise((resolve) => (release = resolve));
+    await advance(20_000);
+
+    blocked = true;
+    await advance(120_000);
+    expect(coverage()).toEqual([]);
+    release({ items: [AREA] });
+    await advance(1000);
+    expect(coverage()).toEqual([]);
+  });
+
+  test.each(['test-remove', 'test-disconnect'])(
+    'the purge of %s leaves no coverage (FR-319, FR-1008)',
+    async (eventId) => {
+      await join();
+      expect(coverage()).toEqual([AREA]);
+      expect(loopback.trigger(eventId)).toBe(true);
+      await advance(60_000);
+      expect(coverage()).toEqual([]);
+    },
+  );
+
+  test('a report still being stored when the data goes does not bring the map back (FR-1009)', async () => {
+    await join();
+    expect((await core.startScan()).ok).toBe(true);
+    await advance(20_000);
+    expect(coverage()).toEqual([AREA]);
+
+    holdView = true;
+    await advance(35_000);
+    expect(answerCheckedOut).toBeDefined(); // the view read is on its way
+
+    holdWrite = true;
+    location!.onSample({ lat: 31, lon: 35, accuracyM: 5, deviceTime: Date.now() });
+    await advance(10);
+    expect(holdWrite).toBe(false); // the report is waiting to be stored
+    answerCheckedOut!();
+    await advance(10);
+    expect(coverage()).toEqual([]);
+    releaseWrite();
+    await advance(1); // at once: a later read of the view must not be what cleans up
+
+    const map = core.stores.mapData.getSnapshot();
+    expect(map.ownCoverage).toEqual([]);
+    expect(map.taskArea).toBeNull();
+    expect(map.searchArea).toBeNull();
+    expect(map.ownTrack).toEqual([]);
   });
 });
