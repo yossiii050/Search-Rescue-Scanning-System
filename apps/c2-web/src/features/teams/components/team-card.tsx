@@ -302,6 +302,7 @@ export function TeamCard({
                     type="button"
                     className={styles.secondaryButton}
                     disabled={submitting}
+                    aria-busy={submitting}
                     onClick={handleSuperviseByC2}
                   >
                     {t('teams:actions.superviseByC2')}

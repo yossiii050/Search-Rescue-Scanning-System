@@ -19,7 +19,9 @@ export function RosterCard() {
   const now = useCoreNow(core);
   const [members, setMembers] = useState<readonly RosterMember[]>();
   const [stale, setStale] = useState(false);
-  const [saving, setSaving] = useState(false);
+  // The member whose change is on its way, so that only that button shows it.
+  const [sending, setSending] = useState<string>();
+  const saving = sending !== undefined;
   const [refused, setRefused] = useState(false);
   const participation = useParticipation();
   const assignment =
@@ -46,12 +48,12 @@ export function RosterCard() {
   }, [load]);
 
   async function toggle(member: RosterMember) {
-    setSaving(true);
+    setSending(member.participationId);
     setRefused(false);
     const result = await core.distributeTask(member.participationId, member.taskId !== taskId);
     setRefused(!result.ok);
     await load();
-    setSaving(false);
+    setSending(undefined);
   }
 
   return (
@@ -112,7 +114,12 @@ export function RosterCard() {
                         ? t('field-ui:team.roster.onTask')
                         : t('field-ui:team.roster.offTask')}
                     </p>
-                    <Button variant="quiet" disabled={saving} onClick={() => void toggle(member)}>
+                    <Button
+                      variant="quiet"
+                      disabled={saving}
+                      aria-busy={sending === member.participationId}
+                      onClick={() => void toggle(member)}
+                    >
                       {member.taskId === taskId
                         ? t('field-ui:team.roster.remove', { name: member.displayName })
                         : t('field-ui:team.roster.add', { name: member.displayName })}

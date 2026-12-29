@@ -280,6 +280,7 @@ export function SubjectForm({ incidentId, subject, onDone }: SubjectFormProps) {
               className={styles.secondaryButton}
               onClick={handlePhotoDelete}
               disabled={photoBusy}
+              aria-busy={photoBusy}
             >
               {t('panels:subjects.removePhoto')}
             </button>
