@@ -56,6 +56,10 @@
   --map-label: #dcd9d0;
   --map-label-halo: #0a0b0c;
   --map-track-own: #c8ff3c;
+
+  /* Own coverage, an estimate (FR-610): the same colours as the C2 uses for coverage. */
+  --map-coverage: #34d399;
+  --map-coverage-low-accuracy: #fb923c;
   --map-task-area: #c8ff3c;
   --map-search-area: #ffb224;
   --map-accuracy: #f2eee6;

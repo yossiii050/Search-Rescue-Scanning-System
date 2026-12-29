@@ -3,6 +3,7 @@ import type { MapDataSnapshot, OwnPosition } from '../core';
 import { bindMapData } from './bind-map-data';
 import {
   HEADING_WEDGE_LENGTH_M,
+  COVERAGE_SOURCE,
   POSITION_SOURCE,
   SEARCH_AREA_SOURCE,
   TASK_AREA_SOURCE,
@@ -37,11 +38,15 @@ const position: OwnPosition = {
   at: '2026-12-07T10:00:00Z',
 };
 
+// One reference, as the core keeps it between changes.
+const NO_COVERAGE: MapDataSnapshot['ownCoverage'] = [];
+
 function snapshot(overrides: Partial<MapDataSnapshot> = {}): MapDataSnapshot {
   return {
     ownPosition: null,
     ownTrack: [],
     trackVersion: 0,
+    ownCoverage: NO_COVERAGE,
     taskArea: null,
     searchArea: null,
     lowAccuracyThresholdM: 25,
@@ -150,6 +155,7 @@ describe('overlay layers (S8-22 AC 1)', () => {
       'search-area-line',
       'task-area-fill',
       'task-area-line',
+      'own-coverage-fill',
       'track-glow',
       'track-core',
       'accuracy-fill',
@@ -209,6 +215,7 @@ describe('bindMapData', () => {
     expect(target.setData.mock.calls.map(([id]) => id)).toEqual([
       SEARCH_AREA_SOURCE,
       TASK_AREA_SOURCE,
+      COVERAGE_SOURCE,
       TRACK_SOURCE,
       POSITION_SOURCE,
     ]);
@@ -227,6 +234,37 @@ describe('bindMapData', () => {
     target.setData.mockClear();
     store.set(snapshot({ ownPosition: position, trackVersion: 2 }));
     expect(target.setData.mock.calls.map(([id]) => id)).toEqual([TRACK_SOURCE]);
+  });
+
+  it('draws the own coverage, low accuracy marked, and empties it when the core drops it (FR-613)', () => {
+    const store = fakeStore(snapshot());
+    const target = { setData: vi.fn() };
+    bindMapData(store, target);
+    target.setData.mockClear();
+
+    const ring = [
+      [35, 31],
+      [35.001, 31],
+      [35.001, 31.001],
+      [35, 31],
+    ] as const;
+    const geometry = { type: 'MultiPolygon', coordinates: [[ring]] } as const;
+    store.set(snapshot({ ownCoverage: [{ quality: 'low-accuracy', geometry }] }));
+    expect(target.setData.mock.calls).toEqual([
+      [
+        COVERAGE_SOURCE,
+        {
+          type: 'FeatureCollection',
+          features: [{ type: 'Feature', geometry, properties: { low: true } }],
+        },
+      ],
+    ]);
+
+    target.setData.mockClear();
+    store.set(snapshot());
+    expect(target.setData.mock.calls).toEqual([
+      [COVERAGE_SOURCE, { type: 'FeatureCollection', features: [] }],
+    ]);
   });
 
   it('stops updating after unsubscribe', () => {

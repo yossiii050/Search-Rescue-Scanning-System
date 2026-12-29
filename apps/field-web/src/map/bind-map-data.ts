@@ -1,10 +1,12 @@
 import type { MapDataSnapshot, ReadableStore } from '../core';
 import {
+  COVERAGE_SOURCE,
   POSITION_SOURCE,
   SEARCH_AREA_SOURCE,
   TASK_AREA_SOURCE,
   TRACK_SOURCE,
   type GeoJsonData,
+  coverageData,
   positionData,
   searchAreaData,
   taskAreaData,
@@ -36,6 +38,9 @@ export function bindMapData(
     }
     if (!previous || snapshot.taskArea !== previous.taskArea) {
       target.setData(TASK_AREA_SOURCE, taskAreaData(snapshot));
+    }
+    if (!previous || snapshot.ownCoverage !== previous.ownCoverage) {
+      target.setData(COVERAGE_SOURCE, coverageData(snapshot));
     }
     if (snapshot.trackVersion !== trackVersion) {
       trackVersion = snapshot.trackVersion;

@@ -143,6 +143,8 @@ export function contractMockServer(
       return respond(200, await server.listIncidents());
     if (method === 'POST' && (params = at('/v1/incidents/*/participations')))
       return respond(201, await server.requestJoin(params[0]!, body as never));
+    if (method === 'GET' && (params = at('/v1/field/participations/*/coverage')))
+      return respond(200, { ...(await server.getOwnCoverage(params[0]!)), isEstimate: true });
     if (method === 'GET' && (params = at('/v1/field/participations/*')))
       return respond(200, await server.getParticipation(params[0]!));
     if (method === 'POST' && (params = at('/v1/participations/*/state')))
@@ -307,6 +309,10 @@ export function examplesBackend(): FieldGateway {
     listIncidents: () =>
       Promise.resolve({ items: [contractExample('operations.FieldIncident.example.json')] }),
     requestJoin: () => Promise.resolve(contractExample('operations.Participation.example.json')),
+    getOwnCoverage: () =>
+      Promise.resolve({
+        items: contractExample<{ items: never[] }>('c2.OwnCoverage.example.json').items,
+      }),
     getParticipation: () =>
       Promise.resolve(contractExample('operations.FieldParticipationView.example.json')),
     changeState: () => Promise.resolve(contractExample('operations.Participation.example.json')),

@@ -20,6 +20,7 @@ import type {
   FieldParticipationView,
   GeoPolygon,
   LonLat,
+  OwnCoverageArea,
   SearchAreaShape,
 } from './gateway/field-gateway';
 import type { LocationPermission, WakeLockState } from './platform/device';
@@ -362,6 +363,11 @@ export interface MapDataSnapshot {
   readonly ownTrack: readonly (readonly LonLat[])[];
   /** Increases on every change of `ownTrack` (never decreases): update the map source only when it changes. */
   readonly trackVersion: number;
+  /**
+   * The own coverage as the server last sent it (FR-613), always an estimate (FR-610). Empty before the first answer and
+   * after a disconnect, a removal, or a check-out. Kept in memory only.
+   */
+  readonly ownCoverage: readonly OwnCoverageArea[];
   readonly taskArea: {
     readonly taskId: string;
     readonly taskName: string;

@@ -27,6 +27,19 @@ export interface GeoPolygon {
   readonly coordinates: readonly (readonly LonLat[])[];
 }
 
+/** GeoJSON multi-polygon, `[lon, lat]` rings. */
+interface GeoMultiPolygon {
+  readonly type: 'MultiPolygon';
+  readonly coordinates: readonly (readonly (readonly LonLat[])[])[];
+}
+
+/** One swept area of the own coverage (ICD-002 §4.3): always an estimate (FR-610). */
+export interface OwnCoverageArea {
+  /** `normal` or `low-accuracy`; an open catalog. */
+  readonly quality: string;
+  readonly geometry: GeoPolygon | GeoMultiPolygon;
+}
+
 /** `IncidentSummary.searchAreaShape` (FR-207). */
 export interface SearchAreaShape {
   readonly type: string;
@@ -243,6 +256,8 @@ export interface FieldGateway {
   requestJoin(incidentId: string, request: JoinRequest): Promise<Participation>;
   /** provisional: OQ-065. `GET /v1/field/participations/{participationId}` (§1.21). */
   getParticipation(participationId: string): Promise<FieldParticipationView>;
+  /** `GET /v1/field/participations/{participationId}/coverage` (ICD-002 §4.3, FR-613). */
+  getOwnCoverage(participationId: string): Promise<{ items: OwnCoverageArea[] }>;
   /** provisional: OQ-065. `POST /v1/participations/{participationId}/state` (§1.4 for an owned participation). */
   changeState(participationId: string, request: ChangeStateRequest): Promise<Participation>;
   // FR-404 (ICD-004 §1.22): `POST /v1/assignments/{assignmentId}/response`.

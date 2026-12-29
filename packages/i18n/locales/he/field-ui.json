@@ -88,7 +88,8 @@
     "checkOutPending": "הודעת היציאה נשלחה. ממתינים לאישור החמ״ל…",
     "checkOutFailed": "הודעת היציאה לא נשלחה. נסו שוב.",
     "outcomeLabel": "איך הסתיימה המשימה? (רשות)",
-    "outcomeNone": "בלי דיווח"
+    "outcomeNone": "בלי דיווח",
+    "coverageLegend": "הכיסוי שלי (הערכה)"
   },
   "messages": {
     "ack": "אישור קבלה",

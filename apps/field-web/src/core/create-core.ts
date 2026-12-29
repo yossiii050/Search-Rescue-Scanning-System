@@ -104,6 +104,8 @@ export interface CreateCoreOptions {
 const PULL_BEFORE_CONFIG_MS = 5000;
 /** How old the view may grow while participating: a new leader or a team's offer sends members nothing. */
 const VIEW_REFRESH_MS = 30_000;
+/** How often the own coverage is read while connected (FR-613, ICD-002 §4.3). */
+const COVERAGE_REFRESH_MS = 15_000;
 /** How long `ready` waits for the session restore when cached device state has an owner (OQ-136). */
 const SESSION_WAIT_MS = 15_000;
 const OWNER_KEY = 'core.cache.owner';
@@ -202,6 +204,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     trackVersion: previous ? previous.trackVersion + (previous.ownTrack.length > 0 ? 1 : 0) : 0,
     taskArea: null,
     searchArea: null,
+    ownCoverage: [],
     lowAccuracyThresholdM: collection.getSnapshot().config?.lowAccuracyThresholdM ?? null,
   });
   const mapData = createStore<MapDataSnapshot>(emptyMap());
@@ -636,6 +639,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     const map = mapData.getSnapshot();
     mapData.set({
       ...map,
+      ownCoverage: fieldDataAvailable ? map.ownCoverage : [],
       taskArea: next.assignment
         ? {
             taskId: next.assignment.taskId,
@@ -1008,6 +1012,39 @@ export function createCore(options: CreateCoreOptions): FieldCore {
   let drainTimer: unknown;
   let drainAttempt = 0;
 
+  let coverageReadAt = Number.NEGATIVE_INFINITY;
+  let coverageReading = false;
+
+  /**
+   * FR-613: the searcher's own coverage, read while connected, beside the sync so that a slow answer never delays an
+   * upload. A failed read keeps the last answer; a refusal (disconnect, end of the participation) takes it away.
+   */
+  async function readOwnCoverage(): Promise<void> {
+    const p = current();
+    if (!p || coverageReading || !p.view.fieldDataAvailable) return;
+    if (p.view.participation.state === 'pending-approval') return;
+    if (clock.now() - coverageReadAt < COVERAGE_REFRESH_MS) return;
+    const id = p.view.participation.participationId;
+    coverageReadAt = clock.now();
+    coverageReading = true;
+    let items: MapDataSnapshot['ownCoverage'];
+    try {
+      items = (await gateway.getOwnCoverage(id)).items;
+    } catch (error) {
+      if (!(error instanceof GatewayError) || (error.status !== 403 && error.status !== 422))
+        return;
+      items = [];
+    } finally {
+      coverageReading = false;
+    }
+    const after = current();
+    // The participation may have ended or lost its field data while the answer was on its way (FR-1009).
+    if (!after?.view.fieldDataAvailable || after.view.participation.participationId !== id) return;
+    const map = mapData.getSnapshot();
+    if (items.length === 0 && map.ownCoverage.length === 0) return;
+    mapData.set({ ...map, ownCoverage: items });
+  }
+
   async function sync(): Promise<void> {
     const p = current();
     if (!p || syncing) return;
@@ -1046,6 +1083,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     } finally {
       syncing = false;
     }
+    if (success) void readOwnCoverage();
     syncAttempt = success ? 0 : syncAttempt + 1;
     const interval = syncIntervalMs();
     scheduleSync(

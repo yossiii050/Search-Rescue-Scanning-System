@@ -100,6 +100,21 @@ test('ICD-004 §1.21: list, join, owned read, and state change map to the core t
   ]);
 });
 
+test('ICD-002 §4.3: the own coverage keeps every polygon, its quality, and nothing else (FR-613)', async () => {
+  const example = contractExample<{ items: { geometry: { coordinates: number[][][] } }[] }>(
+    'c2.OwnCoverage.example.json',
+  );
+  const geometry = example.items[0]!.geometry;
+  const gateway = setup();
+
+  expect(await gateway.getOwnCoverage(PARTICIPATION)).toEqual({
+    items: [{ quality: 'normal', geometry }],
+  });
+  expect(server.requests.map((r) => [r.method, r.path])).toEqual([
+    ['GET', `/v1/field/participations/${PARTICIPATION}/coverage`],
+  ]);
+});
+
 test('a multi-polygon area is drawn by its first polygon; a non-areal geometry has no area (OQ-146)', async () => {
   const view = contractExample<ContractView>('operations.FieldParticipationView.example.json');
   const ring = (view.incident.searchArea as { coordinates: number[][][] }).coordinates;

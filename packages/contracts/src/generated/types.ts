@@ -978,6 +978,16 @@ export interface CoverageStats {
   isEstimate: true;
 }
 /**
+ * The coverage of one participation for its owner's device (ICD-002 section 4.3, FR-613); always an estimate (FR-610).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "OwnCoverage".
+ */
+export interface OwnCoverage {
+  items: CoverageItem[];
+  isEstimate: true;
+}
+/**
  * This interface was referenced by `Contracts`'s JSON-Schema
  * via the `definition` "CoverageUpdatedData".
  */

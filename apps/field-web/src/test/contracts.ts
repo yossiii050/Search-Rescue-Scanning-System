@@ -161,6 +161,10 @@ export function contractCheckedGateway(inner: FieldGateway): {
       inbound('FieldJoinRequestList', list);
       return list;
     },
+    async getOwnCoverage(participationId) {
+      // The core keeps only the quality and the geometry, so there is no contract shape left to check here.
+      return inner.getOwnCoverage(participationId);
+    },
     listSubjects: (incidentId) => inner.listSubjects(incidentId),
     getSubjectPhoto: (subjectId) => inner.getSubjectPhoto(subjectId),
     reportOutcome: (assignmentId, report) => inner.reportOutcome(assignmentId, report),

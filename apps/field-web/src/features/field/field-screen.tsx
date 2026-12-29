@@ -4,6 +4,7 @@ import { Navigate, useNavigate } from 'react-router';
 import { fieldCodeKey, liveScanningMs, mayHoldSubjects, type FieldCore } from '../../core';
 import {
   useCollection,
+  useMapData,
   useCore,
   useIsTeamLeader,
   useParticipation,
@@ -79,6 +80,7 @@ export function FieldScreen({ account }: { account?: ReactNode } = {}) {
   const participation = useParticipation();
   const isLeader = useIsTeamLeader();
   const collection = useCollection();
+  const hasCoverage = useMapData().ownCoverage.length > 0;
   const navigate = useNavigate();
   const hud = useHudSize();
   const now = useCoreNow(core);
@@ -235,11 +237,20 @@ export function FieldScreen({ account }: { account?: ReactNode } = {}) {
         }
       >
         <div className={styles.sheetBody}>
-          {view.assignment ? (
-            <p className={styles.taskName}>{view.assignment.taskName}</p>
-          ) : (
-            <p className={styles.taskNone}>{t('field-ui:field.noTask')}</p>
-          )}
+          <div className={styles.taskRow}>
+            {view.assignment ? (
+              <p className={styles.taskName}>{view.assignment.taskName}</p>
+            ) : (
+              <p className={styles.taskNone}>{t('field-ui:field.noTask')}</p>
+            )}
+            {/* FR-610: the coverage on the map is an estimate, and says so. */}
+            {hasCoverage ? (
+              <p className={styles.coverageLegend}>
+                <span className={styles.coverageSwatch} aria-hidden="true" />
+                {t('field-ui:field.coverageLegend')}
+              </p>
+            ) : null}
+          </div>
           <div className={styles.figures}>
             <Figure label={t('field-ui:field.scanTime')} value={scanTime} />
             <Figure
