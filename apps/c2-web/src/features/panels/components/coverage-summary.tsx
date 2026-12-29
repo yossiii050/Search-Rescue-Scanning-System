@@ -42,6 +42,14 @@ export function CoverageSummary() {
             {t('panels:coverage.estimateValue', {
               value: formatPercent(view.kind === 'value' ? view.coveredPct : 0, i18n.language, 1),
             })}
+            <progress
+              className={styles.meter}
+              max={100}
+              value={view.kind === 'value' ? view.coveredPct : 0}
+              aria-label={t('panels:coverage.estimateValue', {
+                value: t('panels:coverage.searchArea'),
+              })}
+            />
           </dd>
           <dt>{t('panels:coverage.lowAccuracyShare')}</dt>
           <dd>

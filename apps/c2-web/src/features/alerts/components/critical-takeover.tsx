@@ -380,6 +380,7 @@ export function CriticalTakeover({
                     type="button"
                     className={styles.secondaryButton}
                     disabled={loadingReportForId === currentAlert.alertId}
+                    aria-busy={loadingReportForId === currentAlert.alertId}
                     onClick={() => {
                       void handleLoadReportText(currentAlert);
                     }}
@@ -406,6 +407,7 @@ export function CriticalTakeover({
                 type="button"
                 className={styles.ackButton}
                 disabled={submitting}
+                aria-busy={submitting}
                 onClick={() => {
                   void handleAcknowledge();
                 }}

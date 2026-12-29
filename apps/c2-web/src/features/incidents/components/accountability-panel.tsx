@@ -13,7 +13,7 @@ import {
 } from '../../incident-state';
 import { AccountabilityMarkForm } from './accountability-mark-form';
 import styles from './incidents.module.css';
-import { Badge, EmptyState } from '../../../shared/ui';
+import { EmptyState, StateBadge } from '../../../shared/ui';
 
 /**
  * Unaccounted participants list (FR-212, ICD-004 §1.11 & §1.14, S6-23). Joins each
@@ -134,12 +134,14 @@ export function AccountabilityPanel() {
                 <strong>
                   <bdi>{item.displayName}</bdi>
                 </strong>
-                <Badge>
-                  {stateLabel}
-                  {item.isSimulated
-                    ? ` · ${t('incidents:lifecycle.accountability.simulated')}`
-                    : ''}
-                </Badge>
+                <StateBadge
+                  code={item.state}
+                  label={
+                    item.isSimulated
+                      ? `${stateLabel} · ${t('incidents:lifecycle.accountability.simulated')}`
+                      : stateLabel
+                  }
+                />
               </div>
               <dl className={styles.metaList}>
                 <div className={styles.metaRow}>

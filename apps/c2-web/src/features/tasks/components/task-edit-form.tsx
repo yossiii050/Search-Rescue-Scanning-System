@@ -220,7 +220,12 @@ export function TaskEditForm({ task, onSaved, onCancel }: TaskEditFormProps) {
       ) : null}
 
       <div className={styles.actionsRow}>
-        <button type="submit" className={styles.primaryButton} disabled={submitting}>
+        <button
+          type="submit"
+          className={styles.primaryButton}
+          aria-busy={submitting}
+          disabled={submitting}
+        >
           {submitting ? t('tasks:details.saving') : t('tasks:details.save')}
         </button>
         <button

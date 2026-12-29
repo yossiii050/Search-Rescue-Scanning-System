@@ -88,6 +88,7 @@ export function OutcomeReport({ target, label, onAnswered }: OutcomeReportProps)
         <Button
           variant="primary"
           disabled={busy || !outcome || (needsReason && !reason.trim())}
+          aria-busy={busy}
           onClick={() => void send()}
         >
           {t('field-ui:assignment.report.send')}

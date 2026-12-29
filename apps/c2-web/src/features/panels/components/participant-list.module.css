@@ -73,6 +73,7 @@
   font: inherit;
   text-align: start;
   cursor: pointer;
+  animation: list-enter var(--duration-base) var(--ease-out) backwards;
 }
 
 .row:hover {
@@ -123,4 +124,11 @@
   background: var(--color-danger-bg);
   color: var(--color-danger-text);
   font-size: var(--font-size-1);
+}
+
+@keyframes list-enter {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-2));
+  }
 }

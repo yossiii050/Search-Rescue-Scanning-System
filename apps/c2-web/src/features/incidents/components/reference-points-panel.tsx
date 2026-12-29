@@ -280,7 +280,12 @@ export function ReferencePointsPanel({
             >
               {t('incidents:details.cancel')}
             </button>
-            <button type="submit" className={styles.primaryButton} disabled={submitting}>
+            <button
+              type="submit"
+              className={styles.primaryButton}
+              aria-busy={submitting}
+              disabled={submitting}
+            >
               {submitting ? t('incidents:details.saving') : t('incidents:referencePoints.submit')}
             </button>
           </div>

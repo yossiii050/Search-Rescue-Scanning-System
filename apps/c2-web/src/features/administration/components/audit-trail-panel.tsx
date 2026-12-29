@@ -134,7 +134,12 @@ export function AuditTrailPanel() {
           value={toTime}
           onChange={(e) => setToTime(e.target.value)}
         />
-        <button type="submit" className={styles.primaryButton} disabled={loading}>
+        <button
+          type="submit"
+          className={styles.primaryButton}
+          aria-busy={loading}
+          disabled={loading}
+        >
           {t('administration:audit.filterButton')}
         </button>
       </form>

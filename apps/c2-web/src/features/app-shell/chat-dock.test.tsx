@@ -21,10 +21,12 @@ const NAMES = {
 } as const;
 
 describe.each(['en', 'he'] as const)('chat dock in %s (S6U-12)', (lang) => {
-  test('expanded by default with its empty state; no send control; collapses and expands', async () => {
+  test('collapsed by default; expands to its empty state; no send control; collapses again', async () => {
     const user = userEvent.setup();
     renderApp({ route: '/incidents/abc', lang });
     const dock = await screen.findByRole('region', { name: NAMES[lang].title });
+    expect(within(dock).queryByText(NAMES[lang].empty)).toBeNull();
+    await user.click(within(dock).getByRole('button', { name: NAMES[lang].expand }));
     expect(within(dock).getByText(NAMES[lang].empty)).toBeInTheDocument();
     expect(within(dock).queryByRole('textbox')).toBeNull();
     expect(within(dock).getAllByRole('button')).toHaveLength(1); // only the toggle
@@ -53,15 +55,15 @@ describe('chat dock placement and state (S6U-12 AC 1 and 3)', () => {
     const user = userEvent.setup();
     renderApp({ route: '/incidents/abc', lang: 'en' });
     const dock = await screen.findByRole('region', { name: 'Chat' });
-    const toggle = within(dock).getByRole('button', { name: 'Collapse the chat' });
-    expect(toggle).toHaveAttribute('aria-controls');
-    await user.click(toggle);
-    expect(within(dock).getByRole('button', { name: 'Expand the chat' })).not.toHaveAttribute(
+    const expand = within(dock).getByRole('button', { name: 'Expand the chat' });
+    expect(expand).not.toHaveAttribute('aria-controls');
+    await user.click(expand);
+    expect(within(dock).getByRole('button', { name: 'Collapse the chat' })).toHaveAttribute(
       'aria-controls',
     );
   });
 
-  test('the collapsed state is kept in the app store when the dock is remounted', async () => {
+  test('the chosen state is kept in the app store when the dock is remounted', async () => {
     const user = userEvent.setup();
     const uiStore = createUiStore();
     const { unmount } = renderWithLocale(
@@ -70,7 +72,7 @@ describe('chat dock placement and state (S6U-12 AC 1 and 3)', () => {
       </UiStateProvider>,
       { lang: 'en' },
     );
-    await user.click(screen.getByRole('button', { name: 'Collapse the chat' }));
+    await user.click(screen.getByRole('button', { name: 'Expand the chat' }));
     unmount();
     renderWithLocale(
       <UiStateProvider uiStore={uiStore}>
@@ -78,9 +80,9 @@ describe('chat dock placement and state (S6U-12 AC 1 and 3)', () => {
       </UiStateProvider>,
       { lang: 'en' },
     );
-    expect(screen.getByRole('button', { name: 'Expand the chat' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'Collapse the chat' })).toHaveAttribute(
       'aria-expanded',
-      'false',
+      'true',
     );
   });
 });

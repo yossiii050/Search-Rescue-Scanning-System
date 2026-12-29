@@ -8,7 +8,7 @@ import { AccountabilityPanel } from './accountability-panel';
 import { CloseIncidentDialog } from './close-incident-dialog';
 import { DisconnectControl } from './disconnect-control';
 import styles from './incidents.module.css';
-import { EmptyState } from '../../../shared/ui';
+import { EmptyState, StateBadge } from '../../../shared/ui';
 
 export interface IncidentLifecyclePanelProps {
   /** Opens the end-search confirmation when triggered from another panel (e.g. all subjects resolved). */
@@ -86,7 +86,7 @@ export function IncidentLifecyclePanel({
           {t('incidents:lifecycle.title')}
         </h2>
         <div>
-          <span className={styles.badge}>{stateLabel}</span>
+          <StateBadge code={incident.state} label={stateLabel} />
           {subStatusLabel ? (
             <span className={`${styles.badge} ${styles.badgeSubStatus}`}>{subStatusLabel}</span>
           ) : null}
@@ -157,6 +157,7 @@ export function IncidentLifecyclePanel({
               type="button"
               className={styles.primaryButton}
               onClick={handleEndSearch}
+              aria-busy={endingSearch}
               disabled={endingSearch}
             >
               {endingSearch

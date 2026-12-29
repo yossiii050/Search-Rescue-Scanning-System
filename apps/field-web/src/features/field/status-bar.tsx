@@ -59,48 +59,51 @@ export function FieldStatusBar() {
 
   return (
     <div className={styles.bar}>
-      <StatusChip
-        className={styles.chip}
-        label={t('field-ui:field.chips.collection')}
-        value={t(fieldCodeKey('collectionState', collection.state))}
-        tone={COLLECTION_TONE[collection.state] ?? 'neutral'}
-        icon={COLLECTION_ICON[collection.state]}
-        live={collection.state === 'scanning'}
-      />
-      <StatusChip
-        className={styles.chip}
-        label={t('field-ui:field.chips.gps')}
-        value={gpsValue}
-        tone={collection.accuracyM === null || collection.settling ? 'warn' : 'neutral'}
-        icon={IconGps}
-      />
-      <StatusChip
-        className={styles.chip}
-        label={t('field-ui:field.chips.link')}
-        value={
-          saving
-            ? t('field-ui:field.link.saving', { count: link.bufferedCount })
-            : t('field-ui:field.link.sent')
-        }
-        tone={saving ? 'warn' : 'ok'}
-        icon={saving ? IconWifiOff : IconCheck}
-      />
-      {readiness.batteryLevel !== null ? (
+      <div className={styles.row} data-status-row>
+        <StatusChip
+          className={
+            collection.state === 'scanning' ? `${styles.chip} ${styles.scanning}` : styles.chip
+          }
+          label={t('field-ui:field.chips.collection')}
+          value={t(fieldCodeKey('collectionState', collection.state))}
+          tone={COLLECTION_TONE[collection.state] ?? 'neutral'}
+          icon={COLLECTION_ICON[collection.state]}
+        />
         <StatusChip
           className={styles.chip}
-          label={t('field-ui:field.chips.battery')}
-          value={
-            lowBattery
-              ? `${Math.round(readiness.batteryLevel)}% · ${t('field-ui:field.battery.low')}`
-              : `${Math.round(readiness.batteryLevel)}%`
-          }
-          tone={lowBattery ? 'warn' : 'neutral'}
-          icon={IconBattery3}
+          label={t('field-ui:field.chips.gps')}
+          value={gpsValue}
+          tone={collection.accuracyM === null || collection.settling ? 'warn' : 'neutral'}
+          icon={IconGps}
         />
-      ) : null}
+        <StatusChip
+          className={styles.chip}
+          label={t('field-ui:field.chips.link')}
+          value={
+            saving
+              ? t('field-ui:field.link.saving', { count: link.bufferedCount })
+              : t('field-ui:field.link.sent')
+          }
+          tone={saving ? 'warn' : 'ok'}
+          icon={saving ? IconWifiOff : IconCheck}
+        />
+        {readiness.batteryLevel !== null ? (
+          <StatusChip
+            className={styles.chip}
+            label={t('field-ui:field.chips.battery')}
+            value={
+              lowBattery
+                ? `${Math.round(readiness.batteryLevel)}% · ${t('field-ui:field.battery.low')}`
+                : `${Math.round(readiness.batteryLevel)}%`
+            }
+            tone={lowBattery ? 'warn' : 'neutral'}
+            icon={IconBattery3}
+          />
+        ) : null}
+      </div>
       {readiness.clockSkewSec !== null ? (
         <StatusChip
-          className={`${styles.chip} ${styles.clock}`}
+          className={styles.clock}
           label={t('field-ui:field.chips.clock')}
           value={
             readiness.clockSkewSec > 0

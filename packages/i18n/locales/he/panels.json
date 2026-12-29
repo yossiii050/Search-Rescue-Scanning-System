@@ -184,6 +184,8 @@
     "noUnresolved": "אין נעדרים פתוחים.",
     "taskCoverage": "כיסוי לפי משימה",
     "noTasks": "אין עדיין משימות.",
-    "noCoverage": "אין עדיין כיסוי"
+    "noCoverage": "אין עדיין כיסוי",
+    "noContact": "ללא קשר",
+    "show": "{{label}}: {{count}}. הצג"
   }
 }

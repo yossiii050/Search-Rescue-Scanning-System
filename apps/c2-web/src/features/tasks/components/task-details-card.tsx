@@ -8,7 +8,7 @@ import { isTaskEditable } from '../model/task-validation';
 import { TaskAssignmentsSection } from './task-assignments-section';
 import { TaskEditForm } from './task-edit-form';
 import styles from './tasks.module.css';
-import { Badge } from '../../../shared/ui';
+import { StateBadge } from '../../../shared/ui';
 
 interface TaskDetailsCardProps {
   readonly task: IncidentTask;
@@ -46,7 +46,7 @@ export function TaskDetailsCard({ task, canManage, onTaskUpdated }: TaskDetailsC
           {task.name}
         </h3>
         <div className={styles.badges}>
-          <Badge>{stateLabel}</Badge>
+          <StateBadge code={task.state} label={stateLabel} />
           {task.extendsBeyondSearchArea ? (
             <span className={styles.warningBadge}>{t('tasks:details.beyondSearchAreaBadge')}</span>
           ) : null}
@@ -57,7 +57,9 @@ export function TaskDetailsCard({ task, canManage, onTaskUpdated }: TaskDetailsC
         <dt>{t('tasks:details.typeLabel')}</dt>
         <dd>{typeLabel}</dd>
         <dt>{t('tasks:details.stateLabel')}</dt>
-        <dd>{stateLabel}</dd>
+        <dd>
+          <StateBadge code={task.state} label={stateLabel} />
+        </dd>
         <dt>{t('tasks:details.sweepWidthLabel')}</dt>
         <dd>{sweepWidthText}</dd>
         <dt>{t('tasks:details.coverageLabel')}</dt>

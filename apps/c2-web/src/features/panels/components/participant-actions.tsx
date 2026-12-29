@@ -35,6 +35,8 @@ export function ParticipantActions({ participant }: { participant: Participant }
   const [mode, setMode] = useState<ActionMode>(undefined);
   const [reason, setReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  // The command on its way, so that only its button shows it.
+  const [running, setRunning] = useState<'approve' | 'release' | 'form'>();
   const [errorMessage, setErrorMessage] = useState<string | undefined>(undefined);
 
   const summary = participant.summary;
@@ -71,6 +73,7 @@ export function ParticipantActions({ participant }: { participant: Participant }
   };
 
   const handleApprove = () => {
+    setRunning('approve');
     void runDirect(() =>
       operations.approveParticipation(participant.participationId, {
         expectedVersion: summary.version,
@@ -79,6 +82,7 @@ export function ParticipantActions({ participant }: { participant: Participant }
   };
 
   const handleRelease = () => {
+    setRunning('release');
     void runDirect(() =>
       operations.releaseParticipation(participant.participationId, {
         expectedVersion: summary.version,
@@ -89,6 +93,7 @@ export function ParticipantActions({ participant }: { participant: Participant }
   const handleConfirmForm = (event: React.FormEvent) => {
     event.preventDefault();
     const trimmed = reason.trim();
+    setRunning('form');
     if (mode === 'reject') {
       void runDirect(() =>
         operations.rejectParticipation(participant.participationId, {
@@ -120,9 +125,10 @@ export function ParticipantActions({ participant }: { participant: Participant }
             type="button"
             className={styles.primaryAction}
             disabled={submitting}
+            aria-busy={submitting && running === 'approve'}
             onClick={handleApprove}
           >
-            {submitting
+            {submitting && running === 'approve'
               ? t('panels:details.actions.submitting')
               : t('panels:details.actions.approve')}
           </button>
@@ -146,6 +152,7 @@ export function ParticipantActions({ participant }: { participant: Participant }
             type="button"
             className={styles.action}
             disabled={submitting}
+            aria-busy={submitting && running === 'release'}
             onClick={handleRelease}
           >
             {t('panels:details.actions.release')}
@@ -193,6 +200,7 @@ export function ParticipantActions({ participant }: { participant: Participant }
             <button
               type="submit"
               className={mode === 'remove' ? styles.dangerAction : styles.primaryAction}
+              aria-busy={submitting}
               disabled={submitting}
             >
               {submitting

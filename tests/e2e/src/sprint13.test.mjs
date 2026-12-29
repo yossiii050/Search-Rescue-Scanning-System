@@ -65,11 +65,17 @@ const changeState = async (user, targetState) => {
   );
 };
 
+/**
+ * The queue of a participation. `telemetry` learns a participation from the events of `operations`, so just after a join it
+ * can still answer 404: that reads as an empty queue, and the caller keeps waiting.
+ */
 const downlinkOf = async (user) => {
   const result = await user.call(
     'GET',
     `/v1/telemetry/downlink?participationId=${user.participationId}&afterSeq=0`,
   );
+  if (result.status === 404 && result.reasonCode === 'participation.not-found')
+    return { messages: [], collection: {} };
   ok(result, 200, `downlink of ${user.username}`);
   return result.data;
 };
@@ -83,13 +89,13 @@ const received = (user, type, timeoutMs = 30_000) =>
   );
 
 let reportSeq = 0;
-/** A walk of a few reports, 10 m apart, ending now. */
+/** A walk of a few reports ending now, 2 m and 1 s apart: faster than 10 km/h is not counted as searching (ADR-0018). */
 async function walk(user, northFromM) {
   const count = 5;
   const reports = Array.from({ length: count }, (_, i) => ({
     seq: ++reportSeq,
     deviceTime: new Date(Date.now() - (count - 1 - i) * 1000).toISOString(),
-    lat: LAT + (northFromM + i * 10) / 111_320,
+    lat: LAT + (northFromM + i * 2) / 111_320,
     lon: LON,
     horizontalAccuracyM: 5,
   }));
@@ -176,6 +182,13 @@ after(async () => {
 
 describe("Sprint 13: command's safety controls", () => {
   it('FR-319 AC 1: a removed participant’s device is told to purge', async () => {
+    // The removal is timed from a device that `telemetry` already serves.
+    await waitFor(
+      'the downlink of the leaver',
+      async () => (await downlinkOf(leaver)).collection.mode,
+      30_000,
+      500,
+    );
     const { participation } = await fieldViewOf(leaver);
     const started = Date.now();
     ok(

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { AlertsPanel } from '../alerts';
 import { EventLogPanel } from '../event-log';
 import { IncidentDetailsPanel, IncidentLifecyclePanel, ReferencePointsPanel } from '../incidents';
@@ -31,16 +32,25 @@ export interface PanelViewProps {
 
 /** The content of one view of the side panel: the existing panels, unchanged inside (design §3.1). */
 export function PanelView(props: PanelViewProps) {
+  // Once an end of search moved the incident controls up, they stay there while the overview is open, so that the panel
+  // and its error do not jump away from the user.
+  const [controlsMoved, setControlsMoved] = useState(false);
+  const controlsFirst = props.view === 'overview' && (controlsMoved || props.endSearchRequested);
+  if (controlsFirst !== controlsMoved) setControlsMoved(controlsFirst);
   switch (props.view) {
     case 'overview': {
+      const lifecycle = (
+        <IncidentLifecyclePanel
+          key="lifecycle"
+          endSearchRequested={props.endSearchRequested}
+          onDismissEndSearchRequest={props.onDismissEndSearchRequest}
+        />
+      );
+      // The commander's figures come first (FR-706); the incident controls move up when an end of search is asked for.
+      const figures = [<CommanderSummary key="commander" />, <CoverageSummary key="coverage" />];
       return (
         <>
-          <IncidentLifecyclePanel
-            endSearchRequested={props.endSearchRequested}
-            onDismissEndSearchRequest={props.onDismissEndSearchRequest}
-          />
-          <CoverageSummary />
-          <CommanderSummary />
+          {controlsFirst ? [lifecycle, ...figures] : [...figures, lifecycle]}
           <IncidentDetailsPanel />
         </>
       );

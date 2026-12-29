@@ -28,6 +28,7 @@ import {
   SelectedTrackProvider,
 } from './features/incident-state';
 import { createFeed, type LiveIncidentFeed } from './features/live-feed';
+import { announceCommandDone } from './shared/ui';
 import { systemClock, type Clock } from './shared/lib/clock';
 import { readConfig } from './shared/lib/config';
 import { NowProvider } from './shared/lib/use-now';
@@ -76,6 +77,7 @@ const apiClient =
   config.feed.kind === 'live'
     ? createApiClient({
         baseUrl: config.feed.apiBaseUrl,
+        onStateChanged: announceCommandDone,
         ...(getAccessToken !== undefined ? { getAccessToken } : {}),
       })
     : undefined;

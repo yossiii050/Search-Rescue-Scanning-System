@@ -222,3 +222,26 @@ describe('@sar/api-client generated snapshot clients', () => {
     assert.match(seen[1]?.accept ?? '', /image\/jpeg/);
   });
 });
+
+describe('@sar/api-client state-change notice', () => {
+  async function count(method: 'read' | 'command', status: number): Promise<number> {
+    let changed = 0;
+    const client = createApiClient({
+      baseUrl: '/',
+      fetch: async () => new Response('{}', { status }),
+      onStateChanged: () => (changed += 1),
+    });
+    const call =
+      method === 'read'
+        ? client.telemetry.getTelemetrySnapshot(INCIDENT_ID)
+        : client.operations.approveParticipation(INCIDENT_ID, { expectedVersion: 1 });
+    await call.catch(() => undefined);
+    return changed;
+  }
+
+  it('reports an accepted command, and neither a read nor a refusal', async () => {
+    assert.equal(await count('command', 200), 1);
+    assert.equal(await count('read', 200), 0);
+    assert.equal(await count('command', 409), 0);
+  });
+});

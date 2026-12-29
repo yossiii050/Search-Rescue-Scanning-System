@@ -1,0 +1,30 @@
+.region {
+  position: fixed;
+  z-index: var(--z-critical);
+  inset-block-end: var(--space-6);
+  inset-inline: 0;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding-block: var(--space-2);
+  padding-inline: var(--space-4);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-2);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  animation: feedback-in var(--duration-base) var(--ease-out) backwards;
+}
+
+@keyframes feedback-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-3));
+  }
+}

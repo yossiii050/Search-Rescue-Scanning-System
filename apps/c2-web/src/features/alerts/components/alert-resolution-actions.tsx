@@ -136,6 +136,7 @@ export function AlertResolutionActions({ alert, onOpenSubjects }: AlertResolutio
             <button
               type="submit"
               className={`${styles.button} ${styles.primary}`}
+              aria-busy={submitting}
               disabled={submitting}
             >
               {submitting
@@ -199,6 +200,7 @@ export function AlertResolutionActions({ alert, onOpenSubjects }: AlertResolutio
             <button
               type="submit"
               className={`${styles.button} ${styles.danger}`}
+              aria-busy={submitting}
               disabled={submitting}
             >
               {submitting
@@ -220,6 +222,7 @@ export function AlertResolutionActions({ alert, onOpenSubjects }: AlertResolutio
             type="button"
             className={`${styles.button} ${styles.primary}`}
             disabled={submitting}
+            aria-busy={submitting}
             onClick={() => {
               void handleVerifyClick();
             }}
@@ -255,6 +258,7 @@ export function AlertResolutionActions({ alert, onOpenSubjects }: AlertResolutio
           type="button"
           className={styles.button}
           disabled={submitting}
+          aria-busy={submitting}
           onClick={() => {
             void handleAlert(alert);
           }}

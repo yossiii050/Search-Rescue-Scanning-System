@@ -9,7 +9,7 @@ import { describeCommandError, useCommandsClock, useOperationsClient } from '../
 import { filterAndSortIncidents, type IncidentStateFilter } from '../model/incident-list';
 import styles from './incidents.module.css';
 import { NewIncidentDialog, type MapPickerRenderProps } from './new-incident-dialog';
-import { Badge, EmptyState } from '../../../shared/ui';
+import { Badge, EmptyState, StateBadge } from '../../../shared/ui';
 
 /** Live refresh interval for the incident list (aligns with NFR-104 propagation budget). */
 export const INCIDENT_LIST_POLL_MS = 5000;
@@ -206,7 +206,7 @@ export function IncidentListScreen({ renderMapPicker }: IncidentListScreenProps)
                           <Badge tone={isExercise ? 'warning' : 'neutral'}>{modeLabel}</Badge>
                         </td>
                         <td data-label={t('incidents:list.columns.state')}>
-                          <Badge>{stateLabel}</Badge>
+                          <StateBadge code={item.incident.state} label={stateLabel} />
                           {subStatusLabel ? (
                             <span className={[styles.badge, styles.badgeSubStatus].join(' ')}>
                               {subStatusLabel}

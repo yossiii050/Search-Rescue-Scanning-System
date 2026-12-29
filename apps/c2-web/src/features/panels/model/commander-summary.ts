@@ -1,5 +1,6 @@
 import type { Subject } from '@sar/contracts';
 import type { Participant } from '../../incident-state';
+import { isTerminalParticipantState } from './participant-filters';
 
 /** The order of the participation states in the summary (FR-307): at work first, ended last. Unknown codes go to the end. */
 const STATE_ORDER = [
@@ -39,4 +40,17 @@ export function unresolvedLabels(
     const subject = subjects[id];
     return subject && !subject.resolution ? [{ id, label: subject.displayLabel }] : [];
   });
+}
+
+/** Participants still in the incident whose device is not heard from (FR-511): no communication or lost contact. */
+export function countOutOfContact(
+  ids: readonly string[],
+  participants: Readonly<Record<string, Participant>>,
+): number {
+  return ids.filter((id) => {
+    const participant = participants[id];
+    const state = participant?.summary?.state;
+    if (state === undefined || isTerminalParticipantState(state)) return false;
+    return participant?.commStatus === 'no-comms' || participant?.commStatus === 'lost-contact';
+  }).length;
 }

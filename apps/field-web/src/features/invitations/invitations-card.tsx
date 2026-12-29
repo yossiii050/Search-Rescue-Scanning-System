@@ -27,7 +27,7 @@ export function InvitationsCard() {
   if (invitations.length === 0 && !failed) return null;
 
   const answer = async (invitationId: string, accept: boolean) => {
-    setBusy(invitationId);
+    setBusy(`${invitationId}:${accept}`);
     const result = await core.respondToInvitation(invitationId, accept);
     setFailed(result.ok ? undefined : result.reasonCode);
     setBusy(undefined);
@@ -45,12 +45,14 @@ export function InvitationsCard() {
             <Button
               variant="primary"
               disabled={busy !== undefined}
+              aria-busy={busy === `${invitation.invitationId}:true`}
               onClick={() => void answer(invitation.invitationId, true)}
             >
               {t('field-ui:team.invitation.accept')}
             </Button>
             <Button
               disabled={busy !== undefined}
+              aria-busy={busy === `${invitation.invitationId}:false`}
               onClick={() => void answer(invitation.invitationId, false)}
             >
               {t('field-ui:team.invitation.decline')}

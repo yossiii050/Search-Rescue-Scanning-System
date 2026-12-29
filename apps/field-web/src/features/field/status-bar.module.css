@@ -4,14 +4,13 @@
   --cut: var(--cut-panel);
 
   display: flex;
-  flex-wrap: wrap;
-  align-items: stretch;
-  row-gap: var(--space-2);
+  flex-direction: column;
+  gap: var(--space-2);
   background: var(--glass-bg);
   backdrop-filter: blur(var(--glass-blur));
   box-shadow: inset 0 -1px 0 var(--line-2);
   padding-block: var(--space-2);
-  padding-inline: var(--space-2);
+  padding-inline: var(--space-1);
   clip-path: polygon(
     0 0,
     100% 0,
@@ -25,19 +24,41 @@
   clip-path: polygon(0 0, 100% 0, 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
 }
 
+/* One row (S14-05): the chips never wrap onto a second row; a long label or value wraps inside its chip. */
+.row {
+  display: flex;
+  align-items: stretch;
+}
+
 .chip {
   flex: 1 1 auto;
   min-inline-size: 0;
-  padding-inline: var(--space-2);
+  padding-inline: var(--space-1);
+}
+
+.chip > span {
+  gap: var(--space-1);
+  letter-spacing: 0.02em;
+  white-space: normal;
+}
+
+/* Scanning is filled with the state colour, so it reads at arm's length; the icon and the word stay. */
+.scanning {
+  margin-block: calc(-1 * var(--space-1));
+  padding-block: var(--space-1);
+  background: var(--status-ok);
+}
+
+.bar .scanning > span {
+  color: var(--color-on-status);
 }
 
 .chip + .chip {
   border-inline-start: 1px solid var(--line);
 }
 
-.chip + .clock {
-  flex: 1 0 100%;
-  border-inline-start: 0;
+.clock {
+  padding-inline: var(--space-2);
   border-block-start: 1px solid var(--line);
   padding-block-start: var(--space-2);
 }

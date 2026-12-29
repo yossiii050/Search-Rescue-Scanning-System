@@ -269,6 +269,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       "disconnected": {
         "label": "DISCONNECTED",
         "hint": "Field devices have had no access to this incident since {{time}}."
+      },
+      "feedback": {
+        "done": "Done"
       }
     },
     "auth": {
@@ -1276,7 +1279,7 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         },
         "gps": {
           "settling": "Settling",
-          "value": "±{{m}} m",
+          "value": "±{{m}} m",
           "none": "No fix"
         },
         "link": {
@@ -1952,7 +1955,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "noUnresolved": "No unresolved subjects.",
         "taskCoverage": "Coverage by task",
         "noTasks": "No tasks yet.",
-        "noCoverage": "No coverage yet"
+        "noCoverage": "No coverage yet",
+        "noContact": "Out of contact",
+        "show": "{{label}}: {{count}}. Show"
       }
     },
     "tasks": {
@@ -2338,6 +2343,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       "disconnected": {
         "label": "מנותק",
         "hint": "מאז {{time}} אין למכשירי השטח גישה לאירוע."
+      },
+      "feedback": {
+        "done": "בוצע"
       }
     },
     "auth": {
@@ -3345,7 +3353,7 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         },
         "gps": {
           "settling": "מתייצב",
-          "value": "‎±{{m}} m",
+          "value": "‎±{{m}} m",
           "none": "אין קליטה"
         },
         "link": {
@@ -4021,7 +4029,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "noUnresolved": "אין נעדרים פתוחים.",
         "taskCoverage": "כיסוי לפי משימה",
         "noTasks": "אין עדיין משימות.",
-        "noCoverage": "אין עדיין כיסוי"
+        "noCoverage": "אין עדיין כיסוי",
+        "noContact": "ללא קשר",
+        "show": "{{label}}: {{count}}. הצג"
       }
     },
     "tasks": {

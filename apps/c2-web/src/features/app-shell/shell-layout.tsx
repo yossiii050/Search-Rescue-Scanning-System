@@ -1,6 +1,6 @@
 import { Link, Outlet, useLocation, useMatch } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { MotionProvider } from '../../shared/ui';
+import { CommandFeedback, MotionProvider } from '../../shared/ui';
 import { RequireCapability, UserMenu } from '../auth';
 import { LanguageSwitch } from './language-switch';
 import styles from './shell-layout.module.css';
@@ -42,6 +42,7 @@ export function ShellLayout() {
           <Outlet />
         </div>
       </main>
+      <CommandFeedback message={t('app-shell:feedback.done')} />
     </MotionProvider>
   );
 }

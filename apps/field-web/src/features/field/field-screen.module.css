@@ -28,6 +28,17 @@
     calc(var(--safe-inline-end) + var(--space-3));
 }
 
+.notices > * {
+  animation: notice-in var(--duration-screen) var(--ease-out) backwards;
+}
+
+@keyframes notice-in {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-1 * var(--space-3)));
+  }
+}
+
 .sheetBody {
   display: grid;
   gap: var(--space-3);

@@ -131,3 +131,13 @@ a {
     transition-duration: 0.01ms !important;
   }
 }
+
+/*
+ * On the field screen the toasts keep to the side of the SOS button (FR-806): a tall status area or a short phone can push
+ * them down to its height, and they must never cover it.
+ */
+body:has([data-screen='field']) {
+  --toast-inline-end: calc(
+    var(--safe-inline-end) + var(--space-3) + var(--size-sos) + var(--space-2)
+  );
+}

@@ -127,3 +127,8 @@ The Product Owner's bar (2026-12-07): the app must look designed by a profession
 6. **Native feel on iPhone.** Safe areas respected, no text selection on controls, no blue tap highlight, no layout jump when the keyboard opens, 60 fps transitions, system-like sheet behavior.
 7. **Details.** Tabular figures for live numbers, consistent icon size and stroke, real loading skeletons instead of spinners where content has a shape, pressed states on every control.
 8. **Review.** Every UI task compares its screenshots with this document before it is pushed; S8-27 runs a full design review and one round of fixes.
+
+## Status tones (Sprint 14, accepted by delegation)
+
+The field app uses the same five tones as the C2 ([ui-direction.md](ui-direction.md) §2.6) through its own tokens, each with an icon and a word: working = `--status-ok` (scanning: filled chip, radar icon), waiting = neutral (paused: pause icon; not tracking), warning = `--status-warn` (safety tracking, weak GPS, saving, low battery), critical = `--status-critical` (SOS and critical messages), ended = muted text.
+

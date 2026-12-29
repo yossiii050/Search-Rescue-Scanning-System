@@ -57,11 +57,36 @@ a {
   outline-offset: 2px;
 }
 
+/* A button whose command is on its way shows it (S14-04); it is disabled by the component. */
+button[aria-busy='true'] {
+  cursor: progress;
+}
+
+button[aria-busy='true']::after {
+  content: '';
+  display: inline-block;
+  inline-size: 0.8em;
+  block-size: 0.8em;
+  margin-inline-start: var(--space-2);
+  border: 2px solid currentcolor;
+  border-block-start-color: transparent;
+  border-radius: 50%;
+  vertical-align: -0.1em;
+  animation: busy-spin var(--duration-spin) linear infinite;
+}
+
+@keyframes busy-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
 }

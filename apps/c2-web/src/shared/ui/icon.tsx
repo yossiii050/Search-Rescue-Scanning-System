@@ -7,10 +7,12 @@ import {
   IconBroadcast,
   IconCheck,
   IconChevronDown,
+  IconCircleMinus,
   IconChevronLeft,
   IconChevronRight,
   IconChevronUp,
   IconClipboardList,
+  IconClockHour4,
   IconCompass,
   IconDiamond,
   IconDrone,
@@ -74,6 +76,8 @@ const TABLER = {
   check: IconCheck,
   diamond: IconDiamond,
   'user-check': IconUserCheck,
+  clock: IconClockHour4,
+  ended: IconCircleMinus,
 } as const satisfies Record<string, TablerIcon>;
 
 const PROJECT: Record<string, Glyph> = ROLE_GLYPHS;

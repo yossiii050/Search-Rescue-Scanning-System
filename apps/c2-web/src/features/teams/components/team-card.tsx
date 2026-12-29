@@ -302,6 +302,7 @@ export function TeamCard({
                     type="button"
                     className={styles.secondaryButton}
                     disabled={submitting}
+                    aria-busy={submitting}
                     onClick={handleSuperviseByC2}
                   >
                     {t('teams:actions.superviseByC2')}
@@ -341,7 +342,12 @@ export function TeamCard({
               }}
             />
             <div className={styles.actionsRow}>
-              <button type="submit" className={styles.primaryButton} disabled={submitting}>
+              <button
+                type="submit"
+                className={styles.primaryButton}
+                aria-busy={submitting}
+                disabled={submitting}
+              >
                 {submitting ? t('teams:actions.saving') : t('teams:actions.saveRename')}
               </button>
               <button
@@ -388,7 +394,12 @@ export function TeamCard({
                   </p>
                 ) : null}
                 <div className={styles.actionsRow}>
-                  <button type="submit" className={styles.primaryButton} disabled={submitting}>
+                  <button
+                    type="submit"
+                    className={styles.primaryButton}
+                    aria-busy={submitting}
+                    disabled={submitting}
+                  >
                     {submitting
                       ? t('teams:actions.saving')
                       : confirmReplaceLeader
@@ -437,7 +448,12 @@ export function TeamCard({
                   ))}
                 </select>
                 <div className={styles.actionsRow}>
-                  <button type="submit" className={styles.primaryButton} disabled={submitting}>
+                  <button
+                    type="submit"
+                    className={styles.primaryButton}
+                    aria-busy={submitting}
+                    disabled={submitting}
+                  >
                     {submitting ? t('teams:actions.saving') : t('teams:actions.sendInvite')}
                   </button>
                   <button
@@ -473,7 +489,12 @@ export function TeamCard({
               ))}
             </select>
             <div className={styles.actionsRow}>
-              <button type="submit" className={styles.primaryButton} disabled={submitting}>
+              <button
+                type="submit"
+                className={styles.primaryButton}
+                aria-busy={submitting}
+                disabled={submitting}
+              >
                 {submitting ? t('teams:actions.saving') : t('teams:actions.confirmAddMember')}
               </button>
               <button

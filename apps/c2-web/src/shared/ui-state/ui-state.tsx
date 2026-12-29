@@ -100,7 +100,7 @@ export function createUiStore(): UiStore {
     panelOpen: false,
     topDown: false,
     droneOpen: false,
-    chatExpanded: true,
+    chatExpanded: false,
   }));
   return {
     store,

@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { codeLabel } from '../../../shared/lib/code-label';
 import { formatCoordinates, formatMetres, formatPercent } from '../../../shared/lib/format';
+import { StateBadge } from '../../../shared/ui';
 import {
   participantTarget,
   selectedParticipantId,
@@ -71,7 +72,7 @@ export function ParticipantDetails() {
         {summary ? (
           <>
             <dt>{t('panels:details.state')}</dt>
-            <dd>{stateLabel}</dd>
+            <dd>{summary ? <StateBadge code={summary.state} label={stateLabel} /> : null}</dd>
             <dt>{t('panels:details.trustLevel')}</dt>
             <dd>{trustLabel}</dd>
             {teamLabel ? (

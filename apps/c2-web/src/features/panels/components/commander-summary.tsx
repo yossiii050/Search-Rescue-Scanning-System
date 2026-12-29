@@ -16,9 +16,11 @@ import {
   selectTasks,
   useIncidentSelector,
 } from '../../incident-state';
+import { useOptionalUiActions } from '../../../shared/ui-state/ui-state';
 import { deriveCoverageView } from '../model/coverage-view';
-import { countByState, unresolvedLabels } from '../model/commander-summary';
+import { countByState, countOutOfContact, unresolvedLabels } from '../model/commander-summary';
 import styles from './coverage-summary.module.css';
+import { StatTile } from './stat-tile';
 
 /**
  * The commander's figures beside the coverage summary (FR-706): participants per state, open Critical and Warning alerts, unresolved
@@ -48,6 +50,13 @@ export function CommanderSummary() {
   const states = countByState(participantIds, participants);
   const unresolved = unresolvedLabels(subjectIds, subjects);
   const stateLabel = (state: string) => codeLabel(t, 'state', state);
+  const outOfContact = countOutOfContact(participantIds, participants);
+  const ui = useOptionalUiActions();
+  const opens = (view: string, label: string, count: number) =>
+    ui && {
+      name: t('panels:commander.show', { label, count: formatCount(count, language) }),
+      onClick: () => ui.showView(view),
+    };
   const listed = taskIds.flatMap((id) => (tasks[id] ? [tasks[id]] : []));
 
   return (
@@ -60,26 +69,43 @@ export function CommanderSummary() {
       {states.length === 0 ? (
         <p className={styles.notice}>{t('panels:commander.noParticipants')}</p>
       ) : (
-        <dl className={styles.metrics}>
+        <dl className={styles.tiles}>
           {states.map(([state, count]) => (
-            <div key={state} className={styles.row}>
-              <dt>{stateLabel(state)}</dt>
-              <dd>{formatCount(count, language)}</dd>
-            </div>
+            <StatTile key={state} label={stateLabel(state)} value={formatCount(count, language)} />
           ))}
+          {outOfContact > 0 ? (
+            <StatTile
+              label={t('panels:commander.noContact')}
+              value={formatCount(outOfContact, language)}
+              tone="warning"
+              open={opens('searchers', t('panels:commander.noContact'), outOfContact)}
+            />
+          ) : null}
         </dl>
       )}
 
       <h3 className={styles.subtitle}>{t('panels:commander.alerts')}</h3>
-      <dl className={styles.metrics}>
-        <div className={styles.row}>
-          <dt>{t('panels:commander.openCritical')}</dt>
-          <dd>{formatCount(critical.length, language)}</dd>
-        </div>
-        <div className={styles.row}>
-          <dt>{t('panels:commander.openWarnings')}</dt>
-          <dd>{formatCount(warnings.length, language)}</dd>
-        </div>
+      <dl className={styles.tiles}>
+        <StatTile
+          label={t('panels:commander.openCritical')}
+          value={formatCount(critical.length, language)}
+          tone={critical.length > 0 ? 'critical' : undefined}
+          open={
+            critical.length > 0
+              ? opens('alerts', t('panels:commander.openCritical'), critical.length)
+              : undefined
+          }
+        />
+        <StatTile
+          label={t('panels:commander.openWarnings')}
+          value={formatCount(warnings.length, language)}
+          tone={warnings.length > 0 ? 'warning' : undefined}
+          open={
+            warnings.length > 0
+              ? opens('alerts', t('panels:commander.openWarnings'), warnings.length)
+              : undefined
+          }
+        />
       </dl>
 
       <h3 className={styles.subtitle}>{t('panels:commander.subjects')}</h3>
@@ -115,6 +141,14 @@ export function CommanderSummary() {
                     : t('panels:coverage.estimateValue', {
                         value: formatPercent(covered, language, 1),
                       })}
+                  {covered === undefined ? null : (
+                    <progress
+                      className={styles.meter}
+                      max={100}
+                      value={covered}
+                      aria-label={t('panels:coverage.estimateValue', { value: task.name })}
+                    />
+                  )}
                 </dd>
               </div>
             );

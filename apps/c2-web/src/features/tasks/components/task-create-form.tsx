@@ -213,7 +213,12 @@ export function TaskCreateForm({ incidentId, onCreated, onCancel }: TaskCreateFo
       ) : null}
 
       <div className={styles.actionsRow}>
-        <button type="submit" className={styles.primaryButton} disabled={submitting}>
+        <button
+          type="submit"
+          className={styles.primaryButton}
+          aria-busy={submitting}
+          disabled={submitting}
+        >
           {submitting ? t('tasks:create.submitting') : t('tasks:create.submit')}
         </button>
         <button

@@ -280,6 +280,7 @@ export function SubjectForm({ incidentId, subject, onDone }: SubjectFormProps) {
               className={styles.secondaryButton}
               onClick={handlePhotoDelete}
               disabled={photoBusy}
+              aria-busy={photoBusy}
             >
               {t('panels:subjects.removePhoto')}
             </button>
@@ -296,7 +297,12 @@ export function SubjectForm({ incidentId, subject, onDone }: SubjectFormProps) {
         >
           {t('panels:subjects.cancel')}
         </button>
-        <button type="submit" className={styles.primaryButton} disabled={saving || photoBusy}>
+        <button
+          type="submit"
+          className={styles.primaryButton}
+          aria-busy={saving}
+          disabled={saving || photoBusy}
+        >
           {saving ? t('panels:subjects.saving') : t('panels:subjects.save')}
         </button>
       </div>

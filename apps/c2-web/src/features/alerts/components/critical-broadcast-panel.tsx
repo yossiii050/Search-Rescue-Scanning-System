@@ -159,6 +159,7 @@ export function CriticalBroadcastPanel() {
                 type="button"
                 className={`${styles.button} ${styles.primary}`}
                 disabled={submitting}
+                aria-busy={submitting}
                 onClick={() => {
                   void handleConfirmSend();
                 }}

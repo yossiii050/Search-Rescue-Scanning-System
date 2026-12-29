@@ -74,6 +74,21 @@ Contrast: every text pair on glass is measured against the glass color laid over
 - A glyph that the set does not have (for example a pistol) is a project SVG in `shared/ui/icons/`, drawn on the same 24 px grid and stroke.
 - Map icons stay in the `map-rendering` icon atlas (`icon-atlas.ts`); role badges are added to the atlas from the same SVG sources, so the list and the map show the same glyphs.
 
+### 2.6 Status tones (v1.2, Sprint 14, accepted by delegation)
+
+A state has one tone wherever it appears (participant, task, assignment, incident). A tone is a colour and an icon, always beside the state's name; the name stays in the text colour.
+
+| Tone (token) | Icon | States |
+|---|---|---|
+| working (`--status-working`) | broadcast | open, scanning, accepted, in-progress |
+| waiting (`--status-waiting`) | clock | pending-approval, awaiting-team, joined, paused, waiting, created, assigned, offered, reported |
+| warning (`--status-warning`) | triangle | suspended |
+| critical (`--status-critical`) | octagon | alerts, not a state |
+| ended (`--status-ended`), dashed edge | circle minus | checked-out, removed, rejected, ended, resolved, closed |
+
+The tones apply to lists, cards and details. The map's participant colours (`--map-participant-*`) are a separate scale: they show communication status, not the state.
+
+
 ## 3. Screen Layout (incident screen)
 
 The map fills the whole screen. Everything else floats over it.
@@ -148,7 +163,7 @@ Content (compact, from the live state only): name, role badges (§4.3), state an
 
 ### 3.5 Chat dock (reserved)
 
-A glass window docked at the top of the inline-end side, under the top bar, 320 × 360 px, collapsible to a single 40 px header. Until team chat exists (FR-817, Early) it shows only an empty state ("Messaging will appear here"). The slot is part of the layout so that adding chat later changes no other component.
+A glass window docked at the top of the inline-end side, under the top bar, 320 × 360 px, collapsible to a single 40 px header (collapsed until the user opens it; v1.2, Sprint 14, accepted by delegation). Until team chat exists (FR-817, Early) it shows only an empty state ("Messaging will appear here"). The slot is part of the layout so that adding chat later changes no other component.
 
 ### 3.6 Map controls and legend
 

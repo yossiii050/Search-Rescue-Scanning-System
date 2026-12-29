@@ -77,6 +77,7 @@ export function DisconnectControl({ incident }: { incident: IncidentSummary }) {
               type="button"
               className={styles.dangerButton}
               onClick={disconnect}
+              aria-busy={sending}
               disabled={sending}
             >
               {sending

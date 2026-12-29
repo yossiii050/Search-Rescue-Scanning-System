@@ -192,6 +192,7 @@ export function AlertsPanel({
                         type="button"
                         className={styles.actionButton}
                         disabled={submitting}
+                        aria-busy={isHandling}
                         onClick={() => {
                           void onMarkHandled(alert);
                         }}

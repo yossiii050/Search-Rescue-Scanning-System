@@ -22,7 +22,7 @@ import {
 } from '../model/task-assignment-rules';
 import { formatTaskCommandError } from '../model/task-validation';
 import styles from './tasks.module.css';
-import { Badge, EmptyState } from '../../../shared/ui';
+import { EmptyState, StateBadge } from '../../../shared/ui';
 
 interface TaskAssignmentsSectionProps {
   readonly task: IncidentTask;
@@ -162,7 +162,7 @@ export function TaskAssignmentsSection({ task, canManage }: TaskAssignmentsSecti
                       )
                     </span>
                   </span>
-                  <Badge>{stateLabel}</Badge>
+                  <StateBadge code={assignment.state} label={stateLabel} />
                 </div>
                 <p className={styles.hint}>
                   {t('tasks:assignments.assignedAt', {
@@ -208,6 +208,7 @@ export function TaskAssignmentsSection({ task, canManage }: TaskAssignmentsSecti
                     <button
                       type="button"
                       className={styles.secondaryButton}
+                      aria-busy={busy === 'cancel'}
                       disabled={busy !== undefined}
                       onClick={() => void handleCancel(assignment)}
                     >
@@ -279,6 +280,7 @@ export function TaskAssignmentsSection({ task, canManage }: TaskAssignmentsSecti
                 <button
                   type="button"
                   className={styles.primaryButton}
+                  aria-busy={busy === 'assign'}
                   disabled={busy !== undefined || selected === ''}
                   onClick={() => void handleAssign()}
                 >
@@ -306,6 +308,7 @@ export function TaskAssignmentsSection({ task, canManage }: TaskAssignmentsSecti
             <button
               type="button"
               className={styles.primaryButton}
+              aria-busy={busy === 'close'}
               disabled={busy !== undefined}
               onClick={() => void handleClose()}
             >
@@ -346,6 +349,7 @@ export function TaskAssignmentsSection({ task, canManage }: TaskAssignmentsSecti
             <button
               type="button"
               className={styles.primaryButton}
+              aria-busy={busy === 'suspend'}
               disabled={busy !== undefined}
               onClick={() => void handleSuspend()}
             >

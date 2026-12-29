@@ -13,7 +13,9 @@ export function AssignmentAnswer() {
   const reasonId = useId();
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState('');
-  const [busy, setBusy] = useState(false);
+  // The answer on its way, so that only the button that was pressed shows it.
+  const [sending, setSending] = useState<boolean>();
+  const busy = sending !== undefined;
   const [failed, setFailed] = useState(false);
 
   if (participation.phase !== 'participating') return null;
@@ -27,10 +29,10 @@ export function AssignmentAnswer() {
   }
 
   const answer = async (accept: boolean) => {
-    setBusy(true);
+    setSending(accept);
     setFailed(false);
     const result = await core.respondToAssignment(accept, accept ? undefined : reason);
-    setBusy(false);
+    setSending(undefined);
     setFailed(!result.ok);
     if (result.ok) setRejecting(false);
   };
@@ -54,7 +56,12 @@ export function AssignmentAnswer() {
             <Button variant="secondary" disabled={busy} onClick={() => setRejecting(false)}>
               {t('field-ui:assignment.cancel')}
             </Button>
-            <Button variant="danger" disabled={busy} onClick={() => void answer(false)}>
+            <Button
+              variant="danger"
+              disabled={busy}
+              aria-busy={sending === false}
+              onClick={() => void answer(false)}
+            >
               {t('field-ui:assignment.confirmReject')}
             </Button>
           </div>
@@ -65,6 +72,7 @@ export function AssignmentAnswer() {
             variant="primary"
             icon={IconCheck}
             disabled={busy}
+            aria-busy={sending === true}
             onClick={() => void answer(true)}
           >
             {t('field-ui:assignment.accept')}

@@ -77,5 +77,8 @@
   "disconnected": {
     "label": "DISCONNECTED",
     "hint": "Field devices have had no access to this incident since {{time}}."
+  },
+  "feedback": {
+    "done": "Done"
   }
 }

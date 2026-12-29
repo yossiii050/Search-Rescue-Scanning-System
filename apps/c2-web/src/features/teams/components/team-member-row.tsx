@@ -6,7 +6,7 @@ import { describeCommandError, useOperationsClient } from '../../commands';
 import { useIncidentResync, type Participant } from '../../incident-state';
 import { canMoveOutOfTeam } from '../model/team-rules';
 import styles from './teams.module.css';
-import { Badge } from '../../../shared/ui';
+import { Badge, StateBadge } from '../../../shared/ui';
 
 const REMOVE_OPTION_VALUE = '__remove__';
 
@@ -79,7 +79,7 @@ export function TeamMemberRow({
           </strong>
           <span className={styles.badges}>
             {isLeader ? <Badge>{t('teams:overview.leaderBadge')}</Badge> : null}
-            <Badge>{stateLabel}</Badge>
+            <StateBadge code={summary.state} label={stateLabel} />
             <span className={styles.muted}>{trustLabel}</span>
           </span>
         </div>
@@ -110,7 +110,12 @@ export function TeamMemberRow({
               ))}
               <option value={REMOVE_OPTION_VALUE}>{t('teams:actions.moveOutOption')}</option>
             </select>
-            <button type="submit" className={styles.secondaryButton} disabled={submitting}>
+            <button
+              type="submit"
+              className={styles.secondaryButton}
+              aria-busy={submitting}
+              disabled={submitting}
+            >
               {submitting ? t('teams:actions.saving') : t('teams:actions.moveButton')}
             </button>
           </form>
