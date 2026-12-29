@@ -2710,7 +2710,7 @@ paths:
               schema:
                 $ref: ../schemas/common.schema.json#/$defs/Problem
         '422':
-          description: "The incident was disconnected (`incident.disconnected`, ICD-004 section 1.23)."
+          description: 'The incident was disconnected (`incident.disconnected`, ICD-004 section 1.23).'
           content:
             application/problem+json:
               schema:
@@ -2794,7 +2794,7 @@ paths:
               schema:
                 $ref: ../schemas/common.schema.json#/$defs/Problem
         '422':
-          description: "The incident was disconnected (`incident.disconnected`, ICD-004 section 1.23)."
+          description: 'The incident was disconnected (`incident.disconnected`, ICD-004 section 1.23).'
           content:
             application/problem+json:
               schema:
@@ -2878,7 +2878,7 @@ paths:
               schema:
                 $ref: ../schemas/common.schema.json#/$defs/Problem
         '422':
-          description: "The incident was disconnected (`incident.disconnected`, ICD-004 section 1.23)."
+          description: 'The incident was disconnected (`incident.disconnected`, ICD-004 section 1.23).'
           content:
             application/problem+json:
               schema:
