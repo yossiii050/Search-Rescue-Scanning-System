@@ -34,6 +34,7 @@ internal sealed class IncidentDbContext(DbContextOptions<IncidentDbContext> opti
             e.Property(x => x.Type).HasColumnName("type").HasMaxLength(64).HasDefaultValue("other");
             e.Property(x => x.Sensitivity).HasColumnName("sensitivity").HasMaxLength(64).HasDefaultValue("standard");
             e.Property(x => x.SearchEndedAt).HasColumnName("search_ended_at");
+            e.Property(x => x.DisconnectedAt).HasColumnName("disconnected_at");
             e.Property(x => x.ClosedAt).HasColumnName("closed_at");
             e.Property(x => x.Outcome).HasColumnName("outcome").HasMaxLength(64);
             e.Property(x => x.OutcomeText).HasColumnName("outcome_text").HasMaxLength(1000);

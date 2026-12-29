@@ -118,6 +118,7 @@
     "search-area-changed": "שינוי אזור חיפוש",
     "coverage-settings-changed": "שינוי הגדרות כיסוי",
     "search-ended": "סיום חיפוש",
+    "incident-disconnected": "השטח נותק מהאירוע",
     "incident-closed": "סגירת אירוע",
     "incident-close-overridden": "עקיפת חסימת סגירת אירוע",
     "reference-point-added": "הוספת נקודת ייחוס",
@@ -226,6 +227,8 @@
       "not-exercise": "פעולה זו מותרת רק באירוע תרגיל",
       "not-accepting-joins": "האירוע בפירוק כוחות ואינו מקבל מצטרפים חדשים",
       "already-demobilizing": "החיפוש כבר הסתיים",
+      "already-disconnected": "האירוע כבר נותק",
+      "disconnected": "החמ״ל ניתק את האירוע",
       "accountability-not-empty": "לא ניתן לסגור כל עוד יש משתתפים שלא ביצעו יציאה",
       "not-accepting-tasks": "האירוע בפירוק כוחות ואינו מקבל משימות חדשות"
     },

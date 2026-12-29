@@ -206,14 +206,24 @@ internal sealed class BroadcastService(AlertsDbContext db, IIncidentDirectory in
 
 internal static class BroadcastRecipients
 {
-    private static readonly string[] NotRecipientStates = ["pending-approval", "checked-out", "removed", "rejected"];
+    private static readonly string[] EndedStates = ["checked-out", "removed", "rejected"];
+    private static readonly string[] NotRecipientStates = ["pending-approval", .. EndedStates];
 
     /// <summary>The non-terminal participations that are not <c>pending-approval</c>, optionally of one team (ADR-0025 rule 16).</summary>
     public static async Task<IReadOnlyList<Guid>> ListAsync(IParticipationAccountability participations, Guid incidentId, Guid? teamId, CancellationToken cancellationToken)
     {
+        return await ListExceptAsync(participations, incidentId, teamId, NotRecipientStates, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Every participation that has not ended, a pending join request included: all of their devices must purge (FR-1008).</summary>
+    public static Task<IReadOnlyList<Guid>> ListNotEndedAsync(IParticipationAccountability participations, Guid incidentId, CancellationToken cancellationToken) =>
+        ListExceptAsync(participations, incidentId, null, EndedStates, cancellationToken);
+
+    private static async Task<IReadOnlyList<Guid>> ListExceptAsync(IParticipationAccountability participations, Guid incidentId, Guid? teamId, string[] excluded, CancellationToken cancellationToken)
+    {
         var items = await participations.ListAsync(incidentId, cancellationToken).ConfigureAwait(false);
         // The accountability list keeps removed participations until they are accounted for (FR-212): they are not recipients. Sorted, so writers lock queues in one order.
-        return [.. items.Where(i => !NotRecipientStates.Contains(i.State, StringComparer.Ordinal) && (teamId is null || i.TeamId == teamId)).Select(i => i.ParticipationId).Order()];
+        return [.. items.Where(i => !excluded.Contains(i.State, StringComparer.Ordinal) && (teamId is null || i.TeamId == teamId)).Select(i => i.ParticipationId).Order()];
     }
 }
 
@@ -233,6 +243,25 @@ internal sealed class BroadcastEndSearchHook(IParticipationAccountability partic
         // The backend has no display text (ADR-0017): the text is the template code, rendered by the clients.
         await new BroadcastEngine(context, log, time).CreateAsync(
             incidentId, BroadcastScopes.All, null, BroadcastScopes.SearchEndedReturn, BroadcastScopes.SearchEndedReturn, null, "system", recipients, now, cancellationToken).ConfigureAwait(false);
+    }
+}
+
+/// <summary>
+/// FR-1008: cutting field access queues <c>incident-disconnect</c> for every participant who has not left, in the same transaction. It carries no
+/// incident details, and asks for a confirmation as other critical messages do (FR-811 AC 2).
+/// </summary>
+internal sealed class DownlinkDisconnectHook(IParticipationAccountability participations, TimeProvider time) : IIncidentDisconnectHook
+{
+    public async Task OnDisconnectedAsync(DbContext unitOfWork, Guid incidentId, string actor, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(unitOfWork);
+        var recipients = await BroadcastRecipients.ListNotEndedAsync(participations, incidentId, cancellationToken).ConfigureAwait(false);
+        await using var context = AlertsUnit.Open(unitOfWork);
+        var writer = new DownlinkWriter(context, time);
+        foreach (var participationId in recipients)
+        {
+            await writer.IncidentDisconnectAsync(incidentId, participationId, now, cancellationToken).ConfigureAwait(false);
+        }
     }
 }
 

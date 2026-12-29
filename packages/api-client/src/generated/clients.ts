@@ -33,6 +33,7 @@ import type {
   CreateTaskRequest,
   CreateTeamRequest,
   CredentialResetRequest,
+  DisconnectIncidentRequest,
   Downlink,
   DownlinkAck,
   EditIncidentRequest,
@@ -225,6 +226,8 @@ export interface OperationsApiClient {
   deleteSubjectPhoto(subjectId: string, options?: RequestOptions): Promise<Subject>;
   /** End the search (POST /v1/incidents/{incidentId}/end-search). */
   endSearch(incidentId: string, body: EndSearchRequest, options?: RequestOptions): Promise<IncidentSummary>;
+  /** Disconnect the field from the incident (POST /v1/incidents/{incidentId}/disconnect). */
+  disconnectIncident(incidentId: string, body: DisconnectIncidentRequest, options?: RequestOptions): Promise<IncidentSummary>;
   /** Accountability list (GET /v1/incidents/{incidentId}/accountability). */
   getAccountability(incidentId: string, options?: RequestOptions): Promise<AccountabilityList>;
   /** Close the incident (POST /v1/incidents/{incidentId}/close). */
@@ -374,6 +377,9 @@ export function createOperationsClient(config: ApiClientConfig): OperationsApiCl
     },
     endSearch(incidentId: string, body: EndSearchRequest, options?: RequestOptions): Promise<IncidentSummary> {
       return requestJson<IncidentSummary>(config, 'POST', `/v1/incidents/${encodeURIComponent(incidentId)}/end-search`, { body, ...(options?.signal ? { signal: options.signal } : {}) });
+    },
+    disconnectIncident(incidentId: string, body: DisconnectIncidentRequest, options?: RequestOptions): Promise<IncidentSummary> {
+      return requestJson<IncidentSummary>(config, 'POST', `/v1/incidents/${encodeURIComponent(incidentId)}/disconnect`, { body, ...(options?.signal ? { signal: options.signal } : {}) });
     },
     getAccountability(incidentId: string, options?: RequestOptions): Promise<AccountabilityList> {
       return requestJson<AccountabilityList>(config, 'GET', `/v1/incidents/${encodeURIComponent(incidentId)}/accountability`, { ...(options?.signal ? { signal: options.signal } : {}) });

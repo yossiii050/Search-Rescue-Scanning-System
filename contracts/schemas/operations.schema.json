@@ -1606,6 +1606,19 @@
         }
       }
     },
+    "DisconnectIncidentRequest": {
+      "description": "Body of `POST /v1/incidents/{incidentId}/disconnect` (ICD-004 section 1.23, FR-1008).",
+      "type": "object",
+      "required": ["expectedVersion"],
+      "properties": {
+        "expectedVersion": {
+          "type": "integer",
+          "x-classification": "Internal",
+          "minimum": 0,
+          "description": "ADR-0015 rule 2: the version the caller last saw."
+        }
+      }
+    },
     "AccountabilityItem": {
       "description": "Participation that is not accounted for (ICD-004 section 1.11, FR-212).",
       "type": "object",

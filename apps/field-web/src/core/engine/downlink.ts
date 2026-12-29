@@ -297,7 +297,11 @@ export class DownlinkProcessor {
     const { handlers } = this.deps;
     if (PURGE_TYPES.has(message.type)) {
       this.fieldDataAvailable = false;
-      this.purge = { type: message.type, at };
+      this.purge = { type: message.type, at, seq: message.recipientSeq };
+      // FR-1012: free text from before the purge is cached incident data. Its takeover stays for the Acknowledge, with the generic text.
+      this.takeover = this.takeover.map((m) =>
+        m.recipientSeq < message.recipientSeq ? { ...m, text: null } : m,
+      );
       this.dropTeamAlerts(); // FR-1008, FR-1012: no alert copy (positions are Personal) after a purge.
       await handlers.onPurge(message.type, at);
     }
@@ -311,7 +315,7 @@ export class DownlinkProcessor {
           createdAt: message.createdAt,
           receivedAt: at,
           templateCode: str(payload['templateCode']),
-          text: str(payload['text']),
+          text: this.purge && message.recipientSeq < this.purge.seq ? null : str(payload['text']),
         });
         return;
       case 'check-out-confirmed':

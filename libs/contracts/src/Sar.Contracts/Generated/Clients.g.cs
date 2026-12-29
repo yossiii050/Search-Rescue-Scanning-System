@@ -482,6 +482,19 @@ public sealed class OperationsClient(HttpClient http)
     }
 
     /// <summary>
+    /// Disconnect the field from the incident (POST /v1/incidents/{incidentId}/disconnect).
+    /// </summary>
+    public async Task<IncidentSummary> DisconnectIncidentAsync(Guid incidentId, DisconnectIncidentRequest request, CancellationToken cancellationToken = default)
+    {
+        var uri = $"/v1/incidents/{Uri.EscapeDataString(incidentId.ToString()!)}/disconnect";
+        using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(uri, UriKind.Relative));
+        message.Content = JsonContent.Create(request, options: ContractJson.Options);
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+        return (await response.Content.ReadFromJsonAsync<IncidentSummary>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    /// <summary>
     /// Accountability list (GET /v1/incidents/{incidentId}/accountability).
     /// </summary>
     public async Task<AccountabilityList> GetAccountabilityAsync(Guid incidentId, CancellationToken cancellationToken = default)

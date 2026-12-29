@@ -295,7 +295,7 @@ export interface DownlinkSnapshot {
   /** False after `incident-disconnect`, `participation-removed`, `user-blocked`, `purge-incident-data`. */
   readonly fieldDataAvailable: boolean;
   /** Diagnostics only: the last purge-type message. Screens read `participation` (`view.fieldDataAvailable`, `disconnect`). */
-  readonly purge: { readonly type: string; readonly at: string } | null;
+  readonly purge: { readonly type: string; readonly at: string; readonly seq: number } | null;
   readonly lastProcessedSeq: number;
 }
 

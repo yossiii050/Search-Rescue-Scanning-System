@@ -117,6 +117,26 @@ describe('purge-type messages (ICD-001 §4.2 rule 2)', () => {
     );
     expect(order).toEqual(['purge:incident-disconnect', 'notification:team-changed']);
   });
+
+  test('free text of a critical message from before a purge is not kept, later text is (FR-1012)', async () => {
+    const { processor } = setup();
+    const broadcast = (seq: number, text: string) =>
+      message(seq, 'critical-broadcast', { text }, true);
+    await processor.process(downlinkOf(broadcast(1, 'Meet at the north gate')));
+    await processor.process(
+      downlinkOf(
+        broadcast(2, 'He was last seen near the well'),
+        message(3, 'incident-disconnect', {}, true),
+        broadcast(4, 'Leave the valley now'),
+      ),
+    );
+    const texts = processor.store.getSnapshot().takeover.map((m) => [m.recipientSeq, m.text]);
+    expect(texts).toEqual([
+      [1, null],
+      [2, null],
+      [4, 'Leave the valley now'],
+    ]);
+  });
 });
 
 test('restores the last contiguous downlink sequence and pulls from it after reload', async () => {

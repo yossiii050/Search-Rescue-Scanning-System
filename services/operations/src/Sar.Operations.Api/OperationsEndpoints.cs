@@ -28,6 +28,7 @@ internal static partial class OperationsEndpoints
         endpoints.MapPatch("/v1/incidents/{incidentId:guid}", EditIncidentAsync).DeclareCapability(Capabilities.IncidentsEdit);
         endpoints.MapPut("/v1/incidents/{incidentId:guid}/search-area", ChangeSearchAreaAsync).DeclareCapability(Capabilities.IncidentsSearchareaEdit);
         endpoints.MapPost("/v1/incidents/{incidentId:guid}/end-search", EndSearchAsync).DeclareCapability(Capabilities.IncidentsEndsearch);
+        endpoints.MapPost("/v1/incidents/{incidentId:guid}/disconnect", DisconnectIncidentAsync).DeclareCapability(Capabilities.IncidentsKillswitch); // ICD-004 section 1.23
         endpoints.MapGet("/v1/incidents/{incidentId:guid}/accountability", GetAccountabilityAsync).DeclareCapability(Capabilities.AccountabilityView);
         endpoints.MapPost("/v1/incidents/{incidentId:guid}/close", CloseIncidentAsync).DeclareCapability(Capabilities.IncidentsClose);
         endpoints.MapGet("/v1/catalogs", GetCatalogs).RequireCapability(Capabilities.C2View);
@@ -446,6 +447,11 @@ internal static partial class OperationsEndpoints
             return viewer;
         }
 
+        if (incident.Disconnected)
+        {
+            return null; // FR-1008: the field loses the subject data with the rest
+        }
+
         if (!TryUserId(http, out var userId))
         {
             return null;
@@ -754,6 +760,24 @@ internal static partial class OperationsEndpoints
             actor => incidents.EndSearchAsync(incidentId, request, actor, cancellationToken), cancellationToken).ConfigureAwait(false);
     }
 
+    private static async Task<IResult> DisconnectIncidentAsync(
+        Guid incidentId, HttpContext http, IIncidentService incidents, Sar.Operations.Incident.Contracts.IIncidentDirectory directory, CancellationToken cancellationToken)
+    {
+        if (CapabilityGuard.CheckHeldInAnyScope(http, Capabilities.IncidentsKillswitch) is { } early)
+        {
+            return early;
+        }
+
+        var request = await ReadAsync<DisconnectIncidentRequest>(http, cancellationToken).ConfigureAwait(false);
+        if (request is null)
+        {
+            return Problem(400, IncidentReasonCodes.SchemaInvalid);
+        }
+
+        return await ChangeIncidentAsync(incidentId, http, directory, Capabilities.IncidentsKillswitch,
+            actor => incidents.DisconnectAsync(incidentId, request, actor, cancellationToken), cancellationToken).ConfigureAwait(false);
+    }
+
     private static async Task<IResult> CloseIncidentAsync(
         Guid incidentId, HttpContext http, IIncidentService incidents, Sar.Operations.Incident.Contracts.IIncidentDirectory directory, CancellationToken cancellationToken)
     {
@@ -1032,6 +1056,11 @@ internal static partial class OperationsEndpoints
             {
                 return fieldDenied;
             }
+
+            if (incident.Disconnected && request.TargetState == "scanning")
+            {
+                return Problem(422, IncidentReasonCodes.Disconnected);
+            }
         }
 
         var changedBy = ActorIdentity.Of(http.User) ?? "unknown"; // the token sub, or client:<clientId> for a service client (D11)
@@ -1075,7 +1104,7 @@ internal static partial class OperationsEndpoints
             Name = i.Incident.Name,
             Type = i.Incident.Type ?? "unknown",
             Mode = i.Incident.Mode,
-            AcceptingJoins = i.Incident.SubStatus != "demobilizing",
+            AcceptingJoins = i.Incident.SubStatus != "demobilizing" && i.Incident.DisconnectedAt is null,
             OpenedAt = i.OpenedAt,
             MyParticipation = owned.GetValueOrDefault(i.Incident.IncidentId)
         }).ToArray();
@@ -1151,7 +1180,7 @@ internal static partial class OperationsEndpoints
 
         var summary = incident.Incident;
         var user = await identity.GetAsync(userId, cancellationToken).ConfigureAwait(false);
-        var available = participation.State is not ("removed" or "rejected") && user is { IsBlocked: false };
+        var available = participation.State is not ("removed" or "rejected") && user is { IsBlocked: false } && summary.DisconnectedAt is null; // FR-1008 AC 3
         // FR-1002: pending sees name and mode only; FR-1010, FR-214 AC 2: the data (team and assignment too) leaves with a check-out.
         var approved = available && participation.State is not ("pending-approval" or "checked-out");
         var context = new FieldIncidentContext
@@ -1402,6 +1431,11 @@ internal static partial class OperationsEndpoints
             {
                 return Problem(403, DenyReasons.CapabilityMissing);
             }
+
+            if (incident.Disconnected)
+            {
+                return Problem(422, IncidentReasonCodes.Disconnected);
+            }
         }
 
         try
@@ -1496,6 +1530,11 @@ internal static partial class OperationsEndpoints
             return denied;
         }
 
+        if (!info.InviteeIsSimulated && incident.Disconnected)
+        {
+            return Problem(422, IncidentReasonCodes.Disconnected);
+        }
+
         try
         {
             return ToResult(await teams.RespondAsync(invitationId, request, ActorOf(http), cancellationToken).ConfigureAwait(false), false);
@@ -1545,7 +1584,15 @@ internal static partial class OperationsEndpoints
 
         var owned = await participations.GetOwnedAsync(participationId, userId, cancellationToken).ConfigureAwait(false);
         var led = owned is null ? null : await teams.FindLedByAsync(participationId, cancellationToken).ConfigureAwait(false);
-        return led is null ? (null, Problem(404, ParticipationReasonCodes.NotFound)) : (led, null);
+        if (led is null)
+        {
+            return (null, Problem(404, ParticipationReasonCodes.NotFound));
+        }
+
+        var directory = http.RequestServices.GetRequiredService<Sar.Operations.Incident.Contracts.IIncidentDirectory>();
+        return (await directory.FindAsync(led.IncidentId, cancellationToken).ConfigureAwait(false)) is { Disconnected: true }
+            ? (null, Problem(422, IncidentReasonCodes.Disconnected))
+            : (led, null);
     }
 
     /// <summary>Authorization and dispatch of a participation management command (ICD-004 section 1.14): 401/403, 400, 404, then the scoped capability.</summary>

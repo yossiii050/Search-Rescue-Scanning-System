@@ -102,6 +102,10 @@ namespace Sar.Operations.Incident.Migrations
                         .HasColumnName("coverage_settings_history")
                         .HasDefaultValueSql("'[]'::jsonb");
 
+                    b.Property<DateTimeOffset?>("DisconnectedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("disconnected_at");
+
                     b.Property<string>("Mode")
                         .IsRequired()
                         .HasMaxLength(64)

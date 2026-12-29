@@ -1801,6 +1801,18 @@ namespace Sar.Contracts;
     }
 
     /// <summary>
+    /// Body of `POST /v1/incidents/{incidentId}/disconnect` (ICD-004 section 1.23, FR-1008).
+    /// </summary>
+    public sealed partial record DisconnectIncidentRequest
+    {
+        /// <summary>
+        /// ADR-0015 rule 2: the version the caller last saw.
+        /// </summary>
+        [JsonPropertyName("expectedVersion")]
+        public required long ExpectedVersion { get; init; }
+    }
+
+    /// <summary>
     /// Pending messages, collection mode, and settings (batch responses and pull responses).
     /// </summary>
     public sealed partial record Downlink
@@ -3064,6 +3076,14 @@ namespace Sar.Contracts;
         [JsonConverter(typeof(ContractTimeConverter))]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public DateTimeOffset? OpenedAt { get; init; }
+
+        /// <summary>
+        /// Time of the incident-wide disconnect (FR-1008); absent while field access is open. ICD-004 v0.15.
+        /// </summary>
+        [JsonPropertyName("disconnectedAt")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public DateTimeOffset? DisconnectedAt { get; init; }
     }
 
     /// <summary>

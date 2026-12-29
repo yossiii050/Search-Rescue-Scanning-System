@@ -118,6 +118,7 @@
     "search-area-changed": "Search area changed",
     "coverage-settings-changed": "Coverage settings changed",
     "search-ended": "Search ended",
+    "incident-disconnected": "Field disconnected from the incident",
     "incident-closed": "Incident closed",
     "incident-close-overridden": "Incident close overridden",
     "reference-point-added": "Reference point added",
@@ -226,6 +227,8 @@
       "not-exercise": "This action is only allowed in Exercise incidents",
       "not-accepting-joins": "This incident is demobilizing and not accepting new joins",
       "already-demobilizing": "The search has already been ended",
+      "already-disconnected": "The incident is already disconnected",
+      "disconnected": "Command disconnected this incident",
       "accountability-not-empty": "Cannot close while participants have not checked out",
       "not-accepting-tasks": "This incident is demobilizing and not accepting new tasks"
     },
