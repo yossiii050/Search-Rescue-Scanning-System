@@ -73,5 +73,9 @@
     "expand": "Expand the chat",
     "collapse": "Collapse the chat",
     "empty": "Messaging will appear here"
+  },
+  "disconnected": {
+    "label": "DISCONNECTED",
+    "hint": "Field devices have had no access to this incident since {{time}}."
   }
 }

@@ -172,5 +172,18 @@
     "close": "Close the card",
     "focus": "Focus",
     "details": "Details"
+  },
+  "commander": {
+    "title": "Commander summary",
+    "participants": "Participants",
+    "noParticipants": "No participants yet.",
+    "alerts": "Open alerts",
+    "openCritical": "Critical",
+    "openWarnings": "Warnings",
+    "subjects": "Unresolved subjects",
+    "noUnresolved": "No unresolved subjects.",
+    "taskCoverage": "Coverage by task",
+    "noTasks": "No tasks yet.",
+    "noCoverage": "No coverage yet"
   }
 }

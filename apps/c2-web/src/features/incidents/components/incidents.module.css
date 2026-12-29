@@ -68,6 +68,21 @@
   cursor: not-allowed;
 }
 
+.dangerButton {
+  background: var(--color-danger-bg);
+  color: var(--color-danger-text);
+  border: 1px solid var(--color-danger-bg);
+  border-radius: var(--radius-1);
+  padding-block: var(--space-2);
+  padding-inline: var(--space-4);
+  cursor: pointer;
+}
+
+.dangerButton:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 .secondaryButton {
   background: var(--glass-bg);
   color: var(--color-text);
