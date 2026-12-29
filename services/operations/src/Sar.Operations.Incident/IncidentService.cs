@@ -16,7 +16,7 @@ namespace Sar.Operations.Incident;
 /// Opens incidents (FR-201 subset) and serves their summary. The incident, its stream sequence, and its
 /// <c>incident-updated</c> event are committed in one transaction (ADR-0003 rule 2, ICD-004 section 1.2).
 /// </summary>
-internal sealed partial class IncidentService(IncidentDbContext db, IOptions<IncidentOptions> options, IEventLog log, IParticipationAccountability participations, IEnumerable<IIncidentEndSearchHook> endSearchHooks, IEnumerable<IIncidentCloseHook> closeHooks, TimeProvider time) : IIncidentService, IIncidentDirectory
+internal sealed partial class IncidentService(IncidentDbContext db, IOptions<IncidentOptions> options, IEventLog log, IParticipationAccountability participations, IEnumerable<IIncidentEndSearchHook> endSearchHooks, IEnumerable<IIncidentCloseHook> closeHooks, IEnumerable<IIncidentDisconnectHook> disconnectHooks, TimeProvider time) : IIncidentService, IIncidentDirectory
 {
     public const string EventType = "sar.operations.incident-updated.v1";
     private const string OpenState = "open";
@@ -337,7 +337,7 @@ internal sealed partial class IncidentService(IncidentDbContext db, IOptions<Inc
 
     /// <summary>Increments the version and commits the change, its stream sequence, its <c>incident-updated</c> event, and its log entry in one transaction.</summary>
     private async Task<IncidentChangeResult> CommitChangeAsync(
-        IncidentRecord record, string actor, string logType, IReadOnlyList<(string Field, object? Old, object? New)> changes, CancellationToken cancellationToken, bool endSearch = false)
+        IncidentRecord record, string actor, string logType, IReadOnlyList<(string Field, object? Old, object? New)> changes, CancellationToken cancellationToken, bool endSearch = false, bool disconnect = false)
     {
         var now = Truncate(time.GetUtcNow());
         record.ChangedAt = now;
@@ -355,6 +355,15 @@ internal sealed partial class IncidentService(IncidentDbContext db, IOptions<Inc
                 foreach (var hook in endSearchHooks)
                 {
                     await hook.OnSearchEndedAsync(db, record.Id, actor, now, cancellationToken).ConfigureAwait(false);
+                }
+            }
+
+            if (disconnect)
+            {
+                // FR-1008: the field learns of it in the same transaction.
+                foreach (var hook in disconnectHooks)
+                {
+                    await hook.OnDisconnectedAsync(db, record.Id, actor, now, cancellationToken).ConfigureAwait(false);
                 }
             }
 
@@ -447,7 +456,7 @@ internal sealed partial class IncidentService(IncidentDbContext db, IOptions<Inc
             ? null
             : new IncidentInfo(record.Id, record.Mode, record.State, record.Settings, record.SearchEndedAt is not null,
                 record.CoverageSettingsHistory.Count > 0 ? record.CoverageSettingsHistory[^1].SweepWidthM : _options.Coverage.SweepWidthM.Default,
-                record.ReferenceLat, record.ReferenceLon, record.SearchRadiusM);
+                record.ReferenceLat, record.ReferenceLon, record.SearchRadiusM, record.DisconnectedAt is not null);
     }
 
     private IncidentTelemetrySettings DefaultSettings() => new()
@@ -500,6 +509,7 @@ internal sealed partial class IncidentService(IncidentDbContext db, IOptions<Inc
         Type = r.Type,
         Sensitivity = r.Sensitivity,
         OpenedAt = r.OpenedAt, // ICD-004 section 2.2 v0.6, OQ-044
+        DisconnectedAt = r.DisconnectedAt,
         Version = r.Version,
     };
 

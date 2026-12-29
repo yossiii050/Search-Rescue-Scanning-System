@@ -27,6 +27,7 @@ public static class DownlinkMessageTypes
     public const string Alert = "alert";
     public const string PriorityEventResolved = "priority-event-resolved";
     public const string FieldNotification = "field-notification";
+    public const string IncidentDisconnect = "incident-disconnect";
 }
 
 /// <summary>One notification for one participation: a code and the ids it refers to, never text (ADR-0017).</summary>

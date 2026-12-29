@@ -22,7 +22,8 @@ public sealed record IncidentInfo(
     double SweepWidthM = 20,
     double ReferenceLat = 0,
     double ReferenceLon = 0,
-    double SearchRadiusM = 0);
+    double SearchRadiusM = 0,
+    bool Disconnected = false);
 
 /// <summary>Lookup used by other modules of <c>operations</c> (for example Participation checks that an incident is an open Exercise).</summary>
 public interface IIncidentDirectory
@@ -134,6 +135,9 @@ public interface IIncidentService
     /// <summary>Ends the search (FR-211, subset): <c>subStatus = demobilizing</c>, new joins are rejected.</summary>
     Task<IncidentChangeResult> EndSearchAsync(Guid incidentId, EndSearchRequest request, string actor, CancellationToken cancellationToken);
 
+    /// <summary>Cuts field access to the incident (FR-1008): new joins are refused and participants are told. It cannot be undone.</summary>
+    Task<IncidentChangeResult> DisconnectAsync(Guid incidentId, DisconnectIncidentRequest request, string actor, CancellationToken cancellationToken);
+
     /// <summary>Closes the incident (FR-213, FR-214); <paramref name="request"/> may carry an override that the API has already authorized.</summary>
     Task<IncidentChangeResult> CloseAsync(Guid incidentId, CloseIncidentRequest request, string actor, CancellationToken cancellationToken);
 
@@ -171,6 +175,10 @@ public static class IncidentReasonCodes
     public const string CatalogUnknownCode = "catalog.unknown-code";
     public const string AccountabilityNotEmpty = "incident.accountability-not-empty";
     public const string AlreadyDemobilizing = "incident.already-demobilizing";
+    public const string AlreadyDisconnected = "incident.already-disconnected";
+
+    /// <summary>A field action on an incident whose field access was cut (FR-1008).</summary>
+    public const string Disconnected = "incident.disconnected";
     public const string SearchAreaOutOfRange = "search-area.out-of-range";
     public const string SearchAreaShapeNotSupported = "search-area.shape-not-supported";
 }
@@ -189,4 +197,12 @@ public interface IIncidentEndSearchHook
 public interface IIncidentCloseHook
 {
     Task OnClosedAsync(Microsoft.EntityFrameworkCore.DbContext unitOfWork, Guid incidentId, string actor, DateTimeOffset now, CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// Implemented by modules that act when field access is cut, in the same transaction (FR-1008: the Alerts module queues <c>incident-disconnect</c> for every participant).
+/// </summary>
+public interface IIncidentDisconnectHook
+{
+    Task OnDisconnectedAsync(Microsoft.EntityFrameworkCore.DbContext unitOfWork, Guid incidentId, string actor, DateTimeOffset now, CancellationToken cancellationToken);
 }

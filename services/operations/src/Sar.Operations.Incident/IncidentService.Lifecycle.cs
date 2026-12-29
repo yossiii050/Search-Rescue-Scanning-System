@@ -39,6 +39,34 @@ internal sealed partial class IncidentService
         return await CommitChangeAsync(record, actor, LogEntryTypes.SearchEnded, [], cancellationToken, endSearch: true).ConfigureAwait(false);
     }
 
+    public async Task<IncidentChangeResult> DisconnectAsync(Guid incidentId, DisconnectIncidentRequest request, string actor, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var record = await db.Incidents.SingleOrDefaultAsync(i => i.Id == incidentId, cancellationToken).ConfigureAwait(false);
+        if (record is null)
+        {
+            return IncidentChangeResult.Rejected(404, IncidentReasonCodes.NotFound);
+        }
+
+        if (record.Version != request.ExpectedVersion)
+        {
+            return IncidentChangeResult.VersionConflict(Conflict(record));
+        }
+
+        if (!string.Equals(record.State, OpenState, StringComparison.Ordinal))
+        {
+            return IncidentChangeResult.Rejected(422, IncidentReasonCodes.NotOpen);
+        }
+
+        if (record.DisconnectedAt is not null)
+        {
+            return IncidentChangeResult.Rejected(422, IncidentReasonCodes.AlreadyDisconnected);
+        }
+
+        record.DisconnectedAt = Truncate(time.GetUtcNow());
+        return await CommitChangeAsync(record, actor, LogEntryTypes.IncidentDisconnected, [], cancellationToken, disconnect: true).ConfigureAwait(false);
+    }
+
     public async Task<IncidentChangeResult> CloseAsync(Guid incidentId, CloseIncidentRequest request, string actor, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);

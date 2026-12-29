@@ -1037,6 +1037,7 @@ export interface IncidentSummary {
   type?: Code;
   sensitivity?: Code;
   openedAt?: Time;
+  disconnectedAt?: Time;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -2426,6 +2427,18 @@ export interface SubjectList {
  * via the `definition` "EndSearchRequest".
  */
 export interface EndSearchRequest {
+  /**
+   * ADR-0015 rule 2: the version the caller last saw.
+   */
+  expectedVersion: number;
+}
+/**
+ * Body of `POST /v1/incidents/{incidentId}/disconnect` (ICD-004 section 1.23, FR-1008).
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "DisconnectIncidentRequest".
+ */
+export interface DisconnectIncidentRequest {
   /**
    * ADR-0015 rule 2: the version the caller last saw.
    */

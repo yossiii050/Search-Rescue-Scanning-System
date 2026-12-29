@@ -163,7 +163,8 @@
       "access-revoked": "You no longer have access to this incident.",
       "not-found": "This incident no longer exists.",
       "not-open": "This incident is closed.",
-      "not-accepting-joins": "This incident isn't taking new searchers."
+      "not-accepting-joins": "This incident isn't taking new searchers.",
+      "disconnected": "Command disconnected this incident"
     },
     "concurrency": {
       "version-conflict": "Your status changed meanwhile. Try again."

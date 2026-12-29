@@ -29,6 +29,7 @@ public static class AlertsModule
         services.AddScoped<IBroadcastService>(sp => sp.GetRequiredService<BroadcastService>());
         services.AddScoped<IBroadcastSnapshotSource>(sp => sp.GetRequiredService<BroadcastService>());
         services.AddScoped<IIncidentEndSearchHook, BroadcastEndSearchHook>();
+        services.AddScoped<IIncidentDisconnectHook, DownlinkDisconnectHook>();
         services.AddScoped<IDownlink, DownlinkApi>();
         services.AddScoped<TelemetryAlertsProcessor>();
         services.AddHostedService<TelemetryAlertsConsumer>();

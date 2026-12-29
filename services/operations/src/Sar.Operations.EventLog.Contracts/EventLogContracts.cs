@@ -92,6 +92,7 @@ public static class LogEntryTypes
     public const string SearchAreaChanged = "search-area-changed";
     public const string CoverageSettingsChanged = "coverage-settings-changed";
     public const string SearchEnded = "search-ended";
+    public const string IncidentDisconnected = "incident-disconnected";
     public const string IncidentClosed = "incident-closed";
     public const string IncidentCloseOverridden = "incident-close-overridden";
     public const string ReferencePointAdded = "reference-point-added";
@@ -138,7 +139,7 @@ public static class LogEntryTypes
     /// <summary>Every type of the catalog (Sprint 5 and Sprint 6), as <c>GET /v1/catalogs</c> lists it.</summary>
     public static IReadOnlyList<string> All { get; } =
     [
-        IncidentOpened, IncidentDetailsChanged, SearchAreaChanged, CoverageSettingsChanged, SearchEnded, IncidentClosed, IncidentCloseOverridden,
+        IncidentOpened, IncidentDetailsChanged, SearchAreaChanged, CoverageSettingsChanged, SearchEnded, IncidentDisconnected, IncidentClosed, IncidentCloseOverridden,
         ReferencePointAdded, ReferencePointChanged, ReferencePointMoved, SubjectAdded, SubjectChanged, SubjectPhotoChanged, SubjectPhotoRemoved,
         SubjectSensitiveFieldsChanged, SubjectResolved, ParticipationCreated, ParticipationStateChanged, ManualEntry, Correction,
         ParticipationApproved, ParticipationRejected, ParticipationReleased, ParticipationRemoved, ParticipationAccountedFor, ParticipationTeamChanged,

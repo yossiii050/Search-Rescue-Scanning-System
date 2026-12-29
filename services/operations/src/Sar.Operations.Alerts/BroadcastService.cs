@@ -236,6 +236,25 @@ internal sealed class BroadcastEndSearchHook(IParticipationAccountability partic
     }
 }
 
+/// <summary>
+/// FR-1008: cutting field access queues <c>incident-disconnect</c> for every participant who has not left, in the same transaction. It carries no
+/// incident details, and asks for a confirmation as other critical messages do (FR-811 AC 2).
+/// </summary>
+internal sealed class DownlinkDisconnectHook(IParticipationAccountability participations, TimeProvider time) : IIncidentDisconnectHook
+{
+    public async Task OnDisconnectedAsync(DbContext unitOfWork, Guid incidentId, string actor, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(unitOfWork);
+        var recipients = await BroadcastRecipients.ListAsync(participations, incidentId, null, cancellationToken).ConfigureAwait(false);
+        await using var context = AlertsUnit.Open(unitOfWork);
+        var writer = new DownlinkWriter(context, time);
+        foreach (var participationId in recipients)
+        {
+            await writer.IncidentDisconnectAsync(incidentId, participationId, now, cancellationToken).ConfigureAwait(false);
+        }
+    }
+}
+
 /// <summary>The <see cref="IDownlink"/> of the Alerts &amp; Messaging module: queues a message in the transaction of the caller.</summary>
 internal sealed class DownlinkApi(TimeProvider time) : IDownlink
 {

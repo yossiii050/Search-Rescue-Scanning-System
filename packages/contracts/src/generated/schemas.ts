@@ -1863,6 +1863,11 @@ export const schemas: object[] = [
             "$ref": "common.schema.json#/$defs/Time",
             "x-classification": "Internal",
             "description": "v0.8. Time the incident was opened (top bar elapsed time, OQ-044). Optional in the v1 schema; always sent by v0.8+ producers."
+          },
+          "disconnectedAt": {
+            "$ref": "common.schema.json#/$defs/Time",
+            "x-classification": "Internal",
+            "description": "Time of the incident-wide disconnect (FR-1008); absent while field access is open. ICD-004 v0.15."
           }
         }
       },
@@ -5087,6 +5092,21 @@ export const schemas: object[] = [
       },
       "EndSearchRequest": {
         "description": "Body of `POST /v1/incidents/{incidentId}/end-search` (ICD-004 section 1.11).",
+        "type": "object",
+        "required": [
+          "expectedVersion"
+        ],
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "x-classification": "Internal",
+            "minimum": 0,
+            "description": "ADR-0015 rule 2: the version the caller last saw."
+          }
+        }
+      },
+      "DisconnectIncidentRequest": {
+        "description": "Body of `POST /v1/incidents/{incidentId}/disconnect` (ICD-004 section 1.23, FR-1008).",
         "type": "object",
         "required": [
           "expectedVersion"

@@ -408,6 +408,7 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "search-area-changed": "Search area changed",
         "coverage-settings-changed": "Coverage settings changed",
         "search-ended": "Search ended",
+        "incident-disconnected": "Field disconnected from the incident",
         "incident-closed": "Incident closed",
         "incident-close-overridden": "Incident close overridden",
         "reference-point-added": "Reference point added",
@@ -516,6 +517,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "not-exercise": "This action is only allowed in Exercise incidents",
           "not-accepting-joins": "This incident is demobilizing and not accepting new joins",
           "already-demobilizing": "The search has already been ended",
+          "already-disconnected": "The incident is already disconnected",
+          "disconnected": "Command disconnected this incident",
           "accountability-not-empty": "Cannot close while participants have not checked out",
           "not-accepting-tasks": "This incident is demobilizing and not accepting new tasks"
         },
@@ -1135,7 +1138,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "access-revoked": "You no longer have access to this incident.",
           "not-found": "This incident no longer exists.",
           "not-open": "This incident is closed.",
-          "not-accepting-joins": "This incident isn't taking new searchers."
+          "not-accepting-joins": "This incident isn't taking new searchers.",
+          "disconnected": "Command disconnected this incident"
         },
         "concurrency": {
           "version-conflict": "Your status changed meanwhile. Try again."
@@ -2449,6 +2453,7 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "search-area-changed": "שינוי אזור חיפוש",
         "coverage-settings-changed": "שינוי הגדרות כיסוי",
         "search-ended": "סיום חיפוש",
+        "incident-disconnected": "השטח נותק מהאירוע",
         "incident-closed": "סגירת אירוע",
         "incident-close-overridden": "עקיפת חסימת סגירת אירוע",
         "reference-point-added": "הוספת נקודת ייחוס",
@@ -2557,6 +2562,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "not-exercise": "פעולה זו מותרת רק באירוע תרגיל",
           "not-accepting-joins": "האירוע בפירוק כוחות ואינו מקבל מצטרפים חדשים",
           "already-demobilizing": "החיפוש כבר הסתיים",
+          "already-disconnected": "האירוע כבר נותק",
+          "disconnected": "החמ״ל ניתק את האירוע",
           "accountability-not-empty": "לא ניתן לסגור כל עוד יש משתתפים שלא ביצעו יציאה",
           "not-accepting-tasks": "האירוע בפירוק כוחות ואינו מקבל משימות חדשות"
         },
@@ -3176,7 +3183,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "access-revoked": "כבר אין לך גישה לאירוע הזה.",
           "not-found": "האירוע הזה כבר לא קיים.",
           "not-open": "האירוע הזה סגור.",
-          "not-accepting-joins": "האירוע לא מקבל מחפשים חדשים."
+          "not-accepting-joins": "האירוע לא מקבל מחפשים חדשים.",
+          "disconnected": "החמ״ל ניתק את האירוע"
         },
         "concurrency": {
           "version-conflict": "הסטטוס שלך השתנה בינתיים. נסה שוב."

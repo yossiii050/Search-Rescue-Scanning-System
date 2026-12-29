@@ -97,7 +97,7 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
             return ParticipationResult.Rejected(422, IncidentReasonCodes.NotOpen);
         }
 
-        if (incident.SearchEnded)
+        if (incident.SearchEnded || incident.Disconnected) // FR-211 AC 3, FR-1008 AC 5
         {
             return ParticipationResult.Rejected(422, ParticipationReasonCodes.NotAcceptingJoins);
         }
@@ -197,7 +197,7 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
         }
 
         // FR-211 AC 3: after the end of the search nobody joins.
-        if (incident.SearchEnded)
+        if (incident.SearchEnded || incident.Disconnected) // FR-211 AC 3, FR-1008 AC 5
         {
             return ParticipationResult.Rejected(422, ParticipationReasonCodes.NotAcceptingJoins);
         }

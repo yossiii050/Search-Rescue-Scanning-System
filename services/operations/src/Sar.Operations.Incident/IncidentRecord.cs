@@ -29,6 +29,9 @@ internal sealed class IncidentRecord
     /// <summary>When the search was ended (FR-211); the incident stays open with <c>subStatus = demobilizing</c>.</summary>
     public DateTimeOffset? SearchEndedAt { get; set; }
 
+    /// <summary>When field access was cut incident-wide (FR-1008); it is never restored.</summary>
+    public DateTimeOffset? DisconnectedAt { get; set; }
+
     /// <summary>When the incident was closed (FR-214); the incident is read-only from then on.</summary>
     public DateTimeOffset? ClosedAt { get; set; }
 

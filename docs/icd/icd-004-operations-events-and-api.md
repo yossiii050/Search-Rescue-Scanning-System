@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Version | Draft v0.13 (Sprint 12: §1.10, §1.15, §1.20, §1.21, §1.22, accepted by delegation) |
-| Date | 2026-12-27 |
+| Version | Draft v0.15 (Sprint 13: §1.23, accepted by delegation) |
+| Date | 2026-12-29 |
 | Provider | `operations` |
 | Consumers | Bus events: `telemetry`, `coverage`, `realtime-gateway`, `subject-vault` (v0.4). API: C2 web (v0.4), `realtime-gateway` (incident lookup, v0.4), `simulator`, demo tooling, later the mobile app (through the edge gateway) |
 | Spec | `contracts/openapi/operations.v1.yaml` (API, extends the existing snapshot spec); `contracts/asyncapi/bus-operations.v1.yaml` (events, new); shared schemas in `contracts/schemas/` |
@@ -29,6 +29,7 @@ This ICD resolves **DD-4a**: the `sar.operations.*` events that `telemetry` and 
 | 0.12 | 2026-12-26 | Sprint 12 (accepted by delegation): `FieldRosterMember.assignment` (§1.22; FR-408). Additive. |
 | 0.13 | 2026-12-27 | Sprint 12 (accepted by delegation): the Team Leader's invitable participants and invitations (§1.22; FR-310); an invitation records the inviting leader, who alone is told of a decline (§1.20). Additive. |
 | 0.14 | 2026-12-27 | Accepted by delegation: the roster's `batteryCritical` also follows an open alert that no newer report contradicts (§1.22; FR-316, OQ-212); the `battery-critical` alert keeps the device time of its event in `data` (§1.18). Additive. |
+| 0.15 | 2026-12-29 | Sprint 13 (all changes additive, accepted by delegation): the incident-wide disconnect (§1.23; FR-1008), `IncidentSummary.disconnectedAt`, reason codes `incident.already-disconnected` and `incident.disconnected`, log type `incident-disconnected`. |
 
 Common conventions (time, coordinates, catalogs, errors, classification) follow the ICD README. Req. column rule: a field that is not marked optional is required.
 
@@ -83,6 +84,7 @@ Common conventions (time, coordinates, catalogs, errors, classification) follow 
 | `POST` | `/v1/assignments/{assignmentId}/cancel` | `tasks.manage` | Cancel an assignment (FR-410 reassignment). v0.5. |
 | `POST` | `/v1/assignments/{assignmentId}/response` | `tasks.respond` (mobile sprint); `simulation.manage` (scope `E`) for a simulated respondent | Accept or reject (FR-404). v0.5. |
 | `POST` | `/v1/assignments/{assignmentId}/outcome` | `tasks.respond` (mobile sprint); `simulation.manage` (scope `E`) for a simulated respondent | Report the outcome (FR-408). v0.5. |
+| `POST` | `/v1/incidents/{incidentId}/disconnect` | `incidents.killswitch` | Cut field access to the incident; it cannot be undone (FR-1008). v0.15, §1.23. |
 | `GET` | `/v1/field/incidents` | `incidents.join` | Field incident list with the caller's active participation (FR-301). v0.7, §1.21. |
 | `POST` | `/v1/incidents/{incidentId}/participations` | `incidents.join` | Join request by the calling user (FR-302, FR-303, FR-305). v0.7, §1.21. |
 | `GET` | `/v1/field/participations/{participationId}` | `incidents.join` on an owned participation | The caller's participation with its field context (FR-306, FR-406 subset). v0.7, §1.21. |
@@ -670,6 +672,25 @@ Errors of the invitation are those of §1.15 (`409 concurrency.version-conflict`
 
 **Distribution of the team's task (FR-405, ADR-0029).** `PUT /v1/field/participations/{participationId}/task-distribution` with `assignmentId`, `participationId` (a member other than the leader), `onTask` and `expectedVersion` (the task version): 204. The path participation is the caller's own and leads the team (else 404 `participation.not-found`); the assignment is that team's (else 404 `assignment.not-found`) and accepted (else 422 `assignment.not-accepted`); the member is a current one (else 422 `assignment.assignee-invalid`); a changed task gives 409. A member whose state changes, also when the team gets its task back under ADR-0029 rules 2 and 4, is sent `task-part-assigned` or `task-part-removed` (`field-notification`), and the change is logged as `assignment-distributed`. The roster items carry `taskId`, and the field view shows the accepted team task only to the leader and the members on it.
 
+### 1.23 Incident-Wide Disconnect (v0.15, Sprint 13; accepted by delegation, 2026-12-29)
+
+`POST /v1/incidents/{incidentId}/disconnect` `{ expectedVersion }` (`incidents.killswitch` in the scope of the incident's mode) → `200 IncidentSummary` with `disconnectedAt`. Errors: `404 incident.not-found`, `409 concurrency.version-conflict`, `422 incident.not-open`, `422 incident.already-disconnected`. There is no way back (FR-1008 AC 7). The incident stays `open`, with or without `demobilizing`.
+
+In the same transaction: the change and its `incident-updated` event, one `incident-disconnect` downlink message (ICD-001 §4.2, `requiresAck = true`, empty payload) for every participation that has not ended, and the log entry `incident-disconnected`.
+
+From then on, for this incident:
+
+| What | Answer |
+|---|---|
+| Join (user or simulated) | `422 incident.not-accepting-joins`; `acceptingJoins = false` in the field list (FR-1008 AC 5). |
+| `FieldParticipationView` | `fieldDataAvailable = false`; only `incidentId`, `mode`, and `name` of the incident (§1.21 rule 10), no team, assignment, or invitations. |
+| Subjects and photos without `c2.view` | An empty list; `404 subject.not-found` for a photo. |
+| Team Leader paths (§1.22): roster, join requests, distribution, invitations | `422 incident.disconnected`. |
+| A user's answer to an assignment or an invitation, an outcome, a change to `scanning` | `422 incident.disconnected`. |
+| Check-out, priority events, own participation, C2 reads and commands | Unchanged (FR-1008 AC 3). |
+
+Location collection continues under safety tracking (FR-515).
+
 ## 2. Bus Events
 
 ### 2.1 Envelope, Stream, and Delivery
@@ -831,6 +852,7 @@ Open catalog (ADR-0021 rule 10). `data` fields per type; `changes` is `[{ field,
 | `search-area-changed` | incident | `{ changes }` (radiusM, center) | FR-206 AC 2, FR-207 |
 | `coverage-settings-changed` | incident | `{ changes }` | FR-612 |
 | `search-ended` | incident | `{}` | FR-211 AC 5 |
+| `incident-disconnected` | incident | `{ changes: [] }` | FR-1008 AC 6 |
 | `incident-closed` | incident | `{ outcome, outcomeText? }` | FR-213 AC 3 |
 | `incident-close-overridden` | incident, participation (each unaccounted) | `{ reason, unaccounted: [{ participationId, displayName }] }` | FR-213 AC 3 |
 | `reference-point-added` | reference-point | `{ type, location, isPrimary }` | FR-206 AC 4 |

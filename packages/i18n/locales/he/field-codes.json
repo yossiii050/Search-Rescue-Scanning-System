@@ -163,7 +163,8 @@
       "access-revoked": "כבר אין לך גישה לאירוע הזה.",
       "not-found": "האירוע הזה כבר לא קיים.",
       "not-open": "האירוע הזה סגור.",
-      "not-accepting-joins": "האירוע לא מקבל מחפשים חדשים."
+      "not-accepting-joins": "האירוע לא מקבל מחפשים חדשים.",
+      "disconnected": "החמ״ל ניתק את האירוע"
     },
     "concurrency": {
       "version-conflict": "הסטטוס שלך השתנה בינתיים. נסה שוב."

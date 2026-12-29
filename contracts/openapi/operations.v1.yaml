@@ -889,6 +889,55 @@ paths:
         '422':
           description: '`incident.not-open`: the incident is closed (FR-214 AC 1). `incident.already-demobilizing`.'
           content: *id003
+  /v1/incidents/{incidentId}/disconnect:
+    post:
+      tags:
+        - Lifecycle
+      operationId: disconnectIncident
+      summary: Disconnect the field from the incident
+      description: 'FR-1008: field devices lose access to incident data, new joins are refused, and every non-terminal participant gets `incident-disconnect`. It cannot be undone (ICD-004 section 1.23). Requires `incidents.killswitch`.'
+      parameters:
+        - name: incidentId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/operations.schema.json#/$defs/DisconnectIncidentRequest
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/c2.schema.json#/$defs/IncidentSummary
+        '400':
+          description: 'Malformed body. `reasonCode`: `request.schema-invalid`.'
+          content: *id003
+        '401': *id001
+        '403': *id002
+        '404':
+          description: 'Not found. `reasonCode`: `incident.not-found`.'
+          content: *id003
+        '409':
+          description: '`expectedVersion` differs from the current version. `reasonCode`: `concurrency.version-conflict`; the Problem `data` member carries `VersionConflictData` (ADR-0015 rule 3).'
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - $ref: ../schemas/common.schema.json#/$defs/Problem
+                  - type: object
+                    properties:
+                      data:
+                        $ref: ../schemas/operations.schema.json#/$defs/VersionConflictData
+                        x-classification: Internal
+        '422':
+          description: '`incident.not-open`: the incident is closed (FR-214 AC 1). `incident.already-disconnected`.'
+          content: *id003
   /v1/incidents/{incidentId}/accountability:
     get:
       tags:
