@@ -53,6 +53,7 @@ internal sealed class CoverageDbContext(DbContextOptions<CoverageDbContext> opti
             e.Property(x => x.SearchRadiusM).HasColumnName("search_radius_m");
             e.Property(x => x.OpenedAt).HasColumnName("opened_at");
             e.Property(x => x.ClosedAt).HasColumnName("closed_at");
+            e.Property(x => x.DisconnectedAt).HasColumnName("disconnected_at");
             e.Property(x => x.Version).HasColumnName("version").IsConcurrencyToken(); // a stale writer cannot overwrite a newer version
             e.Property(x => x.SettingsHistory).HasColumnName("settings_history").HasColumnType("jsonb").HasConversion(
                 v => JsonSerializer.Serialize(v, ContractJson.Options),
@@ -68,6 +69,7 @@ internal sealed class CoverageDbContext(DbContextOptions<CoverageDbContext> opti
             e.Property(x => x.TeamId).HasColumnName("team_id");
             e.Property(x => x.TaskId).HasColumnName("task_id");
             e.Property(x => x.IsSimulated).HasColumnName("is_simulated");
+            e.Property(x => x.UserId).HasColumnName("user_id");
             e.Property(x => x.State).HasColumnName("state").HasMaxLength(64);
             e.Property(x => x.EndedAt).HasColumnName("ended_at");
             e.Property(x => x.Version).HasColumnName("version").IsConcurrencyToken();

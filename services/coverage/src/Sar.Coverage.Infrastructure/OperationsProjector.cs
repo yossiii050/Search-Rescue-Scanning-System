@@ -107,6 +107,7 @@ internal sealed partial class OperationsProjector(CoverageDbContext db, IOptions
         row.SettingsHistory = EngineMapping.HistoryOf(data);
         row.OpenedAt = data.OpenedAt;
         row.ClosedAt = data.ClosedAt;
+        row.DisconnectedAt = data.Incident.DisconnectedAt;
         row.Version = data.Incident.Version;
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         if (searchAreaChanged)
@@ -150,6 +151,7 @@ internal sealed partial class OperationsProjector(CoverageDbContext db, IOptions
         row.TeamId = data.TeamId;
         row.TaskId = data.TaskId;
         row.IsSimulated = data.IsSimulated;
+        row.UserId = data.UserId;
         row.State = data.State;
         row.CollectionWindows = [.. data.CollectionWindows];
         row.EndedAt = data.EndedAt;
