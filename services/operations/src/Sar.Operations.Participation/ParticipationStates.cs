@@ -53,6 +53,6 @@ internal static class ParticipationStates
     /// <summary>Every state code, for the table test.</summary>
     public static readonly string[] All = [PendingApproval, AwaitingTeam, Joined, Scanning, Paused, CheckedOut, Removed, Rejected];
 
-    /// <summary>Location collection is allowed while scanning (FR-515; safety tracking is added later).</summary>
+    /// <summary>Location collection is allowed while scanning (FR-515; safety tracking: SafetyTracking).</summary>
     public static bool CollectsLocation(string state) => string.Equals(state, Scanning, StringComparison.Ordinal);
 }

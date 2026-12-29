@@ -94,10 +94,18 @@ public static class ReportScreening
             : TelemetryReasonCodes.ReportOutsideCollectionWindow;
     }
 
-    /// <summary>The collection mode of the downlink (ICD-001 section 4.1): <c>scanning</c> while the participant scans, otherwise <c>stop</c> (safety tracking arrives with the demobilizing states).</summary>
+    /// <summary>
+    /// The collection mode of the downlink (ICD-001 section 4.1): <c>safety</c> while a safety window is open (FR-515), otherwise <c>scanning</c>
+    /// while the participant scans, otherwise <c>stop</c>.
+    /// </summary>
     public static string CollectionMode(ParticipationReadModel participation)
     {
         ArgumentNullException.ThrowIfNull(participation);
+        if (participation.EndedAt is null && participation.CollectionWindows is [.., { To: null, Kind: "safety" }])
+        {
+            return "safety";
+        }
+
         return string.Equals(participation.State, "scanning", StringComparison.Ordinal) ? "scanning" : "stop";
     }
 }

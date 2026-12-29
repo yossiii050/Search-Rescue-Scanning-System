@@ -423,6 +423,11 @@ internal sealed class TeamService(ParticipationDbContext db, IIncidentDirectory 
         var teams = new List<TeamRecord>();
         participation.State = ParticipationStates.AwaitingTeam; // FR-305 AC 3, and at once into the leader's team (AC 4)
         await JoinAsync(participation, team.Id, actor, now, teams, cancellationToken).ConfigureAwait(false);
+        if (SafetyTracking.Applies(await incidents.FindAsync(participation.IncidentId, cancellationToken).ConfigureAwait(false)))
+        {
+            SafetyTracking.Open(participation, now); // admitted during safety tracking
+        }
+
         await QueueTeamChangedAsync(participation, null, team.Id, cancellationToken).ConfigureAwait(false);
         var approved = Draft(participation.IncidentId, actor, LogEntryTypes.ParticipationApproved, [new LogRef { Kind = "participation", Id = participation.Id }], LogEntryDraft.EmptyData);
         var moved = Draft(participation.IncidentId, actor, LogEntryTypes.ParticipationTeamChanged, [new LogRef { Kind = "participation", Id = participation.Id }, TeamRef(team.Id)], LogEntryDraft.ChangesData(("teamId", (Guid?)null, (Guid?)team.Id)));

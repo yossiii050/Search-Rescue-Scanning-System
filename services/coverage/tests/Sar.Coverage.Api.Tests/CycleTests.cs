@@ -110,6 +110,19 @@ public sealed class CycleTests(InfrastructureFixture infra)
     // ---- AC 3: contracts ----
 
     [Fact]
+    public void A_safety_tracking_window_does_not_count_as_coverage()
+    {
+        var row = new ParticipationRow
+        {
+            CollectionWindows = [Window(T0, T0.AddHours(1)), new CollectionWindow { From = T0.AddHours(1), Kind = "safety" }],
+        };
+
+        var window = Assert.Single(EngineMapping.Windows(row)); // FR-515 AC 2
+
+        Assert.Equal(T0.AddHours(1), window.To);
+    }
+
+    [Fact]
     public async Task The_cycle_publishes_items_statistics_and_gaps_that_validate_against_the_contracts()
     {
         await using var factory = await CoverageFactory.CreateAsync(infra);

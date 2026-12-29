@@ -32,8 +32,9 @@ internal static class EngineMapping
             ? incident.SettingsHistory.Select(ToEngine)
             : [new EngineSettingsEntry(incident.OpenedAt, InitialDefaults)]);
 
+    /// <summary>The windows that count as coverage: a safety-tracking window does not (FR-515 AC 2).</summary>
     public static IReadOnlyList<EngineCollectionWindow> Windows(ParticipationRow participation) =>
-        [.. participation.CollectionWindows.Select(w => new EngineCollectionWindow(w.From, w.To))];
+        [.. participation.CollectionWindows.Where(w => w.Kind != "safety").Select(w => new EngineCollectionWindow(w.From, w.To))];
 
     /// <summary>
     /// The attribution of a participation at a time (ADR-0024 rule 17): the team and task of the latest history entry at or before the time, and the sweep

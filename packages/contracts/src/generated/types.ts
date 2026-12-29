@@ -2116,6 +2116,10 @@ export interface IncidentUpdatedData {
 export interface CollectionWindow {
   from: Time;
   to?: Time;
+  /**
+   * Why collection was allowed: `scanning` or `safety` (safety tracking, not counted as coverage). Absent means `scanning`.
+   */
+  kind?: string;
 }
 /**
  * `data` of `sar.operations.participation-upserted.v1` (ICD-004 section 2.3). Self-contained: the full current state of the participation with its version.

@@ -1105,6 +1105,13 @@ namespace Sar.Contracts;
         [JsonConverter(typeof(ContractTimeConverter))]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public DateTimeOffset? To { get; init; }
+
+        /// <summary>
+        /// Why collection was allowed: `scanning` or `safety` (safety tracking, not counted as coverage). Absent means `scanning`.
+        /// </summary>
+        [JsonPropertyName("kind")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Kind { get; init; }
     }
 
     public sealed partial record CommStatusChangedData

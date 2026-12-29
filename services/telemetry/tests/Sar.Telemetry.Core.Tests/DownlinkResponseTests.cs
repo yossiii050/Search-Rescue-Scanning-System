@@ -61,4 +61,20 @@ public sealed class DownlinkResponseTests
         Assert.Equal(expected.Order(), config.EnumerateObject().Select(p => p.Name).Order());
         Assert.All(expected, key => Assert.Equal(JsonValueKind.Number, config.GetProperty(key).ValueKind));
     }
+
+    // FR-515, ICD-001 section 4.1: an open safety window means `safety` in every admitted state; a closed one or an ended participation does not.
+    [Theory]
+    [InlineData("joined", true, false, "safety")]
+    [InlineData("paused", true, false, "safety")]
+    [InlineData("scanning", true, false, "safety")]
+    [InlineData("joined", false, false, "stop")]
+    [InlineData("checked-out", true, true, "stop")]
+    public void Collection_mode_follows_an_open_safety_window(string state, bool open, bool ended, string expected)
+    {
+        var now = new DateTimeOffset(2026, 12, 29, 8, 0, 0, TimeSpan.Zero);
+        var window = new CollectionWindow { From = now, To = open ? null : now.AddMinutes(1), Kind = "safety" };
+        var participation = Participation(Guid.NewGuid(), state) with { CollectionWindows = [window], EndedAt = ended ? now.AddMinutes(1) : null };
+
+        Assert.Equal(expected, ReportScreening.CollectionMode(participation));
+    }
 }

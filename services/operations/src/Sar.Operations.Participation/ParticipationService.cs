@@ -303,7 +303,8 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
         }
 
         // FR-214 AC 1: a closed incident is read-only.
-        if (await incidents.FindAsync(record.IncidentId, cancellationToken).ConfigureAwait(false) is not { State: "open" })
+        var incident = await incidents.FindAsync(record.IncidentId, cancellationToken).ConfigureAwait(false);
+        if (incident is not { State: "open" })
         {
             return ParticipationResult.Rejected(422, IncidentReasonCodes.NotOpen);
         }
@@ -325,20 +326,27 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
         }
 
         var now = Truncate(time.GetUtcNow());
-        var wasCollecting = ParticipationStates.CollectsLocation(record.State);
-        var willCollect = ParticipationStates.CollectsLocation(request.TargetState);
-        var windows = record.CollectionWindows.ToList();
-        if (!wasCollecting && willCollect)
+        var previousState = record.State;
+        if (SafetyTracking.Applies(incident) && SafetyTracking.Covers(request.TargetState))
         {
-            windows.Add(new CollectionWindow { From = now }); // FR-515: a window opens when scanning starts
+            SafetyTracking.Open(record, now); // FR-515 AC 2: a pause does not stop safety tracking
         }
-        else if (wasCollecting && !willCollect && windows.Count > 0 && windows[^1].To is null)
+        else
         {
-            windows[^1] = new CollectionWindow { From = windows[^1].From, To = now };
+            var windows = record.CollectionWindows.ToList();
+            var isOpen = windows.Count > 0 && windows[^1].To is null;
+            if (ParticipationStates.CollectsLocation(request.TargetState) && !isOpen)
+            {
+                windows.Add(new CollectionWindow { From = now }); // FR-515: a window opens when scanning starts
+            }
+            else if (!ParticipationStates.CollectsLocation(request.TargetState) && isOpen)
+            {
+                windows[^1] = windows[^1] with { To = now };
+            }
+
+            record.CollectionWindows = windows;
         }
 
-        var previousState = record.State;
-        record.CollectionWindows = windows;
         record.State = request.TargetState;
         record.StateChangedAt = now;
         record.ChangedBy = changedBy;
@@ -480,7 +488,8 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
             return ParticipationResult.VersionConflict(Conflict(record)); // FR-709
         }
 
-        if (await incidents.FindAsync(record.IncidentId, cancellationToken).ConfigureAwait(false) is not { State: "open" })
+        var incident = await incidents.FindAsync(record.IncidentId, cancellationToken).ConfigureAwait(false);
+        if (incident is not { State: "open" })
         {
             return ParticipationResult.Rejected(422, IncidentReasonCodes.NotOpen);
         }
@@ -496,6 +505,11 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
         {
             db.ChangeTracker.Clear();
             return ParticipationResult.Rejected(422, rejection);
+        }
+
+        if (SafetyTracking.Applies(incident) && SafetyTracking.Covers(record.State))
+        {
+            SafetyTracking.Open(record, now); // admitted during safety tracking
         }
 
         record.StateChangedAt = now;
