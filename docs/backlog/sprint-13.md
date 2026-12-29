@@ -39,7 +39,7 @@ As Sprint 12 (§2 there). An ADR or a contract or ICD revision is committed as "
 - AC: 1. The outbox relay and the consumers wait at most 10 s (plus jitter) between retries, so publishing resumes well inside 30 s of the bus returning. 2. A test fails if the worst-case wait no longer fits.
 
 **S13-02: Incident-wide disconnect** (FR-1008 AC 1, 3, 5, 6; FR-301 AC 2). `contracts`, `docs/icd`, `services/operations`.
-- AC: 1. A caller with `incidents.killswitch` disconnects an open incident once; the action is logged. 2. Every non-terminal participant gets `incident-disconnect` in their downlink queue. 3. New joins are refused and the field list says so. 4. Without `c2.view`, no subject data, search area, team, assignment, roster, or team command is served for that incident. 5. C2 reads and check-out are unchanged.
+- AC: 1. A caller with `incidents.killswitch` disconnects an open incident once; the action is logged. 2. Every non-terminal participant gets `incident-disconnect` in their downlink queue. 3. New joins are refused and the field list says so. 4. Without `c2.view`, no subject data, search area, team, assignment, roster, or team command is served for that incident. 5. C2 reads, check-out, the participant's own state, and priority events such as SOS keep working (FR-1008 AC 3). 6. A device that was offline finds the message first in its queue and its buffered reports still upload (FR-1012).
 
 **S13-03: Safety tracking** (FR-515, FR-211 AC 4, FR-1008 AC 4). `contracts`, `services/operations`, `services/telemetry`, `services/coverage`.
 - AC: the AC of FR-515 for Demobilizing and after a disconnect; reports of a safety window are accepted and shown, and add no coverage.
@@ -54,7 +54,7 @@ As Sprint 12 (§2 there). An ADR or a contract or ICD revision is committed as "
 - AC: the AC of FR-706, with coverage marked as an estimate (FR-610).
 
 **S13-07: End-to-end scenario and runbook.** `tests/e2e`, `docs/runbooks`.
-- AC: 1. A nightly scenario covers S13-02 to S13-04 on Compose. 2. A one-page runbook.
+- AC: 1. A nightly scenario covers S13-02 to S13-04 on Compose, and records the time from the disconnect to the message on the device against NFR-103. 2. A one-page runbook.
 
 *Cut line.*
 
@@ -64,4 +64,6 @@ As Sprint 12 (§2 there). An ADR or a contract or ICD revision is committed as "
 
 Field chat, findings, a native mobile app, and everything that needs the Product Owner's devices (sprint-11 §6).
 
-**Next (Sprint 14, to be planned after this one):** the searcher's map, with the task area and own coverage on the device (FR-406, FR-613).
+**Open after this sprint:** the `user-blocked` purge message is not produced; a block still reaches a phone as a refused request (OQ-214 stays partly open).
+
+**Next:** Sprint 14 is a UI and UX upgrade of the C2 and the field app (animation, user experience, colour), by the Product Owner's request of 2026-12-29. The searcher's map (the task area and own coverage on the device, FR-406, FR-613) follows in Sprint 15.

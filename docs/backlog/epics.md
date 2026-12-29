@@ -58,7 +58,8 @@ Follows the planned order in the project instructions: map with mock data → te
 | 11 | **Team Leader commands from the field:** own-team capabilities, answering assignments, team roster, approving join requests, task distribution. Done 2026-12-26. Plan: `sprint-11.md`, ADR-0028, ADR-0029 | E8, E9, E12 |
 | 12 | **The searcher's mission on the phone:** subject profile with visibility by participation state, task outcome, team invitations, sign-out, battery reporting. Plan: `sprint-12.md` | E7, E8, E9, E12, E13 |
 | 13 | **Command's safety controls:** incident-wide disconnect, safety tracking, purge signal on removal, commander summary. Plan: `sprint-13.md` | E5, E7, E13 |
-| 14+ | **Field leftovers:** the task area and own coverage on the device (FR-406, FR-613), the remaining Sprint 7 field leftovers (OQ-054 phone, OQ-058, OQ-059, OQ-061 ICD text); **React Native field app** (ADR-0010) after S1-13: background location, reference-device NFR tests (NFR-501, NFR-502); then end-to-end flow (vision §10.2), verification campaigns, early extensions | E8, E9, E12, E13, E14, E15, E16 |
+| 14 | **UI and UX upgrade** of the C2 and the field app: animation, user experience, colour (Product Owner request, 2026-12-29) | E1, E12, E14 |
+| 15+ | **Field leftovers:** the task area and own coverage on the device (FR-406, FR-613), the remaining Sprint 7 field leftovers (OQ-054 phone, OQ-058, OQ-059, OQ-061 ICD text); **React Native field app** (ADR-0010) after S1-13: background location, reference-device NFR tests (NFR-501, NFR-502); then end-to-end flow (vision §10.2), verification campaigns, early extensions | E8, E9, E12, E13, E14, E15, E16 |
  
 The roadmap is a proposal; order after Sprint 2 may change by Product Owner decision.
  
