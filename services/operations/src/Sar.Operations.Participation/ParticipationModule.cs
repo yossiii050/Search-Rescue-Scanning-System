@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Sar.Messaging.Outbox;
+using Sar.Operations.Incident.Contracts;
 using Sar.Operations.Kernel;
 using Sar.Operations.Participation.Contracts;
 
@@ -23,6 +24,8 @@ public static class ParticipationModule
         services.AddScoped<ITeamDirectory>(sp => sp.GetRequiredService<TeamService>());
         services.AddScoped<ITeamSnapshotSource>(sp => sp.GetRequiredService<TeamService>());
         services.AddScoped<IParticipationAccountability, ParticipationAccountability>();
+        services.AddScoped<IIncidentEndSearchHook, SafetyTrackingHook>();
+        services.AddScoped<IIncidentDisconnectHook, SafetyTrackingHook>();
         services.AddScoped<IParticipationCounts>(sp => sp.GetRequiredService<ParticipationService>());
         services.AddSingleton<IDatabaseMigration, ParticipationMigration>();
         services.AddOutboxRelay<ParticipationDbContext>();

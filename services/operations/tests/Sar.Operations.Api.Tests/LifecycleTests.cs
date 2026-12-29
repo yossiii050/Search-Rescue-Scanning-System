@@ -80,8 +80,9 @@ public sealed class LifecycleTests(InfrastructureFixture infra)
         Assert.Equal(HttpStatusCode.UnprocessableEntity, join.StatusCode);
         Assert.Equal("incident.not-accepting-joins", await ReasonOf(join));
 
-        // Telemetry is unaffected: a participation that has not checked out keeps working (FR-211 AC 4).
-        using var scanning = await simulator.PostAsync(new Uri($"/v1/participations/{searcher.ParticipationId}/state", UriKind.Relative), Body($$"""{"targetState":"scanning","expectedVersion":{{searcher.Version}}}"""));
+        // Telemetry is unaffected: a participation that has not checked out keeps working (FR-211 AC 4). Its version moved by one:
+        // the end of the search opened its safety-tracking window (FR-515).
+        using var scanning = await simulator.PostAsync(new Uri($"/v1/participations/{searcher.ParticipationId}/state", UriKind.Relative), Body($$"""{"targetState":"scanning","expectedVersion":{{searcher.Version + 1}}}"""));
         Assert.Equal(HttpStatusCode.OK, scanning.StatusCode);
         Assert.Equal(1, await ScalarAsync(factory, "SELECT count(*) FROM incident.outbox WHERE payload LIKE '%\"searchEndedAt\"%'"));
     }

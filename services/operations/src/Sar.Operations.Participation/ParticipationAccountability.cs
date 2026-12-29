@@ -49,7 +49,7 @@ internal sealed class ParticipationAccountability(ParticipationDbContext db, IEv
             if (row.CollectionWindows.Count > 0 && row.CollectionWindows[^1].To is null)
             {
                 var windows = row.CollectionWindows.ToList();
-                windows[^1] = new CollectionWindow { From = windows[^1].From, To = closedAt };
+                windows[^1] = windows[^1] with { To = closedAt };
                 row.CollectionWindows = windows;
             }
 

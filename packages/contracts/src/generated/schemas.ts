@@ -4086,6 +4086,11 @@ export const schemas: object[] = [
           "to": {
             "$ref": "common.schema.json#/$defs/Time",
             "x-classification": "Internal"
+          },
+          "kind": {
+            "type": "string",
+            "x-classification": "Internal",
+            "description": "Why collection was allowed: `scanning` or `safety` (safety tracking, not counted as coverage). Absent means `scanning`."
           }
         }
       },

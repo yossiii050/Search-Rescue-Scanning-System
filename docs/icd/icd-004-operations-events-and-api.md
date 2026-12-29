@@ -29,7 +29,7 @@ This ICD resolves **DD-4a**: the `sar.operations.*` events that `telemetry` and 
 | 0.12 | 2026-12-26 | Sprint 12 (accepted by delegation): `FieldRosterMember.assignment` (§1.22; FR-408). Additive. |
 | 0.13 | 2026-12-27 | Sprint 12 (accepted by delegation): the Team Leader's invitable participants and invitations (§1.22; FR-310); an invitation records the inviting leader, who alone is told of a decline (§1.20). Additive. |
 | 0.14 | 2026-12-27 | Accepted by delegation: the roster's `batteryCritical` also follows an open alert that no newer report contradicts (§1.22; FR-316, OQ-212); the `battery-critical` alert keeps the device time of its event in `data` (§1.18). Additive. |
-| 0.15 | 2026-12-29 | Sprint 13 (all changes additive, accepted by delegation): the incident-wide disconnect (§1.23; FR-1008), `IncidentSummary.disconnectedAt`, reason codes `incident.already-disconnected` and `incident.disconnected`, log type `incident-disconnected`. |
+| 0.15 | 2026-12-29 | Sprint 13 (all changes additive, accepted by delegation): the incident-wide disconnect (§1.23; FR-1008), safety tracking with the optional `CollectionWindow.kind` (FR-515), `IncidentSummary.disconnectedAt`, reason codes `incident.already-disconnected` and `incident.disconnected`, log type `incident-disconnected`. |
 
 Common conventions (time, coordinates, catalogs, errors, classification) follow the ICD README. Req. column rule: a field that is not marked optional is required.
 
@@ -690,7 +690,7 @@ From then on, for this incident:
 | Alert copies to a Team Leader (downlink `alert`) | Not produced. |
 | Check-out, priority events, own participation, C2 reads and commands | Unchanged (FR-1008 AC 3). |
 
-Location collection continues under safety tracking (FR-515).
+**Safety tracking (FR-515, FR-211 AC 4).** The end of the search and the disconnect start it, in their own transaction: for every participation in `awaiting-team`, `joined`, `scanning`, or `paused`, an open `scanning` window is closed and a window of `kind = safety` is opened (`participation-upserted`). One that is admitted later gets it at admission. A change of state keeps it open; check-out, release, removal, and incident closure close it. `telemetry` answers `collection.mode = safety` while it is open and accepts reports inside it; `coverage` does not count it. `pending-approval` participations are not tracked (OQ-219).
 
 ## 2. Bus Events
 
@@ -755,7 +755,7 @@ Published on every change to a participation. Consumers: `telemetry` (participat
 | `accountedFor` | `{ by, at }` | Optional | Int | v0.5. The note stays in `operations` (log and API). |
 | `appointments` | string[] | Optional | Int | v0.6 (§1.5). |
 | `isSimulated` | boolean | Yes | Int | |
-| `collectionWindows` | array of `{ from, to? }` | Yes | Int | All periods, in ascending order, in which location collection was allowed (FR-515): Scanning in Sprint 2; safety tracking added later. An open window has no `to`. Empty when collection was never allowed. |
+| `collectionWindows` | array of `{ from, to?, kind? }` | Yes | Int | All periods, in ascending order, in which location collection was allowed (FR-515): Scanning in Sprint 2; safety tracking (`kind = safety`, §1.23; absent `kind` means `scanning`). An open window has no `to`. Empty when collection was never allowed. |
 | `endedAt` | time | Optional | Int | Time of check-out, removal, or block (FR-516). Reports with `deviceTime` after it are rejected. |
 | `endReason` | string | Optional | Int | Why the participation ended: `checked-out`, `incident-closed` (open catalog; later `removed`, `blocked`). Added in v0.4. v0.5 adds `released`, `removed`, `rejected`. |
 | `createdBy` | string | Optional | Int | Actor identifier of the creator (§1.13, OQ-034). Added in v0.4. |
@@ -839,7 +839,7 @@ Telemetry settings changes; wiring `tl-qualification-revoked` to identity events
 |---|---|---|
 | ICD4-OP-1 | `collectionWindows` grows with every Scanning/Paused toggle; size is bounded in practice but not by contract. | Measure in Sprint 2 simulator runs; if needed, add a compaction rule (additive) in a later revision. |
 | ICD4-OP-2 | Default search-area radius value. | Deployment configuration; initial value set in `operations` configuration (documented in its README) until the field-statistics question (SRS OQ-S6) gives a basis. Exposed by `GET /v1/catalogs` since v0.4. |
-| ICD4-OP-3 | `collectionWindows` has no kind. Until safety tracking exists every window is a Scanning window, which `coverage` counts (ADR-0018 rule 2). | Add an optional `kind` (`scanning`, `safety`) to the window object (additive) in the revision that introduces safety tracking (FR-515); absent means `scanning`. |
+| ICD4-OP-3 | `collectionWindows` had no kind. | Resolved in v0.15 (§1.23): the optional `kind`. |
 | ICD4-OP-4 | Correcting a mistaken subject resolution (§1.10). | v0.4 allows only a log correction; an "unresolve" command is added if the review asks for it. |
 
 ## 6. Log Entry Types (v0.4)
