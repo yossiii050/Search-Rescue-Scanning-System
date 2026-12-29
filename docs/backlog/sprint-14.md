@@ -50,3 +50,15 @@ As Sprint 13 (§2 there). A change to a design document is committed as "Accepte
 ## 4. Out of Scope
 
 New functions, contract changes, the map's base data, and everything that needs the Product Owner's devices. The searcher's map (FR-406, FR-613) is Sprint 15.
+
+## 5. Result (2026-12-29)
+
+| Task | Result |
+|---|---|
+| S14-01 | Done. Before screenshots; five status tones with an icon each (ui-direction §2.6, field-web-direction), shown as state badges in the participant, team, task, assignment, accountability, and incident views of the C2. |
+| S14-02 | Done. Stat tiles for participants, lost contact, and open alerts (a tile with a problem stands out and opens its view); coverage bars with the estimate marking. The commander's figures are now first in the overview, and the empty chat dock starts collapsed (ui-direction §3.5). |
+| S14-03 | Partly. List rows, notices, toasts, and the accepted-command message enter with the duration tokens; panels and sheets already moved. Toasts, notices, and rows leave at once: an exit animation is not built. The critical takeover is unchanged. Reduced motion stops everything, repeating animations included. |
+| S14-04 | Done for submit and confirm buttons: they show a spinner and stay disabled. An accepted command of the C2 is announced; a refused one is shown in place as before. Field answers, reports, and invitations show the spinner on the pressed button. The lists checked already say what they wait for. |
+| S14-05 | Done. The status strip is one row at 393 px, scanning is a filled chip, and toasts no longer cover the strip. The browser tests, touch targets included, pass. |
+| S14-06 | Done. After screenshots. The base map is blank in them: the map tile hosts are not reachable from the build session. |
+| S14-07 | Not done (below the cut line). |
