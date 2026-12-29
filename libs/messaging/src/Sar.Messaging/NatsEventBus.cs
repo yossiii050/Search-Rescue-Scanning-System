@@ -16,6 +16,9 @@ namespace Sar.Messaging;
 /// </summary>
 public sealed partial class NatsEventBus : IEventBus, IAsyncDisposable
 {
+    /// <summary>Longest wait before a stopped consumer starts again: consumers resume well within 30 s of the bus returning (NFR-801).</summary>
+    public static readonly TimeSpan MaxConsumerRestartBackoff = TimeSpan.FromSeconds(10);
+
     private const string MsgIdHeader = "Nats-Msg-Id";
     private const string TraceParentHeader = "traceparent";
 
@@ -107,7 +110,7 @@ public sealed partial class NatsEventBus : IEventBus, IAsyncDisposable
             }
             catch (Exception error)
             {
-                backoff = backoff == TimeSpan.Zero ? TimeSpan.FromSeconds(1) : TimeSpan.FromTicks(Math.Min(backoff.Ticks * 2, TimeSpan.FromSeconds(30).Ticks));
+                backoff = backoff == TimeSpan.Zero ? TimeSpan.FromSeconds(1) : TimeSpan.FromTicks(Math.Min(backoff.Ticks * 2, MaxConsumerRestartBackoff.Ticks));
                 LogConsumerFailed(error, options.Durable, backoff);
                 await Task.Delay(backoff, cancellationToken).ConfigureAwait(false);
             }
