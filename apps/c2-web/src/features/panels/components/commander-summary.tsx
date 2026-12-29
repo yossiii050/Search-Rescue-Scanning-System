@@ -2,6 +2,9 @@ import { useTranslation } from 'react-i18next';
 import { codeLabel } from '../../../shared/lib/code-label';
 import { formatCount, formatPercent } from '../../../shared/lib/format';
 import {
+  selectCoverageItems,
+  selectCoverageStats,
+  selectCoverageStreamStatus,
   selectOpenCriticalAlerts,
   selectOpenWarnings,
   selectParticipantIds,
@@ -13,6 +16,7 @@ import {
   selectTasks,
   useIncidentSelector,
 } from '../../incident-state';
+import { deriveCoverageView } from '../model/coverage-view';
 import { countByState, unresolvedLabels } from '../model/commander-summary';
 import styles from './coverage-summary.module.css';
 
@@ -32,6 +36,14 @@ export function CommanderSummary() {
   const taskIds = useIncidentSelector(selectTaskIds);
   const tasks = useIncidentSelector(selectTasks);
   const taskCoverage = useIncidentSelector(selectTaskCoverageById);
+  const coverage = deriveCoverageView(
+    useIncidentSelector(selectCoverageStreamStatus),
+    useIncidentSelector(selectCoverageItems),
+    useIncidentSelector(selectCoverageStats),
+  );
+  // Coverage that is loading, failed, or not served is unknown, not absent: say so instead of a figure per task (FR-610).
+  const coverageNotice =
+    coverage.kind === 'notice' && coverage.notice !== 'empty' ? coverage.notice : undefined;
 
   const states = countByState(participantIds, participants);
   const unresolved = unresolvedLabels(subjectIds, subjects);
@@ -86,6 +98,8 @@ export function CommanderSummary() {
       <h3 className={styles.subtitle}>{t('panels:commander.taskCoverage')}</h3>
       {listed.length === 0 ? (
         <p className={styles.notice}>{t('panels:commander.noTasks')}</p>
+      ) : coverageNotice ? (
+        <p className={styles.notice}>{t(`panels:coverage.${coverageNotice}`)}</p>
       ) : (
         <dl className={styles.metrics}>
           {listed.map((task) => {

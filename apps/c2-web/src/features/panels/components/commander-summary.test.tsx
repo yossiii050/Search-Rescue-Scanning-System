@@ -1,9 +1,16 @@
 import { act, screen, within } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
+import type { Alert, IncidentTask, Subject } from '@sar/contracts';
+import { createStore } from 'zustand/vanilla';
 import { createControllableFeed, flush } from '../../../test/controllable-feed';
 import { baseFixture, INCIDENT_ID } from '../../../test/fixture-builders';
+import { createStaticIncidentStore } from '../../../test/static-incident-store';
 import { renderWithLocale } from '../../../test/render-with-locale';
-import { createIncidentStore, IncidentStoreProvider } from '../../incident-state';
+import {
+  createIncidentStore,
+  IncidentStoreProvider,
+  type IncidentState,
+} from '../../incident-state';
 import { countByState } from '../model/commander-summary';
 import { CommanderSummary } from './commander-summary';
 
@@ -73,4 +80,66 @@ describe('CommanderSummary (FR-706)', () => {
       expect(criticalValue()).toHaveTextContent('1');
     },
   );
+
+  const RESOLVED = 'b1000000-0000-4000-8000-000000000001';
+  const MISSING = 'b1000000-0000-4000-8000-000000000002';
+  const TASK = 't1000000-0000-4000-8000-000000000001';
+
+  function mountSummary(coverageStatus: 'live' | 'failed') {
+    const base = createStaticIncidentStore('exercise', INCIDENT_ID);
+    const state = {
+      ...base.store.getState(),
+      subjects: {
+        [RESOLVED]: { displayLabel: 'Avi', resolution: { outcome: 'found-alive' } } as Subject,
+        [MISSING]: { displayLabel: 'Dana' } as Subject,
+      },
+      subjectIds: [RESOLVED, MISSING],
+      tasks: { [TASK]: { taskId: TASK, name: 'Ridge', state: 'in-progress' } as IncidentTask },
+      taskIds: [TASK],
+      alerts: { w: { alertId: 'w', level: 'warning', state: 'open' } as Alert },
+      alertIds: ['w'],
+      coverage: {
+        items: {},
+        stats: {
+          searchArea: { coveredPct: 10, lowAccuracySharePct: 0 },
+          tasks: [{ taskId: TASK, coveredPct: 40, lowAccuracySharePct: 0 }],
+          isEstimate: true as const,
+        },
+      },
+      streams: {
+        ...base.store.getState().streams,
+        coverage: { status: coverageStatus, lastSeq: undefined },
+      },
+    };
+    renderWithLocale(
+      <IncidentStoreProvider
+        incidentStore={{ ...base, store: createStore<IncidentState>(() => state) }}
+      >
+        <CommanderSummary />
+      </IncidentStoreProvider>,
+      { lang: 'en' },
+    );
+    return screen.getByRole('region', { name: 'Commander summary' });
+  }
+
+  test('counts warnings, lists only unresolved subjects, and marks task coverage as an estimate', () => {
+    // `live` with no items is the empty state: the task figure of the statistics still shows.
+    const region = mountSummary('live');
+
+    const terms = within(region).getAllByRole('term');
+    const definitions = within(region).getAllByRole('definition');
+    const warnings = definitions[terms.findIndex((x) => x.textContent === 'Warnings')];
+    expect(warnings).toHaveTextContent('1');
+    expect(within(region).getByText('Dana')).toBeInTheDocument();
+    expect(within(region).queryByText('Avi')).not.toBeInTheDocument();
+    expect(definitions.at(-1)).toHaveTextContent('40.0%');
+    expect(definitions.at(-1)).toHaveTextContent('(estimate)');
+  });
+
+  test('does not state a task figure when coverage could not be loaded', () => {
+    const region = mountSummary('failed');
+
+    expect(within(region).getByText('Coverage could not be loaded.')).toBeInTheDocument();
+    expect(region.textContent).not.toMatch(/%|No coverage yet/);
+  });
 });
