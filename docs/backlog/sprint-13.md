@@ -67,3 +67,19 @@ Field chat, findings, a native mobile app, and everything that needs the Product
 **Open after this sprint:** the `user-blocked` purge message is not produced; a block still reaches a phone as a refused request (OQ-214 stays partly open).
 
 **Next:** Sprint 14 is a UI and UX upgrade of the C2 and the field app (animation, user experience, colour), by the Product Owner's request of 2026-12-29. The searcher's map (the task area and own coverage on the device, FR-406, FR-613) follows in Sprint 15.
+
+## 6. Result
+
+| Task | Result |
+|---|---|
+| S13-01 | Merged (#436). The relay and the consumers back off at most 10 s. |
+| S13-02 | Merged (#437). `POST /v1/incidents/{incidentId}/disconnect`, ICD-004 §1.23. |
+| S13-03 | Safety tracking: `CollectionWindow.kind`, `collection.mode = safety`, no coverage (ICD4-OP-3 resolved). |
+| S13-04 | `participation-removed` on removal. |
+| S13-05 | Disconnect control and the disconnected bar in the C2. |
+| S13-06 | Commander summary in **Overview**. It has no findings: the findings module is not built (FR-706 "when findings exist"). |
+| S13-07 | `tests/e2e/src/sprint13.test.mjs` (nightly) and [sprint-13-demo.md](../runbooks/sprint-13-demo.md). The disconnect-to-device time is printed by the nightly run. |
+
+S13-08 (cut line) was not done: blocked participants are not yet on the accountability list (FR-113 AC 4).
+
+Left open: OQ-216 to OQ-219, and the `user-blocked` part of OQ-214. A join or approval that runs at the same moment as the disconnect or the end of the search can be refused with 409 and must be retried.
