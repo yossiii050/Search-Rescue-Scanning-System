@@ -73,3 +73,15 @@ As Sprint 12 (§2 there). An ADR or a contract or ICD revision is committed as "
 ## 5. Out of scope
 
 Team coverage on the device, coverage gaps on the device, offline map tiles, and everything that needs the Product Owner's devices.
+
+## 6. Result
+
+| Task | Result |
+|---|---|
+| S15-01 | `GET /v1/field/participations/{participationId}/coverage` in `coverage.v1.yaml`, ICD-002 v0.9 §4.3, OQ-220. |
+| S15-02 | `coverage` keeps the participation's owner and the incident's disconnect time (migration `FieldOwnCoverage`) and serves only the owner. |
+| S15-03 | Edge route `field-own-coverage`. |
+| S15-04 | The field map draws the coverage under the track and labels it **My coverage (estimate)**. Screenshots in [s15](../design/screenshots/s15/). |
+| S15-05 | `tests/e2e/src/sprint15.test.mjs` (nightly) and [sprint-15-demo.md](../runbooks/sprint-15-demo.md). |
+
+Not measured or not done: the demo on a real phone; how long the coverage takes to reach the phone on a real network. A participation that `coverage` has not seen changed since this sprint answers `404` until its next change. Team coverage and gaps on the device stay out (§5); FR-406 and FR-613 ask for the searcher's own.
