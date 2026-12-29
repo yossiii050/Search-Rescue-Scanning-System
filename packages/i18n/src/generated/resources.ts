@@ -1276,7 +1276,7 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         },
         "gps": {
           "settling": "Settling",
-          "value": "±{{m}} m",
+          "value": "±{{m}} m",
           "none": "No fix"
         },
         "link": {
@@ -3347,7 +3347,7 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         },
         "gps": {
           "settling": "מתייצב",
-          "value": "‎±{{m}} m",
+          "value": "‎±{{m}} m",
           "none": "אין קליטה"
         },
         "link": {

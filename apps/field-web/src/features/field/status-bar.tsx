@@ -60,7 +60,9 @@ export function FieldStatusBar() {
   return (
     <div className={styles.bar}>
       <StatusChip
-        className={styles.chip}
+        className={
+          collection.state === 'scanning' ? `${styles.chip} ${styles.scanning}` : styles.chip
+        }
         label={t('field-ui:field.chips.collection')}
         value={t(fieldCodeKey('collectionState', collection.state))}
         tone={COLLECTION_TONE[collection.state] ?? 'neutral'}

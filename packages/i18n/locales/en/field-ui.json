@@ -56,7 +56,7 @@
     },
     "gps": {
       "settling": "Settling",
-      "value": "±{{m}} m",
+      "value": "±{{m}} m",
       "none": "No fix"
     },
     "link": {

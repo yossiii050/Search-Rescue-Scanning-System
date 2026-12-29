@@ -25,10 +25,26 @@
   clip-path: polygon(0 0, 100% 0, 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
 }
 
+/* One row at 393 px (S14-05): equal shares that grow to their longest word; a long value wraps inside its chip. */
 .chip {
-  flex: 1 1 auto;
-  min-inline-size: 0;
+  flex: 1 1 0;
+  min-inline-size: min-content;
   padding-inline: var(--space-2);
+}
+
+.chip > span {
+  white-space: normal;
+}
+
+/* Scanning is filled with the state colour, so it reads at arm's length; the icon and the word stay. */
+.scanning {
+  margin-block: calc(-1 * var(--space-1));
+  padding-block: var(--space-1);
+  background: var(--status-ok);
+}
+
+.bar .scanning > span {
+  color: var(--color-on-status);
 }
 
 .chip + .chip {
