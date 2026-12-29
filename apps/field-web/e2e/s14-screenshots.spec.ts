@@ -7,6 +7,8 @@ import { fire, label, signIn, joinIncident, startScan, useLanguage, type Lang } 
  * `SHOTS_PHASE` is `before` or `after`. It runs in Chromium, so both phases must use the same browser.
  */
 test.use({ browserName: 'chromium' });
+// A tool for producing the pictures, not a check: it runs only when a phase is asked for (CI has no Chromium).
+test.skip(!process.env.SHOTS_PHASE, 'set SHOTS_PHASE to take the screenshots');
 
 const DIR = path.join(
   import.meta.dirname,
