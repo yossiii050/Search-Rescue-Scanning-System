@@ -86,6 +86,9 @@ internal sealed class DownlinkWriter(AlertsDbContext db, TimeProvider time)
     public Task<DownlinkMessageRecord> IncidentDisconnectAsync(Guid incidentId, Guid participationId, DateTimeOffset now, CancellationToken cancellationToken) =>
         EnqueueAsync(incidentId, participationId, DownlinkMessageTypes.IncidentDisconnect, true, new JsonObject(), null, now, cancellationToken);
 
+    public Task<DownlinkMessageRecord> ParticipationRemovedAsync(Guid incidentId, Guid participationId, DateTimeOffset now, CancellationToken cancellationToken) =>
+        EnqueueAsync(incidentId, participationId, DownlinkMessageTypes.ParticipationRemoved, false, new JsonObject(), null, now, cancellationToken);
+
     private static void AddRef(JsonObject refs, string name, Guid? id)
     {
         if (id is { } value)

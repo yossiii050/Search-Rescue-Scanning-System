@@ -265,6 +265,10 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "expand": "Expand the chat",
         "collapse": "Collapse the chat",
         "empty": "Messaging will appear here"
+      },
+      "disconnected": {
+        "label": "DISCONNECTED",
+        "hint": "Field devices have had no access to this incident since {{time}}."
       }
     },
     "auth": {
@@ -1689,6 +1693,13 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
             "outcomeTextRequired": "Outcome details are required when choosing Other.",
             "overrideReasonRequired": "An override reason (1–1000 characters) is required."
           }
+        },
+        "disconnect": {
+          "button": "Disconnect field devices",
+          "title": "Disconnect all field devices",
+          "warning": "Every field device loses access to this incident and is told to delete its incident data. Nobody new can join. Location is still collected until each participant checks out. This cannot be undone.",
+          "confirm": "Disconnect now",
+          "submitting": "Disconnecting…"
         }
       },
       "errors": {
@@ -1929,6 +1940,19 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "close": "Close the card",
         "focus": "Focus",
         "details": "Details"
+      },
+      "commander": {
+        "title": "Commander summary",
+        "participants": "Participants",
+        "noParticipants": "No participants yet.",
+        "alerts": "Open alerts",
+        "openCritical": "Critical",
+        "openWarnings": "Warnings",
+        "subjects": "Unresolved subjects",
+        "noUnresolved": "No unresolved subjects.",
+        "taskCoverage": "Coverage by task",
+        "noTasks": "No tasks yet.",
+        "noCoverage": "No coverage yet"
       }
     },
     "tasks": {
@@ -2310,6 +2334,10 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "expand": "פתח את הצ'אט",
         "collapse": "כווץ את הצ'אט",
         "empty": "ההודעות יופיעו כאן"
+      },
+      "disconnected": {
+        "label": "מנותק",
+        "hint": "מאז {{time}} אין למכשירי השטח גישה לאירוע."
       }
     },
     "auth": {
@@ -3734,6 +3762,13 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
             "outcomeTextRequired": "יש להזין פירוט כאשר נבחרה תוצאה מסוג אחר.",
             "overrideReasonRequired": "יש להזין סיבת עקיפה (1–1000 תווים)."
           }
+        },
+        "disconnect": {
+          "button": "ניתוק מכשירי השטח",
+          "title": "ניתוק כל מכשירי השטח",
+          "warning": "כל מכשירי השטח יאבדו גישה לאירוע ויקבלו הוראה למחוק את נתוני האירוע. לא ניתן יהיה להצטרף. המיקום ימשיך להיאסף עד שכל משתתף יבצע יציאה. לא ניתן לבטל את הפעולה.",
+          "confirm": "נתקו עכשיו",
+          "submitting": "מנתק…"
         }
       },
       "errors": {
@@ -3974,6 +4009,19 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "close": "סגור את הכרטיס",
         "focus": "התמקד",
         "details": "פרטים"
+      },
+      "commander": {
+        "title": "תמונת מצב למפקד",
+        "participants": "משתתפים",
+        "noParticipants": "אין עדיין משתתפים.",
+        "alerts": "התראות פתוחות",
+        "openCritical": "קריטיות",
+        "openWarnings": "אזהרות",
+        "subjects": "נעדרים שטרם אותרו",
+        "noUnresolved": "אין נעדרים פתוחים.",
+        "taskCoverage": "כיסוי לפי משימה",
+        "noTasks": "אין עדיין משימות.",
+        "noCoverage": "אין עדיין כיסוי"
       }
     },
     "tasks": {

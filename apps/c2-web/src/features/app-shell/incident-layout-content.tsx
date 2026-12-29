@@ -1,6 +1,7 @@
 import { Outlet } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { codeLabel } from '../../shared/lib/code-label';
+import { DisconnectedBanner } from './disconnected-banner';
 import { ExerciseBanner } from './exercise-banner';
 import { useFeedHealth } from './feed-health-context';
 import { useIncidentMode } from './incident-mode';
@@ -70,6 +71,7 @@ export function IncidentLayoutContent({ incidentId }: { incidentId: string }) {
   return (
     <div className={styles.incidentFrame}>
       {mode === 'exercise' ? <ExerciseBanner /> : null}
+      <DisconnectedBanner />
       <Outlet />
     </div>
   );

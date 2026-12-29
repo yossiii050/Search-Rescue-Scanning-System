@@ -110,6 +110,13 @@
         "outcomeTextRequired": "Outcome details are required when choosing Other.",
         "overrideReasonRequired": "An override reason (1–1000 characters) is required."
       }
+    },
+    "disconnect": {
+      "button": "Disconnect field devices",
+      "title": "Disconnect all field devices",
+      "warning": "Every field device loses access to this incident and is told to delete its incident data. Nobody new can join. Location is still collected until each participant checks out. This cannot be undone.",
+      "confirm": "Disconnect now",
+      "submitting": "Disconnecting…"
     }
   },
   "errors": {

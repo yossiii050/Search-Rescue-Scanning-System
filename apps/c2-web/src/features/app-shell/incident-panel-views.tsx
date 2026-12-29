@@ -2,6 +2,7 @@ import { AlertsPanel } from '../alerts';
 import { EventLogPanel } from '../event-log';
 import { IncidentDetailsPanel, IncidentLifecyclePanel, ReferencePointsPanel } from '../incidents';
 import {
+  CommanderSummary,
   CoverageSummary,
   LayerLegend,
   ParticipantDetails,
@@ -39,6 +40,7 @@ export function PanelView(props: PanelViewProps) {
             onDismissEndSearchRequest={props.onDismissEndSearchRequest}
           />
           <CoverageSummary />
+          <CommanderSummary />
           <IncidentDetailsPanel />
         </>
       );

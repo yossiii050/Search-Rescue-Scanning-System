@@ -172,5 +172,18 @@
     "close": "סגור את הכרטיס",
     "focus": "התמקד",
     "details": "פרטים"
+  },
+  "commander": {
+    "title": "תמונת מצב למפקד",
+    "participants": "משתתפים",
+    "noParticipants": "אין עדיין משתתפים.",
+    "alerts": "התראות פתוחות",
+    "openCritical": "קריטיות",
+    "openWarnings": "אזהרות",
+    "subjects": "נעדרים שטרם אותרו",
+    "noUnresolved": "אין נעדרים פתוחים.",
+    "taskCoverage": "כיסוי לפי משימה",
+    "noTasks": "אין עדיין משימות.",
+    "noCoverage": "אין עדיין כיסוי"
   }
 }

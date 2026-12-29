@@ -235,3 +235,38 @@ describe('IncidentLifecyclePanel (S5-18 AC 1–4)', () => {
     expect(screen.getByRole('button', { name: 'סגירת אירוע' })).toBeInTheDocument();
   });
 });
+
+describe('Disconnect control (S13-05, FR-1008)', () => {
+  const button = () => screen.queryByRole('button', { name: 'Disconnect field devices' });
+
+  test('is offered only with incidents.killswitch and disconnects after a confirmation that names the consequence', async () => {
+    const user = userEvent.setup();
+    const disconnectIncident = vi.fn().mockResolvedValue({});
+    const { ops } = renderPanel({
+      capabilities: ['incidents.killswitch'],
+      operations: { disconnectIncident },
+    });
+
+    await user.click(button()!);
+    expect(ops.disconnectIncident).not.toHaveBeenCalled();
+    expect(screen.getByText(/This cannot be undone/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Disconnect now' }));
+
+    expect(ops.disconnectIncident).toHaveBeenCalledWith('inc-1', { expectedVersion: 4 });
+  });
+
+  test('is hidden without the capability and on an incident that is already disconnected', () => {
+    const { unmount } = renderPanel();
+    expect(button()).not.toBeInTheDocument();
+    unmount();
+
+    renderPanel({
+      capabilities: ['incidents.killswitch'],
+      incident: {
+        ...incidentSummary('inc-1', 'exercise'),
+        disconnectedAt: '2026-12-29T10:00:00.000Z',
+      },
+    });
+    expect(button()).not.toBeInTheDocument();
+  });
+});

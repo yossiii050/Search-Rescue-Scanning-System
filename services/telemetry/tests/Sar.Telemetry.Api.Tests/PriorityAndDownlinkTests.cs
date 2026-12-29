@@ -62,6 +62,28 @@ public sealed class PriorityAndDownlinkTests(InfrastructureFixture infra)
         return [.. payloads.Select(p => JsonSerializer.Deserialize<EventEnvelope>(p, ContractJson.Options)!).Where(e => e.Type == type)];
     }
 
+    private static EventEnvelope Removed(Guid incident, Guid participation, long seq)
+    {
+        var envelope = Enqueued(incident, participation, seq);
+        return envelope with
+        {
+            Id = Guid.NewGuid(),
+            Data = JsonSerializer.SerializeToElement(
+                new DownlinkEnqueuedData
+                {
+                    ParticipationId = participation,
+                    Message = new DownlinkParticipationRemoved
+                    {
+                        RecipientSeq = seq,
+                        MessageId = Guid.NewGuid(),
+                        CreatedAt = TestEvents.Now(),
+                        RequiresAck = false,
+                    },
+                },
+                ContractJson.Options),
+        };
+    }
+
     private static EventEnvelope Enqueued(Guid incident, Guid participation, long seq, Guid? messageId = null, bool requiresAck = false) => new()
     {
         Id = Guid.NewGuid(),
@@ -392,6 +414,22 @@ public sealed class PriorityAndDownlinkTests(InfrastructureFixture infra)
         Assert.Equal(HttpStatusCode.BadRequest, beyond.Status);
         Assert.Equal("downlink.ack-invalid", beyond.Body.GetProperty("reasonCode").GetString());
         Assert.Empty(await OutboxAsync(factory, "sar.telemetry.downlink-acknowledged.v1"));
+    }
+
+    // S13-04 (FR-319 AC 1, FR-1009): the owner of an ended participation still pulls its queue, so the purge message reaches the device.
+    [Fact]
+    public async Task The_owner_of_a_removed_participation_pulls_only_the_purge_messages()
+    {
+        await using var factory = await TelemetryFactory.CreateAsync(infra, extra: NoBackgroundTimer);
+        var (incident, participation) = await TestEvents.SeedScanningAsync(factory, simulated: false, mode: "real", userId: TestEvents.OwnerId);
+        await TestEvents.ProjectAsync(factory, TestEvents.Participation(incident, participation, "removed", [], simulated: false, userId: TestEvents.OwnerId, endedAt: TestEvents.Now(), version: 2));
+        await ReplicateAsync(factory, Enqueued(incident, participation, 1), Removed(incident, participation, 2)); // FR-319 AC 1: not the earlier message
+
+        var pulled = await SendAsync(factory, HttpMethod.Get, $"/v1/telemetry/downlink?participationId={participation:D}", principal: TestEvents.OwnerId.ToString("D"));
+
+        Assert.Equal(HttpStatusCode.OK, pulled.Status);
+        Assert.Equal("2", Seqs(pulled.Body));
+        Assert.Equal("stop", pulled.Body.GetProperty("collection").GetProperty("mode").GetString());
     }
 
     // AC 5 (FR-509 AC 3, FR-811 AC 2): the ack publishes throughSeq and the user acknowledgements; a repeat publishes nothing new, and the sequence never moves back.

@@ -6,6 +6,7 @@ import { describeCommandError, useOperationsClient } from '../../commands';
 import { selectIncident, useIncidentResync, useIncidentSelector } from '../../incident-state';
 import { AccountabilityPanel } from './accountability-panel';
 import { CloseIncidentDialog } from './close-incident-dialog';
+import { DisconnectControl } from './disconnect-control';
 import styles from './incidents.module.css';
 import { EmptyState } from '../../../shared/ui';
 
@@ -173,6 +174,8 @@ export function IncidentLifecyclePanel({
           onCancel={() => setShowCloseDialog(false)}
         />
       ) : null}
+
+      <DisconnectControl incident={incident} />
 
       {!isClosed ? <AccountabilityPanel /> : null}
     </section>

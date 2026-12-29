@@ -20,6 +20,11 @@ internal sealed class DownlinkStore(TelemetryDbContext db, TimeProvider time) : 
     public async Task<IReadOnlyList<DownlinkMessage>> PendingAsync(Guid participationId, long? afterSeq, CancellationToken cancellationToken)
     {
         var after = afterSeq ?? await AcknowledgedAsync(participationId, cancellationToken).ConfigureAwait(false);
+        if (await db.Participations.AsNoTracking().AnyAsync(p => p.Id == participationId && p.State == "removed", cancellationToken).ConfigureAwait(false))
+        {
+            return await PurgesAsync(participationId, after, cancellationToken).ConfigureAwait(false);
+        }
+
         var rows = await db.DownlinkMessages.AsNoTracking()
             .Where(m => m.ParticipationId == participationId && m.RecipientSeq > after)
             .OrderBy(m => m.RecipientSeq)
@@ -41,6 +46,24 @@ internal sealed class DownlinkStore(TelemetryDbContext db, TimeProvider time) : 
         }
 
         return messages;
+    }
+
+    /// <summary>
+    /// A removed participant receives nothing of the incident any more (FR-319 AC 1), so only the purge-type messages of the queue are
+    /// served, also across the gap this leaves: a client applies them at once (ICD-001 section 4.2 rule 2).
+    /// </summary>
+    private async Task<IReadOnlyList<DownlinkMessage>> PurgesAsync(Guid participationId, long after, CancellationToken cancellationToken)
+    {
+        var messages = await db.Database
+            .SqlQuery<string>(
+                $"""
+                SELECT message::text AS "Value" FROM downlink_messages
+                WHERE participation_id = {participationId} AND recipient_seq > {after}
+                  AND message->>'type' IN ('participation-removed', 'incident-disconnect', 'user-blocked', 'purge-incident-data')
+                ORDER BY recipient_seq
+                """)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        return [.. messages.Select(json => JsonSerializer.Deserialize<DownlinkMessage>(json, ContractJson.Options)!)];
     }
 
     public async Task AcknowledgeAsync(DownlinkAck ack, Guid incidentId, CancellationToken cancellationToken)

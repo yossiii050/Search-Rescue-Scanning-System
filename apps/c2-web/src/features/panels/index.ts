@@ -1,3 +1,4 @@
+export { CommanderSummary } from './components/commander-summary';
 export { CoverageSummary } from './components/coverage-summary';
 export { LayerLegend } from './components/layer-legend';
 export { ParticipantDetails } from './components/participant-details';

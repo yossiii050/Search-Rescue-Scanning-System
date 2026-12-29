@@ -28,6 +28,7 @@ public static class DownlinkMessageTypes
     public const string PriorityEventResolved = "priority-event-resolved";
     public const string FieldNotification = "field-notification";
     public const string IncidentDisconnect = "incident-disconnect";
+    public const string ParticipationRemoved = "participation-removed";
 }
 
 /// <summary>One notification for one participation: a code and the ids it refers to, never text (ADR-0017).</summary>
@@ -51,6 +52,9 @@ public interface IDownlink
     Task NotifyAsync(DbContext unitOfWork, FieldNotification notification, DateTimeOffset now, CancellationToken cancellationToken);
 
     Task CheckOutConfirmedAsync(DbContext unitOfWork, Guid incidentId, Guid participationId, Guid eventId, DateTimeOffset now, CancellationToken cancellationToken);
+
+    /// <summary>Tells the device of a removed participation to purge its incident data (FR-319 AC 1, FR-1009). No payload.</summary>
+    Task ParticipationRemovedAsync(DbContext unitOfWork, Guid incidentId, Guid participationId, DateTimeOffset now, CancellationToken cancellationToken);
 }
 
 /// <summary>Outcome of a broadcast use case: the broadcast, or a rejection with status and reason code (ICD-004 section 1.19).</summary>
