@@ -29,6 +29,38 @@
   color: var(--color-danger-text);
 }
 
+/* A state: the tone colours the edge and the icon; the name stays in the text colour (S14-01). */
+.state {
+  color: var(--color-text);
+  border-color: var(--tone);
+}
+
+.state svg {
+  color: var(--tone);
+}
+
+.toneWorking {
+  --tone: var(--status-working);
+}
+
+.toneWaiting {
+  --tone: var(--status-waiting);
+}
+
+.toneWarning {
+  --tone: var(--status-warning);
+}
+
+.toneCritical {
+  --tone: var(--status-critical);
+}
+
+.toneEnded {
+  --tone: var(--status-ended);
+
+  border-style: dashed;
+}
+
 .count {
   display: inline-flex;
   align-items: center;

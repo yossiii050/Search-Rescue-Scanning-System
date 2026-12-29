@@ -22,7 +22,7 @@ import {
 } from '../model/task-assignment-rules';
 import { formatTaskCommandError } from '../model/task-validation';
 import styles from './tasks.module.css';
-import { Badge, EmptyState } from '../../../shared/ui';
+import { EmptyState, StateBadge } from '../../../shared/ui';
 
 interface TaskAssignmentsSectionProps {
   readonly task: IncidentTask;
@@ -162,7 +162,7 @@ export function TaskAssignmentsSection({ task, canManage }: TaskAssignmentsSecti
                       )
                     </span>
                   </span>
-                  <Badge>{stateLabel}</Badge>
+                  <StateBadge code={assignment.state} label={stateLabel} />
                 </div>
                 <p className={styles.hint}>
                   {t('tasks:assignments.assignedAt', {

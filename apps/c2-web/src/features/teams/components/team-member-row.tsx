@@ -6,7 +6,7 @@ import { describeCommandError, useOperationsClient } from '../../commands';
 import { useIncidentResync, type Participant } from '../../incident-state';
 import { canMoveOutOfTeam } from '../model/team-rules';
 import styles from './teams.module.css';
-import { Badge } from '../../../shared/ui';
+import { Badge, StateBadge } from '../../../shared/ui';
 
 const REMOVE_OPTION_VALUE = '__remove__';
 
@@ -79,7 +79,7 @@ export function TeamMemberRow({
           </strong>
           <span className={styles.badges}>
             {isLeader ? <Badge>{t('teams:overview.leaderBadge')}</Badge> : null}
-            <Badge>{stateLabel}</Badge>
+            <StateBadge code={summary.state} label={stateLabel} />
             <span className={styles.muted}>{trustLabel}</span>
           </span>
         </div>

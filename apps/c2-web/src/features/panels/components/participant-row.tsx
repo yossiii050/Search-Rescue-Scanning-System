@@ -9,7 +9,7 @@ import { CRITICAL_BATTERY_PCT } from '../model/participant-filters';
 import styles from './participant-list.module.css';
 import { ParticipantRoleBadges } from './role-badges';
 import { TimeSince } from './time-since';
-import { Badge } from '../../../shared/ui';
+import { Badge, StateBadge } from '../../../shared/ui';
 
 /**
  * One participant in the FR-308 list: name, state, overlay statuses, trust level, team name,
@@ -75,7 +75,7 @@ export function ParticipantRow({
         </span>
         <span className={styles.badges}>
           {summary?.isSimulated ? <Badge>{t('panels:participants.simulated')}</Badge> : null}
-          {stateLabel ? <Badge>{stateLabel}</Badge> : null}
+          {summary ? <StateBadge code={summary.state} label={stateLabel} /> : null}
         </span>
 
         <span className={styles.meta}>
