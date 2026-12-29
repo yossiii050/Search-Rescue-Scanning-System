@@ -29,7 +29,7 @@ This ICD resolves **DD-4a**: the `sar.operations.*` events that `telemetry` and 
 | 0.12 | 2026-12-26 | Sprint 12 (accepted by delegation): `FieldRosterMember.assignment` (§1.22; FR-408). Additive. |
 | 0.13 | 2026-12-27 | Sprint 12 (accepted by delegation): the Team Leader's invitable participants and invitations (§1.22; FR-310); an invitation records the inviting leader, who alone is told of a decline (§1.20). Additive. |
 | 0.14 | 2026-12-27 | Accepted by delegation: the roster's `batteryCritical` also follows an open alert that no newer report contradicts (§1.22; FR-316, OQ-212); the `battery-critical` alert keeps the device time of its event in `data` (§1.18). Additive. |
-| 0.15 | 2026-12-29 | Sprint 13 (all changes additive, accepted by delegation): the incident-wide disconnect (§1.23; FR-1008), safety tracking with the optional `CollectionWindow.kind` (FR-515), `IncidentSummary.disconnectedAt`, reason codes `incident.already-disconnected` and `incident.disconnected`, log type `incident-disconnected`. |
+| 0.15 | 2026-12-29 | Sprint 13 (all changes additive, accepted by delegation): the incident-wide disconnect (§1.23; FR-1008), safety tracking with the optional `CollectionWindow.kind` (FR-515), `IncidentSummary.disconnectedAt`, `participation-removed` downlink on removal (§1.14), reason codes `incident.already-disconnected` and `incident.disconnected`, log type `incident-disconnected`. |
 
 Common conventions (time, coordinates, catalogs, errors, classification) follow the ICD README. Req. column rule: a field that is not marked optional is required.
 
@@ -399,7 +399,7 @@ All requests carry `expectedVersion` of the participation (ADR-0015); responses 
 | `approve` | `{ expectedVersion }` | `pending-approval` → `awaiting-team` (FR-305 AC 3). Other states: `422 participation.not-pending`. |
 | `reject` | `{ reason?, expectedVersion }` | `pending-approval` → `rejected`, `endReason = rejected`, `endedAt` set (FR-305 AC 5). `reason` 1–500 characters, Pers. Other states: `422 participation.not-pending`. |
 | `release` | `{ expectedVersion }` | Any non-terminal state → `checked-out`, `endReason = released`, `endedAt` set (FR-318). |
-| `remove` | `{ reason?, expectedVersion }` | Any non-terminal state → `removed`, `endReason = removed`, `endedAt` set; team membership ends (`teamId` cleared, ADR-0024 rule 4 if leader) (FR-319 AC 2–4). `reason` 1–500 characters, Pers, stored in the log only. |
+| `remove` | `{ reason?, expectedVersion }` | Any non-terminal state → `removed`, `endReason = removed`, `endedAt` set; team membership ends (`teamId` cleared, ADR-0024 rule 4 if leader) (FR-319 AC 2–4). `reason` 1–500 characters, Pers, stored in the log only. v0.15: the removal queues `participation-removed` (ICD-001 §4.2, empty payload) in the same transaction (FR-319 AC 1, FR-1009). |
 | `accounted-for` | `{ note, expectedVersion }` | Only a `removed` participation without `accountedFor`: sets `accountedFor` (FR-212 AC 2). `note` 1–1000 characters (`400 request.schema-invalid` otherwise). Other states: `422 participation.not-removed`; repeated: `422 participation.already-accounted-for`. |
 
 A terminal participation (`checked-out`, `removed`, `rejected`) rejects every command except `accounted-for` with `422 participation.terminal`. Ending a participation that works on a task applies ADR-0024 rules 12–13 (assignee left) in the same transaction.

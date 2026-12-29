@@ -394,6 +394,22 @@ public sealed class PriorityAndDownlinkTests(InfrastructureFixture infra)
         Assert.Empty(await OutboxAsync(factory, "sar.telemetry.downlink-acknowledged.v1"));
     }
 
+    // S13-04 (FR-319 AC 1, FR-1009): the owner of an ended participation still pulls its queue, so the purge message reaches the device.
+    [Fact]
+    public async Task The_owner_of_a_removed_participation_still_pulls_its_downlink()
+    {
+        await using var factory = await TelemetryFactory.CreateAsync(infra, extra: NoBackgroundTimer);
+        var (incident, participation) = await TestEvents.SeedScanningAsync(factory, simulated: false, mode: "real", userId: TestEvents.OwnerId);
+        await TestEvents.ProjectAsync(factory, TestEvents.Participation(incident, participation, "removed", [], simulated: false, userId: TestEvents.OwnerId, endedAt: TestEvents.Now(), version: 2));
+        await ReplicateAsync(factory, Enqueued(incident, participation, 1));
+
+        var pulled = await SendAsync(factory, HttpMethod.Get, $"/v1/telemetry/downlink?participationId={participation:D}", principal: TestEvents.OwnerId.ToString("D"));
+
+        Assert.Equal(HttpStatusCode.OK, pulled.Status);
+        Assert.Equal("1", Seqs(pulled.Body));
+        Assert.Equal("stop", pulled.Body.GetProperty("collection").GetProperty("mode").GetString());
+    }
+
     // AC 5 (FR-509 AC 3, FR-811 AC 2): the ack publishes throughSeq and the user acknowledgements; a repeat publishes nothing new, and the sequence never moves back.
     [Fact]
     public async Task Ack_publishes_through_seq_and_user_acknowledgements_and_never_moves_back()

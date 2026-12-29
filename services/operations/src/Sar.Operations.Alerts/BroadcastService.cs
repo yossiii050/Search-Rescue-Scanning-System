@@ -281,4 +281,11 @@ internal sealed class DownlinkApi(TimeProvider time) : IDownlink
         await using var context = AlertsUnit.Open(unitOfWork);
         await new DownlinkWriter(context, time).CheckOutConfirmedAsync(incidentId, participationId, eventId, now, cancellationToken).ConfigureAwait(false);
     }
+
+    public async Task ParticipationRemovedAsync(DbContext unitOfWork, Guid incidentId, Guid participationId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(unitOfWork);
+        await using var context = AlertsUnit.Open(unitOfWork);
+        await new DownlinkWriter(context, time).ParticipationRemovedAsync(incidentId, participationId, now, cancellationToken).ConfigureAwait(false);
+    }
 }

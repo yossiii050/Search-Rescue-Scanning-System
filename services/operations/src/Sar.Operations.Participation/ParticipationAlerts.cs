@@ -83,6 +83,11 @@ internal sealed class ParticipationAlerts
             {
                 await downlink.NotifyAsync(db, new FieldNotification(record.IncidentId, record.Id, FieldNotificationCodes.ParticipationReleased, TeamId: record.TeamId), now, cancellationToken).ConfigureAwait(false);
             }
+
+            if (!isNew && record.State == ParticipationStates.Removed && previous != ParticipationStates.Removed)
+            {
+                await downlink.ParticipationRemovedAsync(db, record.IncidentId, record.Id, now, cancellationToken).ConfigureAwait(false); // FR-319 AC 1
+            }
         }
 
         foreach (var (team, isNew, _, _, wasMissing) in _teams)
