@@ -77,6 +77,13 @@
   --alert-critical-glow: rgb(255 77 90 / 55%);
   --alert-scrim: rgb(6 10 14 / 55%);
   --alert-warning: #ffb020;
+
+  /* Status tones (ui-direction §2.6, S14-01): one colour and one icon per kind of state */
+  --status-working: #34d399;
+  --status-waiting: #4cc2ff;
+  --status-warning: #ffb020;
+  --status-critical: #ff4d5a;
+  --status-ended: #8494a6;
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
@@ -94,6 +101,7 @@
   --duration-base: 220ms;
   --duration-slow: 360ms;
   --duration-camera: 1200ms;
+  --duration-spin: 800ms;
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
   --z-map: 0;
