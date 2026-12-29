@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useNavigate } from 'react-router';
 import { fieldCodeKey, liveScanningMs, mayHoldSubjects, type FieldCore } from '../../core';
@@ -44,6 +44,28 @@ function useCoreNow(core: FieldCore): number {
 }
 
 /**
+ * Publishes the height of the top instrument chrome as `--hud-block-size`, so the toasts of the app frame show below it
+ * instead of over the status bar (it wraps, and notices grow it).
+ */
+function useHudSize(): RefObject<HTMLDivElement | null> {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = ref.current;
+    if (!element || typeof ResizeObserver === 'undefined') return;
+    const root = document.documentElement.style;
+    const observer = new ResizeObserver(() =>
+      root.setProperty('--hud-block-size', `${element.offsetHeight}px`),
+    );
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+      root.removeProperty('--hud-block-size');
+    };
+  }, []);
+  return ref;
+}
+
+/**
  * The field screen (S8-24, baseline B hero): full-screen map, the §4.2 status bar, and the
  * bottom dock with the one primary action — Start scan from `joined` through the readiness
  * check (FR-503 AC 1), Pause while scanning, Resume while paused — plus task, team, live
@@ -58,6 +80,7 @@ export function FieldScreen({ account }: { account?: ReactNode } = {}) {
   const isLeader = useIsTeamLeader();
   const collection = useCollection();
   const navigate = useNavigate();
+  const hud = useHudSize();
   const now = useCoreNow(core);
   const [expanded, setExpanded] = useState(false);
   const [actionBusy, setActionBusy] = useState(false);
@@ -120,7 +143,7 @@ export function FieldScreen({ account }: { account?: ReactNode } = {}) {
     <main data-screen="field" className={styles.screen}>
       <FieldMap className={styles.map} />
 
-      <div className={styles.top}>
+      <div ref={hud} className={styles.top}>
         <ExerciseMarking />
         <FieldStatusBar />
         <div className={styles.notices}>

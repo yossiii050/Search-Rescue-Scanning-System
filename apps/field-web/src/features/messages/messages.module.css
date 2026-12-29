@@ -4,12 +4,25 @@
   position: fixed;
   z-index: var(--z-banner);
 
-  /* Below the field status bar; harmless extra offset on other screens. */
-  inset-block-start: calc(var(--safe-top) + var(--space-12) + var(--space-4));
+  /* Below the field screen's top chrome (its height is published there); a fixed offset on other screens. */
+  inset-block-start: calc(
+    max(var(--hud-block-size, 0px), var(--safe-top) + var(--space-12)) + var(--space-2)
+  );
   inset-inline: var(--space-4) var(--space-4);
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+}
+
+.toasts > * {
+  animation: toast-in var(--duration-screen) var(--ease-out);
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-1 * var(--space-4)));
+  }
 }
 
 .screen {
