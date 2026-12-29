@@ -2,8 +2,8 @@
  
 | Field | Value |
 |---|---|
-| Version | Draft v0.5 |
-| Date | 2026-12-09 |
+| Version | Draft v0.6 |
+| Date | 2026-12-29 |
 | Provider | `telemetry` service (field ingress), through the edge gateway |
 | Consumers | Every location source: mobile app, simulator, future hardware via `source-gateway` (ADR-0011) |
 | Spec | `contracts/openapi/telemetry.v1.yaml` |
@@ -18,6 +18,7 @@
 | 0.3 | 2026-12-03 | Sprint 7 planning (additive, ADR-0025): downlink types `alert` and `field-notification`, payloads of `critical-broadcast` (`templateCode`) and `priority-event-resolved` (§4.2); field hub `/hubs/field` (§4.4, closes DD-4b). |
 | 0.4 | 2026-12-08 | Clarification from Sprint 8 implementation (resolves OQ-155, no wire change): `telemetry` sends the downlink `config` in every response, and a client applies it whenever it is present (§4.1). |
 | 0.5 | 2026-12-09 | Sprint 9 S9-04 (clarifications, no wire change, no schema change; resolves OQ-145, OQ-158): text added after a priority event is not transmitted in v1 (§3.2, OQ-091 stays open); a field hub push is a wake-up for a pull (§4.4); clock skew between device and server, the unchanged `report.future-time` threshold, and how a client learns the server time (§5). |
+| 0.6 | 2026-12-29 | Sprint 13 S13-04 (accepted by delegation; no schema change): the pull of a removed participation returns only the purge-type messages (§4.3, FR-319 AC 1). |
 
 This contract **is** the scanner interface (ADR-0011). Every location source uses it unchanged, and `telemetry` processes reports identically regardless of source type (FR-501).
  
@@ -209,6 +210,7 @@ A client shows an unknown `field-notification` code or alert `type` with a gener
 - `POST /v1/telemetry/downlink/ack` with `{ participationId, throughSeq, userAcknowledgedMessageIds?[] }` → `204`.
   - `throughSeq`: delivery acknowledgement (all messages up to this sequence were processed).
   - `userAcknowledgedMessageIds`: messages the user explicitly acknowledged (FR-811 AC 2). C2 sees pending / delivered / acknowledged per recipient (FR-509 AC 3).
+- v0.6: once a participation is `removed`, the response (and the `downlink` of a batch response) holds only its purge-type messages (§4.2 rule 2) after `afterSeq`, so `recipientSeq` may leave a gap; nothing else of the queue is served (FR-319 AC 1). A client applies them at once.
 
 ### 4.4 Field Hub `/hubs/field` (v0.3, ADR-0025 rule 15)
 

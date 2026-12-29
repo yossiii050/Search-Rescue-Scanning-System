@@ -832,7 +832,14 @@ export function createCore(options: CreateCoreOptions): FieldCore {
    */
   async function purgeIncidentData(type: string, at: string): Promise<void> {
     forgetSubjects();
+    // FR-319: a removed participant collects nothing more, however the removal was learned (message or view).
+    const removed = type === 'participation-removed';
     const p = current();
+    if (p && removed) {
+      collectionForbiddenFor = p.view.participation.participationId;
+      stopLocation();
+      collection.set({ ...collection.getSnapshot(), mode: 'stop' });
+    }
     if (p) {
       const incidentId = p.view.incident.incidentId;
       const list = incidents.getSnapshot();
@@ -840,6 +847,9 @@ export function createCore(options: CreateCoreOptions): FieldCore {
         incidents.set({ ...list, items: list.items.filter((i) => i.incidentId !== incidentId) });
       participation.set({
         ...p,
+        // A check-out that was waiting will never be confirmed for a removed participant: the notice shows, and
+        // checking out from it ends locally.
+        ...(removed ? { checkOut: { status: 'none' as const } } : {}),
         view: {
           participation: p.view.participation,
           incident: { incidentId: p.view.incident.incidentId, mode: p.view.incident.mode },
@@ -857,12 +867,14 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     const map = mapData.getSnapshot();
     mapData.set({ ...emptyMap(map), ownPosition: map.ownPosition });
     refreshView = true;
+    updateCollection();
     await persistCache();
   }
 
   /**
    * A release or a closure ends the participation as `checked-out` (FR-318 AC 1, FR-214 AC 2) and a removal as
-   * `removed` (FR-319 AC 1). The server sends no message about either (OQ-214): the view is the signal.
+   * `removed` (FR-319 AC 1). A release and a closure send no message (OQ-214): the view is the signal. A removal also sends
+   * `participation-removed`; whichever arrives first cleans up.
    */
   function endedByServer(state: string, stateBefore: string): void {
     const p = current();
@@ -870,11 +882,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     if (state === 'checked-out') {
       void finishParticipation(p, nowIso(), stateBefore);
     } else if (state === 'removed' && !p.disconnect) {
-      stopLocation();
-      // A check-out that was waiting will never be confirmed for a removed participant: the notice shows, and
-      // checking out from it ends locally.
-      participation.set({ ...p, checkOut: { status: 'none' } });
-      void purgeIncidentData('participation-removed', nowIso()).then(updateCollection);
+      void purgeIncidentData('participation-removed', nowIso());
     }
   }
 

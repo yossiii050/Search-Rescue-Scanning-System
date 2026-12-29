@@ -82,6 +82,21 @@ describe('ended by the server', () => {
     expect(collecting()).toBe('not-collecting');
   });
 
+  test('a removal message that arrives before the view stops collecting and location', async () => {
+    expect(await core.startScan()).toEqual({ ok: true });
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(collecting()).toBe('scanning');
+    viewSays('scanning', false); // the view does not say `removed` yet
+    loopback.trigger('participation-removed');
+    await vi.advanceTimersByTimeAsync(LONG_ENOUGH_FOR_A_VIEW_READ);
+    const snapshot = phase();
+    expect(snapshot.phase === 'participating' && snapshot.disconnect?.type).toBe(
+      'participation-removed',
+    );
+    expect(collecting()).toBe('not-collecting');
+    expect(core.stores.collection.getSnapshot().location).toBe('off');
+  });
+
   test('reports buffered at the release still go out (FR-214 AC 3)', async () => {
     const upload = loopback.uploadBatch.bind(loopback);
     let reachable = false;
