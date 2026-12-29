@@ -1311,7 +1311,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "checkOutPending": "Check-out sent. Waiting for command to confirm…",
         "checkOutFailed": "The check-out was not sent. Try again.",
         "outcomeLabel": "How did the task end? (optional)",
-        "outcomeNone": "No report"
+        "outcomeNone": "No report",
+        "coverageLegend": "My coverage (estimate)",
+        "coverageLowAccuracy": "Low GPS accuracy"
       },
       "messages": {
         "ack": "Acknowledge",
@@ -3385,7 +3387,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "checkOutPending": "הודעת היציאה נשלחה. ממתינים לאישור החמ״ל…",
         "checkOutFailed": "הודעת היציאה לא נשלחה. נסו שוב.",
         "outcomeLabel": "איך הסתיימה המשימה? (רשות)",
-        "outcomeNone": "בלי דיווח"
+        "outcomeNone": "בלי דיווח",
+        "coverageLegend": "הכיסוי שלי (הערכה)",
+        "coverageLowAccuracy": "דיוק GPS נמוך"
       },
       "messages": {
         "ack": "אישור קבלה",

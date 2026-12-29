@@ -20,6 +20,9 @@ internal static class CoverageEndpoints
 
         // GET raw tracks (ICD-002 section 4.2, FR-611, coverage.v1.yaml).
         endpoints.MapGet("/v1/c2/incidents/{incidentId:guid}/tracks", GetTracksAsync).RequireCapability(Capabilities.C2View);
+
+        // GET own coverage of a field device (ICD-002 section 4.3, FR-613, coverage.v1.yaml); ownership is checked by the service.
+        endpoints.MapGet("/v1/field/participations/{participationId:guid}/coverage", GetOwnAsync).RequireCapability(Capabilities.IncidentsJoin);
         return endpoints;
     }
 
@@ -57,6 +60,12 @@ internal static class CoverageEndpoints
     {
         var snapshot = await snapshots.GetAsync(incidentId, cancellationToken).ConfigureAwait(false);
         return snapshot is null ? Problem(404, "incident.not-found") : Results.Json(snapshot, ContractJson.Options);
+    }
+
+    private static async Task<IResult> GetOwnAsync(Guid participationId, HttpContext http, OwnCoverageService own, CancellationToken cancellationToken)
+    {
+        var result = await own.GetAsync(participationId, http.User.Identity?.Name, cancellationToken).ConfigureAwait(false);
+        return result.Coverage is { } coverage ? Results.Json(coverage, ContractJson.Options) : Problem(result.Status, result.ReasonCode!);
     }
 
     private static IResult Problem(int status, string reasonCode)

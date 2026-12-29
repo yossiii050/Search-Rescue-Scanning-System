@@ -33,6 +33,9 @@ internal sealed class IncidentRow
 
     public DateTimeOffset? ClosedAt { get; set; }
 
+    /// <summary>Set by an incident-wide disconnect: field devices get no coverage from then on (FR-1008).</summary>
+    public DateTimeOffset? DisconnectedAt { get; set; }
+
     public long Version { get; set; }
 }
 
@@ -48,6 +51,9 @@ internal sealed class ParticipationRow
     public Guid? TaskId { get; set; }
 
     public bool IsSimulated { get; set; }
+
+    /// <summary>The user who owns the participation, who may read its coverage (FR-613); absent for simulated ones.</summary>
+    public Guid? UserId { get; set; }
 
     public string State { get; set; } = string.Empty;
 

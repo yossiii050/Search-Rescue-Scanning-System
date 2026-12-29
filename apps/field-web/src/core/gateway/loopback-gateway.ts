@@ -7,6 +7,7 @@ import type {
 } from '@sar/contracts';
 import type { ParticipationState } from '../codes';
 import type { FieldFixture, FixtureAction, FixtureEvent } from '../fixture/field-fixture';
+import { distanceM } from '../geo';
 import { newUuid } from '../ids';
 import { type Clock, type TimerHandle, toIso } from '../platform/clock';
 import type { BooleanSignal } from '../platform/signals';
@@ -30,7 +31,9 @@ import {
   type AssignmentResponse,
   GatewayError,
   type JoinRequest,
+  type LonLat,
   NetworkError,
+  type OwnCoverageArea,
   type Participation,
 } from './field-gateway';
 
@@ -68,6 +71,31 @@ interface LoopParticipation {
   pendingCheckOutEventId: string | null;
   scanStarted: boolean;
   acceptedReports: number;
+  /** The centres of the swept squares of the made-up own coverage (FR-613). */
+  swept: LonLat[];
+}
+
+const LOOPBACK_SWEEP_M = 20;
+const M_PER_DEG = 111_320;
+
+/** Adds a square where the searcher moved a whole side away from the last one; safety tracking is not coverage. */
+function sweep(p: LoopParticipation, position: LonLat): void {
+  if (p.safety) return;
+  const last = p.swept.at(-1);
+  if (!last || distanceM(last, position) >= LOOPBACK_SWEEP_M) p.swept.push(position);
+}
+
+/** A closed square ring of `sideM` metres around `centre`. */
+function square([lon, lat]: LonLat, sideM: number): LonLat[] {
+  const dLat = sideM / 2 / M_PER_DEG;
+  const dLon = dLat / Math.cos((lat * Math.PI) / 180);
+  return [
+    [lon - dLon, lat - dLat],
+    [lon + dLon, lat - dLat],
+    [lon + dLon, lat + dLat],
+    [lon - dLon, lat + dLat],
+    [lon - dLon, lat - dLat],
+  ];
 }
 
 /** What the developer panel shows about the loopback server. */
@@ -210,6 +238,7 @@ export class LoopbackFieldGateway implements FieldGateway {
       else {
         this.seenReports.add(key);
         acceptedCount += 1;
+        sweep(p, [report.lon, report.lat]);
       }
     }
     p.acceptedReports += acceptedCount;
@@ -357,6 +386,7 @@ export class LoopbackFieldGateway implements FieldGateway {
       pendingCheckOutEventId: null,
       scanStarted: false,
       acceptedReports: 0,
+      swept: [],
     };
     this.participations.set(participation.participationId, p);
     this.joinRequests.set(key, clone(participation));
@@ -368,6 +398,20 @@ export class LoopbackFieldGateway implements FieldGateway {
   async getParticipation(participationId: string): Promise<FieldParticipationView> {
     await this.request();
     return this.viewOf(this.participation(participationId));
+  }
+
+  /** The loopback has no coverage engine: a square of one sweep width per stretch walked while scanning. */
+  async getOwnCoverage(participationId: string): Promise<{ items: OwnCoverageArea[] }> {
+    await this.request();
+    const p = this.participation(participationId);
+    if (p.endedAt !== null) throw new GatewayError(422, 'participation.terminal');
+    if (!p.fieldDataAvailable) throw new GatewayError(422, 'incident.disconnected');
+    return {
+      items: p.swept.map((centre) => ({
+        quality: 'normal',
+        geometry: { type: 'Polygon', coordinates: [square(centre, LOOPBACK_SWEEP_M)] },
+      })),
+    };
   }
 
   async respondToAssignment(assignmentId: string, request: AssignmentResponse): Promise<void> {

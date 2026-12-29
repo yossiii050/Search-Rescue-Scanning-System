@@ -1,9 +1,12 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { renderApp, renderWithLocale } from '../../test/render-with-locale';
 import { createUiStore, UiStateProvider } from '../../shared/ui-state/ui-state';
 import { ChatDock } from './chat-dock';
+
+// jsdom has no WebGL or Worker: without the stub the lazily loaded map throws whenever it arrives before the test ends.
+vi.mock('../map-rendering', () => ({ MapCanvas: () => null }));
 
 const NAMES = {
   en: {

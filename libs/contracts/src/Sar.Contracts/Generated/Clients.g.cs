@@ -41,6 +41,18 @@ public sealed class CoverageClient(HttpClient http)
         await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
         return (await response.Content.ReadFromJsonAsync<TracksResponse>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
     }
+
+    /// <summary>
+    /// The coverage of an owned participation (GET /v1/field/participations/{participationId}/coverage).
+    /// </summary>
+    public async Task<OwnCoverage> GetOwnCoverageAsync(Guid participationId, CancellationToken cancellationToken = default)
+    {
+        var uri = $"/v1/field/participations/{Uri.EscapeDataString(participationId.ToString()!)}/coverage";
+        using var message = new HttpRequestMessage(HttpMethod.Get, new Uri(uri, UriKind.Relative));
+        using var response = await _http.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        await SarApiException.ThrowIfFailedAsync(response, cancellationToken).ConfigureAwait(false);
+        return (await response.Content.ReadFromJsonAsync<OwnCoverage>(ContractJson.Options, cancellationToken).ConfigureAwait(false))!;
+    }
 }
 
 /// <summary>

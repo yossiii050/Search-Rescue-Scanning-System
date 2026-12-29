@@ -92,7 +92,12 @@ public sealed class EdgeGatewayRoutingTests
         var sprint7RouteIds = new[] { "field-hub", "operations-alerts-api", "operations-c2-alerts-api" };
         // S8-11 adds the field API route; every earlier route is unchanged.
         var sprint8RouteIds = new[] { "operations-field-api" };
-        Assert.Equal(expected, actual.Where(route => !identityAndAuthRouteIds.Contains(route.RouteId) && !sprint5RouteIds.Contains(route.RouteId) && !sprint6RouteIds.Contains(route.RouteId) && !sprint7RouteIds.Contains(route.RouteId) && !sprint8RouteIds.Contains(route.RouteId)).ToArray());
+        // S15-03 adds the searcher's own coverage; every earlier route is unchanged.
+        var sprint15RouteIds = new[] { "field-own-coverage" };
+        Assert.Equal(expected, actual.Where(route => !identityAndAuthRouteIds.Contains(route.RouteId) && !sprint5RouteIds.Contains(route.RouteId) && !sprint6RouteIds.Contains(route.RouteId) && !sprint7RouteIds.Contains(route.RouteId) && !sprint8RouteIds.Contains(route.RouteId) && !sprint15RouteIds.Contains(route.RouteId)).ToArray());
+        Assert.Equal(
+            sprint15RouteIds,
+            actual.Select(route => route.RouteId).Where(sprint15RouteIds.Contains).ToArray());
         Assert.Equal(
             sprint7RouteIds.Order(StringComparer.Ordinal).ToArray(),
             actual.Select(route => route.RouteId).Where(sprint7RouteIds.Contains).ToArray());
@@ -466,6 +471,24 @@ public sealed class EdgeGatewayRoutingTests
         Assert.Equal("operations", body.GetProperty("upstream").GetString());
         Assert.Equal(method, body.GetProperty("method").GetString());
         Assert.Equal(pathAndQuery, body.GetProperty("path").GetString() + body.GetProperty("query").GetString());
+        Assert.Equal("Bearer header.payload.signature", body.GetProperty("authorization").GetString());
+    }
+
+    /// <summary>S15-03: a searcher's own coverage is served by <c>coverage</c>; the rest of the field API stays with <c>operations</c> (see above).</summary>
+    [Fact]
+    public async Task Own_coverage_is_routed_to_coverage_with_the_bearer_token()
+    {
+        await using var harness = await EdgeGatewayTestHarness.StartAsync();
+        using var client = harness.CreateHttpClient();
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"/v1/field/participations/{ParticipationId}/coverage");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", "header.payload.signature");
+
+        using var response = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("coverage", body.GetProperty("upstream").GetString());
+        Assert.Equal($"/v1/field/participations/{ParticipationId}/coverage", body.GetProperty("path").GetString());
         Assert.Equal("Bearer header.payload.signature", body.GetProperty("authorization").GetString());
     }
 

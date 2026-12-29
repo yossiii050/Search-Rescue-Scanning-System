@@ -62,6 +62,7 @@ import type {
   Me,
   OpenIncidentRequest,
   OperationsSnapshot,
+  OwnCoverage,
   Participation,
   PriorityEvent,
   PriorityEventResult,
@@ -102,6 +103,8 @@ export interface CoverageApiClient {
   getCoverageSnapshot(incidentId: string, options?: RequestOptions): Promise<CoverageSnapshot>;
   /** Raw tracks of the incident with exclusion statuses (GET /v1/c2/incidents/{incidentId}/tracks). */
   getTracks(incidentId: string, query?: { participationId?: string[]; fromTime?: string }, options?: RequestOptions): Promise<TracksResponse>;
+  /** The coverage of an owned participation (GET /v1/field/participations/{participationId}/coverage). */
+  getOwnCoverage(participationId: string, options?: RequestOptions): Promise<OwnCoverage>;
 }
 
 export function createCoverageClient(config: ApiClientConfig): CoverageApiClient {
@@ -111,6 +114,9 @@ export function createCoverageClient(config: ApiClientConfig): CoverageApiClient
     },
     getTracks(incidentId: string, query?: { participationId?: string[]; fromTime?: string }, options?: RequestOptions): Promise<TracksResponse> {
       return requestJson<TracksResponse>(config, 'GET', `/v1/c2/incidents/${encodeURIComponent(incidentId)}/tracks`, { ...(query ? { query } : {}), ...(options?.signal ? { signal: options.signal } : {}) });
+    },
+    getOwnCoverage(participationId: string, options?: RequestOptions): Promise<OwnCoverage> {
+      return requestJson<OwnCoverage>(config, 'GET', `/v1/field/participations/${encodeURIComponent(participationId)}/coverage`, { ...(options?.signal ? { signal: options.signal } : {}) });
     },
   };
 }

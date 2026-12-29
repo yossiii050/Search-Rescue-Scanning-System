@@ -2,8 +2,8 @@
  
 | Field | Value |
 |---|---|
-| Version | Draft v0.8 |
-| Date | 2026-12-03 |
+| Version | Draft v0.9 |
+| Date | 2026-12-29 |
 | Provider | `realtime-gateway` (live messages); `telemetry`, `coverage`, `operations` (snapshots), through the edge gateway |
 | Consumer | C2 web app |
 | Spec | `contracts/asyncapi/c2-realtime.v1.yaml` (live messages); snapshot endpoints in the provider specs `contracts/openapi/telemetry.v1.yaml`, `contracts/openapi/coverage.v1.yaml`, `contracts/openapi/operations.v1.yaml`; shared schemas in `contracts/schemas/c2.schema.json` |
@@ -21,6 +21,7 @@
 | 0.6 | 2026-11-27 | Sprint 5 planning (additive): incident lookup on a cache miss with the `realtime-gateway` client (§2.2 rule 3, resolves OQ-035); per-message recipient capability (§2.2 rule 6); `IncidentSummary` adds `type`, `sensitivity` (§5.5); operations snapshot adds `subjects` and `referencePoints` (§4); new messages `subject.updated.v1`, `reference-point.upserted.v1`, `log.entry-added.v1` (§5.9–§5.11). |
 | 0.7 | 2026-11-28 | Sprint 6 planning (additive, ADR-0024): operations snapshot adds `teams` and `tasks` (§4); `ParticipantSummary` adds `qualifications`, `endReason`, `isAccountedFor`, and produces `teamId`, `taskId` (§5.4); `CoverageItem` produces `teamId`, `taskId` and `CoverageStats.tasks` is filled (§5.3, ADR-0024 rule 17); new messages `team.upserted.v1`, `task.upserted.v1` (§5.12, §5.13). |
 | 0.8 | 2026-12-03 | Sprint 7 planning (additive, ADR-0025): operations snapshot adds `alerts` and `broadcasts` (§4); `ParticipantSummary` adds `appointments` (§5.4, OQ-042); `IncidentSummary` adds `openedAt` (§5.5, OQ-044); new messages `alert.upserted.v1`, `broadcast.upserted.v1` (§5.14, §5.15) and the control hint `alerts.summary-changed.v1` (§5.16); `subject-found` alerts need the recipient capability `alerts.subjectfound.receive` (§2.2 rule 6); §5.8 replaced. |
+| 0.9 | 2026-12-29 | Sprint 15 (additive; accepted by delegation, 2026-12-29): own coverage for field devices (§4.3, FR-613, OQ-220). |
 
 The C2 keeps a live picture by loading a **snapshot** per stream and applying **live messages** in sequence. Live delivery is a speed channel; the snapshot is the recovery path (ADR-0005).
  
@@ -160,6 +161,20 @@ Response `{ tracks: [ParticipantTrack], nextFromTime }`. `nextFromTime` (strict 
 | `segmentFromPrevious` | string | Optional | Int | Status of the segment from the previous kept point: `coverage`, `gap`, `over-foot-speed` (ADR-0018 rule 4). Absent on the first kept point and on excluded points. |
 
 Client rule (MVP): the raw-track view is loaded when its toggle is turned on and refreshed every 10 s while it stays on. It shows flagged points and segments distinctly.
+
+### 4.3 Own Coverage for Field Devices (FR-406, FR-613)
+
+Added in v0.9. Provider: `coverage`. Spec: `coverage.v1.yaml`. Capability: `incidents.join` on an owned participation. The consumer is the field client, not the C2.
+
+`GET /v1/field/participations/{participationId}/coverage` → `200 { items: CoverageItem[], isEstimate: true }`: the items of that participation only (§5.3), so no other searcher's position is reachable (FR-1002). The coverage is always an estimate (FR-610).
+
+| Answer | When |
+|---|---|
+| `404 participation.not-found` | Unknown, not owned by the caller, or simulated. |
+| `422 incident.disconnected` | After an incident-wide disconnect (FR-1008). |
+| `422 participation.terminal` | The participation is `checked-out`, `removed`, or `rejected` (FR-1009). |
+
+Client rules: read it at most every 15 s while participating and connected; keep it in memory only; a failed read keeps the last answer; a `422` answer, a purge, or a check-out discards it. `coverage` learns the owner from `participation-upserted` (ICD-004 §2.3): a participation not updated since this version is `404` until its next change.
 
 ## 5. Message Types
 

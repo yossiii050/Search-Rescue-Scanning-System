@@ -114,6 +114,32 @@ describe('the field screen (S8-24)', () => {
     },
   );
 
+  it('labels the own coverage an estimate, and names low accuracy only when there is some (FR-610)', async () => {
+    const core = await joinedCore();
+    const show = (quality: string) => {
+      const ring = [
+        [35, 31],
+        [35.001, 31],
+        [35.001, 31.001],
+        [35, 31],
+      ] as const;
+      const snapshot = {
+        ...core.stores.mapData.getSnapshot(),
+        ownCoverage: [{ quality, geometry: { type: 'Polygon', coordinates: [ring] } as const }],
+      };
+      const mapData = { getSnapshot: () => snapshot, subscribe: () => () => {} };
+      return renderApp({ route: '/field', core: { ...core, stores: { ...core.stores, mapData } } });
+    };
+
+    const view = show('normal');
+    expect(screen.getByText('הכיסוי שלי (הערכה)')).toBeTruthy();
+    expect(screen.queryByText(/דיוק GPS נמוך/)).toBeNull();
+    view.unmount();
+
+    show('low-accuracy');
+    expect(screen.getByText(/דיוק GPS נמוך/)).toBeTruthy();
+  });
+
   it('hides the battery chip when the platform does not tell, shows it when it does', async () => {
     const withBattery = await joinedCore({ battery: 76 });
     const { unmount } = renderApp({ route: '/field', core: withBattery });

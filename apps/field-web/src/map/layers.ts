@@ -11,12 +11,13 @@ import type { GeoPolygon, LonLat, MapDataSnapshot } from '../core';
 export const SEARCH_AREA_SOURCE = 'search-area';
 export const TASK_AREA_SOURCE = 'task-area';
 export const TRACK_SOURCE = 'own-track';
+export const COVERAGE_SOURCE = 'own-coverage';
 export const POSITION_SOURCE = 'own-position';
 
 interface GeoJsonFeature {
   readonly type: 'Feature';
   readonly geometry: {
-    readonly type: 'Polygon' | 'Point' | 'MultiLineString';
+    readonly type: 'Polygon' | 'MultiPolygon' | 'Point' | 'MultiLineString';
     readonly coordinates: unknown;
   };
   readonly properties: Record<string, unknown>;
@@ -80,6 +81,19 @@ export function searchAreaData(snapshot: MapDataSnapshot): GeoJsonData {
 export function taskAreaData(snapshot: MapDataSnapshot): GeoJsonData {
   if (!snapshot.taskArea) return EMPTY;
   return { type: 'FeatureCollection', features: [polygonFeature(snapshot.taskArea.geometry)] };
+}
+
+/** The own coverage as GeoJSON, `low` set for low-accuracy areas (FR-601). */
+export function coverageData(snapshot: MapDataSnapshot): GeoJsonData {
+  if (snapshot.ownCoverage.length === 0) return EMPTY;
+  return {
+    type: 'FeatureCollection',
+    features: snapshot.ownCoverage.map((area) => ({
+      type: 'Feature',
+      geometry: { type: area.geometry.type, coordinates: area.geometry.coordinates },
+      properties: { low: area.quality !== 'normal' },
+    })),
+  };
 }
 
 /**
@@ -171,6 +185,21 @@ export function overlayLayers(color: (token: string) => string): LayerSpecificat
       type: 'line',
       source: TASK_AREA_SOURCE,
       paint: { 'line-color': color('--map-task-area'), 'line-width': 2 },
+    },
+    // Own coverage as the server computed it, an estimate (FR-610, FR-613): under the track.
+    {
+      id: 'own-coverage-fill',
+      type: 'fill',
+      source: COVERAGE_SOURCE,
+      paint: {
+        'fill-color': [
+          'case',
+          ['get', 'low'],
+          color('--map-coverage-low-accuracy'),
+          color('--map-coverage'),
+        ],
+        'fill-opacity': 0.3,
+      },
     },
     // The painted coverage trail of baseline B: a soft luminous underglow below a solid core.
     {

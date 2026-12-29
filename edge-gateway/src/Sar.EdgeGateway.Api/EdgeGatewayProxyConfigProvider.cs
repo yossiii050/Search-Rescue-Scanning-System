@@ -6,7 +6,7 @@ namespace Sar.EdgeGateway.Api;
 
 /// <summary>
 /// Builds the YARP routes and clusters from validated <see cref="EdgeGatewayOptions"/>.
-/// The coverage snapshot and raw tracks go to <c>coverage</c> (ICD-002 sections 4 and 4.2, S3-09). The identity API goes to
+/// The coverage snapshot, raw tracks, and a searcher's own coverage go to <c>coverage</c> (ICD-002 sections 4, 4.2, and 4.3). The identity API goes to
 /// <c>identity</c> and Keycloak is proxied under <c>/auth</c> (S4-11); login endpoints are rate limited. Sprint 7 (S7-09) adds the alert
 /// routes of <c>operations</c> and the field hub <c>/hubs/field</c> of <c>realtime-gateway</c>; priority events and the downlink are covered by the
 /// <c>/v1/telemetry</c> route. Authentication passes through unchanged: the gateway adds no authentication of its own.
@@ -49,6 +49,13 @@ internal sealed class EdgeGatewayProxyConfigProvider : IProxyConfigProvider
                 ClusterId = "coverage",
                 CorsPolicy = EdgeGatewayCorsExtensions.PolicyName,
                 Match = new RouteMatch { Path = "/v1/c2/incidents/{incidentId}/tracks" },
+            },
+            new()
+            {
+                RouteId = "field-own-coverage",
+                ClusterId = "coverage",
+                CorsPolicy = EdgeGatewayCorsExtensions.PolicyName,
+                Match = new RouteMatch { Path = "/v1/field/participations/{participationId}/coverage" },
             },
             new()
             {

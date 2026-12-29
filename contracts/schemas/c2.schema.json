@@ -299,6 +299,19 @@
         }
       }
     },
+    "OwnCoverage": {
+      "description": "The coverage of one participation for its owner's device (ICD-002 section 4.3, FR-613); always an estimate (FR-610).",
+      "type": "object",
+      "required": ["items", "isEstimate"],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/CoverageItem" },
+          "x-classification": "Personal"
+        },
+        "isEstimate": { "type": "boolean", "x-classification": "Internal", "const": true }
+      }
+    },
     "CoverageUpdatedData": {
       "type": "object",
       "required": ["upserted", "removedItemIds", "stats"],

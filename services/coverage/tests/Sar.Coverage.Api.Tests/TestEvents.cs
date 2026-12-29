@@ -23,7 +23,7 @@ internal static class TestEvents
         GapDistanceM = 100,
     };
 
-    public static EventEnvelope Incident(Guid incident, long version = 1, double lat = 31.01, double lon = 34.95, IReadOnlyList<CoverageSettingsEntry>? history = null, bool withHistory = true, double radiusM = 500, string shapeType = "circle") => new()
+    public static EventEnvelope Incident(Guid incident, long version = 1, double lat = 31.01, double lon = 34.95, IReadOnlyList<CoverageSettingsEntry>? history = null, bool withHistory = true, double radiusM = 500, string shapeType = "circle", DateTimeOffset? disconnectedAt = null) => new()
     {
         Id = Guid.NewGuid(),
         Type = "sar.operations.incident-updated.v1",
@@ -44,6 +44,7 @@ internal static class TestEvents
                     SearchArea = Polygon,
                     SearchAreaShape = new SearchAreaShape { Type = shapeType, RadiusM = shapeType == "circle" ? radiusM : null },
                     Version = version,
+                    DisconnectedAt = disconnectedAt,
                 },
                 OpenedAt = T0,
                 Settings = new IncidentTelemetrySettings
@@ -61,7 +62,7 @@ internal static class TestEvents
             ContractJson.Options),
     };
 
-    public static EventEnvelope Participation(Guid incident, Guid participation, long version, IReadOnlyList<CollectionWindow> windows, Guid? taskId = null, Guid? teamId = null) => new()
+    public static EventEnvelope Participation(Guid incident, Guid participation, long version, IReadOnlyList<CollectionWindow> windows, Guid? taskId = null, Guid? teamId = null, Guid? userId = null, string state = "scanning") => new()
     {
         Id = Guid.NewGuid(),
         Type = "sar.operations.participation-upserted.v1",
@@ -74,10 +75,11 @@ internal static class TestEvents
             {
                 ParticipationId = participation,
                 DisplayName = "Searcher 1",
-                State = "scanning",
+                State = state,
                 StateChangedAt = T0,
                 TrustLevel = "trained",
-                IsSimulated = true,
+                IsSimulated = userId is null,
+                UserId = userId,
                 TeamId = teamId,
                 TaskId = taskId,
                 CollectionWindows = [.. windows],

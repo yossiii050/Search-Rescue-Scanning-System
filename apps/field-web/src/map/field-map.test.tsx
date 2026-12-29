@@ -83,6 +83,7 @@ describe('FieldMap', () => {
     expect([...map.sources.keys()]).toEqual([
       'search-area',
       'task-area',
+      'own-coverage',
       'own-track',
       'own-position',
     ]);

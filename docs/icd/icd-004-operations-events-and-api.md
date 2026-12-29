@@ -708,7 +708,7 @@ Subject pattern: `sar.operations.<event-name>.<incidentId>`.
 
 ### 2.2 `sar.operations.incident-updated.v1`
 
-Published on every change to an incident (creation; coverage-settings change since v0.2; edit, search area, primary reference point move, end search, close since v0.4). Consumers: `telemetry` (settings, closure), `coverage` (search area, coverage settings history, projection origin; ADR-0018), `realtime-gateway` (forwarded as ICD-002 `incident.updated.v1`; incident cache, ICD-002 §2.2 rule 3), `subject-vault` (mode, state, `closedAt`; ADR-0022 rule 4, v0.4).
+Published on every change to an incident (creation; coverage-settings change since v0.2; edit, search area, primary reference point move, end search, close since v0.4). Consumers: `telemetry` (settings, closure), `coverage` (search area, coverage settings history, projection origin, ADR-0018; `disconnectedAt`, ICD-002 §4.3), `realtime-gateway` (forwarded as ICD-002 `incident.updated.v1`; incident cache, ICD-002 §2.2 rule 3), `subject-vault` (mode, state, `closedAt`; ADR-0022 rule 4, v0.4).
 
 | Field | Type | Req. | Class | Description |
 |---|---|---|---|---|
@@ -745,7 +745,7 @@ Published on every change to a participation. Consumers: `telemetry` (participat
 | Field | Type | Req. | Class | Description |
 |---|---|---|---|---|
 | `participationId` | uuid | Yes | Int | |
-| `userId` | uuid | Optional | Int | Owner of the participation. Absent for simulated participations. Used by `telemetry` to authorize uploads (ICD-001 §2.3 rule 1). |
+| `userId` | uuid | Optional | Int | Owner of the participation. Absent for simulated participations. Used by `telemetry` to authorize uploads (ICD-001 §2.3 rule 1) and by `coverage` to serve the owner their coverage (ICD-002 §4.3). |
 | `displayName` | string | Yes | Pers | |
 | `state` | string | Yes | Int | FR-307 codes (§1.5). |
 | `stateChangedAt` | time | Yes | Int | Server time of the latest state change. |

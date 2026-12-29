@@ -1,7 +1,9 @@
 import {
   ApiError,
   type ApiClientConfig,
+  createCoverageClient,
   createOperationsClient,
+  type CoverageApiClient,
   createTelemetryClient,
   type FetchLike,
   type OperationsApiClient,
@@ -39,6 +41,7 @@ import {
   type JoinRequest,
   type LonLat,
   NetworkError,
+  type OwnCoverageArea,
   type Participation,
   type UploadOptions,
 } from './field-gateway';
@@ -101,6 +104,18 @@ function polygonOf(geometry: GeoJsonGeometry | undefined): GeoPolygon | undefine
       type: 'Polygon',
       coordinates: geometry.coordinates[0].map((ring) => ring.map(lonLat)),
     };
+  return undefined;
+}
+
+const rings = (polygon: readonly (readonly (readonly number[])[])[]) =>
+  polygon.map((ring) => ring.map(lonLat));
+
+/** A coverage geometry as the core draws it, every polygon of it; another geometry has no area. */
+function areaOf(geometry: GeoJsonGeometry): OwnCoverageArea['geometry'] | undefined {
+  if (geometry.type === 'Polygon')
+    return { type: 'Polygon', coordinates: rings(geometry.coordinates) };
+  if (geometry.type === 'MultiPolygon')
+    return { type: 'MultiPolygon', coordinates: geometry.coordinates.map(rings) };
   return undefined;
 }
 
@@ -196,6 +211,7 @@ function toView(v: ContractFieldParticipationView): FieldParticipationView {
 export class HttpFieldGateway implements FieldGateway {
   private readonly telemetry: TelemetryApiClient;
   private readonly operations: OperationsApiClient;
+  private readonly coverage: CoverageApiClient;
   private readonly timeoutMs: number;
   private readonly clockSkew: HttpFieldGatewayOptions['clockSkew'];
 
@@ -210,6 +226,7 @@ export class HttpFieldGateway implements FieldGateway {
     };
     this.telemetry = createTelemetryClient(config);
     this.operations = createOperationsClient(config);
+    this.coverage = createCoverageClient(config);
     this.timeoutMs = options.requestTimeoutMs ?? DEFAULT_TIMEOUT_MS;
     this.clockSkew = options.clockSkew;
   }
@@ -270,6 +287,18 @@ export class HttpFieldGateway implements FieldGateway {
         this.operations.getFieldParticipation(participationId, { signal }),
       ),
     );
+  }
+
+  async getOwnCoverage(participationId: string): Promise<{ items: OwnCoverageArea[] }> {
+    const coverage = await this.call((signal) =>
+      this.coverage.getOwnCoverage(participationId, { signal }),
+    );
+    return {
+      items: coverage.items.flatMap((item) => {
+        const geometry = areaOf(item.geometry);
+        return geometry ? [{ quality: item.quality, geometry }] : [];
+      }),
+    };
   }
 
   async changeState(participationId: string, request: ChangeStateRequest): Promise<Participation> {

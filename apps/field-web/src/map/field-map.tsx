@@ -8,6 +8,7 @@ import { Button, Icon3dRotate, IconCurrentLocation } from '../ui';
 import { bindMapData } from './bind-map-data';
 import { prepareMapEngine } from './engine-setup';
 import {
+  COVERAGE_SOURCE,
   POSITION_SOURCE,
   SEARCH_AREA_SOURCE,
   TASK_AREA_SOURCE,
@@ -92,7 +93,14 @@ export function FieldMap({ className }: { className?: string }) {
 
     let unbind: (() => void) | null = null;
     map.on('load', () => {
-      for (const id of [SEARCH_AREA_SOURCE, TASK_AREA_SOURCE, TRACK_SOURCE, POSITION_SOURCE]) {
+      const sources = [
+        SEARCH_AREA_SOURCE,
+        TASK_AREA_SOURCE,
+        COVERAGE_SOURCE,
+        TRACK_SOURCE,
+        POSITION_SOURCE,
+      ];
+      for (const id of sources) {
         map.addSource(id, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
       }
       for (const layer of overlayLayers(color)) map.addLayer(layer);

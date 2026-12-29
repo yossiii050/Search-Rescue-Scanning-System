@@ -8,6 +8,7 @@
     "e2e": "node --test --test-concurrency=1 --test-timeout=900000 src/faults.test.mjs",
     "e2e:coverage-resilience": "node --test --test-concurrency=1 --test-timeout=5400000 src/coverage-resilience.test.mjs",
     "e2e:security": "node --test --test-concurrency=1 --test-timeout=1800000 src/security.test.mjs",
+    "e2e:sprint15": "node --test --test-concurrency=1 --test-timeout=900000 src/sprint15.test.mjs",
     "e2e:sprint13": "node --test --test-concurrency=1 --test-timeout=900000 src/sprint13.test.mjs",
     "e2e:sprint12": "node --test --test-concurrency=1 --test-timeout=900000 src/sprint12.test.mjs",
     "e2e:sprint11": "node --test --test-concurrency=1 --test-timeout=900000 src/sprint11.test.mjs",

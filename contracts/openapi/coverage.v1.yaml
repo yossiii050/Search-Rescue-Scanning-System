@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Coverage API
   version: 1.0.0
-  summary: Coverage snapshot for the C2.
+  summary: Coverage snapshot for the C2 and own coverage for field devices.
   description: |
     Provider-owned contract of `coverage` (ICD-002 section 4). For now it contains only the C2
     snapshot endpoint; further endpoints are added by the sprints that build the service (additive
@@ -14,6 +14,8 @@ servers:
 tags:
   - name: C2
     description: Snapshot for the C2 live feed (ICD-002)
+  - name: Field
+    description: The searcher's own coverage (ICD-002 section 4.3)
 security:
   - bearerAuth: []
 paths:
@@ -99,6 +101,48 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+  /v1/field/participations/{participationId}/coverage:
+    get:
+      tags: [Field]
+      operationId: getOwnCoverage
+      summary: The coverage of an owned participation
+      description: |
+        The coverage items of one participation, for the user who owns it (FR-406, FR-613), always an estimate (FR-610).
+        Requires `incidents.join`. A missing or non-owned participation is `404`, so its existence is not revealed. After an
+        incident-wide disconnect (FR-1008) and for an ended participation (FR-1009) no coverage is served (`422`).
+      parameters:
+        - name: participationId
+          in: path
+          required: true
+          schema:
+            $ref: ../schemas/common.schema.json#/$defs/Uuid
+      responses:
+        '200':
+          description: Own coverage.
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/c2.schema.json#/$defs/OwnCoverage
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: 'Missing `incidents.join`. `reasonCode`, for example `auth.capability-missing`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '404':
+          description: 'Participation not found (`participation.not-found`).'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
+        '422':
+          description: 'No coverage is served. `reasonCode`: `incident.disconnected` or `participation.terminal`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: ../schemas/common.schema.json#/$defs/Problem
 components:
   securitySchemes:
     bearerAuth:
