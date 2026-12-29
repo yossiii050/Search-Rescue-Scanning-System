@@ -35,6 +35,8 @@ export function ParticipantActions({ participant }: { participant: Participant }
   const [mode, setMode] = useState<ActionMode>(undefined);
   const [reason, setReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  // Which of the direct commands is on its way, so that only its button shows it.
+  const [releasing, setReleasing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | undefined>(undefined);
 
   const summary = participant.summary;
@@ -71,6 +73,7 @@ export function ParticipantActions({ participant }: { participant: Participant }
   };
 
   const handleApprove = () => {
+    setReleasing(false);
     void runDirect(() =>
       operations.approveParticipation(participant.participationId, {
         expectedVersion: summary.version,
@@ -79,6 +82,7 @@ export function ParticipantActions({ participant }: { participant: Participant }
   };
 
   const handleRelease = () => {
+    setReleasing(true);
     void runDirect(() =>
       operations.releaseParticipation(participant.participationId, {
         expectedVersion: summary.version,
@@ -120,6 +124,7 @@ export function ParticipantActions({ participant }: { participant: Participant }
             type="button"
             className={styles.primaryAction}
             disabled={submitting}
+            aria-busy={submitting && !releasing}
             onClick={handleApprove}
           >
             {submitting
@@ -146,6 +151,7 @@ export function ParticipantActions({ participant }: { participant: Participant }
             type="button"
             className={styles.action}
             disabled={submitting}
+            aria-busy={submitting && releasing}
             onClick={handleRelease}
           >
             {t('panels:details.actions.release')}

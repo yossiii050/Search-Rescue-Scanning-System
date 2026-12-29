@@ -146,7 +146,7 @@ export function CommanderSummary() {
                       className={styles.meter}
                       max={100}
                       value={covered}
-                      aria-label={task.name}
+                      aria-label={t('panels:coverage.estimateValue', { value: task.name })}
                     />
                   )}
                 </dd>

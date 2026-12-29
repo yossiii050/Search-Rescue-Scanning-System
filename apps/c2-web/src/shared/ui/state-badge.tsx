@@ -1,7 +1,7 @@
 import { Icon, type IconName } from './icon';
 import styles from './badge.module.css';
 
-/** The five status tones (S14-01, ui-direction §2.4). A tone is a colour and an icon, always beside the state's name. */
+/** The five status tones (S14-01, ui-direction §2.6). A tone is a colour and an icon, always beside the state's name. */
 type StateTone = 'working' | 'waiting' | 'warning' | 'critical' | 'ended';
 
 const TONE_OF: Readonly<Record<string, StateTone>> = {

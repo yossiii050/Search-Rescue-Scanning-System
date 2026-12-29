@@ -14,7 +14,9 @@ export function JoinRequestsCard() {
   const core = useCore();
   const [items, setItems] = useState<readonly JoinRequestItem[]>([]);
   const [rejecting, setRejecting] = useState<string>();
-  const [busy, setBusy] = useState(false);
+  // The decision on its way, so that only the button that was pressed shows it.
+  const [sending, setSending] = useState<string>();
+  const busy = sending !== undefined;
   const [failure, setFailure] = useState<'refused' | 'failed'>();
 
   const load = useCallback(async () => {
@@ -32,7 +34,7 @@ export function JoinRequestsCard() {
   }, [load]);
 
   const decide = async (request: JoinRequestItem, approve: boolean) => {
-    setBusy(true);
+    setSending(`${request.participationId}:${approve}`);
     const result = await core.decideJoinRequest(request, approve);
     // A conflict means the request was sent and somebody else had already decided.
     setFailure(
@@ -44,7 +46,7 @@ export function JoinRequestsCard() {
     );
     setRejecting(undefined);
     await load();
-    setBusy(false);
+    setSending(undefined);
   };
 
   return (
@@ -75,6 +77,7 @@ export function JoinRequestsCard() {
                       <Button
                         variant="danger"
                         disabled={busy}
+                        aria-busy={sending === `${request.participationId}:false`}
                         onClick={() => void decide(request, false)}
                       >
                         {t('field-ui:team.joins.confirmReject')}
@@ -86,6 +89,7 @@ export function JoinRequestsCard() {
                         variant="primary"
                         icon={IconCheck}
                         disabled={busy}
+                        aria-busy={sending === `${request.participationId}:true`}
                         onClick={() => void decide(request, true)}
                       >
                         {t('field-ui:team.joins.approve')}

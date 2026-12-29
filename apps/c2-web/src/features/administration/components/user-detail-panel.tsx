@@ -37,6 +37,8 @@ export function UserDetailPanel({
   );
   const [tempPassword, setTempPassword] = useState('');
   const [busy, setBusy] = useState(false);
+  // The command on its way, so that only its button shows it.
+  const [running, setRunning] = useState<'roles' | 'qualifications' | 'block' | 'reset'>();
   const [notice, setNotice] = useState<string | null>(null);
   const [errorInfo, setErrorInfo] = useState<ActionErrorInfo | null>(null);
   const [confirmKind, setConfirmKind] = useState<'block' | 'reset' | null>(null);
@@ -44,8 +46,9 @@ export function UserDetailPanel({
   const toggleItem = (list: string[], code: string): string[] =>
     list.includes(code) ? list.filter((c) => c !== code) : [...list, code];
 
-  const runMutation = async (fn: () => Promise<void>) => {
+  const runMutation = async (kind: NonNullable<typeof running>, fn: () => Promise<void>) => {
     if (!client) return;
+    setRunning(kind);
     setBusy(true);
     setErrorInfo(null);
     setNotice(null);
@@ -59,7 +62,7 @@ export function UserDetailPanel({
   };
 
   const handleSaveRoles = () => {
-    void runMutation(async () => {
+    void runMutation('roles', async () => {
       if (!client) return;
       const updated = await client.replaceUserRoles(user.userId, {
         roles: selectedRoles,
@@ -71,7 +74,7 @@ export function UserDetailPanel({
   };
 
   const handleSaveQualifications = () => {
-    void runMutation(async () => {
+    void runMutation('qualifications', async () => {
       if (!client) return;
       const updated = await client.replaceUserQualifications(user.userId, {
         codes: selectedQualifications,
@@ -84,7 +87,7 @@ export function UserDetailPanel({
 
   const handleConfirmBlock = () => {
     setConfirmKind(null);
-    void runMutation(async () => {
+    void runMutation('block', async () => {
       if (!client) return;
       const updated = await client.blockUser(user.userId, { expectedVersion: user.version });
       onUserUpdated(updated);
@@ -93,7 +96,7 @@ export function UserDetailPanel({
   };
 
   const handleUnblock = () => {
-    void runMutation(async () => {
+    void runMutation('block', async () => {
       if (!client) return;
       const updated = await client.unblockUser(user.userId, { expectedVersion: user.version });
       onUserUpdated(updated);
@@ -103,7 +106,7 @@ export function UserDetailPanel({
 
   const handleConfirmReset = () => {
     setConfirmKind(null);
-    void runMutation(async () => {
+    void runMutation('reset', async () => {
       if (!client) return;
       await client.resetUserCredentials(user.userId, {
         temporaryPassword: tempPassword,
@@ -199,6 +202,7 @@ export function UserDetailPanel({
             type="button"
             className={styles.primaryButton}
             disabled={busy}
+            aria-busy={busy && running === 'roles'}
             onClick={handleSaveRoles}
           >
             {t('administration:detail.saveRoles')}
@@ -231,6 +235,7 @@ export function UserDetailPanel({
             type="button"
             className={styles.primaryButton}
             disabled={busy}
+            aria-busy={busy && running === 'qualifications'}
             onClick={handleSaveQualifications}
           >
             {t('administration:detail.saveQualifications')}
@@ -247,6 +252,7 @@ export function UserDetailPanel({
                 type="button"
                 className={styles.primaryButton}
                 disabled={busy}
+                aria-busy={busy && running === 'block'}
                 onClick={handleUnblock}
               >
                 {t('administration:detail.unblock')}
@@ -256,6 +262,7 @@ export function UserDetailPanel({
                 type="button"
                 className={styles.dangerButton}
                 disabled={busy}
+                aria-busy={busy && running === 'block'}
                 onClick={() => setConfirmKind('block')}
               >
                 {t('administration:detail.block')}
@@ -285,6 +292,7 @@ export function UserDetailPanel({
               type="button"
               className={styles.dangerButton}
               disabled={busy || tempPassword.length < 8}
+              aria-busy={busy && running === 'reset'}
               onClick={() => setConfirmKind('reset')}
             >
               {t('administration:detail.resetButton')}

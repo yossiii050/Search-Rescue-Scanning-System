@@ -57,7 +57,9 @@ export function TaskDetailsCard({ task, canManage, onTaskUpdated }: TaskDetailsC
         <dt>{t('tasks:details.typeLabel')}</dt>
         <dd>{typeLabel}</dd>
         <dt>{t('tasks:details.stateLabel')}</dt>
-        <dd>{stateLabel}</dd>
+        <dd>
+          <StateBadge code={task.state} label={stateLabel} />
+        </dd>
         <dt>{t('tasks:details.sweepWidthLabel')}</dt>
         <dd>{sweepWidthText}</dd>
         <dt>{t('tasks:details.coverageLabel')}</dt>

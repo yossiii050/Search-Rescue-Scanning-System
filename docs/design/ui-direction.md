@@ -86,6 +86,8 @@ A state has one tone wherever it appears (participant, task, assignment, inciden
 | critical (`--status-critical`) | octagon | alerts, not a state |
 | ended (`--status-ended`), dashed edge | circle minus | checked-out, removed, rejected, ended, resolved, closed |
 
+The tones apply to lists, cards and details. The map's participant colours (`--map-participant-*`) are a separate scale: they show communication status, not the state.
+
 
 ## 3. Screen Layout (incident screen)
 

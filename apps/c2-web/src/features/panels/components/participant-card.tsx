@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { codeLabel } from '../../../shared/lib/code-label';
 import { formatMetres, formatPercent } from '../../../shared/lib/format';
-import { IconButton } from '../../../shared/ui';
+import { IconButton, StateBadge } from '../../../shared/ui';
 import { selectedParticipantId, useUiState } from '../../../shared/ui-state/ui-state';
 import {
   selectParticipant,
@@ -58,7 +58,9 @@ export function ParticipantCard({ onFocus, onDetails, onClose }: ParticipantCard
         {state ? (
           <>
             <dt>{t('panels:details.state')}</dt>
-            <dd>{state}</dd>
+            <dd>
+              <StateBadge code={summary?.state ?? ''} label={state} />
+            </dd>
           </>
         ) : null}
         {comm ? (

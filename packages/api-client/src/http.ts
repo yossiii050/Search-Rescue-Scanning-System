@@ -9,7 +9,10 @@ export interface ApiClientConfig {
   fetch?: FetchLike;
   /** Optional bearer token provider (ADR-0007). */
   getAccessToken?: () => string | undefined | Promise<string | undefined>;
-  /** Called after the server accepts a request that can change state (any method but GET), so a UI can confirm it. */
+  /**
+   * Called after the server accepts a request that can change state (any method but GET), so a UI can confirm it. Give it
+   * only to a client whose non-GET requests are all commands of the user: an automatic request would be confirmed too.
+   */
   onStateChanged?: () => void;
 }
 

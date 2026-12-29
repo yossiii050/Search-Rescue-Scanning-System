@@ -1,6 +1,6 @@
 .region {
   position: fixed;
-  z-index: var(--z-alerts);
+  z-index: var(--z-critical);
   inset-block-end: var(--space-6);
   inset-inline: 0;
   display: flex;

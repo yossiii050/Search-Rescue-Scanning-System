@@ -13,7 +13,9 @@ export function InviteCard() {
   const { t } = useTranslation();
   const core = useCore();
   const [list, setList] = useState<InvitableList>();
-  const [busy, setBusy] = useState(false);
+  // The person whose invitation is on its way, so that only that button shows it.
+  const [sending, setSending] = useState<string>();
+  const busy = sending !== undefined;
   const [unreadable, setUnreadable] = useState(false);
   const [notice, setNotice] = useState<'sent' | 'changed' | 'failed'>();
 
@@ -33,7 +35,7 @@ export function InviteCard() {
   }, [load]);
 
   const invite = async (participationId: string, teamVersion: number) => {
-    setBusy(true);
+    setSending(participationId);
     const result = await core.inviteToTeam(participationId, teamVersion);
     // A refusal of one of these means the list was out of date: it is read again and the leader decides.
     setNotice(
@@ -49,7 +51,7 @@ export function InviteCard() {
           : 'failed',
     );
     await load();
-    setBusy(false);
+    setSending(undefined);
   };
 
   return (
@@ -80,6 +82,7 @@ export function InviteCard() {
                   <Button
                     variant="secondary"
                     disabled={busy}
+                    aria-busy={sending === person.participationId}
                     aria-label={t('field-ui:team.invite.sendTo', { name: person.displayName })}
                     onClick={() => void invite(person.participationId, list.teamVersion)}
                   >

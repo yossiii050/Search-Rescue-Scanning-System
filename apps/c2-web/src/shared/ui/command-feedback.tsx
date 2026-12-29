@@ -11,15 +11,21 @@ export function announceCommandDone(): void {
   for (const listener of listeners) listener();
 }
 
-/** The live region of the announcement; it is always in the page so that screen readers hear the change. */
+/**
+ * The live region of the announcement; it is always in the page so that screen readers hear the change. The explicit
+ * `aria-live` also keeps it from being hidden while a dialog is open.
+ */
 export function CommandFeedback({ message }: { message: string }) {
-  const [shown, setShown] = useState(false);
+  // The number of the announcement on screen, 0 when none: a new one replaces the line, so it is heard again.
+  const [shown, setShown] = useState(0);
   useEffect(() => {
+    let count = 0;
     let cancel: CancelTimer | undefined;
     const listener = () => {
-      setShown(true);
+      count += 1;
+      setShown(count);
       cancel?.();
-      cancel = systemClock.setTimeout(() => setShown(false), SHOWN_MS);
+      cancel = systemClock.setTimeout(() => setShown(0), SHOWN_MS);
     };
     listeners.add(listener);
     return () => {
@@ -28,9 +34,9 @@ export function CommandFeedback({ message }: { message: string }) {
     };
   }, []);
   return (
-    <div role="log" aria-label={message} className={styles.region}>
-      {shown ? (
-        <p className={styles.toast}>
+    <div role="log" aria-live="polite" className={styles.region}>
+      {shown > 0 ? (
+        <p key={shown} className={styles.toast}>
           <Icon name="check" size={18} />
           {message}
         </p>

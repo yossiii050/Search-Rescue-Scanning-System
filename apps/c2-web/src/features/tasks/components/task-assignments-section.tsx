@@ -208,6 +208,7 @@ export function TaskAssignmentsSection({ task, canManage }: TaskAssignmentsSecti
                     <button
                       type="button"
                       className={styles.secondaryButton}
+                      aria-busy={busy === 'cancel'}
                       disabled={busy !== undefined}
                       onClick={() => void handleCancel(assignment)}
                     >
@@ -279,6 +280,7 @@ export function TaskAssignmentsSection({ task, canManage }: TaskAssignmentsSecti
                 <button
                   type="button"
                   className={styles.primaryButton}
+                  aria-busy={busy === 'assign'}
                   disabled={busy !== undefined || selected === ''}
                   onClick={() => void handleAssign()}
                 >
@@ -306,6 +308,7 @@ export function TaskAssignmentsSection({ task, canManage }: TaskAssignmentsSecti
             <button
               type="button"
               className={styles.primaryButton}
+              aria-busy={busy === 'close'}
               disabled={busy !== undefined}
               onClick={() => void handleClose()}
             >
@@ -346,6 +349,7 @@ export function TaskAssignmentsSection({ task, canManage }: TaskAssignmentsSecti
             <button
               type="button"
               className={styles.primaryButton}
+              aria-busy={busy === 'suspend'}
               disabled={busy !== undefined}
               onClick={() => void handleSuspend()}
             >

@@ -46,7 +46,9 @@ export function CoverageSummary() {
               className={styles.meter}
               max={100}
               value={view.kind === 'value' ? view.coveredPct : 0}
-              aria-label={t('panels:coverage.searchArea')}
+              aria-label={t('panels:coverage.estimateValue', {
+                value: t('panels:coverage.searchArea'),
+              })}
             />
           </dd>
           <dt>{t('panels:coverage.lowAccuracyShare')}</dt>

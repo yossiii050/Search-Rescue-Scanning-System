@@ -123,6 +123,7 @@ export function FieldScreen({ account }: { account?: ReactNode } = {}) {
         icon={IconPlayerPauseFilled}
         className={styles.primary}
         disabled={actionBusy}
+        aria-busy={actionBusy}
         onClick={() => void runAction(() => core.pause())}
       >
         {t('field-ui:field.pause')}
@@ -133,6 +134,7 @@ export function FieldScreen({ account }: { account?: ReactNode } = {}) {
         icon={IconPlayerPlayFilled}
         className={styles.primary}
         disabled={actionBusy}
+        aria-busy={actionBusy}
         onClick={() => void runAction(() => core.resume())}
       >
         {t('field-ui:field.resume')}
