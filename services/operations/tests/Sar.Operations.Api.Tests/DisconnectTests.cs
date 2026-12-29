@@ -3,8 +3,10 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Sar.Contracts;
 using Sar.Operations.Alerts;
 using Sar.Testing;
+using EventEnvelope = Sar.Messaging.EventEnvelope;
 
 namespace Sar.Operations.Api.Tests;
 
@@ -59,6 +61,8 @@ public sealed class DisconnectTests(InfrastructureFixture infra)
         using var leader = await env.UserAsync(["tl-qualified"]);
         using var member = await env.UserAsync(["trained"]);
         using var late = await env.UserAsync(["trained"]);
+        using var casual = await env.UserAsync([]);
+        var pending = await env.JoinAsync(casual); // waits for approval: its device still has to purge
         var leaderParticipation = await env.JoinAsync(leader);
         var participation = await env.JoinAsync(member);
         await env.TeamAsync(leaderParticipation, participation);
@@ -137,7 +141,32 @@ public sealed class DisconnectTests(InfrastructureFixture infra)
             Assert.Equal("incident.not-accepting-joins", await ReasonOfAsync(simulated));
         }
 
-        foreach (var recipient in new[] { leaderParticipation, participation })
+        // An SOS after the disconnect still reaches C2, and the leader gets no copy of it (FR-1008 AC 3).
+        await using (var scope = env.Factory.Services.CreateAsyncScope())
+        {
+            var data = new PriorityEventReceivedData
+            {
+                EventId = Guid.NewGuid(),
+                ParticipationId = participation,
+                SourceId = "s",
+                SourceType = "simulator",
+                DeviceTime = DateTimeOffset.UtcNow,
+                Position = new PriorityPosition { Lat = 31.01, Lon = 34.95, HorizontalAccuracyM = 5 },
+                Type = "sos",
+                ReceivedAt = DateTimeOffset.UtcNow,
+            };
+            await scope.ServiceProvider.GetRequiredService<TelemetryAlertsProcessor>().PriorityEventAsync(
+                new EventEnvelope { Id = Guid.NewGuid(), Type = TelemetryAlertsConsumer.PriorityEvent, Source = "telemetry", Time = DateTimeOffset.UtcNow, IncidentId = env.Incident, Data = JsonSerializer.SerializeToElement(data, ContractJson.Options) }, default);
+            var db = scope.ServiceProvider.GetRequiredService<AlertsDbContext>();
+            Assert.False(await db.DownlinkMessages.AnyAsync(m => m.ParticipationId == leaderParticipation && m.Type == "alert"));
+        }
+
+        using (var alerts = await ic.GetAsync($"/v1/incidents/{env.Incident:D}/alerts?state=all&limit=50"))
+        {
+            Assert.Contains((await ReadAsync(alerts)).GetProperty("items").EnumerateArray(), a => a.GetProperty("type").GetString() == "sos");
+        }
+
+        foreach (var recipient in new[] { leaderParticipation, participation, pending })
         {
             await using var scope = env.Factory.Services.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<AlertsDbContext>();

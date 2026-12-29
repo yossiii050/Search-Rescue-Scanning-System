@@ -39,6 +39,12 @@ internal sealed class AlertDelivery(DownlinkWriter writer, Func<ITeamDirectory> 
             return;
         }
 
+        // FR-1008 AC 3: after a disconnect the field gets no alert copy (they carry ids and positions).
+        if (await incidents().FindAsync(record.IncidentId, cancellationToken).ConfigureAwait(false) is { Disconnected: true })
+        {
+            return;
+        }
+
         var team = await teams().GetAsync(teamId, cancellationToken).ConfigureAwait(false);
         if (team?.LeaderParticipationId is not { } leader || leader == record.ParticipationId)
         {

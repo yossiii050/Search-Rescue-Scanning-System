@@ -687,6 +687,7 @@ From then on, for this incident:
 | Subjects and photos without `c2.view` | An empty list; `404 subject.not-found` for a photo. |
 | Team Leader paths (§1.22): roster, join requests, distribution, invitations | `422 incident.disconnected`. |
 | A user's answer to an assignment or an invitation, an outcome, a change to `scanning` | `422 incident.disconnected`. |
+| Alert copies to a Team Leader (downlink `alert`) | Not produced. |
 | Check-out, priority events, own participation, C2 reads and commands | Unchanged (FR-1008 AC 3). |
 
 Location collection continues under safety tracking (FR-515).
