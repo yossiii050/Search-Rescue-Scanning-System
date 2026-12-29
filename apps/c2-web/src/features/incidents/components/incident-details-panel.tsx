@@ -260,7 +260,12 @@ export function IncidentDetailsPanel() {
             >
               {t('incidents:details.cancel')}
             </button>
-            <button type="submit" className={styles.primaryButton} disabled={savingDetails}>
+            <button
+              type="submit"
+              className={styles.primaryButton}
+              aria-busy={savingDetails}
+              disabled={savingDetails}
+            >
               {savingDetails ? t('incidents:details.saving') : t('incidents:details.save')}
             </button>
           </div>
@@ -294,7 +299,12 @@ export function IncidentDetailsPanel() {
             >
               {t('incidents:details.cancel')}
             </button>
-            <button type="submit" className={styles.primaryButton} disabled={savingArea}>
+            <button
+              type="submit"
+              className={styles.primaryButton}
+              aria-busy={savingArea}
+              disabled={savingArea}
+            >
               {savingArea ? t('incidents:details.saving') : t('incidents:details.saveArea')}
             </button>
           </div>

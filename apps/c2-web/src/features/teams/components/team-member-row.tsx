@@ -110,7 +110,12 @@ export function TeamMemberRow({
               ))}
               <option value={REMOVE_OPTION_VALUE}>{t('teams:actions.moveOutOption')}</option>
             </select>
-            <button type="submit" className={styles.secondaryButton} disabled={submitting}>
+            <button
+              type="submit"
+              className={styles.secondaryButton}
+              aria-busy={submitting}
+              disabled={submitting}
+            >
               {submitting ? t('teams:actions.saving') : t('teams:actions.moveButton')}
             </button>
           </form>

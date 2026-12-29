@@ -99,6 +99,7 @@ export function QualificationCatalogPanel({
         <button
           type="submit"
           className={styles.primaryButton}
+          aria-busy={busy}
           disabled={busy || code.trim() === ''}
         >
           {t('administration:catalog.addButton')}

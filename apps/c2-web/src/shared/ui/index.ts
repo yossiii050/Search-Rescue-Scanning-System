@@ -1,6 +1,7 @@
 export { Badge, type BadgeProps } from './badge';
 export { CountBadge, type CountBadgeProps } from './count-badge';
 export { Card, type CardProps } from './card';
+export { announceCommandDone, CommandFeedback } from './command-feedback';
 export { CrossFade, type CrossFadeProps } from './cross-fade';
 export { Dialog, type DialogProps } from './dialog';
 export { EmptyState, type EmptyStateProps } from './empty-state';

@@ -280,7 +280,12 @@ export function NewIncidentDialog({
           >
             {t('incidents:new.cancel')}
           </button>
-          <button type="submit" className={styles.primaryButton} disabled={submitting}>
+          <button
+            type="submit"
+            className={styles.primaryButton}
+            aria-busy={submitting}
+            disabled={submitting}
+          >
             {submitting ? t('incidents:new.submitting') : t('incidents:new.submit')}
           </button>
         </div>

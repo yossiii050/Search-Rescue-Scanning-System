@@ -111,7 +111,12 @@ export function AccountabilityMarkForm({
         ) : null}
       </div>
       <div className={styles.inlineActions}>
-        <button type="submit" className={styles.primaryButton} disabled={submitting}>
+        <button
+          type="submit"
+          className={styles.primaryButton}
+          aria-busy={submitting}
+          disabled={submitting}
+        >
           {submitting
             ? t('incidents:lifecycle.accountability.submitting')
             : t('incidents:lifecycle.accountability.confirmMark')}

@@ -329,6 +329,7 @@ export function EventLogPanel({
             type="button"
             className={styles.secondaryButton}
             onClick={handleLoadOlder}
+            aria-busy={loadingOlder}
             disabled={loadingOlder}
           >
             {loadingOlder ? t('event-log:loading') : t('event-log:loadOlder')}

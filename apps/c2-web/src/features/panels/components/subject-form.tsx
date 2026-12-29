@@ -296,7 +296,12 @@ export function SubjectForm({ incidentId, subject, onDone }: SubjectFormProps) {
         >
           {t('panels:subjects.cancel')}
         </button>
-        <button type="submit" className={styles.primaryButton} disabled={saving || photoBusy}>
+        <button
+          type="submit"
+          className={styles.primaryButton}
+          aria-busy={saving}
+          disabled={saving || photoBusy}
+        >
           {saving ? t('panels:subjects.saving') : t('panels:subjects.save')}
         </button>
       </div>

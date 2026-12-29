@@ -269,6 +269,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       "disconnected": {
         "label": "DISCONNECTED",
         "hint": "Field devices have had no access to this incident since {{time}}."
+      },
+      "feedback": {
+        "done": "Done"
       }
     },
     "auth": {
@@ -2340,6 +2343,9 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       "disconnected": {
         "label": "מנותק",
         "hint": "מאז {{time}} אין למכשירי השטח גישה לאירוע."
+      },
+      "feedback": {
+        "done": "בוצע"
       }
     },
     "auth": {

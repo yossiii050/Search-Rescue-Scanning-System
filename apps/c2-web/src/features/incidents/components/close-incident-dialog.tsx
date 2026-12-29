@@ -215,7 +215,12 @@ export function CloseIncidentDialog({ incident, onClosed, onCancel }: CloseIncid
           >
             {t('incidents:details.cancel')}
           </button>
-          <button type="submit" className={styles.primaryButton} disabled={submitting}>
+          <button
+            type="submit"
+            className={styles.primaryButton}
+            aria-busy={submitting}
+            disabled={submitting}
+          >
             {submitting
               ? t('incidents:lifecycle.close.submitting')
               : t('incidents:lifecycle.close.submit')}

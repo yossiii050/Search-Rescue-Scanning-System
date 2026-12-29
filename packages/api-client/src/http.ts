@@ -9,6 +9,8 @@ export interface ApiClientConfig {
   fetch?: FetchLike;
   /** Optional bearer token provider (ADR-0007). */
   getAccessToken?: () => string | undefined | Promise<string | undefined>;
+  /** Called after the server accepts a request that can change state (any method but GET), so a UI can confirm it. */
+  onStateChanged?: () => void;
 }
 
 export interface RequestOptions {
@@ -91,6 +93,7 @@ export async function requestJson<TResponse>(
     const problem = await tryParseProblem(response);
     throw new ApiError(response.status, problem);
   }
+  if (method !== 'GET') config.onStateChanged?.();
   if (options.expectNoContent || response.status === 204) {
     return undefined as TResponse;
   }
@@ -125,6 +128,7 @@ export async function requestBinaryUpload<TResponse>(
     const problem = await tryParseProblem(response);
     throw new ApiError(response.status, problem);
   }
+  config.onStateChanged?.();
   return (await response.json()) as TResponse;
 }
 

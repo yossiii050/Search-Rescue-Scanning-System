@@ -33,7 +33,13 @@ export function ConfirmationDialog({
     >
       <p className={styles.muted}>{body}</p>
       <div className={styles.actions}>
-        <button type="button" className={styles.dangerButton} disabled={busy} onClick={onConfirm}>
+        <button
+          type="button"
+          className={styles.dangerButton}
+          aria-busy={busy}
+          disabled={busy}
+          onClick={onConfirm}
+        >
           {confirmLabel}
         </button>
         <button type="button" className={styles.secondaryButton} disabled={busy} onClick={onCancel}>

@@ -78,3 +78,21 @@
 .button:disabled .face {
   filter: none;
 }
+
+/* A command that is on its way shows it (S14-04); the caller disables the button. */
+.button[aria-busy='true'] span::after {
+  content: '';
+  flex: none;
+  inline-size: 0.9em;
+  block-size: 0.9em;
+  border: 2px solid currentcolor;
+  border-block-start-color: transparent;
+  border-radius: 50%;
+  animation: busy-spin var(--duration-spin) linear infinite;
+}
+
+@keyframes busy-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}

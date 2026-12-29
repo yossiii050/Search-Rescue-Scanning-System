@@ -249,7 +249,12 @@ export function LogManualEntryForm({
         >
           {t('event-log:actions.cancel')}
         </button>
-        <button type="submit" className={styles.primaryButton} disabled={submitting}>
+        <button
+          type="submit"
+          className={styles.primaryButton}
+          aria-busy={submitting}
+          disabled={submitting}
+        >
           {submitting ? t('event-log:actions.saving') : t('event-log:manual.submit')}
         </button>
       </div>

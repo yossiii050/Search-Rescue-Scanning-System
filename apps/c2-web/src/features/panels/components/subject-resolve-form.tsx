@@ -106,7 +106,7 @@ export function SubjectResolveForm({ subject, onDone }: SubjectResolveFormProps)
         <button type="button" className={styles.secondaryButton} onClick={onDone} disabled={saving}>
           {t('panels:subjects.cancel')}
         </button>
-        <button type="submit" className={styles.primaryButton} disabled={saving}>
+        <button type="submit" className={styles.primaryButton} aria-busy={saving} disabled={saving}>
           {saving ? t('panels:subjects.saving') : t('panels:subjects.resolve.submit')}
         </button>
       </div>

@@ -189,7 +189,12 @@ export function UserAdministrationScreen() {
               <option value="active">{activeLabel}</option>
               <option value="blocked">{blockedLabel}</option>
             </select>
-            <button type="submit" className={styles.primaryButton} disabled={loading}>
+            <button
+              type="submit"
+              className={styles.primaryButton}
+              aria-busy={loading}
+              disabled={loading}
+            >
               {t('administration:search.submit')}
             </button>
           </form>

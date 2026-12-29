@@ -318,7 +318,12 @@ export function SubjectSensitiveSection({
             >
               {t('panels:subjects.cancel')}
             </button>
-            <button type="submit" className={styles.primaryButton} disabled={saving}>
+            <button
+              type="submit"
+              className={styles.primaryButton}
+              aria-busy={saving}
+              disabled={saving}
+            >
               {saving ? t('panels:subjects.saving') : t('panels:subjects.save')}
             </button>
           </div>

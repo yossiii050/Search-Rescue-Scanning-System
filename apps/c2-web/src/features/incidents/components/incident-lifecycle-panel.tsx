@@ -157,6 +157,7 @@ export function IncidentLifecyclePanel({
               type="button"
               className={styles.primaryButton}
               onClick={handleEndSearch}
+              aria-busy={endingSearch}
               disabled={endingSearch}
             >
               {endingSearch

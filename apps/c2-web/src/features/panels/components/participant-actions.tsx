@@ -193,6 +193,7 @@ export function ParticipantActions({ participant }: { participant: Participant }
             <button
               type="submit"
               className={mode === 'remove' ? styles.dangerAction : styles.primaryAction}
+              aria-busy={submitting}
               disabled={submitting}
             >
               {submitting
