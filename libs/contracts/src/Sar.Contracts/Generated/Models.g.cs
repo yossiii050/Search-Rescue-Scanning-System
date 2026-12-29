@@ -4352,6 +4352,18 @@ namespace Sar.Contracts;
     }
 
     /// <summary>
+    /// The coverage of one participation for its owner's device (ICD-002 section 4.3, FR-613); always an estimate (FR-610).
+    /// </summary>
+    public sealed partial record OwnCoverage
+    {
+        [JsonPropertyName("items")]
+        public required IReadOnlyList<CoverageItem> Items { get; init; }
+
+        [JsonPropertyName("isEstimate")]
+        public required bool IsEstimate { get; init; }
+    }
+
+    /// <summary>
     /// Latest accepted position of one participation (ICD-002 section 5.1).
     /// </summary>
     public sealed partial record ParticipantPosition

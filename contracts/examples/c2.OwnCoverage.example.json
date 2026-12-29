@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "itemId": "0c6f1a52-1111-4a2b-9c3d-000000000001",
+      "participationId": "0c6f1a52-2222-4a2b-9c3d-000000000002",
+      "sourceType": "phone",
+      "type": "area",
+      "depth": "thorough",
+      "quality": "normal",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [34.95, 31.01],
+            [34.951, 31.01],
+            [34.951, 31.011],
+            [34.95, 31.01]
+          ]
+        ]
+      },
+      "fromTime": "2026-11-25T08:00:00.000Z",
+      "toTime": "2026-11-25T08:05:00.000Z"
+    }
+  ],
+  "isEstimate": true
+}
