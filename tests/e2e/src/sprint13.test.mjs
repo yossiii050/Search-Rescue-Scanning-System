@@ -89,13 +89,13 @@ const received = (user, type, timeoutMs = 30_000) =>
   );
 
 let reportSeq = 0;
-/** A walk of a few reports, 10 m apart, ending now. */
+/** A walk of a few reports ending now, 2 m and 1 s apart: faster than 10 km/h is not counted as searching (ADR-0018). */
 async function walk(user, northFromM) {
   const count = 5;
   const reports = Array.from({ length: count }, (_, i) => ({
     seq: ++reportSeq,
     deviceTime: new Date(Date.now() - (count - 1 - i) * 1000).toISOString(),
-    lat: LAT + (northFromM + i * 10) / 111_320,
+    lat: LAT + (northFromM + i * 2) / 111_320,
     lon: LON,
     horizontalAccuracyM: 5,
   }));
