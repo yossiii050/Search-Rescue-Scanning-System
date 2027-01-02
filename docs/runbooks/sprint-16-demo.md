@@ -11,9 +11,9 @@ The automated form of steps 1, 4 to 8, without the screens, is `npm run e2e:spri
 | 3 | Check out searcher B, or remove them. | The numbers leave B's phone with the rest of the incident data. |
 | 4 | On searcher A's phone, send an SOS with a text. | One SOS in the C2 with the text. |
 | 5 | On the same SOS, type more details and add them. | The same alert shows the added text; there is no second alert. |
-| 6 | The user administrator blocks searcher B while B is in the field. | Within a few seconds the accountability list shows B as **Blocked: not checked out**; B's phone shows the blocked screen and no map data. |
+| 6 | The user administrator blocks searcher B while B is in the field. | Within a few seconds B's participation ends and the accountability list shows B as **Blocked: not checked out**; B's phone stops collecting, shows the blocked screen, and has no map data. |
 | 7 | In the C2, mark B accounted for, with a note. | B leaves the list. |
-| 8 | The administrator unblocks B. | B is on the list again, without the mark, until checked out. |
+| 8 | The administrator unblocks B. | B can sign in again and sees that the participation has ended; to search, B joins again. |
 | 9 | With A scanning, turn on flight mode for 30 minutes, close and reopen the app in the middle, then turn flight mode off. | The chip counts the points saved on the phone; after reconnecting it returns to **Sent** and the track in the C2 is complete. |
 
 Not shown by this demo: the numbers of step 2 and step 9 on real phones outdoors (the Product Owner's device runs), and a blocked phone whose session had already expired while offline (open on [#453](https://github.com/yossiii050/search-rescue-scanning-system/issues/453)).

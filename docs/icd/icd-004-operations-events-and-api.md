@@ -30,7 +30,7 @@ This ICD resolves **DD-4a**: the `sar.operations.*` events that `telemetry` and 
 | 0.13 | 2026-12-27 | Sprint 12 (accepted by delegation): the Team Leader's invitable participants and invitations (§1.22; FR-310); an invitation records the inviting leader, who alone is told of a decline (§1.20). Additive. |
 | 0.14 | 2026-12-27 | Accepted by delegation: the roster's `batteryCritical` also follows an open alert that no newer report contradicts (§1.22; FR-316, OQ-212); the `battery-critical` alert keeps the device time of its event in `data` (§1.18). Additive. |
 | 0.15 | 2026-12-29 | Sprint 13 (all changes additive, accepted by delegation): the incident-wide disconnect (§1.23; FR-1008), safety tracking with the optional `CollectionWindow.kind` (FR-515), `IncidentSummary.disconnectedAt`, `participation-removed` downlink on removal (§1.14), reason codes `incident.already-disconnected` and `incident.disconnected`, log type `incident-disconnected`. |
-| 0.16 | 2027-01-02 | Sprint 16 (additive, accepted by delegation): `phone` on the accountability list from the contact events of `identity` (§1.11); `FieldRosterMember.phone`, `FieldTeam.leaderName` and `leaderPhone` (§1.21, §1.22; FR-1004). Alert `addedTexts`, report-text `addedTexts`, and log type `alert-text-added` (§1.18, §6). |
+| 0.16 | 2027-01-02 | Sprint 16 (additive, accepted by delegation): `phone` on the accountability list from the contact events of `identity` (§1.11); `FieldRosterMember.phone`, `FieldTeam.leaderName` and `leaderPhone` (§1.21, §1.22; FR-1004). Alert `addedTexts`, report-text `addedTexts`, and log type `alert-text-added` (§1.18, §6). A block ends the user's participation (`removed`, `endReason = blocked`) and `AccountabilityItem.blocked` marks it (§1.11, §1.14; FR-113 AC 4-5). |
 
 Common conventions (time, coordinates, catalogs, errors, classification) follow the ICD README. Req. column rule: a field that is not marked optional is required.
 
@@ -70,7 +70,7 @@ Common conventions (time, coordinates, catalogs, errors, classification) follow 
 | `POST` | `/v1/participations/{participationId}/reject` | `participants.approve` | Reject a pending participation (FR-305 AC 5). v0.5. |
 | `POST` | `/v1/participations/{participationId}/release` | `participants.release` | Release (FR-318). v0.5. |
 | `POST` | `/v1/participations/{participationId}/remove` | `participants.remove` | Remove (FR-319). v0.5. |
-| `POST` | `/v1/participations/{participationId}/accounted-for` | `participants.remove` | Mark a removed or blocked participation accounted for (FR-212 AC 2). v0.5; blocked from v0.16. |
+| `POST` | `/v1/participations/{participationId}/accounted-for` | `participants.remove` | Mark a removed participation accounted for (FR-212 AC 2), also one that a block removed. v0.5. |
 | `PUT` | `/v1/participations/{participationId}/team` | `teams.manage` | Move into, between, or out of teams (FR-313). v0.5, §1.15. |
 | `POST` | `/v1/incidents/{incidentId}/teams` | `teams.manage` | Create a team (FR-309). v0.5. |
 | `PATCH` | `/v1/teams/{teamId}` | `teams.manage` | Rename; set supervision mode (FR-314 AC 3). v0.5. |
@@ -184,7 +184,7 @@ Response `200 OK`: `Participation` (§1.5).
 | `isSimulated` | boolean | Yes | Int | |
 | `qualifications` | string[] | Optional | Int | v0.5. Always sent by v0.5+ producers (empty when none). |
 | `teamId`, `taskId` | uuid | Optional | Int | v0.5 (ADR-0024 rules 2, 12). |
-| `endReason` | string | Optional | Int | v0.4 codes plus `released`, `removed`, `rejected` (v0.5). |
+| `endReason` | string | Optional | Int | v0.4 codes plus `released`, `removed`, `rejected` (v0.5), `blocked` (v0.16). |
 | `accountedFor` | `{ note, by, at }` | Optional | Pers | v0.5. Set by §1.14 accounted-for; `note` 1–1000 characters, `by` actor identifier. |
 | `appointments` | string[] | Optional | Int | v0.6. Incident appointments (`incident-commander`, ADR-0025 rule 19). Always sent by v0.6+ producers (empty when none). The Team Leader appointment stays on `Team.leaderParticipationId`. |
 | `version` | int | Yes | Int | ADR-0015. |
@@ -331,10 +331,10 @@ Photo endpoints: ADR-0022 rules 11–13. `PUT` body is the raw image (`Content-T
 | `state` | string | Yes | Int | |
 | `isSimulated` | boolean | Yes | Int | |
 | `teamId` | uuid | Optional | Int | Produced from v0.5 (FR-212 AC 3). |
-| `endReason` | string | Optional | Int | v0.5: `removed` for a removed participation not yet accounted for. |
+| `endReason` | string | Optional | Int | v0.5: `removed` for a removed participation not yet accounted for; v0.16: `blocked` when a block removed it. |
 | `phone` | string | Optional | Pers | Absent for simulated participations; for user participations, from the contact events of `identity` (ICD-005 §2.4, Sprint 16). Only `GET …/accountability` returns it: the event log and the close refusal never carry it. |
 
-Last known position and last update time come from the telemetry snapshot, joined in the C2 by `participationId` (no synchronous call between services, ADR-0002 rule 2). v0.5: the list also holds every `removed` participation without `accountedFor` (FR-212 AC 2, §1.14). Sprint 16 (FR-113 AC 4): an item of a blocked user who is neither removed nor checked out carries `blocked: true` (Int); it leaves the list when marked accounted for and returns, needing a new mark, when the user changes again (an unblock above all).
+Last known position and last update time come from the telemetry snapshot, joined in the C2 by `participationId` (no synchronous call between services, ADR-0002 rule 2). v0.5: the list also holds every `removed` participation without `accountedFor` (FR-212 AC 2, §1.14). Sprint 16 (FR-113 AC 4): an item that a block removed carries `blocked: true` (Int).
 
 `POST /v1/incidents/{incidentId}/close`: `{ outcome, outcomeText?, override?: { reason }, expectedVersion }`.
 1. Without `override`, a non-empty accountability list rejects the close with `409 incident.accountability-not-empty`; Problem Details include `unaccounted: [{ participationId, displayName }]` (FR-213 AC 1).
@@ -401,7 +401,9 @@ All requests carry `expectedVersion` of the participation (ADR-0015); responses 
 | `reject` | `{ reason?, expectedVersion }` | `pending-approval` → `rejected`, `endReason = rejected`, `endedAt` set (FR-305 AC 5). `reason` 1–500 characters, Pers. Other states: `422 participation.not-pending`. |
 | `release` | `{ expectedVersion }` | Any non-terminal state → `checked-out`, `endReason = released`, `endedAt` set (FR-318). |
 | `remove` | `{ reason?, expectedVersion }` | Any non-terminal state → `removed`, `endReason = removed`, `endedAt` set; team membership ends (`teamId` cleared, ADR-0024 rule 4 if leader) (FR-319 AC 2–4). `reason` 1–500 characters, Pers, stored in the log only. v0.15: the removal queues `participation-removed` (ICD-001 §4.2, empty payload) in the same transaction (FR-319 AC 1, FR-1009). |
-| `accounted-for` | `{ note, expectedVersion }` | A `removed` participation without `accountedFor`, or (v0.16) a blocked user’s participation that has not ended and is not yet marked for this block: sets `accountedFor` (FR-212 AC 2). `note` 1–1000 characters (`400 request.schema-invalid` otherwise). Others: `422 participation.not-removed`; repeated: `422 participation.already-accounted-for`. A removal clears an earlier mark. |
+| `accounted-for` | `{ note, expectedVersion }` | Only a `removed` participation without `accountedFor`: sets `accountedFor` (FR-212 AC 2). `note` 1–1000 characters (`400 request.schema-invalid` otherwise). Other states: `422 participation.not-removed`; repeated: `422 participation.already-accounted-for`. |
+
+**Block (v0.16, FR-113 AC 4 and 5; architecture §11).** `operations` consumes the `IDENTITY` stream (ICD-005 §2) and, for every user event with `status = blocked`, ends the user's non-terminal participation in the way of `remove`, with `endReason = blocked` and actor `system` (log type `participation-removed`, data `{ endReason }`). An unblock restores nothing: the stream keeps only a user's latest event, so `user-unblocked` also ends a participation that last changed before it. The user may join again as a new participation.
 
 A terminal participation (`checked-out`, `removed`, `rejected`) rejects every command except `accounted-for` with `422 participation.terminal`. Ending a participation that works on a task applies ADR-0024 rules 12–13 (assignee left) in the same transaction.
 
@@ -900,7 +902,7 @@ v0.6 adds (Sensitive text never enters `data`; for `subject-found` the log keeps
 | `alert-raised` | alert, participation or team | `{ alertId, type, level }` | FR-801 AC 2 |
 | `alert-acknowledged` | alert | `{ alertId }` | FR-802 AC 1 |
 | `alert-resolved` | alert, participation or team | `{ alertId, cause }` (`text` = note or rejection reason) | FR-803, FR-807 AC 2, FR-808 AC 2, FR-809 |
-| `alert-text-added` | alert, participation | `{ alertId, type, level }` (`text` = the added text; for `subject-found` no participation ref, no type, and no text) | FR-806 AC 3 (v0.16) |
+| `alert-text-added` | alert, participation | `{ alertId, type, level }` (`text` = the added text; for `subject-found` no participation ref, no type, and no text). Also written when a text that waited joins a new alert, and accepted after the sender's participation ended. | FR-806 AC 3 (v0.16) |
 | `broadcast-sent` | broadcast, team (scope `team`) | `{ broadcastId, scope, templateCode?, recipientCount }` (`text` = message) | FR-811, FR-211 AC 2 |
 | `priority-event-received` | participation | `{ eventId, type }` | FR-508, FR-902 |
 

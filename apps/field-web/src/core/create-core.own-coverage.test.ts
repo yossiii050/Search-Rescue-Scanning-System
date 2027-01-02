@@ -62,6 +62,8 @@ let endSession: (reasonCode: string) => void;
 let holdWrite: boolean;
 let releaseWrite: () => void;
 let location: LocationListener | undefined;
+/** The next read of the participation view answers with the data once this resolves. */
+let slowView: Promise<void> | undefined;
 /** While set, the next read of the participation view waits, and then answers that the participation ended. */
 let holdView: boolean;
 let answerCheckedOut: (() => void) | undefined;
@@ -77,6 +79,7 @@ beforeEach(() => {
   releaseWrite = () => {};
   location = undefined;
   holdView = false;
+  slowView = undefined;
   answerCheckedOut = undefined;
   const inner = contractCheckedGateway(loopback).gateway;
   const refuse = () => Promise.reject(new GatewayError(403, refusalCode));
@@ -86,6 +89,13 @@ beforeEach(() => {
     pullDownlink: (id, after) => (blocked ? refuse() : inner.pullDownlink(id, after)),
     getParticipation: async (id) => {
       if (blocked) return refuse();
+      if (slowView) {
+        const wait = slowView;
+        slowView = undefined;
+        const view = await inner.getParticipation(id);
+        await wait;
+        return view;
+      }
       if (!holdView) return inner.getParticipation(id);
       holdView = false;
       const view = await inner.getParticipation(id);
@@ -306,6 +316,47 @@ describe('a refused phone loses the incident data (FR-1009, #453)', () => {
     expect(map().searchArea).toBeNull();
     expect(participating().disconnect?.type).toBe('user-blocked');
     expect((await cachedView())['fieldDataAvailable']).toBe(false);
+  });
+
+  test('a view already on its way does not bring the data back after a block', async () => {
+    await join();
+    let release: (() => void) | undefined;
+    slowView = new Promise<void>((resolve) => (release = resolve));
+    await advance(35_000); // a view read is waiting
+    endSession('auth.user-blocked');
+    await advance(1);
+    release!();
+    await advance(10);
+    expect(map().searchArea).toBeNull();
+    expect(participating().view.fieldDataAvailable).toBe(false);
+    expect(participating().disconnect?.type).toBe('user-blocked');
+  });
+
+  test('a block stops collection, keeps unsent reports, and an unblock resumes (FR-113 AC 4)', async () => {
+    await join();
+    await core.enableLocation();
+    expect((await core.startScan()).ok).toBe(true);
+    await advance(20_000);
+    const walk = async () => {
+      location!.onSample({ lat: 31, lon: 35, accuracyM: 5, deviceTime: Date.now() });
+      await advance(2000);
+    };
+    loopback.setNetworkAvailable(false);
+    for (let i = 0; i < 5; i += 1) await walk();
+    const buffered = core.stores.link.getSnapshot().bufferedCount;
+    expect(buffered).toBeGreaterThan(0);
+
+    refusalCode = 'auth.user-blocked';
+    blocked = true;
+    loopback.setNetworkAvailable(true);
+    await advance(120_000);
+    expect(core.stores.collection.getSnapshot().state).toBe('not-collecting');
+    expect(core.stores.link.getSnapshot().bufferedCount).toBe(buffered);
+
+    blocked = false;
+    await advance(120_000);
+    expect(core.stores.link.getSnapshot().bufferedCount).toBe(0);
+    expect(core.stores.collection.getSnapshot().state).toBe('scanning');
   });
 
   test('another 403 removes the areas and the cached data, which return when the server accepts again', async () => {

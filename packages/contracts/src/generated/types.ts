@@ -2517,7 +2517,7 @@ export interface AccountabilityItem {
   isSimulated: boolean;
   teamId?: Uuid;
   /**
-   * The user is blocked and has not checked out (FR-113 AC 4); present only when true.
+   * A block ended the participation, so the user never checked out (FR-113 AC 4); present only when true.
    */
   blocked?: boolean;
   /**

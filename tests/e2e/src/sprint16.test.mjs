@@ -1,7 +1,7 @@
 // End-to-end test of Sprint 16 (S16-07, #459) on the Compose stack, at the API level, with real Keycloak users through the edge gateway:
 //  (a) FR-212 AC 3, FR-511 AC 2: the phone number given at registration reaches command;
 //  (b) FR-806 AC 3: text added after an SOS reaches the existing alert, without a second one;
-//  (c) FR-113 AC 4, FR-212 AC 2: a blocked searcher is listed as not checked out until marked, and again after an unblock.
+//  (c) FR-113 AC 4 and 5: a block ends the participation, which is listed as not checked out until marked; an unblock restores nothing.
 // The `it` blocks build on each other and run in order.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -164,7 +164,7 @@ describe('Sprint 16: reaching the people', () => {
     assert.equal((await sosAlerts()).length, 1);
   });
 
-  it('FR-113 AC 4: a blocked searcher is listed as not checked out until marked, and again after an unblock', async () => {
+  it('FR-113 AC 4 and 5: a block ends the participation until marked, and an unblock restores nothing', async () => {
     ok(
       await apiAs(adminToken, 'POST', `/v1/users/${blockee.userId}/block`, {
         expectedVersion: await versionOf(blockee.userId),
@@ -172,12 +172,28 @@ describe('Sprint 16: reaching the people', () => {
       200,
       'block',
     );
-    await waitFor('the blocked mark', async () => (await listed(blockee))?.blocked, 30_000, 500);
-    const refused = await blockee.call(
-      'GET',
-      `/v1/field/participations/${blockee.participationId}`,
+    const item = await waitFor(
+      'the blocked entry',
+      async () => {
+        const found = await listed(blockee);
+        return found?.blocked ? found : undefined;
+      },
+      30_000,
+      500,
     );
-    assert.deepEqual([refused.status, refused.reasonCode], [403, 'auth.user-blocked']);
+    assert.deepEqual([item.state, item.endReason], ['removed', 'blocked']);
+    await waitFor(
+      'the refusal of the blocked user',
+      async () => {
+        const answer = await blockee.call(
+          'GET',
+          `/v1/field/participations/${blockee.participationId}`,
+        );
+        return answer.status === 403 && answer.reasonCode === 'auth.user-blocked';
+      },
+      30_000,
+      500,
+    );
 
     const snapshot = await c2.call('GET', `/v1/c2/incidents/${incidentId}/operations-snapshot`);
     const { version } = snapshot.data.participants.find(
@@ -200,7 +216,19 @@ describe('Sprint 16: reaching the people', () => {
       200,
       'unblock',
     );
-    const back = await waitFor('the entry to return', () => listed(blockee), 30_000, 500);
-    assert.equal(back.blocked, undefined);
+    const view = await waitFor(
+      'the unblocked user to be served again',
+      async () => {
+        const answer = await blockee.call(
+          'GET',
+          `/v1/field/participations/${blockee.participationId}`,
+        );
+        return answer.status === 200 ? answer.data : undefined;
+      },
+      30_000,
+      500,
+    );
+    assert.equal(view.participation.state, 'removed');
+    assert.equal(await listed(blockee), undefined);
   });
 });

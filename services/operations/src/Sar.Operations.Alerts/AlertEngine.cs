@@ -69,6 +69,7 @@ internal sealed class AlertEngine(AlertsDbContext db, IAlertCatalog catalog, IEv
             db.ReportTexts.Add(report);
         }
 
+        var attached = new List<string>();
         if (request.SourceEventId is { } source && request.ParticipationId is { } sender)
         {
             var waiting = await db.PendingTexts.Where(t => t.SourceEventId == source && t.ParticipationId == sender && t.IncidentId == request.IncidentId)
@@ -77,10 +78,16 @@ internal sealed class AlertEngine(AlertsDbContext db, IAlertCatalog catalog, IEv
             {
                 report = Attach(record, report, pending.Text, pending.At);
                 db.PendingTexts.Remove(pending);
+                attached.Add(pending.Text);
             }
         }
 
         await PersistAsync(record, LogEntryTypes.AlertRaised, request.Actor, cancellationToken).ConfigureAwait(false);
+        foreach (var added in attached)
+        {
+            // A text that arrived before its report is logged like any other added text (ICD-004 section 6).
+            await log.AppendAsync(db, LogDraft(record, LogEntryTypes.AlertTextAdded, request.Actor, added), cancellationToken).ConfigureAwait(false);
+        }
         return new RaiseAlertResult(ToAlert(record), true);
     }
 
@@ -99,6 +106,11 @@ internal sealed class AlertEngine(AlertsDbContext db, IAlertCatalog catalog, IEv
             db.PendingTexts.Add(new PendingTextRecord { EventId = eventId, IncidentId = incidentId, ParticipationId = participationId, SourceEventId = sourceEventId, Text = text, At = Truncate(now) });
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             return;
+        }
+
+        if (record.Type is not (AlertTypes.Sos or AlertTypes.CriticalFinding or AlertTypes.SubjectFound))
+        {
+            return; // only a critical action carries added text (FR-806 AC 3)
         }
 
         var report = await db.ReportTexts.SingleOrDefaultAsync(t => t.AlertId == record.Id, cancellationToken).ConfigureAwait(false);

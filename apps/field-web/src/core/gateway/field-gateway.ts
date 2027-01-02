@@ -330,6 +330,11 @@ export function isRetryable(error: unknown): boolean {
   return false;
 }
 
+/** The services answer `auth.user-blocked`; ICD-001 §2.6 names `user.blocked`. */
+export function isBlockedCode(reasonCode: string | null): boolean {
+  return reasonCode === 'auth.user-blocked' || reasonCode === 'user.blocked';
+}
+
 export function reasonCodeOf(error: unknown): string {
   if (error instanceof GatewayError || error instanceof NetworkError) return error.reasonCode;
   return 'unknown';

@@ -5,6 +5,7 @@ import {
   GatewayError,
   isRetryable,
   reasonCodeOf,
+  isBlockedCode,
 } from '../gateway/field-gateway';
 import { type Clock, type TimerHandle, toIso } from '../platform/clock';
 import type { KeyValueStorage } from '../platform/storage';
@@ -187,7 +188,15 @@ export class PriorityOutbox {
       void this.persist().catch(() => undefined);
       return true;
     }
-    return target?.delivery === 'pending';
+    if (target?.delivery === 'pending') return true;
+    // Texts arrive in the order they were written.
+    const earlier = this.entries.slice(0, this.entries.indexOf(entry));
+    return earlier.some(
+      ({ event: other, delivery }) =>
+        delivery === 'pending' &&
+        other.type === 'priority-event-details' &&
+        other.payload.detailsForEventId === event.payload.detailsForEventId,
+    );
   }
 
   private async send(entry: Entry): Promise<void> {
@@ -200,7 +209,8 @@ export class PriorityOutbox {
       await this.deps.gateway.sendPriorityEvent(entry.event);
     } catch (error) {
       this.deps.onReachability(error instanceof GatewayError, reasonCodeOf(error));
-      if (isRetryable(error)) {
+      // A block is no verdict on the event either: it waits instead of failing for good (FR-806 AC 2).
+      if (isRetryable(error) || isBlockedCode(reasonCodeOf(error))) {
         this.later(entry);
         await this.persist();
       } else {

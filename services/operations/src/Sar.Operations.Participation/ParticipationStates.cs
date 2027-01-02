@@ -18,6 +18,9 @@ internal static class ParticipationStates
     /// <summary>The terminal states as an array, for queries (FR-212 AC 1).</summary>
     public static readonly string[] TerminalStates = [.. Terminal];
 
+    /// <summary>The <c>endReason</c> of a participation that a block ended (ICD-004 section 2.3).</summary>
+    public const string BlockedEndReason = "blocked";
+
     // FR-307 AC 1: Pending approval -> Awaiting team / Joined / Rejected; Awaiting team -> Joined; Joined <-> Scanning; Scanning <-> Paused;
     // any non-terminal state -> Checked out or Removed.
     private static readonly HashSet<(string From, string To)> Allowed =

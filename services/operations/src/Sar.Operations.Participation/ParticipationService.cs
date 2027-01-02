@@ -1,7 +1,6 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
-using Sar.Authorization.Identity;
 using Sar.Contracts;
 using Sar.Messaging.Outbox;
 using Sar.Operations.Alerts.Contracts;
@@ -18,7 +17,7 @@ namespace Sar.Operations.Participation;
 /// Simulated participations (FR-513 AC 3, AC 5) and their state changes (FR-307 subset, ADR-0015). Every change commits the participation,
 /// its stream sequence, and its <c>participation-upserted</c> event in one transaction (ADR-0003 rule 2, ICD-004 section 2.3).
 /// </summary>
-internal sealed class ParticipationService(ParticipationDbContext db, IIncidentDirectory incidents, IEventLog log, IAlerts alerts, IDownlink downlink, IEnumerable<IParticipationObserver> observers, TimeProvider time, IIdentityStore identity) : IParticipationService, IParticipantSnapshotSource, IParticipationCounts
+internal sealed class ParticipationService(ParticipationDbContext db, IIncidentDirectory incidents, IEventLog log, IAlerts alerts, IDownlink downlink, IEnumerable<IParticipationObserver> observers, TimeProvider time) : IParticipationService, IParticipantSnapshotSource, IParticipationCounts
 {
     private static readonly string[] TerminalStates = ParticipationStates.TerminalStates;
     private static readonly string[] StateEndpointTargets = [ParticipationStates.Joined, ParticipationStates.Scanning, ParticipationStates.Paused, ParticipationStates.CheckedOut];
@@ -36,6 +35,7 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
 
     public const string EventType = "sar.operations.participation-upserted.v1";
     private const string CommanderAppointment = "incident-commander";
+    private const string SystemActor = "system";
     private const string TrainedLevel = "trained";
     private const string CasualLevel = "casual";
     /// <summary>The data notice time is the device clock (ICD-004 §1.21); a phone a little ahead of the server must still be able to join (OQ-157).</summary>
@@ -438,39 +438,50 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
         return CommandAsync(participationId, request.ExpectedVersion, actor, LogEntryTypes.ParticipationRemoved, reason, (r, now) =>
         {
             End(r, ParticipationStates.Removed, "removed", now); // FR-319 AC 2: endedAt stops telemetry acceptance
-            // A mark from an earlier block does not account for a removed participant (FR-212 AC 2).
-            r.AccountedForNote = null;
-            r.AccountedForBy = null;
-            r.AccountedForAt = null;
-            r.AccountedForUserVersion = null;
             return null;
         }, cancellationToken);
     }
 
-    public async Task<ParticipationResult> MarkAccountedForAsync(Guid participationId, MarkAccountedForRequest request, string actor, CancellationToken cancellationToken)
+    /// <summary>
+    /// Ends what a blocked user takes part in (FR-113 AC 4, architecture section 11): collection stops, and the participant stays on the
+    /// accountability list as "Blocked: not checked out" until marked. An unblock restores nothing (FR-113 AC 5).
+    /// <paramref name="changedBefore"/> limits this to participations that predate an unblock.
+    /// </summary>
+    public async Task EndBlockedAsync(Guid userId, DateTimeOffset? changedBefore, CancellationToken cancellationToken)
+    {
+        var records = await db.Participations
+            .Where(p => p.UserId == userId && !TerminalStates.Contains(p.State) && (changedBefore == null || p.StateChangedAt < changedBefore))
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        foreach (var record in records)
+        {
+            var now = Truncate(time.GetUtcNow());
+            End(record, ParticipationStates.Removed, ParticipationStates.BlockedEndReason, now);
+            record.StateChangedAt = now;
+            record.ChangedBy = SystemActor;
+            record.Version++;
+            var (teams, logs) = await LeftEffectsAsync(record, SystemActor, now, cancellationToken).ConfigureAwait(false);
+            await SaveWithEventAsync(record, isNew: false, now, SystemActor, LogEntryTypes.ParticipationRemoved,
+                LogEntryDraft.DataOf(new { endReason = record.EndReason }), cancellationToken, logText: null, teams, logs).ConfigureAwait(false);
+        }
+    }
+
+    public Task<ParticipationResult> MarkAccountedForAsync(Guid participationId, MarkAccountedForRequest request, string actor, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         var note = request.Note?.Trim();
         if (string.IsNullOrEmpty(note) || note.Length > 1000)
         {
-            return ParticipationResult.Rejected(400, IncidentReasonCodes.SchemaInvalid);
+            return Task.FromResult(ParticipationResult.Rejected(400, IncidentReasonCodes.SchemaInvalid));
         }
 
-        // FR-113 AC 4: a blocked participant who was not removed can be accounted for as well (FR-212 AC 2).
-        var userId = await db.Participations.AsNoTracking().Where(p => p.Id == participationId && !p.IsSimulated).Select(p => p.UserId)
-            .SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
-        var user = userId is { } id ? await identity.GetAsync(id, cancellationToken).ConfigureAwait(false) : null;
-
-        return await CommandAsync(participationId, request.ExpectedVersion, actor, LogEntryTypes.ParticipationAccountedFor, note, (r, now) =>
+        return CommandAsync(participationId, request.ExpectedVersion, actor, LogEntryTypes.ParticipationAccountedFor, note, (r, now) =>
         {
-            var removed = r.State == ParticipationStates.Removed;
-            var blocked = user is { IsBlocked: true } && !ParticipationStates.TerminalStates.Contains(r.State);
-            if (!removed && !blocked)
+            if (r.State != ParticipationStates.Removed)
             {
                 return ParticipationReasonCodes.NotRemoved;
             }
 
-            if (removed ? r.AccountedForAt is not null : r.AccountedForUserVersion == user!.Version)
+            if (r.AccountedForAt is not null)
             {
                 return ParticipationReasonCodes.AlreadyAccountedFor;
             }
@@ -478,9 +489,8 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
             r.AccountedForNote = note; // FR-212 AC 2
             r.AccountedForBy = actor;
             r.AccountedForAt = now;
-            r.AccountedForUserVersion = removed ? null : user!.Version;
             return null;
-        }, cancellationToken, allowTerminal: true).ConfigureAwait(false);
+        }, cancellationToken, allowTerminal: true);
     }
 
     /// <summary>
@@ -594,7 +604,12 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
     private async Task<(IReadOnlyList<TeamRecord> Teams, IReadOnlyList<LogEntryDraft> Logs)> LeftEffectsAsync(ParticipationRecord record, string actor, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var logs = new List<LogEntryDraft>();
-        var cause = record.EndReason is "released" or "removed" ? record.EndReason : "checked-out";
+        var cause = record.EndReason switch
+        {
+            "released" => "released",
+            "removed" or ParticipationStates.BlockedEndReason => "removed",
+            _ => "checked-out",
+        };
         var teams = await TeamService.OnLeftAsync(db, record, cause, actor, now, logs, cancellationToken).ConfigureAwait(false);
         return (teams, logs);
     }

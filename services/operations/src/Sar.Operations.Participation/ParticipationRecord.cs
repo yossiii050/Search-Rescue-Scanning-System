@@ -34,7 +34,7 @@ internal sealed class ParticipationRecord
     /// <summary>Check-out time (FR-516): reports after it are rejected.</summary>
     public DateTimeOffset? EndedAt { get; set; }
 
-    /// <summary>Why the participation ended: <c>checked-out</c>, <c>incident-closed</c>, <c>released</c>, <c>removed</c>, <c>rejected</c> (open catalog, ICD-004 section 2.3).</summary>
+    /// <summary>Why the participation ended: <c>checked-out</c>, <c>incident-closed</c>, <c>released</c>, <c>removed</c>, <c>blocked</c>, <c>rejected</c> (open catalog, ICD-004 section 2.3).</summary>
     public string? EndReason { get; set; }
 
     /// <summary>Actor identifier of the creator (OQ-034, ICD-004 section 1.13).</summary>
@@ -62,12 +62,6 @@ internal sealed class ParticipationRecord
     public string? AccountedForBy { get; set; }
 
     public DateTimeOffset? AccountedForAt { get; set; }
-
-    /// <summary>
-    /// Set when a blocked participant who was not removed is marked: the identity version of the block the mark answers. Any later change of the
-    /// user (an unblock above all) brings the entry back to the accountability list, so that a returned searcher is never hidden (FR-113 AC 4).
-    /// </summary>
-    public long? AccountedForUserVersion { get; set; }
 
     /// <summary>Who made the latest change (for the 409 explanation, ADR-0015 rule 3).</summary>
     public string ChangedBy { get; set; } = string.Empty;

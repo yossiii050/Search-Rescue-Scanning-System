@@ -17,6 +17,7 @@ import {
   type FieldGateway,
   type FieldIncident,
   GatewayError,
+  isBlockedCode,
   type LonLat,
   reasonCodeOf,
 } from './gateway/field-gateway';
@@ -114,9 +115,6 @@ const BATTERY_ALERT_KEY = 'core.batteryAlert';
 const ok: CommandResult = { ok: true };
 const fail = (reasonCode: string): { ok: false; reasonCode: string } => ({ ok: false, reasonCode });
 
-/** The services answer `auth.user-blocked`; ICD-001 §2.6 names `user.blocked`. */
-const isBlockedCode = (reasonCode: string | null): boolean =>
-  reasonCode === 'auth.user-blocked' || reasonCode === 'user.blocked';
 const SYNC_RETRY_BASE_MS = 2000;
 const PRIORITY_POSITION_MAX_AGE_MS = 60_000;
 const NO_CHECK_OUT = { status: 'none' } as const;
@@ -541,7 +539,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
         const active = current();
         if (active?.view.fieldDataAvailable) {
           try {
-            setView(await gateway.getParticipation(active.view.participation.participationId));
+            await readView(active.view.participation.participationId);
           } catch (error) {
             refreshView = true;
             onReachability(error instanceof GatewayError, reasonCodeOf(error));
@@ -627,6 +625,14 @@ export function createCore(options: CreateCoreOptions): FieldCore {
   } else resolveSessionOutcome(null);
   const can = (capability: string) => user()?.capabilities.includes(capability) ?? false;
 
+  /** Bumped by a refusal's purge, so that a view answer already on its way cannot bring the data back. */
+  let purgeEpoch = 0;
+  async function readView(id: string): Promise<void> {
+    const epoch = purgeEpoch;
+    const view = await gateway.getParticipation(id);
+    if (epoch === purgeEpoch) setView(view);
+  }
+
   function setView(view: ParticipationView): void {
     const p = current();
     if (!p) return;
@@ -647,8 +653,8 @@ export function createCore(options: CreateCoreOptions): FieldCore {
         };
     // The server sends no purge message for a removal, a release, or a closure: the view is how the phone learns of it.
     if (!mayHoldSubjects(next)) forgetSubjects();
-    // A view with field data after a block means the user is unblocked: the disconnected screen goes.
-    const unblocked = p.disconnect?.type === 'user-blocked' && next.fieldDataAvailable;
+    // The server answers a blocked user with a refusal, so a view means the user is unblocked: the disconnected screen goes.
+    const unblocked = p.disconnect?.type === 'user-blocked';
     participation.set({ ...p, view: next, ...(unblocked ? { disconnect: null } : {}) });
     const stateBefore = p.view.participation.state;
     const map = mapData.getSnapshot();
@@ -667,6 +673,10 @@ export function createCore(options: CreateCoreOptions): FieldCore {
         ? { geometry: next.incident.searchArea, shape: next.incident.searchAreaShape ?? null }
         : null,
     });
+    if (unblocked && !['checked-out', 'removed', 'rejected'].includes(next.participation.state)) {
+      collectionForbiddenFor = null;
+      startLocation();
+    }
     updateCollection();
     endedByServer(next.participation.state, stateBefore);
   }
@@ -908,14 +918,25 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     cacheRestorePending = false;
     cacheReady = true;
     installCachePersistence();
+    purgeEpoch += 1;
     const p = current();
     if (blocked) {
+      if (p) {
+        // FR-113 AC 4: collection stops, also when the block ends the session and no upload is refused.
+        collectionForbiddenFor = p.view.participation.participationId;
+        stopLocation();
+        collection.set({ ...collection.getSnapshot(), mode: 'stop' });
+        updateCollection();
+      }
       if (incidents.getSnapshot().items.length > 0)
         incidents.set({ status: 'idle', items: [], reasonCode: null, loadedAt: null });
       await downlink.dropCopies();
     }
     if (!p) return persistCache();
-    if (blocked && p.disconnect?.type === 'user-blocked') return;
+    if (blocked && p.disconnect?.type === 'user-blocked') {
+      refreshView = true; // read the view again: the first one the server answers means unblocked
+      return;
+    }
     await purgeIncidentData(blocked ? 'user-blocked' : 'purge-incident-data', nowIso());
   }
 
@@ -1127,7 +1148,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
         refreshView = false;
         viewReadAt = clock.now();
         const id = current()?.view.participation.participationId;
-        if (id) setView(await gateway.getParticipation(id));
+        if (id) await readView(id);
       }
     } catch (error) {
       success = false;
@@ -1169,7 +1190,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
         onReachability(error instanceof GatewayError, reasonCodeOf(error));
         if (error instanceof GatewayError && error.status === 409 && attempt === 0) {
           try {
-            setView(await gateway.getParticipation(id));
+            await readView(id);
             continue;
           } catch {
             return fail(reasonCodeOf(error));
@@ -1199,7 +1220,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
       // A conflict means the task changed: show what it is now, so that the answer is given to that.
       if (error instanceof GatewayError && (error.status === 409 || error.status === 422)) {
         try {
-          setView(await gateway.getParticipation(id));
+          await readView(id);
         } catch {
           // The next view read brings it.
         }
@@ -1209,7 +1230,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
 
     // The answer is in: a failed re-read does not turn it into a failure, the next sync brings the view.
     try {
-      setView(await gateway.getParticipation(id));
+      await readView(id);
       await persistCache();
     } catch (error) {
       refreshView = true;
@@ -1302,7 +1323,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     }
     // Also after a conflict: the next report is made on the task as it is now.
     try {
-      setView(await gateway.getParticipation(id));
+      await readView(id);
       await persistCache();
     } catch {
       refreshView = true;
@@ -1332,7 +1353,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     }
     // Also after a conflict: the next answer is given to the team as it is now.
     try {
-      setView(await gateway.getParticipation(id));
+      await readView(id);
       await persistCache();
     } catch {
       refreshView = true;
@@ -1434,7 +1455,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     }
     // The task version moved, or was already newer: the next choice is made on what it is now.
     try {
-      setView(await gateway.getParticipation(id));
+      await readView(id);
     } catch {
       refreshView = true;
     }
@@ -1704,7 +1725,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
         // ICD-001 §4.2 rule 3: the downlink first, then the incident data.
         try {
           await downlink.pull();
-          setView(await gateway.getParticipation(joined.participationId));
+          await readView(joined.participationId);
         } catch (error) {
           refreshView = true;
           onReachability(error instanceof GatewayError, reasonCodeOf(error));

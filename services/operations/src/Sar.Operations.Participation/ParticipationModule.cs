@@ -32,6 +32,7 @@ public static class ParticipationModule
         services.AddHostedService<MemberHeardConsumer>();
         services.AddScoped<IParticipationContacts, ParticipationContacts>();
         services.AddHostedService<UserContactConsumer>();
+        services.AddHostedService<UserBlockConsumer>();
         return services;
     }
 

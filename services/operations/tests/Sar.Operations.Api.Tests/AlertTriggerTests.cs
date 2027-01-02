@@ -152,6 +152,23 @@ public sealed class AlertTriggerTests(InfrastructureFixture infra)
         await PriorityAsync(env, sender.ParticipationId, "critical-finding", eventId: finding);
         var alert = Assert.Single(await OfTypeAsync(env, "critical-finding"));
         Assert.Equal("by the wall", Assert.Single(alert.AddedTexts!).Text);
+        Assert.Equal("by the wall", Assert.Single((await LogAsync(env)).Items, e => e.Type == "alert-text-added").Text);
+    }
+
+    // FR-806 AC 3: the phone is told the text was sent, so it reaches the alert also after the sender's participation ended.
+    [Fact]
+    public async Task Text_added_after_the_participation_ended_still_joins_the_alert()
+    {
+        await using var env = await StartAsync();
+        var sender = await JoinAsync(env);
+        var sos = Guid.NewGuid();
+        await PriorityAsync(env, sender.ParticipationId, "sos", eventId: sos);
+        await PriorityAsync(env, sender.ParticipationId, "check-out", new { });
+
+        await PriorityAsync(env, sender.ParticipationId, "priority-event-details", new { detailsForEventId = sos, text = "written before leaving" });
+
+        var alert = Assert.Single(await OfTypeAsync(env, "sos"));
+        Assert.Equal("written before leaving", Assert.Single(alert.AddedTexts!).Text);
     }
 
     // FR-809: text added to Subject found stays Sensitive: never on the alert or in the log, only in the recorded report text.

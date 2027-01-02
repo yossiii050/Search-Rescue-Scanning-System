@@ -124,13 +124,14 @@ public sealed class ContactTests(InfrastructureFixture infra)
         Assert.Equal(["+972540000002", "+972540000003"], roster.EnumerateArray().Select(m => m.GetProperty("phone").GetString()).Order(StringComparer.Ordinal));
     }
 
-    // FR-113 AC 4, FR-212 AC 2: blocked and not checked out, until marked for this block; an unblock brings them back.
+    // FR-113 AC 4 and 5, FR-212 AC 2: a block ends the participation, which stays listed until marked; an unblock restores nothing.
     [Fact]
-    public async Task A_blocked_participant_is_flagged_until_marked_and_returns_after_an_unblock()
+    public async Task A_block_ends_the_participation_which_stays_listed_until_marked_and_an_unblock_restores_nothing()
     {
         await using var env = await FieldAssignmentTests.Env.StartAsync(infra);
         using var searcher = await env.UserAsync(["trained"]);
         var participation = await env.JoinAsync(searcher);
+        var user = await UserOfAsync(env.Factory, participation);
         using var ic = env.Factory.ClientFor("ic");
 
         async Task<AccountabilityItem?> ListedAsync() =>
@@ -149,34 +150,69 @@ public sealed class ContactTests(InfrastructureFixture infra)
             Assert.Equal(HttpStatusCode.UnprocessableEntity, early.StatusCode); // neither removed nor blocked
         }
 
-        await SetStatusAsync(env.Factory, participation, "blocked");
-        Assert.True((await ListedAsync())!.Blocked);
+        await IdentityEventPublisher.PublishUserAsync(infra.NatsUrl, user, 2, status: "blocked", qualifications: ["trained"]);
+        await UntilAsync(async () => (await ListedAsync())?.Blocked == true);
+        var blocked = (await ListedAsync())!;
+        Assert.Equal(("removed", "blocked"), (blocked.State, blocked.EndReason));
+        await UntilAsync(async () =>
+        {
+            using var refused = await searcher.GetAsync(Url($"/v1/field/participations/{participation}"));
+            return refused.StatusCode == HttpStatusCode.Forbidden;
+        });
+
         using (var marked = await MarkAsync())
         {
             Assert.True(marked.IsSuccessStatusCode, await marked.Content.ReadAsStringAsync());
         }
 
         Assert.Null(await ListedAsync());
-        using (var twice = await MarkAsync())
+
+        await IdentityEventPublisher.PublishUserAsync(infra.NatsUrl, user, 3, qualifications: ["trained"], type: "sar.identity.user-unblocked.v1");
+        await UntilAsync(async () =>
         {
-            Assert.Equal(HttpStatusCode.UnprocessableEntity, twice.StatusCode);
-        }
-
-        await SetStatusAsync(env.Factory, participation, "active"); // back in the field until checked out
-        Assert.Null((await ListedAsync())!.Blocked);
-
-        await SetStatusAsync(env.Factory, participation, "blocked"); // a new block needs a new mark
-        Assert.True((await ListedAsync())!.Blocked);
+            using var view = await searcher.GetAsync(Url($"/v1/field/participations/{participation}"));
+            return view.StatusCode == HttpStatusCode.OK;
+        });
+        var after = JsonDocument.Parse(await searcher.GetStringAsync(Url($"/v1/field/participations/{participation}"))).RootElement;
+        Assert.Equal("removed", after.GetProperty("participation").GetProperty("state").GetString());
+        Assert.Null(await ListedAsync());
     }
 
-    private static async Task SetStatusAsync(OperationsFactory factory, Guid participation, string status)
+    // FR-113 AC 5: the stream keeps only a user's latest event, so an unblock alone ends what predates it.
+    [Fact]
+    public async Task An_unblock_whose_block_was_never_seen_still_ends_the_participation()
+    {
+        await using var env = await FieldAssignmentTests.Env.StartAsync(infra);
+        using var searcher = await env.UserAsync(["trained"]);
+        var participation = await env.JoinAsync(searcher);
+        var user = await UserOfAsync(env.Factory, participation);
+
+        await IdentityEventPublisher.PublishUserAsync(infra.NatsUrl, user, 3, qualifications: ["trained"], type: "sar.identity.user-unblocked.v1");
+
+        await UntilAsync(async () =>
+        {
+            var view = JsonDocument.Parse(await searcher.GetStringAsync(Url($"/v1/field/participations/{participation}"))).RootElement;
+            return view.GetProperty("participation").GetProperty("state").GetString() == "removed";
+        });
+    }
+
+    private static async Task<Guid> UserOfAsync(OperationsFactory factory, Guid participation)
     {
         await using var connection = new NpgsqlConnection(factory.ConnectionString);
         await connection.OpenAsync();
-        await using var command = new NpgsqlCommand("UPDATE identity_users SET status = @status, version = version + 1 WHERE user_id = (SELECT user_id FROM participation.participations WHERE id = @id)", connection);
-        command.Parameters.AddWithValue("status", status);
+        await using var command = new NpgsqlCommand("SELECT user_id FROM participation.participations WHERE id = @id", connection);
         command.Parameters.AddWithValue("id", participation);
-        Assert.Equal(1, await command.ExecuteNonQueryAsync());
+        return (Guid)(await command.ExecuteScalarAsync())!;
+    }
+
+    private static async Task UntilAsync(Func<Task<bool>> done)
+    {
+        var until = DateTimeOffset.UtcNow.AddSeconds(30);
+        while (!await done())
+        {
+            Assert.True(DateTimeOffset.UtcNow < until, "not reached in 30 s");
+            await Task.Delay(200);
+        }
     }
 
     private static async Task PhoneOfAsync(OperationsFactory factory, Guid participation, string phone)

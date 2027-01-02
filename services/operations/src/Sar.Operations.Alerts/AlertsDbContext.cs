@@ -13,7 +13,6 @@ internal sealed class AlertsDbContext(DbContextOptions<AlertsDbContext> options)
 
     public DbSet<ReportTextRecord> ReportTexts => Set<ReportTextRecord>();
 
-
     public DbSet<PendingTextRecord> PendingTexts => Set<PendingTextRecord>();
 
     public DbSet<ReportReadRecord> ReportReads => Set<ReportReadRecord>();

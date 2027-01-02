@@ -98,7 +98,9 @@ internal sealed class TelemetryAlertsProcessor(
 
         var now = Truncate(time.GetUtcNow());
         var participation = await participations.GetAsync(data.ParticipationId, cancellationToken).ConfigureAwait(false);
-        var dropped = participation is null || participation.IncidentId != envelope.IncidentId || IsTerminal(participation.State);
+        // FR-806 AC 3: text added to an earlier report still reaches it after the participation ended; it only joins the sender's own alert.
+        var dropped = participation is null || participation.IncidentId != envelope.IncidentId
+            || (IsTerminal(participation.State) && data.Type != "priority-event-details");
         if (!dropped && data.Type == "check-out")
         {
             await CheckOutAsync(data, cancellationToken).ConfigureAwait(false); // its own transactions; every step is idempotent
