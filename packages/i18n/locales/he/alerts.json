@@ -22,6 +22,7 @@
     "enableChip": "צליל כבוי: לחץ להפעלה"
   },
   "panel": {
+    "afterParticipationEnded": "נשלח על ידי מחפש שההשתתפות שלו כבר הסתיימה",
     "criticalHeading": "התרעות קריטיות פתוחות",
     "warningsHeading": "אזהרות פתוחות",
     "warningsEmpty": "אין אזהרות פתוחות",
@@ -30,7 +31,8 @@
     "handledBy": "טופל על ידי {{actor}}",
     "handledNotice": "סומן כטופל",
     "unacknowledged": "ממתין לאישור קבלה",
-    "focus": "מיקוד"
+    "focus": "מיקוד",
+    "phone": "טלפון"
   },
   "resolution": {
     "resolveSos": "פתרון SOS",

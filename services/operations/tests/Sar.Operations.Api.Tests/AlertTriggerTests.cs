@@ -69,6 +69,9 @@ public sealed class AlertTriggerTests(InfrastructureFixture infra)
 
     private static async Task<ParticipantSummary> PersonAsync(Env env, Guid id) => (await SnapshotAsync(env)).Participants.Single(p => p.ParticipationId == id);
 
+    private static async Task CloseAsync(Env env) => await ReadAsync<JsonElement>(await env.Ic.PostAsync(Url($"/v1/incidents/{env.Incident}/close"),
+        Body("""{"outcome":"exercise","override":{"reason":"Test"},"expectedVersion":1}""")));
+
     private static async Task<LogPage> LogAsync(Env env) => (await env.Ic.GetFromJsonAsync<LogPage>(Url($"/v1/incidents/{env.Incident}/log?limit=200"), Json))!;
 
     private static async Task<JsonElement[]> CheckOutConfirmationsAsync(Env env, Guid participationId)
@@ -114,6 +117,85 @@ public sealed class AlertTriggerTests(InfrastructureFixture infra)
         };
         await using var scope = env.Factory.Services.CreateAsyncScope();
         await scope.ServiceProvider.GetRequiredService<TelemetryAlertsProcessor>().PriorityEventAsync(replay ?? Envelope(env, TelemetryAlertsConsumer.PriorityEvent, data), default);
+    }
+
+    // FR-806 AC 3: text added after sending joins the sender's own alert, without a second alert and without cutting the first text.
+    [Fact]
+    public async Task Text_added_later_joins_the_senders_alert_only()
+    {
+        await using var env = await StartAsync();
+        var sender = await JoinAsync(env, name: "Sender");
+        var other = await JoinAsync(env, name: "Other");
+        var sos = Guid.NewGuid();
+        var first = new string('a', 1000);
+        await PriorityAsync(env, sender.ParticipationId, "sos", new { text = first }, sos);
+
+        await PriorityAsync(env, sender.ParticipationId, "priority-event-details", new { detailsForEventId = sos, text = new string('b', 2000) });
+        await PriorityAsync(env, other.ParticipationId, "priority-event-details", new { detailsForEventId = sos, text = "not mine" });
+
+        var alert = Assert.Single(await OfTypeAsync(env, "sos"));
+        Assert.Single(await AlertsAsync(env), a => a.Level != "info"); // no second alert (the rest are "participant joined")
+        Assert.Equal(first, alert.Text);
+        Assert.Equal(2000, Assert.Single(alert.AddedTexts!).Text.Length);
+        Assert.Equal("open", alert.State);
+        var entry = Assert.Single((await LogAsync(env)).Items, e => e.Type == "alert-text-added");
+        Assert.Equal(new string('b', 2000), entry.Text);
+    }
+
+    [Fact]
+    public async Task Text_that_arrives_before_its_event_waits_for_it()
+    {
+        await using var env = await StartAsync();
+        var sender = await JoinAsync(env);
+        var finding = Guid.NewGuid();
+
+        await PriorityAsync(env, sender.ParticipationId, "priority-event-details", new { detailsForEventId = finding, text = "by the wall" });
+        Assert.DoesNotContain(await AlertsAsync(env), a => a.Level != "info");
+
+        await PriorityAsync(env, sender.ParticipationId, "critical-finding", eventId: finding);
+        var alert = Assert.Single(await OfTypeAsync(env, "critical-finding"));
+        Assert.Equal("by the wall", Assert.Single(alert.AddedTexts!).Text);
+        Assert.Equal("by the wall", Assert.Single((await LogAsync(env)).Items, e => e.Type == "alert-text-added").Text);
+    }
+
+    // FR-806 AC 3: the phone is told the text was sent, so it reaches the alert also after the sender's participation ended.
+    [Fact]
+    public async Task Text_added_after_the_participation_ended_still_joins_the_alert()
+    {
+        await using var env = await StartAsync();
+        var sender = await JoinAsync(env);
+        var sos = Guid.NewGuid();
+        await PriorityAsync(env, sender.ParticipationId, "sos", eventId: sos);
+        await PriorityAsync(env, sender.ParticipationId, "check-out", new { });
+
+        await PriorityAsync(env, sender.ParticipationId, "priority-event-details", new { detailsForEventId = sos, text = "written before leaving" });
+
+        var alert = Assert.Single(await OfTypeAsync(env, "sos"));
+        Assert.Equal("written before leaving", Assert.Single(alert.AddedTexts!).Text);
+    }
+
+    // FR-809: text added to Subject found stays Sensitive: never on the alert or in the log, only in the recorded report text.
+    [Fact]
+    public async Task Text_added_to_subject_found_is_only_in_the_report_text()
+    {
+        await using var env = await StartAsync();
+        var sender = await JoinAsync(env);
+        var found = Guid.NewGuid();
+        await PriorityAsync(env, sender.ParticipationId, "subject-found", eventId: found);
+        Assert.Null(Assert.Single(await OfTypeAsync(env, "subject-found")).HasReportText);
+
+        await PriorityAsync(env, sender.ParticipationId, "priority-event-details", new { detailsForEventId = found, text = "breathing" });
+        await PriorityAsync(env, sender.ParticipationId, "priority-event-details", new { detailsForEventId = found, text = "left leg hurt" });
+
+        var alert = Assert.Single(await OfTypeAsync(env, "subject-found"));
+        Assert.True(alert.HasReportText);
+        Assert.Null(alert.Text);
+        Assert.Null(alert.AddedTexts);
+        var report = await env.Ic.GetFromJsonAsync<AlertReportText>(Url($"/v1/alerts/{alert.AlertId}/report-text"), Json);
+        Assert.Equal("breathing", report!.Text);
+        Assert.Equal("left leg hurt", Assert.Single(report.AddedTexts!).Text);
+        Assert.DoesNotContain("breathing", JsonSerializer.Serialize(await LogAsync(env), Json), StringComparison.Ordinal);
+        Assert.DoesNotContain("left leg hurt", JsonSerializer.Serialize(await LogAsync(env), Json), StringComparison.Ordinal);
     }
 
     private static async Task CommAsync(Env env, Guid participation, string status)
@@ -207,18 +289,51 @@ public sealed class AlertTriggerTests(InfrastructureFixture infra)
     }
 
     [Fact]
-    public async Task Events_for_unknown_or_terminal_participations_are_logged_and_dropped()
+    public async Task Events_for_unknown_participations_and_routine_ones_after_the_end_are_logged_and_dropped()
     {
         await using var env = await StartAsync();
         var p = await JoinAsync(env);
         await PriorityAsync(env, Guid.NewGuid(), "sos");
         await PriorityAsync(env, p.ParticipationId, "check-out");
-        await PriorityAsync(env, p.ParticipationId, "sos"); // the participation has ended
+        await PriorityAsync(env, p.ParticipationId, "battery-critical", battery: 4); // the participation has ended
         await CommAsync(env, p.ParticipationId, "lost-contact");
 
         Assert.Empty(await OfTypeAsync(env, "sos"));
+        Assert.Empty(await OfTypeAsync(env, "battery-critical"));
         Assert.Empty(await OfTypeAsync(env, "lost-contact"));
         Assert.Equal(2, (await LogAsync(env)).Items.Count(e => e.Type == "priority-event-received" && e.Data.TryGetProperty("dropped", out var d) && d.GetBoolean()));
+    }
+
+    // OQ-221: a call for help that arrives after the sender's participation ended still raises its alert, marked so.
+    [Fact]
+    public async Task A_critical_action_after_the_participation_ended_raises_a_marked_alert()
+    {
+        await using var env = await StartAsync();
+        var p = await JoinAsync(env);
+        var sos = Guid.NewGuid();
+        await PriorityAsync(env, p.ParticipationId, "check-out");
+
+        await PriorityAsync(env, p.ParticipationId, "sos", new { text = "fell" }, sos, battery: 30);
+        var alert = Assert.Single(await OfTypeAsync(env, "sos"));
+        Assert.True(alert.Data.GetProperty("afterParticipationEnded").GetBoolean());
+        Assert.Equal((30d, "open", "fell"), (alert.Data.GetProperty("batteryPct").GetDouble(), alert.State, alert.Text));
+
+        await PriorityAsync(env, p.ParticipationId, "false-alarm-cancel", new { cancelsEventId = sos });
+        Assert.Equal("resolved", Assert.Single(await OfTypeAsync(env, "sos")).State);
+    }
+
+    // FR-214 AC 1: a closed incident is read-only, also for a late call for help.
+    [Fact]
+    public async Task A_critical_action_for_a_closed_incident_is_logged_and_dropped()
+    {
+        await using var env = await StartAsync();
+        var p = await JoinAsync(env);
+        await CloseAsync(env);
+
+        await PriorityAsync(env, p.ParticipationId, "sos");
+
+        Assert.Empty(await OfTypeAsync(env, "sos"));
+        Assert.Single((await LogAsync(env)).Items, e => e.Type == "priority-event-received" && e.Data.TryGetProperty("dropped", out var d) && d.GetBoolean());
     }
 
     [Fact]

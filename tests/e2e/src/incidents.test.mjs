@@ -302,9 +302,12 @@ describe('(b) FR-1006: no sensitive subject field outside subject-vault', () => 
   // Sensitive data that is not subject data (FR-1006 is about the subject fields): the free text of an alert report, which the contract
   // classifies Sensitive and serves on its own audited endpoint (ICD-004 section 1.18, ADR-0025); and whether a team member has an open SOS,
   // served to that member's Team Leader only (ICD-004 section 1.22, OQ-209); the array holding it is Sensitive by the high-water rule.
+  // The texts added to such a report later are the same free text on the same audited endpoint (FR-806 AC 3, Sprint 16).
   // Exact paths, one by one (S9-01, OQ-162).
   const NOT_SUBJECT_DATA = [
     'operations/$defs/AlertReportText/properties/text',
+    'operations/$defs/AlertReportText/properties/addedTexts',
+    'operations/$defs/AlertReportAddedText/properties/text',
     'operations/$defs/FieldRoster/properties/items',
     'operations/$defs/FieldRosterMember/properties/inDistress',
   ];

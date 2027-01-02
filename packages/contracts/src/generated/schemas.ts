@@ -555,6 +555,9 @@ export const schemas: object[] = [
           },
           {
             "$ref": "#/$defs/PriorityEventFalseAlarmCancel"
+          },
+          {
+            "$ref": "#/$defs/PriorityEventDetails"
           }
         ]
       },
@@ -673,6 +676,52 @@ export const schemas: object[] = [
             "maxLength": 2000
           }
         }
+      },
+      "EventDetailsPayload": {
+        "type": "object",
+        "required": [
+          "detailsForEventId",
+          "text"
+        ],
+        "properties": {
+          "detailsForEventId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal"
+          },
+          "text": {
+            "type": "string",
+            "x-classification": "Sensitive",
+            "minLength": 1,
+            "maxLength": 2000,
+            "description": "Added to the alert of `detailsForEventId`; handled with that event's class, and as Sensitive until it is known (`subject-found`)."
+          }
+        }
+      },
+      "PriorityEventDetails": {
+        "description": "Priority event `priority-event-details`: text added after `sos`, `subject-found`, or `critical-finding` was sent (FR-806 AC 3). It raises no alert.",
+        "allOf": [
+          {
+            "$ref": "#/$defs/PriorityEventCommon"
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "payload"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "priority-event-details",
+                "x-classification": "Internal"
+              },
+              "payload": {
+                "$ref": "#/$defs/EventDetailsPayload",
+                "x-classification": "Sensitive"
+              }
+            }
+          }
+        ]
       },
       "FalseAlarmCancelPayload": {
         "type": "object",
@@ -3677,6 +3726,16 @@ export const schemas: object[] = [
           "isLeader": {
             "type": "boolean",
             "x-classification": "Internal"
+          },
+          "leaderName": {
+            "type": "string",
+            "x-classification": "Personal",
+            "description": "Display name of the Team Leader; left out for the leader, and when the team has none."
+          },
+          "leaderPhone": {
+            "type": "string",
+            "x-classification": "Personal",
+            "description": "The Team Leader's phone number (FR-1004), the only number a member receives; left out for the leader and when none is known."
           }
         }
       },
@@ -3757,6 +3816,11 @@ export const schemas: object[] = [
           "state": {
             "$ref": "common.schema.json#/$defs/Code",
             "x-classification": "Internal"
+          },
+          "phone": {
+            "type": "string",
+            "x-classification": "Personal",
+            "description": "The member's phone number, for the own Team Leader only (FR-1004); left out for a simulated member and when none is known."
           },
           "commStatus": {
             "$ref": "common.schema.json#/$defs/Code",
@@ -5178,6 +5242,11 @@ export const schemas: object[] = [
             "$ref": "common.schema.json#/$defs/Uuid",
             "x-classification": "Internal"
           },
+          "blocked": {
+            "type": "boolean",
+            "x-classification": "Internal",
+            "description": "A block ended the participation, so the user never checked out (FR-113 AC 4); present only when true."
+          },
           "phone": {
             "type": "string",
             "x-classification": "Personal",
@@ -6473,6 +6542,14 @@ export const schemas: object[] = [
             "maxLength": 1000,
             "description": "Text of an `sos` or `critical-finding` priority event, or an assignment rejection reason. Never set for `subject-found`."
           },
+          "addedTexts": {
+            "type": "array",
+            "x-classification": "Personal",
+            "description": "Texts added after the `sos` or `critical-finding` event was sent (FR-806 AC 3), oldest first. Never set for `subject-found`.",
+            "items": {
+              "$ref": "#/$defs/AlertAddedText"
+            }
+          },
           "hasReportText": {
             "type": "boolean",
             "x-classification": "Internal",
@@ -6605,6 +6682,44 @@ export const schemas: object[] = [
           }
         }
       },
+      "AlertAddedText": {
+        "type": "object",
+        "required": [
+          "text",
+          "at"
+        ],
+        "properties": {
+          "text": {
+            "type": "string",
+            "x-classification": "Personal",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "at": {
+            "$ref": "common.schema.json#/$defs/Time",
+            "x-classification": "Internal"
+          }
+        }
+      },
+      "AlertReportAddedText": {
+        "type": "object",
+        "required": [
+          "text",
+          "at"
+        ],
+        "properties": {
+          "text": {
+            "type": "string",
+            "x-classification": "Sensitive",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "at": {
+            "$ref": "common.schema.json#/$defs/Time",
+            "x-classification": "Internal"
+          }
+        }
+      },
       "AlertReportText": {
         "description": "Response of `GET /v1/alerts/{alertId}/report-text` (section 1.18). Sensitive; every read is recorded.",
         "type": "object",
@@ -6622,6 +6737,14 @@ export const schemas: object[] = [
             "x-classification": "Sensitive",
             "minLength": 1,
             "maxLength": 2000
+          },
+          "addedTexts": {
+            "type": "array",
+            "x-classification": "Sensitive",
+            "description": "Texts added after the event was sent (FR-806 AC 3), oldest first.",
+            "items": {
+              "$ref": "#/$defs/AlertReportAddedText"
+            }
           }
         }
       },
@@ -7406,6 +7529,81 @@ export const schemas: object[] = [
             }
           }
         ]
+      },
+      "UserContact": {
+        "description": "Contact details of a user (ICD-005 section 2.4), carried by `user-contact-changed`. Published on its own stream, which only `operations` consumes.",
+        "type": "object",
+        "required": [
+          "userId",
+          "version",
+          "phone"
+        ],
+        "properties": {
+          "userId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "x-classification": "Internal",
+            "description": "Same as `User.version`; a consumer keeps the highest."
+          },
+          "phone": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "x-classification": "Personal",
+            "description": "E.164."
+          }
+        }
+      },
+      "IdentityContactEventEnvelope": {
+        "description": "CloudEvents attribute model for the `identity-contact` events of `identity` (ICD-005 section 2.4); no `incidentid`.",
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "source",
+          "time",
+          "specversion",
+          "data"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal",
+            "description": "Also the Nats-Msg-Id header."
+          },
+          "type": {
+            "type": "string",
+            "x-classification": "Internal",
+            "pattern": "^sar\\.identity-contact\\.[a-z-]+\\.v[0-9]+$"
+          },
+          "source": {
+            "type": "string",
+            "x-classification": "Internal",
+            "const": "identity"
+          },
+          "time": {
+            "$ref": "common.schema.json#/$defs/Time",
+            "x-classification": "Internal"
+          },
+          "specversion": {
+            "type": "string",
+            "x-classification": "Internal",
+            "const": "1.0"
+          },
+          "dataschema": {
+            "type": "string",
+            "x-classification": "Internal",
+            "format": "uri-reference"
+          },
+          "data": {
+            "type": "object",
+            "x-classification": "Personal"
+          }
+        }
       },
       "IdentityEventEnvelope": {
         "description": "CloudEvents attribute model for `identity` events (ICD-005 section 2.1); no `incidentid`.",

@@ -94,7 +94,8 @@
       "noteRequired": "A note (1–1000 characters) is required.",
       "confirmMark": "Confirm accounted for",
       "cancel": "Cancel",
-      "submitting": "Saving…"
+      "submitting": "Saving…",
+      "blocked": "Blocked: not checked out"
     },
     "close": {
       "button": "Close incident",

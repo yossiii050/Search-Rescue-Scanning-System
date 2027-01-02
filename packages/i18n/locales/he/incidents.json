@@ -94,7 +94,8 @@
       "noteRequired": "יש להזין הערה (1–1000 תווים).",
       "confirmMark": "אישור סימון",
       "cancel": "ביטול",
-      "submitting": "שומר…"
+      "submitting": "שומר…",
+      "blocked": "חסום: טרם יצא"
     },
     "close": {
       "button": "סגירת אירוע",

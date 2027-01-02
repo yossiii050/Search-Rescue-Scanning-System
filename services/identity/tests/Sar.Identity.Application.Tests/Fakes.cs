@@ -149,6 +149,8 @@ internal sealed class FakeProfileStore : IProfileStore
         return Task.FromResult(true);
     }
 
+    public Task<int> PublishContactsOnceAsync(CancellationToken cancellationToken) => Task.FromResult(0);
+
     public Task<DateTimeOffset?> GetReconciledUntilAsync(CancellationToken cancellationToken) => Task.FromResult(Checkpoint);
 
     public Task SetReconciledUntilAsync(DateTimeOffset value, CancellationToken cancellationToken)

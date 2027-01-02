@@ -13,6 +13,8 @@ internal sealed class AlertsDbContext(DbContextOptions<AlertsDbContext> options)
 
     public DbSet<ReportTextRecord> ReportTexts => Set<ReportTextRecord>();
 
+    public DbSet<PendingTextRecord> PendingTexts => Set<PendingTextRecord>();
+
     public DbSet<ReportReadRecord> ReportReads => Set<ReportReadRecord>();
 
     public DbSet<ProcessedEventRecord> ProcessedEvents => Set<ProcessedEventRecord>();
@@ -45,6 +47,7 @@ internal sealed class AlertsDbContext(DbContextOptions<AlertsDbContext> options)
             e.Property(x => x.PositionAccuracyM).HasColumnName("position_accuracy_m");
             e.Property(x => x.SourceEventId).HasColumnName("source_event_id");
             e.Property(x => x.Text).HasColumnName("text").HasMaxLength(1000);
+            e.Property(x => x.AddedTextsJson).HasColumnName("added_texts").HasColumnType("text");
             e.Property(x => x.HasReportText).HasColumnName("has_report_text");
             e.Property(x => x.DataJson).HasColumnName("data").HasColumnType("text");
             e.Property(x => x.AcknowledgedBy).HasColumnName("acknowledged_by").HasMaxLength(200);
@@ -65,6 +68,19 @@ internal sealed class AlertsDbContext(DbContextOptions<AlertsDbContext> options)
             e.HasKey(x => x.AlertId);
             e.Property(x => x.AlertId).HasColumnName("alert_id");
             e.Property(x => x.Text).HasColumnName("text").HasMaxLength(2000);
+            e.Property(x => x.AddedTextsJson).HasColumnName("added_texts").HasColumnType("text");
+        });
+        modelBuilder.Entity<PendingTextRecord>(e =>
+        {
+            e.ToTable("pending_texts");
+            e.HasKey(x => x.EventId);
+            e.Property(x => x.EventId).HasColumnName("event_id");
+            e.Property(x => x.IncidentId).HasColumnName("incident_id");
+            e.Property(x => x.ParticipationId).HasColumnName("participation_id");
+            e.Property(x => x.SourceEventId).HasColumnName("source_event_id");
+            e.Property(x => x.Text).HasColumnName("text").HasMaxLength(2000);
+            e.Property(x => x.At).HasColumnName("at");
+            e.HasIndex(x => x.SourceEventId);
         });
         modelBuilder.Entity<ReportReadRecord>(e =>
         {

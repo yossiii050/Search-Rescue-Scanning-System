@@ -12,6 +12,7 @@ export { FullScreenMessage } from './full-screen-message';
 export { HoldToConfirm } from './hold-to-confirm';
 export { Icon, type IconGlyph } from './icon';
 export { LifebuoyMark } from './lifebuoy-mark';
+export { PhoneLink } from './phone-link';
 export { Spinner } from './spinner';
 export { StatusChip, type StatusTone } from './status-chip';
 export { Toast, type ToastTone } from './toast';

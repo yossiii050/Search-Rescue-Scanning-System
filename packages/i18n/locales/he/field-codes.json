@@ -76,7 +76,8 @@
   },
   "detailsDelivery": {
     "held": "נשמר בטלפון",
-    "sent": "נשלח"
+    "sent": "נשלח",
+    "pending": "בשליחה"
   },
   "resolutionCause": {
     "resolved": "טופל בחמ״ל",

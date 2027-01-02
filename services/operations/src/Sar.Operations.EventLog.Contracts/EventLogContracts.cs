@@ -131,6 +131,7 @@ public static class LogEntryTypes
     public const string AlertRaised = "alert-raised";
     public const string AlertAcknowledged = "alert-acknowledged";
     public const string AlertResolved = "alert-resolved";
+    public const string AlertTextAdded = "alert-text-added";
     public const string BroadcastSent = "broadcast-sent";
     public const string PriorityEventReceived = "priority-event-received";
     public const string ManualEntry = "manual-entry";
@@ -145,6 +146,6 @@ public static class LogEntryTypes
         ParticipationApproved, ParticipationRejected, ParticipationReleased, ParticipationRemoved, ParticipationAccountedFor, ParticipationTeamChanged,
         TeamCreated, TeamChanged, TeamLeaderAppointed, TeamLeaderMissing, TeamInvitationSent, TeamInvitationAnswered,
         TaskCreated, TaskChanged, TaskAssigned, AssignmentCancelled, AssignmentAnswered, AssignmentOutcomeReported, AssignmentAssigneeLeft, AssignmentDistributed, TaskClosed, TaskSuspended,
-        AlertRaised, AlertAcknowledged, AlertResolved, BroadcastSent, PriorityEventReceived,
+        AlertRaised, AlertAcknowledged, AlertResolved, AlertTextAdded, BroadcastSent, PriorityEventReceived,
     ];
 }

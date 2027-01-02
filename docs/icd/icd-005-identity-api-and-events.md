@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Version | Draft v0.2 (Sprint 5 planning) |
-| Date | 2026-11-27 |
+| Version | Draft v0.3 (Sprint 16) |
+| Date | 2027-01-02 |
 | Provider | `identity` |
 | Consumers | API: C2 web (through the edge gateway), later the mobile app; demo tooling. Bus events: every service that checks capabilities (`operations`, `telemetry`, `coverage`, `realtime-gateway`, `subject-vault`) through `libs/authorization` |
 | Spec | `contracts/openapi/identity.v1.yaml` (API); `contracts/asyncapi/bus-identity.v1.yaml` (events); shared schemas in `contracts/schemas/identity.schema.json` |
@@ -15,6 +15,7 @@
 |---|---|---|
 | 0.1 | 2026-11-26 | First draft (Sprint 4 planning). |
 | 0.2 | 2026-11-27 | Sprint 5 planning (no wire change except an optional Problem Details field): security event kinds and reason codes listed (§1.6, resolves OQ-033); `/v1/me` for service clients and incomplete accounts (§1.9, resolves OQ-030); `roles.last-admin` also on block (§1.9, resolves OQ-031); `auth.capability-missing` covers scope failures with optional `requiredScope`, and every service emits the §1.9 codes (resolves OQ-027); `realtime-gateway` service client and `subject-vault` consumer (§3). |
+| 0.3 | 2027-01-02 | Sprint 16 (additive): contact events on their own stream (§2.4), consumed by `operations` only, so that phone numbers reach command (FR-212 AC 3, FR-511 AC 2) without being copied to every service. Accepted by delegation (2027-01-02, sprint-16 D1). |
 
 Common conventions (time, catalogs, errors, classification, authentication) follow the ICD README. Req. column rule: a field that is not marked optional is required.
 
@@ -176,6 +177,16 @@ Subjects: `sar.identity.user.<userId>` for user events, `sar.identity.catalog` f
 | `sar.identity.qualification-catalog-changed.v1` | `sar.identity.catalog` | `{ tags: [{ code, sensitive }], version }` | FR-109. |
 
 Because the stream keeps one message per subject, consumers must treat every type on a user subject the same way: replace their copy of `UserAuthState` when `version` is higher.
+
+### 2.4 Contact details (v0.3)
+
+A phone number is Personal data that one service needs, so it is not part of `UserAuthState`, which every service stores.
+
+| JetStream stream | Subjects | Retention |
+|---|---|---|
+| `IDENTITY_CONTACT` | `sar.identity-contact.<userId>` | Limits-based, no max age, one message per subject. |
+
+Event `sar.identity-contact.user-contact-changed.v1`, data `UserContact`: `userId` (uuid, Int), `version` (int, Int, as `User.version`), `phone` (string, Pers, E.164). Published with the profile (provisioning and seeding) and, once, for every profile that existed before v0.3. The only consumer is `operations` (durable `operations-identity-contact`), which keeps the highest `version` per user. The number is never written to a log (NFR-702).
 
 ---
 

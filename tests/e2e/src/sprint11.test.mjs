@@ -391,7 +391,10 @@ describe('Sprint 11: the Team Leader from the field', () => {
     const firstTime = await sendPosition(member, first);
 
     const entry = await rosterEntry(member, "the member's position", (m) => m.position);
-    assert.deepEqual(entry, {
+    // FR-1004 (Sprint 16): the leader sees the member's phone number.
+    const { phone, ...rest } = entry;
+    assert.match(phone, /^\+97254\d{7}$/);
+    assert.deepEqual(rest, {
       participationId: member.participationId,
       displayName: member.displayName,
       state: 'scanning',

@@ -314,7 +314,17 @@
       "properties": {
         "teamId": { "$ref": "common.schema.json#/$defs/Uuid", "x-classification": "Internal" },
         "name": { "type": "string", "x-classification": "Personal" },
-        "isLeader": { "type": "boolean", "x-classification": "Internal" }
+        "isLeader": { "type": "boolean", "x-classification": "Internal" },
+        "leaderName": {
+          "type": "string",
+          "x-classification": "Personal",
+          "description": "Display name of the Team Leader; left out for the leader, and when the team has none."
+        },
+        "leaderPhone": {
+          "type": "string",
+          "x-classification": "Personal",
+          "description": "The Team Leader's phone number (FR-1004), the only number a member receives; left out for the leader and when none is known."
+        }
       }
     },
     "FieldAssignment": {
@@ -363,6 +373,11 @@
           "x-classification": "Personal"
         },
         "state": { "$ref": "common.schema.json#/$defs/Code", "x-classification": "Internal" },
+        "phone": {
+          "type": "string",
+          "x-classification": "Personal",
+          "description": "The member's phone number, for the own Team Leader only (FR-1004); left out for a simulated member and when none is known."
+        },
         "commStatus": { "$ref": "common.schema.json#/$defs/Code", "x-classification": "Internal" },
         "inDistress": { "type": "boolean", "x-classification": "Sensitive" },
         "batteryCritical": {
@@ -1650,6 +1665,11 @@
           "$ref": "common.schema.json#/$defs/Uuid",
           "x-classification": "Internal"
         },
+        "blocked": {
+          "type": "boolean",
+          "x-classification": "Internal",
+          "description": "A block ended the participation, so the user never checked out (FR-113 AC 4); present only when true."
+        },
         "phone": {
           "type": "string",
           "x-classification": "Personal",
@@ -2830,6 +2850,12 @@
           "maxLength": 1000,
           "description": "Text of an `sos` or `critical-finding` priority event, or an assignment rejection reason. Never set for `subject-found`."
         },
+        "addedTexts": {
+          "type": "array",
+          "x-classification": "Personal",
+          "description": "Texts added after the `sos` or `critical-finding` event was sent (FR-806 AC 3), oldest first. Never set for `subject-found`.",
+          "items": { "$ref": "#/$defs/AlertAddedText" }
+        },
         "hasReportText": {
           "type": "boolean",
           "x-classification": "Internal",
@@ -2950,6 +2976,32 @@
         }
       }
     },
+    "AlertAddedText": {
+      "type": "object",
+      "required": ["text", "at"],
+      "properties": {
+        "text": {
+          "type": "string",
+          "x-classification": "Personal",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "at": { "$ref": "common.schema.json#/$defs/Time", "x-classification": "Internal" }
+      }
+    },
+    "AlertReportAddedText": {
+      "type": "object",
+      "required": ["text", "at"],
+      "properties": {
+        "text": {
+          "type": "string",
+          "x-classification": "Sensitive",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "at": { "$ref": "common.schema.json#/$defs/Time", "x-classification": "Internal" }
+      }
+    },
     "AlertReportText": {
       "description": "Response of `GET /v1/alerts/{alertId}/report-text` (section 1.18). Sensitive; every read is recorded.",
       "type": "object",
@@ -2964,6 +3016,12 @@
           "x-classification": "Sensitive",
           "minLength": 1,
           "maxLength": 2000
+        },
+        "addedTexts": {
+          "type": "array",
+          "x-classification": "Sensitive",
+          "description": "Texts added after the event was sent (FR-806 AC 3), oldest first.",
+          "items": { "$ref": "#/$defs/AlertReportAddedText" }
         }
       }
     },

@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Version | Draft v0.15 (Sprint 13: §1.23, accepted by delegation) |
-| Date | 2026-12-29 |
+| Version | Draft v0.16 (Sprint 16, accepted by delegation) |
+| Date | 2027-01-02 |
 | Provider | `operations` |
 | Consumers | Bus events: `telemetry`, `coverage`, `realtime-gateway`, `subject-vault` (v0.4). API: C2 web (v0.4), `realtime-gateway` (incident lookup, v0.4), `simulator`, demo tooling, later the mobile app (through the edge gateway) |
 | Spec | `contracts/openapi/operations.v1.yaml` (API, extends the existing snapshot spec); `contracts/asyncapi/bus-operations.v1.yaml` (events, new); shared schemas in `contracts/schemas/` |
@@ -30,6 +30,7 @@ This ICD resolves **DD-4a**: the `sar.operations.*` events that `telemetry` and 
 | 0.13 | 2026-12-27 | Sprint 12 (accepted by delegation): the Team Leader's invitable participants and invitations (§1.22; FR-310); an invitation records the inviting leader, who alone is told of a decline (§1.20). Additive. |
 | 0.14 | 2026-12-27 | Accepted by delegation: the roster's `batteryCritical` also follows an open alert that no newer report contradicts (§1.22; FR-316, OQ-212); the `battery-critical` alert keeps the device time of its event in `data` (§1.18). Additive. |
 | 0.15 | 2026-12-29 | Sprint 13 (all changes additive, accepted by delegation): the incident-wide disconnect (§1.23; FR-1008), safety tracking with the optional `CollectionWindow.kind` (FR-515), `IncidentSummary.disconnectedAt`, `participation-removed` downlink on removal (§1.14), reason codes `incident.already-disconnected` and `incident.disconnected`, log type `incident-disconnected`. |
+| 0.16 | 2027-01-02 | Sprint 16 (additive, accepted by delegation): `phone` on the accountability list from the contact events of `identity` (§1.11); `FieldRosterMember.phone`, `FieldTeam.leaderName` and `leaderPhone` (§1.21, §1.22; FR-1004). Alert `addedTexts`, report-text `addedTexts`, and log type `alert-text-added` (§1.18, §6). A block ends the user's participation (`removed`, `endReason = blocked`) and `AccountabilityItem.blocked` marks it (§1.11, §1.14; FR-113 AC 4-5). |
 
 Common conventions (time, coordinates, catalogs, errors, classification) follow the ICD README. Req. column rule: a field that is not marked optional is required.
 
@@ -69,7 +70,7 @@ Common conventions (time, coordinates, catalogs, errors, classification) follow 
 | `POST` | `/v1/participations/{participationId}/reject` | `participants.approve` | Reject a pending participation (FR-305 AC 5). v0.5. |
 | `POST` | `/v1/participations/{participationId}/release` | `participants.release` | Release (FR-318). v0.5. |
 | `POST` | `/v1/participations/{participationId}/remove` | `participants.remove` | Remove (FR-319). v0.5. |
-| `POST` | `/v1/participations/{participationId}/accounted-for` | `participants.remove` | Mark a removed participation accounted for (FR-212 AC 2). v0.5. |
+| `POST` | `/v1/participations/{participationId}/accounted-for` | `participants.remove` | Mark a removed participation accounted for (FR-212 AC 2), also one that a block removed. v0.5. |
 | `PUT` | `/v1/participations/{participationId}/team` | `teams.manage` | Move into, between, or out of teams (FR-313). v0.5, §1.15. |
 | `POST` | `/v1/incidents/{incidentId}/teams` | `teams.manage` | Create a team (FR-309). v0.5. |
 | `PATCH` | `/v1/teams/{teamId}` | `teams.manage` | Rename; set supervision mode (FR-314 AC 3). v0.5. |
@@ -183,7 +184,7 @@ Response `200 OK`: `Participation` (§1.5).
 | `isSimulated` | boolean | Yes | Int | |
 | `qualifications` | string[] | Optional | Int | v0.5. Always sent by v0.5+ producers (empty when none). |
 | `teamId`, `taskId` | uuid | Optional | Int | v0.5 (ADR-0024 rules 2, 12). |
-| `endReason` | string | Optional | Int | v0.4 codes plus `released`, `removed`, `rejected` (v0.5). |
+| `endReason` | string | Optional | Int | v0.4 codes plus `released`, `removed`, `rejected` (v0.5), `blocked` (v0.16). |
 | `accountedFor` | `{ note, by, at }` | Optional | Pers | v0.5. Set by §1.14 accounted-for; `note` 1–1000 characters, `by` actor identifier. |
 | `appointments` | string[] | Optional | Int | v0.6. Incident appointments (`incident-commander`, ADR-0025 rule 19). Always sent by v0.6+ producers (empty when none). The Team Leader appointment stays on `Team.leaderParticipationId`. |
 | `version` | int | Yes | Int | ADR-0015. |
@@ -330,10 +331,10 @@ Photo endpoints: ADR-0022 rules 11–13. `PUT` body is the raw image (`Content-T
 | `state` | string | Yes | Int | |
 | `isSimulated` | boolean | Yes | Int | |
 | `teamId` | uuid | Optional | Int | Produced from v0.5 (FR-212 AC 3). |
-| `endReason` | string | Optional | Int | v0.5: `removed` for a removed participation not yet accounted for. |
-| `phone` | string | Optional | Pers | Absent for simulated participations; from the identity read model for user participations (mobile sprint). |
+| `endReason` | string | Optional | Int | v0.5: `removed` for a removed participation not yet accounted for; v0.16: `blocked` when a block removed it. |
+| `phone` | string | Optional | Pers | Absent for simulated participations; for user participations, from the contact events of `identity` (ICD-005 §2.4, Sprint 16). Only `GET …/accountability` returns it: the event log and the close refusal never carry it. |
 
-Last known position and last update time come from the telemetry snapshot, joined in the C2 by `participationId` (no synchronous call between services, ADR-0002 rule 2). v0.5: the list also holds every `removed` participation without `accountedFor` (FR-212 AC 2, §1.14). Blocked users (FR-113 AC 4) are added with user participations (mobile sprint).
+Last known position and last update time come from the telemetry snapshot, joined in the C2 by `participationId` (no synchronous call between services, ADR-0002 rule 2). v0.5: the list also holds every `removed` participation without `accountedFor` (FR-212 AC 2, §1.14). Sprint 16 (FR-113 AC 4): an item that a block removed carries `blocked: true` (Int).
 
 `POST /v1/incidents/{incidentId}/close`: `{ outcome, outcomeText?, override?: { reason }, expectedVersion }`.
 1. Without `override`, a non-empty accountability list rejects the close with `409 incident.accountability-not-empty`; Problem Details include `unaccounted: [{ participationId, displayName }]` (FR-213 AC 1).
@@ -401,6 +402,8 @@ All requests carry `expectedVersion` of the participation (ADR-0015); responses 
 | `release` | `{ expectedVersion }` | Any non-terminal state → `checked-out`, `endReason = released`, `endedAt` set (FR-318). |
 | `remove` | `{ reason?, expectedVersion }` | Any non-terminal state → `removed`, `endReason = removed`, `endedAt` set; team membership ends (`teamId` cleared, ADR-0024 rule 4 if leader) (FR-319 AC 2–4). `reason` 1–500 characters, Pers, stored in the log only. v0.15: the removal queues `participation-removed` (ICD-001 §4.2, empty payload) in the same transaction (FR-319 AC 1, FR-1009). |
 | `accounted-for` | `{ note, expectedVersion }` | Only a `removed` participation without `accountedFor`: sets `accountedFor` (FR-212 AC 2). `note` 1–1000 characters (`400 request.schema-invalid` otherwise). Other states: `422 participation.not-removed`; repeated: `422 participation.already-accounted-for`. |
+
+**Block (v0.16, FR-113 AC 4 and 5; architecture §8.4).** `operations` consumes the `IDENTITY` stream (ICD-005 §2) and, for every user event with `status = blocked`, ends the user's non-terminal participation in the way of `remove`, with `endReason = blocked` and actor `system` (log type `participation-removed`, data `{ endReason }`). An unblock restores nothing: the stream keeps only a user's latest event, so `user-unblocked` also ends a participation that last changed before it. The user may join again as a new participation.
 
 A terminal participation (`checked-out`, `removed`, `rejected`) rejects every command except `accounted-for` with `422 participation.terminal`. Ending a participation that works on a task applies ADR-0024 rules 12–13 (assignee left) in the same transaction.
 
@@ -499,6 +502,7 @@ Additional errors (v0.5): `404 team.not-found`, `task.not-found`, `assignment.no
 | `position` | `{ lat, lon, horizontalAccuracyM? }` | Optional | Pers | Position of the priority event, or last known position for `lost-contact` (FR-511 AC 2). |
 | `sourceEventId` | uuid | Optional | Int | The priority event that raised it; idempotency key (ADR-0025 rule 9). |
 | `text` | string (1–1000) | Optional | Pers | Text sent with an `sos` or `critical-finding` priority event, or an assignment rejection reason. Never set for `subject-found`. |
+| `addedTexts` | `[{ text, at }]` | Optional | Pers | v0.16. Texts added after an `sos` or `critical-finding` event (`priority-event-details`, ICD-001 §3.2), oldest first; `text` is unchanged. Never set for `subject-found`. |
 | `hasReportText` | boolean | Optional | Int | `subject-found` only: `true` when the report came with text. The text is Sensitive (ICD-001 §3.2) and is read on demand (below), so that no Sensitive property enters `Alert`, the snapshot, or the log (ICD README rule 6). |
 | `data` | object | Yes | Int | Type-specific, codes and numbers only, table below. May be empty. |
 | `acknowledgement` | `{ by, at }` | Optional | Int | Critical only (FR-802 AC 1). `by` actor identifier. |
@@ -540,7 +544,7 @@ Commands (all carry `expectedVersion` of the alert; response `200 Alert`):
 Reads:
 
 - `GET /v1/incidents/{incidentId}/alerts?state=open|all&limit=&beforeRaisedAt=` → `{ items: [Alert], nextBeforeRaisedAt? }`, newest first; default `state=open`, `limit` 1–200, default 100. Filtered by `alerts.subjectfound.receive`.
-- `GET /v1/alerts/{alertId}/report-text` (`alerts.subjectfound.receive`) → `AlertReportText` `{ alertId, text }`, `text` Sens. Only for `subject-found` with `hasReportText`; otherwise `404 alert.not-found`. Each read is recorded as an access entry like subject-vault reads (ADR-0022), not as a log `data` field.
+- `GET /v1/alerts/{alertId}/report-text` (`alerts.subjectfound.receive`) → `AlertReportText` `{ alertId, text, addedTexts? }`, texts Sens (`addedTexts`, v0.16: texts added after the event; a text added to a report that had none becomes `text`, and sets `hasReportText`). Only for `subject-found` with `hasReportText`; otherwise `404 alert.not-found`. Each read is recorded as an access entry like subject-vault reads (ADR-0022), not as a log `data` field.
 - `GET /v1/c2/alerts/summary` → `{ items: [{ incidentId, unacknowledgedCritical }] }`: every open incident visible to the caller (FR-119) with at least one open, unacknowledged Critical alert that the caller may receive (FR-710 AC 1).
 
 Every alert change appends its log entry (§6) and publishes `alert-upserted` (§2.11) in the same transaction (FR-801 AC 2). Closing the incident (§1.11) resolves its open alerts with cause `incident-closed` in the close transaction.
@@ -607,7 +611,7 @@ The owner of a participation is the user whose `sub` created it (`Participation`
 Processing:
 1. `userId` = caller `sub`; `displayName` and `trustLevel` from the identity read model (ICD-005 §3); `qualifications` = the user's **non-sensitive** qualification codes only (FR-1003); `isSimulated = false`.
 2. State `joined` for `trained` and `tl-qualified`, `pending-approval` for `casual` (FR-305 AC 1–2), exactly as §1.3 for simulated participations; the same events, log entry (`participation-created`), Info alerts, and Warnings follow.
-3. Rejections, in this order: `404 incident.not-found`; `422 incident.not-open`; `422 incident.not-accepting-joins` (FR-211 AC 3, FR-1008 AC 5); `409 participation.already-active` when the user has a non-terminal participation in any incident (FR-302 AC 1); `403 participation.rejoin-not-allowed` when the user was removed from this incident (FR-319 AC 5). A user whose earlier participation here ended by check-out may join again as a new participation (FR-320).
+3. Rejections, in this order: `404 incident.not-found`; `422 incident.not-open`; `422 incident.not-accepting-joins` (FR-211 AC 3, FR-1008 AC 5); `409 participation.already-active` when the user has a non-terminal participation in any incident (FR-302 AC 1); `403 participation.rejoin-not-allowed` when the user was removed from this incident (FR-319 AC 5; not when a block ended the participation, `endReason = blocked`, v0.16). A user whose earlier participation here ended by check-out may join again as a new participation (FR-320).
 4. Response `201 Created`: `Participation` (§1.5), `Location: /v1/field/participations/{participationId}`.
 
 **`GET /v1/field/participations/{participationId}`** (owned; otherwise `404 participation.not-found`, so existence is not revealed) → `200 FieldParticipationView`:
@@ -616,7 +620,7 @@ Processing:
 |---|---|---|---|---|
 | `participation` | `Participation` | Yes | — | §1.5. |
 | `incident` | `{ incidentId, name, mode, subStatus?, searchArea, searchAreaShape }` | Yes | Pers (name, searchArea), rest Int | As `IncidentSummary` fields. `subStatus`, `searchArea`, `searchAreaShape`, and also `team` and `assignment`, are left out for a `pending-approval` or `checked-out` participation (FR-1002, FR-1010; v0.10). |
-| `team` | `{ teamId, name, isLeader }` | Optional | Int (name Pers) | The participation's team; `isLeader` when it is the Team Leader. |
+| `team` | `{ teamId, name, isLeader, leaderName?, leaderPhone? }` | Optional | Int (names and phone Pers) | The participation's team; `isLeader` when it is the Team Leader. A member also gets the leader's display name and phone number, and no other number (FR-1004, Sprint 16). |
 | `assignment` | `{ assignmentId, taskId, taskName, geometry, sweepWidthM, instructions?, state }` | Optional | geometry and instructions Pers, rest Int | The current assignment of the participation or of its team (ADR-0024), for the field map (FR-406 subset). |
 | `fieldDataAvailable` | boolean | Yes | Int | False after an incident-wide disconnect, removal, or block: `incident`, `team`, and `assignment` then hold only what FR-1008 AC 3 allows (`incident.incidentId` and `mode`; no search area, team, or assignment; see rule 10). |
 | `invitations` | `[{ invitationId, teamId, teamName, teamVersion }]` | Optional | Int (teamName Pers) | Pending team invitations of the participation, oldest first (FR-310 AC 1; v0.11, accepted by delegation, 2026-12-26). `teamVersion` is the `expectedVersion` of the answer (§1.15). Left out for a `pending-approval` or `checked-out` participation. |
@@ -647,7 +651,7 @@ Additive. It replaces rule 7 of §1.21 for FR-305 AC 4 and FR-404; distribution 
 
 **Answering an assignment (FR-404, FR-408).** `FieldAssignment` (§1.21) also carries `taskVersion` and `assigneeKind` (`participation` or `team`). A user answers with `POST /v1/assignments/{assignmentId}/response` and reports with `…/outcome` (§1.17), sending `taskVersion` as `expectedVersion`. The caller needs `tasks.respond` and must be the respondent: the owner of the assigned participation, or, for a team, the owner of the participation that leads it. An outcome may also come from the leader of the assigned participation's team (FR-408). A participation that is `checked-out`, `removed`, or `rejected` answers nothing. Anyone else gets `403 auth.capability-missing`. The returned task carries only the answered assignment for a user. The view shows an offered assignment before an accepted one. Simulated respondents are unchanged.
 
-**Roster (FR-316, ADR-0028).** `GET /v1/field/participations/{participationId}/roster` answers `200 { items: [{ participationId, displayName, state, commStatus, inDistress, batteryCritical?, lowAccuracy?, position?, positionTime?, taskId?, assignment? }] }` with the other members of the caller's led team; anyone else gets `404 participation.not-found`. `assignment` (`{ assignmentId, taskName, taskVersion }`, v0.12, accepted by delegation, 2026-12-26) is the member's own accepted assignment, so that the leader can report its outcome (§1.17, FR-408); `taskVersion` is its `expectedVersion`. `position` carries its accuracy, `positionTime` the device time of that report; `commStatus` other than `ok` means the position is not current. `inDistress` is true while an SOS of the member is not resolved. `batteryCritical` is true while the newest reported level is at or below the incident's critical level and the device is not charging. An open `battery-critical` alert of the member also makes it true while no report is newer than the event of the alert, both by the device's clock (`data.deviceTime`, v0.14, accepted by delegation, 2026-12-27; no report flows while paused), and for a device whose reports carry no level unless it is charging; `lowAccuracy` is that of the newest report. Together with `commStatus` they are the overlay statuses of FR-307 AC 4.
+**Roster (FR-316, ADR-0028).** `GET /v1/field/participations/{participationId}/roster` answers `200 { items: [{ participationId, displayName, phone?, state, commStatus, inDistress, batteryCritical?, lowAccuracy?, position?, positionTime?, taskId?, assignment? }] }` with the other members of the caller's led team; anyone else gets `404 participation.not-found`. `phone` (Pers, Sprint 16, FR-1004) is present for a user participation whose number is known. `assignment` (`{ assignmentId, taskName, taskVersion }`, v0.12, accepted by delegation, 2026-12-26) is the member's own accepted assignment, so that the leader can report its outcome (§1.17, FR-408); `taskVersion` is its `expectedVersion`. `position` carries its accuracy, `positionTime` the device time of that report; `commStatus` other than `ok` means the position is not current. `inDistress` is true while an SOS of the member is not resolved. `batteryCritical` is true while the newest reported level is at or below the incident's critical level and the device is not charging. An open `battery-critical` alert of the member also makes it true while no report is newer than the event of the alert, both by the device's clock (`data.deviceTime`, v0.14, accepted by delegation, 2026-12-27; no report flows while paused), and for a device whose reports carry no level unless it is charging; `lowAccuracy` is that of the newest report. Together with `commStatus` they are the overlay statuses of FR-307 AC 4.
 
 **Join requests (FR-305 AC 4, FR-316 AC 2).** `{participationId}` in these paths is the caller's own participation, and it must lead a team; otherwise `404 participation.not-found`.
 
@@ -818,7 +822,7 @@ Subject: `sar.operations.downlink-enqueued.<incidentId>`. `telemetry` stores mes
 
 `operations` consumes (idempotent by event `id`):
 
-- `sar.telemetry.priority-event-received.v1` (ICD-003 §3.4): raises and resolves alerts (§1.18); `check-out` ends the participation as `checked-out` with `taskOutcome` applied to its accepted assignment (FR-317, FR-408), then `participant-checked-out` (Info). An event for an unknown or terminal participation is logged and dropped.
+- `sar.telemetry.priority-event-received.v1` (ICD-003 §3.4): raises and resolves alerts (§1.18); `check-out` ends the participation as `checked-out` with `taskOutcome` applied to its accepted assignment (FR-317, FR-408), then `participant-checked-out` (Info). An event for an unknown or terminal participation is logged and dropped, except (v0.16, OQ-221) in an open incident a `sos`, `critical-finding` or `subject-found` from a `checked-out` or `removed` participation, which raises its alert with `data.afterParticipationEnded = true`, and that sender's later `false-alarm-cancel` and `priority-event-details`.
 - `sar.telemetry.comm-status-changed.v1` (ICD-003 §3.2): raises and clears `lost-contact`, `probably-battery-depleted`, and the communication part of `team-without-leader`.
 - `sar.telemetry.downlink-acknowledged.v1` (ICD-003 §3.5): delivery status (§1.20).
 
@@ -898,6 +902,7 @@ v0.6 adds (Sensitive text never enters `data`; for `subject-found` the log keeps
 | `alert-raised` | alert, participation or team | `{ alertId, type, level }` | FR-801 AC 2 |
 | `alert-acknowledged` | alert | `{ alertId }` | FR-802 AC 1 |
 | `alert-resolved` | alert, participation or team | `{ alertId, cause }` (`text` = note or rejection reason) | FR-803, FR-807 AC 2, FR-808 AC 2, FR-809 |
+| `alert-text-added` | alert, participation | `{ alertId, type, level }` (`text` = the added text; for `subject-found` no participation ref, no type, and no text). Also written when a text that waited joins a new alert, and accepted after the sender's participation ended. | FR-806 AC 3 (v0.16) |
 | `broadcast-sent` | broadcast, team (scope `team`) | `{ broadcastId, scope, templateCode?, recipientCount }` (`text` = message) | FR-811, FR-211 AC 2 |
 | `priority-event-received` | participation | `{ eventId, type }` | FR-508, FR-902 |
 

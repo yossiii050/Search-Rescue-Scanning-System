@@ -30,6 +30,9 @@ public static class ParticipationModule
         services.AddSingleton<IDatabaseMigration, ParticipationMigration>();
         services.AddOutboxRelay<ParticipationDbContext>();
         services.AddHostedService<MemberHeardConsumer>();
+        services.AddScoped<IParticipationContacts, ParticipationContacts>();
+        services.AddHostedService<UserContactConsumer>();
+        services.AddHostedService<UserBlockConsumer>();
         return services;
     }
 

@@ -102,8 +102,8 @@ const PRIORITY_DELIVERY_STATES = [
 ] as const;
 export type PriorityDelivery = 'pending' | 'delivered' | 'failed';
 
-/** Where a text added after sending is (OQ-091): kept on the phone until the follow-up event exists. */
-const DETAILS_DELIVERY_STATES = ['held', 'sent'] as const;
+/** Where a text of an event is (FR-806 AC 3): `held` on the phone only when it could not be sent. */
+const DETAILS_DELIVERY_STATES = ['held', 'pending', 'sent'] as const;
 export type DetailsDelivery = (typeof DETAILS_DELIVERY_STATES)[number];
 
 /** `priority-event-resolved` `cause` values the field can receive (ICD-004 §1.18 alert resolution causes). */

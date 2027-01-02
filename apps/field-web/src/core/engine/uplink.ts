@@ -5,6 +5,7 @@ import {
   GatewayError,
   isRetryable,
   reasonCodeOf,
+  isBlockedCode,
 } from '../gateway/field-gateway';
 import type { LocationSample } from '../location/location-feed';
 import { type Clock, toIso } from '../platform/clock';
@@ -234,6 +235,8 @@ export class Uplink {
         return 'sent';
       }
       case 403:
+        // A block is no verdict on the reports: they stay for when the user can sign in again (ADR-0026 rule 6).
+        if (isBlockedCode(reasonCode)) return 'retry';
         await this.dropParticipation(pending.participationId);
         this.deps.onForbidden(pending.participationId, reasonCode);
         return 'sent';

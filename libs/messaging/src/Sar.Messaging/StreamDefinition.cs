@@ -21,9 +21,15 @@ public sealed record StreamDefinition(string Name, string Subjects, TimeSpan Max
     /// </summary>
     public static StreamDefinition Identity { get; } = new("IDENTITY", "sar.identity.>", TimeSpan.Zero) { MaxMessagesPerSubject = 1 };
 
+    /// <summary>
+    /// Contact details of users (ICD-005 section 2.4): a stream of its own, so that only the service that needs them receives them; no max
+    /// age and one message per subject, as <see cref="Identity"/>.
+    /// </summary>
+    public static StreamDefinition IdentityContact { get; } = new("IDENTITY_CONTACT", "sar.identity-contact.>", TimeSpan.Zero) { MaxMessagesPerSubject = 1 };
+
     /// <summary>Events of <c>subject-vault</c> (ICD-006 section 2.1): field names only, never sensitive values.</summary>
     public static StreamDefinition SubjectVault { get; } = new("SUBJECT_VAULT", "sar.subject-vault.>", TimeSpan.FromDays(30));
 
     /// <summary>The streams of the contracts (ICD-003, ICD-004, ICD-005, ICD-006).</summary>
-    public static IReadOnlyList<StreamDefinition> Known { get; } = [Telemetry, Coverage, Operations, Identity, SubjectVault];
+    public static IReadOnlyList<StreamDefinition> Known { get; } = [Telemetry, Coverage, Operations, Identity, SubjectVault, IdentityContact];
 }

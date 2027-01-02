@@ -23,7 +23,16 @@ internal sealed class ParticipationAccountability(ParticipationDbContext db, IEv
             .Where(p => p.IncidentId == incidentId
                 && (!ParticipationStates.TerminalStates.Contains(p.State) || (p.State == ParticipationStates.Removed && p.AccountedForAt == null))) // FR-212 AC 2
             .OrderBy(p => p.DisplayName).ThenBy(p => p.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
-        return [.. rows.Select(ToItem)];
+
+        // FR-212 AC 3: the phone is added to this read only; the items written to the event log never carry it (NFR-702).
+        var userIds = rows.Where(r => r is { IsSimulated: false, UserId: not null }).Select(r => r.UserId!.Value).Distinct().ToArray();
+        var phones = await db.UserContacts.AsNoTracking().Where(c => userIds.Contains(c.UserId))
+            .ToDictionaryAsync(c => c.UserId, c => c.Phone, cancellationToken).ConfigureAwait(false);
+        return [.. rows.Select(r =>
+        {
+            var item = ToItem(r, r is { IsSimulated: false, UserId: { } user } ? phones.GetValueOrDefault(user) : null);
+            return r.EndReason == ParticipationStates.BlockedEndReason ? item with { Blocked = true } : item; // FR-113 AC 4
+        })];
     }
 
     public async Task<IReadOnlyList<AccountabilityItem>> EndAllAsync(DbContext unitOfWork, Guid incidentId, DateTimeOffset closedAt, string actor, CancellationToken cancellationToken)
@@ -44,7 +53,7 @@ internal sealed class ParticipationAccountability(ParticipationDbContext db, IEv
         var ended = new List<AccountabilityItem>(rows.Count);
         foreach (var row in rows)
         {
-            ended.Add(ToItem(row));
+            ended.Add(ToItem(row, null));
             var previous = row.State;
             if (row.CollectionWindows.Count > 0 && row.CollectionWindows[^1].To is null)
             {
@@ -72,7 +81,7 @@ internal sealed class ParticipationAccountability(ParticipationDbContext db, IEv
         return ended;
     }
 
-    private static AccountabilityItem ToItem(ParticipationRecord r) => new()
+    private static AccountabilityItem ToItem(ParticipationRecord r, string? phone) => new()
     {
         ParticipationId = r.Id,
         DisplayName = r.DisplayName,
@@ -80,5 +89,6 @@ internal sealed class ParticipationAccountability(ParticipationDbContext db, IEv
         IsSimulated = r.IsSimulated,
         TeamId = r.TeamId, // FR-212 AC 3
         EndReason = r.State == ParticipationStates.Removed ? r.EndReason : null,
+        Phone = phone,
     };
 }

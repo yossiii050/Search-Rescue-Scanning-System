@@ -57,6 +57,9 @@ export function EventStatus({ event }: { event: PriorityEventView }) {
               {detail.delivery === 'held' ? (
                 <span className={styles.heldNote}>{t('field-ui:critical.heldNote')}</span>
               ) : null}
+              {detail.delivery === 'pending' ? (
+                <span className={styles.heldNote}>{t('field-ui:critical.sending')}</span>
+              ) : null}
             </li>
           ))}
         </ul>
@@ -70,6 +73,7 @@ export function EventStatus({ event }: { event: PriorityEventView }) {
           id={inputId}
           className={styles.addInput}
           rows={2}
+          maxLength={2000}
           value={text}
           onChange={(e) => setText(e.target.value)}
         />

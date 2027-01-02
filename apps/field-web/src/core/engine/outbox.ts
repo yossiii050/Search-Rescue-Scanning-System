@@ -5,6 +5,7 @@ import {
   GatewayError,
   isRetryable,
   reasonCodeOf,
+  isBlockedCode,
 } from '../gateway/field-gateway';
 import { type Clock, type TimerHandle, toIso } from '../platform/clock';
 import type { KeyValueStorage } from '../platform/storage';
@@ -93,6 +94,15 @@ export class PriorityOutbox {
           requestedAt: toIso(this.deps.clock.now()),
         },
       }));
+    } else if (event.type === 'priority-event-details') {
+      const { detailsForEventId, text } = event.payload;
+      this.updateView(detailsForEventId, (v) => ({
+        ...v,
+        details: [
+          ...v.details,
+          { text, delivery: 'pending', addedAt: event.deviceTime, eventId: event.eventId },
+        ],
+      }));
     } else {
       const text =
         'payload' in event && event.payload && 'text' in event.payload
@@ -117,21 +127,6 @@ export class PriorityOutbox {
 
   view(eventId: string): PriorityEventView | undefined {
     return this.views.find((v) => v.eventId === eventId);
-  }
-
-  /**
-   * Text added after sending: appended and kept on the phone until ICD-001 defines the follow-up event (OQ-091).
-   * Earlier texts keep their own delivery (a text sent with the event stays `sent`).
-   */
-  holdDetails(eventId: string, text: string): boolean {
-    if (!this.view(eventId)) return false;
-    const addedAt = toIso(this.deps.clock.now());
-    this.updateView(eventId, (v) => ({
-      ...v,
-      details: [...v.details, { text, delivery: 'held', addedAt }],
-    }));
-    void this.persist().catch(() => undefined);
-    return true;
   }
 
   /** `priority-event-resolved` (FR-808, FR-807 AC 2). */
@@ -172,6 +167,7 @@ export class PriorityOutbox {
         this.rerun = false;
         for (const entry of this.entries) {
           if (entry.delivery !== 'pending' || entry.notBefore > this.deps.clock.now()) continue;
+          if (this.waitsForTarget(entry)) continue;
           await this.send(entry);
         }
       } while (this.rerun);
@@ -179,6 +175,28 @@ export class PriorityOutbox {
       this.running = false;
       this.scheduleRetry();
     }
+  }
+
+  /** Added text is sent after its event, so the server knows the event; it stays behind an unsent one. */
+  private waitsForTarget(entry: Entry): boolean {
+    const { event } = entry;
+    if (event.type !== 'priority-event-details') return false;
+    const target = this.entries.find((e) => e.event.eventId === event.payload.detailsForEventId);
+    if (target?.delivery === 'failed') {
+      entry.delivery = 'failed';
+      this.setDelivery(entry, 'failed', null);
+      void this.persist().catch(() => undefined);
+      return true;
+    }
+    if (target?.delivery === 'pending') return true;
+    // Texts arrive in the order they were written.
+    const earlier = this.entries.slice(0, this.entries.indexOf(entry));
+    return earlier.some(
+      ({ event: other, delivery }) =>
+        delivery === 'pending' &&
+        other.type === 'priority-event-details' &&
+        other.payload.detailsForEventId === event.payload.detailsForEventId,
+    );
   }
 
   private async send(entry: Entry): Promise<void> {
@@ -191,7 +209,8 @@ export class PriorityOutbox {
       await this.deps.gateway.sendPriorityEvent(entry.event);
     } catch (error) {
       this.deps.onReachability(error instanceof GatewayError, reasonCodeOf(error));
-      if (isRetryable(error)) {
+      // A block is no verdict on the event: it waits, and after an unblock a call for help still raises its alert (OQ-221).
+      if (isRetryable(error) || isBlockedCode(reasonCodeOf(error))) {
         this.later(entry);
         await this.persist();
       } else {
@@ -218,7 +237,10 @@ export class PriorityOutbox {
   private scheduleRetry(): void {
     if (this.timer !== undefined) this.deps.clock.clearTimeout(this.timer);
     this.timer = undefined;
-    const due = this.entries.filter((e) => e.delivery === 'pending').map((e) => e.notBefore);
+    // A waiting text is sent by the run that delivers its event, so it needs no timer of its own.
+    const due = this.entries
+      .filter((e) => e.delivery === 'pending' && !this.waitsForTarget(e))
+      .map((e) => e.notBefore);
     if (due.length === 0) return;
     const wait = Math.max(0, Math.min(...due) - this.deps.clock.now());
     this.timer = this.deps.clock.setTimeout(() => {
@@ -234,6 +256,17 @@ export class PriorityOutbox {
   ): void {
     const at = delivery === 'delivered' ? toIso(this.deps.clock.now()) : null;
     const event = entry.event;
+    if (event.type === 'priority-event-details') {
+      this.updateView(event.payload.detailsForEventId, (v) => ({
+        ...v,
+        details: v.details.map((d) =>
+          d.eventId === event.eventId
+            ? { ...d, delivery: delivery === 'delivered' ? 'sent' : 'held' }
+            : d,
+        ),
+      }));
+      return;
+    }
     if (event.type === 'false-alarm-cancel') {
       this.updateView(event.payload.cancelsEventId, (v) =>
         v.cancellation ? { ...v, cancellation: { ...v.cancellation, delivery } } : v,

@@ -55,6 +55,18 @@ describe('team invitations (FR-310)', () => {
     expect(screen.queryByRole('button', { name: 'הצטרפות לצוות' })).toBeNull();
   });
 
+  it('S16-02, FR-1004: a member sees the Team Leader and can phone them', async () => {
+    const core = await invitedCore('joined');
+    renderApp({ core, route: '/field' });
+    act(() => core.dev?.invite('Delta', { name: 'דנה', phone: '+972540000001' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'הצטרפות לצוות' }, { timeout: 4000 }),
+    );
+    const link = await screen.findByRole('link', { name: /דנה/ }, { timeout: 4000 });
+    expect(link.getAttribute('href')).toBe('tel:+972540000001');
+    expect(screen.getByText('ראש הצוות: דנה')).toBeTruthy();
+  });
+
   it('lets a joined participant decline, which changes no team', async () => {
     const core = await invitedCore('joined');
     renderApp({ core, route: '/field' });

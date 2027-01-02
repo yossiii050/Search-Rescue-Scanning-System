@@ -123,7 +123,7 @@ internal sealed class AlertService(AlertsDbContext db, IIncidentDirectory incide
         // ADR-0022: every read of Sensitive text leaves an access record (who, when), outside the log's data.
         db.ReportReads.Add(new ReportReadRecord { Id = Guid.NewGuid(), AlertId = alertId, Reader = reader, At = time.GetUtcNow() });
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        return AlertResult.Ok(new AlertReportText { AlertId = alertId, Text = text.Text });
+        return AlertResult.Ok(new AlertReportText { AlertId = alertId, Text = text.Text, AddedTexts = AlertEngine.Read<AlertReportAddedText>(text.AddedTextsJson) });
     }
 
     public async Task<AlertList> ListAsync(Guid incidentId, bool includeResolved, int limit, DateTimeOffset? beforeRaisedAt, AlertViewer viewer, CancellationToken cancellationToken)

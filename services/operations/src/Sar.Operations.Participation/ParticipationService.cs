@@ -35,6 +35,7 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
 
     public const string EventType = "sar.operations.participation-upserted.v1";
     private const string CommanderAppointment = "incident-commander";
+    private const string SystemActor = "system";
     private const string TrainedLevel = "trained";
     private const string CasualLevel = "casual";
     /// <summary>The data notice time is the device clock (ICD-004 §1.21); a phone a little ahead of the server must still be able to join (OQ-157).</summary>
@@ -107,7 +108,9 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
             return ParticipationResult.Rejected(409, ParticipationReasonCodes.AlreadyActive);
         }
 
-        if (await db.Participations.AsNoTracking().AnyAsync(p => p.UserId == joiner.UserId && p.IncidentId == incidentId && p.State == ParticipationStates.Removed, cancellationToken).ConfigureAwait(false))
+        // FR-319 AC 5 bars who command removed. A participation that a block ended bars nobody: an unblocked user joins anew (FR-113 AC 5).
+        if (await db.Participations.AsNoTracking().AnyAsync(p => p.UserId == joiner.UserId && p.IncidentId == incidentId && p.State == ParticipationStates.Removed
+            && p.EndReason != ParticipationStates.BlockedEndReason, cancellationToken).ConfigureAwait(false))
         {
             return ParticipationResult.Rejected(403, ParticipationReasonCodes.RejoinNotAllowed);
         }
@@ -441,6 +444,29 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
         }, cancellationToken);
     }
 
+    /// <summary>
+    /// Ends what a blocked user takes part in (FR-113 AC 4, architecture section 8.4): collection stops, and the participant stays on the
+    /// accountability list as "Blocked: not checked out" until marked. An unblock restores nothing (FR-113 AC 5).
+    /// <paramref name="changedBefore"/> limits this to participations that predate an unblock.
+    /// </summary>
+    public async Task EndBlockedAsync(Guid userId, DateTimeOffset? changedBefore, CancellationToken cancellationToken)
+    {
+        var records = await db.Participations
+            .Where(p => p.UserId == userId && !TerminalStates.Contains(p.State) && (changedBefore == null || p.StateChangedAt < changedBefore))
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        foreach (var record in records)
+        {
+            var now = Truncate(time.GetUtcNow());
+            End(record, ParticipationStates.Removed, ParticipationStates.BlockedEndReason, now);
+            record.StateChangedAt = now;
+            record.ChangedBy = SystemActor;
+            record.Version++;
+            var (teams, logs) = await LeftEffectsAsync(record, SystemActor, now, cancellationToken).ConfigureAwait(false);
+            await SaveWithEventAsync(record, isNew: false, now, SystemActor, LogEntryTypes.ParticipationRemoved,
+                LogEntryDraft.DataOf(new { endReason = record.EndReason }), cancellationToken, logText: null, teams, logs).ConfigureAwait(false);
+        }
+    }
+
     public Task<ParticipationResult> MarkAccountedForAsync(Guid participationId, MarkAccountedForRequest request, string actor, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -580,7 +606,12 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
     private async Task<(IReadOnlyList<TeamRecord> Teams, IReadOnlyList<LogEntryDraft> Logs)> LeftEffectsAsync(ParticipationRecord record, string actor, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var logs = new List<LogEntryDraft>();
-        var cause = record.EndReason is "released" or "removed" ? record.EndReason : "checked-out";
+        var cause = record.EndReason switch
+        {
+            "released" => "released",
+            "removed" or ParticipationStates.BlockedEndReason => "removed",
+            _ => "checked-out",
+        };
         var teams = await TeamService.OnLeftAsync(db, record, cause, actor, now, logs, cancellationToken).ConfigureAwait(false);
         return (teams, logs);
     }

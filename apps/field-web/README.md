@@ -15,6 +15,10 @@ npm run generate:icons -w @sar/field-web   # regenerate public/icons from the in
 
 To reach the dev server from a phone, proxy it with Tailscale Serve (`deploy/compose/README.md`); `*.ts.net` hosts are accepted, more through `FIELD_ALLOWED_HOSTS`. `scripts/field-serve.sh` sets the variables for the iPhone and prints the `tailscale serve` command and the URL; the demo on the iPhone: [field web app demo runbook](../../docs/runbooks/field-web-demo.md).
 
+## Offline buffer capacity (NFR-301, NFR-302)
+
+Reports are kept in IndexedDB, one record per report, until the server answers their batch. The app sets no cap of its own, so the limit is the browser's storage quota (persistent storage is requested, ADR-0026 rule 6). The tested figure is 8 hours offline at the default 2 s sampling interval (14,400 reports, uploaded in batches of 500) and a 30-minute outage with an app restart in it: `src/core/offline-buffer.test.ts`. The measurement on a real phone is still to be done.
+
 ## Structure
 
 ```

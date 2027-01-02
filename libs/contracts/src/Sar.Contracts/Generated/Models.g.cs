@@ -107,6 +107,13 @@ namespace Sar.Contracts;
         public Guid? TeamId { get; init; }
 
         /// <summary>
+        /// A block ended the participation, so the user never checked out (FR-113 AC 4); present only when true.
+        /// </summary>
+        [JsonPropertyName("blocked")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public bool? Blocked { get; init; }
+
+        /// <summary>
         /// Absent for simulated participations.
         /// </summary>
         [JsonPropertyName("phone")]
@@ -227,6 +234,13 @@ namespace Sar.Contracts;
         public string? Text { get; init; }
 
         /// <summary>
+        /// Texts added after the `sos` or `critical-finding` event was sent (FR-806 AC 3), oldest first. Never set for `subject-found`.
+        /// </summary>
+        [JsonPropertyName("addedTexts")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public IReadOnlyList<AlertAddedText>? AddedTexts { get; init; }
+
+        /// <summary>
         /// `subject-found` only: `true` when the report came with text. The text is Sensitive and is read on demand with `GET /v1/alerts/{alertId}/report-text`.
         /// </summary>
         [JsonPropertyName("hasReportText")]
@@ -264,6 +278,16 @@ namespace Sar.Contracts;
         /// </summary>
         [JsonPropertyName("by")]
         public required string By { get; init; }
+
+        [JsonPropertyName("at")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset At { get; init; }
+    }
+
+    public sealed partial record AlertAddedText
+    {
+        [JsonPropertyName("text")]
+        public required string Text { get; init; }
 
         [JsonPropertyName("at")]
         [JsonConverter(typeof(ContractTimeConverter))]
@@ -345,6 +369,16 @@ namespace Sar.Contracts;
         public double? HorizontalAccuracyM { get; init; }
     }
 
+    public sealed partial record AlertReportAddedText
+    {
+        [JsonPropertyName("text")]
+        public required string Text { get; init; }
+
+        [JsonPropertyName("at")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset At { get; init; }
+    }
+
     /// <summary>
     /// Response of `GET /v1/alerts/{alertId}/report-text` (section 1.18). Sensitive; every read is recorded.
     /// </summary>
@@ -355,6 +389,13 @@ namespace Sar.Contracts;
 
         [JsonPropertyName("text")]
         public required string Text { get; init; }
+
+        /// <summary>
+        /// Texts added after the event was sent (FR-806 AC 3), oldest first.
+        /// </summary>
+        [JsonPropertyName("addedTexts")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public IReadOnlyList<AlertReportAddedText>? AddedTexts { get; init; }
     }
 
     /// <summary>
@@ -2474,6 +2515,18 @@ namespace Sar.Contracts;
         public required long ExpectedVersion { get; init; }
     }
 
+    public sealed partial record EventDetailsPayload
+    {
+        [JsonPropertyName("detailsForEventId")]
+        public required Guid DetailsForEventId { get; init; }
+
+        /// <summary>
+        /// Added to the alert of `detailsForEventId`; handled with that event's class, and as Sensitive until it is known (`subject-found`).
+        /// </summary>
+        [JsonPropertyName("text")]
+        public required string Text { get; init; }
+    }
+
     /// <summary>
     /// CloudEvents attribute model (ADR-0004 rule 2, ICD-003 section 1).
     /// </summary>
@@ -2796,6 +2849,13 @@ namespace Sar.Contracts;
         [JsonPropertyName("state")]
         public required string State { get; init; }
 
+        /// <summary>
+        /// The member's phone number, for the own Team Leader only (FR-1004); left out for a simulated member and when none is known.
+        /// </summary>
+        [JsonPropertyName("phone")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Phone { get; init; }
+
         [JsonPropertyName("commStatus")]
         public required string CommStatus { get; init; }
 
@@ -2880,6 +2940,20 @@ namespace Sar.Contracts;
 
         [JsonPropertyName("isLeader")]
         public required bool IsLeader { get; init; }
+
+        /// <summary>
+        /// Display name of the Team Leader; left out for the leader, and when the team has none.
+        /// </summary>
+        [JsonPropertyName("leaderName")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? LeaderName { get; init; }
+
+        /// <summary>
+        /// The Team Leader's phone number (FR-1004), the only number a member receives; left out for the leader and when none is known.
+        /// </summary>
+        [JsonPropertyName("leaderPhone")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? LeaderPhone { get; init; }
     }
 
     /// <summary>
@@ -2942,6 +3016,38 @@ namespace Sar.Contracts;
         /// </summary>
         [JsonPropertyName("expectedVersion")]
         public required long ExpectedVersion { get; init; }
+    }
+
+    /// <summary>
+    /// CloudEvents attribute model for the `identity-contact` events of `identity` (ICD-005 section 2.4); no `incidentid`.
+    /// </summary>
+    public sealed partial record IdentityContactEventEnvelope
+    {
+        /// <summary>
+        /// Also the Nats-Msg-Id header.
+        /// </summary>
+        [JsonPropertyName("id")]
+        public required Guid Id { get; init; }
+
+        [JsonPropertyName("type")]
+        public required string Type { get; init; }
+
+        [JsonPropertyName("source")]
+        public string Source { get; init; } = "identity";
+
+        [JsonPropertyName("time")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset Time { get; init; }
+
+        [JsonPropertyName("specversion")]
+        public string Specversion { get; init; } = "1.0";
+
+        [JsonPropertyName("dataschema")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Dataschema { get; init; }
+
+        [JsonPropertyName("data")]
+        public required JsonElement Data { get; init; }
     }
 
     /// <summary>
@@ -4911,6 +5017,46 @@ namespace Sar.Contracts;
     }
 
     /// <summary>
+    /// Priority event `priority-event-details`: text added after `sos`, `subject-found`, or `critical-finding` was sent (FR-806 AC 3). It raises no alert.
+    /// </summary>
+    public sealed partial record PriorityEventDetails : PriorityEvent
+    {
+        /// <summary>Discriminator value <c>priority-event-details</c>.</summary>
+        [JsonIgnore]
+        public const string TypeValue = "priority-event-details";
+
+        [JsonPropertyName("eventId")]
+        public required Guid EventId { get; init; }
+
+        [JsonPropertyName("participationId")]
+        public required Guid ParticipationId { get; init; }
+
+        [JsonPropertyName("sourceId")]
+        public required string SourceId { get; init; }
+
+        [JsonPropertyName("sourceType")]
+        public required string SourceType { get; init; }
+
+        /// <summary>
+        /// Time of the user action or trigger.
+        /// </summary>
+        [JsonPropertyName("deviceTime")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset DeviceTime { get; init; }
+
+        [JsonPropertyName("position")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public PriorityPosition? Position { get; init; }
+
+        [JsonPropertyName("batteryPct")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public double? BatteryPct { get; init; }
+
+        [JsonPropertyName("payload")]
+        public required EventDetailsPayload Payload { get; init; }
+    }
+
+    /// <summary>
     /// Priority event `false-alarm-cancel`.
     /// </summary>
     public sealed partial record PriorityEventFalseAlarmCancel : PriorityEvent
@@ -6630,6 +6776,56 @@ namespace Sar.Contracts;
     }
 
     /// <summary>
+    /// Contact details of a user (ICD-005 section 2.4), carried by `user-contact-changed`. Published on its own stream, which only `operations` consumes.
+    /// </summary>
+    public sealed partial record UserContact
+    {
+        [JsonPropertyName("userId")]
+        public required Guid UserId { get; init; }
+
+        /// <summary>
+        /// Same as `User.version`; a consumer keeps the highest.
+        /// </summary>
+        [JsonPropertyName("version")]
+        public required long Version { get; init; }
+
+        /// <summary>
+        /// E.164.
+        /// </summary>
+        [JsonPropertyName("phone")]
+        public required string Phone { get; init; }
+    }
+
+    public sealed partial record UserContactChangedEvent
+    {
+        /// <summary>
+        /// Also the Nats-Msg-Id header.
+        /// </summary>
+        [JsonPropertyName("id")]
+        public required Guid Id { get; init; }
+
+        [JsonPropertyName("type")]
+        public string Type { get; init; } = "sar.identity-contact.user-contact-changed.v1";
+
+        [JsonPropertyName("source")]
+        public string Source { get; init; } = "identity";
+
+        [JsonPropertyName("time")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset Time { get; init; }
+
+        [JsonPropertyName("specversion")]
+        public string Specversion { get; init; } = "1.0";
+
+        [JsonPropertyName("dataschema")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Dataschema { get; init; }
+
+        [JsonPropertyName("data")]
+        public required UserContact Data { get; init; }
+    }
+
+    /// <summary>
     /// A page of users (FR-114).
     /// </summary>
     public sealed partial record UserPage
@@ -6924,4 +7120,5 @@ namespace Sar.Contracts;
     [JsonDerivedType(typeof(PriorityEventBatteryCritical), "battery-critical")]
     [JsonDerivedType(typeof(PriorityEventCheckOut), "check-out")]
     [JsonDerivedType(typeof(PriorityEventFalseAlarmCancel), "false-alarm-cancel")]
+    [JsonDerivedType(typeof(PriorityEventDetails), "priority-event-details")]
     public abstract partial record PriorityEvent;

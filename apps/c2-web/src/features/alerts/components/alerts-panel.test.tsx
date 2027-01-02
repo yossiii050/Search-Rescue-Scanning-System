@@ -2,6 +2,7 @@ import { ApiError, type OperationsApiClient } from '@sar/api-client';
 import type { Alert, OperationsSnapshot } from '@sar/contracts';
 import { defaultLanguage, namespaces, resources } from '@sar/i18n';
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import i18next from 'i18next';
 import { I18nextProvider } from 'react-i18next';
 import { describe, expect, it, vi } from 'vitest';
@@ -147,6 +148,50 @@ describe('AlertsPanel (S7-22, FR-803)', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Handled by Operator Roni');
   });
 
+  it('S16-01, FR-511 AC 2: a Lost contact Warning shows the phone from the accountability list', async () => {
+    const lost = makeWarning({ alertId: 'w-l', type: 'lost-contact', data: { hasPhone: true } });
+    const getAccountability = vi.fn().mockResolvedValue({
+      items: [
+        {
+          participationId: P1,
+          displayName: 'Noam',
+          state: 'scanning',
+          isSimulated: false,
+          phone: '+972541112233',
+        },
+      ],
+    });
+
+    await renderPanel({
+      alerts: [lost],
+      operations: { getAccountability },
+      capabilities: ['c2.view', 'accountability.view'],
+    });
+    await act(async () => {
+      await flush();
+    });
+
+    expect(getAccountability).toHaveBeenCalledWith(INCIDENT_ID, expect.anything());
+    expect(screen.getByRole('link', { name: '+972541112233' })).toHaveAttribute(
+      'href',
+      'tel:+972541112233',
+    );
+  });
+
+  it('S16-01, NFR-702: without accountability.view no phone is read or shown', async () => {
+    const lost = makeWarning({ alertId: 'w-l', type: 'lost-contact', data: { hasPhone: true } });
+    const getAccountability = vi.fn();
+
+    await renderPanel({
+      alerts: [lost],
+      operations: { getAccountability },
+      capabilities: ['c2.view'],
+    });
+
+    expect(getAccountability).not.toHaveBeenCalled();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  });
+
   it('AC 2: Lost contact disappears when auto-cleared via alert.upserted.v1', async () => {
     const lost = makeWarning({ alertId: 'w-lost', type: 'lost-contact' });
     const { feed } = await renderPanel({ alerts: [lost] });
@@ -191,5 +236,62 @@ describe('AlertsPanel (S7-22, FR-803)', () => {
     });
 
     expect(screen.getByRole('alert')).toBeInTheDocument();
+  });
+});
+
+describe('AlertsPanel texts added after the report (S16-05, FR-806 AC 3)', () => {
+  const base = {
+    incidentId: INCIDENT_ID,
+    level: 'critical',
+    state: 'open',
+    raisedAt: '2026-12-03T10:00:00.000Z',
+    participationId: P1,
+    data: {},
+    version: 2,
+  } as const;
+
+  it('shows the text of an SOS and what was added to it', async () => {
+    await renderPanel({
+      alerts: [
+        {
+          ...base,
+          alertId: 'a-sos',
+          type: 'sos',
+          text: 'Need help',
+          addedTexts: [{ text: 'Behind the ridge', at: '2026-12-03T10:00:30.000Z' }],
+        },
+      ],
+    });
+    expect(screen.getByText('Need help')).toBeInTheDocument();
+    expect(screen.getByText('Behind the ridge')).toBeInTheDocument();
+  });
+
+  it('says that a call for help arrived after the participation had ended', async () => {
+    await renderPanel({
+      alerts: [
+        { ...base, alertId: 'a-late', type: 'sos', data: { afterParticipationEnded: true } },
+      ],
+    });
+    expect(
+      screen.getByText('Sent by a searcher whose participation had already ended'),
+    ).toBeInTheDocument();
+  });
+
+  it('reads the Sensitive texts of a Subject found only when asked, with the capability', async () => {
+    const getAlertReportText = vi.fn().mockResolvedValue({
+      alertId: 'a-found',
+      text: 'Breathing',
+      addedTexts: [{ text: 'Left leg hurt', at: '2026-12-03T10:00:30.000Z' }],
+    });
+    const found = { ...base, alertId: 'a-found', type: 'subject-found', hasReportText: true };
+    await renderPanel({
+      alerts: [found],
+      capabilities: ['c2.view', 'alerts.subjectfound.receive'],
+      operations: { getAlertReportText },
+    });
+    expect(getAlertReportText).not.toHaveBeenCalled();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Load report text' }));
+    expect(await screen.findByText('Left leg hurt')).toBeInTheDocument();
+    expect(screen.getByText('Breathing')).toBeInTheDocument();
   });
 });

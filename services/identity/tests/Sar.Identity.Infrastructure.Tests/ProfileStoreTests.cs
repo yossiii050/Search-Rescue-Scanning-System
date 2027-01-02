@@ -46,11 +46,45 @@ public sealed class ProfileStoreTests(InfrastructureFixture infra)
         Assert.Equal((profile.UserId, profile.DisplayName, profile.Phone, profile.Status, profile.Version, profile.CreatedAt), (stored!.UserId, stored.DisplayName, stored.Phone, stored.Status, stored.Version, stored.CreatedAt));
         Assert.Empty(stored.RoleCodes);
         Assert.Empty(stored.QualificationCodes);
-        var events = await read.Set<OutboxMessage>().ToListAsync();
-        var published = Assert.Single(events);
-        Assert.Contains("sar.identity.user-provisioned.v1", published.Payload, StringComparison.Ordinal);
+        var events = await read.Set<OutboxMessage>().OrderBy(m => m.Seq).ToListAsync();
+        Assert.Equal(2, events.Count);
+        var published = Assert.Single(events, e => e.Payload.Contains("sar.identity.user-provisioned.v1", StringComparison.Ordinal));
         Assert.Equal(profile.UserId.ToString("D"), published.AggregateKey);
         Assert.DoesNotContain("incidentid", published.Payload, StringComparison.Ordinal);
+        Assert.DoesNotContain(profile.Phone[1..], published.Payload, StringComparison.Ordinal); // the phone is only on the contact event
+        var contact = Assert.Single(events, e => e.Payload.Contains("sar.identity-contact.user-contact-changed.v1", StringComparison.Ordinal));
+        Assert.Contains(profile.Phone[1..], contact.Payload, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Profiles_that_existed_before_are_published_once()
+    {
+        var connection = await NewDatabaseAsync();
+        await using (var db = Open(connection))
+        {
+            await Store(db).ProvisionAsync(NewProfile(), CancellationToken.None);
+            await Store(db).ProvisionAsync(NewProfile(), CancellationToken.None);
+        }
+
+        await using (var db = Open(connection))
+        {
+            await db.Set<OutboxMessage>().ExecuteDeleteAsync(); // as a database written before contact events
+        }
+
+        await using (var db = Open(connection))
+        {
+            Assert.Equal(2, await Store(db).PublishContactsOnceAsync(CancellationToken.None));
+        }
+
+        await using (var db = Open(connection))
+        {
+            Assert.Equal(0, await Store(db).PublishContactsOnceAsync(CancellationToken.None));
+        }
+
+        await using var read = Open(connection);
+        var events = await read.Set<OutboxMessage>().ToListAsync();
+        Assert.Equal(2, events.Count);
+        Assert.All(events, e => Assert.Contains("sar.identity-contact.user-contact-changed.v1", e.Payload, StringComparison.Ordinal));
     }
 
     [Fact]
@@ -69,7 +103,7 @@ public sealed class ProfileStoreTests(InfrastructureFixture infra)
         Assert.All(results, r => Assert.Equal(id, r.Profile.UserId));
         await using var read = Open(connection);
         Assert.Equal(1, await read.Users.CountAsync());
-        Assert.Equal(1, await read.Set<OutboxMessage>().CountAsync());
+        Assert.Equal(2, await read.Set<OutboxMessage>().CountAsync()); // provisioned and contact
     }
 
     [Fact]
@@ -91,7 +125,7 @@ public sealed class ProfileStoreTests(InfrastructureFixture infra)
         Assert.Equal("system", audit.Actor);
         Assert.Equal(id, audit.TargetUserId);
         Assert.Contains("\"roles\"", audit.NewValue, StringComparison.Ordinal);
-        Assert.Single(await read.Set<OutboxMessage>().ToListAsync());
+        Assert.Equal(2, (await read.Set<OutboxMessage>().ToListAsync()).Count); // provisioned and contact
     }
 
     [Fact]
@@ -113,8 +147,8 @@ public sealed class ProfileStoreTests(InfrastructureFixture infra)
         var stored = await Store(read).FindAsync(profile.UserId, CancellationToken.None);
         Assert.Equal(2, stored!.Version);
         var payloads = (await read.Set<OutboxMessage>().OrderBy(m => m.Seq).ToListAsync()).Select(m => m.Payload).ToList();
-        Assert.Equal(2, payloads.Count);
-        Assert.Contains("user-roles-changed", payloads[1], StringComparison.Ordinal);
+        Assert.Equal(3, payloads.Count); // provisioned and contact, then the role
+        Assert.Contains("user-roles-changed", payloads[2], StringComparison.Ordinal);
     }
 
     [Fact]

@@ -29,6 +29,9 @@ import {
   useAlertSoundState,
 } from '../model/alert-sound';
 import { AlertResolutionActions } from './alert-resolution-actions';
+import { AfterEndNote } from './after-end-note';
+import { AlertTexts } from './alert-texts';
+import { ReportText } from './report-text';
 import styles from './critical-takeover.module.css';
 
 const ACKNOWLEDGED_BANNER_MS = 2_000;
@@ -74,7 +77,6 @@ export function CriticalTakeover({
   const now = useNow();
   const clock = useCommandsClock();
   const canAcknowledge = useHasCapability('alerts.acknowledge');
-  const canReadReportText = useHasCapability('alerts.subjectfound.receive');
   const { focus } = useUiActions();
 
   const queue = useIncidentSelector(selectTakeoverQueue);
@@ -83,14 +85,9 @@ export function CriticalTakeover({
   const teams = useIncidentSelector(selectTeams);
   const { muted } = useAlertSoundState();
 
-  const { submitting, errorMessage, clearError, acknowledgeAlert, getAlertReportText } =
-    useAlertCommands();
+  const { submitting, errorMessage, clearError, acknowledgeAlert } = useAlertCommands();
 
   const [banner, setBanner] = useState<AcknowledgedBanner | undefined>(undefined);
-  const [reportTextByAlertId, setReportTextByAlertId] = useState<Readonly<Record<string, string>>>(
-    {},
-  );
-  const [loadingReportForId, setLoadingReportForId] = useState<string | undefined>(undefined);
 
   const ackButtonRef = useRef<HTMLButtonElement | null>(null);
   const activeAlertIdRef = useRef<string | undefined>(undefined);
@@ -217,15 +214,6 @@ export function CriticalTakeover({
     }
   };
 
-  const handleLoadReportText = async (alert: Alert) => {
-    setLoadingReportForId(alert.alertId);
-    const result = await getAlertReportText(alert.alertId);
-    setLoadingReportForId(undefined);
-    if (result) {
-      setReportTextByAlertId((prev) => ({ ...prev, [alert.alertId]: result.text }));
-    }
-  };
-
   const handleFocus = (alert: Alert) => {
     if (onFocusAlert) {
       onFocusAlert(alert);
@@ -278,7 +266,6 @@ export function CriticalTakeover({
     const elapsedMs = Number.isNaN(raisedMs) ? 0 : Math.max(0, now - raisedMs);
     const battery = readBatteryPct(currentAlert, participant?.position?.batteryPct);
     const label = getAlertTypeLabel(t, currentAlert.type, currentAlert.level);
-    const reportText = reportTextByAlertId[currentAlert.alertId];
 
     return (
       <div className={styles.stackWrap}>
@@ -355,44 +342,19 @@ export function CriticalTakeover({
               </>
             ) : null}
 
-            {currentAlert.text ? (
+            {currentAlert.text || currentAlert.addedTexts?.length ? (
               <>
                 <dt>{t('alerts:takeover.message')}</dt>
                 <dd>
-                  <bdi>{currentAlert.text}</bdi>
+                  <AlertTexts alert={currentAlert} />
                 </dd>
               </>
             ) : null}
           </dl>
 
-          {currentAlert.type === 'subject-found' &&
-          currentAlert.hasReportText &&
-          canReadReportText ? (
-            <div className={styles.reportTextBox}>
-              <strong>{t('alerts:takeover.reportText')}</strong>
-              {reportText !== undefined ? (
-                <div>
-                  <bdi>{reportText}</bdi>
-                </div>
-              ) : (
-                <div>
-                  <button
-                    type="button"
-                    className={styles.secondaryButton}
-                    disabled={loadingReportForId === currentAlert.alertId}
-                    aria-busy={loadingReportForId === currentAlert.alertId}
-                    onClick={() => {
-                      void handleLoadReportText(currentAlert);
-                    }}
-                  >
-                    {loadingReportForId === currentAlert.alertId
-                      ? t('alerts:takeover.loadingReportText')
-                      : t('alerts:takeover.loadReportText')}
-                  </button>
-                </div>
-              )}
-            </div>
-          ) : null}
+          <AfterEndNote alert={currentAlert} />
+
+          <ReportText key={currentAlert.alertId} alert={currentAlert} />
 
           {errorMessage ? (
             <p className={styles.error} role="alert">

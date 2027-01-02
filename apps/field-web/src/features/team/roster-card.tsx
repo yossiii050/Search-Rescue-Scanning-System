@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { fieldCodeKey, type RosterMember } from '../../core';
 import { useCore, useParticipation } from '../../core/react';
 import { OutcomeReport } from '../assignment';
-import { Button, Card, Icon, IconAlertTriangle } from '../../ui';
+import { Button, Card, Icon, IconAlertTriangle, PhoneLink } from '../../ui';
 import { formatAlertAgo, useCoreNow } from './shared';
 import styles from './team.module.css';
 
@@ -79,6 +79,15 @@ export function RosterCard() {
                     : ''}
                   {member.lowAccuracy ? ` · ${t('field-ui:team.roster.lowAccuracy')}` : ''}
                 </p>
+                {member.phone ? (
+                  <PhoneLink
+                    phone={member.phone}
+                    label={t('field-ui:team.call', {
+                      name: member.displayName,
+                      phone: member.phone,
+                    })}
+                  />
+                ) : null}
                 {member.batteryCritical ? (
                   <p className={styles.distress}>
                     <Icon icon={IconAlertTriangle} size={16} />

@@ -49,6 +49,7 @@ const MEMBERS: readonly RosterMember[] = [
     state: 'joined',
     commStatus: 'lost-contact',
     inDistress: false,
+    phone: '+972540000002',
   },
 ];
 
@@ -89,6 +90,14 @@ describe('the roster on My team (FR-316)', () => {
     expect(screen.getByText(/Position ±9 m · .* ago/)).toBeTruthy();
     expect(screen.getByText('Joined · Lost contact')).toBeTruthy();
     expect(screen.getByText('No position yet')).toBeTruthy();
+  });
+
+  it('S16-02, FR-1004: the leader can phone a member whose number is known', async () => {
+    await leaderOnTeamScreen(MEMBERS);
+    const links = screen.getAllByRole('link', { name: /^Call / });
+    expect(links).toHaveLength(1); // only the member with a number
+    expect(links[0]!.getAttribute('href')).toBe('tel:+972540000002');
+    expect(links[0]!.getAttribute('aria-label')).toBe('Call Avi, +972540000002');
   });
 
   it('says so when there are no other members', async () => {

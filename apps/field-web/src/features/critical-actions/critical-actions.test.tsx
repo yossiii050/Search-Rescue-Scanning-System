@@ -149,8 +149,9 @@ describe('critical actions (S8-25)', () => {
       });
       fireEvent.click(within(panel).getByRole('button', { name: 'הוספה' }));
       expect(within(panel).getByText('ציוד נטוש ליד הנחל')).toBeTruthy();
-      // OQ-091: added texts are held on the phone and marked so.
-      expect(within(panel).getByText('נשמר בטלפון')).toBeTruthy();
+      // FR-806 AC 3: the added text is sent; no "saved on the phone" note is left.
+      await waitFor(() => expect(within(panel).queryByText('נשלח…')).toBeNull());
+      expect(within(panel).queryByText('נשמר בטלפון')).toBeNull();
 
       fireEvent.click(within(panel).getByRole('button', { name: 'ביטול – אזעקת שווא' }));
       fireEvent.click(within(panel).getByRole('button', { name: 'אישור הביטול' }));

@@ -146,7 +146,14 @@ export interface FieldParticipationView {
     readonly searchArea?: GeoPolygon;
     readonly searchAreaShape?: SearchAreaShape;
   };
-  readonly team?: { readonly teamId: string; readonly name: string; readonly isLeader: boolean };
+  readonly team?: {
+    readonly teamId: string;
+    readonly name: string;
+    readonly isLeader: boolean;
+    /** For a member: who leads the team and how to phone them (FR-1004); absent for the leader. */
+    readonly leaderName?: string;
+    readonly leaderPhone?: string;
+  };
   /** Pending team invitations of the participation (FR-310 AC 1). */
   readonly invitations?: readonly TeamInvitation[];
   readonly assignment?: {
@@ -206,6 +213,8 @@ export interface JoinDecision {
 export interface RosterMember {
   readonly participationId: string;
   readonly displayName: string;
+  /** For the own Team Leader only (FR-1004). */
+  readonly phone?: string;
   readonly state: string;
   readonly commStatus: string;
   readonly inDistress: boolean;
@@ -319,6 +328,11 @@ export function isRetryable(error: unknown): boolean {
   if (error instanceof GatewayError)
     return error.status >= 500 || error.status === 429 || error.status === 401;
   return false;
+}
+
+/** The services answer `auth.user-blocked`; ICD-001 §2.6 names `user.blocked`. */
+export function isBlockedCode(reasonCode: string | null): boolean {
+  return reasonCode === 'auth.user-blocked' || reasonCode === 'user.blocked';
 }
 
 export function reasonCodeOf(error: unknown): string {

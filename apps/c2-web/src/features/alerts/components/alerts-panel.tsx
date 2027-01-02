@@ -14,8 +14,12 @@ import {
   useIncidentSelector,
 } from '../../incident-state';
 import { useAlertCommands } from '../hooks/use-alert-commands';
+import { useContactPhones } from '../hooks/use-contact-phones';
 import { getAlertTypeLabel } from '../model/alert-labels';
 import { AlertResolutionActions } from './alert-resolution-actions';
+import { AfterEndNote } from './after-end-note';
+import { AlertTexts } from './alert-texts';
+import { ReportText } from './report-text';
 import { CriticalBroadcastPanel } from './critical-broadcast-panel';
 import styles from './alerts-panel.module.css';
 
@@ -46,6 +50,7 @@ export function AlertsPanel({
   const openWarnings = useIncidentSelector(selectOpenWarnings);
   const participants = useIncidentSelector(selectParticipants);
   const teams = useIncidentSelector(selectTeams);
+  const phones = useContactPhones(openWarnings);
 
   const { submitting, errorMessage, handleAlert } = useAlertCommands();
   const [handlingId, setHandlingId] = useState<string | undefined>(undefined);
@@ -92,6 +97,22 @@ export function AlertsPanel({
     );
   };
 
+  const renderPhone = (alert: Alert) => {
+    const phone =
+      alert.type === 'lost-contact' && alert.participationId
+        ? phones.get(alert.participationId)
+        : undefined;
+    if (!phone) return null;
+    return (
+      <div className={styles.meta}>
+        <span>{t('alerts:panel.phone')}</span>
+        <a href={`tel:${phone}`} dir="ltr">
+          {phone}
+        </a>
+      </div>
+    );
+  };
+
   return (
     <div className={styles.panel}>
       {handledNotice ? (
@@ -125,6 +146,11 @@ export function AlertsPanel({
                     <span className={styles.time}>{formatAgo(elapsedMs, i18n.language)}</span>
                   </div>
                   {renderSubjectMeta(alert)}
+                  <AfterEndNote alert={alert} />
+                  <div className={styles.text}>
+                    <AlertTexts alert={alert} />
+                  </div>
+                  <ReportText alert={alert} />
                   <div className={styles.meta}>
                     <span>
                       {alert.acknowledgement
@@ -177,6 +203,7 @@ export function AlertsPanel({
                     <span className={styles.time}>{formatAgo(elapsedMs, i18n.language)}</span>
                   </div>
                   {renderSubjectMeta(alert)}
+                  {renderPhone(alert)}
                   <div className={styles.cardActions}>
                     {alert.position || alert.participationId ? (
                       <button

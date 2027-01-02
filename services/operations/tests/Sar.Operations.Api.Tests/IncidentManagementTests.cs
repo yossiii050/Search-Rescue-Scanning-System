@@ -243,7 +243,8 @@ public sealed class IncidentManagementTests(InfrastructureFixture infra)
 
         await using var connection = new NpgsqlConnection(factory.ConnectionString);
         await connection.OpenAsync();
-        await using var count = new NpgsqlCommand("SELECT count(*) FROM incident.outbox WHERE payload LIKE '%1500%'", connection);
+        // The radius field itself: the bare digits also turn up in ids and times.
+        await using var count = new NpgsqlCommand("""SELECT count(*) FROM incident.outbox WHERE payload LIKE '%"radiusM":1500%'""", connection);
         Assert.Equal(1L, await count.ExecuteScalarAsync());
     }
 

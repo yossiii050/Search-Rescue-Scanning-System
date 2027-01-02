@@ -87,6 +87,25 @@ public interface IParticipationAccountability
     Task<IReadOnlyList<AccountabilityItem>> EndAllAsync(DbContext unitOfWork, Guid incidentId, DateTimeOffset closedAt, string actor, CancellationToken cancellationToken);
 }
 
+/// <summary>Whether command can phone a participant (FR-511 AC 2). The number itself is read only with the accountability list (NFR-702).</summary>
+public interface IParticipationContacts
+{
+    Task<bool> HasPhoneAsync(Guid participationId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The numbers of these participations, for the field views of the own team only (FR-1004); a participation without a known number is
+    /// left out.
+    /// </summary>
+    Task<IReadOnlyDictionary<Guid, string>> PhonesAsync(IReadOnlyCollection<Guid> participationIds, CancellationToken cancellationToken);
+
+    /// <summary>The Team Leader as a member of <paramref name="teamId"/> sees them (FR-1004); null when they are no longer in the team.</summary>
+    Task<LeaderContact?> LeaderAsync(Guid leaderParticipationId, Guid teamId, CancellationToken cancellationToken);
+}
+
+/// <param name="DisplayName">The leader's display name.</param>
+/// <param name="Phone">Null when none is known.</param>
+public sealed record LeaderContact(string DisplayName, string? Phone);
+
 /// <summary>Reason codes of the Participation module (ICD-004 sections 1.3, 1.4).</summary>
 public static class ParticipationReasonCodes
 {

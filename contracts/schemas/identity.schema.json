@@ -499,6 +499,70 @@
         }
       ]
     },
+    "UserContact": {
+      "description": "Contact details of a user (ICD-005 section 2.4), carried by `user-contact-changed`. Published on its own stream, which only `operations` consumes.",
+      "type": "object",
+      "required": ["userId", "version", "phone"],
+      "properties": {
+        "userId": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "x-classification": "Internal"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1,
+          "x-classification": "Internal",
+          "description": "Same as `User.version`; a consumer keeps the highest."
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "x-classification": "Personal",
+          "description": "E.164."
+        }
+      }
+    },
+    "IdentityContactEventEnvelope": {
+      "description": "CloudEvents attribute model for the `identity-contact` events of `identity` (ICD-005 section 2.4); no `incidentid`.",
+      "type": "object",
+      "required": ["id", "type", "source", "time", "specversion", "data"],
+      "properties": {
+        "id": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "x-classification": "Internal",
+          "description": "Also the Nats-Msg-Id header."
+        },
+        "type": {
+          "type": "string",
+          "x-classification": "Internal",
+          "pattern": "^sar\\.identity-contact\\.[a-z-]+\\.v[0-9]+$"
+        },
+        "source": {
+          "type": "string",
+          "x-classification": "Internal",
+          "const": "identity"
+        },
+        "time": {
+          "$ref": "common.schema.json#/$defs/Time",
+          "x-classification": "Internal"
+        },
+        "specversion": {
+          "type": "string",
+          "x-classification": "Internal",
+          "const": "1.0"
+        },
+        "dataschema": {
+          "type": "string",
+          "x-classification": "Internal",
+          "format": "uri-reference"
+        },
+        "data": {
+          "type": "object",
+          "x-classification": "Personal"
+        }
+      }
+    },
     "IdentityEventEnvelope": {
       "description": "CloudEvents attribute model for `identity` events (ICD-005 section 2.1); no `incidentid`.",
       "type": "object",

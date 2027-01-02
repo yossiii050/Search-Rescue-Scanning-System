@@ -24,6 +24,8 @@ internal sealed class ParticipationDbContext(DbContextOptions<ParticipationDbCon
 
     public DbSet<TeamInvitationRecord> TeamInvitations => Set<TeamInvitationRecord>();
 
+    public DbSet<UserContactRecord> UserContacts => Set<UserContactRecord>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
@@ -103,6 +105,14 @@ internal sealed class ParticipationDbContext(DbContextOptions<ParticipationDbCon
             e.Property(x => x.InvitedAt).HasColumnName("invited_at");
             e.HasIndex(x => new { x.TeamId, x.ParticipationId }).IsUnique();
             e.HasIndex(x => x.ParticipationId);
+        });
+        modelBuilder.Entity<UserContactRecord>(e =>
+        {
+            e.ToTable("user_contacts");
+            e.HasKey(x => x.UserId);
+            e.Property(x => x.UserId).HasColumnName("user_id").ValueGeneratedNever();
+            e.Property(x => x.Version).HasColumnName("version");
+            e.Property(x => x.Phone).HasColumnName("phone").HasMaxLength(32);
         });
         modelBuilder.AddOutbox();
     }

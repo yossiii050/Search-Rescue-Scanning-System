@@ -196,7 +196,8 @@ export type PriorityEvent =
   | PriorityEventCriticalFinding
   | PriorityEventBatteryCritical
   | PriorityEventCheckOut
-  | PriorityEventFalseAlarmCancel;
+  | PriorityEventFalseAlarmCancel
+  | PriorityEventDetails;
 /**
  * Priority event `sos`.
  *
@@ -255,6 +256,16 @@ export type PriorityEventCheckOut = PriorityEventCommon & {
 export type PriorityEventFalseAlarmCancel = PriorityEventCommon & {
   type: "false-alarm-cancel";
   payload: FalseAlarmCancelPayload;
+};
+/**
+ * Priority event `priority-event-details`: text added after `sos`, `subject-found`, or `critical-finding` was sent (FR-806 AC 3). It raises no alert.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "PriorityEventDetails".
+ */
+export type PriorityEventDetails = PriorityEventCommon & {
+  type: "priority-event-details";
+  payload: EventDetailsPayload;
 };
 /**
  * `participant.positions.v1` on stream `telemetry`.
@@ -841,6 +852,17 @@ export interface FalseAlarmCancelPayload {
   cancelsEventId: Uuid;
 }
 /**
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "EventDetailsPayload".
+ */
+export interface EventDetailsPayload {
+  detailsForEventId: Uuid;
+  /**
+   * Added to the alert of `detailsForEventId`; handled with that event's class, and as Sensitive until it is known (`subject-found`).
+   */
+  text: string;
+}
+/**
  * 202 response of POST /v1/telemetry/priority-events: delivered (FR-508 AC 3).
  *
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -1377,6 +1399,10 @@ export interface Alert {
    */
   text?: string;
   /**
+   * Texts added after the `sos` or `critical-finding` event was sent (FR-806 AC 3), oldest first. Never set for `subject-found`.
+   */
+  addedTexts?: AlertAddedText[];
+  /**
    * `subject-found` only: `true` when the report came with text. The text is Sensitive and is read on demand with `GET /v1/alerts/{alertId}/report-text`.
    */
   hasReportText?: boolean;
@@ -1390,6 +1416,14 @@ export interface Alert {
    * ADR-0015.
    */
   version: number;
+}
+/**
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "AlertAddedText".
+ */
+export interface AlertAddedText {
+  text: string;
+  at: Time;
 }
 /**
  * Shared acknowledgement of a Critical alert (FR-802 AC 1).
@@ -1908,6 +1942,14 @@ export interface FieldTeam {
   teamId: Uuid;
   name: string;
   isLeader: boolean;
+  /**
+   * Display name of the Team Leader; left out for the leader, and when the team has none.
+   */
+  leaderName?: string;
+  /**
+   * The Team Leader's phone number (FR-1004), the only number a member receives; left out for the leader and when none is known.
+   */
+  leaderPhone?: string;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -1952,6 +1994,10 @@ export interface FieldRosterMember {
   participationId: Uuid;
   displayName: string;
   state: Code;
+  /**
+   * The member's phone number, for the own Team Leader only (FR-1004); left out for a simulated member and when none is known.
+   */
+  phone?: string;
   commStatus: Code;
   inDistress: boolean;
   /**
@@ -2471,6 +2517,10 @@ export interface AccountabilityItem {
   isSimulated: boolean;
   teamId?: Uuid;
   /**
+   * A block ended the participation, so the user never checked out (FR-113 AC 4); present only when true.
+   */
+  blocked?: boolean;
+  /**
    * Absent for simulated participations.
    */
   phone?: string;
@@ -2913,6 +2963,14 @@ export interface AlertList {
   nextBeforeRaisedAt?: Time;
 }
 /**
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "AlertReportAddedText".
+ */
+export interface AlertReportAddedText {
+  text: string;
+  at: Time;
+}
+/**
  * Response of `GET /v1/alerts/{alertId}/report-text` (section 1.18). Sensitive; every read is recorded.
  *
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -2921,6 +2979,10 @@ export interface AlertList {
 export interface AlertReportText {
   alertId: Uuid;
   text: string;
+  /**
+   * Texts added after the event was sent (FR-806 AC 3), oldest first.
+   */
+  addedTexts?: AlertReportAddedText[];
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -3250,6 +3312,38 @@ export interface UserAuthState {
   qualificationCodes: Code[];
   trustLevel: Code;
   displayName: string;
+}
+/**
+ * Contact details of a user (ICD-005 section 2.4), carried by `user-contact-changed`. Published on its own stream, which only `operations` consumes.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "UserContact".
+ */
+export interface UserContact {
+  userId: Uuid;
+  /**
+   * Same as `User.version`; a consumer keeps the highest.
+   */
+  version: number;
+  /**
+   * E.164.
+   */
+  phone: string;
+}
+/**
+ * CloudEvents attribute model for the `identity-contact` events of `identity` (ICD-005 section 2.4); no `incidentid`.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "IdentityContactEventEnvelope".
+ */
+export interface IdentityContactEventEnvelope {
+  id: Uuid;
+  type: string;
+  source: "identity";
+  time: Time;
+  specversion: "1.0";
+  dataschema?: string;
+  data: Record<string, unknown>;
 }
 /**
  * CloudEvents attribute model for `identity` events (ICD-005 section 2.1); no `incidentid`.

@@ -160,7 +160,8 @@
     "alert-acknowledged": "התראה אושרה",
     "alert-resolved": "התראה נפתרה",
     "broadcast-sent": "שידור קריטי נשלח",
-    "priority-event-received": "אירוע עדיפות התקבל"
+    "priority-event-received": "אירוע עדיפות התקבל",
+    "alert-text-added": "נוסף טקסט להתראה"
   },
   "mode": {
     "exercise": "תרגיל",
@@ -523,7 +524,8 @@
     "team-invitation-declined": "הזמנה לצוות נדחתה",
     "participant-checked-out": "משתתף סיים",
     "alert": "התראה",
-    "field-notification": "הודעת שטח"
+    "field-notification": "הודעת שטח",
+    "priority-event-details": "פרטים שנוספו"
   },
   "reason": {
     "partial-outcome": "תוצאה חלקית",

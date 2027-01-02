@@ -5,7 +5,8 @@ name: e2e-incidents
 # and join approval from the field (FR-404, FR-316, FR-305 AC 4), and of Sprint 12 (S12-07): subject visibility, team invitations, and
 # outcome reports (FR-1002, FR-310, FR-408), and of Sprint 13 (S13-07): the incident-wide
 # disconnect, safety tracking, and the purge on removal (FR-1008, FR-515, FR-319), and of Sprint 15 (S15-05): a
-# searcher's own coverage (FR-613, FR-1002). They take several minutes, so they run nightly and on demand, not on every
+# searcher's own coverage (FR-613, FR-1002), and of Sprint 16 (S16-07): phone numbers, blocked searchers, and text added to
+# an alert (FR-212, FR-113, FR-806). They take several minutes, so they run nightly and on demand, not on every
 # pull request.
 on:
   workflow_dispatch:
@@ -45,6 +46,9 @@ jobs:
       - name: The searcher's map (Sprint 15)
         if: success() || failure()
         run: npm run e2e:sprint15 -w @sar/e2e
+      - name: Reaching the people (Sprint 16)
+        if: success() || failure()
+        run: npm run e2e:sprint16 -w @sar/e2e
       - name: Logs of the services on failure
         if: failure()
         run: docker compose -f deploy/compose/compose.yaml --profile services logs --no-color --tail 300

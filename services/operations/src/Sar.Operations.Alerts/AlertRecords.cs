@@ -31,6 +31,9 @@ internal sealed class AlertRecord
 
     public string? Text { get; set; }
 
+    /// <summary>Texts added after the event (FR-806 AC 3) as JSON; not used for <c>subject-found</c>, whose texts are on <see cref="ReportTextRecord"/>.</summary>
+    public string? AddedTextsJson { get; set; }
+
     public bool HasReportText { get; set; }
 
     public string DataJson { get; set; } = "{}";
@@ -60,6 +63,26 @@ internal sealed class ReportTextRecord
     public Guid AlertId { get; set; }
 
     public string Text { get; set; } = string.Empty;
+
+    /// <summary>Texts added after the event (FR-806 AC 3) as JSON; Sensitive like <see cref="Text"/>.</summary>
+    public string? AddedTextsJson { get; set; }
+}
+
+/// <summary>A text that arrived before the event it adds to (a redelivery can reorder them); it joins the alert when that is raised.</summary>
+internal sealed class PendingTextRecord
+{
+    /// <summary>The <c>priority-event-details</c> event.</summary>
+    public Guid EventId { get; set; }
+
+    public Guid IncidentId { get; set; }
+
+    public Guid ParticipationId { get; set; }
+
+    public Guid SourceEventId { get; set; }
+
+    public string Text { get; set; } = string.Empty;
+
+    public DateTimeOffset At { get; set; }
 }
 
 /// <summary>A consumed bus event that was applied (ICD-004 section 2.14: idempotent by event id).</summary>

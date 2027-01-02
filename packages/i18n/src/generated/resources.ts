@@ -136,6 +136,7 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "enableChip": "Sound off: click to enable"
       },
       "panel": {
+        "afterParticipationEnded": "Sent by a searcher whose participation had already ended",
         "criticalHeading": "Open critical alerts",
         "warningsHeading": "Open warnings",
         "warningsEmpty": "No open warnings",
@@ -144,7 +145,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "handledBy": "Handled by {{actor}}",
         "handledNotice": "Marked handled",
         "unacknowledged": "Unacknowledged",
-        "focus": "Focus"
+        "focus": "Focus",
+        "phone": "Phone"
       },
       "resolution": {
         "resolveSos": "Resolve SOS",
@@ -457,7 +459,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "alert-acknowledged": "Alert acknowledged",
         "alert-resolved": "Alert resolved",
         "broadcast-sent": "Critical broadcast sent",
-        "priority-event-received": "Priority event received"
+        "priority-event-received": "Priority event received",
+        "alert-text-added": "Text added to an alert"
       },
       "mode": {
         "exercise": "Exercise",
@@ -820,7 +823,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "team-invitation-declined": "Team invitation declined",
         "participant-checked-out": "Participant checked out",
         "alert": "Alert",
-        "field-notification": "Field notification"
+        "field-notification": "Field notification",
+        "priority-event-details": "Added details"
       },
       "reason": {
         "partial-outcome": "Partial outcome",
@@ -1058,7 +1062,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       },
       "detailsDelivery": {
         "held": "Saved on the phone",
-        "sent": "Sent"
+        "sent": "Sent",
+        "pending": "Sending"
       },
       "resolutionCause": {
         "resolved": "Handled by the command post",
@@ -1313,7 +1318,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "outcomeLabel": "How did the task end? (optional)",
         "outcomeNone": "No report",
         "coverageLegend": "My coverage (estimate)",
-        "coverageLowAccuracy": "Low GPS accuracy"
+        "coverageLowAccuracy": "Low GPS accuracy",
+        "teamLeader": "Team leader: {{name}}"
       },
       "messages": {
         "ack": "Acknowledge",
@@ -1519,7 +1525,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "failed": "The invitation was not sent.",
           "loading": "Loading…",
           "unavailable": "The list of people without a team cannot be read now."
-        }
+        },
+        "call": "Call {{name}}, {{phone}}"
       },
       "screens": {
         "signIn": {
@@ -1682,7 +1689,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "noteRequired": "A note (1–1000 characters) is required.",
           "confirmMark": "Confirm accounted for",
           "cancel": "Cancel",
-          "submitting": "Saving…"
+          "submitting": "Saving…",
+          "blocked": "Blocked: not checked out"
         },
         "close": {
           "button": "Close incident",
@@ -2212,6 +2220,7 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "enableChip": "צליל כבוי: לחץ להפעלה"
       },
       "panel": {
+        "afterParticipationEnded": "נשלח על ידי מחפש שההשתתפות שלו כבר הסתיימה",
         "criticalHeading": "התרעות קריטיות פתוחות",
         "warningsHeading": "אזהרות פתוחות",
         "warningsEmpty": "אין אזהרות פתוחות",
@@ -2220,7 +2229,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "handledBy": "טופל על ידי {{actor}}",
         "handledNotice": "סומן כטופל",
         "unacknowledged": "ממתין לאישור קבלה",
-        "focus": "מיקוד"
+        "focus": "מיקוד",
+        "phone": "טלפון"
       },
       "resolution": {
         "resolveSos": "פתרון SOS",
@@ -2533,7 +2543,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "alert-acknowledged": "התראה אושרה",
         "alert-resolved": "התראה נפתרה",
         "broadcast-sent": "שידור קריטי נשלח",
-        "priority-event-received": "אירוע עדיפות התקבל"
+        "priority-event-received": "אירוע עדיפות התקבל",
+        "alert-text-added": "נוסף טקסט להתראה"
       },
       "mode": {
         "exercise": "תרגיל",
@@ -2896,7 +2907,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "team-invitation-declined": "הזמנה לצוות נדחתה",
         "participant-checked-out": "משתתף סיים",
         "alert": "התראה",
-        "field-notification": "הודעת שטח"
+        "field-notification": "הודעת שטח",
+        "priority-event-details": "פרטים שנוספו"
       },
       "reason": {
         "partial-outcome": "תוצאה חלקית",
@@ -3134,7 +3146,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       },
       "detailsDelivery": {
         "held": "נשמר בטלפון",
-        "sent": "נשלח"
+        "sent": "נשלח",
+        "pending": "בשליחה"
       },
       "resolutionCause": {
         "resolved": "טופל בחמ״ל",
@@ -3389,7 +3402,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "outcomeLabel": "איך הסתיימה המשימה? (רשות)",
         "outcomeNone": "בלי דיווח",
         "coverageLegend": "הכיסוי שלי (הערכה)",
-        "coverageLowAccuracy": "דיוק GPS נמוך"
+        "coverageLowAccuracy": "דיוק GPS נמוך",
+        "teamLeader": "ראש הצוות: {{name}}"
       },
       "messages": {
         "ack": "אישור קבלה",
@@ -3595,7 +3609,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "failed": "ההזמנה לא נשלחה.",
           "loading": "טוען…",
           "unavailable": "לא ניתן לקרוא כעת את רשימת המשתתפים ללא צוות."
-        }
+        },
+        "call": "התקשרות אל {{name}}, {{phone}}"
       },
       "screens": {
         "signIn": {
@@ -3758,7 +3773,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "noteRequired": "יש להזין הערה (1–1000 תווים).",
           "confirmMark": "אישור סימון",
           "cancel": "ביטול",
-          "submitting": "שומר…"
+          "submitting": "שומר…",
+          "blocked": "חסום: טרם יצא"
         },
         "close": {
           "button": "סגירת אירוע",

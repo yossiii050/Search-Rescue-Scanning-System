@@ -63,14 +63,87 @@ internal sealed class AlertEngine(AlertsDbContext db, IAlertCatalog catalog, IEv
             Version = 1,
         };
         db.Alerts.Add(record);
-        if (reportText is not null)
+        var report = reportText is null ? null : new ReportTextRecord { AlertId = record.Id, Text = reportText };
+        if (report is not null)
         {
-            db.ReportTexts.Add(new ReportTextRecord { AlertId = record.Id, Text = reportText });
+            db.ReportTexts.Add(report);
+        }
+
+        var attached = new List<string>();
+        if (request.SourceEventId is { } source && request.ParticipationId is { } sender)
+        {
+            var waiting = await db.PendingTexts.Where(t => t.SourceEventId == source && t.ParticipationId == sender && t.IncidentId == request.IncidentId)
+                .OrderBy(t => t.At).ToListAsync(cancellationToken).ConfigureAwait(false);
+            foreach (var pending in waiting)
+            {
+                report = Attach(record, report, pending.Text, pending.At);
+                db.PendingTexts.Remove(pending);
+                attached.Add(pending.Text);
+            }
         }
 
         await PersistAsync(record, LogEntryTypes.AlertRaised, request.Actor, cancellationToken).ConfigureAwait(false);
+        foreach (var added in attached)
+        {
+            // A text that arrived before its report is logged like any other added text (ICD-004 section 6).
+            await log.AppendAsync(db, LogDraft(record, LogEntryTypes.AlertTextAdded, request.Actor, added), cancellationToken).ConfigureAwait(false);
+        }
         return new RaiseAlertResult(ToAlert(record), true);
     }
+
+    /// <summary>
+    /// Text added to a report after it was sent (FR-806 AC 3): it joins the sender's own alert of that event, in any state, without changing the state and
+    /// without a second alert. Before that alert exists it waits for it.
+    /// </summary>
+    public async Task AddTextAsync(Guid incidentId, Guid participationId, Guid sourceEventId, Guid eventId, string text, DateTimeOffset now, string actor, CancellationToken cancellationToken)
+    {
+        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({incidentId.ToString()}, 7))", cancellationToken).ConfigureAwait(false);
+
+        var record = await db.Alerts.SingleOrDefaultAsync(a => a.SourceEventId == sourceEventId && a.ParticipationId == participationId && a.IncidentId == incidentId, cancellationToken)
+            .ConfigureAwait(false);
+        if (record is null)
+        {
+            db.PendingTexts.Add(new PendingTextRecord { EventId = eventId, IncidentId = incidentId, ParticipationId = participationId, SourceEventId = sourceEventId, Text = text, At = Truncate(now) });
+            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        if (record.Type is not (AlertTypes.Sos or AlertTypes.CriticalFinding or AlertTypes.SubjectFound))
+        {
+            return; // only a critical action carries added text (FR-806 AC 3)
+        }
+
+        var report = await db.ReportTexts.SingleOrDefaultAsync(t => t.AlertId == record.Id, cancellationToken).ConfigureAwait(false);
+        Attach(record, report, text, Truncate(now));
+        await PersistAsync(record, LogEntryTypes.AlertTextAdded, actor, cancellationToken, logText: text).ConfigureAwait(false);
+    }
+
+    /// <summary>Adds one text where the alert's class says: Sensitive for <c>subject-found</c> (FR-809), else on the alert itself.</summary>
+    private ReportTextRecord? Attach(AlertRecord record, ReportTextRecord? report, string text, DateTimeOffset at)
+    {
+        if (!string.Equals(record.Type, AlertTypes.SubjectFound, StringComparison.Ordinal))
+        {
+            record.AddedTextsJson = Append(record.AddedTextsJson, new AlertAddedText { Text = text, At = at });
+            return report;
+        }
+
+        record.HasReportText = true;
+        if (report is null)
+        {
+            report = new ReportTextRecord { AlertId = record.Id, Text = text };
+            db.ReportTexts.Add(report);
+        }
+        else
+        {
+            report.AddedTextsJson = Append(report.AddedTextsJson, new AlertReportAddedText { Text = text, At = at });
+        }
+
+        return report;
+    }
+
+    private static string Append<T>(string? json, T item) => JsonSerializer.Serialize<List<T>>([.. Read<T>(json) ?? [], item], ContractJson.Options);
+
+    internal static IReadOnlyList<T>? Read<T>(string? json) => json is null ? null : JsonSerializer.Deserialize<List<T>>(json, ContractJson.Options);
 
     public async Task<IReadOnlyList<Alert>> ResolveAsync(AlertSelector selector, string cause, string? actor, string? note, DateTimeOffset now, CancellationToken cancellationToken)
     {
@@ -118,7 +191,7 @@ internal sealed class AlertEngine(AlertsDbContext db, IAlertCatalog catalog, IEv
     }
 
     /// <summary>Bumps the version, takes the stream sequence, queues the event, saves, and appends the log entry.</summary>
-    public async Task PersistAsync(AlertRecord record, string logType, string actor, CancellationToken cancellationToken)
+    public async Task PersistAsync(AlertRecord record, string logType, string actor, CancellationToken cancellationToken, string? logText = null)
     {
         var now = time.GetUtcNow();
         if (db.Entry(record).State != EntityState.Added)
@@ -131,14 +204,14 @@ internal sealed class AlertEngine(AlertsDbContext db, IAlertCatalog catalog, IEv
         var seq = await OperationsSequence.NextAsync(db, record.IncidentId, cancellationToken).ConfigureAwait(false);
         db.AddToOutbox(UpdatedEvent(record, seq, record.ChangedAt), time);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        await log.AppendAsync(db, LogDraft(record, logType, actor), cancellationToken).ConfigureAwait(false);
+        await log.AppendAsync(db, LogDraft(record, logType, actor, logText), cancellationToken).ConfigureAwait(false);
         if (delivery is not null)
         {
             await delivery.OnChangedAsync(record, logType, now, cancellationToken).ConfigureAwait(false);
         }
     }
 
-    internal static LogEntryDraft LogDraft(AlertRecord record, string logType, string actor)
+    internal static LogEntryDraft LogDraft(AlertRecord record, string logType, string actor, string? added = null)
     {
         // A subject-found alert is Sensitive in context: the log keeps only its id and level, never its type or text (ICD-004 section 1.18, ICD README rule 6).
         var subjectFound = string.Equals(record.Type, AlertTypes.SubjectFound, StringComparison.Ordinal);
@@ -156,7 +229,7 @@ internal sealed class AlertEngine(AlertsDbContext db, IAlertCatalog catalog, IEv
             _ => new { alertId = record.Id, type = record.Type, level = record.Level },
         };
         // The resolution note or rejection reason is the entry's text (ICD-004 section 6), except for subject-found.
-        var text = !subjectFound && string.Equals(logType, LogEntryTypes.AlertResolved, StringComparison.Ordinal) ? record.ResolutionNote : null;
+        var text = subjectFound ? null : string.Equals(logType, LogEntryTypes.AlertResolved, StringComparison.Ordinal) ? record.ResolutionNote : added;
         return new LogEntryDraft(record.IncidentId, actor, logType, refs, LogEntryDraft.DataOf(data), text);
     }
 
@@ -185,6 +258,7 @@ internal sealed class AlertEngine(AlertsDbContext db, IAlertCatalog catalog, IEv
         Position = r.PositionLat is { } lat && r.PositionLon is { } lon ? new AlertPosition { Lat = lat, Lon = lon, HorizontalAccuracyM = r.PositionAccuracyM } : null,
         SourceEventId = r.SourceEventId,
         Text = r.Text,
+        AddedTexts = Read<AlertAddedText>(r.AddedTextsJson),
         HasReportText = r.HasReportText ? true : null,
         Data = JsonDocument.Parse(r.DataJson).RootElement.Clone(),
         Acknowledgement = r.AcknowledgedBy is { } by && r.AcknowledgedAt is { } at ? new AlertAcknowledgement { By = by, At = at } : null,

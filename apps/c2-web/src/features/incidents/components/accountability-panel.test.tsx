@@ -1,6 +1,6 @@
 import { ApiError, type OperationsApiClient } from '@sar/api-client';
 import type { AccountabilityItem, IncidentSummary, Team } from '@sar/contracts';
-import { screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, test, vi } from 'vitest';
 import { createStore } from 'zustand/vanilla';
@@ -193,5 +193,39 @@ describe('S6-23 AccountabilityPanel team resolution and mark-accounted-for (FR-2
     renderAccountability({ lang: 'he' });
     expect(document.documentElement).toHaveAttribute('dir', 'rtl');
     expect(await screen.findByRole('button', { name: 'סימון כנמצא בבטחה' })).toBeInTheDocument();
+  });
+});
+
+describe('S16-03 blocked participants (FR-113 AC 4)', () => {
+  test('a blocked participant is marked as such and can be accounted for', async () => {
+    renderAccountability({
+      operations: {
+        getAccountability: vi.fn().mockResolvedValue({
+          items: [{ ...ACCOUNTABILITY_ITEMS[1]!, blocked: true }],
+        }),
+      },
+    });
+
+    expect(await screen.findByText('Blocked: not checked out')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Mark accounted for' })).toBeInTheDocument();
+  });
+
+  test('a block that happens while the panel is open appears without a reload', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const getAccountability = vi
+        .fn()
+        .mockResolvedValueOnce({ items: [ACCOUNTABILITY_ITEMS[1]!] })
+        .mockResolvedValue({ items: [{ ...ACCOUNTABILITY_ITEMS[1]!, blocked: true }] });
+      renderAccountability({ operations: { getAccountability } });
+      expect(await screen.findByText('Active Searcher')).toBeInTheDocument();
+      expect(screen.queryByText('Blocked: not checked out')).not.toBeInTheDocument();
+
+      await act(() => vi.advanceTimersByTimeAsync(5_000));
+
+      expect(screen.getByText('Blocked: not checked out')).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
