@@ -116,6 +116,68 @@ public sealed class AlertTriggerTests(InfrastructureFixture infra)
         await scope.ServiceProvider.GetRequiredService<TelemetryAlertsProcessor>().PriorityEventAsync(replay ?? Envelope(env, TelemetryAlertsConsumer.PriorityEvent, data), default);
     }
 
+    // FR-806 AC 3: text added after sending joins the sender's own alert, without a second alert and without cutting the first text.
+    [Fact]
+    public async Task Text_added_later_joins_the_senders_alert_only()
+    {
+        await using var env = await StartAsync();
+        var sender = await JoinAsync(env, name: "Sender");
+        var other = await JoinAsync(env, name: "Other");
+        var sos = Guid.NewGuid();
+        var first = new string('a', 1000);
+        await PriorityAsync(env, sender.ParticipationId, "sos", new { text = first }, sos);
+
+        await PriorityAsync(env, sender.ParticipationId, "priority-event-details", new { detailsForEventId = sos, text = new string('b', 2000) });
+        await PriorityAsync(env, other.ParticipationId, "priority-event-details", new { detailsForEventId = sos, text = "not mine" });
+
+        var alert = Assert.Single(await OfTypeAsync(env, "sos"));
+        Assert.Single(await AlertsAsync(env), a => a.Level != "info"); // no second alert (the rest are "participant joined")
+        Assert.Equal(first, alert.Text);
+        Assert.Equal(2000, Assert.Single(alert.AddedTexts!).Text.Length);
+        Assert.Equal("open", alert.State);
+        var entry = Assert.Single((await LogAsync(env)).Items, e => e.Type == "alert-text-added");
+        Assert.Equal(new string('b', 2000), entry.Text);
+    }
+
+    [Fact]
+    public async Task Text_that_arrives_before_its_event_waits_for_it()
+    {
+        await using var env = await StartAsync();
+        var sender = await JoinAsync(env);
+        var finding = Guid.NewGuid();
+
+        await PriorityAsync(env, sender.ParticipationId, "priority-event-details", new { detailsForEventId = finding, text = "by the wall" });
+        Assert.DoesNotContain(await AlertsAsync(env), a => a.Level != "info");
+
+        await PriorityAsync(env, sender.ParticipationId, "critical-finding", eventId: finding);
+        var alert = Assert.Single(await OfTypeAsync(env, "critical-finding"));
+        Assert.Equal("by the wall", Assert.Single(alert.AddedTexts!).Text);
+    }
+
+    // FR-809: text added to Subject found stays Sensitive: never on the alert or in the log, only in the recorded report text.
+    [Fact]
+    public async Task Text_added_to_subject_found_is_only_in_the_report_text()
+    {
+        await using var env = await StartAsync();
+        var sender = await JoinAsync(env);
+        var found = Guid.NewGuid();
+        await PriorityAsync(env, sender.ParticipationId, "subject-found", eventId: found);
+        Assert.Null(Assert.Single(await OfTypeAsync(env, "subject-found")).HasReportText);
+
+        await PriorityAsync(env, sender.ParticipationId, "priority-event-details", new { detailsForEventId = found, text = "breathing" });
+        await PriorityAsync(env, sender.ParticipationId, "priority-event-details", new { detailsForEventId = found, text = "left leg hurt" });
+
+        var alert = Assert.Single(await OfTypeAsync(env, "subject-found"));
+        Assert.True(alert.HasReportText);
+        Assert.Null(alert.Text);
+        Assert.Null(alert.AddedTexts);
+        var report = await env.Ic.GetFromJsonAsync<AlertReportText>(Url($"/v1/alerts/{alert.AlertId}/report-text"), Json);
+        Assert.Equal("breathing", report!.Text);
+        Assert.Equal("left leg hurt", Assert.Single(report.AddedTexts!).Text);
+        Assert.DoesNotContain("breathing", JsonSerializer.Serialize(await LogAsync(env), Json), StringComparison.Ordinal);
+        Assert.DoesNotContain("left leg hurt", JsonSerializer.Serialize(await LogAsync(env), Json), StringComparison.Ordinal);
+    }
+
     private static async Task CommAsync(Env env, Guid participation, string status)
     {
         var data = new CommStatusChangedData { ParticipationId = participation, CommStatus = status, PreviousCommStatus = "ok", LastDataReceivedAt = DateTimeOffset.UtcNow.AddMinutes(-3) };

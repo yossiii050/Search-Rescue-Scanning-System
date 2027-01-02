@@ -54,9 +54,15 @@ export function EventStatus({ event }: { event: PriorityEventView }) {
           {event.details.map((detail) => (
             <li key={detail.addedAt + detail.text} className={styles.detailItem}>
               <span>{detail.text}</span>
-              {detail.delivery === 'held' ? (
-                <span className={styles.heldNote}>{t('field-ui:critical.heldNote')}</span>
-              ) : null}
+              {detail.delivery === 'sent' ? null : (
+                <span className={styles.heldNote}>
+                  {t(
+                    detail.delivery === 'held'
+                      ? 'field-ui:critical.heldNote'
+                      : 'field-ui:critical.sending',
+                  )}
+                </span>
+              )}
             </li>
           ))}
         </ul>
@@ -70,6 +76,7 @@ export function EventStatus({ event }: { event: PriorityEventView }) {
           id={inputId}
           className={styles.addInput}
           rows={2}
+          maxLength={2000}
           value={text}
           onChange={(e) => setText(e.target.value)}
         />

@@ -287,6 +287,10 @@ internal sealed class TelemetryAlertsProcessor(
                 // FR-807 AC 2: only the sender's own alert resolves; the sender's In distress clears with it (FR-808 AC 1).
                 await engine.ResolveAsync(new AlertSelector(envelope.IncidentId, ParticipationId: data.ParticipationId, SourceEventId: cancelsEventId), AlertCauses.FalseAlarm, Actor, null, now, cancellationToken).ConfigureAwait(false);
                 break;
+            case "priority-event-details" when payload is { } details && details.TryGetProperty("detailsForEventId", out var target) && target.TryGetGuid(out var targetEventId)
+                && TextOf(payload) is { Length: > 0 } added:
+                await engine.AddTextAsync(envelope.IncidentId, data.ParticipationId, targetEventId, data.EventId, added, now, Actor, cancellationToken).ConfigureAwait(false);
+                break;
             default:
                 break; // check-out was applied before this transaction; an unknown type is only logged (additive catalog)
         }

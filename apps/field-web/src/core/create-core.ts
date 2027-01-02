@@ -1816,14 +1816,25 @@ export function createCore(options: CreateCoreOptions): FieldCore {
     },
 
     addPriorityText(eventId, text) {
+      const p = current();
       const view = outbox.view(eventId);
       if (
+        !p ||
         !view ||
         !(CRITICAL_ACTION_TYPES as readonly string[]).includes(view.type) ||
-        !text.trim()
+        !text.trim() ||
+        ['checked-out', 'rejected'].includes(p.view.participation.state)
       )
         return fail('command.not-allowed');
-      outbox.holdDetails(eventId, text.trim());
+      if (!can('reports.critical.send')) return fail('command.capability-missing');
+      // Queued like every priority event: sent now, or when the phone is back online (FR-806 AC 2, 3).
+      void outbox
+        .submit({
+          ...priorityBase('priority-event-details'),
+          type: 'priority-event-details',
+          payload: { detailsForEventId: eventId, text: text.trim() },
+        } as PriorityEvent)
+        .catch(() => undefined);
       return ok;
     },
 

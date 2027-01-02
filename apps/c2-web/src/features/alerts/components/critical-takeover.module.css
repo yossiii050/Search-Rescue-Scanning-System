@@ -142,14 +142,6 @@
   outline-offset: 2px;
 }
 
-.reportTextBox {
-  padding: var(--space-3);
-  border: 1px solid var(--glass-border);
-  border-radius: var(--radius-1);
-  background: var(--color-surface);
-  font-size: var(--font-size-1);
-}
-
 .acknowledgedNotice {
   display: flex;
   align-items: center;

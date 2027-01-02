@@ -30,7 +30,7 @@ This ICD resolves **DD-4a**: the `sar.operations.*` events that `telemetry` and 
 | 0.13 | 2026-12-27 | Sprint 12 (accepted by delegation): the Team Leader's invitable participants and invitations (§1.22; FR-310); an invitation records the inviting leader, who alone is told of a decline (§1.20). Additive. |
 | 0.14 | 2026-12-27 | Accepted by delegation: the roster's `batteryCritical` also follows an open alert that no newer report contradicts (§1.22; FR-316, OQ-212); the `battery-critical` alert keeps the device time of its event in `data` (§1.18). Additive. |
 | 0.15 | 2026-12-29 | Sprint 13 (all changes additive, accepted by delegation): the incident-wide disconnect (§1.23; FR-1008), safety tracking with the optional `CollectionWindow.kind` (FR-515), `IncidentSummary.disconnectedAt`, `participation-removed` downlink on removal (§1.14), reason codes `incident.already-disconnected` and `incident.disconnected`, log type `incident-disconnected`. |
-| 0.16 | 2027-01-02 | Sprint 16 (additive, accepted by delegation): `phone` on the accountability list from the contact events of `identity` (§1.11); `FieldRosterMember.phone`, `FieldTeam.leaderName` and `leaderPhone` (§1.21, §1.22; FR-1004). |
+| 0.16 | 2027-01-02 | Sprint 16 (additive, accepted by delegation): `phone` on the accountability list from the contact events of `identity` (§1.11); `FieldRosterMember.phone`, `FieldTeam.leaderName` and `leaderPhone` (§1.21, §1.22; FR-1004). Alert `addedTexts`, report-text `addedTexts`, and log type `alert-text-added` (§1.18, §6). |
 
 Common conventions (time, coordinates, catalogs, errors, classification) follow the ICD README. Req. column rule: a field that is not marked optional is required.
 
@@ -500,6 +500,7 @@ Additional errors (v0.5): `404 team.not-found`, `task.not-found`, `assignment.no
 | `position` | `{ lat, lon, horizontalAccuracyM? }` | Optional | Pers | Position of the priority event, or last known position for `lost-contact` (FR-511 AC 2). |
 | `sourceEventId` | uuid | Optional | Int | The priority event that raised it; idempotency key (ADR-0025 rule 9). |
 | `text` | string (1–1000) | Optional | Pers | Text sent with an `sos` or `critical-finding` priority event, or an assignment rejection reason. Never set for `subject-found`. |
+| `addedTexts` | `[{ text, at }]` | Optional | Pers | v0.16. Texts added after an `sos` or `critical-finding` event (`priority-event-details`, ICD-001 §3.2), oldest first; `text` is unchanged. Never set for `subject-found`. |
 | `hasReportText` | boolean | Optional | Int | `subject-found` only: `true` when the report came with text. The text is Sensitive (ICD-001 §3.2) and is read on demand (below), so that no Sensitive property enters `Alert`, the snapshot, or the log (ICD README rule 6). |
 | `data` | object | Yes | Int | Type-specific, codes and numbers only, table below. May be empty. |
 | `acknowledgement` | `{ by, at }` | Optional | Int | Critical only (FR-802 AC 1). `by` actor identifier. |
@@ -541,7 +542,7 @@ Commands (all carry `expectedVersion` of the alert; response `200 Alert`):
 Reads:
 
 - `GET /v1/incidents/{incidentId}/alerts?state=open|all&limit=&beforeRaisedAt=` → `{ items: [Alert], nextBeforeRaisedAt? }`, newest first; default `state=open`, `limit` 1–200, default 100. Filtered by `alerts.subjectfound.receive`.
-- `GET /v1/alerts/{alertId}/report-text` (`alerts.subjectfound.receive`) → `AlertReportText` `{ alertId, text }`, `text` Sens. Only for `subject-found` with `hasReportText`; otherwise `404 alert.not-found`. Each read is recorded as an access entry like subject-vault reads (ADR-0022), not as a log `data` field.
+- `GET /v1/alerts/{alertId}/report-text` (`alerts.subjectfound.receive`) → `AlertReportText` `{ alertId, text, addedTexts? }`, texts Sens (`addedTexts`, v0.16: texts added after the event; a text added to a report that had none becomes `text`, and sets `hasReportText`). Only for `subject-found` with `hasReportText`; otherwise `404 alert.not-found`. Each read is recorded as an access entry like subject-vault reads (ADR-0022), not as a log `data` field.
 - `GET /v1/c2/alerts/summary` → `{ items: [{ incidentId, unacknowledgedCritical }] }`: every open incident visible to the caller (FR-119) with at least one open, unacknowledged Critical alert that the caller may receive (FR-710 AC 1).
 
 Every alert change appends its log entry (§6) and publishes `alert-upserted` (§2.11) in the same transaction (FR-801 AC 2). Closing the incident (§1.11) resolves its open alerts with cause `incident-closed` in the close transaction.
@@ -899,6 +900,7 @@ v0.6 adds (Sensitive text never enters `data`; for `subject-found` the log keeps
 | `alert-raised` | alert, participation or team | `{ alertId, type, level }` | FR-801 AC 2 |
 | `alert-acknowledged` | alert | `{ alertId }` | FR-802 AC 1 |
 | `alert-resolved` | alert, participation or team | `{ alertId, cause }` (`text` = note or rejection reason) | FR-803, FR-807 AC 2, FR-808 AC 2, FR-809 |
+| `alert-text-added` | alert, participation | `{ alertId, type, level }` (`text` = the added text; for `subject-found` no participation ref, no type, and no text) | FR-806 AC 3 (v0.16) |
 | `broadcast-sent` | broadcast, team (scope `team`) | `{ broadcastId, scope, templateCode?, recipientCount }` (`text` = message) | FR-811, FR-211 AC 2 |
 | `priority-event-received` | participation | `{ eventId, type }` | FR-508, FR-902 |
 

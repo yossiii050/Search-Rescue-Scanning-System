@@ -234,6 +234,13 @@ namespace Sar.Contracts;
         public string? Text { get; init; }
 
         /// <summary>
+        /// Texts added after the `sos` or `critical-finding` event was sent (FR-806 AC 3), oldest first. Never set for `subject-found`.
+        /// </summary>
+        [JsonPropertyName("addedTexts")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public IReadOnlyList<AlertAddedText>? AddedTexts { get; init; }
+
+        /// <summary>
         /// `subject-found` only: `true` when the report came with text. The text is Sensitive and is read on demand with `GET /v1/alerts/{alertId}/report-text`.
         /// </summary>
         [JsonPropertyName("hasReportText")]
@@ -271,6 +278,16 @@ namespace Sar.Contracts;
         /// </summary>
         [JsonPropertyName("by")]
         public required string By { get; init; }
+
+        [JsonPropertyName("at")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset At { get; init; }
+    }
+
+    public sealed partial record AlertAddedText
+    {
+        [JsonPropertyName("text")]
+        public required string Text { get; init; }
 
         [JsonPropertyName("at")]
         [JsonConverter(typeof(ContractTimeConverter))]
@@ -352,6 +369,16 @@ namespace Sar.Contracts;
         public double? HorizontalAccuracyM { get; init; }
     }
 
+    public sealed partial record AlertReportAddedText
+    {
+        [JsonPropertyName("text")]
+        public required string Text { get; init; }
+
+        [JsonPropertyName("at")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset At { get; init; }
+    }
+
     /// <summary>
     /// Response of `GET /v1/alerts/{alertId}/report-text` (section 1.18). Sensitive; every read is recorded.
     /// </summary>
@@ -362,6 +389,13 @@ namespace Sar.Contracts;
 
         [JsonPropertyName("text")]
         public required string Text { get; init; }
+
+        /// <summary>
+        /// Texts added after the event was sent (FR-806 AC 3), oldest first.
+        /// </summary>
+        [JsonPropertyName("addedTexts")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public IReadOnlyList<AlertReportAddedText>? AddedTexts { get; init; }
     }
 
     /// <summary>
@@ -2479,6 +2513,18 @@ namespace Sar.Contracts;
         /// </summary>
         [JsonPropertyName("expectedVersion")]
         public required long ExpectedVersion { get; init; }
+    }
+
+    public sealed partial record EventDetailsPayload
+    {
+        [JsonPropertyName("detailsForEventId")]
+        public required Guid DetailsForEventId { get; init; }
+
+        /// <summary>
+        /// Added to the alert of `detailsForEventId`; handled with that event's class, and as Sensitive until it is known (`subject-found`).
+        /// </summary>
+        [JsonPropertyName("text")]
+        public required string Text { get; init; }
     }
 
     /// <summary>
@@ -4971,6 +5017,46 @@ namespace Sar.Contracts;
     }
 
     /// <summary>
+    /// Priority event `priority-event-details`: text added after `sos`, `subject-found`, or `critical-finding` was sent (FR-806 AC 3). It raises no alert.
+    /// </summary>
+    public sealed partial record PriorityEventDetails : PriorityEvent
+    {
+        /// <summary>Discriminator value <c>priority-event-details</c>.</summary>
+        [JsonIgnore]
+        public const string TypeValue = "priority-event-details";
+
+        [JsonPropertyName("eventId")]
+        public required Guid EventId { get; init; }
+
+        [JsonPropertyName("participationId")]
+        public required Guid ParticipationId { get; init; }
+
+        [JsonPropertyName("sourceId")]
+        public required string SourceId { get; init; }
+
+        [JsonPropertyName("sourceType")]
+        public required string SourceType { get; init; }
+
+        /// <summary>
+        /// Time of the user action or trigger.
+        /// </summary>
+        [JsonPropertyName("deviceTime")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset DeviceTime { get; init; }
+
+        [JsonPropertyName("position")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public PriorityPosition? Position { get; init; }
+
+        [JsonPropertyName("batteryPct")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public double? BatteryPct { get; init; }
+
+        [JsonPropertyName("payload")]
+        public required EventDetailsPayload Payload { get; init; }
+    }
+
+    /// <summary>
     /// Priority event `false-alarm-cancel`.
     /// </summary>
     public sealed partial record PriorityEventFalseAlarmCancel : PriorityEvent
@@ -7034,4 +7120,5 @@ namespace Sar.Contracts;
     [JsonDerivedType(typeof(PriorityEventBatteryCritical), "battery-critical")]
     [JsonDerivedType(typeof(PriorityEventCheckOut), "check-out")]
     [JsonDerivedType(typeof(PriorityEventFalseAlarmCancel), "false-alarm-cancel")]
+    [JsonDerivedType(typeof(PriorityEventDetails), "priority-event-details")]
     public abstract partial record PriorityEvent;

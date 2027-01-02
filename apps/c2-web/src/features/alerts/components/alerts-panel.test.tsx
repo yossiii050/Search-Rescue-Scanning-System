@@ -2,6 +2,7 @@ import { ApiError, type OperationsApiClient } from '@sar/api-client';
 import type { Alert, OperationsSnapshot } from '@sar/contracts';
 import { defaultLanguage, namespaces, resources } from '@sar/i18n';
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import i18next from 'i18next';
 import { I18nextProvider } from 'react-i18next';
 import { describe, expect, it, vi } from 'vitest';
@@ -235,5 +236,51 @@ describe('AlertsPanel (S7-22, FR-803)', () => {
     });
 
     expect(screen.getByRole('alert')).toBeInTheDocument();
+  });
+});
+
+describe('AlertsPanel texts added after the report (S16-05, FR-806 AC 3)', () => {
+  const base = {
+    incidentId: INCIDENT_ID,
+    level: 'critical',
+    state: 'open',
+    raisedAt: '2026-12-03T10:00:00.000Z',
+    participationId: P1,
+    data: {},
+    version: 2,
+  } as const;
+
+  it('shows the text of an SOS and what was added to it', async () => {
+    await renderPanel({
+      alerts: [
+        {
+          ...base,
+          alertId: 'a-sos',
+          type: 'sos',
+          text: 'Need help',
+          addedTexts: [{ text: 'Behind the ridge', at: '2026-12-03T10:00:30.000Z' }],
+        },
+      ],
+    });
+    expect(screen.getByText('Need help')).toBeInTheDocument();
+    expect(screen.getByText('Behind the ridge')).toBeInTheDocument();
+  });
+
+  it('reads the Sensitive texts of a Subject found only when asked, with the capability', async () => {
+    const getAlertReportText = vi.fn().mockResolvedValue({
+      alertId: 'a-found',
+      text: 'Breathing',
+      addedTexts: [{ text: 'Left leg hurt', at: '2026-12-03T10:00:30.000Z' }],
+    });
+    const found = { ...base, alertId: 'a-found', type: 'subject-found', hasReportText: true };
+    await renderPanel({
+      alerts: [found],
+      capabilities: ['c2.view', 'alerts.subjectfound.receive'],
+      operations: { getAlertReportText },
+    });
+    expect(getAlertReportText).not.toHaveBeenCalled();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Load report text' }));
+    expect(await screen.findByText('Left leg hurt')).toBeInTheDocument();
+    expect(screen.getByText('Breathing')).toBeInTheDocument();
   });
 });

@@ -76,7 +76,8 @@
   },
   "detailsDelivery": {
     "held": "Saved on the phone",
-    "sent": "Sent"
+    "sent": "Sent",
+    "pending": "Sending"
   },
   "resolutionCause": {
     "resolved": "Handled by the command post",

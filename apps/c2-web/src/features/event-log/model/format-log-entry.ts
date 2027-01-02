@@ -273,6 +273,7 @@ export function formatLogEntryDetails(entry: LogEntry, t: TFunction, language: s
       return type || level;
     }
     case 'alert-acknowledged':
+    case 'alert-text-added': // the added text is the entry's own text
       return '';
     case 'alert-resolved':
       return typeof data.cause === 'string'

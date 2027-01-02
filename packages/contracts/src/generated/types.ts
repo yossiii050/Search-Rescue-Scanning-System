@@ -196,7 +196,8 @@ export type PriorityEvent =
   | PriorityEventCriticalFinding
   | PriorityEventBatteryCritical
   | PriorityEventCheckOut
-  | PriorityEventFalseAlarmCancel;
+  | PriorityEventFalseAlarmCancel
+  | PriorityEventDetails;
 /**
  * Priority event `sos`.
  *
@@ -255,6 +256,16 @@ export type PriorityEventCheckOut = PriorityEventCommon & {
 export type PriorityEventFalseAlarmCancel = PriorityEventCommon & {
   type: "false-alarm-cancel";
   payload: FalseAlarmCancelPayload;
+};
+/**
+ * Priority event `priority-event-details`: text added after `sos`, `subject-found`, or `critical-finding` was sent (FR-806 AC 3). It raises no alert.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "PriorityEventDetails".
+ */
+export type PriorityEventDetails = PriorityEventCommon & {
+  type: "priority-event-details";
+  payload: EventDetailsPayload;
 };
 /**
  * `participant.positions.v1` on stream `telemetry`.
@@ -841,6 +852,17 @@ export interface FalseAlarmCancelPayload {
   cancelsEventId: Uuid;
 }
 /**
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "EventDetailsPayload".
+ */
+export interface EventDetailsPayload {
+  detailsForEventId: Uuid;
+  /**
+   * Added to the alert of `detailsForEventId`; handled with that event's class, and as Sensitive until it is known (`subject-found`).
+   */
+  text: string;
+}
+/**
  * 202 response of POST /v1/telemetry/priority-events: delivered (FR-508 AC 3).
  *
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -1377,6 +1399,10 @@ export interface Alert {
    */
   text?: string;
   /**
+   * Texts added after the `sos` or `critical-finding` event was sent (FR-806 AC 3), oldest first. Never set for `subject-found`.
+   */
+  addedTexts?: AlertAddedText[];
+  /**
    * `subject-found` only: `true` when the report came with text. The text is Sensitive and is read on demand with `GET /v1/alerts/{alertId}/report-text`.
    */
   hasReportText?: boolean;
@@ -1390,6 +1416,14 @@ export interface Alert {
    * ADR-0015.
    */
   version: number;
+}
+/**
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "AlertAddedText".
+ */
+export interface AlertAddedText {
+  text: string;
+  at: Time;
 }
 /**
  * Shared acknowledgement of a Critical alert (FR-802 AC 1).
@@ -2929,6 +2963,14 @@ export interface AlertList {
   nextBeforeRaisedAt?: Time;
 }
 /**
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "AlertReportAddedText".
+ */
+export interface AlertReportAddedText {
+  text: string;
+  at: Time;
+}
+/**
  * Response of `GET /v1/alerts/{alertId}/report-text` (section 1.18). Sensitive; every read is recorded.
  *
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -2937,6 +2979,10 @@ export interface AlertList {
 export interface AlertReportText {
   alertId: Uuid;
   text: string;
+  /**
+   * Texts added after the event was sent (FR-806 AC 3), oldest first.
+   */
+  addedTexts?: AlertReportAddedText[];
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema

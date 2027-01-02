@@ -2,8 +2,8 @@
  
 | Field | Value |
 |---|---|
-| Version | Draft v0.6 |
-| Date | 2026-12-29 |
+| Version | Draft v0.7 |
+| Date | 2027-01-02 |
 | Provider | `telemetry` service (field ingress), through the edge gateway |
 | Consumers | Every location source: mobile app, simulator, future hardware via `source-gateway` (ADR-0011) |
 | Spec | `contracts/openapi/telemetry.v1.yaml` |
@@ -19,6 +19,7 @@
 | 0.4 | 2026-12-08 | Clarification from Sprint 8 implementation (resolves OQ-155, no wire change): `telemetry` sends the downlink `config` in every response, and a client applies it whenever it is present (§4.1). |
 | 0.5 | 2026-12-09 | Sprint 9 S9-04 (clarifications, no wire change, no schema change; resolves OQ-145, OQ-158): text added after a priority event is not transmitted in v1 (§3.2, OQ-091 stays open); a field hub push is a wake-up for a pull (§4.4); clock skew between device and server, the unchanged `report.future-time` threshold, and how a client learns the server time (§5). |
 | 0.6 | 2026-12-29 | Sprint 13 S13-04 (accepted by delegation; no schema change): the pull of a removed participation returns only the purge-type messages (§4.3, FR-319 AC 1). |
+| 0.7 | 2027-01-02 | Sprint 16 S16-05 (additive, accepted by delegation): priority event `priority-event-details` for text added after `sos`, `subject-found`, or `critical-finding` (§3.1, §3.2; resolves OQ-091). |
 
 This contract **is** the scanner interface (ADR-0011). Every location source uses it unchanged, and `telemetry` processes reports identically regardless of source type (FR-501).
  
@@ -132,7 +133,7 @@ All optional fields may be omitted; a report without them is accepted (FR-502 AC
 | `participationId` | uuid | Yes | Int | |
 | `sourceId` | string | Yes | Int | |
 | `sourceType` | string (catalog) | Yes | Int | |
-| `type` | string (catalog) | Yes | Int | `sos`, `subject-found`, `critical-finding`, `battery-critical`, `check-out`, `false-alarm-cancel`. |
+| `type` | string (catalog) | Yes | Int | `sos`, `subject-found`, `critical-finding`, `battery-critical`, `check-out`, `false-alarm-cancel`, `priority-event-details` (v0.7). |
 | `deviceTime` | time | Yes | Int | Time of the user action or trigger. |
 | `position` | object | No | Pers | `lat`, `lon`, `horizontalAccuracyM`, optional `altitudeM`, `altitudeReference`. Omitted only if no fix is available. |
 | `batteryPct` | number | No | Int | |
@@ -142,14 +143,15 @@ All optional fields may be omitted; a report without them is accepted (FR-502 AC
  
 | `type` | Payload fields | Notes |
 |---|---|---|
-| `sos` | `text?` (Pers) | Text can be added later through a follow-up event (planned). |
+| `sos` | `text?` (Pers) | Text can be added later with `priority-event-details`. |
 | `subject-found` | `text?` (Sens) | Distributed only per FR-809. |
 | `critical-finding` | `text?` (Pers) | |
 | `battery-critical` | — | Sent once per crossing (FR-510 AC 2). |
 | `check-out` | `taskOutcome?` (`completed`, `partially-completed`, `not-completed`, or absent), `reason?` (Pers) | Client uploads buffered routine reports before sending (FR-317 AC 3). |
 | `false-alarm-cancel` | `cancelsEventId` (uuid) | FR-807. |
+| `priority-event-details` | `detailsForEventId` (uuid), `text` (1–2000, Sens) | FR-806 AC 3 (v0.7). |
  
-**Text added after sending (v0.5, OQ-091).** In v1 the only way to send a text with `sos`, `subject-found`, or `critical-finding` is `payload.text` of the event itself. A repeated `eventId` returns the original response and does not change the stored event (§3.3), and a new `sos` event would raise a second alert, so neither carries a text added later. A client keeps such text on the device and tells the user it was not sent. A follow-up event type needs a new payload variant in `contracts/schemas/location.schema.json` and stays open (OQ-091).
+**Text added after sending (v0.7, FR-806 AC 3, resolves OQ-091).** Text given with `sos`, `subject-found`, or `critical-finding` travels in `payload.text` of the event. Text added later is its own event, `priority-event-details`, with `detailsForEventId` naming the original. It is queued, sent with priority, and retried like every priority event, after the original has been delivered. `operations` adds it to the sender’s own alert of that event, in any state, without changing the state and without a second alert; one that arrives before the original waits for it. Its class follows the original: for `subject-found` it is Sensitive and read only as report text (FR-809). Because the schema cannot know the original’s type, `payload.text` of this variant is classed Sensitive.
 
 In `contracts/schemas/location.schema.json` each type has its own payload schema and `PriorityEvent` is a `oneOf` discriminated by `type`; the wire format is unchanged. The class of `payload` follows the type: `sos` and `critical-finding` Pers, `subject-found` Sens, `check-out` Pers, `false-alarm-cancel` Int. `false-alarm-cancel` requires `payload.cancelsEventId`. A new event type is an additive new variant.
 

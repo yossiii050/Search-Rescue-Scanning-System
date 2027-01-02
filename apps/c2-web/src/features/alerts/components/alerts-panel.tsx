@@ -17,6 +17,8 @@ import { useAlertCommands } from '../hooks/use-alert-commands';
 import { useContactPhones } from '../hooks/use-contact-phones';
 import { getAlertTypeLabel } from '../model/alert-labels';
 import { AlertResolutionActions } from './alert-resolution-actions';
+import { AlertTexts } from './alert-texts';
+import { ReportText } from './report-text';
 import { CriticalBroadcastPanel } from './critical-broadcast-panel';
 import styles from './alerts-panel.module.css';
 
@@ -143,6 +145,10 @@ export function AlertsPanel({
                     <span className={styles.time}>{formatAgo(elapsedMs, i18n.language)}</span>
                   </div>
                   {renderSubjectMeta(alert)}
+                  <div className={styles.text}>
+                    <AlertTexts alert={alert} />
+                  </div>
+                  <ReportText alert={alert} />
                   <div className={styles.meta}>
                     <span>
                       {alert.acknowledgement

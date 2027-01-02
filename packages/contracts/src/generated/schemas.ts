@@ -555,6 +555,9 @@ export const schemas: object[] = [
           },
           {
             "$ref": "#/$defs/PriorityEventFalseAlarmCancel"
+          },
+          {
+            "$ref": "#/$defs/PriorityEventDetails"
           }
         ]
       },
@@ -673,6 +676,52 @@ export const schemas: object[] = [
             "maxLength": 2000
           }
         }
+      },
+      "EventDetailsPayload": {
+        "type": "object",
+        "required": [
+          "detailsForEventId",
+          "text"
+        ],
+        "properties": {
+          "detailsForEventId": {
+            "$ref": "common.schema.json#/$defs/Uuid",
+            "x-classification": "Internal"
+          },
+          "text": {
+            "type": "string",
+            "x-classification": "Sensitive",
+            "minLength": 1,
+            "maxLength": 2000,
+            "description": "Added to the alert of `detailsForEventId`; handled with that event's class, and as Sensitive until it is known (`subject-found`)."
+          }
+        }
+      },
+      "PriorityEventDetails": {
+        "description": "Priority event `priority-event-details`: text added after `sos`, `subject-found`, or `critical-finding` was sent (FR-806 AC 3). It raises no alert.",
+        "allOf": [
+          {
+            "$ref": "#/$defs/PriorityEventCommon"
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "payload"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "priority-event-details",
+                "x-classification": "Internal"
+              },
+              "payload": {
+                "$ref": "#/$defs/EventDetailsPayload",
+                "x-classification": "Sensitive"
+              }
+            }
+          }
+        ]
       },
       "FalseAlarmCancelPayload": {
         "type": "object",
@@ -6493,6 +6542,14 @@ export const schemas: object[] = [
             "maxLength": 1000,
             "description": "Text of an `sos` or `critical-finding` priority event, or an assignment rejection reason. Never set for `subject-found`."
           },
+          "addedTexts": {
+            "type": "array",
+            "x-classification": "Personal",
+            "description": "Texts added after the `sos` or `critical-finding` event was sent (FR-806 AC 3), oldest first. Never set for `subject-found`.",
+            "items": {
+              "$ref": "#/$defs/AlertAddedText"
+            }
+          },
           "hasReportText": {
             "type": "boolean",
             "x-classification": "Internal",
@@ -6625,6 +6682,44 @@ export const schemas: object[] = [
           }
         }
       },
+      "AlertAddedText": {
+        "type": "object",
+        "required": [
+          "text",
+          "at"
+        ],
+        "properties": {
+          "text": {
+            "type": "string",
+            "x-classification": "Personal",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "at": {
+            "$ref": "common.schema.json#/$defs/Time",
+            "x-classification": "Internal"
+          }
+        }
+      },
+      "AlertReportAddedText": {
+        "type": "object",
+        "required": [
+          "text",
+          "at"
+        ],
+        "properties": {
+          "text": {
+            "type": "string",
+            "x-classification": "Sensitive",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "at": {
+            "$ref": "common.schema.json#/$defs/Time",
+            "x-classification": "Internal"
+          }
+        }
+      },
       "AlertReportText": {
         "description": "Response of `GET /v1/alerts/{alertId}/report-text` (section 1.18). Sensitive; every read is recorded.",
         "type": "object",
@@ -6642,6 +6737,14 @@ export const schemas: object[] = [
             "x-classification": "Sensitive",
             "minLength": 1,
             "maxLength": 2000
+          },
+          "addedTexts": {
+            "type": "array",
+            "x-classification": "Sensitive",
+            "description": "Texts added after the event was sent (FR-806 AC 3), oldest first.",
+            "items": {
+              "$ref": "#/$defs/AlertReportAddedText"
+            }
           }
         }
       },

@@ -232,7 +232,7 @@ export interface PriorityEventView {
   readonly failedReasonCode: string | null;
   /**
    * Texts of the event, oldest first: the text given to `sendPriority` (`sent` with the event), then every text
-   * added after sending (`held` on the phone until ICD-001 has a follow-up event, OQ-091). Empty when none.
+   * added after sending, each its own `priority-event-details` event (FR-806 AC 3). Empty when none.
    */
   readonly details: readonly PriorityDetails[];
   /** From `priority-event-resolved` (FR-808): the strip of an SOS clears. */
@@ -249,6 +249,8 @@ export interface PriorityDetails {
   readonly text: string;
   readonly delivery: DetailsDelivery;
   readonly addedAt: string;
+  /** The `priority-event-details` event carrying a text added after sending. */
+  readonly eventId?: string;
 }
 
 export interface OutboxSnapshot {

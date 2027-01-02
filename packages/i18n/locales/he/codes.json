@@ -160,7 +160,8 @@
     "alert-acknowledged": "התראה אושרה",
     "alert-resolved": "התראה נפתרה",
     "broadcast-sent": "שידור קריטי נשלח",
-    "priority-event-received": "אירוע עדיפות התקבל"
+    "priority-event-received": "אירוע עדיפות התקבל",
+    "alert-text-added": "נוסף טקסט להתראה"
   },
   "mode": {
     "exercise": "תרגיל",

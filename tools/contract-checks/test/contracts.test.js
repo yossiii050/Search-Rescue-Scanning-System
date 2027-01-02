@@ -116,12 +116,15 @@ test('classification of payload text depends on the event type (OQ-003)', () => 
   assert.equal(cls(location.CriticalFindingPayload, 'text'), 'Personal');
   assert.equal(cls(location.SubjectFoundPayload, 'text'), 'Sensitive');
   assert.equal(cls(schemaDefs('downlink').CriticalBroadcastPayload, 'text'), 'Personal');
-  assert.equal(location.PriorityEvent.oneOf.length, 6);
+  assert.equal(cls(location.EventDetailsPayload, 'text'), 'Sensitive'); // it may follow subject-found
+  assert.equal(location.PriorityEvent.oneOf.length, 7); // Sprint 16 adds priority-event-details
   assert.equal(schemaDefs('downlink').DownlinkMessage.oneOf.length, 9); // v0.3 adds alert, field-notification
   // v0.6 (ADR-0025 rule 6): the Subject found report text is Sensitive and outside Alert.
   const operations = schemaDefs('operations');
   assert.equal(cls(operations.AlertReportText, 'text'), 'Sensitive');
   assert.equal(operations.Alert.properties.text['x-classification'], 'Personal');
+  assert.equal(cls(operations.AlertAddedText, 'text'), 'Personal');
+  assert.equal(cls(operations.AlertReportAddedText, 'text'), 'Sensitive');
 });
 
 test('time fields are Internal everywhere and identifiers are Internal (OQ-003)', () => {

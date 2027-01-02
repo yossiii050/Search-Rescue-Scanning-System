@@ -137,3 +137,12 @@
     transform: translateY(var(--space-2));
   }
 }
+
+.text {
+  font-size: var(--font-size-1);
+  overflow-wrap: anywhere;
+}
+
+.text:empty {
+  display: none;
+}

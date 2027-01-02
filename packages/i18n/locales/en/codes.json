@@ -160,7 +160,8 @@
     "alert-acknowledged": "Alert acknowledged",
     "alert-resolved": "Alert resolved",
     "broadcast-sent": "Critical broadcast sent",
-    "priority-event-received": "Priority event received"
+    "priority-event-received": "Priority event received",
+    "alert-text-added": "Text added to an alert"
   },
   "mode": {
     "exercise": "Exercise",

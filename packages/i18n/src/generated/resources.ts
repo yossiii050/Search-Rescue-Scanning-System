@@ -458,7 +458,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "alert-acknowledged": "Alert acknowledged",
         "alert-resolved": "Alert resolved",
         "broadcast-sent": "Critical broadcast sent",
-        "priority-event-received": "Priority event received"
+        "priority-event-received": "Priority event received",
+        "alert-text-added": "Text added to an alert"
       },
       "mode": {
         "exercise": "Exercise",
@@ -1059,7 +1060,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       },
       "detailsDelivery": {
         "held": "Saved on the phone",
-        "sent": "Sent"
+        "sent": "Sent",
+        "pending": "Sending"
       },
       "resolutionCause": {
         "resolved": "Handled by the command post",
@@ -2538,7 +2540,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "alert-acknowledged": "התראה אושרה",
         "alert-resolved": "התראה נפתרה",
         "broadcast-sent": "שידור קריטי נשלח",
-        "priority-event-received": "אירוע עדיפות התקבל"
+        "priority-event-received": "אירוע עדיפות התקבל",
+        "alert-text-added": "נוסף טקסט להתראה"
       },
       "mode": {
         "exercise": "תרגיל",
@@ -3139,7 +3142,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
       },
       "detailsDelivery": {
         "held": "נשמר בטלפון",
-        "sent": "נשלח"
+        "sent": "נשלח",
+        "pending": "בשליחה"
       },
       "resolutionCause": {
         "resolved": "טופל בחמ״ל",

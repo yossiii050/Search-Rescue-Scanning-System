@@ -225,7 +225,7 @@ describe('scanning (demo steps 7 to 9)', () => {
 });
 
 describe('critical actions (demo step 10)', () => {
-  test('SOS: pending, delivered, details held, cancel as false alarm, resolved', async () => {
+  test('SOS: pending, delivered, details sent, cancel as false alarm, resolved', async () => {
     await scanning();
     const sent = await core.sendPriority('sos');
     expect(sent.ok).toBe(true);
@@ -235,9 +235,14 @@ describe('critical actions (demo step 10)', () => {
     expect(s().outbox.events.at(-1)).toMatchObject({ delivery: 'delivered' });
 
     expect(core.addPriorityText(eventId, 'Twisted ankle near the pines')).toEqual({ ok: true });
-    expect(s().outbox.events.at(-1)?.details).toEqual([
-      { text: 'Twisted ankle near the pines', delivery: 'held', addedAt: expect.any(String) },
-    ]);
+    const detail = {
+      text: 'Twisted ankle near the pines',
+      addedAt: expect.any(String),
+      eventId: expect.any(String),
+    };
+    expect(s().outbox.events.at(-1)?.details).toEqual([{ ...detail, delivery: 'pending' }]);
+    await advance(0);
+    expect(s().outbox.events.at(-1)?.details).toEqual([{ ...detail, delivery: 'sent' }]);
 
     expect(await core.cancelAsFalseAlarm(eventId)).toEqual({ ok: true });
     expect(s().outbox.events.at(-1)?.cancellation?.delivery).toBe('pending');
@@ -277,23 +282,53 @@ describe('critical actions (demo step 10)', () => {
     expect(new Set(ids)).toEqual(new Set([sent.ok ? sent.eventId : '']));
   });
 
-  test('a text added after a sent text keeps the sent one and holds only the addendum (OQ-091)', async () => {
+  test('S16-05, FR-806 AC 3: a text added after a sent text goes out as its own event', async () => {
     await scanning();
     const sent = await core.sendPriority('critical-finding', { text: 'Backpack by the well' });
     await advance(0);
     const eventId = sent.ok ? sent.eventId : '';
     expect(core.addPriorityText(eventId, 'Blue, with a red strap')).toEqual({ ok: true });
+    await advance(0);
+    expect(s().outbox.events).toHaveLength(1); // it is part of the event, not another one
     expect(s().outbox.events.at(-1)).toMatchObject({
       delivery: 'delivered',
       details: [
         { text: 'Backpack by the well', delivery: 'sent' },
-        { text: 'Blue, with a red strap', delivery: 'held' },
+        { text: 'Blue, with a red strap', delivery: 'sent' },
       ],
+    });
+    const sentEvents = checked.log
+      .filter((m) => m.contract === 'PriorityEvent')
+      .map((m) => m.data as { type: string; payload?: unknown });
+    expect(sentEvents.at(-1)).toMatchObject({
+      type: 'priority-event-details',
+      payload: { detailsForEventId: eventId, text: 'Blue, with a red strap' },
     });
     expect(core.addPriorityText(eventId, '   ')).toEqual({
       ok: false,
       reasonCode: 'command.not-allowed',
     });
+  });
+
+  test('S16-05: a text added offline is queued and sent after its event', async () => {
+    await scanning();
+    loopback.setNetworkAvailable(false);
+    const sent = await core.sendPriority('sos');
+    const eventId = sent.ok ? sent.eventId : '';
+    expect(core.addPriorityText(eventId, 'Behind the ridge')).toEqual({ ok: true });
+    await advance(10_000);
+    expect(s().outbox.events.at(-1)?.details).toMatchObject([{ delivery: 'pending' }]);
+
+    const before = checked.log.length;
+    loopback.setNetworkAvailable(true);
+    await advance(70_000);
+    expect(s().outbox.events.at(-1)?.details).toMatchObject([{ delivery: 'sent' }]);
+    const types = checked.log
+      .slice(before)
+      .filter((m) => m.contract === 'PriorityEvent')
+      .map((m) => (m.data as { type: string }).type);
+    expect(types.indexOf('sos')).toBeLessThan(types.indexOf('priority-event-details'));
+    expect(checked.issues).toEqual([]);
   });
 
   test('the dev resolution clears an open SOS', async () => {

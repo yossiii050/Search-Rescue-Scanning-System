@@ -91,6 +91,10 @@ namespace Sar.Operations.Alerts.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("acknowledged_by");
 
+                    b.Property<string>("AddedTextsJson")
+                        .HasColumnType("text")
+                        .HasColumnName("added_texts");
+
                     b.Property<DateTimeOffset>("ChangedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("changed_at");
@@ -346,6 +350,42 @@ namespace Sar.Operations.Alerts.Migrations
                     b.ToTable("downlink_messages", "alerts");
                 });
 
+            modelBuilder.Entity("Sar.Operations.Alerts.PendingTextRecord", b =>
+                {
+                    b.Property<Guid>("EventId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("event_id");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<Guid>("IncidentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("incident_id");
+
+                    b.Property<Guid>("ParticipationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("participation_id");
+
+                    b.Property<Guid>("SourceEventId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_event_id");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("text");
+
+                    b.HasKey("EventId");
+
+                    b.HasIndex("SourceEventId");
+
+                    b.ToTable("pending_texts", "alerts");
+                });
+
             modelBuilder.Entity("Sar.Operations.Alerts.ProcessedEventRecord", b =>
                 {
                     b.Property<Guid>("EventId")
@@ -396,6 +436,10 @@ namespace Sar.Operations.Alerts.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("alert_id");
+
+                    b.Property<string>("AddedTextsJson")
+                        .HasColumnType("text")
+                        .HasColumnName("added_texts");
 
                     b.Property<string>("Text")
                         .IsRequired()
