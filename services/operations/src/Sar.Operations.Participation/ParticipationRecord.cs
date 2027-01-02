@@ -63,6 +63,12 @@ internal sealed class ParticipationRecord
 
     public DateTimeOffset? AccountedForAt { get; set; }
 
+    /// <summary>
+    /// Set when a blocked participant who was not removed is marked: the identity version of the block the mark answers. Any later change of the
+    /// user (an unblock above all) brings the entry back to the accountability list, so that a returned searcher is never hidden (FR-113 AC 4).
+    /// </summary>
+    public long? AccountedForUserVersion { get; set; }
+
     /// <summary>Who made the latest change (for the 409 explanation, ADR-0015 rule 3).</summary>
     public string ChangedBy { get; set; } = string.Empty;
 

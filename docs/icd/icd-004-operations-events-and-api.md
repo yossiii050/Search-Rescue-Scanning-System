@@ -70,7 +70,7 @@ Common conventions (time, coordinates, catalogs, errors, classification) follow 
 | `POST` | `/v1/participations/{participationId}/reject` | `participants.approve` | Reject a pending participation (FR-305 AC 5). v0.5. |
 | `POST` | `/v1/participations/{participationId}/release` | `participants.release` | Release (FR-318). v0.5. |
 | `POST` | `/v1/participations/{participationId}/remove` | `participants.remove` | Remove (FR-319). v0.5. |
-| `POST` | `/v1/participations/{participationId}/accounted-for` | `participants.remove` | Mark a removed participation accounted for (FR-212 AC 2). v0.5. |
+| `POST` | `/v1/participations/{participationId}/accounted-for` | `participants.remove` | Mark a removed or blocked participation accounted for (FR-212 AC 2). v0.5; blocked from v0.16. |
 | `PUT` | `/v1/participations/{participationId}/team` | `teams.manage` | Move into, between, or out of teams (FR-313). v0.5, §1.15. |
 | `POST` | `/v1/incidents/{incidentId}/teams` | `teams.manage` | Create a team (FR-309). v0.5. |
 | `PATCH` | `/v1/teams/{teamId}` | `teams.manage` | Rename; set supervision mode (FR-314 AC 3). v0.5. |
@@ -334,7 +334,7 @@ Photo endpoints: ADR-0022 rules 11–13. `PUT` body is the raw image (`Content-T
 | `endReason` | string | Optional | Int | v0.5: `removed` for a removed participation not yet accounted for. |
 | `phone` | string | Optional | Pers | Absent for simulated participations; for user participations, from the contact events of `identity` (ICD-005 §2.4, Sprint 16). Only `GET …/accountability` returns it: the event log and the close refusal never carry it. |
 
-Last known position and last update time come from the telemetry snapshot, joined in the C2 by `participationId` (no synchronous call between services, ADR-0002 rule 2). v0.5: the list also holds every `removed` participation without `accountedFor` (FR-212 AC 2, §1.14). Blocked users (FR-113 AC 4) are added with user participations (mobile sprint).
+Last known position and last update time come from the telemetry snapshot, joined in the C2 by `participationId` (no synchronous call between services, ADR-0002 rule 2). v0.5: the list also holds every `removed` participation without `accountedFor` (FR-212 AC 2, §1.14). Sprint 16 (FR-113 AC 4): an item of a blocked user who is neither removed nor checked out carries `blocked: true` (Int); it leaves the list when marked accounted for and returns, needing a new mark, when the user changes again (an unblock above all).
 
 `POST /v1/incidents/{incidentId}/close`: `{ outcome, outcomeText?, override?: { reason }, expectedVersion }`.
 1. Without `override`, a non-empty accountability list rejects the close with `409 incident.accountability-not-empty`; Problem Details include `unaccounted: [{ participationId, displayName }]` (FR-213 AC 1).
@@ -401,7 +401,7 @@ All requests carry `expectedVersion` of the participation (ADR-0015); responses 
 | `reject` | `{ reason?, expectedVersion }` | `pending-approval` → `rejected`, `endReason = rejected`, `endedAt` set (FR-305 AC 5). `reason` 1–500 characters, Pers. Other states: `422 participation.not-pending`. |
 | `release` | `{ expectedVersion }` | Any non-terminal state → `checked-out`, `endReason = released`, `endedAt` set (FR-318). |
 | `remove` | `{ reason?, expectedVersion }` | Any non-terminal state → `removed`, `endReason = removed`, `endedAt` set; team membership ends (`teamId` cleared, ADR-0024 rule 4 if leader) (FR-319 AC 2–4). `reason` 1–500 characters, Pers, stored in the log only. v0.15: the removal queues `participation-removed` (ICD-001 §4.2, empty payload) in the same transaction (FR-319 AC 1, FR-1009). |
-| `accounted-for` | `{ note, expectedVersion }` | Only a `removed` participation without `accountedFor`: sets `accountedFor` (FR-212 AC 2). `note` 1–1000 characters (`400 request.schema-invalid` otherwise). Other states: `422 participation.not-removed`; repeated: `422 participation.already-accounted-for`. |
+| `accounted-for` | `{ note, expectedVersion }` | A `removed` participation without `accountedFor`, or (v0.16) a blocked user’s participation that has not ended and is not yet marked for this block: sets `accountedFor` (FR-212 AC 2). `note` 1–1000 characters (`400 request.schema-invalid` otherwise). Others: `422 participation.not-removed`; repeated: `422 participation.already-accounted-for`. A removal clears an earlier mark. |
 
 A terminal participation (`checked-out`, `removed`, `rejected`) rejects every command except `accounted-for` with `422 participation.terminal`. Ending a participation that works on a task applies ADR-0024 rules 12–13 (assignee left) in the same transaction.
 

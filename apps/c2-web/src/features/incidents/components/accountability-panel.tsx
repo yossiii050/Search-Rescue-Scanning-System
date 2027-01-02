@@ -15,6 +15,9 @@ import { AccountabilityMarkForm } from './accountability-mark-form';
 import styles from './incidents.module.css';
 import { EmptyState, StateBadge } from '../../../shared/ui';
 
+/** Well inside the 10 s within which a block shows (FR-113 AC 4, NFR-104). */
+const POLL_MS = 5_000;
+
 /**
  * Unaccounted participants list (FR-212, ICD-004 §1.11 & §1.14, S6-23). Joins each
  * `AccountabilityItem` with team names, last known position, and last update time from
@@ -37,6 +40,8 @@ export function AccountabilityPanel() {
   const hasRemoveCap = useHasCapability('participants.remove', scopeMode);
 
   const [refreshTick, setRefreshTick] = useState(0);
+  // A block changes no participation, so the list is also read again on a timer, without the loading state.
+  const [pollTick, setPollTick] = useState(0);
   const [loadedKey, setLoadedKey] = useState('');
   const [items, setItems] = useState<readonly AccountabilityItem[]>([]);
   const [errorMessage, setErrorMessage] = useState<string | undefined>(undefined);
@@ -70,7 +75,12 @@ export function AccountabilityPanel() {
     return () => {
       controller.abort();
     };
-  }, [incidentId, hasViewCap, operations, requestKey, t, language]);
+  }, [incidentId, hasViewCap, operations, requestKey, pollTick, t, language]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setPollTick((n) => n + 1), POLL_MS);
+    return () => window.clearInterval(timer);
+  }, []);
 
   if (!incident || !hasViewCap) return null;
 
@@ -143,6 +153,11 @@ export function AccountabilityPanel() {
                   }
                 />
               </div>
+              {item.blocked ? (
+                <p className={styles.alertError}>
+                  {t('incidents:lifecycle.accountability.blocked')}
+                </p>
+              ) : null}
               <dl className={styles.metaList}>
                 <div className={styles.metaRow}>
                   <dt>{t('incidents:lifecycle.accountability.phone')}</dt>
@@ -165,7 +180,7 @@ export function AccountabilityPanel() {
                   <dd>{lastSeen}</dd>
                 </div>
               </dl>
-              {canMarkAccountedFor && item.state === 'removed' ? (
+              {canMarkAccountedFor && (item.state === 'removed' || item.blocked) ? (
                 <AccountabilityMarkForm
                   participationId={item.participationId}
                   expectedVersion={version}

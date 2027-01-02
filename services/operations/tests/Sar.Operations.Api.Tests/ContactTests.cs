@@ -124,6 +124,61 @@ public sealed class ContactTests(InfrastructureFixture infra)
         Assert.Equal(["+972540000002", "+972540000003"], roster.EnumerateArray().Select(m => m.GetProperty("phone").GetString()).Order(StringComparer.Ordinal));
     }
 
+    // FR-113 AC 4, FR-212 AC 2: blocked and not checked out, until marked for this block; an unblock brings them back.
+    [Fact]
+    public async Task A_blocked_participant_is_flagged_until_marked_and_returns_after_an_unblock()
+    {
+        await using var env = await FieldAssignmentTests.Env.StartAsync(infra);
+        using var searcher = await env.UserAsync(["trained"]);
+        var participation = await env.JoinAsync(searcher);
+        using var ic = env.Factory.ClientFor("ic");
+
+        async Task<AccountabilityItem?> ListedAsync() =>
+            (await ic.GetFromJsonAsync<AccountabilityList>(Url($"/v1/incidents/{env.Incident}/accountability"), Options))!.Items.SingleOrDefault(i => i.ParticipationId == participation);
+
+        async Task<HttpResponseMessage> MarkAsync()
+        {
+            var version = (await ic.GetFromJsonAsync<JsonElement>(Url($"/v1/c2/incidents/{env.Incident}/operations-snapshot"))).GetProperty("participants").EnumerateArray()
+                .Single(p => p.GetProperty("participationId").GetGuid() == participation).GetProperty("version").GetInt64();
+            return await ic.PostAsync(Url($"/v1/participations/{participation}/accounted-for"), Body($$"""{"note":"Seen at the command post","expectedVersion":{{version}}}"""));
+        }
+
+        Assert.Null((await ListedAsync())!.Blocked);
+        using (var early = await MarkAsync())
+        {
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, early.StatusCode); // neither removed nor blocked
+        }
+
+        await SetStatusAsync(env.Factory, participation, "blocked");
+        Assert.True((await ListedAsync())!.Blocked);
+        using (var marked = await MarkAsync())
+        {
+            Assert.True(marked.IsSuccessStatusCode, await marked.Content.ReadAsStringAsync());
+        }
+
+        Assert.Null(await ListedAsync());
+        using (var twice = await MarkAsync())
+        {
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, twice.StatusCode);
+        }
+
+        await SetStatusAsync(env.Factory, participation, "active"); // back in the field until checked out
+        Assert.Null((await ListedAsync())!.Blocked);
+
+        await SetStatusAsync(env.Factory, participation, "blocked"); // a new block needs a new mark
+        Assert.True((await ListedAsync())!.Blocked);
+    }
+
+    private static async Task SetStatusAsync(OperationsFactory factory, Guid participation, string status)
+    {
+        await using var connection = new NpgsqlConnection(factory.ConnectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand("UPDATE identity_users SET status = @status, version = version + 1 WHERE user_id = (SELECT user_id FROM participation.participations WHERE id = @id)", connection);
+        command.Parameters.AddWithValue("status", status);
+        command.Parameters.AddWithValue("id", participation);
+        Assert.Equal(1, await command.ExecuteNonQueryAsync());
+    }
+
     private static async Task PhoneOfAsync(OperationsFactory factory, Guid participation, string phone)
     {
         await using var connection = new NpgsqlConnection(factory.ConnectionString);

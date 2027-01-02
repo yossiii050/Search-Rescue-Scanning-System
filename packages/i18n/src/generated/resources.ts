@@ -1685,7 +1685,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "noteRequired": "A note (1–1000 characters) is required.",
           "confirmMark": "Confirm accounted for",
           "cancel": "Cancel",
-          "submitting": "Saving…"
+          "submitting": "Saving…",
+          "blocked": "Blocked: not checked out"
         },
         "close": {
           "button": "Close incident",
@@ -3764,7 +3765,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "noteRequired": "יש להזין הערה (1–1000 תווים).",
           "confirmMark": "אישור סימון",
           "cancel": "ביטול",
-          "submitting": "שומר…"
+          "submitting": "שומר…",
+          "blocked": "חסום: טרם יצא"
         },
         "close": {
           "button": "סגירת אירוע",

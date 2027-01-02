@@ -5193,6 +5193,11 @@ export const schemas: object[] = [
             "$ref": "common.schema.json#/$defs/Uuid",
             "x-classification": "Internal"
           },
+          "blocked": {
+            "type": "boolean",
+            "x-classification": "Internal",
+            "description": "The user is blocked and has not checked out (FR-113 AC 4); present only when true."
+          },
           "phone": {
             "type": "string",
             "x-classification": "Personal",

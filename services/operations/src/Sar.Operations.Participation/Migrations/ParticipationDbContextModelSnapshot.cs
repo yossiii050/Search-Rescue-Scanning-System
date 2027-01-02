@@ -97,6 +97,10 @@ namespace Sar.Operations.Participation.Migrations
                         .HasColumnType("character varying(1000)")
                         .HasColumnName("accounted_for_note");
 
+                    b.Property<long?>("AccountedForUserVersion")
+                        .HasColumnType("bigint")
+                        .HasColumnName("accounted_for_user_version");
+
                     b.PrimitiveCollection<List<string>>("Appointments")
                         .IsRequired()
                         .ValueGeneratedOnAdd()

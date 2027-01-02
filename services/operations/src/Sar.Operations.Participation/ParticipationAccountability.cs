@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Npgsql;
+using Sar.Authorization.Identity;
 using Sar.Contracts;
 using Sar.Messaging.Outbox;
 using Sar.Operations.EventLog.Contracts;
@@ -13,7 +14,7 @@ namespace Sar.Operations.Participation;
 /// Accountability (FR-212) and the closing of every participation with the incident (FR-214). It has no dependency on the Incident module, so the Incident
 /// module can use it without a cycle with <see cref="ParticipationService"/>.
 /// </summary>
-internal sealed class ParticipationAccountability(ParticipationDbContext db, IEventLog log, TimeProvider time) : IParticipationAccountability
+internal sealed class ParticipationAccountability(ParticipationDbContext db, IEventLog log, IIdentityStore identity, TimeProvider time) : IParticipationAccountability
 {
     public const string IncidentClosed = "incident-closed";
 
@@ -28,7 +29,23 @@ internal sealed class ParticipationAccountability(ParticipationDbContext db, IEv
         var userIds = rows.Where(r => r is { IsSimulated: false, UserId: not null }).Select(r => r.UserId!.Value).Distinct().ToArray();
         var phones = await db.UserContacts.AsNoTracking().Where(c => userIds.Contains(c.UserId))
             .ToDictionaryAsync(c => c.UserId, c => c.Phone, cancellationToken).ConfigureAwait(false);
-        return [.. rows.Select(r => ToItem(r, r is { IsSimulated: false, UserId: { } user } ? phones.GetValueOrDefault(user) : null))];
+        var items = new List<AccountabilityItem>(rows.Count);
+        foreach (var row in rows)
+        {
+            var user = row is { IsSimulated: false, UserId: { } id } ? await identity.GetAsync(id, cancellationToken).ConfigureAwait(false) : null;
+            var blocked = user is { IsBlocked: true } && row.State != ParticipationStates.Removed;
+
+            // FR-113 AC 4 and FR-212 AC 2: a blocked participant stays listed until marked for this block.
+            if (blocked && row.AccountedForUserVersion == user!.Version)
+            {
+                continue;
+            }
+
+            var item = ToItem(row, row.UserId is { } userId && !row.IsSimulated ? phones.GetValueOrDefault(userId) : null);
+            items.Add(blocked ? item with { Blocked = true } : item);
+        }
+
+        return items;
     }
 
     public async Task<IReadOnlyList<AccountabilityItem>> EndAllAsync(DbContext unitOfWork, Guid incidentId, DateTimeOffset closedAt, string actor, CancellationToken cancellationToken)
