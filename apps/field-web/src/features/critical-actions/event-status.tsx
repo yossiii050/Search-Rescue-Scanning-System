@@ -54,15 +54,12 @@ export function EventStatus({ event }: { event: PriorityEventView }) {
           {event.details.map((detail) => (
             <li key={detail.addedAt + detail.text} className={styles.detailItem}>
               <span>{detail.text}</span>
-              {detail.delivery === 'sent' ? null : (
-                <span className={styles.heldNote}>
-                  {t(
-                    detail.delivery === 'held'
-                      ? 'field-ui:critical.heldNote'
-                      : 'field-ui:critical.sending',
-                  )}
-                </span>
-              )}
+              {detail.delivery === 'held' ? (
+                <span className={styles.heldNote}>{t('field-ui:critical.heldNote')}</span>
+              ) : null}
+              {detail.delivery === 'pending' ? (
+                <span className={styles.heldNote}>{t('field-ui:critical.sending')}</span>
+              ) : null}
             </li>
           ))}
         </ul>

@@ -524,7 +524,8 @@
     "team-invitation-declined": "הזמנה לצוות נדחתה",
     "participant-checked-out": "משתתף סיים",
     "alert": "התראה",
-    "field-notification": "הודעת שטח"
+    "field-notification": "הודעת שטח",
+    "priority-event-details": "פרטים שנוספו"
   },
   "reason": {
     "partial-outcome": "תוצאה חלקית",

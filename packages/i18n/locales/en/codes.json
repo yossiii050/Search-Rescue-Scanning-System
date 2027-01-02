@@ -524,7 +524,8 @@
     "team-invitation-declined": "Team invitation declined",
     "participant-checked-out": "Participant checked out",
     "alert": "Alert",
-    "field-notification": "Field notification"
+    "field-notification": "Field notification",
+    "priority-event-details": "Added details"
   },
   "reason": {
     "partial-outcome": "Partial outcome",

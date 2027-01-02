@@ -1,6 +1,7 @@
 import type { AccountabilityItem } from '@sar/contracts';
 import { useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { systemClock } from '../../../shared/lib/clock';
 import { codeLabel } from '../../../shared/lib/code-label';
 import { formatCoordinates, formatDateTime } from '../../../shared/lib/format';
 import { useHasCapability } from '../../auth';
@@ -77,10 +78,7 @@ export function AccountabilityPanel() {
     };
   }, [incidentId, hasViewCap, operations, requestKey, pollTick, t, language]);
 
-  useEffect(() => {
-    const timer = window.setInterval(() => setPollTick((n) => n + 1), POLL_MS);
-    return () => window.clearInterval(timer);
-  }, []);
+  useEffect(() => systemClock.setTimeout(() => setPollTick((n) => n + 1), POLL_MS), [pollTick]);
 
   if (!incident || !hasViewCap) return null;
 

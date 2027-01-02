@@ -822,7 +822,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "team-invitation-declined": "Team invitation declined",
         "participant-checked-out": "Participant checked out",
         "alert": "Alert",
-        "field-notification": "Field notification"
+        "field-notification": "Field notification",
+        "priority-event-details": "Added details"
       },
       "reason": {
         "partial-outcome": "Partial outcome",
@@ -2904,7 +2905,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "team-invitation-declined": "הזמנה לצוות נדחתה",
         "participant-checked-out": "משתתף סיים",
         "alert": "התראה",
-        "field-notification": "הודעת שטח"
+        "field-notification": "הודעת שטח",
+        "priority-event-details": "פרטים שנוספו"
       },
       "reason": {
         "partial-outcome": "תוצאה חלקית",
