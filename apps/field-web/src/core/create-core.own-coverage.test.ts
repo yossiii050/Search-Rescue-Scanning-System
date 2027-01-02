@@ -85,6 +85,7 @@ beforeEach(() => {
   const refuse = () => Promise.reject(new GatewayError(403, refusalCode));
   const gateway: FieldGateway = {
     ...inner,
+    sendPriorityEvent: (event) => (blocked ? refuse() : inner.sendPriorityEvent(event)),
     uploadBatch: (batch, options) => (blocked ? refuse() : inner.uploadBatch(batch, options)),
     pullDownlink: (id, after) => (blocked ? refuse() : inner.pullDownlink(id, after)),
     getParticipation: async (id) => {
@@ -357,6 +358,23 @@ describe('a refused phone loses the incident data (FR-1009, #453)', () => {
     await advance(120_000);
     expect(core.stores.link.getSnapshot().bufferedCount).toBe(0);
     expect(core.stores.collection.getSnapshot().state).toBe('scanning');
+  });
+
+  test('an SOS refused by a block shows as not sent, and an ended participation as removed after it', async () => {
+    await join();
+    refusalCode = 'auth.user-blocked';
+    blocked = true;
+    await advance(120_000);
+    const sent = await core.sendPriority('sos');
+    if (!sent.ok) throw new Error(sent.reasonCode);
+    await advance(10_000);
+    expect(core.stores.outbox.getSnapshot().events.map((e) => e.delivery)).toEqual(['failed']);
+
+    expect(loopback.trigger('test-remove')).toBe(true); // what the server did when it saw the block
+    blocked = false;
+    await advance(120_000);
+    expect(participating().disconnect?.type).toBe('participation-removed');
+    expect(map().searchArea).toBeNull();
   });
 
   test('another 403 removes the areas and the cached data, which return when the server accepts again', async () => {

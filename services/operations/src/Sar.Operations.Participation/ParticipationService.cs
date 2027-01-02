@@ -108,7 +108,9 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
             return ParticipationResult.Rejected(409, ParticipationReasonCodes.AlreadyActive);
         }
 
-        if (await db.Participations.AsNoTracking().AnyAsync(p => p.UserId == joiner.UserId && p.IncidentId == incidentId && p.State == ParticipationStates.Removed, cancellationToken).ConfigureAwait(false))
+        // FR-319 AC 5 bars who command removed. A participation that a block ended bars nobody: an unblocked user joins anew (FR-113 AC 5).
+        if (await db.Participations.AsNoTracking().AnyAsync(p => p.UserId == joiner.UserId && p.IncidentId == incidentId && p.State == ParticipationStates.Removed
+            && p.EndReason != ParticipationStates.BlockedEndReason, cancellationToken).ConfigureAwait(false))
         {
             return ParticipationResult.Rejected(403, ParticipationReasonCodes.RejoinNotAllowed);
         }
@@ -443,7 +445,7 @@ internal sealed class ParticipationService(ParticipationDbContext db, IIncidentD
     }
 
     /// <summary>
-    /// Ends what a blocked user takes part in (FR-113 AC 4, architecture section 11): collection stops, and the participant stays on the
+    /// Ends what a blocked user takes part in (FR-113 AC 4, architecture section 8.4): collection stops, and the participant stays on the
     /// accountability list as "Blocked: not checked out" until marked. An unblock restores nothing (FR-113 AC 5).
     /// <paramref name="changedBefore"/> limits this to participations that predate an unblock.
     /// </summary>

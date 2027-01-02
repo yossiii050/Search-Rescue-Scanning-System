@@ -230,5 +230,13 @@ describe('Sprint 16: reaching the people', () => {
     );
     assert.equal(view.participation.state, 'removed');
     assert.equal(await listed(blockee), undefined);
+    ok(
+      await blockee.call('POST', `/v1/incidents/${incidentId}/participations`, {
+        requestId: randomUUID(),
+        dataNoticeAcceptedAt: new Date().toISOString(),
+      }),
+      201,
+      'join again after the unblock',
+    );
   });
 });

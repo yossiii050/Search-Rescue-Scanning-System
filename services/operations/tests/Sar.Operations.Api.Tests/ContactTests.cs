@@ -176,6 +176,7 @@ public sealed class ContactTests(InfrastructureFixture infra)
         var after = JsonDocument.Parse(await searcher.GetStringAsync(Url($"/v1/field/participations/{participation}"))).RootElement;
         Assert.Equal("removed", after.GetProperty("participation").GetProperty("state").GetString());
         Assert.Null(await ListedAsync());
+        Assert.NotEqual(participation, await env.JoinAsync(searcher)); // a block is no removal by command (FR-319 AC 5)
     }
 
     // FR-113 AC 5: the stream keeps only a user's latest event, so an unblock alone ends what predates it.
