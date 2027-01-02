@@ -69,6 +69,9 @@ public sealed class AlertTriggerTests(InfrastructureFixture infra)
 
     private static async Task<ParticipantSummary> PersonAsync(Env env, Guid id) => (await SnapshotAsync(env)).Participants.Single(p => p.ParticipationId == id);
 
+    private static async Task CloseAsync(Env env) => await ReadAsync<JsonElement>(await env.Ic.PostAsync(Url($"/v1/incidents/{env.Incident}/close"),
+        Body("""{"outcome":"exercise","override":{"reason":"Test"},"expectedVersion":1}""")));
+
     private static async Task<LogPage> LogAsync(Env env) => (await env.Ic.GetFromJsonAsync<LogPage>(Url($"/v1/incidents/{env.Incident}/log?limit=200"), Json))!;
 
     private static async Task<JsonElement[]> CheckOutConfirmationsAsync(Env env, Guid participationId)
@@ -286,18 +289,51 @@ public sealed class AlertTriggerTests(InfrastructureFixture infra)
     }
 
     [Fact]
-    public async Task Events_for_unknown_or_terminal_participations_are_logged_and_dropped()
+    public async Task Events_for_unknown_participations_and_routine_ones_after_the_end_are_logged_and_dropped()
     {
         await using var env = await StartAsync();
         var p = await JoinAsync(env);
         await PriorityAsync(env, Guid.NewGuid(), "sos");
         await PriorityAsync(env, p.ParticipationId, "check-out");
-        await PriorityAsync(env, p.ParticipationId, "sos"); // the participation has ended
+        await PriorityAsync(env, p.ParticipationId, "battery-critical", battery: 4); // the participation has ended
         await CommAsync(env, p.ParticipationId, "lost-contact");
 
         Assert.Empty(await OfTypeAsync(env, "sos"));
+        Assert.Empty(await OfTypeAsync(env, "battery-critical"));
         Assert.Empty(await OfTypeAsync(env, "lost-contact"));
         Assert.Equal(2, (await LogAsync(env)).Items.Count(e => e.Type == "priority-event-received" && e.Data.TryGetProperty("dropped", out var d) && d.GetBoolean()));
+    }
+
+    // OQ-221: a call for help that arrives after the sender's participation ended still raises its alert, marked so.
+    [Fact]
+    public async Task A_critical_action_after_the_participation_ended_raises_a_marked_alert()
+    {
+        await using var env = await StartAsync();
+        var p = await JoinAsync(env);
+        var sos = Guid.NewGuid();
+        await PriorityAsync(env, p.ParticipationId, "check-out");
+
+        await PriorityAsync(env, p.ParticipationId, "sos", new { text = "fell" }, sos, battery: 30);
+        var alert = Assert.Single(await OfTypeAsync(env, "sos"));
+        Assert.True(alert.Data.GetProperty("afterParticipationEnded").GetBoolean());
+        Assert.Equal((30d, "open", "fell"), (alert.Data.GetProperty("batteryPct").GetDouble(), alert.State, alert.Text));
+
+        await PriorityAsync(env, p.ParticipationId, "false-alarm-cancel", new { cancelsEventId = sos });
+        Assert.Equal("resolved", Assert.Single(await OfTypeAsync(env, "sos")).State);
+    }
+
+    // FR-214 AC 1: a closed incident is read-only, also for a late call for help.
+    [Fact]
+    public async Task A_critical_action_for_a_closed_incident_is_logged_and_dropped()
+    {
+        await using var env = await StartAsync();
+        var p = await JoinAsync(env);
+        await CloseAsync(env);
+
+        await PriorityAsync(env, p.ParticipationId, "sos");
+
+        Assert.Empty(await OfTypeAsync(env, "sos"));
+        Assert.Single((await LogAsync(env)).Items, e => e.Type == "priority-event-received" && e.Data.TryGetProperty("dropped", out var d) && d.GetBoolean());
     }
 
     [Fact]

@@ -22,6 +22,7 @@
     "enableChip": "Sound off: click to enable"
   },
   "panel": {
+    "afterParticipationEnded": "Sent by a searcher whose participation had already ended",
     "criticalHeading": "Open critical alerts",
     "warningsHeading": "Open warnings",
     "warningsEmpty": "No open warnings",

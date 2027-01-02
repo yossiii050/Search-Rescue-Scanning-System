@@ -822,7 +822,7 @@ Subject: `sar.operations.downlink-enqueued.<incidentId>`. `telemetry` stores mes
 
 `operations` consumes (idempotent by event `id`):
 
-- `sar.telemetry.priority-event-received.v1` (ICD-003 §3.4): raises and resolves alerts (§1.18); `check-out` ends the participation as `checked-out` with `taskOutcome` applied to its accepted assignment (FR-317, FR-408), then `participant-checked-out` (Info). An event for an unknown or terminal participation is logged and dropped.
+- `sar.telemetry.priority-event-received.v1` (ICD-003 §3.4): raises and resolves alerts (§1.18); `check-out` ends the participation as `checked-out` with `taskOutcome` applied to its accepted assignment (FR-317, FR-408), then `participant-checked-out` (Info). An event for an unknown or terminal participation is logged and dropped, except (v0.16, OQ-221) in an open incident a `sos`, `critical-finding` or `subject-found` from a `checked-out` or `removed` participation, which raises its alert with `data.afterParticipationEnded = true`, and that sender's later `false-alarm-cancel` and `priority-event-details`.
 - `sar.telemetry.comm-status-changed.v1` (ICD-003 §3.2): raises and clears `lost-contact`, `probably-battery-depleted`, and the communication part of `team-without-leader`.
 - `sar.telemetry.downlink-acknowledged.v1` (ICD-003 §3.5): delivery status (§1.20).
 

@@ -8,6 +8,7 @@ using Sar.Contracts;
 using Sar.Messaging;
 using Sar.Operations.Alerts.Contracts;
 using Sar.Operations.EventLog.Contracts;
+using Sar.Operations.Incident.Contracts;
 using Sar.Operations.Participation.Contracts;
 using Sar.Operations.Tasking.Contracts;
 using EventEnvelope = Sar.Messaging.EventEnvelope;
@@ -84,9 +85,10 @@ internal sealed partial class TelemetryAlertsConsumer(IServiceScopeFactory scope
 /// <summary>The effects of one consumed telemetry event, in one Alerts transaction (apart from the Participation and Tasking commands it calls first).</summary>
 internal sealed class TelemetryAlertsProcessor(
     AlertsDbContext db, AlertEngineFactory engines, IEventLog log, IParticipationTasking participations, IParticipationService participationService,
-    ITaskService tasks, ITeamDirectory teams, ILastHeard lastHeard, IParticipationContacts contacts, TimeProvider time)
+    ITaskService tasks, ITeamDirectory teams, ILastHeard lastHeard, IParticipationContacts contacts, IIncidentDirectory incidents, TimeProvider time)
 {
     private const string Actor = "system";
+    private const string AfterEndKey = "afterParticipationEnded";
 
     public async Task PriorityEventAsync(EventEnvelope envelope, CancellationToken cancellationToken)
     {
@@ -98,9 +100,8 @@ internal sealed class TelemetryAlertsProcessor(
 
         var now = Truncate(time.GetUtcNow());
         var participation = await participations.GetAsync(data.ParticipationId, cancellationToken).ConfigureAwait(false);
-        // FR-806 AC 3: text added to an earlier report still reaches it after the participation ended; it only joins the sender's own alert.
         var dropped = participation is null || participation.IncidentId != envelope.IncidentId
-            || (IsTerminal(participation.State) && data.Type != "priority-event-details");
+            || (IsTerminal(participation.State) && !await ReachesAfterEndAsync(participation, data.Type, cancellationToken).ConfigureAwait(false));
         if (!dropped && data.Type == "check-out")
         {
             await CheckOutAsync(data, cancellationToken).ConfigureAwait(false); // its own transactions; every step is idempotent
@@ -268,17 +269,25 @@ internal sealed class TelemetryAlertsProcessor(
         RaiseAlert Raise(string type, string? text = null, string? reportText = null, object? alertData = null) =>
             new(envelope.IncidentId, type, Actor, now, ParticipationId: data.ParticipationId, TeamId: participation.TeamId, Position: position, SourceEventId: data.EventId,
                 Text: text, ReportText: reportText, Data: alertData is null ? null : LogEntryDraft.DataOf(alertData));
+        var late = IsTerminal(participation.State);
+        var lateData = late ? new Dictionary<string, object> { [AfterEndKey] = true } : null;
 
         switch (data.Type)
         {
             case "sos":
-                await engine.RaiseAsync(Raise(AlertTypes.Sos, TextOf(payload), alertData: data.BatteryPct is { } battery ? new { batteryPct = battery } : null), cancellationToken).ConfigureAwait(false);
+                var sosData = lateData ?? [];
+                if (data.BatteryPct is { } battery)
+                {
+                    sosData["batteryPct"] = battery;
+                }
+
+                await engine.RaiseAsync(Raise(AlertTypes.Sos, TextOf(payload), alertData: sosData.Count > 0 ? sosData : null), cancellationToken).ConfigureAwait(false);
                 break;
             case "critical-finding":
-                await engine.RaiseAsync(Raise(AlertTypes.CriticalFinding, TextOf(payload)), cancellationToken).ConfigureAwait(false);
+                await engine.RaiseAsync(Raise(AlertTypes.CriticalFinding, TextOf(payload), alertData: lateData), cancellationToken).ConfigureAwait(false);
                 break;
             case "subject-found":
-                await engine.RaiseAsync(Raise(AlertTypes.SubjectFound, reportText: TextOf(payload)), cancellationToken).ConfigureAwait(false);
+                await engine.RaiseAsync(Raise(AlertTypes.SubjectFound, reportText: TextOf(payload), alertData: lateData), cancellationToken).ConfigureAwait(false);
                 break;
             case "battery-critical":
                 // The device time of the event: reports are compared with it, on the same clock (FR-316).
@@ -325,6 +334,15 @@ internal sealed class TelemetryAlertsProcessor(
     }
 
     private static bool IsTerminal(string state) => state is "checked-out" or "removed" or "rejected";
+
+    /// <summary>
+    /// A call for help is not lost because the sender's participation ended meanwhile, for example while the phone was offline (OQ-221).
+    /// A rejected join request never took part, and a closed incident stays read-only (FR-214 AC 1).
+    /// </summary>
+    private async Task<bool> ReachesAfterEndAsync(WorkingParticipation participation, string type, CancellationToken cancellationToken) =>
+        participation.State is "checked-out" or "removed"
+        && type is "sos" or "critical-finding" or "subject-found" or "false-alarm-cancel" or "priority-event-details"
+        && await incidents.FindAsync(participation.IncidentId, cancellationToken).ConfigureAwait(false) is { State: "open" };
 
     private Task<bool> IsProcessedAsync(Guid eventId, CancellationToken cancellationToken) =>
         db.ProcessedEvents.AsNoTracking().AnyAsync(e => e.EventId == eventId, cancellationToken);

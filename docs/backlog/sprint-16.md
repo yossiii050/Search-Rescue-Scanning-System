@@ -60,10 +60,11 @@ All seven tasks are implemented. The cut line (S16-08, S16-09) was not started.
 |---|---|
 | S16-01 | `identity` publishes contact events; `operations` shows phone numbers on the accountability list and the Lost contact warning (ICD-005 v0.3, ICD-004 v0.16). |
 | S16-02 | A Team Leader's roster carries the members' numbers; a member gets the leader's name and number only. |
-| S16-03 | A block ends the participation (FR-113 AC 4-5, architecture §11); it stays on the accountability list as blocked until marked. |
+| S16-03 | A block ends the participation (FR-113 AC 4-5, architecture §8.4); it stays on the accountability list as blocked until marked. |
 | S16-04 | A `403` removes the incident data from the phone; a block also shows the blocked screen. A session that only expired stays open on #453. |
 | S16-05 | `priority-event-details` (ICD-001 v0.7): added text joins the sender's alert; OQ-091 resolved. |
 | S16-06 | 30 minutes offline with an app restart, and 8 hours of reports, arrive once each (unit level; not yet measured on a phone). |
 | S16-07 | `e2e:sprint16` and [the runbook](../runbooks/sprint-16-demo.md). |
+| S16-10 | A `sos`, `critical-finding` or `subject-found` that arrives after the sender's participation ended raises its alert, marked as late (OQ-221, Product Owner 2027-01-02, #461). |
 
 Left for later: OQ-166 (clock skew, D2), the expired-session case of #453, and the measurements on real devices.

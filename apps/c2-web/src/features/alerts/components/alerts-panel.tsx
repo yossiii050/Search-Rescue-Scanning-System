@@ -17,6 +17,7 @@ import { useAlertCommands } from '../hooks/use-alert-commands';
 import { useContactPhones } from '../hooks/use-contact-phones';
 import { getAlertTypeLabel } from '../model/alert-labels';
 import { AlertResolutionActions } from './alert-resolution-actions';
+import { AfterEndNote } from './after-end-note';
 import { AlertTexts } from './alert-texts';
 import { ReportText } from './report-text';
 import { CriticalBroadcastPanel } from './critical-broadcast-panel';
@@ -145,6 +146,7 @@ export function AlertsPanel({
                     <span className={styles.time}>{formatAgo(elapsedMs, i18n.language)}</span>
                   </div>
                   {renderSubjectMeta(alert)}
+                  <AfterEndNote alert={alert} />
                   <div className={styles.text}>
                     <AlertTexts alert={alert} />
                   </div>

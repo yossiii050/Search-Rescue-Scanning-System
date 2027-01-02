@@ -29,6 +29,7 @@ import {
   useAlertSoundState,
 } from '../model/alert-sound';
 import { AlertResolutionActions } from './alert-resolution-actions';
+import { AfterEndNote } from './after-end-note';
 import { AlertTexts } from './alert-texts';
 import { ReportText } from './report-text';
 import styles from './critical-takeover.module.css';
@@ -350,6 +351,8 @@ export function CriticalTakeover({
               </>
             ) : null}
           </dl>
+
+          <AfterEndNote alert={currentAlert} />
 
           <ReportText key={currentAlert.alertId} alert={currentAlert} />
 

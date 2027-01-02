@@ -22,6 +22,7 @@
     "enableChip": "צליל כבוי: לחץ להפעלה"
   },
   "panel": {
+    "afterParticipationEnded": "נשלח על ידי מחפש שההשתתפות שלו כבר הסתיימה",
     "criticalHeading": "התרעות קריטיות פתוחות",
     "warningsHeading": "אזהרות פתוחות",
     "warningsEmpty": "אין אזהרות פתוחות",

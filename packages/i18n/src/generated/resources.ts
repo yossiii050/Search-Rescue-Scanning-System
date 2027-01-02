@@ -136,6 +136,7 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "enableChip": "Sound off: click to enable"
       },
       "panel": {
+        "afterParticipationEnded": "Sent by a searcher whose participation had already ended",
         "criticalHeading": "Open critical alerts",
         "warningsHeading": "Open warnings",
         "warningsEmpty": "No open warnings",
@@ -2219,6 +2220,7 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "enableChip": "צליל כבוי: לחץ להפעלה"
       },
       "panel": {
+        "afterParticipationEnded": "נשלח על ידי מחפש שההשתתפות שלו כבר הסתיימה",
         "criticalHeading": "התרעות קריטיות פתוחות",
         "warningsHeading": "אזהרות פתוחות",
         "warningsEmpty": "אין אזהרות פתוחות",

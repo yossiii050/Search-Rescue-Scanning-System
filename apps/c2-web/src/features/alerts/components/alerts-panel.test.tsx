@@ -266,6 +266,17 @@ describe('AlertsPanel texts added after the report (S16-05, FR-806 AC 3)', () =>
     expect(screen.getByText('Behind the ridge')).toBeInTheDocument();
   });
 
+  it('says that a call for help arrived after the participation had ended', async () => {
+    await renderPanel({
+      alerts: [
+        { ...base, alertId: 'a-late', type: 'sos', data: { afterParticipationEnded: true } },
+      ],
+    });
+    expect(
+      screen.getByText('Sent by a searcher whose participation had already ended'),
+    ).toBeInTheDocument();
+  });
+
   it('reads the Sensitive texts of a Subject found only when asked, with the capability', async () => {
     const getAlertReportText = vi.fn().mockResolvedValue({
       alertId: 'a-found',
