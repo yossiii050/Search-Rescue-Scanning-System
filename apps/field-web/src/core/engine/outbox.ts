@@ -5,6 +5,7 @@ import {
   GatewayError,
   isRetryable,
   reasonCodeOf,
+  isBlockedCode,
 } from '../gateway/field-gateway';
 import { type Clock, type TimerHandle, toIso } from '../platform/clock';
 import type { KeyValueStorage } from '../platform/storage';
@@ -208,8 +209,8 @@ export class PriorityOutbox {
       await this.deps.gateway.sendPriorityEvent(entry.event);
     } catch (error) {
       this.deps.onReachability(error instanceof GatewayError, reasonCodeOf(error));
-      // A block refuses for good, unlike the reports: it ended the participation, so no alert can come of this event (OQ-221).
-      if (isRetryable(error)) {
+      // A block is no verdict on the event: it waits, and after an unblock a call for help still raises its alert (OQ-221).
+      if (isRetryable(error) || isBlockedCode(reasonCodeOf(error))) {
         this.later(entry);
         await this.persist();
       } else {

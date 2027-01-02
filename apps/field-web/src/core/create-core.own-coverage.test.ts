@@ -360,7 +360,7 @@ describe('a refused phone loses the incident data (FR-1009, #453)', () => {
     expect(core.stores.collection.getSnapshot().state).toBe('scanning');
   });
 
-  test('an SOS refused by a block shows as not sent, and an ended participation as removed after it', async () => {
+  test('an SOS refused by a block waits through the removal and is sent after the unblock', async () => {
     await join();
     refusalCode = 'auth.user-blocked';
     blocked = true;
@@ -368,13 +368,14 @@ describe('a refused phone loses the incident data (FR-1009, #453)', () => {
     const sent = await core.sendPriority('sos');
     if (!sent.ok) throw new Error(sent.reasonCode);
     await advance(10_000);
-    expect(core.stores.outbox.getSnapshot().events.map((e) => e.delivery)).toEqual(['failed']);
+    expect(core.stores.outbox.getSnapshot().events.map((e) => e.delivery)).toEqual(['pending']);
 
     expect(loopback.trigger('test-remove')).toBe(true); // what the server did when it saw the block
     blocked = false;
     await advance(120_000);
     expect(participating().disconnect?.type).toBe('participation-removed');
     expect(map().searchArea).toBeNull();
+    expect(core.stores.outbox.getSnapshot().events.map((e) => e.delivery)).toEqual(['delivered']);
   });
 
   test('another 403 removes the areas and the cached data, which return when the server accepts again', async () => {
