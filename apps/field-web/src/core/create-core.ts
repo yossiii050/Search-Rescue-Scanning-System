@@ -113,6 +113,10 @@ const BATTERY_ALERT_KEY = 'core.batteryAlert';
 
 const ok: CommandResult = { ok: true };
 const fail = (reasonCode: string): { ok: false; reasonCode: string } => ({ ok: false, reasonCode });
+
+/** The services answer `auth.user-blocked`; ICD-001 §2.6 names `user.blocked`. */
+const isBlockedCode = (reasonCode: string | null): boolean =>
+  reasonCode === 'auth.user-blocked' || reasonCode === 'user.blocked';
 const SYNC_RETRY_BASE_MS = 2000;
 const PRIORITY_POSITION_MAX_AGE_MS = 60_000;
 const NO_CHECK_OUT = { status: 'none' } as const;
@@ -344,6 +348,7 @@ export function createCore(options: CreateCoreOptions): FieldCore {
   let renewedSinceAccepted = false;
   const onReachability = (wasReached: boolean, reasonCode: string | null) => {
     reached = wasReached;
+    if (isBlockedCode(reasonCode)) void purgeRefusedData(reasonCode);
     if (reasonCode !== 'auth.unauthenticated') {
       if (wasReached) renewedSinceAccepted = false;
     } else if (session.getSnapshot().status === 'signed-in' && !renewing) {
@@ -379,15 +384,14 @@ export function createCore(options: CreateCoreOptions): FieldCore {
       await downlink.process(result.downlink);
       restoreCachedIncidentData();
     },
-    onForbidden: (participationId) => {
+    onForbidden: (participationId, reasonCode) => {
       const p = current();
       if (p?.view.participation.participationId === participationId) {
         collectionForbiddenFor = participationId;
         stopLocation();
         collection.set({ ...collection.getSnapshot(), mode: 'stop' });
         updateCollection();
-        forgetSubjects();
-        forgetOwnCoverage();
+        void purgeRefusedData(reasonCode);
       }
       refreshView = true;
       void downlink.pull().catch(() => undefined);
@@ -583,6 +587,11 @@ export function createCore(options: CreateCoreOptions): FieldCore {
   function expire(reasonCode: string): void {
     const s = session.getSnapshot();
     if (s.status === 'signed-in') session.set({ status: 'expired', reasonCode, user: s.user });
+    purgeWhenBlocked(reasonCode);
+  }
+  /** A session ended by a block takes the incident data with it, once the cache is read (FR-1009). */
+  function purgeWhenBlocked(reasonCode: string): void {
+    if (isBlockedCode(reasonCode)) void ready.then(() => purgeRefusedData(reasonCode));
   }
   /** Applies a sign-in outcome; `otherwise` for none or a failure. Returns the failure's reason code. */
   function applySession(outcome: SessionOutcome, otherwise: SessionSnapshot): string | null {
@@ -610,7 +619,10 @@ export function createCore(options: CreateCoreOptions): FieldCore {
         restoring = false;
         if (disposed) return;
         const reasonCode = applySession(outcome, { status: 'signed-out' });
-        if (reasonCode) session.set({ status: 'signed-out', reasonCode });
+        if (reasonCode) {
+          session.set({ status: 'signed-out', reasonCode });
+          purgeWhenBlocked(reasonCode);
+        }
       });
   } else resolveSessionOutcome(null);
   const can = (capability: string) => user()?.capabilities.includes(capability) ?? false;
@@ -635,7 +647,9 @@ export function createCore(options: CreateCoreOptions): FieldCore {
         };
     // The server sends no purge message for a removal, a release, or a closure: the view is how the phone learns of it.
     if (!mayHoldSubjects(next)) forgetSubjects();
-    participation.set({ ...p, view: next });
+    // A view with field data after a block means the user is unblocked: the disconnected screen goes.
+    const unblocked = p.disconnect?.type === 'user-blocked' && next.fieldDataAvailable;
+    participation.set({ ...p, view: next, ...(unblocked ? { disconnect: null } : {}) });
     const stateBefore = p.view.participation.state;
     const map = mapData.getSnapshot();
     mapData.set({
@@ -883,6 +897,29 @@ export function createCore(options: CreateCoreOptions): FieldCore {
   }
 
   /**
+   * A `403` on upload, downlink, or the view (FR-1009, #453): the refusal is the purge signal. A block also empties the
+   * incident list and the message copies. Own unsent reports stay in the buffer.
+   */
+  async function purgeRefusedData(reasonCode: string | null): Promise<void> {
+    const blocked = isBlockedCode(reasonCode);
+    forgetOwnCoverage();
+    forgetSubjects();
+    // The cache is not restored any more, and what is left is written over it.
+    cacheRestorePending = false;
+    cacheReady = true;
+    installCachePersistence();
+    const p = current();
+    if (blocked) {
+      if (incidents.getSnapshot().items.length > 0)
+        incidents.set({ status: 'idle', items: [], reasonCode: null, loadedAt: null });
+      await downlink.dropCopies();
+    }
+    if (!p) return persistCache();
+    if (blocked && p.disconnect?.type === 'user-blocked') return;
+    await purgeIncidentData(blocked ? 'user-blocked' : 'purge-incident-data', nowIso());
+  }
+
+  /**
    * A release or a closure ends the participation as `checked-out` (FR-318 AC 1, FR-214 AC 2) and a removal as
    * `removed` (FR-319 AC 1). A release and a closure send no message (OQ-214): the view is the signal. A removal also sends
    * `participation-removed`; whichever arrives first cleans up.
@@ -1094,11 +1131,9 @@ export function createCore(options: CreateCoreOptions): FieldCore {
       }
     } catch (error) {
       success = false;
-      // A refused read (blocked or access revoked) takes the subject data and the coverage with it (FR-1009).
-      if (error instanceof GatewayError && error.status === 403) {
-        forgetSubjects();
-        forgetOwnCoverage();
-      }
+      // A refused read (blocked or access revoked) takes the incident data with it (FR-1009).
+      if (error instanceof GatewayError && error.status === 403)
+        await purgeRefusedData(reasonCodeOf(error));
       onReachability(error instanceof GatewayError, reasonCodeOf(error));
     } finally {
       syncing = false;

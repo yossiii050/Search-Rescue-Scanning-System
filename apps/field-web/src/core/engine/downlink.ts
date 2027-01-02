@@ -381,6 +381,20 @@ export class DownlinkProcessor {
     await this.persistState();
   }
 
+  /**
+   * The server refuses this user everything, so no purge message can come (FR-1009, #453): drop the alert copies, the
+   * messages not yet applied and the free text held here. The data flag is left alone, so that an unblocked user gets
+   * the incident back with the next view.
+   */
+  async dropCopies(): Promise<void> {
+    this.held.clear();
+    this.appliedEarly.clear();
+    this.takeover = this.takeover.map((m) => ({ ...m, text: null }));
+    this.dropTeamAlerts();
+    this.publish();
+    await this.persistState();
+  }
+
   private dropTeamAlerts(): void {
     this.toastQueue = this.toastQueue.filter((t) => t.toast.kind !== 'alert');
     if (this.teamAlerts.size === 0) return;
