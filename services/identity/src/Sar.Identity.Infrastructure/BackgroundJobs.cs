@@ -60,7 +60,7 @@ internal sealed class StreamBootstrap(IEventBus bus) : BackgroundService
         {
             try
             {
-                await bus.EnsureStreamsAsync([StreamDefinition.Identity], stoppingToken).ConfigureAwait(false);
+                await bus.EnsureStreamsAsync([StreamDefinition.Identity, StreamDefinition.IdentityContact], stoppingToken).ConfigureAwait(false);
                 return;
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -82,6 +82,50 @@ internal sealed class StreamBootstrap(IEventBus bus) : BackgroundService
             }
         }
     }
+}
+
+/// <summary>Publishes the contact details of the profiles that existed before contact events (ICD-005 section 2.4), once; it retries until the database answers.</summary>
+internal sealed partial class ContactBackfillJob(IServiceScopeFactory scopes, ILogger<ContactBackfillJob> logger) : BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        var delay = TimeSpan.FromSeconds(1);
+        while (!stoppingToken.IsCancellationRequested)
+        {
+            try
+            {
+                await using var scope = scopes.CreateAsyncScope();
+                var published = await scope.ServiceProvider.GetRequiredService<IProfileStore>().PublishContactsOnceAsync(stoppingToken).ConfigureAwait(false);
+                Published(logger, published);
+                return;
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception error)
+            {
+                Waiting(logger, error, delay);
+                try
+                {
+                    await Task.Delay(delay, stoppingToken).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    return;
+                }
+
+                delay = TimeSpan.FromSeconds(Math.Min(delay.TotalSeconds * 2, 30));
+            }
+        }
+    }
+
+    // Counts only: a phone number is never written to a log (NFR-702).
+    [LoggerMessage(EventId = 5201, Level = LogLevel.Information, Message = "Contact details published for {Count} existing profiles")]
+    private static partial void Published(ILogger logger, int count);
+
+    [LoggerMessage(EventId = 5202, Level = LogLevel.Warning, Message = "Contact details not published yet, retrying in {Delay}")]
+    private static partial void Waiting(ILogger logger, Exception exception, TimeSpan delay);
 }
 
 /// <summary>Seeds the initial System Administrator (FR-104). Keycloak or the database may start after the service, so it retries with backoff until the step succeeds.</summary>

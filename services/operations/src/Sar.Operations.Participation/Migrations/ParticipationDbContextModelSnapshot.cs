@@ -120,6 +120,10 @@ namespace Sar.Operations.Participation.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("created_by");
 
+                    b.Property<DateTimeOffset?>("DataNoticeAcceptedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("data_notice_accepted_at");
+
                     b.Property<string>("DisplayName")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -138,14 +142,6 @@ namespace Sar.Operations.Participation.Migrations
                     b.Property<Guid>("IncidentId")
                         .HasColumnType("uuid")
                         .HasColumnName("incident_id");
-
-                    b.Property<Guid?> ("UserId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("user_id");
-
-                    b.Property<DateTimeOffset?>("DataNoticeAcceptedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("data_notice_accepted_at");
 
                     b.Property<bool>("IsSimulated")
                         .HasColumnType("boolean")
@@ -186,6 +182,10 @@ namespace Sar.Operations.Participation.Migrations
                         .HasColumnType("character varying(64)")
                         .HasColumnName("trust_level");
 
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
                     b.Property<long>("Version")
                         .IsConcurrencyToken()
                         .HasColumnType("bigint")
@@ -198,13 +198,13 @@ namespace Sar.Operations.Participation.Migrations
                     b.HasIndex("IncidentId", "RequestId")
                         .IsUnique();
 
-                    b.HasIndex(new[] { "UserId", "RequestId" }, "ux_participations_user_request")
-                        .IsUnique()
-                        .HasFilter("user_id IS NOT NULL");
-
                     b.HasIndex(new[] { "IncidentId" }, "ux_participations_incident_commander")
                         .IsUnique()
                         .HasFilter("'incident-commander' = ANY(appointments) AND state NOT IN ('checked-out','rejected','removed')");
+
+                    b.HasIndex(new[] { "UserId", "RequestId" }, "ux_participations_user_request")
+                        .IsUnique()
+                        .HasFilter("user_id IS NOT NULL");
 
                     b.ToTable("participations", "participation");
                 });
@@ -321,6 +321,27 @@ namespace Sar.Operations.Participation.Migrations
                         .IsUnique();
 
                     b.ToTable("teams", "participation");
+                });
+
+            modelBuilder.Entity("Sar.Operations.Participation.UserContactRecord", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<string>("Phone")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("phone");
+
+                    b.Property<long>("Version")
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("user_contacts", "participation");
                 });
 #pragma warning restore 612, 618
         }

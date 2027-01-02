@@ -2945,6 +2945,38 @@ namespace Sar.Contracts;
     }
 
     /// <summary>
+    /// CloudEvents attribute model for the `identity-contact` events of `identity` (ICD-005 section 2.4); no `incidentid`.
+    /// </summary>
+    public sealed partial record IdentityContactEventEnvelope
+    {
+        /// <summary>
+        /// Also the Nats-Msg-Id header.
+        /// </summary>
+        [JsonPropertyName("id")]
+        public required Guid Id { get; init; }
+
+        [JsonPropertyName("type")]
+        public required string Type { get; init; }
+
+        [JsonPropertyName("source")]
+        public string Source { get; init; } = "identity";
+
+        [JsonPropertyName("time")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset Time { get; init; }
+
+        [JsonPropertyName("specversion")]
+        public string Specversion { get; init; } = "1.0";
+
+        [JsonPropertyName("dataschema")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Dataschema { get; init; }
+
+        [JsonPropertyName("data")]
+        public required JsonElement Data { get; init; }
+    }
+
+    /// <summary>
     /// CloudEvents attribute model for `identity` events (ICD-005 section 2.1); no `incidentid`.
     /// </summary>
     public sealed partial record IdentityEventEnvelope
@@ -6627,6 +6659,56 @@ namespace Sar.Contracts;
 
         [JsonPropertyName("data")]
         public required UserAuthState Data { get; init; }
+    }
+
+    /// <summary>
+    /// Contact details of a user (ICD-005 section 2.4), carried by `user-contact-changed`. Published on its own stream, which only `operations` consumes.
+    /// </summary>
+    public sealed partial record UserContact
+    {
+        [JsonPropertyName("userId")]
+        public required Guid UserId { get; init; }
+
+        /// <summary>
+        /// Same as `User.version`; a consumer keeps the highest.
+        /// </summary>
+        [JsonPropertyName("version")]
+        public required long Version { get; init; }
+
+        /// <summary>
+        /// E.164.
+        /// </summary>
+        [JsonPropertyName("phone")]
+        public required string Phone { get; init; }
+    }
+
+    public sealed partial record UserContactChangedEvent
+    {
+        /// <summary>
+        /// Also the Nats-Msg-Id header.
+        /// </summary>
+        [JsonPropertyName("id")]
+        public required Guid Id { get; init; }
+
+        [JsonPropertyName("type")]
+        public string Type { get; init; } = "sar.identity-contact.user-contact-changed.v1";
+
+        [JsonPropertyName("source")]
+        public string Source { get; init; } = "identity";
+
+        [JsonPropertyName("time")]
+        [JsonConverter(typeof(ContractTimeConverter))]
+        public required DateTimeOffset Time { get; init; }
+
+        [JsonPropertyName("specversion")]
+        public string Specversion { get; init; } = "1.0";
+
+        [JsonPropertyName("dataschema")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Dataschema { get; init; }
+
+        [JsonPropertyName("data")]
+        public required UserContact Data { get; init; }
     }
 
     /// <summary>

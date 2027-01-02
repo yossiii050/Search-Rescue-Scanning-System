@@ -4,7 +4,7 @@
 | ------- | -------------------------------------------------------------------------------------------------------------------- |
 | Date    | 2026-12-29                                                                                                           |
 | Planner | Claude Code, at the Product Owner's request                                                                          |
-| Status  | **Proposed.** Not started: it waits for the Product Owner's approval, and for the answers of §3                      |
+| Status  | **Approved** by the Product Owner on 2027-01-02, with the recommendations of §3                                      |
 | Base    | `main` after Sprint 15                                                                                               |
 | Related | FR-113, FR-212, FR-511, FR-806, FR-1004, FR-1009, NFR-301, NFR-302, NFR-702; ADR-0002, ADR-0003, ADR-0004, ADR-0019 |
 

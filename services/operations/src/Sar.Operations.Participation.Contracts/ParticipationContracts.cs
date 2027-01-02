@@ -87,6 +87,12 @@ public interface IParticipationAccountability
     Task<IReadOnlyList<AccountabilityItem>> EndAllAsync(DbContext unitOfWork, Guid incidentId, DateTimeOffset closedAt, string actor, CancellationToken cancellationToken);
 }
 
+/// <summary>Whether command can phone a participant (FR-511 AC 2). The number itself is read only with the accountability list (NFR-702).</summary>
+public interface IParticipationContacts
+{
+    Task<bool> HasPhoneAsync(Guid participationId, CancellationToken cancellationToken);
+}
+
 /// <summary>Reason codes of the Participation module (ICD-004 sections 1.3, 1.4).</summary>
 public static class ParticipationReasonCodes
 {

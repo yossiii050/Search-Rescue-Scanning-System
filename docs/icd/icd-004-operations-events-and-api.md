@@ -331,7 +331,7 @@ Photo endpoints: ADR-0022 rules 11–13. `PUT` body is the raw image (`Content-T
 | `isSimulated` | boolean | Yes | Int | |
 | `teamId` | uuid | Optional | Int | Produced from v0.5 (FR-212 AC 3). |
 | `endReason` | string | Optional | Int | v0.5: `removed` for a removed participation not yet accounted for. |
-| `phone` | string | Optional | Pers | Absent for simulated participations; from the identity read model for user participations (mobile sprint). |
+| `phone` | string | Optional | Pers | Absent for simulated participations; for user participations, from the contact events of `identity` (ICD-005 §2.4, Sprint 16). Only `GET …/accountability` returns it: the event log and the close refusal never carry it. |
 
 Last known position and last update time come from the telemetry snapshot, joined in the C2 by `participationId` (no synchronous call between services, ADR-0002 rule 2). v0.5: the list also holds every `removed` participation without `accountedFor` (FR-212 AC 2, §1.14). Blocked users (FR-113 AC 4) are added with user participations (mobile sprint).
 

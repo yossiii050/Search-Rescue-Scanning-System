@@ -30,7 +30,8 @@
     "handledBy": "Handled by {{actor}}",
     "handledNotice": "Marked handled",
     "unacknowledged": "Unacknowledged",
-    "focus": "Focus"
+    "focus": "Focus",
+    "phone": "Phone"
   },
   "resolution": {
     "resolveSos": "Resolve SOS",

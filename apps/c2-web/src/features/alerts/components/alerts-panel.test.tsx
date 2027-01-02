@@ -147,6 +147,50 @@ describe('AlertsPanel (S7-22, FR-803)', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Handled by Operator Roni');
   });
 
+  it('S16-01, FR-511 AC 2: a Lost contact Warning shows the phone from the accountability list', async () => {
+    const lost = makeWarning({ alertId: 'w-l', type: 'lost-contact', data: { hasPhone: true } });
+    const getAccountability = vi.fn().mockResolvedValue({
+      items: [
+        {
+          participationId: P1,
+          displayName: 'Noam',
+          state: 'scanning',
+          isSimulated: false,
+          phone: '+972541112233',
+        },
+      ],
+    });
+
+    await renderPanel({
+      alerts: [lost],
+      operations: { getAccountability },
+      capabilities: ['c2.view', 'accountability.view'],
+    });
+    await act(async () => {
+      await flush();
+    });
+
+    expect(getAccountability).toHaveBeenCalledWith(INCIDENT_ID, expect.anything());
+    expect(screen.getByRole('link', { name: '+972541112233' })).toHaveAttribute(
+      'href',
+      'tel:+972541112233',
+    );
+  });
+
+  it('S16-01, NFR-702: without accountability.view no phone is read or shown', async () => {
+    const lost = makeWarning({ alertId: 'w-l', type: 'lost-contact', data: { hasPhone: true } });
+    const getAccountability = vi.fn();
+
+    await renderPanel({
+      alerts: [lost],
+      operations: { getAccountability },
+      capabilities: ['c2.view'],
+    });
+
+    expect(getAccountability).not.toHaveBeenCalled();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  });
+
   it('AC 2: Lost contact disappears when auto-cleared via alert.upserted.v1', async () => {
     const lost = makeWarning({ alertId: 'w-lost', type: 'lost-contact' });
     const { feed } = await renderPanel({ alerts: [lost] });

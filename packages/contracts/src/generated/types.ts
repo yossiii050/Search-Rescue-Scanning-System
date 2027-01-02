@@ -3252,6 +3252,38 @@ export interface UserAuthState {
   displayName: string;
 }
 /**
+ * Contact details of a user (ICD-005 section 2.4), carried by `user-contact-changed`. Published on its own stream, which only `operations` consumes.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "UserContact".
+ */
+export interface UserContact {
+  userId: Uuid;
+  /**
+   * Same as `User.version`; a consumer keeps the highest.
+   */
+  version: number;
+  /**
+   * E.164.
+   */
+  phone: string;
+}
+/**
+ * CloudEvents attribute model for the `identity-contact` events of `identity` (ICD-005 section 2.4); no `incidentid`.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "IdentityContactEventEnvelope".
+ */
+export interface IdentityContactEventEnvelope {
+  id: Uuid;
+  type: string;
+  source: "identity";
+  time: Time;
+  specversion: "1.0";
+  dataschema?: string;
+  data: Record<string, unknown>;
+}
+/**
  * CloudEvents attribute model for `identity` events (ICD-005 section 2.1); no `incidentid`.
  *
  * This interface was referenced by `Contracts`'s JSON-Schema

@@ -40,6 +40,15 @@ channels:
         $ref: '#/components/messages/UserUnblocked'
       userProfileChanged:
         $ref: '#/components/messages/UserProfileChanged'
+  userContact:
+    address: 'sar.identity-contact.{userId}'
+    description: Stream `IDENTITY_CONTACT` (`sar.identity-contact.>`, no max age, one message per subject). Only `operations` consumes it (ICD-005 section 2.4).
+    parameters:
+      userId:
+        description: User identifier (Keycloak `sub`).
+    messages:
+      userContactChanged:
+        $ref: '#/components/messages/UserContactChanged'
   catalog:
     address: sar.identity.catalog
     messages:
@@ -59,6 +68,14 @@ operations:
       - $ref: '#/channels/userEvents/messages/userBlocked'
       - $ref: '#/channels/userEvents/messages/userUnblocked'
       - $ref: '#/channels/userEvents/messages/userProfileChanged'
+  publishUserContact:
+    action: send
+    channel:
+      $ref: '#/channels/userContact'
+    summary: Published when a user's contact details are first recorded or change
+    description: 'Producer: `identity`. Consumer: `operations` only (FR-212 AC 3, FR-511 AC 2, FR-1004).'
+    messages:
+      - $ref: '#/channels/userContact/messages/userContactChanged'
   publishQualificationCatalogChanged:
     action: send
     channel:
@@ -69,6 +86,12 @@ operations:
       - $ref: '#/channels/catalog/messages/qualificationCatalogChanged'
 components:
   messages:
+    UserContactChanged:
+      name: sar.identity-contact.user-contact-changed.v1
+      headers:
+        $ref: '#/components/schemas/NatsHeaders'
+      payload:
+        $ref: '#/components/schemas/UserContactChangedEvent'
     UserProvisioned:
       name: sar.identity.user-provisioned.v1
       headers:
@@ -121,6 +144,17 @@ components:
           format: uuid
           x-classification: Internal
           description: Equal to the event `id`; used by JetStream for de-duplication.
+    UserContactChangedEvent:
+      allOf:
+        - $ref: ../schemas/identity.schema.json#/$defs/IdentityContactEventEnvelope
+        - type: object
+          properties:
+            type:
+              const: sar.identity-contact.user-contact-changed.v1
+              x-classification: Internal
+            data:
+              $ref: ../schemas/identity.schema.json#/$defs/UserContact
+              x-classification: Personal
     UserProvisionedEvent:
       allOf:
         - $ref: ../schemas/identity.schema.json#/$defs/IdentityEventEnvelope

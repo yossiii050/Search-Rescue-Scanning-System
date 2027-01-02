@@ -59,6 +59,7 @@ public static class IdentityInfrastructure
         services.AddSingleton<DatabaseMigrator>();
         services.AddHostedService<MigrateOnStartupService>();
         services.AddHostedService<StreamBootstrap>();
+        services.AddHostedService<ContactBackfillJob>();
         services.AddHostedService<InitialAdministratorJob>();
         services.AddHostedService<ReconciliationJob>();
         services.AddHostedService<SecurityEventJob>();

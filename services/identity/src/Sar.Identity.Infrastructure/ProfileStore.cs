@@ -12,6 +12,8 @@ internal sealed class ProfileStore(IdentityDbContext db, TimeProvider time) : IP
 {
     private const string ReconciliationCheckpoint = "reconciled-until";
     private const long SeedLockKey = 0x5A2_1D01;
+    private const long ContactsLockKey = 0x5A2_1D02;
+    private const string ContactsCheckpoint = "contacts-published";
     private const string UniqueViolation = "23505";
 
     public async Task<UserProfile?> FindAsync(Guid userId, CancellationToken cancellationToken)
@@ -31,6 +33,7 @@ internal sealed class ProfileStore(IdentityDbContext db, TimeProvider time) : IP
         ArgumentNullException.ThrowIfNull(profile);
         db.Users.Add(ToRow(profile));
         db.AddToOutbox(IdentityEvents.UserProvisioned(profile, time.GetUtcNow()), time, profile.UserId.ToString("D"));
+        db.AddToOutbox(IdentityEvents.UserContactChanged(profile, time.GetUtcNow()), time, profile.UserId.ToString("D"));
         try
         {
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
@@ -88,6 +91,7 @@ internal sealed class ProfileStore(IdentityDbContext db, TimeProvider time) : IP
             seeded = UserProfile.Provision(userId, displayName, phone, now, [role]);
             db.Users.Add(ToRow(seeded));
             db.AddToOutbox(IdentityEvents.UserProvisioned(seeded, now), time, userId.ToString("D"));
+            db.AddToOutbox(IdentityEvents.UserContactChanged(seeded, now), time, userId.ToString("D"));
         }
         else
         {
@@ -108,6 +112,29 @@ internal sealed class ProfileStore(IdentityDbContext db, TimeProvider time) : IP
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         return true;
+    }
+
+    public async Task<int> PublishContactsOnceAsync(CancellationToken cancellationToken)
+    {
+        // Profiles that existed before contact events: published once, marked in the same transaction (ICD-005 section 2.4).
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({ContactsLockKey})", cancellationToken).ConfigureAwait(false);
+        if (await db.Checkpoints.AnyAsync(c => c.Name == ContactsCheckpoint, cancellationToken).ConfigureAwait(false))
+        {
+            return 0;
+        }
+
+        var now = time.GetUtcNow();
+        var rows = await db.Users.AsNoTracking().OrderBy(u => u.UserId).ToListAsync(cancellationToken).ConfigureAwait(false);
+        foreach (var row in rows)
+        {
+            db.AddToOutbox(IdentityEvents.UserContactChanged(ToProfile(row), now), time, row.UserId.ToString("D"));
+        }
+
+        db.Checkpoints.Add(new CheckpointRow { Name = ContactsCheckpoint, Value = now });
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return rows.Count;
     }
 
     public async Task<DateTimeOffset?> GetReconciledUntilAsync(CancellationToken cancellationToken) =>

@@ -1,0 +1,12 @@
+{
+  "id": "0d2f5a51-6c0e-4a39-a0a4-9c2b1c7d5e21",
+  "type": "sar.identity-contact.user-contact-changed.v1",
+  "source": "identity",
+  "time": "2027-01-02T09:00:00.000Z",
+  "specversion": "1.0",
+  "data": {
+    "userId": "7f3a1c0e-2b54-4d8a-9c61-0e5d2a7b8c90",
+    "version": 1,
+    "phone": "+972500000001"
+  }
+}

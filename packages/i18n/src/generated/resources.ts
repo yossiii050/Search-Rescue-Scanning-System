@@ -144,7 +144,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "handledBy": "Handled by {{actor}}",
         "handledNotice": "Marked handled",
         "unacknowledged": "Unacknowledged",
-        "focus": "Focus"
+        "focus": "Focus",
+        "phone": "Phone"
       },
       "resolution": {
         "resolveSos": "Resolve SOS",
@@ -2220,7 +2221,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "handledBy": "טופל על ידי {{actor}}",
         "handledNotice": "סומן כטופל",
         "unacknowledged": "ממתין לאישור קבלה",
-        "focus": "מיקוד"
+        "focus": "מיקוד",
+        "phone": "טלפון"
       },
       "resolution": {
         "resolveSos": "פתרון SOS",

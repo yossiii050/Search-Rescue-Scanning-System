@@ -39,4 +39,9 @@ public interface IProfileStore
     Task<DateTimeOffset?> GetReconciledUntilAsync(CancellationToken cancellationToken);
 
     Task SetReconciledUntilAsync(DateTimeOffset value, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Publishes the contact details of every profile that existed before contact events, once (ICD-005 section 2.4). Returns how many.
+    /// </summary>
+    Task<int> PublishContactsOnceAsync(CancellationToken cancellationToken);
 }

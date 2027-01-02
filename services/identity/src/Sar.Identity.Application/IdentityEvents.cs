@@ -5,6 +5,7 @@ using Sar.Identity.Domain;
 using EventEnvelope = Sar.Messaging.EventEnvelope;
 using QualificationCatalog = Sar.Identity.Domain.QualificationCatalog;
 using UserAuthState = Sar.Contracts.UserAuthState;
+using UserContact = Sar.Contracts.UserContact;
 
 namespace Sar.Identity.Application;
 
@@ -30,6 +31,22 @@ public static class IdentityEvents
             QualificationCodes = profile.QualificationCodes,
             TrustLevel = TrustLevels.Derive(profile.QualificationCodes),
             DisplayName = profile.DisplayName,
+        };
+    }
+
+    public const string UserContactChangedType = "sar.identity-contact.user-contact-changed.v1";
+
+    /// <summary>The user's contact details, on a stream that only <c>operations</c> consumes (ICD-005 section 2.4).</summary>
+    public static EventEnvelope UserContactChanged(UserProfile profile, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        return new EventEnvelope
+        {
+            Id = Guid.NewGuid(),
+            Type = UserContactChangedType,
+            Source = Source,
+            Time = now,
+            Data = JsonSerializer.SerializeToElement(new UserContact { UserId = profile.UserId, Version = profile.Version, Phone = profile.Phone }, ContractJson.Options),
         };
     }
 
