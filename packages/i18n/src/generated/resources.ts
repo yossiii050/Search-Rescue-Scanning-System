@@ -1314,7 +1314,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "outcomeLabel": "How did the task end? (optional)",
         "outcomeNone": "No report",
         "coverageLegend": "My coverage (estimate)",
-        "coverageLowAccuracy": "Low GPS accuracy"
+        "coverageLowAccuracy": "Low GPS accuracy",
+        "teamLeader": "Team leader: {{name}}"
       },
       "messages": {
         "ack": "Acknowledge",
@@ -1520,7 +1521,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "failed": "The invitation was not sent.",
           "loading": "Loading…",
           "unavailable": "The list of people without a team cannot be read now."
-        }
+        },
+        "call": "Call {{name}}, {{phone}}"
       },
       "screens": {
         "signIn": {
@@ -3391,7 +3393,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
         "outcomeLabel": "איך הסתיימה המשימה? (רשות)",
         "outcomeNone": "בלי דיווח",
         "coverageLegend": "הכיסוי שלי (הערכה)",
-        "coverageLowAccuracy": "דיוק GPS נמוך"
+        "coverageLowAccuracy": "דיוק GPS נמוך",
+        "teamLeader": "ראש הצוות: {{name}}"
       },
       "messages": {
         "ack": "אישור קבלה",
@@ -3597,7 +3600,8 @@ export const resources: Record<string, Record<string, Record<string, unknown>>> 
           "failed": "ההזמנה לא נשלחה.",
           "loading": "טוען…",
           "unavailable": "לא ניתן לקרוא כעת את רשימת המשתתפים ללא צוות."
-        }
+        },
+        "call": "התקשרות אל {{name}}, {{phone}}"
       },
       "screens": {
         "signIn": {

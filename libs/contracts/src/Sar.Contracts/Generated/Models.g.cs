@@ -2796,6 +2796,13 @@ namespace Sar.Contracts;
         [JsonPropertyName("state")]
         public required string State { get; init; }
 
+        /// <summary>
+        /// The member's phone number, for the own Team Leader only (FR-1004); left out for a simulated member and when none is known.
+        /// </summary>
+        [JsonPropertyName("phone")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Phone { get; init; }
+
         [JsonPropertyName("commStatus")]
         public required string CommStatus { get; init; }
 
@@ -2880,6 +2887,20 @@ namespace Sar.Contracts;
 
         [JsonPropertyName("isLeader")]
         public required bool IsLeader { get; init; }
+
+        /// <summary>
+        /// Display name of the Team Leader; left out for the leader, and when the team has none.
+        /// </summary>
+        [JsonPropertyName("leaderName")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? LeaderName { get; init; }
+
+        /// <summary>
+        /// The Team Leader's phone number (FR-1004), the only number a member receives; left out for the leader and when none is known.
+        /// </summary>
+        [JsonPropertyName("leaderPhone")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? LeaderPhone { get; init; }
     }
 
     /// <summary>

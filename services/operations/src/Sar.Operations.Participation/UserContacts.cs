@@ -91,4 +91,28 @@ internal sealed class ParticipationContacts(ParticipationDbContext db) : IPartic
         db.Participations.AsNoTracking()
             .Where(p => p.Id == participationId && !p.IsSimulated && p.UserId != null)
             .AnyAsync(p => db.UserContacts.Any(c => c.UserId == p.UserId), cancellationToken);
+
+    public async Task<IReadOnlyDictionary<Guid, string>> PhonesAsync(IReadOnlyCollection<Guid> participationIds, CancellationToken cancellationToken)
+    {
+        var ids = participationIds.ToArray();
+        return await db.Participations.AsNoTracking()
+            .Where(p => ids.Contains(p.Id) && !p.IsSimulated && p.UserId != null)
+            .Join(db.UserContacts.AsNoTracking(), p => p.UserId, c => (Guid?)c.UserId, (p, c) => new { p.Id, c.Phone })
+            .ToDictionaryAsync(x => x.Id, x => x.Phone, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<LeaderContact?> LeaderAsync(Guid leaderParticipationId, Guid teamId, CancellationToken cancellationToken)
+    {
+        var name = await db.Participations.AsNoTracking()
+            .Where(p => p.Id == leaderParticipationId && p.TeamId == teamId && p.EndedAt == null)
+            .Select(p => p.DisplayName)
+            .SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        if (name is null)
+        {
+            return null;
+        }
+
+        var phones = await PhonesAsync([leaderParticipationId], cancellationToken).ConfigureAwait(false);
+        return new LeaderContact(name, phones.GetValueOrDefault(leaderParticipationId));
+    }
 }

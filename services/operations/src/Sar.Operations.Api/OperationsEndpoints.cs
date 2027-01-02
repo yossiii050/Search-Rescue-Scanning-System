@@ -89,7 +89,7 @@ internal static partial class OperationsEndpoints
             ManageTeamAsync<ChangeParticipationTeamRequest>(http, d, Capabilities.TeamsManage, async c => (await p.FindAsync(participationId, c).ConfigureAwait(false))?.IncidentId, (r, a) => s.MoveParticipationAsync(participationId, r, a, ct), ct, notFoundReason: ParticipationReasonCodes.NotFound)).DeclareCapability(Capabilities.TeamsManage);
 
         // ICD-004 section 1.14 (v0.5): participation management by C2.
-        endpoints.MapGet("/v1/field/participations/{participationId:guid}/roster", async (Guid participationId, HttpContext http, IParticipationService s, ITeamService teams, IAlertSnapshotSource alerts, Sar.Operations.Incident.Contracts.IIncidentDirectory incidents, IEnumerable<ITaskSnapshotSource> taskSources, CancellationToken ct) =>
+        endpoints.MapGet("/v1/field/participations/{participationId:guid}/roster", async (Guid participationId, HttpContext http, IParticipationService s, ITeamService teams, IAlertSnapshotSource alerts, Sar.Operations.Incident.Contracts.IIncidentDirectory incidents, IEnumerable<ITaskSnapshotSource> taskSources, IParticipationContacts contacts, CancellationToken ct) =>
         {
             var (led, failure) = await LedTeamAsync(participationId, http, s, teams, ct).ConfigureAwait(false);
             if (failure is not null)
@@ -98,6 +98,8 @@ internal static partial class OperationsEndpoints
             }
 
             var members = await teams.ListRosterAsync(led!.TeamId, ct).ConfigureAwait(false);
+            // FR-1004: the leader's own team only, so the numbers of the roster and of no one else.
+            var phones = await contacts.PhonesAsync([.. members.Select(m => m.ParticipationId)], ct).ConfigureAwait(false);
             // FR-408: a leader reports for a member, so the member's own accepted assignment goes with the roster.
             var own = new Dictionary<Guid, FieldMemberAssignment>();
             foreach (var source in taskSources)
@@ -128,6 +130,7 @@ internal static partial class OperationsEndpoints
                         ParticipationId = m.ParticipationId,
                         DisplayName = m.DisplayName,
                         State = m.State,
+                        Phone = phones.GetValueOrDefault(m.ParticipationId),
                         CommStatus = m.CommStatus,
                         InDistress = distressed.Contains(m.ParticipationId),
                         // The same rule that ends the Battery critical state in telemetry: charging, or a level above the critical one, in a report
@@ -1149,7 +1152,7 @@ internal static partial class OperationsEndpoints
 
     private static async Task<IResult> GetFieldParticipationAsync(
         Guid participationId, HttpContext http, IParticipationService participations, IIncidentService incidents, ITeamDirectory teams,
-        IIdentityStore identity, IEnumerable<ITaskSnapshotSource> taskSources, CancellationToken cancellationToken)
+        IParticipationContacts contacts, IIdentityStore identity, IEnumerable<ITaskSnapshotSource> taskSources, CancellationToken cancellationToken)
     {
         if (CapabilityGuard.CheckHeldInAnyScope(http, Capabilities.IncidentsJoin) is { } early)
         {
@@ -1200,6 +1203,12 @@ internal static partial class OperationsEndpoints
             if (teamRecord is not null)
             {
                 team = new FieldTeam { TeamId = teamRecord.TeamId, Name = teamRecord.Name, IsLeader = teamRecord.LeaderParticipationId == participationId };
+                // FR-1004: a member gets the Team Leader's number and no other.
+                if (teamRecord.LeaderParticipationId is { } leaderId && leaderId != participationId
+                    && await contacts.LeaderAsync(leaderId, teamId, cancellationToken).ConfigureAwait(false) is { } leader)
+                {
+                    team = new FieldTeam { TeamId = team.TeamId, Name = team.Name, IsLeader = false, LeaderName = leader.DisplayName, LeaderPhone = leader.Phone };
+                }
             }
         }
 

@@ -85,6 +85,55 @@ public sealed class ContactTests(InfrastructureFixture infra)
         Assert.Equal(0, await CountAsync(factory, $"SELECT count(*) FROM eventlog.entries e WHERE e::text LIKE '%{Phone[1..]}%'"));
     }
 
+    // FR-1004 AC 1: a member gets the Team Leader's number and no other; the leader gets the own team's numbers.
+    [Fact]
+    public async Task A_member_gets_the_leaders_number_only_and_the_leader_gets_the_teams()
+    {
+        await using var env = await FieldAssignmentTests.Env.StartAsync(infra);
+        using var leader = await env.UserAsync(["tl-qualified"]);
+        using var member = await env.UserAsync(["trained"]);
+        using var other = await env.UserAsync(["trained"]);
+        var leaderId = await env.JoinAsync(leader);
+        var memberId = await env.JoinAsync(member);
+        var otherId = await env.JoinAsync(other);
+        var team = await env.TeamAsync(leaderId, memberId);
+        using (var ic = env.Factory.ClientFor("ic"))
+        {
+            var version = (await ic.GetFromJsonAsync<JsonElement>(Url($"/v1/c2/incidents/{env.Incident}/operations-snapshot"))).GetProperty("participants").EnumerateArray()
+                .Single(p => p.GetProperty("participationId").GetGuid() == otherId).GetProperty("version").GetInt64();
+            using var moved = await ic.PutAsync(Url($"/v1/participations/{otherId}/team"), Body($$"""{"teamId":"{{team}}","expectedVersion":{{version}}}"""));
+            Assert.True(moved.IsSuccessStatusCode, await moved.Content.ReadAsStringAsync());
+        }
+
+        await PhoneOfAsync(env.Factory, leaderId, "+972540000001");
+        await PhoneOfAsync(env.Factory, memberId, "+972540000002");
+        await PhoneOfAsync(env.Factory, otherId, "+972540000003");
+
+        var view = await member.GetStringAsync(Url($"/v1/field/participations/{memberId}"));
+        var seen = JsonDocument.Parse(view).RootElement.GetProperty("team");
+        Assert.Equal("+972540000001", seen.GetProperty("leaderPhone").GetString());
+        Assert.Equal("Field user", seen.GetProperty("leaderName").GetString());
+        Assert.DoesNotContain("972540000002", view, StringComparison.Ordinal);
+        Assert.DoesNotContain("972540000003", view, StringComparison.Ordinal);
+        using var noRoster = await member.GetAsync(Url($"/v1/field/participations/{memberId}/roster"));
+        Assert.Equal(HttpStatusCode.NotFound, noRoster.StatusCode);
+
+        var led = JsonDocument.Parse(await leader.GetStringAsync(Url($"/v1/field/participations/{leaderId}"))).RootElement.GetProperty("team");
+        Assert.False(led.TryGetProperty("leaderPhone", out _)); // not the own number
+        var roster = JsonDocument.Parse(await leader.GetStringAsync(Url($"/v1/field/participations/{leaderId}/roster"))).RootElement.GetProperty("items");
+        Assert.Equal(["+972540000002", "+972540000003"], roster.EnumerateArray().Select(m => m.GetProperty("phone").GetString()).Order(StringComparer.Ordinal));
+    }
+
+    private static async Task PhoneOfAsync(OperationsFactory factory, Guid participation, string phone)
+    {
+        await using var connection = new NpgsqlConnection(factory.ConnectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand("INSERT INTO participation.user_contacts (user_id, version, phone) SELECT user_id, 1, @phone FROM participation.participations WHERE id = @id", connection);
+        command.Parameters.AddWithValue("phone", phone);
+        command.Parameters.AddWithValue("id", participation);
+        Assert.Equal(1, await command.ExecuteNonQueryAsync());
+    }
+
     private static EventEnvelope Contact(Guid user, long version, string phone) => new()
     {
         Id = Guid.NewGuid(),

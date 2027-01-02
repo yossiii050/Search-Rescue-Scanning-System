@@ -1908,6 +1908,14 @@ export interface FieldTeam {
   teamId: Uuid;
   name: string;
   isLeader: boolean;
+  /**
+   * Display name of the Team Leader; left out for the leader, and when the team has none.
+   */
+  leaderName?: string;
+  /**
+   * The Team Leader's phone number (FR-1004), the only number a member receives; left out for the leader and when none is known.
+   */
+  leaderPhone?: string;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -1952,6 +1960,10 @@ export interface FieldRosterMember {
   participationId: Uuid;
   displayName: string;
   state: Code;
+  /**
+   * The member's phone number, for the own Team Leader only (FR-1004); left out for a simulated member and when none is known.
+   */
+  phone?: string;
   commStatus: Code;
   inDistress: boolean;
   /**

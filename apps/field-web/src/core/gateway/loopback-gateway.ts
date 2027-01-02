@@ -131,6 +131,7 @@ export class LoopbackFieldGateway implements FieldGateway {
   private invitable: InvitableParticipant[] = [];
   private teamVersion = 1;
   private roster: readonly RosterMember[] = [];
+  private readonly invitingLeaders = new Map<string, { name: string; phone?: string }>();
   private subjects: FieldSubject[] = [];
   private readonly removedFrom = new Set<string>();
   private readonly batches = new Map<
@@ -490,10 +491,11 @@ export class LoopbackFieldGateway implements FieldGateway {
   }
 
   /** A team invites the active participation (developer control and tests). */
-  invite(teamName: string): void {
+  invite(teamName: string, leader?: { readonly name: string; readonly phone?: string }): void {
     const p = this.activeParticipation();
     if (!p) return;
     const invitationId = this.newId();
+    if (leader) this.invitingLeaders.set(invitationId, leader);
     p.invitations = [...(p.invitations ?? []), { invitationId, teamName, teamVersion: 1 }];
     this.enqueue(p, {
       type: 'field-notification',
@@ -519,7 +521,14 @@ export class LoopbackFieldGateway implements FieldGateway {
       });
     p.invitations = p.invitations!.filter((i) => i !== invitation);
     if (answer.accept) {
-      p.team = { teamId: this.newId(), name: invitation.teamName, isLeader: false };
+      const leader = this.invitingLeaders.get(invitationId);
+      p.team = {
+        teamId: this.newId(),
+        name: invitation.teamName,
+        isLeader: false,
+        ...(leader ? { leaderName: leader.name } : {}),
+        ...(leader?.phone ? { leaderPhone: leader.phone } : {}),
+      };
       if (p.participation.state === 'awaiting-team')
         p.participation = {
           ...p.participation,

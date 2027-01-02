@@ -21,6 +21,7 @@ import {
   IconPlayerPauseFilled,
   IconPlayerPlayFilled,
   IconUsers,
+  PhoneLink,
   Toast,
 } from '../../ui';
 import { flowPath } from '../onboarding';
@@ -216,6 +217,20 @@ export function FieldScreen({ account }: { account?: ReactNode } = {}) {
               {view.team ? (
                 <>
                   <p className={styles.detailTitle}>{view.team.name}</p>
+                  {!isLeader && view.team.leaderName ? (
+                    <p className={styles.detailText} dir="auto">
+                      {t('field-ui:field.teamLeader', { name: view.team.leaderName })}
+                    </p>
+                  ) : null}
+                  {!isLeader && view.team.leaderPhone ? (
+                    <PhoneLink
+                      phone={view.team.leaderPhone}
+                      label={t('field-ui:team.call', {
+                        name: view.team.leaderName ?? '',
+                        phone: view.team.leaderPhone,
+                      })}
+                    />
+                  ) : null}
                   {isLeader ? (
                     <>
                       <p className={styles.detailMuted}>{t('field-ui:field.youLead')}</p>

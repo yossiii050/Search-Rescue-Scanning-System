@@ -1927,8 +1927,8 @@ export function createCore(options: CreateCoreOptions): FieldCore {
       addJoinRequest(displayName) {
         loopback.addJoinRequest(displayName);
       },
-      invite(teamName) {
-        loopback.invite(teamName);
+      invite(teamName, leader) {
+        loopback.invite(teamName, leader);
         scheduleSync(0);
       },
       setNetworkLost(lost) {

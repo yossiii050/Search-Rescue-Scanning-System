@@ -90,7 +90,8 @@
     "outcomeLabel": "איך הסתיימה המשימה? (רשות)",
     "outcomeNone": "בלי דיווח",
     "coverageLegend": "הכיסוי שלי (הערכה)",
-    "coverageLowAccuracy": "דיוק GPS נמוך"
+    "coverageLowAccuracy": "דיוק GPS נמוך",
+    "teamLeader": "ראש הצוות: {{name}}"
   },
   "messages": {
     "ack": "אישור קבלה",
@@ -296,7 +297,8 @@
       "failed": "ההזמנה לא נשלחה.",
       "loading": "טוען…",
       "unavailable": "לא ניתן לקרוא כעת את רשימת המשתתפים ללא צוות."
-    }
+    },
+    "call": "התקשרות אל {{name}}, {{phone}}"
   },
   "screens": {
     "signIn": {

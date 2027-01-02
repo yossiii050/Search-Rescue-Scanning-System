@@ -3677,6 +3677,16 @@ export const schemas: object[] = [
           "isLeader": {
             "type": "boolean",
             "x-classification": "Internal"
+          },
+          "leaderName": {
+            "type": "string",
+            "x-classification": "Personal",
+            "description": "Display name of the Team Leader; left out for the leader, and when the team has none."
+          },
+          "leaderPhone": {
+            "type": "string",
+            "x-classification": "Personal",
+            "description": "The Team Leader's phone number (FR-1004), the only number a member receives; left out for the leader and when none is known."
           }
         }
       },
@@ -3757,6 +3767,11 @@ export const schemas: object[] = [
           "state": {
             "$ref": "common.schema.json#/$defs/Code",
             "x-classification": "Internal"
+          },
+          "phone": {
+            "type": "string",
+            "x-classification": "Personal",
+            "description": "The member's phone number, for the own Team Leader only (FR-1004); left out for a simulated member and when none is known."
           },
           "commStatus": {
             "$ref": "common.schema.json#/$defs/Code",

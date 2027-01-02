@@ -90,7 +90,8 @@
     "outcomeLabel": "How did the task end? (optional)",
     "outcomeNone": "No report",
     "coverageLegend": "My coverage (estimate)",
-    "coverageLowAccuracy": "Low GPS accuracy"
+    "coverageLowAccuracy": "Low GPS accuracy",
+    "teamLeader": "Team leader: {{name}}"
   },
   "messages": {
     "ack": "Acknowledge",
@@ -296,7 +297,8 @@
       "failed": "The invitation was not sent.",
       "loading": "Loading…",
       "unavailable": "The list of people without a team cannot be read now."
-    }
+    },
+    "call": "Call {{name}}, {{phone}}"
   },
   "screens": {
     "signIn": {
