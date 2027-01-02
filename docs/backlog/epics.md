@@ -60,7 +60,7 @@ Follows the planned order in the project instructions: map with mock data → te
 | 13 | **Command's safety controls:** incident-wide disconnect, safety tracking, purge signal on removal, commander summary. Plan: `sprint-13.md` | E5, E7, E13 |
 | 14 | **UI and UX upgrade** of the C2 and the field app: animation, user experience, colour (Product Owner request, 2026-12-29) | E1, E12, E14 |
 | 15 | **The searcher's map:** own coverage on the device, marked as an estimate (FR-406, FR-613, sprint-15.md) | E8, E12 |
-| 16 | **Reaching the people** (proposed, sprint-16.md): phone numbers for command and Team Leaders, text after a critical action, blocked searchers, no silent data loss | E2, E10, E12, E15 |
+| 16 | **Reaching the people** (done, sprint-16.md): phone numbers for command and Team Leaders, text after a critical action, blocked searchers, no silent data loss | E2, E10, E12, E15 |
 | 17+ | **Field leftovers:** the remaining Sprint 7 field leftovers (OQ-054 phone, OQ-058, OQ-059, OQ-061 ICD text); **React Native field app** (ADR-0010) after S1-13: background location, reference-device NFR tests (NFR-501, NFR-502); then end-to-end flow (vision §10.2), verification campaigns, early extensions | E8, E9, E12, E13, E14, E15, E16 |
  
 The roadmap is a proposal; order after Sprint 2 may change by Product Owner decision.

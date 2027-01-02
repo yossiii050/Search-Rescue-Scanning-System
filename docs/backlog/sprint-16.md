@@ -51,3 +51,19 @@ In this order. Each task starts from its contract and ICD revision (ADR-0004, ad
 ## 5. Out of scope
 
 OQ-166 (D2), the warm-up rule (OQ-063, OQ-179: needs an SRS change), and everything that needs the Product Owner's devices (#355, #356, S1-13, the NFR measurements on real phones, a native app).
+
+## 6. Result (2027-01-02)
+
+All seven tasks are implemented. The cut line (S16-08, S16-09) was not started.
+
+| Task | Result |
+|---|---|
+| S16-01 | `identity` publishes contact events; `operations` shows phone numbers on the accountability list and the Lost contact warning (ICD-005 v0.3, ICD-004 v0.16). |
+| S16-02 | A Team Leader's roster carries the members' numbers; a member gets the leader's name and number only. |
+| S16-03 | Blocked searchers are flagged on the accountability list and can be marked; an unblock or a new block brings them back. |
+| S16-04 | A `403` removes the incident data from the phone; a block also shows the blocked screen. A session that only expired stays open on #453. |
+| S16-05 | `priority-event-details` (ICD-001 v0.7): added text joins the sender's alert; OQ-091 resolved. |
+| S16-06 | 30 minutes offline with an app restart, and 8 hours of reports, arrive once each (unit level; not yet measured on a phone). |
+| S16-07 | `e2e:sprint16` and [the runbook](../runbooks/sprint-16-demo.md). |
+
+Left for later: OQ-166 (clock skew, D2), the expired-session case of #453, and the measurements on real devices.
